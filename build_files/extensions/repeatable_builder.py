@@ -54,6 +54,7 @@ from repeatable_extract import (  # noqa: E402
     format_mismatch_report,
     group_records_by_doc,
     is_repeatable_message,
+    matches_msgid,
     split_hint_group,
     split_terminal_group,
 )
@@ -68,6 +69,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     CONF_REPEATABLE_PICKLE_FILENAME,
     CONF_REPEATABLE_PO_FILENAME,
     FILE_ENCODING,
+    HINT_BRACKET_PAIRS,
     HintSide,
     HTML_SUFFIX,
     PILL_EN_CSS_CLASS,
@@ -188,6 +190,32 @@ def _replace_leaf_with_pill(
     leaf.parent.replace(leaf, replacement)
 
 
+def _replace_hint_leaf_with_pill(
+    leaf: nodes.Text, bracket: str, pill: nodes.Element
+) -> bool:
+    """Replace a Text leaf that contains only delimiters around *bracket*."""
+    leaf_text = leaf.astext()
+    stripped = leaf_text.rstrip()
+    trailing = leaf_text[len(stripped) :]
+    for open_char, close_char in HINT_BRACKET_PAIRS:
+        if not stripped.endswith(close_char):
+            continue
+        open_index = stripped.rfind(open_char)
+        if open_index == -1:
+            continue
+        found_bracket = stripped[open_index + 1 : -1]
+        if not matches_msgid(found_bracket, bracket):
+            continue
+        lead = leaf_text[:open_index]
+        break
+    else:
+        return False
+    if lead.strip():
+        return False
+    _replace_leaf_with_pill(leaf, lead, pill, trailing)
+    return True
+
+
 def _make_pill(side: HintSide, text: str, msgid: str) -> nodes.Element:
     """Build the pill node for *side* containing *text*."""
     pill = _PILL_NODE_BY_SIDE[side]()
@@ -244,6 +272,12 @@ def wrap_terminal_hint(node: nodes.Element, msgid: str) -> bool:
             break
         offset = next_offset
     if hinted_leaf is None or split is None:
+        pill = _make_pill(
+            classified.side, classified.bracket, classified.source or visible_msgid
+        )
+        for leaf in text_leaves:
+            if _replace_hint_leaf_with_pill(leaf, classified.bracket, pill):
+                return True
         logger.debug(
             "[repeatable_builder] hint for %r spans multiple text leaves; "
             "recorded but not pilled",

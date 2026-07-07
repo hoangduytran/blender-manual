@@ -460,6 +460,25 @@ def test_wrap_middle_hint_before_inline_node() -> None:
     assert title.children[3] is package
 
 
+def test_wrap_hint_after_strong_lead_text() -> None:
+    """A title with bold translated lead text can pill the following hint leaf."""
+    msgid = "How Does It Work?:"
+    title = nodes.title(rawsource=msgid)
+    strong = nodes.strong()
+    strong += nodes.Text("Nguyên Lý Làm Việc")
+    title += strong
+    title += nodes.Text(" [How Does It Work?:]")
+    title["translated"] = True
+
+    assert rb.wrap_terminal_hint(title, msgid) is True
+    pill = list(title.findall(rb.i18n_en_hint))[0]
+    assert pill.astext() == "How Does It Work?:"
+    assert pill["msgid"] == msgid
+    assert title.children[0] is strong
+    assert title.children[1].astext() == " "
+    assert title.children[2] is pill
+
+
 # ---------------------------------------------------------------------------
 # Grouping and envelope
 # ---------------------------------------------------------------------------
