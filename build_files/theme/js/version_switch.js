@@ -1,4 +1,4 @@
-(function() {  // switch: v1.5
+(function() {  // switch: v1.6
 'use strict';
 
 var versionsFileUrl = 'https://docs.blender.org/versions.json';
@@ -33,6 +33,102 @@ var all_langs = {
   'zh-hans': '&#x4E2D;&#x6587;(&#x7B80;&#x4F53;)',
   'zh-hant': '&#x4E2D;&#x6587;(&#x7E41;&#x9AD4;)',
 };
+
+function normalizeLang(lang) {
+  if (!lang || lang === 'None' || lang === '') {
+    return '';
+  }
+  return String(lang).trim().toLowerCase().replace(/_/g, '-');
+}
+
+function knownLang(lang) {
+  lang = normalizeLang(lang);
+  if (!lang) {
+    return '';
+  }
+  if (Object.prototype.hasOwnProperty.call(all_langs, lang)) {
+    return lang;
+  }
+  const base = lang.split('-')[0];
+  if (Object.prototype.hasOwnProperty.call(all_langs, base)) {
+    return base;
+  }
+  return '';
+}
+
+function decodePathSegment(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch (e) {
+    return segment;
+  }
+}
+
+function getPathLang(pathname) {
+  const segments = pathname.split('/').filter(Boolean).map(decodePathSegment);
+  if (!segments.length) {
+    return '';
+  }
+
+  const rootLang = knownLang(segments[0]);
+  if (rootLang) {
+    return rootLang;
+  }
+
+  for (let i = 0; i < segments.length - 1; i++) {
+    const segment = segments[i].toLowerCase();
+    if (segment !== 'manual' && segment !== 'build') {
+      continue;
+    }
+    const lang = knownLang(segments[i + 1]);
+    if (lang) {
+      return lang;
+    }
+  }
+  return '';
+}
+
+function getPageLang() {
+  const pathLang = getPathLang(window.location.pathname);
+  if (pathLang) {
+    return pathLang;
+  }
+
+  const htmlLang = knownLang(document.documentElement.getAttribute('lang'));
+  if (htmlLang) {
+    return htmlLang;
+  }
+
+  const btn = document.querySelector('#lang-popover');
+  const btnLang = btn ? knownLang(btn.textContent) : '';
+  if (btnLang) {
+    return btnLang;
+  }
+
+  const optionsLang = knownLang(DOCUMENTATION_OPTIONS.LANGUAGE);
+  return optionsLang || 'en';
+}
+
+function localLanguagePath(pathname, currentLang, targetLang) {
+  const segments = pathname.split('/');
+  for (let i = 0; i < segments.length - 1; i++) {
+    const segment = decodePathSegment(segments[i]).toLowerCase();
+    if (segment !== 'manual' && segment !== 'build') {
+      continue;
+    }
+    if (knownLang(segments[i + 1]) === currentLang) {
+      segments[i + 1] = targetLang;
+      return segments.join('/');
+    }
+  }
+
+  if (segments.length > 1 && knownLang(segments[1]) === currentLang) {
+    segments[1] = targetLang;
+    return segments.join('/');
+  }
+
+  return '';
+}
 
 class Popover {
   constructor(id) {
@@ -87,10 +183,7 @@ class Popover {
       if (m) {
         release = m[0];
       }
-      let lang = DOCUMENTATION_OPTIONS.LANGUAGE;
-      if (!lang || lang === 'None' || lang === '') {
-        lang = 'en';
-      }
+      let lang = getPageLang();
 
       this.warnOld(release, all_versions);
 
@@ -173,9 +266,19 @@ class Popover {
         clone = template.querySelector('li.selected').cloneNode(true);
         clone.querySelector('span').innerHTML = title;
       } else {
-        pathSplit[2 + that.type] = ix;
         let href = new URL(url);
-        href.pathname = pathSplit.join('/');
+        if (!that.type) {
+          const localPath = localLanguagePath(url.pathname, cur, ix);
+          if (localPath) {
+            href.pathname = localPath;
+          } else {
+            pathSplit[2] = ix;
+            href.pathname = pathSplit.join('/');
+          }
+        } else {
+          pathSplit[3] = ix;
+          href.pathname = pathSplit.join('/');
+        }
         clone = template.firstElementChild.cloneNode(true);
         const link = clone.querySelector('a');
         link.href = href;
@@ -375,11 +478,8 @@ class Popover {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  let lang = DOCUMENTATION_OPTIONS.LANGUAGE;
-  if (!lang || lang === 'None') {
-    lang = 'en';
-  }
-  if (all_langs.hasOwnProperty(lang)) {
+  let lang = getPageLang();
+  if (Object.prototype.hasOwnProperty.call(all_langs, lang)) {
     document.querySelector('#lang-popover').innerHTML = all_langs[lang];
   }
   new Popover('version-popover');
