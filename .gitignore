@@ -28,11 +28,11 @@ __pycache__/
 # Sphinx documentation
 build/
 
+# Project files
+project_files/
+
 # Translation repository
 locale/
 
 # Patchs
 *.orig
-*.rej
-*.diff
-*.patch
