@@ -165,6 +165,14 @@ PO_LOCATION_UP_PREFIX: str = "../../"             # locale/<lang>/LC_MESSAGES â†
 # Plain-text report of misaligned reading-hints (see HINT_NEAR_MISS_RATIO).
 REPEATABLE_MISMATCH_FILENAME: str = "repeatable_mismatch.txt"
 
+# Digest of the record set the artifacts above were last written from. Lets a
+# build that produced an identical inventory skip re-serialising them (the
+# catalogue is ~3 MB and its write is not incremental). Kept in a sidecar file
+# rather than compared against the written PO because the PO embeds a
+# POT-Creation-Date that changes on every build, so byte comparison would
+# never match.
+REPEATABLE_FINGERPRINT_FILENAME: str = "repeatable.fingerprint"
+
 # Names of the conf.py config values that override the filename defaults above.
 CONF_REPEATABLE_PICKLE_FILENAME: str = "repeatable_pickle_filename"
 CONF_REPEATABLE_PO_FILENAME: str = "repeatable_po_filename"
@@ -177,6 +185,15 @@ CONF_REPEATABLE_MISMATCH_FILENAME: str = "repeatable_mismatch_filename"
 # BF_CHECK_REPEATABLE=0 -- for build/timing tests where this QA feature's
 # per-build catalogue write (see build_catalog()) is not wanted.
 CONF_IS_CHECK_REPEATABLE: str = "is_check_repeatable"
+
+# conf.py switch for the reading-hint "pill" rendering only -- the nodes
+# wrapped into the doctree at doctree-resolved and the navigation/TOC title
+# rewriting at html-page-context. Independent of the extraction above: with
+# this False the inventory is still built and repeatable.{po,pkl.gz} still
+# written, only the visible pills are left out. Currently defaults to False
+# because the pill component is being reimplemented; the QA data it depends on
+# is unaffected.
+CONF_IS_PILLING_REPEATABLE: str = "is_pilling_repeatable"
 
 # A terminal bracket whose text is not an exact match for the source msgid is
 # still pilled "as written" when its similarity to the msgid is at least this

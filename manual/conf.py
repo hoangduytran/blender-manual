@@ -311,6 +311,18 @@ figure_language_filename = "{root}{ext}"
 # build/timing tests where that QA feature is not wanted.
 is_check_repeatable = os.environ.get("BF_CHECK_REPEATABLE", "1") != "0"
 
+# Reading-hint "pill" rendering, i.e. the visible English hints wrapped into
+# translated titles/terms and into navigation, TOC and breadcrumb labels.
+#
+# OFF by default: the pill component is being reimplemented. Turn it on for a
+# single build with `make ... IS_PILLING_REPEATABLE=1`, or flip the default
+# here once the rewrite lands.
+#
+# Independent of is_check_repeatable above -- with this off the records are
+# still extracted and repeatable.{po,pkl.gz} still written, only the visible
+# pills are left out of the HTML.
+is_pilling_repeatable = os.environ.get("IS_PILLING_REPEATABLE", "0") != "0"
+
 # shared_assets extension: centralise _static/_images under build/shared and
 # reference them per language via symlink (the ~250 MB image set is copied once,
 # not per language). Defaults below; override per build with the BF_SHARED_* env

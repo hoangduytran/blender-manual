@@ -20,6 +20,7 @@ translated build) is documented in
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -66,6 +67,7 @@ from repeatable_html import (  # noqa: E402
 
 from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     CONF_IS_CHECK_REPEATABLE,
+    CONF_IS_PILLING_REPEATABLE,
     CONF_REPEATABLE_MISMATCH_FILENAME,
     CONF_REPEATABLE_PICKLE_FILENAME,
     CONF_REPEATABLE_PO_FILENAME,
@@ -76,6 +78,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     PILL_EN_CSS_CLASS,
     PILL_NATIVE_CSS_CLASS,
     PO_WIDTH_UNWRAPPED,
+    REPEATABLE_FINGERPRINT_FILENAME,
     REPEATABLE_MISMATCH_FILENAME,
     REPEATABLE_PICKLE_FILENAME,
     REPEATABLE_PO_FILENAME,
@@ -315,6 +318,19 @@ def _is_repeatable_build(app) -> bool:
     return is_html_builder(app) and is_translated_language(app.config.language)
 
 
+def _is_pill_build(app) -> bool:
+    """True when the visible reading-hint pills should be rendered.
+
+    Narrower than :func:`_is_repeatable_build`: the pills are the part that
+    changes rendered HTML (doctree nodes at ``doctree-resolved``, navigation
+    and TOC titles at ``html-page-context``). Extraction and the
+    repeatable.{po,pkl.gz} inventory do not depend on this and keep running
+    when it is False, which is the default while the pill component is being
+    reimplemented.
+    """
+    return _is_repeatable_build(app) and app.config.is_pilling_repeatable
+
+
 def _build_context(app, docname: str) -> ExtractionContext:
     """Assemble the per-document extraction inputs."""
     language = app.config.language
@@ -370,7 +386,7 @@ def on_env_merge_info(app, env, docnames, other) -> None:
 
 def on_doctree_resolved(app, doctree, docname) -> None:
     """WRITE phase: render terminal English hints as pills (stateless)."""
-    if not _is_repeatable_build(app):
+    if not _is_pill_build(app):
         return
     wrap_hints_in_doctree(doctree)
 
@@ -401,7 +417,7 @@ def _rewrite_relation_titles(context: dict, index: dict[str, tuple[str, ...]]) -
 
 def on_html_page_context(app, _pagename, _templatename, context, _doctree) -> None:
     """Write validated navigation pills into HTML before template rendering."""
-    if not _is_repeatable_build(app):
+    if not _is_pill_build(app):
         return
     index = _navigation_hint_index(app)
     context["body"] = rewrite_body_navigation(context.get("body", ""), index)
@@ -423,7 +439,17 @@ def on_html_page_context(app, _pagename, _templatename, context, _doctree) -> No
 
 
 def on_build_finished(app, exception) -> None:
-    """Flush the merged snapshot to pickle + PO once the build succeeds."""
+    """Flush the merged snapshot to pickle + PO once the build succeeds.
+
+    Extraction itself is already incremental: records are captured per
+    document at ``doctree-read`` (so only rebuilt documents are re-extracted)
+    and persist in ``environment.pickle``. Writing them out was not -- it
+    re-serialised every record from every document on every successful build,
+    including one that rebuilt no pages at all. The fingerprint check below
+    makes the write incremental too: an unchanged inventory keeps the existing
+    artifacts and skips both the ~3 MB catalogue rewrite and the re-reporting
+    of conflicts/mismatches that have not changed since the last build.
+    """
     if exception is not None:
         return
     if not _is_repeatable_build(app):
@@ -435,13 +461,89 @@ def on_build_finished(app, exception) -> None:
     _prune_absent_docs(store, env.found_docs)
     all_records = [record for records in store.values() for record in records]
     records_by_doc = group_records_by_doc(all_records)
+
+    fingerprint = _records_fingerprint(records_by_doc)
+    if _artifacts_match(app, fingerprint):
+        logger.info(
+            "[repeatable_builder] inventory unchanged (%d records across %d docs); "
+            "kept existing %s + %s",
+            len(all_records),
+            len(records_by_doc),
+            app.config.repeatable_pickle_filename,
+            app.config.repeatable_po_filename,
+        )
+        return
+
     _write_artifacts(app, records_by_doc)
+    # Only after a successful write, so an interrupted or failed build never
+    # leaves a fingerprint claiming the artifacts on disk are up to date.
+    _write_fingerprint(app, fingerprint)
 
 
 def _prune_absent_docs(store: dict, found_docs) -> None:
     """Remove records for docs no longer present in the project."""
     for docname in [name for name in store if name not in found_docs]:
         del store[docname]
+
+
+def _records_fingerprint(records_by_doc: dict) -> str:
+    """Stable digest identifying this exact record set.
+
+    Digests the records themselves rather than the files they produce: the PO
+    catalogue carries a ``POT-Creation-Date`` that differs on every build, so
+    two runs over an identical inventory always write different bytes.
+    Documents and records are visited in sorted order so the digest does not
+    depend on dictionary iteration order.
+    """
+    hasher = hashlib.sha256()
+    for docname in sorted(records_by_doc):
+        hasher.update(docname.encode(FILE_ENCODING))
+        hasher.update(b"\0")
+        for record in records_by_doc[docname]:
+            hasher.update(repr(record).encode(FILE_ENCODING))
+            hasher.update(b"\0")
+    return hasher.hexdigest()
+
+
+def _fingerprint_path(app) -> Path:
+    return Path(app.outdir) / REPEATABLE_FINGERPRINT_FILENAME
+
+
+def _artifacts_match(app, fingerprint: str) -> bool:
+    """True when the artifacts on disk were written from this record set.
+
+    Requires the artifacts to actually be present, so deleting one (or a
+    ``make clean``) correctly forces a rewrite even though the records are
+    unchanged. Any unreadable or malformed fingerprint means "rewrite".
+    """
+    outdir = Path(app.outdir)
+    for filename in (
+        app.config.repeatable_pickle_filename,
+        app.config.repeatable_po_filename,
+    ):
+        if not (outdir / filename).is_file():
+            return False
+    try:
+        stored = _fingerprint_path(app).read_text(encoding=FILE_ENCODING).strip()
+    except OSError:
+        return False
+    return stored == fingerprint
+
+
+def _write_fingerprint(app, fingerprint: str) -> None:
+    """Record the digest the artifacts were just written from."""
+    try:
+        _fingerprint_path(app).write_text(
+            fingerprint + "\n", encoding=FILE_ENCODING
+        )
+    except OSError as exc:
+        # Not fatal: the artifacts are correct, the next build just cannot
+        # prove it and will rewrite them.
+        logger.warning(
+            "[repeatable_builder] could not write %s: %s",
+            REPEATABLE_FINGERPRINT_FILENAME,
+            exc,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -550,6 +652,15 @@ def setup(app):
         CONF_IS_CHECK_REPEATABLE,
         True,
         _CONFIG_REBUILD_SCOPE,
+        [bool],
+    )
+    # "html" rather than "env": the pills are added during the write phase, so
+    # toggling this rewrites the HTML without re-reading and re-parsing all
+    # 2295 sources the way an "env"-scoped value would.
+    app.add_config_value(
+        CONF_IS_PILLING_REPEATABLE,
+        False,
+        "html",
         [bool],
     )
     app.add_config_value(
