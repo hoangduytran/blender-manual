@@ -170,6 +170,14 @@ CONF_REPEATABLE_PICKLE_FILENAME: str = "repeatable_pickle_filename"
 CONF_REPEATABLE_PO_FILENAME: str = "repeatable_po_filename"
 CONF_REPEATABLE_MISMATCH_FILENAME: str = "repeatable_mismatch_filename"
 
+# conf.py switch: when False, the whole repeatable-record/reading-hints
+# extension is skipped (no extraction, no pill rewriting, no
+# repeatable.{po,pkl.gz} write) on every build, translated or not. Defaults to
+# True (existing behaviour); set to False in conf.py -- or export
+# BF_CHECK_REPEATABLE=0 -- for build/timing tests where this QA feature's
+# per-build catalogue write (see build_catalog()) is not wanted.
+CONF_IS_CHECK_REPEATABLE: str = "is_check_repeatable"
+
 # A terminal bracket whose text is not an exact match for the source msgid is
 # still pilled "as written" when its similarity to the msgid is at least this
 # ratio (difflib.SequenceMatcher on whitespace-normalised, case-folded text).

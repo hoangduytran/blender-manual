@@ -303,6 +303,14 @@ html_static_path = ["../build_files/theme"]
 # explicit locale/<lang>/_images override materializes that one file locally.
 figure_language_filename = "{root}{ext}"
 
+# repeatable_builder/repeatable_extract/repeatable_html extension (translated-
+# language reading-hint QA pills + repeatable.{po,pkl.gz} inventory). Default
+# True (existing behaviour). Its per-build catalogue write is NOT incremental
+# -- it re-serialises every record on every successful translated build, even
+# a no-op one -- so set this False (or export BF_CHECK_REPEATABLE=0) for
+# build/timing tests where that QA feature is not wanted.
+is_check_repeatable = os.environ.get("BF_CHECK_REPEATABLE", "1") != "0"
+
 # shared_assets extension: centralise _static/_images under build/shared and
 # reference them per language via symlink (the ~250 MB image set is copied once,
 # not per language). Defaults below; override per build with the BF_SHARED_* env
@@ -342,12 +350,33 @@ html_use_opensearch = "https://docs.blender.org/manual/{:s}/latest".format(
 )
 
 # Variables available in Jinja2 templates.
-# 'available_langs': language codes built by 'make both'; empty in single-lang
-# builds.  'current_lang': mirrors BF_LANG / -D language passed by the
-# Makefile.  Used by tools/serve_docs.py to inject the local lang switcher,
-# and optionally by sidebar templates.
+# 'available_langs': every language code that actually has translated
+# messages on disk (English plus each locale/<code>/LC_MESSAGES/blender_manual.po).
+# Read from disk, NOT from the BF_LANGS environment variable: BF_LANGS is a
+# per-invocation "which of these do I want to (re)build right now" list (e.g.
+# "make build BF_LANGS=en" vs "make liveall BF_LANGS='en vi ru'"), and it is a
+# 'html'-category config value, meaning Sphinx re-hashes it into .buildinfo on
+# every build and treats any change as "the whole site configuration changed" -
+# forcing a full rebuild of every page in every language even when only the
+# requested subset differs, not the actual content. Deriving this from the
+# locale/ directory instead keeps the hash stable across ordinary invocations,
+# and only legitimately changes when a language is genuinely added or removed.
+# 'current_lang': mirrors BF_LANG / -D language passed by the Makefile.
+# Used by tools/serve_docs.py to inject the local lang switcher, and
+# optionally by sidebar templates.
+def _detect_available_langs():
+    langs = ["en"]
+    locale_dir = os.path.join(os.path.dirname(__file__), "..", "locale")
+    if os.path.isdir(locale_dir):
+        for name in sorted(os.listdir(locale_dir)):
+            po_path = os.path.join(locale_dir, name, "LC_MESSAGES", "blender_manual.po")
+            if name != "en" and os.path.isfile(po_path):
+                langs.append(name)
+    return langs
+
+
 html_context = {
-    "available_langs": os.environ.get("BF_LANGS", "").split(),
+    "available_langs": _detect_available_langs(),
     "current_lang": os.environ.get("BF_LANG", language),
 }
 

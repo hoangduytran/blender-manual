@@ -680,8 +680,13 @@ def build_catalog(
         for record in records:
             by_msgid.setdefault(record.msgid, []).append(record)
 
+    # Babel's Locale.parse() only accepts the underscore form ("zh_Hans"), not
+    # the hyphenated BCP-47 form ("zh-hans") that Sphinx/this repo use
+    # everywhere else (BF_LANG, locale/<code>/, build/<code>/). Normalise for
+    # this one Babel call only -- `language` itself (and every directory name
+    # derived from it elsewhere) is left untouched.
     catalog = Catalog(
-        locale=language,
+        locale=language.replace("-", "_"),
         domain=REPEATABLE_PO_DOMAIN,
         project=project,
         version=version,

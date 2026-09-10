@@ -65,6 +65,7 @@ from repeatable_html import (  # noqa: E402
 )
 
 from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
+    CONF_IS_CHECK_REPEATABLE,
     CONF_REPEATABLE_MISMATCH_FILENAME,
     CONF_REPEATABLE_PICKLE_FILENAME,
     CONF_REPEATABLE_PO_FILENAME,
@@ -302,7 +303,15 @@ def wrap_hints_in_doctree(doctree: nodes.document) -> None:
 
 
 def _is_repeatable_build(app) -> bool:
-    """True only for a translated-language HTML build."""
+    """True only for a translated-language HTML build with the feature enabled.
+
+    ``is_check_repeatable`` (conf.py, default True) is the master switch: set
+    it False -- or export ``BF_CHECK_REPEATABLE=0`` -- to skip extraction,
+    pill rewriting, and the per-build repeatable.{po,pkl.gz} write entirely,
+    e.g. for build/timing tests where this QA feature is not wanted.
+    """
+    if not app.config.is_check_repeatable:
+        return False
     return is_html_builder(app) and is_translated_language(app.config.language)
 
 
@@ -537,6 +546,12 @@ def _write_catalog_atomic(catalog, po_path: Path) -> None:
 
 def setup(app):
     """Register config values, the pill node, and the lifecycle handlers."""
+    app.add_config_value(
+        CONF_IS_CHECK_REPEATABLE,
+        True,
+        _CONFIG_REBUILD_SCOPE,
+        [bool],
+    )
     app.add_config_value(
         CONF_REPEATABLE_PICKLE_FILENAME,
         REPEATABLE_PICKLE_FILENAME,

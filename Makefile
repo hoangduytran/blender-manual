@@ -9,7 +9,8 @@ Convenience targets provided for building docs.
 
 - setup                to install Sphinx in a virtual environment.
 - html (default)       to build HTML documentation.
-- livehtml             to auto build HTML on file changes on host on localhost.
+- livehtml             to auto build one language (BF_LANG) to build/<lang>/,
+                       serving it on host on localhost (own dev server).
 - livehtml-direct      to auto build one language to build/<lang>/ (use with 'make serve').
 - build                to build all BF_LANGS to build/<lang>/ each.
 - remake               to clean build/ and rebuild all BF_LANGS.
@@ -188,12 +189,17 @@ SMART_MO_ARGS = --language=$(BF_LANG) \
 SMART_MO_LIVE_EXTRA_ARGS = --no-touch-rst
 
 # --- One-shot HTML build ----------------------------------------------------
+# Same build/<lang> + build/.doctrees/<lang> layout as html-direct/livehtml/
+# liveall, so there is exactly one cache per language, never a second
+# "build/html" copy that can silently drift out of sync with it.
 html: .SPHINXBUILD_EXISTS
 	@python3 tools/translations/smart_mo_compile.py $(SMART_MO_ARGS) \
-	    --doctree-dir=$(BUILDDIR)/doctrees
-	$(SPHINXBUILD) -M html "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
+	    --doctree-dir=$(BUILDDIR)/.doctrees/$(BF_LANG)
+	$(SPHINXBUILD) -b html "$(SOURCEDIR)" "$(BUILDDIR)/$(BF_LANG)" \
+	    $(SPHINXOPTS) \
+	    -d "$(BUILDDIR)/.doctrees/$(BF_LANG)" $(O)
 	@echo "To view, run:"
-	@echo "  "$(OPEN_CMD) $(shell pwd)"/$(BUILDDIR)/html/index.html"
+	@echo "  "$(OPEN_CMD) $(shell pwd)"/$(BUILDDIR)/$(BF_LANG)/index.html"
 
 # --- Continuous-rebuild HTML server -----------------------------------------
 livehtml:
@@ -208,7 +214,7 @@ livehtml:
 	    if [ -d "locale/$(BF_LANG)/$$ov" ]; then watch_opt="$$watch_opt --watch locale/$(BF_LANG)/$$ov"; fi; \
 	done; \
 	$(SPHINXAUTOBUILD) \
-	    --pre-build "python3 tools/translations/smart_mo_compile.py $(SMART_MO_ARGS) --doctree-dir=$(BUILDDIR)/html/.doctrees $(SMART_MO_LIVE_EXTRA_ARGS)" \
+	    --pre-build "python3 tools/translations/smart_mo_compile.py $(SMART_MO_ARGS) --doctree-dir=$(BUILDDIR)/.doctrees/$(BF_LANG) $(SMART_MO_LIVE_EXTRA_ARGS)" \
 	    $$watch_opt \
 	    $(LIVE_WATCH_DIRS) \
 	    --ignore "*/LC_MESSAGES/*.mo" \
@@ -217,7 +223,8 @@ livehtml:
 	    --ignore "$(BUILDDIR)/.i18n_shards/*" \
 	    --ignore "$(BUILDDIR)/.translation_cache/*" \
 	    --open-browser --delay 0 \
-	    "$(SOURCEDIR)" "$(BUILDDIR)/html" $(SPHINXOPTS) $(O)
+	    "$(SOURCEDIR)" "$(BUILDDIR)/$(BF_LANG)" $(SPHINXOPTS) \
+	    -d "$(BUILDDIR)/.doctrees/$(BF_LANG)" $(O)
 
 # --- Per-language live rebuild (pair with 'make serve' in another terminal) -
 livehtml-direct:
