@@ -21,6 +21,7 @@ watcher per language; it delegates to the same helpers.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import threading
@@ -31,11 +32,17 @@ from pathlib import Path
 # Optional imports — fall back gracefully when unavailable.
 # ---------------------------------------------------------------------------
 try:
-    from translations.smart_mo_compile import ConfigRecord as _ConfigRecord
-    _HAS_CONFIG_RECORD = True
-except (ImportError, SystemExit):
-    _ConfigRecord = None  # type: ignore[assignment,misc]
-    _HAS_CONFIG_RECORD = False
+    from common import build_commands as _commands  # type: ignore[import-not-found]
+    from common.build_config import (  # type: ignore[import-not-found]
+        BuildConfigError as _BuildConfigError,
+        MultiLanguageBuildConfig as _BuildConfig,
+    )
+    _HAS_BUILD_CONFIG = True
+except ImportError:
+    _commands = None  # type: ignore[assignment]
+    _BuildConfig = None  # type: ignore[assignment,misc]
+    _BuildConfigError = Exception  # type: ignore[assignment,misc]
+    _HAS_BUILD_CONFIG = False
 
 try:
     from common.constants import (  # type: ignore[import-not-found]
@@ -114,22 +121,43 @@ def _find_changed_rst_paths(old: _Snapshot, new: _Snapshot) -> set[str]:
 
 
 # ---------------------------------------------------------------------------
-# ConfigRecord factory
+# Build configuration lookup
 # ---------------------------------------------------------------------------
 
-def _config_for(project_root: Path, lang: str):
-    """Return a ConfigRecord for *lang*, or None if the import is unavailable."""
-    if not _HAS_CONFIG_RECORD or _ConfigRecord is None:
+_RESOLVED: dict = {}
+
+
+def _config_for(project_root: Path, lang: str, build_config=None):
+    """The canonical build configuration to use for *lang*, or None.
+
+    Prefers the record the server was started with (the launcher's snapshot,
+    passed down by serve_docs). Standalone, the same resolver reads the
+    environment once for the whole project and the result is cached. Returns
+    None when *lang* is not part of the configuration: a language added to
+    locale/ after startup still gets its search index refreshed, but an HTML
+    rebuild needs the resolved paths, so it is skipped with a log line.
+    """
+    if not _HAS_BUILD_CONFIG or _BuildConfig is None:
         return None
+    cfg = build_config
+    if cfg is None:
+        cfg = _RESOLVED.get(project_root)
+        if cfg is None:
+            try:
+                cfg = _BuildConfig.from_environment(os.environ, project_root)
+            except _BuildConfigError as exc:
+                debug_log("[POWatcher] cannot resolve the build configuration: %s", exc)
+                return None
+            _RESOLVED[project_root] = cfg
     try:
-        return _ConfigRecord.from_project(project_root, lang)
-    except Exception as exc:
-        debug_log("[POWatcher] ConfigRecord.from_project failed for %s: %s", lang, exc)
+        cfg.for_language(lang)
+    except _BuildConfigError:
         return None
+    return cfg
 
 
 # ---------------------------------------------------------------------------
-# Build steps
+# Build steps (command lines come from common.build_commands -- one spelling)
 # ---------------------------------------------------------------------------
 
 def _rebuild_index(
@@ -139,26 +167,21 @@ def _rebuild_index(
     lang: str,
     cfg=None,
 ) -> None:
-    """Run ``index_builder.py`` as a child process.
-
-    Reads the PO file directly — no Sphinx run required.  When *cfg* is
-    provided its conf.py-derived values override index_builder's defaults.
-    """
-    script = Path(__file__).parent / "index_builder.py"
-    cmd = [
-        sys.executable, str(script),
-        "--po",    str(po_path),
-        "--rst",   str(rst_root),
-        "--build", str(build_dir),
-        "--lang",  lang,
-    ]
-    if cfg is not None:
-        cmd += [
-            f"--rst-suffix={cfg.rst_suffix}",
-            f"--html-suffix={cfg.html_page_suffix}",
-            f"--index-filename={cfg.search_index_filename}",
+    """Run ``index_builder.py`` as a child process (reads the PO directly)."""
+    if cfg is not None and _commands is not None:
+        cmd = _commands.index_builder_argv(cfg, lang)
+        env = _commands.child_environment(cfg, lang)
+    else:
+        script = Path(__file__).parent / "index_builder.py"
+        cmd = [
+            sys.executable, str(script),
+            "--po",    str(po_path),
+            "--rst",   str(rst_root),
+            "--build", str(build_dir),
+            "--lang",  lang,
         ]
-    subprocess.run(cmd, check=False)
+        env = None
+    subprocess.run(cmd, check=False, env=env)
 
 
 def _rebuild_html(
@@ -183,51 +206,33 @@ def _rebuild_html(
 
     if cfg is None:
         cfg = _config_for(project_root, lang)
-    if cfg is None:
+    if cfg is None or _commands is None:
         debug_log(
-            "[POWatcher] ConfigRecord unavailable; skipping HTML rebuild for %s", lang,
+            "[POWatcher] no build configuration for %s; skipping HTML rebuild", lang,
         )
         return
 
+    env = _commands.child_environment(cfg, lang)
+
     # Step 1: recompile PO → per-document MO shards
-    if cfg.smart_mo_script is not None and cfg.smart_mo_script.exists():
-        subprocess.run(
-            [
-                sys.executable, str(cfg.smart_mo_script),
-                f"--language={cfg.language}",
-                f"--cache-dir={cfg.cache_dir}",
-                f"--shard-root={cfg.shard_root}",
-                f"--doctree-dir={cfg.doctree_dir}",
-                "--no-touch-rst",
-            ],
-            check=False,
-            cwd=str(project_root),
-        )
+    subprocess.run(
+        _commands.smart_mo_argv(cfg, lang), check=False, cwd=str(project_root), env=env,
+    )
 
     # Step 2: Sphinx HTML build — targeted when changed files are known
-    cmd = [
-        cfg.sphinx_build_cmd,
-        "-b", cfg.sphinx_builder,
-        str(cfg.srcdir), str(build_dir),
-        "-j", cfg.sphinx_jobs,
-        "-D", f"language={cfg.language}",
-        "-d", str(cfg.doctree_dir),
-        "-q",
-    ]
-    if changed_rst_paths:
-        resolved: list[str] = []
-        for rst_rel in sorted(changed_rst_paths):
-            # rst_rel is e.g. "manual/editors/3dview/controls/snapping.rst"
-            full = cfg.srcdir.parent / rst_rel
-            if full.exists():
-                resolved.append(str(full))
-        if resolved:
-            cmd += resolved
-            debug_log(
-                "[POWatcher] targeted HTML rebuild: %s",
-                ", ".join(Path(p).name for p in resolved),
-            )
-    subprocess.run(cmd, check=False, cwd=str(project_root))
+    resolved: list[str] = []
+    for rst_rel in sorted(changed_rst_paths or ()):
+        # rst_rel is e.g. "manual/editors/3dview/controls/snapping.rst"
+        full = cfg.project_root / rst_rel
+        if full.exists():
+            resolved.append(str(full))
+    if resolved:
+        debug_log(
+            "[POWatcher] targeted HTML rebuild: %s",
+            ", ".join(Path(p).name for p in resolved),
+        )
+    cmd = _commands.sphinx_build_argv(cfg, lang, quiet=True, filenames=resolved)
+    subprocess.run(cmd, check=False, cwd=str(project_root), env=env)
 
 
 # ---------------------------------------------------------------------------
@@ -258,6 +263,9 @@ class MultiPOWatcher(threading.Thread):
                    per-language sub-dirs are derived as ``build/<lang>/``
     invalidate   : callable(lang) that evicts the in-memory search-index cache
     interval     : poll interval in seconds (default 5)
+    build_config : the resolved MultiLanguageBuildConfig the server was
+                   started with; command lines for the rebuild steps are
+                   derived from it (see common.build_commands)
     rebuild_html : when True (default) a PO change also triggers a targeted
                    Sphinx HTML rebuild.  Set False under ``make liveall``,
                    where sphinx-autobuild already rebuilds HTML — leaving it
@@ -277,6 +285,7 @@ class MultiPOWatcher(threading.Thread):
         invalidate,
         interval: int = 5,
         rebuild_html: bool = True,
+        build_config=None,
     ) -> None:
         super().__init__(name="MultiPOWatcher")
         self.project_root = project_root
@@ -284,6 +293,9 @@ class MultiPOWatcher(threading.Thread):
         self.invalidate = invalidate
         self.interval = interval
         self.rebuild_html = rebuild_html
+        # The launcher's resolved configuration (serve_docs passes it through);
+        # None means "resolve from the environment once, on first use".
+        self.build_config = build_config
         self.rst_root = project_root / _RST_SOURCE_DIR
 
         # Per-language state; populated by _sync_langs()
@@ -362,7 +374,7 @@ class MultiPOWatcher(threading.Thread):
     def _on_change(self, lang: str, state: _LangState, new_mtime: float) -> None:
         """Handle a detected PO mtime change for *lang*."""
         state.last_mtime = new_mtime
-        cfg = _config_for(self.project_root, lang)
+        cfg = _config_for(self.project_root, lang, getattr(self, "build_config", None))
 
         new_snapshot = _load_po_snapshot(state.po_path)
         changed_rst: set[str] | None = (

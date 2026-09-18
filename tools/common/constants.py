@@ -44,6 +44,71 @@ PO_CATALOG_NAME: str = "blender_manual"   # gettext_compact value in conf.py
 PO_FILENAME: str = "blender_manual.po"
 
 # ---------------------------------------------------------------------------
+# Canonical build configuration (tools/common/build_config.py)
+#
+# The multi-language build resolves Make/CLI/environment inputs ONCE into an
+# immutable MultiLanguageBuildConfig. These are the only environment-variable
+# names the resolver understands, the on-disk layout it derives under the
+# build root, and the defaults it applies. Nothing else in the pipeline reads
+# these variables; child Sphinx processes receive ENV_BUILD_CONFIG (path of the
+# written snapshot) plus ENV_LANGUAGE (which language this child builds).
+# ---------------------------------------------------------------------------
+
+BUILD_CONFIG_SNAPSHOT_FILENAME: str = ".build_config.json"   # <build_root>/…
+BUILD_CONFIG_SCHEMA_VERSION: int = 1
+
+ENV_BUILD_CONFIG: str = "BF_BUILD_CONFIG"          # child boundary: snapshot path
+ENV_LANGUAGE: str = "BF_LANG"                      # child boundary: this child's language
+ENV_LANGUAGES: str = "BF_LANGS"                    # invocation input: requested languages
+ENV_BUILD_ROOT: str = "BUILDDIR"
+ENV_NO_INTERSPHINX: str = "NO_INTERSPHINX"
+ENV_CHECK_REPEATABLE: str = "BF_CHECK_REPEATABLE"
+ENV_PILLING_REPEATABLE: str = "IS_PILLING_REPEATABLE"
+ENV_SHARED_ASSETS: str = "BF_SHARED_ASSETS"
+ENV_SHARED_SUBDIRS: str = "BF_SHARED_SUBDIRS"
+ENV_SHARED_LINK_MODE: str = "BF_SHARED_LINK_MODE"
+ENV_SHARED_COPY_NEW: str = "BF_SHARED_COPY_NEW"
+ENV_SHARED_ROOT: str = "BF_SHARED_ROOT"
+ENV_SHARED_OVERRIDE_ROOT: str = "BF_SHARED_OVERRIDE_ROOT"
+ENV_LIVE: str = "BF_LIVE"
+ENV_JOBS: str = "BF_JOBS"
+ENV_VERBOSE: str = "BF_VERBOSE"
+ENV_SERVE_PORT: str = "BF_PORT"
+ENV_SERVE_HOST: str = "BF_HOST"
+ENV_AUTOBUILD_BASE_PORT: str = "BF_AUTOBUILD_PORT"
+ENV_AUTOBUILD_DELAY: str = "BF_DELAY"
+ENV_OPEN_BROWSER: str = "BF_OPEN_BROWSER"
+ENV_FORCE_REBUILD: str = "BF_FORCE_REBUILD"
+ENV_NO_TOUCH_RST: str = "BF_NO_TOUCH_RST"
+
+DEFAULT_BUILD_ROOT: str = "build"
+DOCTREES_DIRNAME: str = ".doctrees"                # <build_root>/.doctrees/<lang>
+TRANSLATION_CACHE_DIRNAME: str = ".translation_cache"
+I18N_SHARDS_DIRNAME: str = ".i18n_shards"          # <build_root>/.i18n_shards/locale/<lang>/LC_MESSAGES
+SHARED_ASSETS_DIRNAME: str = "shared"              # <build_root>/shared
+DEFAULT_SPHINX_BUILDER: str = "html"
+DEFAULT_SPHINX_JOBS: str = "auto"
+DEFAULT_SERVE_HOST: str = "127.0.0.1"
+DEFAULT_SERVE_PORT: int = 8000
+DEFAULT_AUTOBUILD_BASE_PORT: int = 8081            # one port per language, in language order
+DEFAULT_AUTOBUILD_DELAY: int = 0
+OVERRIDE_SUBDIRS: tuple[str, ...] = ("_images", "_static")   # locale/<lang>/<subdir> overrides
+LIVE_WATCH_DIRS: tuple[str, ...] = ("build_files",)          # extra autobuild --watch dirs
+AUTOBUILD_IGNORE_PATTERNS: tuple[str, ...] = (               # relative to project root
+    "*/LC_MESSAGES/*.mo",
+    "*/LC_MESSAGES/*.hash",
+    "*/LC_MESSAGES/*.lock",
+)
+# Intersphinx is always enabled. "local"/no_intersphinx only changes the cache
+# expiry: a negative limit means the on-disk objects.inv cache never expires,
+# so no network request is made (Sphinx warns and continues if the cache is
+# empty). The value is a Sphinx config option with rebuild scope "" -- it is
+# never part of doctree or HTML identity.
+INTERSPHINX_CACHE_LIMIT_ONLINE: int = 5            # Sphinx default (days)
+INTERSPHINX_CACHE_LIMIT_OFFLINE: int = -1
+OPENSEARCH_URL_TEMPLATE: str = "https://docs.blender.org/manual/{lang}/latest"
+
+# ---------------------------------------------------------------------------
 # Search field identifiers
 # ---------------------------------------------------------------------------
 

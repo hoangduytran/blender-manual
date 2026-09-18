@@ -201,7 +201,7 @@ Runtime route for reviewers
 The orchestration path is deliberately linear::
 
     main
-      -> _parse_args                  create one ConfigRecord
+      -> _parse_args                  create one ShardRunConfig
       -> _main_shard                  validate PO, create dirs, acquire lock
       -> _shard_locked_body           evaluate cache tiers 1 through 3
       -> _shard_tier4_run             select partial or full regeneration
@@ -210,7 +210,7 @@ The orchestration path is deliberately linear::
          -> _emit_shards              write changed bytes, delete stale shards
 
 Transient catalogs, maps, and hashes remain local to the operation that owns
-them. Parsed options and all derived paths live in the same ``ConfigRecord``
+them. Parsed options and all derived paths live in the same ``ShardRunConfig``
 instance passed through the pipeline.
 
 Persistent artifacts
@@ -242,16 +242,17 @@ bytes or the newly assembled payload, rather than an in-place partial pickle.
 from __future__ import annotations
 
 import argparse   # CLI argument parsing (--language, --srcdir, etc.).
-import enum        # ConfPattern enum groups the conf.py-scraping regexes.
+import enum        # CacheKey and the other small enums below.
 import fcntl      # POSIX advisory file lock (LOCK_EX) -- serialises concurrent runs.
 import hashlib    # blake2b for the semantic hash; sha256 for the raw-bytes tier.
 import io         # BytesIO for in-memory shard composition (byte-compare before write).
 import os         # os.utime (mtime stamping), os.replace (atomic rename), os.fdopen.
 import pickle     # tiered-cache file format (mtime + hashes + old_map).
-import re         # conf.py scalar extraction (see ConfPattern).
+import re         # slug / path regexes.
 import sys        # sys.stderr / sys.exit / __name__ entry point.
 import tempfile   # mkstemp / NamedTemporaryFile for atomic writes to .mo, .hash, .cache.
 import time       # tier-4 wall-time logging.
+import dataclasses  # dataclasses.replace() on the frozen build config
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath  # PurePosixPath for shard slug normalisation.
 
@@ -289,261 +290,123 @@ class CacheKey(str, enum.Enum):
     DOC_TO_MSGIDS = "doc_to_msgids"  # index: document slug -> msgids
     DOC_HASHES = "doc_hashes"      # per-document emitted shard hashes
 
-# Named capture group shared by every ConfPattern below. Each regex captures
-# the quoted setting value under this name, so the scraper reads
-# `match.group(_CONF_VALUE)` instead of a positional `match.group(1)`.
-_CONF_VALUE = "value"
+
+# tools/ on sys.path so the canonical build configuration is importable when
+# this file runs as a script (python3 tools/translations/smart_mo_compile.py).
+_TOOLS_DIR = Path(__file__).resolve().parents[1]
+if str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
+from common.build_config import (  # noqa: E402
+    BuildConfigError,
+    LanguageBuildConfig,
+    MultiLanguageBuildConfig,
+)
 
 
-class ConfPattern(enum.Enum):
-    """Line-regexes that scrape scalar settings out of ``manual/conf.py``.
+@dataclass(frozen=True)
+class ShardRunConfig:
+    """One language's view of the canonical build configuration for a shard run.
 
-    These run via plain ``re.search`` (never ``exec``) so Sphinx-specific
-    globals such as ``tags`` or ``sphinx.version_info`` are never evaluated.
-
-    Each member's ``.name`` is the :class:`ConfigRecord` field the match
-    populates, and each ``.value`` is a regex with a single ``(?P<value>...)``
-    group capturing the quoted setting. :meth:`ConfPattern.scan` walks every
-    member, so adding a setting is one line here with no scraper changes.
+    Not a configuration *source*. It is derived from
+    :class:`~common.build_config.MultiLanguageBuildConfig` by
+    :meth:`from_build_config` and exposes the per-language paths and the
+    translation options under the names the pipeline below uses. Its
+    predecessor (``ShardRunConfig``) parsed its own path arguments and scraped
+    ``manual/conf.py`` -- a second interpretation of the build's inputs that
+    could disagree with the Makefile and with Sphinx. Now the launcher resolves
+    every input once and hands this script the snapshot (``--build-config``).
     """
 
-    # blender_version = "5.3"
-    blender_version = r'^blender_version\s*=\s*["\'](?P<value>[^"\']+)["\']'
-    # gettext_compact = "blender_manual" (appears in the legacy_gettext branch)
-    domain = r'gettext_compact\s*=\s*["\'](?P<value>[^"\']+)["\']'
-    # source_suffix = [".rst"]  or  {".rst": "restructuredtext"}
-    rst_suffix = r'^source_suffix\s*=\s*[\[{]\s*["\'](?P<value>[^"\']+)["\']'
-    # html_page_suffix = ".html"
-    html_page_suffix = r'^html_page_suffix\s*=\s*["\'](?P<value>[^"\']+)["\']'
-    # search_index_filename = "searchindex.pkl.gz"
-    search_index_filename = r'^search_index_filename\s*=\s*["\'](?P<value>[^"\']+)["\']'
-    # html_builder_name = "html"
-    html_builder_name = r'^html_builder_name\s*=\s*["\'](?P<value>[^"\']+)["\']'
-    # language = "en" (source/default language)
-    default_language = r'^language\s*=\s*["\'](?P<value>[^"\']+)["\']'
+    build: MultiLanguageBuildConfig
+    record: LanguageBuildConfig
 
     @classmethod
-    def scan(cls, text: str) -> dict[str, str]:
-        """Return ``{field name: captured value}`` for every member that matches."""
-        values: dict[str, str] = {}
-        for pattern in cls:
-            m = re.search(pattern.value, text, re.MULTILINE)
-            if m:
-                values[pattern.name] = m.group(_CONF_VALUE)
-        return values
+    def from_build_config(
+        cls, build: MultiLanguageBuildConfig, language: str
+    ) -> "ShardRunConfig":
+        return cls(build=build, record=build.for_language(language))
 
+    # --- identity -----------------------------------------------------------
+    @property
+    def language(self) -> str:
+        return self.record.language
 
-@dataclass
-class ConfigRecord:
-    """Parsed CLI configuration and all paths derived from it.
+    @property
+    def is_translated(self) -> bool:
+        return self.record.is_translated
 
-    The record is created once by :func:`_parse_args` and the same instance is
-    passed through the build pipeline. Runtime data such as catalogs, hashes,
-    and cache payloads deliberately remain outside this configuration.
-    """
+    @property
+    def domain(self) -> str:
+        return self.record.domain
 
-    # Locale code compiled by this run; e.g. "vi" ("en" is a no-op).
-    language: str
+    # --- invocation-wide paths --------------------------------------------
+    @property
+    def srcdir(self) -> Path:
+        return self.build.source_dir
 
-    # Root containing the manual's RST sources; e.g. Path("/repo/manual").
-    srcdir: Path
+    @property
+    def locale_dir(self) -> Path:
+        return self.build.locale_root
 
-    # Root containing one directory per translation locale; e.g. Path("/repo/locale").
-    locale_dir: Path
+    # --- per-language paths -----------------------------------------------
+    @property
+    def doctree_dir(self) -> Path:
+        return self.record.doctree_dir
 
-    # Sphinx doctree state checked during first-run cleanup;
-    # e.g. Path("/repo/build/.doctrees/vi").
-    doctree_dir: Path
+    @property
+    def cache_dir(self) -> Path:
+        return self.record.translation_cache_dir
 
-    # Gettext catalog basename without an extension; e.g. "blender_manual".
-    domain: str
+    @property
+    def shard_root(self) -> Path:
+        return self.record.translation_shard_root
 
-    # Persistent hashes, indexes, snapshots, and locks;
-    # e.g. Path("/repo/build/.translation_cache").
-    cache_dir: Path
+    @property
+    def po_dir(self) -> Path:
+        return self.record.po_dir
 
-    # Root receiving generated per-document MO catalogs;
-    # e.g. Path("/repo/build/.i18n_shards/locale").
-    shard_root: Path
+    @property
+    def po_path(self) -> Path:
+        assert self.record.po_path is not None
+        return self.record.po_path
 
-    # Bypass cache tiers 1-3 and execute tier 4; e.g. True for --force-rebuild.
-    force_rebuild: bool
+    @property
+    def legacy_mo_path(self) -> Path:
+        return self.record.legacy_mo_path
 
-    # Avoid touching affected RST mtimes; e.g. True for --no-touch-rst.
-    no_touch_rst: bool
+    @property
+    def cache_path(self) -> Path:
+        return self.record.cache_path
 
-    # Enable detailed diagnostic output; e.g. True for --verbose.
-    verbose: bool
+    @property
+    def lock_path(self) -> Path:
+        return self.record.lock_path
 
-    # Suppress normal summary output; e.g. True for --quiet.
-    quiet: bool
+    @property
+    def snapshot_path(self) -> Path:
+        return self.record.snapshot_path
 
-    # --- Optional fields populated by from_project() or left at defaults ---
+    @property
+    def shard_lc_dir(self) -> Path:
+        return self.record.shard_lc_dir
 
-    # Blender version string read from manual/conf.py; e.g. "5.3".
-    blender_version: str = field(default="")
+    # --- translation options ----------------------------------------------
+    @property
+    def force_rebuild(self) -> bool:
+        return self.build.translation.force_rebuild
 
-    # Path to manual/conf.py used to populate blender_version and domain;
-    # e.g. Path("/repo/manual/conf.py").
-    conf_py_path: Path | None = field(default=None)
+    @property
+    def no_touch_rst(self) -> bool:
+        return self.build.translation.no_touch_rst
 
-    # sphinx-build executable; absolute path when the project venv is used,
-    # bare "sphinx-build" as a PATH fallback.
-    sphinx_build_cmd: str = field(default="sphinx-build")
+    @property
+    def verbose(self) -> bool:
+        return self.build.translation.verbose
 
-    # sphinx-build -b argument; e.g. "html".
-    sphinx_builder: str = field(default="html")
+    @property
+    def quiet(self) -> bool:
+        return self.build.translation.quiet
 
-    # sphinx-build -j argument; e.g. "auto".
-    sphinx_jobs: str = field(default="auto")
-
-    # Absolute path to tools/translations/smart_mo_compile.py; None when the
-    # script cannot be located (e.g. inside a redistributed package).
-    smart_mo_script: Path | None = field(default=None)
-
-    # RST source file extension read from conf.py source_suffix; e.g. ".rst".
-    rst_suffix: str = field(default=".rst")
-
-    # HTML output page extension read from conf.py html_page_suffix; e.g. ".html".
-    html_page_suffix: str = field(default=".html")
-
-    # Search index pickle filename read from conf.py; e.g. "searchindex.pkl.gz".
-    search_index_filename: str = field(default="searchindex.pkl.gz")
-
-    # Sphinx builder name / fallback output subdirectory read from conf.py;
-    # e.g. "html" (the output dir used by 'make html' for English).
-    html_builder_name: str = field(default="html")
-
-    # Default/source language read from conf.py language setting; e.g. "en".
-    # Used by index_loader to identify which language falls back to html_builder_name/.
-    default_language: str = field(default="en")
-
-    # --- Derived paths (not __init__ parameters) ---
-
-    # Directory containing the selected locale's source catalog;
-    # e.g. Path("/repo/locale/vi/LC_MESSAGES").
-    po_dir: Path = field(init=False)
-
-    # Canonical source PO read by the compiler;
-    # e.g. Path("/repo/locale/vi/LC_MESSAGES/blender_manual.po").
-    po_path: Path = field(init=False)
-
-    # Obsolete monolithic MO removed after shard generation;
-    # e.g. Path("/repo/locale/vi/LC_MESSAGES/blender_manual.mo").
-    legacy_mo_path: Path = field(init=False)
-
-    # Serialized tier cache for this locale;
-    # e.g. Path("/repo/build/.translation_cache/vi.pkl").
-    cache_path: Path = field(init=False)
-
-    # Advisory lock preventing overlapping runs for this locale;
-    # e.g. Path("/repo/build/.translation_cache/vi.lock").
-    lock_path: Path = field(init=False)
-
-    # Previous normalized PO used to detect changed translations;
-    # e.g. Path("/repo/build/.translation_cache/vi.po.snapshot").
-    snapshot_path: Path = field(init=False)
-
-    # Output directory containing one generated MO file per document;
-    # e.g. Path("/repo/build/.i18n_shards/locale/vi/LC_MESSAGES").
-    shard_lc_dir: Path = field(init=False)
-
-    def __post_init__(self) -> None:
-        """Resolve input directories and populate their dependent paths."""
-        self.srcdir = Path(self.srcdir).resolve()
-        self.locale_dir = Path(self.locale_dir).resolve()
-        self.doctree_dir = Path(self.doctree_dir).resolve()
-        self.cache_dir = Path(self.cache_dir).resolve()
-        self.shard_root = Path(self.shard_root).resolve()
-
-        self.po_dir = self.locale_dir / self.language / "LC_MESSAGES"
-        self.po_path = self.po_dir / f"{self.domain}.po"
-        self.legacy_mo_path = self.po_path.with_suffix(".mo")
-        self.cache_path = self.cache_dir / f"{self.language}.pkl"
-        self.lock_path = self.cache_dir / f"{self.language}.lock"
-        self.snapshot_path = self.cache_dir / f"{self.language}.po.snapshot"
-        self.shard_lc_dir = self.shard_root / self.language / "LC_MESSAGES"
-
-    @staticmethod
-    def _read_conf_py(conf_py_path: Path) -> dict[str, str]:
-        """Extract key values from manual/conf.py without running Sphinx.
-
-        Delegates to :meth:`ConfPattern.scan`, which uses regex so
-        Sphinx-specific globals (``tags``, ``sphinx.version_info``) are never
-        evaluated. Returns a dict keyed by :class:`ConfigRecord` field name
-        (e.g. ``blender_version``, ``domain``) for every setting that matched.
-        """
-        try:
-            text = conf_py_path.read_text("utf-8")
-        except OSError:
-            return {}
-        return ConfPattern.scan(text)
-
-    @classmethod
-    def from_project(
-        cls,
-        project_root: Path,
-        lang: str,
-        *,
-        build_subdir: str = "build",
-        no_touch_rst: bool = True,
-        quiet: bool = True,
-    ) -> "ConfigRecord":
-        """Create a ConfigRecord from the project root and a language code.
-
-        Reads ``blender_version`` and the gettext domain from
-        ``manual/conf.py``, locates ``sphinx-build`` in the project venv,
-        and derives all build paths from *project_root* using the same
-        directory layout that the Makefile expects.
-
-        Parameters
-        ----------
-        project_root : absolute path to the repository root
-        lang         : language code, e.g. ``"vi"``
-        build_subdir : name of the top-level build directory (default ``"build"``)
-        no_touch_rst : passed through to ``smart_mo_compile --no-touch-rst``
-        quiet        : suppress summary lines in both smart_mo and sphinx
-        """
-        project_root = Path(project_root).resolve()
-        build_root = project_root / build_subdir
-        conf_path = project_root / "manual" / "conf.py"
-        conf_values = cls._read_conf_py(conf_path)
-
-        sphinx_cmd = "sphinx-build"
-        for candidate in [
-            project_root / ".venv" / "bin" / "sphinx-build",
-            project_root / ".venv" / "Scripts" / "sphinx-build.exe",
-        ]:
-            if candidate.exists():
-                sphinx_cmd = str(candidate)
-                break
-
-        smart_mo = project_root / "tools" / "translations" / "smart_mo_compile.py"
-
-        return cls(
-            language=lang,
-            srcdir=project_root / "manual",
-            locale_dir=project_root / "locale",
-            doctree_dir=build_root / ".doctrees" / lang,
-            domain=conf_values.get("domain", "blender_manual"),
-            cache_dir=build_root / ".translation_cache",
-            shard_root=build_root / ".i18n_shards" / "locale",
-            force_rebuild=False,
-            no_touch_rst=no_touch_rst,
-            verbose=False,
-            quiet=quiet,
-            blender_version=conf_values.get("blender_version", ""),
-            conf_py_path=conf_path,
-            sphinx_build_cmd=sphinx_cmd,
-            sphinx_builder=conf_values.get("html_builder_name", "html"),
-            sphinx_jobs="auto",
-            smart_mo_script=smart_mo if smart_mo.exists() else None,
-            rst_suffix=conf_values.get("rst_suffix", ".rst"),
-            html_page_suffix=conf_values.get("html_page_suffix", ".html"),
-            search_index_filename=conf_values.get("search_index_filename", "searchindex.pkl.gz"),
-            html_builder_name=conf_values.get("html_builder_name", "html"),
-            default_language=conf_values.get("default_language", "en"),
-        )
 
 
 # All PO/MO I/O lives behind these two imports.
@@ -653,7 +516,7 @@ def _hash_catalog(catalog) -> str:
     return h.hexdigest()
 
 
-def _hash_shard_layout(catalog, config_record: ConfigRecord) -> str:
+def _hash_shard_layout(catalog, config_record: ShardRunConfig) -> str:
     """Hash the effective msgid -> document-slug mapping for shard placement.
 
     In the monolithic PO, `#:` location comments look like translator metadata,
@@ -701,7 +564,7 @@ def _msgid_to_translation(catalog) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 def _resolve_location(
-    filename: str, config_record: ConfigRecord,
+    filename: str, config_record: ShardRunConfig,
 ) -> Path | None:
     """Resolve a `#:` location string to an existing file under srcdir, or None.
 
@@ -774,7 +637,7 @@ def _resolve_location(
 
 
 def _msgid_to_locations(
-    catalog, config_record: ConfigRecord,
+    catalog, config_record: ShardRunConfig,
 ) -> dict[str, set[Path]]:
     """Build `{msgid: {rst_path, ...}}` for every catalog entry with `#:` lines.
 
@@ -879,7 +742,7 @@ def _touch_rst_paths(paths: set[Path]) -> None:
 
 def _log_rst_touch(
     paths: set[Path], changed_count: int, missing: int,
-    config_record: ConfigRecord, *, unit: str = "changed msgid(s)",
+    config_record: ShardRunConfig, *, unit: str = "changed msgid(s)",
 ) -> None:
     """Emit the standard one-line RST touch summary."""
     if config_record.quiet:
@@ -898,7 +761,7 @@ def _log_rst_touch(
 
 
 def _touch_rsts_for_msgids(
-    catalog, msgids: set[str], config_record: ConfigRecord,
+    catalog, msgids: set[str], config_record: ShardRunConfig,
 ) -> tuple[set[Path], int]:
     """Bump mtime on every RST referenced by any msgid in `msgids`.
 
@@ -925,7 +788,7 @@ def _touch_rsts_for_msgids(
 
 
 def _touch_rsts_for_snapshot_diff(
-    catalog, config_record: ConfigRecord,
+    catalog, config_record: ShardRunConfig,
 ) -> int:
     """Touch RSTs for every msgid that changed vs the snapshot.
 
@@ -1118,7 +981,7 @@ def _slug_from_resolved(resolved_rst: Path, srcdir_resolved: Path) -> str | None
 
 
 def _build_msgid_to_docs(
-    catalog, config_record: ConfigRecord,
+    catalog, config_record: ShardRunConfig,
 ) -> dict[str, set[str]]:
     """Build `{msgid: set of doc slugs that reference it}`.
 
@@ -1182,7 +1045,7 @@ def _new_sub_catalog(source_catalog):
     return sub
 
 
-def _collect_rst_slugs(config_record: ConfigRecord) -> set[str]:
+def _collect_rst_slugs(config_record: ShardRunConfig) -> set[str]:
     """Return doc slugs for every `.rst` under `srcdir` (recursive)."""
     srcdir_r = config_record.srcdir
     out: set[str] = set()
@@ -1209,7 +1072,7 @@ def _populate_translated_shards(
 
 
 def _add_empty_shards_for_untranslated(
-    catalog, shards: dict[str, object], config_record: ConfigRecord,
+    catalog, shards: dict[str, object], config_record: ShardRunConfig,
 ) -> None:
     """Insert header-only shards for every RST that has no translations.
 
@@ -1243,7 +1106,7 @@ def _add_orphan_shard(
 
 
 def _catalog_to_shards(
-    catalog, config_record: ConfigRecord,
+    catalog, config_record: ShardRunConfig,
 ) -> tuple[dict[str, object], dict[str, set[str]], dict[str, set[str]], int]:
     """Split `catalog` into one sub-Catalog per doc slug.
 
@@ -1269,7 +1132,7 @@ def _serialize_catalog_to_bytes(catalog) -> bytes:
     return buf.getvalue()
 
 
-def _shard_target_path(config_record: ConfigRecord, slug: str) -> Path:
+def _shard_target_path(config_record: ShardRunConfig, slug: str) -> Path:
     """Return the on-disk path for the shard identified by `slug`."""
     return config_record.shard_lc_dir / f"{slug}.mo"
 
@@ -1327,7 +1190,7 @@ def _unlink_stale_shards(
 
 
 def _emit_shards(
-    shards: dict[str, object], config_record: ConfigRecord,
+    shards: dict[str, object], config_record: ShardRunConfig,
 ) -> tuple[int, int, int]:
     """Write/skip every shard and remove stale ones.
 
@@ -1507,7 +1370,7 @@ def _changed_msgids_from_maps(
 
 
 def _msgids_to_docs_for_subset(
-    catalog, msgids: set[str], config_record: ConfigRecord,
+    catalog, msgids: set[str], config_record: ShardRunConfig,
 ) -> dict[str, set[str]]:
     """Build `{msgid: doc slugs}` for only the requested msgids.
 
@@ -1539,7 +1402,7 @@ def _msgids_to_docs_for_subset(
     return out
 
 
-def _rst_path_for_slug(config_record: ConfigRecord, slug: str) -> Path:
+def _rst_path_for_slug(config_record: ShardRunConfig, slug: str) -> Path:
     """Return the RST path for a Sphinx doc slug."""
     return (
         config_record.srcdir
@@ -1630,7 +1493,7 @@ def _apply_changed_msgid_doc_moves(
 
 
 def _touch_rsts_for_doc_slugs(
-    slugs: set[str], config_record: ConfigRecord, changed_count: int, *,
+    slugs: set[str], config_record: ShardRunConfig, changed_count: int, *,
     unit: str = "changed msgid(s)",
 ) -> int:
     """Touch existing RSTs for changed slugs and return the touched count.
@@ -1676,7 +1539,7 @@ def _changed_doc_slugs_from_hashes(
 
 def _touch_rsts_for_doc_hash_diff(
     current_doc_hashes: dict[str, str], cache: dict | None,
-    config_record: ConfigRecord,
+    config_record: ShardRunConfig,
 ) -> int | None:
     """Touch RSTs whose generated document shard differs from cached state."""
     changed_slugs = _changed_doc_slugs_from_hashes(current_doc_hashes, cache)
@@ -1722,7 +1585,7 @@ class ShardWriteResult:
 
 def _write_or_delete_doc_shard(
     *, catalog, slug: str, doc_msgids: set[str], msg_by_id: dict[str, object],
-    config_record: ConfigRecord,
+    config_record: ShardRunConfig,
 ) -> ShardWriteResult:
     """Bring one document shard into sync with the current catalog.
 
@@ -1746,7 +1609,7 @@ def _write_or_delete_doc_shard(
 
 def _write_or_delete_orphan_shard(
     *, catalog, orphan_ids: set[str], msg_by_id: dict[str, object],
-    config_record: ConfigRecord,
+    config_record: ShardRunConfig,
 ) -> ShardWriteResult:
     """Bring `__orphan__.mo` into sync with unlocated effective msgids.
 
@@ -1774,69 +1637,74 @@ def _write_or_delete_orphan_shard(
 # CLI entry point.
 # ---------------------------------------------------------------------------
 
-def _parse_args(argv: list[str] | None = None) -> ConfigRecord:
-    """Parse CLI arguments and return the pipeline's configuration record.
+def _parse_args(argv: list[str] | None = None) -> ShardRunConfig:
+    """Parse CLI arguments and return this run's view of the build config.
 
-    Kept separate from `main()` so the dispatcher stays a thin orchestrator
-    (per the project's main-only-orchestrates rule).
+    ``--build-config`` (what the launcher passes) is the normal path. Without
+    it the same resolver reads the environment, so a hand-run
+    ``smart_mo_compile.py --language vi`` sees exactly the configuration a
+    ``make`` build would. There are no path arguments any more: every path is
+    derived from the build root by the canonical record.
     """
     ap = argparse.ArgumentParser(
         description=__doc__.splitlines()[1] if __doc__ else "",
     )
     ap.add_argument("--language", required=True,
-                    help="Locale code (e.g. vi). 'en' is a no-op.")
-    ap.add_argument("--srcdir", default="manual",
-                    help="RST source dir (default: manual)")
-    ap.add_argument("--locale-dir", default="locale",
-                    help="Locale root (default: locale)")
-    ap.add_argument("--doctree-dir", default="build/doctrees",
-                    help="Doctree pickle dir")
-    ap.add_argument("--domain", default="blender_manual",
-                    help="gettext domain (default: blender_manual)")
-    ap.add_argument("--cache-dir", default="build/.translation_cache",
-                    help="Persistent shard-mode cache dir (default: build/.translation_cache)")
-    ap.add_argument("--shard-root", default="build/.i18n_shards/locale",
-                    help="Per-doc shard tree (default: build/.i18n_shards/locale)")
+                    help="Locale code (e.g. vi). The source language is a no-op.")
+    ap.add_argument("--build-config", default=None,
+                    help="Build configuration snapshot written by the launcher.")
+    ap.add_argument("--build-root", default=None,
+                    help="Without --build-config: build root to resolve from (default: build).")
     ap.add_argument("--force-rebuild", action="store_true",
                     help="Bypass tier 1/2/3 short-circuits and always run tier 4.")
-    ap.add_argument("--no-touch-rst", action="store_true",
-                    help="Do not bump affected RST mtimes after shard updates.")
+    ap.add_argument("--touch-rst", action="store_true",
+                    help="Bump affected RST mtimes after shard updates (default: rely on i18n_shards).")
     ap.add_argument("--verbose", action="store_true",
                     help="Per-shard / per-tier diagnostic logging.")
     ap.add_argument("--quiet", action="store_true",
                     help="Suppress the summary line")
     parsed = ap.parse_args(argv)
-    return ConfigRecord(
-        language=parsed.language,
-        srcdir=Path(parsed.srcdir),
-        locale_dir=Path(parsed.locale_dir),
-        doctree_dir=Path(parsed.doctree_dir),
-        domain=parsed.domain,
-        cache_dir=Path(parsed.cache_dir),
-        shard_root=Path(parsed.shard_root),
-        force_rebuild=parsed.force_rebuild,
-        no_touch_rst=parsed.no_touch_rst,
-        verbose=parsed.verbose,
-        quiet=parsed.quiet,
+
+    if parsed.build_config:
+        build = MultiLanguageBuildConfig.from_json(parsed.build_config)
+    else:
+        overrides: dict = {"languages": [parsed.language]}
+        if parsed.build_root:
+            overrides["build_root"] = parsed.build_root
+        build = MultiLanguageBuildConfig.from_environment(
+            os.environ, Path(__file__).resolve().parents[2], **overrides
+        )
+    options = build.translation
+    options = dataclasses.replace(
+        options,
+        force_rebuild=options.force_rebuild or parsed.force_rebuild,
+        no_touch_rst=False if parsed.touch_rst else options.no_touch_rst,
+        verbose=options.verbose or parsed.verbose,
+        quiet=options.quiet or parsed.quiet,
     )
+    build = dataclasses.replace(build, translation=options)
+    return ShardRunConfig.from_build_config(build, parsed.language)
 
 
 def main() -> int:
     """Dispatch one locale build and return its process exit status.
 
-    English is the source language and therefore requires no gettext work.
+    The source language has no translation pipeline, so nothing to compile.
     Other languages delegate all filesystem and cache work to `_main_shard`.
     """
-    config_record = _parse_args()
+    try:
+        config_record = _parse_args()
+    except BuildConfigError as exc:
+        sys.stderr.write(f"smart_mo_compile: {exc}\n")
+        return 2
 
-    # Short-circuit for the source language: there is no translation pipeline,
-    # so nothing to compile. Keeps `make BF_LANG=en livehtml` clean.
-    if config_record.language == "en":
+    if not config_record.is_translated:
         if not config_record.quiet:
-            print("smart_mo_compile: BF_LANG=en, nothing to do")
+            print(f"smart_mo_compile: {config_record.language} is the source language, nothing to do")
         return 0
 
     return _main_shard(config_record)
+
 
 
 # ---------------------------------------------------------------------------
@@ -1845,7 +1713,7 @@ def main() -> int:
 
 
 def _shard_tier1_hit(
-    config_record: ConfigRecord, cache: dict | None, mtime_ns: int, size: int,
+    config_record: ShardRunConfig, cache: dict | None, mtime_ns: int, size: int,
 ) -> bool:
     """True iff the cached stat() pair matches the current PO *and* shards exist.
 
@@ -1861,7 +1729,7 @@ def _shard_tier1_hit(
 
 
 def _shard_tier2_hit(
-    config_record: ConfigRecord, cache: dict | None, raw_hash: str,
+    config_record: ShardRunConfig, cache: dict | None, raw_hash: str,
 ) -> bool:
     """True iff the raw bytes hash matches the cache *and* shards exist."""
     if cache is None:
@@ -1872,7 +1740,7 @@ def _shard_tier2_hit(
 
 
 def _shard_tier3_hit(
-    config_record: ConfigRecord, cache: dict | None,
+    config_record: ShardRunConfig, cache: dict | None,
     semantic_hash: str, layout_hash: str,
 ) -> bool:
     """True iff semantic/layout hashes match the cache *and* shards exist."""
@@ -1922,7 +1790,7 @@ def _build_shard_cache_payload(
 
 
 def _log_shard_tier4(
-    config_record: ConfigRecord, written: int, skipped: int,
+    config_record: ShardRunConfig, written: int, skipped: int,
     deleted: int, orphans: int, elapsed: float,
 ) -> None:
     """Emit the single-line tier-4 summary (verbose mode reuses the same line)."""
@@ -1935,7 +1803,7 @@ def _log_shard_tier4(
 
 
 def _log_shard_tier4_partial(
-    config_record: ConfigRecord, *, written: int, skipped: int, deleted: int,
+    config_record: ShardRunConfig, *, written: int, skipped: int, deleted: int,
     orphans: int, touched: int, changed: int, elapsed: float,
 ) -> None:
     """Emit the single-line partial tier-4 summary."""
@@ -1949,7 +1817,7 @@ def _log_shard_tier4_partial(
 
 
 def _shard_tier4_partial_run(
-    config_record: ConfigRecord, *, catalog, cache: dict | None,
+    config_record: ShardRunConfig, *, catalog, cache: dict | None,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
     layout_hash: str,
 ) -> bool:
@@ -2072,7 +1940,7 @@ def _shard_tier4_partial_run(
 
 
 def _shard_tier4_run(
-    config_record: ConfigRecord, *, cache: dict | None, catalog,
+    config_record: ShardRunConfig, *, cache: dict | None, catalog,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
     layout_hash: str,
 ) -> int:
@@ -2134,7 +2002,7 @@ def _shard_tier4_run(
     return 0
 
 
-def _main_shard(config_record: ConfigRecord) -> int:
+def _main_shard(config_record: ShardRunConfig) -> int:
     """Validate one locale and serialize its cache/shard update with a lock.
 
     A missing PO is a supported no-op. Otherwise this routine creates build
@@ -2158,7 +2026,7 @@ def _main_shard(config_record: ConfigRecord) -> int:
         return _shard_locked_body(config_record)
 
 
-def _shard_locked_body(config_record: ConfigRecord) -> int:
+def _shard_locked_body(config_record: ShardRunConfig) -> int:
     """Evaluate cache tiers in cost order while holding the language lock.
 
     Tier 1 compares stat metadata; tier 2 hashes raw PO bytes; tier 3 parses

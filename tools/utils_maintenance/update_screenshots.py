@@ -63,7 +63,14 @@ if "bpy" not in sys.modules:
 ROOT_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LOCALE_DIR = os.path.join(ROOT_DIR, "locale")
 
-LANG = os.environ.get("BF_LANG", "en")
+# The language to shoot for comes from the same boundary variable the build
+# uses, read through the canonical resolver rather than the environment.
+import sys as _sys  # noqa: E402
+if os.path.join(ROOT_DIR, "tools") not in _sys.path:
+    _sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
+from common.build_config import requested_language  # noqa: E402
+
+LANG = requested_language(os.environ)
 
 if LANG == "en":
     IMAGE_DIR_FINAL = os.path.join(ROOT_DIR, "manual", "images")

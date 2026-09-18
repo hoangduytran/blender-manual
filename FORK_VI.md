@@ -194,15 +194,15 @@ hoặc thay đổi bởi bản fork này:
 | `make checkout_locale <mã>` | Lấy catalô bản dịch (ví dụ `make checkout_locale vi fr`) từ kho dịch thuật của Blender về `locale/`. |
 | `make update_po` | Cập nhật catalô thông điệp PO. |
 | `make report_po_progress` | Báo cáo tiến độ dịch / các chuỗi fuzzy. |
-| `make local` | Bổ trợ: tắt intersphinx cho lần gọi này (ví dụ `make remake local`). |
+| `make local` | Bổ trợ: chế độ ngoại tuyến — intersphinx chỉ dùng các inventory đã lưu, không truy cập mạng (ví dụ `make remake local`). Phần mở rộng vẫn được nạp, nên chuyển qua lại giữa dựng trực tuyến và ngoại tuyến không còn làm mất hiệu lực bộ nhớ đệm của Sphinx. |
 
 ## Biến môi trường
 
 | Biến | Ý nghĩa |
 | --- | --- |
 | `BF_LANG` | Mã ngôn ngữ cho bản dựng hiện tại (mặc định `en`). Truyền cho Sphinx dưới dạng `-D language=<mã>`. |
-| `BF_LANGS` | Danh sách ngôn ngữ cách nhau bằng dấu cách do `make build` dựng (mặc định: tự nhận từ `locale/`). Tiếng Anh luôn được thêm vào đầu làm hạt giống tài nguyên dùng chung, nên `BF_LANGS="vi ru"` trở thành `en vi ru`. |
-| `NO_INTERSPHINX` | Khi khác rỗng, các mục tiêu Sphinx bỏ qua intersphinx (không cần truy cập mạng). |
+| `BF_LANGS` | Mã ngôn ngữ cần dựng, cách nhau bằng dấu cách hoặc dấu phẩy (mặc định: mọi ngôn ngữ có `locale/<mã>/LC_MESSAGES/blender_manual.po`). Được phân giải một lần bởi `tools/launcher.py`: tiếng Anh luôn đứng đầu (hạt giống tài nguyên dùng chung, nên `BF_LANGS="vi ru"` trở thành `en vi ru`), mã trùng bị loại, và mã không có catalogue sẽ báo lỗi. `make snapshot` in ra cấu hình đã phân giải. |
+| `NO_INTERSPHINX` | Khi khác rỗng (tương đương bổ trợ `local`), intersphinx chỉ dùng inventory đã lưu — không cần truy cập mạng. |
 
 Ví dụ — dựng tiếng Anh + tiếng Việt và phục vụ trực tiếp:
 

@@ -19,6 +19,8 @@ Convenience targets provided for building docs.
 - liveall              to live-rebuild all BF_LANGS and serve them (single command).
 - serve                to serve the build/ directory on localhost:8000.
 - stop                 to stop a running 'liveall'/'serve' (server + rebuilders).
+- snapshot             to print the resolved build configuration and what
+                       changed since the previous build (no build).
 - epubpdf              to convert an epub file to PDF.
 
 Translations
@@ -45,19 +47,26 @@ Environment Variables
 ---------------------
 
 - NO_INTERSPHINX
-  When non-zero & non-empty any build-targets that run sphinx will not use
-  'intersphinx' (which requires online access).
+  When non-zero & non-empty (or with the `local` modifier) intersphinx keeps
+  its cached inventories and never goes online. The extension itself stays
+  loaded, so switching between online and offline builds no longer
+  invalidates Sphinx's environment.
 
 - BF_LANG
   Language code for the current build (default: en).
   Passed to Sphinx as -D language=<code> and read by conf.py.
 
 - BF_LANGS
-  Space-separated list of language codes built by 'make build' (default: auto-detected from locale/).
-  English is always prepended as the shared-asset seed language, so
-  BF_LANGS="vi ru" becomes "en vi ru".
-  Each language is built into build/<lang>/ and the sidebar language
-  switcher will list exactly these codes as locally available.
+  Space- or comma-separated language codes to build (default: every language
+  with a locale/<code>/LC_MESSAGES/blender_manual.po). Resolved once by
+  tools/launcher.py: English is always first, duplicates are dropped, and a
+  code without a catalogue is an error. Each language is built into
+  build/<lang>/. The served language switcher lists every language on disk.
+
+- BF_CHECK_REPEATABLE / IS_PILLING_REPEATABLE / BF_SHARED_* / BUILDDIR
+  Further inputs to the same resolver; see tools/common/build_config.py.
+  `make snapshot` prints the resolved configuration and what changed since
+  the previous build, per cache-affecting projection.
 
 endef
 # HELP_TEXT (end)
@@ -82,50 +91,27 @@ SPHINXAUTOBUILD ?= $(SPHINX_BIN_PATH)sphinx-autobuild
 SOURCEDIR        = ./manual
 BUILDDIR        ?= build
 
-# Extra dirs (outside SOURCEDIR) whose edits must trigger a live rebuild. The
-# theme/_static (html_static_path), templates and Sphinx extensions all live
-# under build_files/, which sphinx-autobuild does not watch by default. Because
-# each rebuild runs in a fresh `python -m sphinx build` subprocess, edited
-# extension/conf code is re-imported automatically — no live-server restart
-# needed. Used by livehtml / livehtml-direct / liveall.
-LIVE_WATCH_DIRS  = --watch build_files
-
-# Per-language asset-override subdirs (locale/<lang>/_images, locale/<lang>/_static)
-# that shared_assets.py applies at build-finished. sphinx-autobuild does not watch
-# them by default, so dropping/replacing an override image would not rebuild until
-# now. Each live target loops these and appends `--watch locale/<lang>/<subdir>`
-# for those that exist. A subdir created mid-session is only picked up after
-# restarting the live target.
-OVERRIDE_SUBDIRS = _images _static
+# --- Canonical build configuration ------------------------------------------
+# Every build-affecting input is resolved ONCE by tools/launcher.py into
+# an immutable record (tools/common/build_config.py) written to
+# $(BUILDDIR)/.build_config.json. Make only forwards raw inputs:
+#   BF_LANG / BF_LANGS / BUILDDIR as arguments, and any BF_* switch given on
+#   the make command line (e.g. `make liveall BF_CHECK_REPEATABLE=0`) through
+#   the environment, which make exports automatically.
+# Language detection, English-first ordering, per-language paths, autobuild
+# watch/ignore lists and ports all live in the launcher now; nothing in the
+# build re-reads these variables after that point.
 BF_LANG         ?= en
 SPHINXOPTS      ?= -v -j auto -D language='$(BF_LANG)'
 LATEXOPTS       ?= "-interaction nonstopmode"
 SERVE_OPTS      ?=
+LAUNCHER         = python3 tools/launcher.py
+LAUNCHER_ARGS    = --build-root "$(BUILDDIR)" $(if $(BF_LANGS),--langs "$(BF_LANGS)",) $(if $(SERVE_OPTS),--serve-opts "$(SERVE_OPTS)",)
 
-# Auto-detect BF_LANGS from locale/ directory if not set.
-# Scans for locale/<lang>/LC_MESSAGES/blender_manual.po and builds the list.
-# English is always included first.
-ifeq ($(origin BF_LANGS),undefined)
-    _DETECTED_LANGS := $(shell \
-        find locale -maxdepth 3 -name 'blender_manual.po' 2>/dev/null \
-        | sed 's|locale/||;s|/LC_MESSAGES/.*||' \
-        | sort -u \
-        | grep -v '^en$$' \
-        | tr '\n' ' ')
-    BF_LANGS := en $(_DETECTED_LANGS)
-endif
-
-# Shared assets need English to seed build/shared first. Normalise every
-# invocation, including command-line BF_LANGS="vi ru", to start with one `en`.
-override BF_LANGS := en $(filter-out en,$(BF_LANGS))
-
-# Export BF_LANG so conf.py can read it via os.environ when sphinx-build runs.
-export BF_LANG
-export BF_LANGS
-
-# Modifier target: `make <target> local` means "run this target without
-# intersphinx's online inventory fetch". This is parsed before goals run, so it
-# also affects goals listed before `local`, such as `make remake local`.
+# Modifier target: `make <target> local` means "offline": intersphinx keeps
+# its cached inventories and never touches the network. It is parsed before
+# goals run, so it also affects goals listed before `local`, such as
+# `make remake local`. Exported so the launcher sees it.
 ifneq (,$(filter local,$(MAKECMDGOALS)))
 NO_INTERSPHINX := 1
 export NO_INTERSPHINX
@@ -172,196 +158,27 @@ setup:
 	.venv/bin/python3 -m pip install pip --upgrade
 	.venv/bin/python3 -m pip install -r requirements.txt --upgrade
 
-# --- smart_mo_compile.py arguments (shared by html / livehtml) --------------
-# Persistent shard cache: each doc gets its own .mo under
-# $(BUILDDIR)/.i18n_shards/locale/<lang>/LC_MESSAGES/<slug>.mo, and the
-# tiered cache + lock live under $(BUILDDIR)/.translation_cache/. Both
-# directories sit under $(BUILDDIR) on purpose: `make clean` wipes them
-# together with Sphinx's doctrees, so the three-piece "last good state"
-# (cache + shards + doctrees) is always consistent.
-SMART_MO_ARGS = --language=$(BF_LANG) \
-                --cache-dir=$(BUILDDIR)/.translation_cache \
-                --shard-root=$(BUILDDIR)/.i18n_shards/locale
-
-# Live rebuilds already run Sphinx because sphinx-autobuild sees the edited PO.
-# Let build_files/extensions/i18n_shards.py mark docs outdated from the generated
-# shard .mo mtimes, and skip RST mtime touches that cause a second no-op rebuild.
-SMART_MO_LIVE_EXTRA_ARGS = --no-touch-rst
-
-# --- One-shot HTML build ----------------------------------------------------
-# Same build/<lang> + build/.doctrees/<lang> layout as html-direct/livehtml/
-# liveall, so there is exactly one cache per language, never a second
-# "build/html" copy that can silently drift out of sync with it.
+# --- Build targets (all delegate to the launcher) ---------------------------
+# One-shot HTML build of BF_LANG into $(BUILDDIR)/<lang>/.
 html: .SPHINXBUILD_EXISTS
-	@python3 tools/translations/smart_mo_compile.py $(SMART_MO_ARGS) \
-	    --doctree-dir=$(BUILDDIR)/.doctrees/$(BF_LANG)
-	$(SPHINXBUILD) -b html "$(SOURCEDIR)" "$(BUILDDIR)/$(BF_LANG)" \
-	    $(SPHINXOPTS) \
-	    -d "$(BUILDDIR)/.doctrees/$(BF_LANG)" $(O)
-	@echo "To view, run:"
-	@echo "  "$(OPEN_CMD) $(shell pwd)"/$(BUILDDIR)/$(BF_LANG)/index.html"
+	@$(LAUNCHER) html --lang "$(BF_LANG)" $(LAUNCHER_ARGS)
 
-# --- Continuous-rebuild HTML server -----------------------------------------
+# Kept as an alias: html and html-direct used to write to different places.
+html-direct: html
+
+# Live rebuild of BF_LANG with sphinx-autobuild's own server and browser.
 livehtml:
-	@if echo "$(BF_LANG)" | grep -q ' '; then \
-	    echo "Error: BF_LANG must be a single language code, e.g. 'make livehtml BF_LANG=vi'."; \
-	    echo "       To build multiple languages use 'make liveall'."; \
-	    exit 1; \
-	fi
-	@watch_opt=""; \
-	if [ -d "locale/$(BF_LANG)/LC_MESSAGES" ]; then watch_opt="--watch locale/$(BF_LANG)/LC_MESSAGES"; fi; \
-	for ov in $(OVERRIDE_SUBDIRS); do \
-	    if [ -d "locale/$(BF_LANG)/$$ov" ]; then watch_opt="$$watch_opt --watch locale/$(BF_LANG)/$$ov"; fi; \
-	done; \
-	$(SPHINXAUTOBUILD) \
-	    --pre-build "python3 tools/translations/smart_mo_compile.py $(SMART_MO_ARGS) --doctree-dir=$(BUILDDIR)/.doctrees/$(BF_LANG) $(SMART_MO_LIVE_EXTRA_ARGS)" \
-	    $$watch_opt \
-	    $(LIVE_WATCH_DIRS) \
-	    --ignore "*/LC_MESSAGES/*.mo" \
-	    --ignore "*/LC_MESSAGES/*.hash" \
-	    --ignore "*/LC_MESSAGES/*.lock" \
-	    --ignore "$(BUILDDIR)/.i18n_shards/*" \
-	    --ignore "$(BUILDDIR)/.translation_cache/*" \
-	    --open-browser --delay 0 \
-	    "$(SOURCEDIR)" "$(BUILDDIR)/$(BF_LANG)" $(SPHINXOPTS) \
-	    -d "$(BUILDDIR)/.doctrees/$(BF_LANG)" $(O)
+	@$(LAUNCHER) livehtml --lang "$(BF_LANG)" $(LAUNCHER_ARGS)
 
-# --- Per-language live rebuild (pair with 'make serve' in another terminal) -
+# Same, without opening a browser (pair with `make serve` in another terminal).
 livehtml-direct:
-	@if echo "$(BF_LANG)" | grep -q ' '; then \
-	    echo "Error: BF_LANG must be a single language code, e.g. 'make livehtml-direct BF_LANG=vi'."; \
-	    exit 1; \
-	fi
-	@watch_opt=""; \
-	if [ -d "locale/$(BF_LANG)/LC_MESSAGES" ]; then watch_opt="--watch locale/$(BF_LANG)/LC_MESSAGES"; fi; \
-	for ov in $(OVERRIDE_SUBDIRS); do \
-	    if [ -d "locale/$(BF_LANG)/$$ov" ]; then watch_opt="$$watch_opt --watch locale/$(BF_LANG)/$$ov"; fi; \
-	done; \
-	$(SPHINXAUTOBUILD) \
-	    --pre-build "python3 tools/translations/smart_mo_compile.py --language=$(BF_LANG) --cache-dir=$(BUILDDIR)/.translation_cache --shard-root=$(BUILDDIR)/.i18n_shards/locale --doctree-dir=$(BUILDDIR)/.doctrees/$(BF_LANG) $(SMART_MO_LIVE_EXTRA_ARGS)" \
-	    $$watch_opt \
-	    $(LIVE_WATCH_DIRS) \
-	    --ignore "*/LC_MESSAGES/*.mo" \
-	    --ignore "*/LC_MESSAGES/*.hash" \
-	    --ignore "*/LC_MESSAGES/*.lock" \
-	    --ignore "$(BUILDDIR)/.i18n_shards/*" \
-	    --ignore "$(BUILDDIR)/.translation_cache/*" \
-	    --delay 0 \
-	    "$(SOURCEDIR)" "$(BUILDDIR)/$(BF_LANG)" \
-	    -v -j auto -D language='$(BF_LANG)' \
-	    -d "$(BUILDDIR)/.doctrees/$(BF_LANG)" $(O)
+	@$(LAUNCHER) livehtml --lang "$(BF_LANG)" --no-open $(LAUNCHER_ARGS)
 
-# --- Live-rebuild all BF_LANGS + serve in one command ------------------------
-liveall: ensure-lang-builds
-	@echo "Building search indexes (so search is live from the start)..."
-	@$(MAKE) search-index
-	@echo "Stopping existing liveall listeners..."
-	@python3 tools/serve_docs.py --kill --quiet $(SERVE_OPTS)
-	@port=8081; \
-	for lang in $(BF_LANGS); do \
-	    python3 tools/serve_docs.py --port $$port --kill --quiet; \
-	    port=$$((port + 1)); \
-	done
-	@echo "Starting live rebuilders for: $(BF_LANGS)"
-	@pids=""; \
-	port=8081; \
-	for lang in $(BF_LANGS); do \
-	    echo "  [$$lang] → $(BUILDDIR)/$$lang/ (autobuild on port $$port)"; \
-	    watch_arg=""; \
-	    if [ -d "locale/$$lang/LC_MESSAGES" ]; then watch_arg="--watch locale/$$lang/LC_MESSAGES"; fi; \
-	    for ov in $(OVERRIDE_SUBDIRS); do \
-	        if [ -d "locale/$$lang/$$ov" ]; then watch_arg="$$watch_arg --watch locale/$$lang/$$ov"; fi; \
-	    done; \
-	    BF_LANG=$$lang BF_LANGS="$(BF_LANGS)" $(SPHINXAUTOBUILD) \
-	        --pre-build "python3 tools/translations/smart_mo_compile.py --language=$$lang --cache-dir=$(BUILDDIR)/.translation_cache --shard-root=$(BUILDDIR)/.i18n_shards/locale --doctree-dir=$(BUILDDIR)/.doctrees/$$lang $(SMART_MO_LIVE_EXTRA_ARGS)" \
-	        $$watch_arg \
-	        $(LIVE_WATCH_DIRS) \
-	        --ignore "*/LC_MESSAGES/*.mo" \
-	        --ignore "*/LC_MESSAGES/*.hash" \
-	        --ignore "*/LC_MESSAGES/*.lock" \
-	        --ignore "$(BUILDDIR)/.i18n_shards/*" \
-	        --ignore "$(BUILDDIR)/.translation_cache/*" \
-	        --host 127.0.0.1 --port $$port --delay 0 \
-	        "$(SOURCEDIR)" "$(BUILDDIR)/$$lang" \
-	        -v -j auto -D language="$$lang" \
-	        -d "$(BUILDDIR)/.doctrees/$$lang" & \
-	    pids="$$pids $$!"; \
-	    port=$$((port + 1)); \
-	done; \
-	echo ""; \
-	echo "Rebuilders running. Starting unified server at http://localhost:8000 ..."; \
-	echo "Live-reload is on: edited pages refresh automatically once a rebuild finishes."; \
-	echo "Press Ctrl-C to stop."; \
-	python3 tools/serve_docs.py --build-dir $(BUILDDIR) --langs "$(BF_LANGS)" --restart --open --no-search-html-rebuild $(SERVE_OPTS); \
-	for pid in $$pids; do kill "$$pid" 2>/dev/null; done; \
-	echo "Stopped."
-
-# --- Ensure requested language output dirs exist before serving --------------
-ensure-lang-builds:
-	@for lang in $(BF_LANGS); do \
-	    if [ -f "$(BUILDDIR)/$$lang/index.html" ]; then \
-	        continue; \
-	    fi; \
-	    if [ "$$lang" != "en" ]; then \
-	        if [ ! -d "locale/$$lang/LC_MESSAGES" ] || \
-	           ! find "locale/$$lang/LC_MESSAGES" -type f -print -quit | grep -q .; then \
-	            echo "Skipping missing $(BUILDDIR)/$$lang/: no locale/$$lang/LC_MESSAGES files."; \
-	            continue; \
-	        fi; \
-	    fi; \
-	    echo ""; \
-	    echo "=== Initial build for missing language: $$lang ==="; \
-	    BF_LANG=$$lang BF_LANGS="$(BF_LANGS)" \
-	    $(MAKE) html-direct BF_LANG=$$lang || exit 1; \
-	done
-
-# --- Per-language HTML build for 'make build' --------------------------------
-html-direct: .SPHINXBUILD_EXISTS
-	@python3 tools/translations/smart_mo_compile.py \
-	    --language=$(BF_LANG) \
-	    --cache-dir=$(BUILDDIR)/.translation_cache \
-	    --shard-root=$(BUILDDIR)/.i18n_shards/locale \
-	    --doctree-dir=$(BUILDDIR)/.doctrees/$(BF_LANG)
-	$(SPHINXBUILD) -b html "$(SOURCEDIR)" "$(BUILDDIR)/$(BF_LANG)" \
-	    $(SPHINXOPTS) \
-	    -d "$(BUILDDIR)/.doctrees/$(BF_LANG)" $(O)
-
-# --- PO-based search index --------------------------------------------------
-# Builds build/<lang>/searchindex.pkl.gz for each language that has a .po file
-# and an existing build/<lang>/ directory.  Skips silently if either is absent.
-SEARCH_INDEX_SCRIPT := tools/search/index_builder.py
-
-search-index:
-	@for lang in $(BF_LANGS); do \
-	    po="locale/$$lang/LC_MESSAGES/blender_manual.po"; \
-	    [ -f "$$po" ] || { echo "  [search-index] No PO for $$lang, skipping."; continue; }; \
-	    [ -d "$(BUILDDIR)/$$lang" ] || { echo "  [search-index] No $(BUILDDIR)/$$lang/, skipping (run make build first)."; continue; }; \
-	    echo "  [search-index] Building search index: $$lang …"; \
-	    python3 $(SEARCH_INDEX_SCRIPT) \
-	        --po    $$po \
-	        --rst   manual/ \
-	        --build $(BUILDDIR)/$$lang/ \
-	        --lang  $$lang; \
-	done
-
-# --- Build every language in BF_LANGS to build/<lang>/ ----------------------
+# Build every configured language, then the PO-based search indexes.
 build: .SPHINXBUILD_EXISTS
-	@echo "Building languages: $(BF_LANGS)"
-	@for lang in $(BF_LANGS); do \
-	    echo ""; \
-	    echo "=== Building: $$lang ==="; \
-	    BF_LANG=$$lang BF_LANGS="$(BF_LANGS)" \
-	    $(MAKE) html-direct BF_LANG=$$lang || exit 1; \
-	done
-	@$(MAKE) search-index
-	@echo ""
-	@echo "Done. Serve with: make serve"
-	@echo "Or open directly:"
-	@for lang in $(BF_LANGS); do \
-	    echo "  "$(OPEN_CMD) $(shell pwd)/$(BUILDDIR)/$$lang/index.html; \
-	done
+	@$(LAUNCHER) build $(LAUNCHER_ARGS)
 
-# --- Clean and rebuild every language in BF_LANGS ---------------------------
+# Clean and rebuild every configured language.
 remake:
 	@$(MAKE) clean
 	@$(MAKE) build
@@ -370,35 +187,30 @@ remake:
 local:
 	@:
 
-# --- Local HTTP server with language switching --------------------------------
-serve: ensure-lang-builds
-	@python3 tools/serve_docs.py --build-dir $(BUILDDIR) --langs "$(BF_LANGS)" --open $(SERVE_OPTS)
+# Live-rebuild every configured language and serve them behind one server.
+liveall:
+	@$(LAUNCHER) liveall $(LAUNCHER_ARGS)
 
-# --- Stop a running 'liveall'/'serve' (unified server + per-lang rebuilders) ---
-# Mirrors liveall's own startup kill: frees the unified server port and each
-# BF_LANGS rebuilder port (8081, 8082, ...). If liveall was started with a
-# non-default BF_LANGS, pass the same value, e.g. 'make stop BF_LANGS="en vi"'.
+# Build any configured language that has no output yet.
+ensure-lang-builds:
+	@$(LAUNCHER) ensure $(LAUNCHER_ARGS)
+
+# PO-based search index for every translated language with existing output.
+search-index:
+	@$(LAUNCHER) search-index $(LAUNCHER_ARGS)
+
+# Unified server with language switching over existing output.
+serve:
+	@$(LAUNCHER) serve $(LAUNCHER_ARGS)
+
+# Stop a running liveall/serve (server, per-language rebuilders, sphinx workers).
 stop:
-	@echo "Stopping liveall/serve listeners..."
-	@python3 tools/serve_docs.py --kill --quiet $(SERVE_OPTS)
-	@port=8081; \
-	for lang in $(BF_LANGS); do \
-	    python3 tools/serve_docs.py --port $$port --kill --quiet; \
-	    port=$$((port + 1)); \
-	done
-	@# Kill the live rebuilders AND their orphaned sphinx workers. sphinx-autobuild
-	@# spawns `python -m sphinx build <src> <build>/<lang>` (note: the space form,
-	@# distinct from the one-shot `sphinx-build` used by `make build`), whose -j
-	@# auto worker pool reparents to PID 1 when autobuild is killed. The [s] in the
-	@# pattern stops pkill from matching its own recipe shell. SIGTERM first, then
-	@# SIGKILL any stragglers a moment later.
-	@echo "Stopping live rebuilders (sphinx-autobuild) and sphinx workers..."
-	@pkill -TERM -f "[s]phinx-autobuild.*$(SOURCEDIR)" 2>/dev/null || true
-	@pkill -TERM -f "[s]phinx build $(SOURCEDIR) $(BUILDDIR)/" 2>/dev/null || true
-	@sleep 1; \
-	pkill -KILL -f "[s]phinx-autobuild.*$(SOURCEDIR)" 2>/dev/null || true; \
-	pkill -KILL -f "[s]phinx build $(SOURCEDIR) $(BUILDDIR)/" 2>/dev/null || true
-	@echo "Stopped."
+	@$(LAUNCHER) stop $(LAUNCHER_ARGS)
+
+# Print the resolved configuration and what changed since the last build.
+snapshot:
+	@$(LAUNCHER) snapshot $(LAUNCHER_ARGS)
+
 
 # --- Translator workflow: monolithic blender_manual.pot --------------------
 gettext: .SPHINXBUILD_EXISTS
@@ -476,7 +288,7 @@ help:
 	@echo ""
 	@echo "$$HELP_TEXT"
 
-.PHONY: help html-direct livehtml-direct build remake local liveall ensure-lang-builds serve stop search-index gettext Makefile
+.PHONY: help html html-direct livehtml livehtml-direct build remake local liveall ensure-lang-builds serve stop search-index snapshot gettext Makefile
 
 # Catch-all target: route all unknown targets to Sphinx using the new
 # "make mode" option. $(O) is meant as a shortcut for $(SPHINXOPTS).

@@ -94,8 +94,14 @@ _ENV_ATTR = "repeatable_records"
 # docutils flag set by the i18n transform on a translated node.
 _TRANSLATED_FLAG = "translated"
 
-# Config-value scope: "env" so a filename change triggers a full rebuild.
-_CONFIG_REBUILD_SCOPE = "env"
+# Rebuild scope for this extension's config values. Everything it registers is
+# post-build behaviour: the artifact filenames only name the files written at
+# ``build-finished`` and ``is_check_repeatable`` only gates that write. None of
+# them changes how a source is read or how a page is rendered, so the scope is
+# "" -- Sphinx must not re-read 2295 documents (scope "env") or re-write every
+# page (scope "html") because a translator toggled the QA inventory. A missing
+# artifact is caught by ``_artifacts_match`` and simply rewritten.
+_CONFIG_REBUILD_SCOPE = ""
 
 
 # ---------------------------------------------------------------------------
@@ -305,30 +311,41 @@ def wrap_hints_in_doctree(doctree: nodes.document) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _is_repeatable_build(app) -> bool:
-    """True only for a translated-language HTML build with the feature enabled.
+def _is_translated_html_build(app) -> bool:
+    """True for a translated-language HTML build, regardless of any switch.
 
-    ``is_check_repeatable`` (conf.py, default True) is the master switch: set
-    it False -- or export ``BF_CHECK_REPEATABLE=0`` -- to skip extraction,
-    pill rewriting, and the per-build repeatable.{po,pkl.gz} write entirely,
-    e.g. for build/timing tests where this QA feature is not wanted.
+    Extraction runs whenever this is true. It is read-only on the doctree,
+    incremental (``doctree-read`` fires only for re-read documents) and its
+    records persist in ``environment.pickle`` -- so keeping it unconditional
+    guarantees the record store is always complete. That is what lets the two
+    switches below be *post-build* / *html* concerns instead of environment
+    identity: turning the inventory write or the pills off and on again never
+    requires re-reading a single source.
     """
-    if not app.config.is_check_repeatable:
-        return False
     return is_html_builder(app) and is_translated_language(app.config.language)
+
+
+def _should_write_inventory(app) -> bool:
+    """True when ``build-finished`` should write repeatable.{pkl.gz,po}.
+
+    ``is_check_repeatable`` (conf.py, default True; ``BF_CHECK_REPEATABLE=0``)
+    gates only this post-build write. It is registered with rebuild scope ""
+    on purpose: toggling it must leave ``targets for 0 source files`` intact.
+    """
+    return _is_translated_html_build(app) and app.config.is_check_repeatable
 
 
 def _is_pill_build(app) -> bool:
     """True when the visible reading-hint pills should be rendered.
 
-    Narrower than :func:`_is_repeatable_build`: the pills are the part that
-    changes rendered HTML (doctree nodes at ``doctree-resolved``, navigation
-    and TOC titles at ``html-page-context``). Extraction and the
-    repeatable.{po,pkl.gz} inventory do not depend on this and keep running
-    when it is False, which is the default while the pill component is being
-    reimplemented.
+    The pills are the only part that changes rendered HTML (doctree nodes at
+    ``doctree-resolved``, navigation and TOC titles at ``html-page-context``),
+    so ``is_pilling_repeatable`` is "html"-scoped. Deliberately independent of
+    ``is_check_repeatable``: if the inventory switch also hid the pills, turning
+    it off would change every page's HTML without the html fingerprint
+    changing, and Sphinx would serve stale pages.
     """
-    return _is_repeatable_build(app) and app.config.is_pilling_repeatable
+    return _is_translated_html_build(app) and app.config.is_pilling_repeatable
 
 
 def _build_context(app, docname: str) -> ExtractionContext:
@@ -357,8 +374,12 @@ def _records_store(env) -> dict:
 
 
 def on_doctree_read(app, doctree) -> None:
-    """READ phase: extract this document's records onto the env."""
-    if not _is_repeatable_build(app):
+    """READ phase: extract this document's records onto the env.
+
+    Unconditional on translated HTML builds (see ``_is_translated_html_build``)
+    so the persisted record store never has gaps, whatever the switches say.
+    """
+    if not _is_translated_html_build(app):
         return
     env = app.env
     docname = env.docname or env.path2doc(doctree.get("source") or "") or ""
@@ -452,7 +473,7 @@ def on_build_finished(app, exception) -> None:
     """
     if exception is not None:
         return
-    if not _is_repeatable_build(app):
+    if not _should_write_inventory(app):
         return
     env = app.env
     store = getattr(env, _ENV_ATTR, None)

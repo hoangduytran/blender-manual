@@ -97,6 +97,10 @@ _CONF_PY = dedent(f"""\
     gettext_compact = "messages"
     repeatable_pickle_filename = "repeatable.pkl.gz"
     repeatable_po_filename = "repeatable.po"
+    # These tests exercise the visible pill rendering. The real manual keeps
+    # pills OFF by default (is_pilling_repeatable, "html"-scoped) while the
+    # pill component is reimplemented, so this project opts in explicitly.
+    is_pilling_repeatable = True
     """)
 
 _PO = dedent("""\

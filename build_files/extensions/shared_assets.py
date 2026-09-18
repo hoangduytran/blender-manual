@@ -135,7 +135,10 @@ def _override_root(app) -> Path:
 
 
 def _current_lang(app) -> str:
-    return os.environ.get("BF_LANG", app.config.language) or "en"
+    # The language is whatever Sphinx was told (-D language / conf.py from the
+    # resolved build config). Reading BF_LANG here made this extension disagree
+    # with the rest of the build under a bare `sphinx-build -D language=vi`.
+    return app.config.language or "en"
 
 
 def _html_static_sources(app):
@@ -807,12 +810,17 @@ def on_build_finished(app, exception) -> None:
 # ---------------------------------------------------------------------------
 
 def setup(app):
-    app.add_config_value("shared_assets_enabled", True, "env")
-    app.add_config_value("shared_assets_root", "", "env")
-    app.add_config_value("shared_assets_subdirs", ["_images", "_static"], "env")
-    app.add_config_value("shared_assets_override_root", "", "env")
-    app.add_config_value("shared_assets_link_mode", "auto", "env")
-    app.add_config_value("shared_assets_copy_new", True, "env")
+    # Rebuild scope "" for all six: this extension only copies/links assets at
+    # build-finished. HTML references to _images/_static are the same whether
+    # the target is a copy or a link, so none of these values changes how a
+    # source is read ("env") or how a page renders ("html"); registering them
+    # as "env" made changing e.g. the link mode re-read every document.
+    app.add_config_value("shared_assets_enabled", True, "")
+    app.add_config_value("shared_assets_root", "", "")
+    app.add_config_value("shared_assets_subdirs", ["_images", "_static"], "")
+    app.add_config_value("shared_assets_override_root", "", "")
+    app.add_config_value("shared_assets_link_mode", "auto", "")
+    app.add_config_value("shared_assets_copy_new", True, "")
 
     app.connect("builder-inited", on_builder_inited)
     app.connect("env-before-read-docs", on_env_before_read_docs)

@@ -900,6 +900,12 @@ def _wait_for_port_release(port: int) -> bool:
 # Entry point
 # ---------------------------------------------------------------------------
 
+from common.build_config import (  # type: ignore[import-not-found]  # noqa: E402
+    BuildConfigError,
+    MultiLanguageBuildConfig,
+)
+
+
 def main() -> None:
     # Resolve project root (two levels up from this script: tools/ → project/)
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -908,7 +914,12 @@ def main() -> None:
         description="Serve Blender manual with local language switching.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    ap.add_argument("--build-dir", default=os.path.join(project_root, "build"),
+    ap.add_argument("--build-config", default=None,
+                    help=(
+                        "Build configuration snapshot written by tools/launcher.py. "
+                        "When given, --build-dir/--langs/--port/--host default to it."
+                    ))
+    ap.add_argument("--build-dir", default=None,
                     help="Directory produced by 'make build' (default: build/)")
     ap.add_argument("--langs", default=None,
                     help=(
@@ -917,8 +928,8 @@ def main() -> None:
                         "blender_manual.po entries found under the project root, "
                         "with 'en' always first."
                     ))
-    ap.add_argument("--port", type=int, default=8000, help="TCP port (default: 8000)")
-    ap.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
+    ap.add_argument("--port", type=int, default=None, help="TCP port (default: 8000)")
+    ap.add_argument("--host", default=None, help="Bind address (default: 127.0.0.1)")
     ap.add_argument("--open", action="store_true", help="Open browser after starting")
     ap.add_argument("--quiet", action="store_true", help="Suppress per-request logging")
     ap.add_argument("--no-search-html-rebuild", action="store_true",
@@ -969,32 +980,34 @@ def main() -> None:
         args.restart = True
         args.resume = False
 
-    # Scan locale/ for all installed translation catalogs.
-    # English is the source language (no PO file needed) and is always first.
-    locale_root = os.path.join(project_root, LOCALE_DIR)
-    locale_langs: list[str] = []
-    if os.path.isdir(locale_root):
-        for entry in sorted(os.listdir(locale_root)):
-            po = os.path.join(locale_root, entry, LC_MESSAGES, PO_FILENAME)
-            if os.path.isfile(po) and entry != DEFAULT_LANGUAGE:
-                locale_langs.append(entry)
-    all_locale_langs: list[str] = [DEFAULT_LANGUAGE] + locale_langs
-
-    if args.langs is not None:
-        built = args.langs.split()
-    else:
-        built = all_locale_langs
-        if len(built) > 1:
-            debug_log("Auto-detected languages from locale/: %s", " ".join(built))
+    # One resolver for "which languages, where": the launcher's snapshot when
+    # started by `make`, otherwise the same resolver over the environment. The
+    # private locale/ scan that used to live here was the fourth independent
+    # implementation of language detection in the build.
+    try:
+        if args.build_config:
+            build_config = MultiLanguageBuildConfig.from_json(args.build_config)
         else:
-            debug_log("No translation catalogs found in locale/; serving English only.")
-
-    # Merge: built langs first (preserving order), then any extra locale langs.
-    seen: set[str] = set(built)
-    extra = [lg for lg in all_locale_langs if lg not in seen]
-    available = built + extra   # switcher shows all; routing 404s unbuilt ones
-
-    default_lang = DEFAULT_LANGUAGE if DEFAULT_LANGUAGE in available else (available[0] if available else DEFAULT_LANGUAGE)
+            overrides: dict = {}
+            if args.langs:
+                overrides["languages"] = args.langs.split()
+            if args.build_dir:
+                overrides["build_root"] = args.build_dir
+            build_config = MultiLanguageBuildConfig.from_environment(
+                os.environ, project_root, **overrides
+            )
+    except BuildConfigError as exc:
+        debug_log("serve_docs: %s", exc)
+        sys.exit(2)
+    args.build_dir = str(build_config.build_root)
+    if args.port is None:
+        args.port = build_config.server.port
+    if args.host is None:
+        args.host = build_config.server.host
+    built = list(build_config.language_codes)
+    # Switcher shows every language on disk; routing 404s the unbuilt ones.
+    available = built + [lg for lg in build_config.available_languages if lg not in built]
+    default_lang = DEFAULT_LANGUAGE if DEFAULT_LANGUAGE in available else available[0]
 
     # Handle existing listeners
     existing = _find_pids(args.port)
@@ -1076,18 +1089,11 @@ def main() -> None:
     except OSError:
         pass  # non-fatal; restart will fall back to Makefile defaults
 
-    # Resolve project-level search settings from ConfigRecord / manual/conf.py.
+    # Project-level search settings: tools/common/constants.py is the single
+    # owner (conf.py consumes the same names), so no scrape of conf.py here.
     _search_index_filename = SEARCH_INDEX_FILENAME
     _html_builder_name = HTML_BUILDER_NAME
     _default_language = DEFAULT_LANGUAGE
-    try:
-        from translations.smart_mo_compile import ConfigRecord as _CR
-        _pcfg = _CR.from_project(Path(project_root), DEFAULT_LANGUAGE)
-        _search_index_filename = _pcfg.search_index_filename
-        _html_builder_name = _pcfg.html_builder_name
-        _default_language = _pcfg.default_language
-    except (ImportError, SystemExit, Exception):
-        pass
 
     # Pre-warm the PO search index and start PO file watchers
     if _SEARCH_AVAILABLE:
@@ -1119,6 +1125,7 @@ def main() -> None:
             build_dir=build_dir_path,
             invalidate=invalidate_cache,
             rebuild_html=not args.no_search_html_rebuild,
+            build_config=build_config,
         ).start()
         debug_log("MultiPOWatcher started (watching all languages, rebuild_html=%s)",
                   not args.no_search_html_rebuild)

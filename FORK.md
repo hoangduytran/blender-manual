@@ -188,15 +188,15 @@ fork:
 | `make checkout_locale <codes>` | Fetch translation catalogues (e.g. `make checkout_locale vi fr`) from Blender's translations repo into `locale/`. |
 | `make update_po` | Update PO message catalogs. |
 | `make report_po_progress` | Report translation progress / fuzzy strings. |
-| `make local` | Modifier: disable intersphinx for this invocation (e.g. `make remake local`). |
+| `make local` | Modifier: offline — intersphinx keeps its cached inventories and never goes online (e.g. `make remake local`). The extension stays loaded, so switching between online and offline builds no longer invalidates Sphinx's caches. |
 
 ## Environment variables
 
 | Variable | Meaning |
 | --- | --- |
 | `BF_LANG` | Language code for the current build (default `en`). Passed to Sphinx as `-D language=<code>`. |
-| `BF_LANGS` | Space-separated languages built by `make build` (default: auto-detected from `locale/`). English is always prepended as the shared-asset seed, so `BF_LANGS="vi ru"` becomes `en vi ru`. |
-| `NO_INTERSPHINX` | When non-empty, Sphinx targets skip intersphinx (no online access needed). |
+| `BF_LANGS` | Space- or comma-separated languages to build (default: every language with a `locale/<code>/LC_MESSAGES/blender_manual.po`). Resolved once by `tools/launcher.py`: English is always first (the shared-asset seed, so `BF_LANGS="vi ru"` becomes `en vi ru`), duplicates are dropped, and a code without a catalogue is an error. `make snapshot` prints the resolved configuration. |
+| `NO_INTERSPHINX` | When non-empty (same as the `local` modifier), intersphinx only uses its cached inventories — no online access needed. |
 
 Example — build English + Vietnamese and live-serve them:
 
