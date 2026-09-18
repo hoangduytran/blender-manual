@@ -30,8 +30,11 @@
 
    field_to_grid.rst
    clip_grid.rst
+   deactivate_voxels.rst
    grid_dilate_erode.rst
    grid_mean.rst
    grid_median.rst
+   grid_solve_poisson.rst
    prune_grid.rst
+   grid_topology_boolean.rst
    voxelize_grid.rst

@@ -118,6 +118,10 @@ Blender has a couple additional Workspaces to choose from when adding a new Work
 .. rubric:: Video Editing
 
 :Video Editing: For sequencing together media into one video.
+:Rendering: For rendering out video sequences.
+:Compositing: For making procedural node effects that can be applied to video sequences.
+
+See :doc:`/video_editing/workspaces` for more detailed information.
 
 
 Save and Override
@@ -129,6 +133,8 @@ use the file's screen layout rather than the current one.
 
 A custom set of workspaces can be saved as a part of the :doc:`/getting_started/configuration/defaults`.
 
+
+.. _workspace-settings:
 
 Workspace Settings
 ==================
@@ -158,8 +164,8 @@ Sequencer Scene
 .. _bpy.types.WorkSpace.use_scene_time_sync:
 
 Sync Scene Time
-   Sync the active scene and time based on the current :ref:`scene strip <bpy.types.SceneStrip>` in the video sequence
-   editor.
+   Sync the active scene and time based on the current
+   :ref:`scene strip <bpy.types.SceneStrip>` in the video sequence editor.
    See :doc:`/video_editing/sequencer_scene`.
 
 .. _bpy.ops.wm.owner_enable:

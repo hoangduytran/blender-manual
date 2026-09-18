@@ -40,6 +40,7 @@ if "bpy" not in sys.modules:
         # For preferences this wont matter, for other screen-shots it may.
         # Size is odd, this is based on the screenshot in the manual.
         "--window-geometry", "0", "0", "1440", "900",
+        "--no-window-frame",
         "--enable-event-simulate",
         "--python", __file__,
     ]
@@ -372,7 +373,7 @@ def screenshot_splash_screen(window):
 
     yield from window_tap_key(window=window, type='ESC')
 
-    crop(filepath, [520, 487])
+    crop(filepath, [520, 520])
     convert_png_to_webp(filepath)
 
 
@@ -402,15 +403,14 @@ def screenshot_preferences(window):
         move_old_to_preview(stem)
         filepath = os.path.join(IMAGE_DIR_FINAL, stem + ".png")
 
-        if section == 'EXPERIMENTAL':
+        if section in {'EXPERIMENTAL', 'DEVELOPER_TOOLS'}:
             set_developer_ui(prefs, True)
+        else:
+            set_developer_ui(prefs, False)
 
         setattr(prefs, "active_section", section)
 
         yield from window_screenshot_to_filepath(window=prefs_window, filepath=filepath)
-
-        if section == 'EXPERIMENTAL':
-            set_developer_ui(prefs, False)
 
         convert_png_to_webp(filepath)
 

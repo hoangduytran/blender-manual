@@ -9,8 +9,8 @@ Mesh Bevel Node
    :align: right
    :alt: Mesh Bevel node.
 
-The *Mesh Bevel Node* allows you to bevel edges or vertices of a Mesh geometry. 
-This node is very similar to the :doc:`Boolean modifier </modeling/modifiers/generate/bevel>` but
+The *Mesh Bevel Node* allows you to bevel edges or vertices of a Mesh geometry.
+This node is very similar to the :doc:`Bevel modifier </modeling/modifiers/generate/bevel>` but
 with some differences to fit better with the Geometry Nodes way of doing things.
 Some modifier options are omitted because they can be done with external helper node groups.
 
@@ -22,10 +22,10 @@ Mesh
    Standard mesh input.
 
 Selection
-   A selection of which edges to bevel (if Affect Type is Edges)
-   or which vertices to bevel (if Affect Type is Vertices).
+   A selection of which edges to bevel (if Affect Kind is Edges)
+   or which vertices to bevel (if Affect Kind is Vertices).
 
-Affect Type
+Affect Kind
    :Edges:
       Selected edges will be beveled.
 

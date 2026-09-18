@@ -132,6 +132,7 @@ whether they are editing keyframes, adjusting curves, or sequencing actions.
 
 .. figure:: /images/editors_playback_controls.png
 
+
 .. _animation-editors-playback:
 
 Playback
@@ -140,6 +141,10 @@ Playback
 Properties for how animations are played.
 
 .. figure:: /images/editors_timeline_playback.png
+
+
+Timeline
+^^^^^^^^
 
 .. _bpy.types.Scene.sync_mode:
 
@@ -160,11 +165,6 @@ Sync
       Drop frames if playback becomes slower than the scene's frame rate.
    :Sync to Audio:
       Drop frames if playback becomes too slow to remain synced with audio.
-
-Audio -- Scrubbing
-   Play bits of the sound in the animation (if there is any) while you drag the Playhead around.
-Audio -- Play Audio
-   Uncheck to mute all sound.
 
 .. _bpy.types.Scene.lock_frame_selection_to_range:
 
@@ -202,6 +202,24 @@ Loop
    :Bounce:
       When the last frame is reached, playback reverses direction.
 
+.. _bpy.types.Scene.show_subframe:
+
+Show -- Subframes
+   Display and allow setting fractional frame values for the current frame.
+
+
+Audio
+^^^^^
+
+Audio -- Scrubbing
+   Play bits of the sound in the animation (if there is any) while you drag the Playhead around.
+Audio -- Play Audio
+   Uncheck to mute all sound.
+
+
+Editors
+^^^^^^^
+
 .. _bpy.types.Screen.use_play:
 
 Play In
@@ -214,10 +232,14 @@ Play In
    all editors will play back regardless of the settings.
    This is a feature requested by animators to easily play back all views.
 
-.. _bpy.types.Scene.show_subframe:
 
-Show -- Subframes
-   Display and allow setting fractional frame values for the current frame.
+Sequencer
+^^^^^^^^^
+
+Sync -- Scene Time
+   See :ref:`bpy.types.WorkSpace.use_scene_time_sync`.
+
+------
 
 Set Start/End Frame
    Set the scene's start/end frame to the current frame.
@@ -226,14 +248,11 @@ Set Start/End Frame
 
 .. _animation-editors-keying:
 
-Keying
-------
+Keyframing
+----------
 
-The *Keying* popover contains options that affect keyframe insertion.
-
-.. note::
-
-   The name of this popover will change depending on the active keying set.
+The *Keyframing* popover contains options that affect keyframe insertion.
+The record button (:bl-icon:`rec`) enables auto keying (see below).
 
 .. figure:: /images/editors_timeline_keying.png
 
@@ -262,12 +281,12 @@ Active Keying Set
 
 .. _bpy.types.ToolSettings.keyframe_type:
 
-New Keyframe Type
+New Keyframes
    The :ref:`keyframe type <keyframe-type>` for newly created keyframes.
 
 .. _bpy.types.ToolSettings.use_keyframe_cycle_aware:
 
-Cycle-Aware Keying
+Cycle Aware
    When inserting keyframes into :ref:`trivially cyclic curves <bpy.types.FModifierCycles>`,
    special handling is applied to preserve the cycle integrity (most useful while tweaking an established cycle):
 
@@ -284,7 +303,7 @@ Cycle-Aware Keying
 .. _bpy.types.ToolSettings.use_keyframe_insert_auto:
 
 Auto Keying
------------
+^^^^^^^^^^^
 
 .. figure:: /images/editors_timeline_keyframes-auto.png
    :align: right
@@ -339,8 +358,12 @@ These buttons are used to set the current frame and control playback.
 
    Transport controls.
 
+.. _bpy.ops.screen.time_jump:
+
 :bl-icon:`rew` Jump to Start :kbd:`Shift-Left`
    Sets the Playhead to the start of the frame range.
+:bl-icon:`frame_prev` Jump Backward by Delta :kbd:`Ctrl-Left`
+   Jumps the playhead backwards by a user-configured delta.
 :bl-icon:`prev_keyframe` Jump to Previous Keyframe :kbd:`Up`
    Moves the Playhead to the previous keyframe.
 :bl-icon:`play_reverse`  Rewind :kbd:`Shift-Ctrl-Spacebar`
@@ -351,19 +374,56 @@ These buttons are used to set the current frame and control playback.
    Stops playing the animation.
 :bl-icon:`next_keyframe` Jump to Next Keyframe :kbd:`Down`
    Moves the Playhead to the next keyframe.
+:bl-icon:`frame_next` Jump Forward by Delta :kbd:`Ctrl-Right`
+   Jumps the playhead forward by a user-configured delta.
 :bl-icon:`ff` Jump to End :kbd:`Shift-Right`
    Sets the Playhead to the end of the frame range.
 
-.. _bpy.ops.screen.time_jump:
 
-:bl-icon:`frame_prev` Jump Backward by Delta :kbd:`Ctrl-Left`
-   Jumps the playhead backwards by a user-configured delta.
-:bl-icon:`frame_next` Jump Forward by Delta :kbd:`Ctrl-Right`
-   Jumps the playhead forward by a user-configured delta.
+Playback Options
+^^^^^^^^^^^^^^^^
 
-Additionally, there is a menu accessible to the right of the Jump by Delta buttons where their delta can be set:
+The popover next to the transport controls contains settings
+that determine how far the Playhead moves when using these operators.
 
 .. figure:: /images/editors_timeline_player-jump_delta_panel.png
+
+   Playback Options for time jumps.
+
+.. _bpy.types.Scene.wrap_timeline_navigation:
+
+Wrap Timeline Navigation
+   Wrap the Playhead around the active playback range when navigating beyond its boundaries.
+
+   Wrapping applies when:
+
+   - Stepping between frames.
+   - Jumping forward or backward by a specified delta.
+   - Jumping between keyframes.
+   - Jumping between markers.
+
+   Keyframes and markers outside the playback range are ignored when navigating.
+
+   When a :ref:`Preview Range <bpy.ops.anim.previewrange_set>` is active,
+   its boundaries are used instead of the scene's frame range.
+
+.. _bpy.types.Scene.time_jump_unit:
+
+Jump Unit
+   Determines the unit used by the *Jump Forward/Backward by Delta* operators.
+
+   :Frame:
+      Jumps by a specified number of frames.
+   :Second:
+      Jumps by a specified amount of time in seconds. The corresponding number
+      of frames depends on the scene's :ref:`frame rate <bpy.types.RenderSettings.fps>`.
+
+.. _bpy.types.Scene.time_jump_delta:
+
+Delta
+   The number of frames or seconds to move the Playhead when using
+   *Jump Forward/Backward by Delta*. The unit is determined by *Jump Unit*.
+
 
 .. _animation-editors-frame_controls:
 

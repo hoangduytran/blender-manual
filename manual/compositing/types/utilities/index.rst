@@ -7,18 +7,17 @@
    :maxdepth: 1
 
    math/index.rst
-   vector/index.rst
-   matrix/index.rst
-   rotation/index.rst
    text/index.rst
+   vector/index.rst
 
 ----------
 
 .. toctree::
    :maxdepth: 1
 
-   levels.rst
-   normalize.rst
+   bundle/index.rst
+   matrix/index.rst
+   rotation/index.rst
 
 ----------
 
@@ -26,11 +25,20 @@
    :maxdepth: 1
 
    implicit_conversion.rst
-   split.rst
-   switch.rst
+   levels.rst
+   normalize.rst
+   random_value.rst
+
+----------
+
+.. toctree::
+   :maxdepth: 1
+
    index_switch.rst
    menu_switch.rst
+   switch.rst
    switch_stereo_view.rst
+   split.rst
 
 ----------
 

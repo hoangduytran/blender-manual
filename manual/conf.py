@@ -323,6 +323,7 @@ if html_theme == "furo":
         "js/version_switch.js",
         "js/sidebar_splitter.js",
         "js/image_viewer.js",
+        "js/sidebar_scroll.js",
     ]
 
 # Add any paths that contain custom static files (such as style sheets) here,

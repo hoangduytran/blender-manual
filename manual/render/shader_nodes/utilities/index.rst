@@ -14,6 +14,7 @@
 .. toctree::
    :maxdepth: 1
 
+   implicit_conversion.rst
    repeat.rst
 
 -----
@@ -21,19 +22,26 @@
 .. toctree::
    :maxdepth: 1
 
-   implicit_conversion.rst
    closure.rst
    evaluate_closure.rst
-   bundle/combine_bundle.rst
-   bundle/separate_bundle.rst
-   bundle/join_bundle.rst
 
 -----
 
 .. toctree::
    :maxdepth: 1
 
+   bundle/combine_bundle.rst
+   bundle/join_bundle.rst
+   bundle/separate_bundle.rst
+
+-----
+
+.. toctree::
+   :maxdepth: 1
+
+   index_switch.rst
    menu_switch.rst
+   switch.rst
 
 -----
 
