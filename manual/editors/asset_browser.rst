@@ -43,9 +43,9 @@ Asset
        See :ref:`bpy.ops.asset.clear`.
     Clear Asset (Set Fake User)
        See :ref:`assets-clear-set-fake-user`.
-    Open Containing Blend File
+    Open Blend File
        Opens the blend-file that contains the asset in a new Blender instance.
-    Browse Containing Blend File
+    Open File Location
        Browses to the blend-file that contains the asset.
 
 
