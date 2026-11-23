@@ -9,31 +9,33 @@ Scale Node
    :align: right
    :alt: Scale Node.
 
-This node scales the size of an image.
+This node scales an image by a factor.
 
 
 Inputs
 ======
 
 Image
-   Standard color input.
-Space
-   Coordinate Space to scale relative to.
+   Standard image input.
+Type
+   The type of scaling operation, which determines the scaling factor.
 
    :Relative:
-      Percentage values relative to the dimensions of the image input.
+      Specifies the scale factor directly.
    :Absolute:
-      Size of an image by using absolute pixel values.
+      Compute the scale factor such that the image matches the given dimensions. Note that counterintuitively, the final
+      dimensions of the image after later realization might not match the given dimensions due to float precision errors
+      when applying the scale factor, as well as the fact that transformations are centered, meaning the image can't
+      simply increase by just one pixel, because another pixel will have to grow in the opposite direction.
    :Scene Size:
-      Sizes an image to the size of the final render resolution for the scene.
-      For example, rendering a scene at the standard 1080p resolution but setting the render percentage at 50%,
-      will produce a 1080p image with the scene scaled down 50% and leaving the rest of the image as alpha.
+      Uses the scene resolution scale as the scale factor.
    :Render Size:
-      Image dimensions set in the Render panel.
+      Computes the scale factor such that the image matches the dimensions of the render resolution. Note that this has
+      the same limitations as the Absolute type.
 Frame Type :guilabel:`Render Size`
    How the image fits in the camera frame.
 
-   :Stretch: Distorts the image so that it fits into the render size.
+   :Stretch: Stretches the image so that it fits into the render size.
    :Fit: Scales the image until the bigger axis "fits" into the render size.
    :Crop: Cuts the image so that it is the same aspect ratio as the render size.
 X, Y
@@ -74,7 +76,7 @@ Outputs
 =======
 
 Image
-   Standard color output.
+   Standard image output.
 
 
 Usage
