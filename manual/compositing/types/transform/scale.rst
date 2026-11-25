@@ -23,15 +23,16 @@ Type
    :Relative:
       Specifies the scale factor directly.
    :Absolute:
-      Compute the scale factor such that the image matches the given dimensions. Note that counterintuitively, the final
-      dimensions of the image after later realization might not match the given dimensions due to float precision errors
-      when applying the scale factor, as well as the fact that transformations are centered, meaning the image can't
-      simply increase by just one pixel, because another pixel will have to grow in the opposite direction.
+      Compute the scale factor such that the image matches the given dimensions.
+      Note that counterintuitively, the final dimensions of the image after later realization might
+      not match the given dimensions due to float precision errors when applying the scale factor,
+      as well as the fact that transformations are centered, meaning the image can't simply increase by just one pixel,
+      because another pixel will have to grow in the opposite direction.
    :Scene Size:
       Uses the scene resolution scale as the scale factor.
    :Render Size:
-      Computes the scale factor such that the image matches the dimensions of the render resolution. Note that this has
-      the same limitations as the Absolute type.
+      Computes the scale factor such that the image matches the dimensions of the render resolution.
+      Note that this has the same limitations as the Absolute type.
 Frame Type :guilabel:`Render Size`
    How the image fits in the camera frame.
 

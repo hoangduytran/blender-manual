@@ -195,8 +195,9 @@ See :ref:`Ripple Settings <sequencer-ripple-settings>`.
 Snapping Popover
 ----------------
 
-The snapping button toggles snapping for strip transforms. The adjacent popover controls which timeline elements
-are used as snap targets and which strips are ignored. See :ref:`Snapping <bpy.types.ToolSettings.use_snap_sequencer>`.
+The snapping button toggles snapping for strip transforms.
+The adjacent popover controls which timeline elements are used as snap targets and which strips are ignored.
+See :ref:`Snapping <bpy.types.ToolSettings.use_snap_sequencer>`.
 
 
 Playback Controls

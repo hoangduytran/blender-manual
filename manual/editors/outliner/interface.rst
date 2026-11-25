@@ -116,7 +116,7 @@ Show Mode Column
 
 System Overrides
    Shows the data-block properties that are defined/controlled automatically
-  (e.g. to make data-blocks point to overridden data instead of the original).
+   (e.g. to make data-blocks point to overridden data instead of the original).
 
   Only available in the *Library Overrides* `Display Mode`_.
 

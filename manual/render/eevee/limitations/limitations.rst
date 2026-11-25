@@ -24,7 +24,7 @@ Cameras
 .. _eevee-limitations-panoramic:
 
 Panoramic Cameras
-------------------
+-----------------
 
 EEVEE may need up to six subviews to render a panoramic camera, combined into the final image.
 
