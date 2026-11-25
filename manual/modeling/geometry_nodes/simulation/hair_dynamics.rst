@@ -20,7 +20,7 @@ The node has two general modes:
       The motion of the hair curves simulated over time using the
       :doc:`XPBD Solver </modeling/geometry_nodes/simulation/xpbd_solver>` node. The *Hair Dynamics*
       node takes care of setting up the necessary structural constraints and common effectors,
-      such as gravity, daming, and collision with the surface mesh. Additional effects can be
+      such as gravity, damping, and collision with the surface mesh. Additional effects can be
       added through *typed bundles*.
 
       .. warning::
