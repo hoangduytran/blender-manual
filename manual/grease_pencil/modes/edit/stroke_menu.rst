@@ -452,7 +452,7 @@ Sets the spline type for the splines in the stroke component that are in the sel
 
 Type
    Specifies the target spline type. For more details on spline types, see the
-   :ref:`Spline Types <curve-spline-types>` documentation.
+   :ref:`curve-spline-types` documentation.
 
    :Bézier:
       Converts the spline to a Bézier type.

@@ -15,4 +15,4 @@
 
 .. seealso::
 
-   :ref:`Collections Panel <scene-layout_collections_collections_panel>`.
+   :ref:`scene-layout_collections_collections_panel`.

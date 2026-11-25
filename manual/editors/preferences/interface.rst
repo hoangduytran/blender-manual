@@ -35,7 +35,7 @@ Splash Screen
 Developer Extras
    Show settings and menu items which are intended to help developers, this includes:
 
-   - :ref:`Operator Search <bpy.ops.wm.search_operator>`
+   - :ref:`bpy.ops.wm.search_operator`
    - :doc:`Sequencer Cache Settings </editors/video_sequencer/sequencer/sidebar/cache>`
    - :doc:`Preferences Developer Tools Tab </editors/preferences/developer_tools>`
    - Shows the name of icons in the tooltip when hovering over icon buttons.
@@ -226,7 +226,7 @@ Scene Statistics
 Scene Duration
    Shows the total amount of time of the playback along with the current frame number and total frame count.
    The format of the duration text is determined by the
-   :ref:`Timecode Style <bpy.types.PreferencesView.timecode_style>`.
+   :ref:`bpy.types.PreferencesView.timecode_style`.
 
 System Memory
    Shows an estimate of Blender's RAM consumption. On a single-instance single-machine scenario,

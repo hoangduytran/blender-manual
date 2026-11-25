@@ -82,7 +82,7 @@ Close Area
 Toolbar
 =======
 
-The :ref:`Toolbar <ui-region-toolbar>` (on the left side of the editor area)
+The :ref:`ui-region-toolbar` (on the left side of the editor area)
 contains a set of interactive tools. :kbd:`T` toggles the visibility of the Toolbar.
 
 
@@ -99,7 +99,7 @@ it can be hidden and moved through its context menu.
 Adjust Last Operation
 =====================
 
-:ref:`Adjust Last Operation <bpy.ops.screen.redo_last>` is a region that allows
+:ref:`bpy.ops.screen.redo_last` is a region that allows
 tweaking an operator after running it. For example, if you just added a cube,
 you can use this region to tweak its size.
 
@@ -160,7 +160,7 @@ These settings allow you to:
 .. seealso::
 
    For a detailed description of all properties and controls commonly found in the footer,
-   see the :ref:`Playback Controls <animation-editors-footer>` documentation.
+   see the :ref:`animation-editors-footer` documentation.
 
 
 Arranging

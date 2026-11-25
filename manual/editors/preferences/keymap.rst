@@ -136,7 +136,7 @@ Spacebar Action
       - Press :kbd:`Spacebar` and the tool's key together, e.g. :kbd:`Spacebar-T` to select the
         Transform tool in one go.
    :Search:
-      Opens up the :ref:`Menu Search <bpy.ops.wm.search_menu>`.
+      Opens up the :ref:`bpy.ops.wm.search_menu`.
       This option is good for someone who is new to Blender and is unfamiliar with the menus and shortcuts.
       Even if you don't select this option, however, you can still access the search with :kbd:`F3`.
 
@@ -167,14 +167,14 @@ Tool Keys
 Alt Click Tool Prompt
    Tapping :kbd:`Alt` shows a prompt in the status bar prompting a second keystroke to activate the tool.
    Note that this option is not available when using
-   :ref:`Emulate 3 Button Mouse <bpy.types.PreferencesInput.use_mouse_emulate_3_button>`.
+   :ref:`bpy.types.PreferencesInput.use_mouse_emulate_3_button`.
 
 Alt Tool Access
    Hold :kbd:`Alt` to use the :doc:`Active Tool </interface/tool_system>` when the gizmo would normally be required.
    (For example, with the Move tool selected, you can hold :kbd:`Alt` and drag the mouse anywhere in the viewport
    to move the selected object, rather than having to drag its gizmo.)
    This option is only available when *Select with Mouse Button* is set to *Left*
-   and :ref:`Emulate 3 Button Mouse <bpy.types.PreferencesInput.use_mouse_emulate_3_button>` is disabled.
+   and :ref:`bpy.types.PreferencesInput.use_mouse_emulate_3_button` is disabled.
 
 Select All Toggles
    Causes the *Select All* shortcut :kbd:`A` to deselect all when any selection exists.
@@ -189,7 +189,7 @@ Region Toggle Pie
 
 Grave Accent / Tilde Action
    :Navigate:
-      :ref:`Viewpoint <bpy.ops.view3d.view_axis>` pie menu, useful on systems without a numeric keypad.
+      :ref:`bpy.ops.view3d.view_axis` pie menu, useful on systems without a numeric keypad.
    :Gizmos:
       Transform gizmos pie menu, useful for quickly switching between transform gizmos.
       Note that this doesn't apply to tools that force a certain gizmo (Move, Rotate, Scale
@@ -232,7 +232,7 @@ Pie Menu on Drag
       :Tap: Toggle wireframe view.
       :Drag: Show :doc:`/editors/3dview/display/shading` pie menu.
    :kbd:`AccentGrave`
-      :Tap: Start first person :ref:`Fly/Walk Navigation <3dview-fly-walk>`.
+      :Tap: Start first person :ref:`3dview-fly-walk`.
       :Drag: Show viewpoint pie menu.
 
 Extra Shading Pie Menu Items

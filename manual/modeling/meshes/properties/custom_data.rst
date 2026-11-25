@@ -59,4 +59,4 @@ Reorder Mesh Spatially
 .. _bpy.ops.mesh.customdata_custom_splitnormals_add:
 
 Add/Clear Custom Split Normals Data
-   Adds :ref:`Custom Split Normals <modeling_meshes_normals_custom>` data, if none exists yet.
+   Adds :ref:`modeling_meshes_normals_custom` data, if none exists yet.

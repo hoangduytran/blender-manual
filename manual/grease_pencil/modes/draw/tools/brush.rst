@@ -86,7 +86,7 @@ Click and hold :kbd:`LMB` or use the pen tip to make free-hand drawing on the vi
 Stabilize Stroke
 ----------------
 
-:kbd:`Shift-LMB` toggle the use of :ref:`Stabilize Stroke <bpy.types.BrushGpencilSettings.use_settings_stabilizer>`
+:kbd:`Shift-LMB` toggle the use of :ref:`bpy.types.BrushGpencilSettings.use_settings_stabilizer`
 on the brush to have more control while drawing and get smoother lines.
 
 .. list-table:: Drawing strokes using *Stabilize Stroke*.

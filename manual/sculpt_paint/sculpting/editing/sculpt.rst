@@ -253,7 +253,7 @@ Unmasked
    Sets the pivot to the average position of all unmasked vertices.
 Mask Border
    Sets the pivot to the average position of vertices along the mask boundary.
-   This is also performed automatically when using the :ref:`Expand <bpy.ops.sculpt.expand>` operator.
+   This is also performed automatically when using the :ref:`bpy.ops.sculpt.expand` operator.
 Active Vertex
    Sets the pivot to the position of the active vertex.
 Surface :kbd:`Shift-RMB`

@@ -73,4 +73,4 @@ Properties Editor Sync
 
 When clicking the icon (not the name) of an item in the Outliner, the :doc:`/editors/properties_editor`
 editor will automatically switch to the relevant tab. This feature can be disabled using
-the Properties editor's :ref:`Sync with Outliner <bpy.types.SpaceProperties.outliner_sync>` option.
+the Properties editor's :ref:`bpy.types.SpaceProperties.outliner_sync` option.

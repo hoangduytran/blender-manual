@@ -50,7 +50,7 @@ Mode
    Determines if the image being traced is a single image or image sequence.
 
    :Single:   The image empty is a single image or the current frame of an image sequence.
-   :Sequence: The image empty is an :ref:`Image Sequence <image-sequence>`.
+   :Sequence: The image empty is an :ref:`image-sequence`.
 Start at Current Frame
    When enabled, start the tracing process at the current image frame.
 Trace Frame

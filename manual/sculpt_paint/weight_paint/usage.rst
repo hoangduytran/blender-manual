@@ -39,7 +39,7 @@ If a bone doesn't have a vertex group yet when you start painting,
 Blender will create one automatically.
 
 If you have a symmetrical mesh and a symmetrical armature, you can use
-:ref:`Mirror Vertex Groups <bpy.types.Mesh.use_mirror_vertex_groups>`
+:ref:`bpy.types.Mesh.use_mirror_vertex_groups`
 to automatically create vertex groups and weights for the other side.
 
 

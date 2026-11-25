@@ -6,7 +6,7 @@ Asset Libraries
 ***************
 
 An *Asset Library* extension adds a :ref:`Remote Asset Library <asset_libraries-remote>`
-to the :ref:`Asset Libraries <prefs-asset-libraries>` preferences when installed.
+to the :ref:`prefs-asset-libraries` preferences when installed.
 
 The extension is simply a manifest referencing the URL of the remote-asset-library.
 
@@ -93,7 +93,7 @@ Which token an asset library uses is set by the extension repository, not the ma
 
 Library Access Token
    Each library has its own :ref:`access token <asset-library-access-token>`,
-   entered in the library's settings in the :ref:`Asset Libraries <prefs-asset-libraries>` preferences.
+   entered in the library's settings in the :ref:`prefs-asset-libraries` preferences.
    This is the default.
 
    Use this when the assets are hosted separately from the extension repository,
@@ -165,7 +165,7 @@ Updating the assets isn't managed via the extension,
 it's done on the server by updating the files & re-generating the listing.
 
 - Blender re-downloads the listing periodically.
-- Users can also :ref:`Refresh Remote Listing <bpy.ops.asset.library_reload_listing>`.
+- Users can also :ref:`bpy.ops.asset.library_reload_listing`.
 
 Releasing a new version of the extension only makes sense when its metadata changes.
 
@@ -182,17 +182,17 @@ this section covers the minimum to set these up, including testing locally.
 A remote-asset-library is a directory of blend-files along with a listing (JSON files)
 describing the assets it contains.
 
-- For making assets see :ref:`Creating an Asset <asset-create>`.
+- For making assets see :ref:`asset-create`.
 - For the requirements of remote-asset-libraries
-  see :ref:`Remote Asset Libraries <asset_libraries-remote>`.
+  see :ref:`asset_libraries-remote`.
 
 Generate the listing & edit ``_asset-library-meta.json``,
-see :ref:`Creating a Remote Asset Library <asset-library-creating>`.
+see :ref:`asset-library-creating`.
 It's best to use the same name as the extension.
 
 To test your remote-asset-library as an extension:
 
-#. Serve the library directory, see :ref:`Serving a Remote Asset Library <asset-library-serving>`.
+#. Serve the library directory, see :ref:`asset-library-serving`.
 #. Set ``remote_url = "http://127.0.0.1:8000/"`` in the manifest & build the extension.
 #. Drag & drop the ZIP into Blender, this installs the extension & enables the library.
 #. Check the assets show in the Asset Browser.

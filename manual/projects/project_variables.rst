@@ -7,7 +7,7 @@ Project Variables
 Project Variables are name-value pairs that can be used just like :ref:`built-in
 Blender Variables <files-built_in_variables>` within any blend file in the
 project.  Like built-in Blender Variables, at the moment they can only be used
-within :ref:`Path Templates <files-path_templates>`.
+within :ref:`files-path_templates`.
 
 Built-In Project Variables
 ==========================

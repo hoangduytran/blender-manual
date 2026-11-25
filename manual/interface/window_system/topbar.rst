@@ -216,7 +216,7 @@ Adjust Last Operation, Repeat Last, Repeat History
 Menu Search
    Find a menu based on its name.
 Operator Search
-   Execute an operator based on its name (:ref:`Developer Extras <bpy.types.PreferencesView.show_developer_ui>` only).
+   Execute an operator based on its name (:ref:`bpy.types.PreferencesView.show_developer_ui` only).
 Rename Active Item
    Rename the active object or node;
    see :ref:`Rename tool <tools_rename-active>` for more information.
@@ -264,7 +264,7 @@ Render Sequencer Animation :kbd:`Ctrl-Alt-F12`
 
    .. note::
       Both of the sequencer render options automatically set the
-      :ref:`Show Sequencer Scene <bpy.types.SpaceImageEditor.show_sequencer_scene>` toggle in the image editor Render
+      :ref:`bpy.types.SpaceImageEditor.show_sequencer_scene` toggle in the image editor Render
       Result after rendering.
 
 Render Audio

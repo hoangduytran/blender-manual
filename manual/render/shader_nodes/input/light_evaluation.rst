@@ -15,7 +15,7 @@ and attenuation masks for the light source currently being evaluated.
 
 .. note::
 
-   This node must be used alongside :ref:`Light Accumulation <bpy.types.ShaderNodeLightAccumulation>`.
+   This node must be used alongside :ref:`bpy.types.ShaderNodeLightAccumulation`.
 
 Inputs
 ======

@@ -407,7 +407,7 @@ However, the attributes might be expected by Blender to have a certain type.
      - Holds the position of points or vertices from before a geometry is deformed procedurally.
        Can be created automatically before :doc:`Shape Keys </animation/shape_keys/index>` and
        :doc:`Modifiers </modeling/modifiers/introduction>` are evaluated with the
-       :ref:`Add Rest Position <bpy.types.Object.add_rest_position_attribute>` option.
+       :ref:`bpy.types.Object.add_rest_position_attribute` option.
 
    * - ``sculpt_face_set``
      - *Integer*

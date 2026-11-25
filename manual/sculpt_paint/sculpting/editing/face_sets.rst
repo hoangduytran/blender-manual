@@ -68,7 +68,7 @@ Mode
       This mode is useful for splitting the patterns created by :ref:`Face Set Expand <face_set_expand>`
       into individual Face Sets for further editing.
    :By Materials: Creates a face set per :ref:`Material Slot <bpy.types.MaterialSlot>`.
-   :By Normals: Creates face sets for Faces that have similar :ref:`Normals <modeling-meshes-structure-normals>`.
+   :By Normals: Creates face sets for Faces that have similar :ref:`modeling-meshes-structure-normals`.
    :By UV Seams: Creates face sets using :doc:`UV Seams </modeling/meshes/uv/unwrapping/seams>` as boundaries.
    :By Edge Creases: Creates face sets using :ref:`Edge Creases <bpy.ops.transform.edge_crease>` as boundaries.
    :By Edge Bevel Weight:

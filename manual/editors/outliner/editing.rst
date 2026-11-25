@@ -30,7 +30,7 @@ Delete Hierarchy
 
 Select
    Adds the items that are selected in the Outliner to the selection in the 3D Viewport. This is only
-   useful when :ref:`Sync Selection <bpy.types.SpaceOutliner.use_sync_select>` is disabled,
+   useful when :ref:`bpy.types.SpaceOutliner.use_sync_select` is disabled,
    as when it's enabled (which is the default), the Outliner selection is synchronized to the
    3D Viewport automatically.
 
@@ -139,7 +139,7 @@ Enable in View Layer
 .. _bpy.ops.outliner.collection_holdout_set:
 
 Set Holdout
-   Enables the :ref:`Holdout <bpy.types.LayerCollection.holdout>` property for the selected collections.
+   Enables the :ref:`bpy.types.LayerCollection.holdout` property for the selected collections.
    Objects inside this collection will generate a holdout/mask in the active view layer.
 
 .. _bpy.ops.outliner.collection_holdout_clear:

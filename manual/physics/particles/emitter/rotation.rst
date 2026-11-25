@@ -78,7 +78,7 @@ Axis
 
       (For a regular object, you'd normally use the *Follow Curve* option of a
       :doc:`/animation/constraints/relationship/follow_path` or the legacy
-      :ref:`Follow <bpy.types.Curve.use_path_follow>` option of the curve itself,
+      :ref:`bpy.types.Curve.use_path_follow` option of the curve itself,
       but these don't work for particles.)
 
 Amount

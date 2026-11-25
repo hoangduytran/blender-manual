@@ -23,14 +23,14 @@ Invert :kbd:`Ctrl-I`
 
 ----------
 
-:ref:`Box Select <bpy.ops.*.select_box>` :kbd:`B`
+:ref:`bpy.ops.*.select_box` :kbd:`B`
    Lets you drag a box and selects the keyframes inside it.
 Box Select (Axis Range) :kbd:`Alt-B`
    Lets you drag a box and selects the keyframes inside the corresponding time range,
    even if they're above or below the box.
-:ref:`Circle Select <bpy.ops.*.select_circle>` :kbd:`C`
+:ref:`bpy.ops.*.select_circle` :kbd:`C`
    Displays a circle around the cursor, which you can drag over keyframes to select them.
-:ref:`Lasso Select <bpy.ops.*.select_lasso>` :kbd:`Ctrl-RMB`
+:ref:`bpy.ops.*.select_lasso` :kbd:`Ctrl-RMB`
    Lets you draw a freehand shape and selects the keyframes inside it.
 
 ----------
@@ -107,7 +107,7 @@ Convert to Pose Markers :guilabel:`Action Editor`
    Converts timeline markers into pose markers associated with the active Action.
    The original timeline markers are removed during conversion.
 
-   See :ref:`Convert to Pose Markers <bpy.ops.action.markers_make_local>` for more information.
+   See :ref:`bpy.ops.action.markers_make_local` for more information.
 
 For information about the other marker tools, see :ref:`Editing Markers <animation-markers-editing>`.
 

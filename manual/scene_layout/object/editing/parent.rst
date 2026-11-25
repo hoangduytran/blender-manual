@@ -85,7 +85,7 @@ which sits between the :term:`transform <Transform>` of the parent and the child
 
 When objects are parented with :kbd:`Ctrl-P`, Parent Inverse matrix is updated.
 Depending on the choice in the Set Parent menu, the object's local location,
-rotation, and scale are also updated. For more details, see :ref:`Object Parent <object-parenting>`.
+rotation, and scale are also updated. For more details, see :ref:`object-parenting`.
 
 The Parent Inverse matrix can be cleared by using :ref:`Clear Parent Inverse <bpy.ops.object.parent_clear>`.
 

@@ -145,7 +145,7 @@ Affect Gizmo
 Use As Pivot
    Transform the bone as if it was a child of the *Override Transform* bone.
    This is useful in special cases, where the mesh is deformed away from the bind pose by
-   a separate mechanism, for example :ref:`Shape Keys <animation-shape_keys-index>`.
+   a separate mechanism, for example :ref:`animation-shape_keys-index`.
 
    .. note::
 
@@ -177,6 +177,6 @@ Wire Width
    - The origin of each instanced shape object is at the :doc:`root </animation/armatures/bones/structure>`
      of the bone.
    - The rotation of each shape object is such that its Y axis lies along the direction of the bone.
-   - For best results when :ref:`Scale to Bone Length <bpy.types.PoseBone.use_custom_shape_bone_size>` is enabled,
+   - For best results when :ref:`bpy.types.PoseBone.use_custom_shape_bone_size` is enabled,
      make sure the template object is 1 unit in size along its Y axis.
      This will make it perfectly match the size of each bone.

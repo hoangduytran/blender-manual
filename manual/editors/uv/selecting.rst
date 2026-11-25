@@ -114,16 +114,16 @@ Invert :kbd:`Ctrl-I`
    Inverts the current selection.
 
 Box Select :kbd:`Alt-B`
-   See :ref:`Box Select <bpy.ops.*.select_box>`.
+   See :ref:`bpy.ops.*.select_box`.
 
 Box Select Pinned :kbd:`Ctrl-B`
    Like *Box Select*, but only selects :ref:`pinned <bpy.ops.uv.pin>` UV vertices.
 
 Circle Select
-   See :ref:`Circle Select <bpy.ops.*.select_circle>`.
+   See :ref:`bpy.ops.*.select_circle`.
 
 Lasso Select
-   See :ref:`Lasso Select <bpy.ops.*.select_lasso>`.
+   See :ref:`bpy.ops.*.select_lasso`.
 
 More/Less :kbd:`Ctrl-NumpadPlus`, :kbd:`Ctrl-NumpadMinus`
    Expands/contracts the selection to/from adjacent elements.
@@ -155,7 +155,7 @@ The :ref:`bpy.ops.screen.redo_last` panel provides several options:
 
 Type
    The property to compare. Which properties are available depends on the
-   :ref:`Selection Mode <bpy.types.ToolSettings.uv_select_mode>`.
+   :ref:`bpy.types.ToolSettings.uv_select_mode`.
 
    Vertex Selection Mode
       :Pinned:
@@ -440,4 +440,4 @@ rather than replacing it.
 
 .. seealso::
 
-   Mesh edit :ref:`Select Edge Rings <bpy.ops.mesh.select_edge_ring_multi>`.
+   Mesh edit :ref:`bpy.ops.mesh.select_edge_ring_multi`.

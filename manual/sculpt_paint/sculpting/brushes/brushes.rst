@@ -183,7 +183,7 @@ Snake Hook
    | Shortcut:  :kbd:`K`
 
    Pulls vertices along with the stroke to create long, snake-like forms. Geometry is rotated and magnified to allow
-   continuous pulling. Much more useful while having :ref:`Dyntopo <dyntopo_introduction>` enabled.
+   continuous pulling. Much more useful while having :ref:`dyntopo_introduction` enabled.
 
 Pull
    Brush Type: :doc:`snake_hook`
@@ -241,7 +241,7 @@ These brushes are general purpose brushes or specific.
 Density
    Brush Type: :doc:`simplify`
 
-   Cleans up geometry by collapsing short edges. Specifically for use with :ref:`Dyntopo <dyntopo_introduction>`.
+   Cleans up geometry by collapsing short edges. Specifically for use with :ref:`dyntopo_introduction`.
 
 Mask
    | Brush Type: :doc:`mask`

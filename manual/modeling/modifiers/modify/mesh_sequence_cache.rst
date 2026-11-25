@@ -15,7 +15,7 @@ When importing an :doc:`Alembic </files/import_export/alembic>` or
 :doc:`USD </files/import_export/usd>` file,
 Mesh Sequence Cache modifiers are automatically added to time-varying meshes.
 For time-varying object transforms (so animation of rotation, location, or scale),
-the :ref:`Transform Cache Constraint <bpy.types.TransformCacheConstraint>` is used.
+the :ref:`bpy.types.TransformCacheConstraint` is used.
 Files other than Alembic or USD, like MDD and PC2 files, can be loaded using
 the :doc:`Mesh Cache modifier </modeling/modifiers/modify/mesh_cache>`.
 

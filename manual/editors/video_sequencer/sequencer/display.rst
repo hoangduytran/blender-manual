@@ -36,7 +36,7 @@ Strips
 .. _bpy.types.SequencerTimelineOverlay.show_strip_name:
 
 Name
-   Shows the :ref:`Name <bpy.types.Strip.name>` of each strip.
+   Shows the :ref:`bpy.types.Strip.name` of each strip.
 
 .. _bpy.types.SequencerTimelineOverlay.show_strip_source:
 
@@ -110,7 +110,7 @@ Type
 
    :On: Enable waveforms for all strips.
    :Strip:
-      Use the :ref:`Display Waveform <bpy.types.SoundStrip.show_waveform>`
+      Use the :ref:`bpy.types.SoundStrip.show_waveform`
       option of each individual strip.
    :Off: Disable waveforms for all strips.
 

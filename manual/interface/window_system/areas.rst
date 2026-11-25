@@ -35,7 +35,7 @@ which are geared towards particular tasks (modeling, animating and so on).
 .. tip::
 
    - The size of the border around areas can be adjusted in the
-     user preferences with :ref:`Border Width <bpy.types.PreferencesView.border_width>`.
+     user preferences with :ref:`bpy.types.PreferencesView.border_width`.
    - Handles can be enabled to always remain visible, which can help with area management on touch-enabled
      devices. See :ref:`bpy.types.PreferencesView.show_area_handle`.
 
@@ -147,7 +147,7 @@ Expands the editor area so it fills the whole window, keeping only the editor's 
 This is useful for focusing on a single editor (e.g. 3D Viewport, Shader Editor) without changing your workspace
 layout.
 
-Unlike :ref:`Focus Mode <focus-mode>`, the editor's menu bar and
+Unlike :ref:`focus-mode`, the editor's menu bar and
 status bar remain visible.
 
 To return to normal size, use the shortcut again or click the *Back to Previous* button in the Topbar.

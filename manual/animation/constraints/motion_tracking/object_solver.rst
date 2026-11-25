@@ -26,7 +26,7 @@ Options
    Object Solver constraint.
 
 Active Clip
-   Whether the physical object is in the scene's :ref:`Active Clip <bpy.types.Scene.active_clip>`.
+   Whether the physical object is in the scene's :ref:`bpy.types.Scene.active_clip`.
    If unchecked, a selector appears for choosing another clip.
 
 Object

@@ -215,7 +215,7 @@ Quick Access Region
 
 The region on the left contains a few panels for quickly jumping to certain directories with a single click.
 
-The *System* and *Recent* panels can be hidden using the :ref:`Save & Load <prefs-save-load>` preferences.
+The *System* and *Recent* panels can be hidden using the :ref:`prefs-save-load` preferences.
 
 .. _bpy.types.SpaceFileBrowser.bookmarks:
 

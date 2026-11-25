@@ -128,7 +128,7 @@ Save and Override
 =================
 
 The workspaces are saved in the blend-file.
-When you open a file, enabling :ref:`Load UI <file-load-ui>` in the File Browser indicates that Blender should
+When you open a file, enabling :ref:`file-load-ui` in the File Browser indicates that Blender should
 use the file's screen layout rather than the current one.
 
 A custom set of workspaces can be saved as a part of the :doc:`/getting_started/configuration/defaults`.

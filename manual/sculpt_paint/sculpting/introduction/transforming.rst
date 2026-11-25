@@ -22,7 +22,7 @@ When entering Sculpt Mode, the pivot is reset to the object's origin.
 It can then be repositioned independently without changing the object origin or mesh geometry.
 
 To position the pivot manually, use :kbd:`Shift-RMB` to place it on the mesh surface
-under the cursor. Alternatively, the :ref:`Set Pivot <bpy.ops.sculpt.set_pivot_position>`
+under the cursor. Alternatively, the :ref:`bpy.ops.sculpt.set_pivot_position`
 menu provides options to position the pivot at the object origin, active vertex,
 average position of unmasked vertices, or mask boundary.
 

@@ -87,13 +87,13 @@ Replace with New Action
 .. _bpy.ops.anim.slot_channels_move_to_new_action:
 
 Move Slots to new Action
-   This moves Slots selected in the :ref:`Channels Region <editors-graph_editor-channels_region>`
+   This moves Slots selected in the :ref:`editors-graph_editor-channels_region`
    to a newly created Action. All users of those Slots are re-assigned to the new Action.
    If more than one Slot is selected, all Slots are moved into a single Action.
 
 Push Down Action
    Creates a new NLA track below the Action Track and moves the active action into it.
-   This is the same as clicking :ref:`Push Down Action <bpy.ops.nla.action_pushdown>`
+   This is the same as clicking :ref:`bpy.ops.nla.action_pushdown`
    in the NLA editor.
 
 Stash Action

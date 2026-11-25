@@ -195,7 +195,7 @@ to a single Bézier control point with two handles.
 
 Type
    Specifies the target spline type. For more details on spline types, see the
-   :ref:`Spline Types <curve-spline-types>` documentation.
+   :ref:`curve-spline-types` documentation.
 
    :Bézier:
       Converts the spline to a Bézier type.

@@ -3,7 +3,7 @@
 Window System Introduction
 **************************
 
-After starting Blender and closing the :ref:`Splash Screen <splash>`,
+After starting Blender and closing the :ref:`splash`,
 the Blender window should look similar to the image below.
 
 .. figure:: /images/interface_window-system_introduction_default-startup.webp

@@ -245,7 +245,7 @@ Custom Properties
 -----------------
 
 Create and manage your own properties to store data in the collection's data block.
-See the :ref:`Custom Properties <files-data_blocks-custom-properties>` page for more information.
+See the :ref:`files-data_blocks-custom-properties` page for more information.
 
 
 Collections Menu
@@ -335,4 +335,4 @@ X, Y, Z
 
 .. tip:: Selecting Collections
 
-   Collections can be selected, see :ref:`Select Grouped <bpy.ops.object.select_grouped>` for more information.
+   Collections can be selected, see :ref:`bpy.ops.object.select_grouped` for more information.

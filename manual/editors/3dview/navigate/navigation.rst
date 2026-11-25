@@ -56,14 +56,14 @@ Roll
 Rotates the 3D Viewport around its viewing direction, tilting the view
 clockwise or counterclockwise without changing the direction it faces.
 
-Unlike :ref:`Orbit <bpy.ops.view3d.view_orbit>`, which changes the viewing direction,
+Unlike :ref:`bpy.ops.view3d.view_orbit`, which changes the viewing direction,
 rolling rotates the view around its viewing axis.
 
 Use :kbd:`Shift-Numpad4` and :kbd:`Shift-Numpad6` to roll the view in opposite directions.
 Each key press rotates the view by a discrete angle, configured by the
-:ref:`Rotation Angle <bpy.types.PreferencesView.rotation_angle>` preference.
+:ref:`bpy.types.PreferencesView.rotation_angle` preference.
 
-The regular viewport and :ref:`Camera View <3dview-camera-navigate>` maintain
+The regular viewport and :ref:`3dview-camera-navigate` maintain
 separate roll values. Rolling the view in one mode does not change the stored
 roll of the other. Switching between these views restores their respective orientations.
 
@@ -88,7 +88,7 @@ Reset Roll
 Resets the roll of the 3D Viewport, removing any tilt around the viewing direction
 without changing the direction the view faces.
 
-When in :ref:`Camera View <3dview-camera-navigate>`, this operator resets
+When in :ref:`3dview-camera-navigate`, this operator resets
 the camera view's roll instead of the regular viewport's roll.
 These roll values are stored separately, so resetting one does not affect the other.
 

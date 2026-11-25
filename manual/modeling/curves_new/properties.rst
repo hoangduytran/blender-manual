@@ -12,7 +12,7 @@ Attributes
 
 The *Attributes* panel contains different hair characteristics such as the position and color of hair strands.
 
-Use the :ref:`List View <ui-list-view>` to manage attributes.
+Use the :ref:`ui-list-view` to manage attributes.
 
 .. seealso::
 

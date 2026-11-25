@@ -101,7 +101,7 @@ curating asset libraries that can be shared with others.
 
 Brushes can be imported as normal data-blocks from other files (including from `.asset.blend` files
 from an asset library) through :ref:`appending <bpy.ops.wm.append>`. In the
-:ref:`Blender File <outliner-blender-file-mode>` mode of the Outliner, the brush will be listed
+:ref:`outliner-blender-file-mode` mode of the Outliner, the brush will be listed
 under *Brushes*. Right-click the brush and select *Mark as Asset*. By saving the file inside of
 an asset library directory, the asset becomes available from all Blender sessions. If necessary,
 configure an asset library directory in the Preferences.

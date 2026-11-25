@@ -53,7 +53,7 @@ Box Select
    :Shortcut:  :kbd:`B`
 
 
-See :ref:`Box Select <bpy.ops.*.select_box>`.
+See :ref:`bpy.ops.*.select_box`.
 
 
 Box Select (Include Handles)
@@ -64,7 +64,7 @@ Box Select (Include Handles)
    :Menu:      :menuselection:`Select --> Box Select (Include Handles)`
    :Shortcut:  :kbd:`Ctrl-B`
 
-Works like :ref:`Box Select <bpy.ops.*.select_box>`, but also selects any strip handles inside the box.
+Works like :ref:`bpy.ops.*.select_box`, but also selects any strip handles inside the box.
 If a strip has only one handle selected, dragging it will change the strip's length.
 If both handles are selected, the complete strip moves instead.
 

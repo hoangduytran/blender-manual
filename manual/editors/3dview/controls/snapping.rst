@@ -150,7 +150,7 @@ Target Selection
 ================
 
 Sets more detailed snapping options. The available options depend on the mode
-(Object/Edit) as well as the :ref:`Snap Target <bpy.types.ToolSettings.snap_elements_base>`.
+(Object/Edit) as well as the :ref:`bpy.types.ToolSettings.snap_elements_base`.
 
 .. _bpy.types.ToolSettings.use_snap_align_rotation:
 

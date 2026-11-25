@@ -70,4 +70,4 @@ Custom Properties
    :Mode:      All Modes
    :Panel:     :menuselection:`Armature --> Custom Properties`
 
-See the :ref:`Custom Properties <files-data_blocks-custom-properties>` page for more information.
+See the :ref:`files-data_blocks-custom-properties` page for more information.

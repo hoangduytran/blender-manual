@@ -81,5 +81,5 @@ inputs without manually entering their values.
 The gizmo supports multiple transformations connected in sequence,
 allowing adjustments to account for preceding transformations.
 
-See :ref:`Node Gizmos <compositor-node-gizmos>` for information on
+See :ref:`compositor-node-gizmos` for information on
 enabling and using gizmos in the Compositor and Image Editor.

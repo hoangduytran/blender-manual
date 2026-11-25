@@ -146,7 +146,7 @@ Examples:
 
 Subset
    Restrict the tool to a subset.
-   See above :ref:`The Subset Option <sculpt-paint_weight-paint_editing_subset>` about how subsets are defined.
+   See above :ref:`sculpt-paint_weight-paint_editing_subset` about how subsets are defined.
 Add Weights
    Add vertices that have no weight before inverting (these weights will all be set to 1.0).
 Remove Weights
@@ -179,7 +179,7 @@ so that unreferenced Weights are shown in Black.
 
 Subset
    Restrict the tool to a subset.
-   See above :ref:`The Subset Option <sculpt-paint_weight-paint_editing_subset>` for how subsets are defined.
+   See above :ref:`sculpt-paint_weight-paint_editing_subset` for how subsets are defined.
 Limit
    This is the minimum weight value that will be kept in the group.
    Weights below this value will be removed from the group.
@@ -225,7 +225,7 @@ with this tool you can raise or lower the overall "heat" of the weight group.
 
 Subset
    Restrict the tool to a subset.
-   See above :ref:`The Subset Option <sculpt-paint_weight-paint_editing_subset>` for how subsets are defined.
+   See above :ref:`sculpt-paint_weight-paint_editing_subset` for how subsets are defined.
 Offset
    A value from the range (-1.0 - 1.0) to be added to all weights in the vertex group.
 Gain
@@ -254,7 +254,7 @@ improving deformation in rigging, and eliminating abrupt transitions between ver
 
 Subset
    Restrict the tool to a subset.
-   See above :ref:`The Subset Option <sculpt-paint_weight-paint_editing_subset>` about how subsets are defined.
+   See above :ref:`sculpt-paint_weight-paint_editing_subset` about how subsets are defined.
 
 Factor
    Controls the amount of blending toward the average weight of **connected** vertices.
@@ -390,7 +390,7 @@ The tool removes lowest weights first until the limit is reached.
 
 Subset
    Restrict the tool to a subset.
-   See above :ref:`The Subset Option <sculpt-paint_weight-paint_editing_subset>` for how subsets are defined.
+   See above :ref:`sculpt-paint_weight-paint_editing_subset` for how subsets are defined.
 Limit
    Maximum number of weights allowed on each vertex.
 

@@ -135,7 +135,7 @@ In the *Movie Clip Editor* it is possible to link the whole mask or its points t
 This way the mask or points will follow the tracks.
 
 Parent
-   :ref:`Data ID <ui-data-id>` to which the mask or spline is parented to
+   :ref:`ui-data-id` to which the mask or spline is parented to
    in case of parenting to movie tracking data set to Movie Clip data-block.
 Parent Type
    Point Track, Plane Track

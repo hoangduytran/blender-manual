@@ -14,7 +14,7 @@ Selecting
 =========
 
 Blender has two main selection modes: left-click select and right-click select.
-See the :ref:`Select with Mouse Button <keymap-blender_default-prefs-select_with>` preference.
+See the :ref:`keymap-blender_default-prefs-select_with` preference.
 
 
 Hovering
@@ -106,13 +106,13 @@ General
    * - :kbd:`F2`
      - Rename active item.
    * - :kbd:`F3`
-     - :ref:`Menu Search <bpy.ops.wm.search_menu>`.
+     - :ref:`bpy.ops.wm.search_menu`.
    * - :kbd:`F4`
      - File context menu.
    * - :kbd:`F5` - :kbd:`F8`
      - *Reserved for user actions.*
    * - :kbd:`F9`
-     - :ref:`Adjust Last Operation <bpy.ops.screen.redo_last>`.
+     - :ref:`bpy.ops.screen.redo_last`.
    * - :kbd:`F10`
      - *Reserved for user actions.*
    * - :kbd:`F11`
@@ -206,7 +206,7 @@ These keys are shared across editors such as the 3D Viewport, UV and Graph edito
    * - :kbd:`Ctrl-AccentGrave`
      - Toggle gizmos.
    * - :kbd:`Shift-AccentGrave`
-     - Start :ref:`Fly/Walk Navigation <3dview-fly-walk>`.
+     - Start :ref:`3dview-fly-walk`.
 
 .. seealso:: :doc:`3D Viewport Navigation </editors/3dview/navigate/navigation>`
 

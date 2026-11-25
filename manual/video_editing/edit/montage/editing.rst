@@ -32,7 +32,7 @@ Ripple Settings
 
 The popover next to the Overlap Mode buttons configures ripple operations. These settings initialize
 the corresponding properties of operators such as Move, Ripple Trim, and Ripple Delete. They can be overridden
-for the most recent operation in the :ref:`Adjust Last Operation <bpy.ops.screen.redo_last>` panel.
+for the most recent operation in the :ref:`bpy.ops.screen.redo_last` panel.
 
 .. _bpy.types.SequencerToolSettings.ripple_all_channels:
 .. _bpy.types.SequencerToolSettings.ripple_markers:
@@ -122,7 +122,7 @@ Holding down :kbd:`Ctrl` while dragging enables or disables snapping.
 You can also lock the direction to time with :kbd:`X` or to change the strip's channel with :kbd:`Y`.
 
 Press :kbd:`R`, :kbd:`V`, or :kbd:`S` during the move to change the
-:ref:`Overlap Mode <bpy.types.SequencerToolSettings.overlap_mode>`.
+:ref:`bpy.types.SequencerToolSettings.overlap_mode`.
 In *Ripple* mode, :kbd:`I` toggles the *Insert* setting.
 
 It is possible to move strips using mouse by dragging them while holding :kbd:`LMB`.
@@ -357,7 +357,7 @@ individual strips, after which keys can be selected and moved.
 .. rubric:: Selecting Retiming Keys
 
 Retiming keys are always shown on strip as inactive by default.
-In order to select retiming keys, :ref:`Show Retiming Keys <bpy.types.Strip.show_retiming_keys>` must be enabled.
+In order to select retiming keys, :ref:`bpy.types.Strip.show_retiming_keys` must be enabled.
 This property can also be enabled using :ref:`bpy.ops.sequencer.retiming_show`.
 
 Multiple keys can be selected at once with box selection. Box select will select keys, only if a key is already
@@ -477,7 +477,7 @@ Speed
    The rate compared to the original time.
 Preserve Current retiming
    Keeps the speed of the other retiming segments unchanged by adjusting the
-   :ref:`Duration <bpy.types.Strip.frame_final_duration>` of the strip instead.
+   :ref:`bpy.types.Strip.frame_final_duration` of the strip instead.
 
 
 .. _bpy.ops.sequencer.retiming_show:
@@ -491,7 +491,7 @@ Toggle Retiming Keys
    :Menu:      :menuselection:`Strip --> Retiming --> Toggle Retiming Keys`
    :Shortcut:  :kbd:`Ctrl-R`
 
-Enables the :ref:`Show Retiming Keys <bpy.types.Strip.show_retiming_keys>` strip property.
+Enables the :ref:`bpy.types.Strip.show_retiming_keys` strip property.
 This allows retiming keys to be shown for the first time and enables interacting with them.
 
 
@@ -552,7 +552,7 @@ Ripple Trim Start :kbd:`Shift-Q`
 Ripple Trim End :kbd:`Shift-W`
    Removes the portions after the current frame.
 
-The *All Channels* and *Markers* :ref:`Ripple Settings <sequencer-ripple-settings>` determine which other items
+The *All Channels* and *Markers* :ref:`sequencer-ripple-settings` determine which other items
 move when the gap is closed. The current frame also moves when affected by the closed gap.
 These options can be overridden in the Adjust Last Operation panel.
 
@@ -602,7 +602,7 @@ Ripple Delete
 Deletes the selected strips and closes the resulting gaps by moving later strips earlier in the timeline.
 The current frame also moves when it is within or after a closed gap.
 
-The initial values of the following options come from the :ref:`Ripple Settings <sequencer-ripple-settings>`
+The initial values of the following options come from the :ref:`sequencer-ripple-settings`
 popover and can be overridden in the Adjust Last Operation panel.
 
 All Channels
@@ -635,7 +635,7 @@ Delete
 Deletes the selected strips from the sequence.
 
 The remaining strips keep their current positions in the timeline, which can leave gaps where the deleted strips
-were located. To automatically close these gaps, use :ref:`Ripple Delete <bpy.ops.sequencer.ripple_delete>`.
+were located. To automatically close these gaps, use :ref:`bpy.ops.sequencer.ripple_delete`.
 
 
 .. _bpy.ops.sequencer.scene_frame_range_update:

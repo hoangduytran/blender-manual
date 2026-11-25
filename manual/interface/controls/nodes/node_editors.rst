@@ -115,23 +115,23 @@ The *Toolbar* contains a set of tools that can be used in the node editor.
 :ref:`Select <tool-select-tweak>`
    Select or move nodes and links.
 
-   :ref:`Select Box <tool-select-box>`
+   :ref:`tool-select-box`
       Select nodes or links by dragging a box around them.
 
-   :ref:`Select Circle <tool-select-circle>`
+   :ref:`tool-select-circle`
       Select nodes or links by clicking or dragging with a circular brush.
 
-   :ref:`Select Lasso <tool-select-lasso>`
+   :ref:`tool-select-lasso`
       Select nodes or links by drawing a free-form lasso.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotation.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previous drawn annotations.
 
 Link Cuts
@@ -245,7 +245,7 @@ Custom Properties
 ^^^^^^^^^^^^^^^^^
 
 Create and manage your own properties to store data in the active node.
-See the :ref:`Custom Properties <files-data_blocks-custom-properties>` page for more information.
+See the :ref:`files-data_blocks-custom-properties` page for more information.
 
 
 Tool

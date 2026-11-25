@@ -258,7 +258,7 @@ UV
 .. _bpy.types.BrushGpencilSettings.random_value_factor:
 
 Hue, Saturation, Value
-   Randomizes the hue, saturation, and value of the stroke's :ref:`Color <grease-pencil-draw-color>`.
+   Randomizes the hue, saturation, and value of the stroke's :ref:`grease-pencil-draw-color`.
 
 .. _bpy.types.BrushGpencilSettings.use_jitter_pressure:
 .. _bpy.types.BrushGpencilSettings.pen_jitter:

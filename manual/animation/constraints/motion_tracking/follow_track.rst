@@ -27,7 +27,7 @@ Options
    Follow Track constraint.
 
 Active Clip
-   Whether the tracking marker is in the scene's :ref:`Active Clip <bpy.types.Scene.active_clip>`.
+   Whether the tracking marker is in the scene's :ref:`bpy.types.Scene.active_clip`.
    If unchecked, a selector appears for choosing another clip.
 
 3D Position

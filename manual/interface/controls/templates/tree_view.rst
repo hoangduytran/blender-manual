@@ -11,7 +11,7 @@ Tree View
    Example of a Tree View with expanded items.
 
 The Tree View is used to display hierarchical data in a structured,
-expandable layout. Unlike the :ref:`List View <ui-list-view>`,
+expandable layout. Unlike the :ref:`ui-list-view`,
 items can contain child items that can be expanded or collapsed.
 
 This control is commonly used to organize nested elements such as
@@ -110,4 +110,4 @@ Depending on the context, buttons may appear alongside the Tree View
 to add, remove, or reorder items.
 
 These behave similarly to the modification buttons in the
-:ref:`List View <ui-list-view>`.
+:ref:`ui-list-view`.

@@ -35,12 +35,12 @@ Sample
    Vertex Group
       Displays a list of possible vertex groups to select that are under the cursor.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotation.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previous drawn annotations.

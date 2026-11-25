@@ -15,11 +15,11 @@ Edited Action
    Edited Action panel.
 
 Contains settings for the object's active action. Only visible if the
-:ref:`Action Track <nla-action-track>` is selected.
+:ref:`nla-action-track` is selected.
 
 Action
    A :ref:`data-block <ui-data-block>` menu where you can see, change, and clear the active action.
-   See also the Action Editor's :ref:`Action <dopesheet-action-action>`.
+   See also the Action Editor's :ref:`dopesheet-action-action`.
 
 Slot
    The slot within the active action to use.
@@ -121,10 +121,10 @@ Frame End
    or adjusting the *Playback Scale* setting.
 
 Extrapolation
-   See :ref:`Extrapolation <bpy.types.AnimData.action_extrapolation>`.
+   See :ref:`bpy.types.AnimData.action_extrapolation`.
 
 Blending
-   See :ref:`Blending <bpy.types.AnimData.action_blend_type>`.
+   See :ref:`bpy.types.AnimData.action_blend_type`.
 
 Blend In, Out
    How many frames it takes for the strip's influence to ramp up at the start
@@ -236,7 +236,7 @@ Action
 
    :Panel:     :menuselection:`Sidebar region --> Strip --> Action`
 
-See :ref:`Action Properties <actions-properties>`.
+See :ref:`actions-properties`.
 
 
 Modifiers

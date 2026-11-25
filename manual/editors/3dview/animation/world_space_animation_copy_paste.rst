@@ -46,7 +46,7 @@ Paste
 
 Paste at Playhead
    Same as *Paste* except that the keys are placed starting at the current
-   :ref:`Playhead <playhead>` position. That allows creating a time offset when pasting.
+   :ref:`playhead` position. That allows creating a time offset when pasting.
 
 
 Limitations

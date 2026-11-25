@@ -22,7 +22,7 @@ Attributes
 The *Attributes* panel displays the available data fields associated with each point in the point cloud.
 These attributes define characteristics like point position, size, color, and motion.
 
-Use the :ref:`List View <ui-list-view>` interface to browse, create, edit, or remove attributes.
+Use the :ref:`ui-list-view` interface to browse, create, edit, or remove attributes.
 
 
 Attribute Types
@@ -118,5 +118,5 @@ Custom Properties
 Custom properties can also be assigned to point cloud objects themselves.
 These properties are stored at the object level and not per point.
 
-See the :ref:`Custom Properties <files-data_blocks-custom-properties>`
+See the :ref:`files-data_blocks-custom-properties`
 documentation for more information on how to add and use them.

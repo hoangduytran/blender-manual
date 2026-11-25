@@ -26,7 +26,7 @@ to further adjustments and tweaks to the result
 The boundary origin is displayed via a white line, which indicates the reach of the deformation.
 The targeted boundary that will be deformed is highlighted in the brush cursor color.
 
-If the :ref:`Deformation Target <bpy.types.Brush.deform_target>`
+If the :ref:`bpy.types.Brush.deform_target`
 is changed, the brush can also be used for cloth sculpting.
 
 .. note::

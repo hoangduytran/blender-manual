@@ -67,8 +67,8 @@ Edge Tag :guilabel:`Edge Mode`
    :Select: Simply select the edges.
    :Tag Seam: Mark the edges as :doc:`UV Seams </modeling/meshes/uv/unwrapping/seams>`.
    :Tag Sharp: Mark the edges as :ref:`Sharp <bpy.ops.mesh.mark_sharp>`.
-   :Tag Crease: Give the edges a :ref:`Crease <modeling-edges-crease-subdivision>` value of 1.0.
-   :Tag Bevel: Give the edges a :ref:`Bevel Weight <modeling-edges-bevel-weight>` of 1.0.
+   :Tag Crease: Give the edges a :ref:`modeling-edges-crease-subdivision` value of 1.0.
+   :Tag Bevel: Give the edges a :ref:`modeling-edges-bevel-weight` of 1.0.
    :Tag Freestyle Edge Mark: Mark the edges as :ref:`Freestyle <freestyle-edge-marks>` edges.
 
 Face Stepping

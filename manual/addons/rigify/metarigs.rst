@@ -169,7 +169,7 @@ If the meta-rig contains a bone called ``root``, it is used as the root control 
 This allows changing the rest position of the root bone, assigning a custom widget,
 or adding custom properties to the bone.
 
-The custom root bone must have no parent, and use the :ref:`basic.raw_copy <rigify.rigs.basic.raw_copy>` sub-rig
+The custom root bone must have no parent, and use the :ref:`rigify.rigs.basic.raw_copy` sub-rig
 type or none.
 
 

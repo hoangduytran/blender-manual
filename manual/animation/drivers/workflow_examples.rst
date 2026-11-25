@@ -93,7 +93,7 @@ and then added to the ``bpy.app.driver_namespace``.
 
 There are more custom function examples available in Blender's Text Editor
 :menuselection:`Templates --> Python --> Driver Functions`.
-Since :ref:`Simple Expressions <drivers-simple-expressions>` cannot access
+Since :ref:`drivers-simple-expressions` cannot access
 custom functions, using them only makes sense for complex computations.
 
 .. warning::
@@ -128,7 +128,7 @@ After running the script, use ``is_view_layer_1(depsgraph)`` as the driver expre
 converted to ``1.0`` when true and ``0.0`` when false.
 
 Expressions using ``depsgraph`` require Python evaluation and are not part of the
-:ref:`Simple Expressions <drivers-simple-expressions>` subset.
+:ref:`drivers-simple-expressions` subset.
 
 
 .. _driver-attribute-node-emulation:
@@ -148,7 +148,7 @@ differently for one :doc:`View Layer </render/layers/introduction>`.
 
 Context Properties of drivers don't implement this behavior, so if necessary it has to be manually
 emulated via fallback values and a conditional expression (conditions are
-:ref:`Simple Expressions <drivers-simple-expressions>`).
+:ref:`drivers-simple-expressions`).
 
 For an attribute named ``attr``, the node tries the following six RNA path lookups in order:
 

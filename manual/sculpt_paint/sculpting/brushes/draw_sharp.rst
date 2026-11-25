@@ -19,7 +19,7 @@ it's recommended to use the :doc:`Pinch </sculpt_paint/sculpting/brushes/pinch>`
 :doc:`Multiplane Scrape </sculpt_paint/sculpting/brushes/multiplane_scrape>` brushes.
 
 A limitation is that the brush does not remesh the sculpted surfaces
-with :ref:`Dyntopo <bpy.ops.sculpt.dynamic_topology_toggle>` enabled.
+with :ref:`bpy.ops.sculpt.dynamic_topology_toggle` enabled.
 Because of that, a better brush to use with Dyntopo can be :doc:`Crease </sculpt_paint/sculpting/brushes/crease>`.
 
 

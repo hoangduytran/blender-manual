@@ -52,7 +52,7 @@ Orientations
 
 Global
    Align the transformation axes to world space.
-   The world axes are shown by the :ref:`Navigation Gizmo <navigation-gizmo>`
+   The world axes are shown by the :ref:`navigation-gizmo`
    in the top right corner of the viewport, as well as the *Grid Floor*.
 
 Local
@@ -67,7 +67,7 @@ Normal
 
 Gimbal
    Orient the transformation axes to visualize the workings of the object's
-   :ref:`Rotation Mode <bpy.types.Object.rotation_mode>`.
+   :ref:`bpy.types.Object.rotation_mode`.
    This is specifically useful for the Euler modes,
    where the object is rotated one axis at a time: the rotation axes don't
    stay perpendicular to each other and might even overlap, a phenomenon

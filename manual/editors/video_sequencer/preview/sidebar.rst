@@ -105,7 +105,7 @@ Show Missing Media
 
 The 2D Cursor is the white-red circle with a crosshair that is shown in the preview region
 (provided that the :ref:`2D Cursor overlay <bpy.types.SequencerPreviewOverlay.show_cursor>`
-is enabled). It can be used as a :ref:`Pivot Point <bpy.types.SequencerToolSettings.pivot_point>`
+is enabled). It can be used as a :ref:`bpy.types.SequencerToolSettings.pivot_point`
 for rotating and scaling images.
 
 .. _bpy.types.SpaceSequenceEditor.cursor_location:

@@ -60,7 +60,7 @@ Size
 
 .. seealso::
 
-   :ref:`Mesh Plane <bpy.ops.image.import_as_mesh_planes>` allows importing an image as a textured plane.
+   :ref:`bpy.ops.image.import_as_mesh_planes` allows importing an image as a textured plane.
    The plane's dimensions are automatically scaled to match the image's aspect ratio.
 
 .. tip::

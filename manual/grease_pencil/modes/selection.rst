@@ -15,16 +15,16 @@ Selection Tools
    :Mode:      Draw Mode, Edit Mode, Sculpt Mode, Vertex Paint Mode
    :Tool:      3D Viewport Toolbar
 
-:ref:`Tweak <tool-select-tweak>`
+:ref:`tool-select-tweak`
    Select strokes by clicking them, or move selected strokes by dragging.
 
-:ref:`Select Box <tool-select-box>`
+:ref:`tool-select-box`
    Select strokes inside a rectangular region.
 
-:ref:`Select Circle <tool-select-circle>`
+:ref:`tool-select-circle`
    Select strokes by painting over them with a circular region.
 
-:ref:`Select Lasso <tool-select-lasso>`
+:ref:`tool-select-lasso`
    Select strokes inside a freeform region.
 
 In Draw Mode, these tools select complete strokes. Selection is shown in the

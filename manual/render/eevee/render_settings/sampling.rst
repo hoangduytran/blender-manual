@@ -98,4 +98,4 @@ Light Threshold
 
    .. seealso::
 
-      :ref:`Custom Distance <bpy.types.Light.use_custom_distance>` overrides this setting.
+      :ref:`bpy.types.Light.use_custom_distance` overrides this setting.

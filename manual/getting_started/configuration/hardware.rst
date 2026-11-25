@@ -98,7 +98,7 @@ Input Method Editors
 
 Configure the desired :abbr:`IME (Input Method Editor)` in your operating
 system to enter text in languages such as Chinese, Japanese, and Korean.
-See :ref:`Input Method Editors <ui-input-method-editors>` for information
+See :ref:`ui-input-method-editors` for information
 about IME support in Blender.
 
 
@@ -113,7 +113,7 @@ mouse input.
 
 - Enable :ref:`Show Handles <bpy.types.PreferencesView.show_area_handle>`
   to simplify resizing and rearranging :doc:`/interface/window_system/areas`.
-- Increase the :ref:`Border Width <bpy.types.PreferencesView.border_width>`
+- Increase the :ref:`bpy.types.PreferencesView.border_width`
   to make area edges easier to select with a finger.
 
 
@@ -160,7 +160,7 @@ NDOF (3D Mouse)
 
 3D mice or :abbr:`NDOF (N-Degrees of Freedom)` devices are hardware that you can use to navigate a scene in Blender.
 Currently only devices made by 3Dconnexion, such as the SpaceMouse™, are supported. These devices allow you to explore
-a scene, and make :ref:`Fly/Walk Navigation <3dview-fly-walk>` easier to control. The NDOF device can be configured in
+a scene, and make :ref:`3dview-fly-walk` easier to control. The NDOF device can be configured in
 the :ref:`Preferences <editors_preferences_input_ndof>`. These settings can also be accessed directly from the
 viewport using the :kbd:`NDOFMenu` button on the NDOF device.
 

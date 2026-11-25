@@ -28,7 +28,7 @@ So saving renames the previously saved file with a ``.blend1`` extension instead
 
 This file can be used to revert to a previous state.
 
-See :ref:`Save Versions <bpy.types.PreferencesFilePaths.save_version>` to configure the number of versions kept.
+See :ref:`bpy.types.PreferencesFilePaths.save_version` to configure the number of versions kept.
 
 
 Recovering The Last Session
@@ -60,7 +60,7 @@ Follow these steps to recover an autosave:
    Note, these files are timestamped to help identify the correct one.
 #. Select the autosave file and click *Open*.
 #. Once opened, immediately save the file manually using
-   :ref:`Save As <bpy.ops.wm.save_as_mainfile>` to avoid overwriting the autosave.
+   :ref:`bpy.ops.wm.save_as_mainfile` to avoid overwriting the autosave.
 
 .. tip::
 

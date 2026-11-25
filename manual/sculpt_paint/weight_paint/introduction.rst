@@ -74,12 +74,12 @@ These tools are provided to aid working with normalized weights:
 
 Normalize All
    In order to start working with normalized weights it is first necessary to normalize the existing weights.
-   The :ref:`Normalize All <bpy.ops.object.vertex_group_normalize_all>` tool can be used for that.
+   The :ref:`bpy.ops.object.vertex_group_normalize_all` tool can be used for that.
    Make sure to select the right mode and disable *Lock Active*.
 
 Auto Normalize
    Once the weights are initially normalized,
-   the :ref:`Auto Normalize <bpy.types.ToolSettings.use_auto_normalize>` option
+   the :ref:`bpy.types.ToolSettings.use_auto_normalize` option
    can be enabled to automatically maintain normalization as you paint.
    This also tells certain tools that the weights are supposed to be already normalized.
 

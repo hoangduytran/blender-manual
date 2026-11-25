@@ -78,7 +78,7 @@ you have an automated dynamic multi-track audio mixer!
 
 .. seealso::
 
-   Sounds can be cross-faded by adding a :ref:`Sound Crossfade <bpy.ops.sequencer.crossfade_sounds>` effect.
+   Sounds can be cross-faded by adding a :ref:`bpy.ops.sequencer.crossfade_sounds` effect.
 
 
 Output
@@ -116,8 +116,8 @@ Replace Selection
    Replaces the currently selected strips with the new strip.
 
 Cache
-   Cache the sound in memory, enables :ref:`Caching <bpy.types.Sound.use_memory_cache>` in the Source properties.
+   Cache the sound in memory, enables :ref:`bpy.types.Sound.use_memory_cache` in the Source properties.
 
 Mono
    Merge all sound channels into one channel,
-   enables :ref:`Mono <bpy.types.Sound.use_mono>` in the Sound properties.
+   enables :ref:`bpy.types.Sound.use_mono` in the Sound properties.

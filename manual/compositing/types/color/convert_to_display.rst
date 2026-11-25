@@ -71,7 +71,7 @@ View
 Look
    The look transform to apply.
    Optional, and may be *None* depending on the configuration.
-   See :ref:`Look <bpy.types.ColorManagedViewSettings.look>` for an explanation of all options.
+   See :ref:`bpy.types.ColorManagedViewSettings.look` for an explanation of all options.
 
 
 Outputs

@@ -67,7 +67,7 @@ Shadows
   :ref:`jitter <bpy.types.Light.use_shadow_jitter>`, or reducing the light shape size.
 - Thin objects (e.g. walls without thickness) might have light leaking on the shadowed side.
   This can be mitigated by making the object have some thickness or lowering
-  :ref:`Resolution Limit<bpy.types.Light.shadow_maximum_resolution>`.
+  :ref:`bpy.types.Light.shadow_maximum_resolution`.
 
 
 .. _eevee-limitations-volumetrics:
@@ -139,7 +139,7 @@ Shader Nodes
 - Certain combinations of BSDF's will result in more noise than others.
   This is the case when mixing Diffuse BSDF and Refraction BSDF.
 - Displacement of flat shaded surfaces will split the mesh into triangles.
-  See :ref:`Displacement <bpy.types.Material.displacement_method>` for a workaround.
+  See :ref:`bpy.types.Material.displacement_method` for a workaround.
 
 .. seealso::
 

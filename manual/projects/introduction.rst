@@ -68,11 +68,11 @@ Features
 When working within a Blender Project, you get access to the following project
 features:
 
-:ref:`Project Variables <projects-variables>`
-   Custom key-value pairs that can be used inside :ref:`Path Templates
-   <files-path_templates>`. This lets you define common filepaths, etc. in one
-   place, to then be used by reference throughout your project's blend files.
-:ref:`Project Asset Libraries <projects-asset_libraries>`
+:ref:`projects-variables`
+   Custom key-value pairs that can be used inside :ref:`files-path_templates`.
+   This lets you define common filepaths, etc. in one place,
+   to then be used by reference throughout your project's blend files.
+:ref:`projects-asset_libraries`
    :ref:`Asset libraries <asset_libraries-introduction>` that are only
    loaded when you're working on files inside that project. This lets you have
    project-specific assets to use within the project, without polluting your

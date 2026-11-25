@@ -167,7 +167,7 @@ This process is essential for workflows where high-resolution sculpting data is 
 low-resolution meshes for rendering or game engines.
 
 To generate a normal or displacement map, use the
-:ref:`Bake from Multires <bpy.types.RenderSettings.use_bake_multires>` option in the Render panel.
+:ref:`bpy.types.RenderSettings.use_bake_multires` option in the Render panel.
 This feature compares two resolution levels of the Multiresolution modifier:
 
 - **Viewport Levels:** Used as the *low-resolution* base mesh.

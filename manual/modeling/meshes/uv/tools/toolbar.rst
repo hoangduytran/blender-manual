@@ -6,11 +6,11 @@ Toolbar
 :ref:`Select <tool-select-tweak>`
    Select or moved.
 
-   :ref:`Select Box <tool-select-box>`
+   :ref:`tool-select-box`
       Select UVs by dragging a box.
-   :ref:`Select Circle <tool-select-circle>`
+   :ref:`tool-select-circle`
       Select UVs by painting on it.
-   :ref:`Select Lasso <tool-select-lasso>`
+   :ref:`tool-select-lasso`
       Select UVs by drawing a lasso.
 
 Cursor
@@ -26,14 +26,14 @@ Scale
 Transform
    Tool to adjust the UVs translation, rotation and scale.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotation.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previous drawn annotations.
 
 :doc:`Rip </modeling/meshes/uv/tools/rip>`

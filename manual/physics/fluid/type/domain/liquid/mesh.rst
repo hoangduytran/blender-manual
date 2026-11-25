@@ -6,7 +6,7 @@ Mesh
 
 The liquid mesh is, besides the liquid particles, another way to visualize the liquid simulation.
 It is generated directly from the liquid particles and often uses a higher resolution than
-the base :ref:`Resolution Divisions <bpy.types.FluidDomainSettings.resolution_max>`.
+the base :ref:`bpy.types.FluidDomainSettings.resolution_max`.
 
 Besides enabling parts of the interface, checking *Mesh* lets the cache know
 which simulation data to read. If, for example, *Mesh* is enabled but
@@ -22,7 +22,7 @@ will lead to a different interpretation of the concavity values.
 
 Upres Factor
    Factor by which to enhance the resolution of the mesh. The scaling factor is coupled to
-   the :ref:`Resolution Divisions <bpy.types.FluidDomainSettings.resolution_max>`
+   the :ref:`bpy.types.FluidDomainSettings.resolution_max`
    (i.e. the mesh is this times bigger than the base simulation).
 
 .. _bpy.types.FluidDomainSettings.mesh_particle_radius:
@@ -33,10 +33,10 @@ Particle Radius
    A greater radius will let particles cover more area. This will result in meshes covering more
    volume around liquid particles.
 
-   This property refers to the same :ref:`Particle Radius <bpy.types.FluidDomainSettings.particle_radius>`
+   This property refers to the same :ref:`bpy.types.FluidDomainSettings.particle_radius`
    described in the liquid domain settings. Yet for the mesh, it is useful to interpret
    the particle radius on its own. For one, the mesh can have a resolution different from the base
-   resolution through the :ref:`Upres Factor <bpy.types.FluidDomainSettings.mesh_scale>`. For another,
+   resolution through the :ref:`bpy.types.FluidDomainSettings.mesh_scale`. For another,
    it is often desirable to be able to control the mesh size around a single liquid particle.
 
 .. _bpy.types.FluidDomainSettings.use_speed_vectors:

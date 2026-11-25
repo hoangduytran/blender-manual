@@ -24,11 +24,11 @@ properties directly in the image.
 Node gizmos are available in both:
 
 - The :ref:`Compositor backdrop <bpy.types.SpaceNodeEditor.show_backdrop>`
-  when :ref:`Active Node <bpy.types.SpaceNodeEditor.show_gizmo_active_node>`
+  when :ref:`bpy.types.SpaceNodeEditor.show_gizmo_active_node`
   is enabled in the Compositor's gizmo popover.
 - The built-in *Viewer Node* image in the
   :doc:`Image Editor </editors/image/index>` when
-  :ref:`Active Node <bpy.types.SpaceImageEditor.show_gizmo_active_node>`
+  :ref:`bpy.types.SpaceImageEditor.show_gizmo_active_node`
   is enabled.
 
 To use node gizmos:

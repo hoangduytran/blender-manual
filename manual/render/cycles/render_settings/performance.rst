@@ -63,7 +63,7 @@ at the cost of a small rendering performance impact and increased disk space usa
 Uses ``.tx`` files that store images in a tiled, mipmapped format optimized for
 loading just the tiles and resolutions needed for rendering. By default, files are
 stored in the ``blender_tx/`` folder next to the image file. This can be changed
-with the :ref:`Texture Cache <bpy.types.PreferencesFilePaths.texture_cache_directory>`
+with the :ref:`bpy.types.PreferencesFilePaths.texture_cache_directory`
 file path preference.
 
 .. _bpy.types.RenderSettings.use_auto_generate_texture_cache:

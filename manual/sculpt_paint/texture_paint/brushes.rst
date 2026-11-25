@@ -6,7 +6,7 @@ Brushes
 Brush Types
 ===========
 
-See :ref:`Brush Type <sculpt-tool-settings-brush-type>`.
+See :ref:`sculpt-tool-settings-brush-type`.
 
 Available brush types are listed here, together with brushes from the
 *Essentials* asset library using them.
@@ -110,7 +110,7 @@ Mask
    .. tip::
 
       A simpler alternative is to use the face selection mask.
-      See :ref:`Face Selection Masking <bpy.types.Mesh.use_paint_mask>` for details.
+      See :ref:`bpy.types.Mesh.use_paint_mask` for details.
 
 
 Brush Assets

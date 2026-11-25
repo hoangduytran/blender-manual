@@ -50,7 +50,7 @@ Adjust Last Operation
 Channels
    Shows or hides the Track Region.
 Playback Controls
-   Show or hide the :ref:`Playback Controls <animation-editors-footer>`.
+   Show or hide the :ref:`animation-editors-footer`.
 
 ----------
 
@@ -70,7 +70,7 @@ Realtime Updates
    Whether to update other views (such as the 3D Viewport) while you're moving strips around.
    If disabled, the other views only get updated once you finish the move.
 Show Control F-Curves
-   Shows a graph on top of each strip that uses :ref:`Animated Influence <bpy.types.NlaStrip.influence>`.
+   Shows a graph on top of each strip that uses :ref:`bpy.types.NlaStrip.influence`.
 
 ----------
 
@@ -99,7 +99,7 @@ Set Preview Range :kbd:`P`
    having to manually rewind each time.
 
    You can change the start or end frame using the corresponding button in the
-   Timeline editor's :ref:`Playback <animation-editors-playback>` popover.
+   Timeline editor's :ref:`animation-editors-playback` popover.
    Alternatively, you can simply run *Set Preview Range* again.
 Clear Preview Range :kbd:`Alt-P`
    Clears the preview range.
@@ -126,7 +126,7 @@ Invert :kbd:`Ctrl-I`
 
 ----------
 
-:ref:`Box Select <bpy.ops.*.select_box>` :kbd:`B`
+:ref:`bpy.ops.*.select_box` :kbd:`B`
    Lets you drag a box and selects the strips that are partially or completely inside it.
 Box Select (Axis Range) :kbd:`Alt-B`
    Lets you drag a box and selects the strips that overlap the corresponding time range,
@@ -249,4 +249,4 @@ These settings allow you to:
 .. seealso::
 
    For a detailed description of all properties and controls commonly found in the footer,
-   see the :ref:`Playback Controls <animation-editors-footer>` documentation.
+   see the :ref:`animation-editors-footer` documentation.

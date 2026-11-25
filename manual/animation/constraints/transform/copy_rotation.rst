@@ -15,7 +15,7 @@ Options
 
    Copy Rotation constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The object or bone whose rotation to copy.
 
 Order

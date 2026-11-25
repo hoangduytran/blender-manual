@@ -51,7 +51,7 @@ Active Node
    Display interactive gizmos for the active node, allowing supported
    properties to be adjusted directly in the Node Editor.
 
-   See :ref:`Node Gizmos <compositor-node-gizmos>` for more information.
+   See :ref:`compositor-node-gizmos` for more information.
 
 
 Asset Shelf
@@ -63,7 +63,7 @@ Any node group marked as an asset will appear here automatically.
 
 Located at the bottom of the editor, the shelf offers a compact and easily accessible interface for
 inserting and organizing compositor assets. Compared to the
-:ref:`Asset Browser <editors-asset_browser>`, it integrates more seamlessly into the
+:ref:`editors-asset_browser`, it integrates more seamlessly into the
 compositing workflow and can be shown or hidden as needed.
 
 The Asset Shelf helps users:

@@ -73,7 +73,7 @@ Attribute Type
          This gives access to a number of useful built-in properties, for example:
 
          ``color`` or ``world.color``
-            Outputs the value of the :ref:`Color <bpy.types.World.color>` field in the Viewport Display
+            Outputs the value of the :ref:`bpy.types.World.color` field in the Viewport Display
             panel of the World properties.
          ``render.resolution_x``, ``render.resolution_y``
             Outputs the current :doc:`rendering resolution </render/output/properties/format>`.
@@ -95,12 +95,12 @@ Attribute Type
        - ``is_sun``, ``is_area``, ``is_point``, ``is_spot``:
          Boolean flags (1.0 or 0.0) indicating the Light :ref:`type <bpy.types.Light.type>`.
        - ``cutoff_distance``: The distance at which light attenuation reaches 0,
-         respecting the light's :ref:`Custom Distance <bpy.types.Light.use_custom_distance>` setting.
+         respecting the light's :ref:`bpy.types.Light.use_custom_distance` setting.
 
       .. note::
 
          When reading Light attributes, this node must be used alongside
-         :ref:`Light Accumulation <bpy.types.ShaderNodeLightAccumulation>`.
+         :ref:`bpy.types.ShaderNodeLightAccumulation`.
 
 Name
    The name of the attribute to retrieve.

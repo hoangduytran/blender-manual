@@ -151,7 +151,7 @@ Edge Contacts
    improved performance.
 
 Surface Friction
-   Friction coeffcient of the surface material. See :ref:`Friction <friction>` for the meaning of
+   Friction coeffcient of the surface material. See :ref:`friction` for the meaning of
    the coefficient value.
 
    The effective friction coefficient of a contact is the geometric mean (square root of the

@@ -363,7 +363,7 @@ and can't be edited. You can change this in the following ways:
   :ref:`bpy.types.SpaceOutliner.display_mode`, and click :menuselection:`Link to Scene` in its context menu.
 
 There are several things that can happen when an asset is used,
-depending on the :ref:`Import Method <bpy.types.FileAssetSelectParams.import_method>`.
+depending on the :ref:`bpy.types.FileAssetSelectParams.import_method`.
 
 Note that all regular Blender operations are available after the asset has been added to the current file.
 For example, you could choose to link an object to the scene; this will also link its mesh and its materials.

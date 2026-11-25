@@ -81,8 +81,7 @@ online asset libraries.
 
 Online asset libraries provide assets that are downloaded on demand and
 cached locally. Once downloaded, assets behave the same as assets from a
-local library, subject to the selected :ref:`Import Method
-<bpy.types.UserAssetLibrary.import_method>`.
+local library, subject to the selected :ref:`bpy.types.UserAssetLibrary.import_method`.
 
 Unlike local asset libraries, online libraries are identified by a URL
 instead of a directory path and do not require manually managing asset files on disk.
@@ -347,7 +346,7 @@ It is still possible to save a normal file with the `.asset.blend` extension. Th
 be treated as an asset system file, Blender knows the difference.
 
 Asset system files have one more special characteristic: You can open, but not save them. The
-:ref:`Save As <bpy.ops.wm.save_as_mainfile>` operator can still be used to create a new file from
+:ref:`bpy.ops.wm.save_as_mainfile` operator can still be used to create a new file from
 them, which will then be just a normal blend-file. Thus contained assets cannot be edited without
 opening the file itself. Blender shows some clear warnings to communicate that asset system files
 cannot be changed and saved the normal way.

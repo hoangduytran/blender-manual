@@ -31,5 +31,5 @@ SSAA Samples
 
 Motion Blur Steps
    Controls accuracy of :term:`motion blur <Motion Blur>`, more steps result in longer render time.
-   Only used when :ref:`Motion Blur <bpy.types.RenderSettings.use_motion_blur>` is enabled.
+   Only used when :ref:`bpy.types.RenderSettings.use_motion_blur` is enabled.
    Set to 0 to disable motion blur for Grease Pencil objects.

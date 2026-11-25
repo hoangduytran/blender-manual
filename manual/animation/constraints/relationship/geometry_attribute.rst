@@ -17,7 +17,7 @@ Options
 
    Geometry Attribute constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The target object to retrieve geometry from.
    The supported geometry types are Mesh, Curve, Point Cloud, and Instance.
 

@@ -40,7 +40,7 @@ Importing Alembic Files
 When importing an Alembic file, :doc:`Mesh Sequence Cache modifiers </modeling/modifiers/modify/mesh_sequence_cache>`
 are automatically added to time-varying meshes. For time-varying object transforms
 (so animation of rotation, location, or scale)
-the :ref:`Transform Cache Constraint <bpy.types.TransformCacheConstraint>` is used.
+the :ref:`bpy.types.TransformCacheConstraint` is used.
 
 
 General

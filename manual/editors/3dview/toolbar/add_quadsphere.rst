@@ -109,4 +109,4 @@ Segments
 
 Method
    The mapping used to project the cube onto the sphere,
-   see :ref:`Quad Sphere <bpy.ops.mesh.primitive_quad_sphere_add>`.
+   see :ref:`bpy.ops.mesh.primitive_quad_sphere_add`.

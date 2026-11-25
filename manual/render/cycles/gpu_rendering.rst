@@ -11,9 +11,9 @@ and issues with interactivity when using the same graphics card for display and 
 To enable GPU rendering:
 
 #. Select either *CUDA*, *OptiX*, *HIP*, *oneAPI*, or *Metal*
-   in the :ref:`Cycles Render Devices <editors_preferences_cycles>` user preference.
+   in the :ref:`editors_preferences_cycles` user preference.
 #. Enable the available devices for the chosen backend.
-#. Configure each scene to use the *GPU Compute* :ref:`Device <bpy.types.CyclesRenderSettings.device>`.
+#. Configure each scene to use the *GPU Compute* :ref:`bpy.types.CyclesRenderSettings.device`.
 
 
 Rendering Technologies
@@ -118,7 +118,7 @@ It requires a Blender build with DLSS support, an NVIDIA GPU with compute capabi
 and NVIDIA driver version 590 or newer. The driver must report support for DLSS Ray Reconstruction on the device.
 
 Enable a supported GPU under *CUDA* or *OptiX* in the
-:ref:`Cycles Render Devices <editors_preferences_cycles>` preferences,
+:ref:`editors_preferences_cycles` preferences,
 then select *DLSS* as the viewport *Denoiser* in the render settings.
 DLSS is not available for final render denoising.
 
@@ -126,7 +126,7 @@ DLSS is not available for final render denoising.
 Limitations
 ===========
 
-- :ref:`Path Guiding <bpy.types.CyclesRenderSettings.use_guiding>` is not supported on any GPU.
+- :ref:`bpy.types.CyclesRenderSettings.use_guiding` is not supported on any GPU.
 - :doc:`/render/cycles/osl/index` is only supported for OptiX, with some limitations listed in the documentation.
 - Shadow Caustics are not supported when using HIP without hardware ray-tracing.
 

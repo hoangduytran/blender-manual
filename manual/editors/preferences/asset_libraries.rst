@@ -52,7 +52,7 @@ Import Method
 
    This option is not available for built-in asset libraries.
 
-   :ref:`Link <bpy.ops.wm.link>`
+   :ref:`bpy.ops.wm.link`
       Links the asset into the current blend-file.
 
       Linked assets remain read-only and continue to reference the original
@@ -63,7 +63,7 @@ Import Method
 
          Linking is not supported for online asset libraries.
 
-   :ref:`Append <bpy.ops.wm.append>`
+   :ref:`bpy.ops.wm.append`
       Creates an independent copy of the asset and all of its dependencies.
 
       Every imported asset is appended as new data, even if the same asset

@@ -137,7 +137,7 @@ Instance Object Data
    the scene until you create one yourself (e.g. by dragging the object data from the
    Outliner into the 3D Viewport).
 Fake User
-   Marks the appended data-blocks as :ref:`Protected <data-system-datablock-fake-user>`.
+   Marks the appended data-blocks as :ref:`data-system-datablock-fake-user`.
 Localize All
    Also copy all indirectly linked data, instead of maintaining the links.
 

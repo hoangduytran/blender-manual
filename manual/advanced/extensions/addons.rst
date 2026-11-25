@@ -27,7 +27,7 @@ This option is controlled by Preferences, which can be overriding via command-li
 (``--offline-mode`` / ``--online-mode``).
 
 For better error messages, you can check also for ``bpy.app.online_access_override``,
-to determine whether users can turn :ref:`Allow Online Access <bpy.types.PreferencesSystem.use_online_access>`
+to determine whether users can turn :ref:`bpy.types.PreferencesSystem.use_online_access`
 on the preferences, or not.
 
 .. note::
@@ -44,7 +44,7 @@ That means they must come with all its dependencies. In particular 3rd party Pyt
 
 There are a few options for this:
 
-Bundle with :ref:`Python Wheels <extensions-python_wheels>`.
+Bundle with :ref:`extensions-python_wheels`.
    This is the recommended way to bundle dependencies.
 
 Bundle other add-ons together.

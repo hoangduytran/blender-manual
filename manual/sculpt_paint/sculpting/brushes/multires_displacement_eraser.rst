@@ -17,7 +17,7 @@ after applying a :doc:`Shrinkwrap Modifier </modeling/modifiers/deform/shrinkwra
 
 .. tip::
 
-   This brush works best after using :ref:`Apply Base <bpy.ops.object.multires_base_apply>`.
+   This brush works best after using :ref:`bpy.ops.object.multires_base_apply`.
 
 
 Brush Settings

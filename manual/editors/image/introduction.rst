@@ -118,7 +118,7 @@ Active Node
    supported node properties to be adjusted directly in the Image Editor.
 
    Available only for the built-in *Viewer Node* image. See
-   :ref:`Node Gizmos <compositor-node-gizmos>` for more information.
+   :ref:`compositor-node-gizmos` for more information.
 
 .. _bpy.types.SpaceImageEditor.display_channels:
 

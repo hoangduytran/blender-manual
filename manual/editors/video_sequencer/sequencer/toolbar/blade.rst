@@ -18,7 +18,7 @@ Holding :kbd:`C` in the timeline temporarily activates Blade.
 Releasing :kbd:`C` restores the previous tool.
 A line marks the cut position, and tooltips show the affected frame values.
 While dragging a box, a highlighted region shows the area to remove.
-With :ref:`Preview Edit Point <bpy.types.SpaceSequenceEditor.show_transform_preview>` enabled,
+With :ref:`bpy.types.SpaceSequenceEditor.show_transform_preview` enabled,
 hovering over strips also displays the cut frame in the Preview.
 
 

@@ -28,7 +28,7 @@ the view between base resolution and noise view.
 
 Upres Factor
    Factor by which to enhance the resolution of the noise. The scaling factor is coupled
-   to the :ref:`Resolution Divisions <bpy.types.FluidDomainSettings.resolution_max>`.
+   to the :ref:`bpy.types.FluidDomainSettings.resolution_max`.
 
 .. _bpy.types.FluidDomainSettings.noise_strength:
 

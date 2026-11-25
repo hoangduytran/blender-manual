@@ -14,7 +14,7 @@ The *Shadow Raycast* node provides a shadow mask for the light source currently 
 
 .. note::
 
-   This node must be used alongside :ref:`Light Accumulation <bpy.types.ShaderNodeLightAccumulation>`.
+   This node must be used alongside :ref:`bpy.types.ShaderNodeLightAccumulation`.
 
 Inputs
 ======
@@ -22,7 +22,7 @@ Inputs
 Position
    Evaluation position. Defaults to the shading surface position.
    If a custom position offsets the evaluation point beyond the object's bounding box,
-   the material's :ref:`Max Distance <bpy.types.Material.max_vertex_displacement>` setting must be
+   the material's :ref:`bpy.types.Material.max_vertex_displacement` setting must be
    increased accordingly to prevent missing shadows artifacts.
 Softness
    Shadow softness scaling factor. A value of 0.0 forces sharp shadows regardless of the light size,

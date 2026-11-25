@@ -184,7 +184,7 @@ Optional values:
       List of supported platforms. If omitted, the extension will be available in all operating systems.
       The available options are
       ["windows-x64", "windows-arm64", "macos-x64", "macos-arm64", "linux-x64"]
-   :wheels: List of relative file-paths :ref:`Python Wheels <extensions-python_wheels>`.
+   :wheels: List of relative file-paths :ref:`extensions-python_wheels`.
    :permissions:
       Add-ons can list which resources they require. The available options are
       *files*, *network*, *clipboard*, *camera*, *microphone*.
@@ -193,7 +193,7 @@ Optional values:
 
 Required values for "asset-library":
    :asset_library:
-      Table with the ``remote_url`` of the library, see :ref:`Asset Libraries <extensions-asset_libraries>`.
+      Table with the ``remote_url`` of the library, see :ref:`extensions-asset_libraries`.
 
 Optional values for "build":
    These values are only used by the :ref:`build <command-line-args-extension-build>` sub-command.

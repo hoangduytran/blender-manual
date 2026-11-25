@@ -50,7 +50,7 @@ Blender supports two types of markers: *timeline markers* and *pose markers*.
   and make it easier to navigate and reuse poses within an Action.
 
   Existing timeline markers can be converted into pose markers using
-  :ref:`Convert to Pose Markers <bpy.ops.action.markers_make_local>`.
+  :ref:`bpy.ops.action.markers_make_local`.
 
 
 Visualization

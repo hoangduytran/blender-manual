@@ -12,13 +12,13 @@ Toolbar
 Selection Tools
 ===============
 
-:ref:`Tweak <tool-select-tweak>`
+:ref:`tool-select-tweak`
    Select or move strips.
-:ref:`Select Box <tool-select-box>`
+:ref:`tool-select-box`
    Select strips by dragging a box. All strips that intersect the box are selected.
-:ref:`Select Circle <tool-select-circle>`
+:ref:`tool-select-circle`
    Select strips by dragging a circle. All strips that intersect the path of the circle are selected.
-:ref:`Select Lasso <tool-select-lasso>`
+:ref:`tool-select-lasso`
    Select strips by drawing a lasso.
 
 

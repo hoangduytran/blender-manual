@@ -73,5 +73,5 @@ Dragging the gizmo adjusts the *X* and *Y* inputs directly.
 The gizmo also works when multiple transformation nodes are connected in sequence,
 allowing the image position to be adjusted relative to preceding transformations.
 
-See :ref:`Node Gizmos <compositor-node-gizmos>` for information on
+See :ref:`compositor-node-gizmos` for information on
 enabling and using gizmos in the Compositor and Image Editor.

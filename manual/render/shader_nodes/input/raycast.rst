@@ -23,7 +23,7 @@ The Raycast node has the usual :ref:`Screen-Space Effects limitations<eevee-limi
 .. tip::
 
    Objects can be excluded from ray cast intersections by disabling
-   :ref:`Raycast <bpy.types.Object.visible_raycast>` in the object's
+   :ref:`bpy.types.Object.visible_raycast` in the object's
    visibility settings.
 
    This can be useful to prevent helper geometry or other objects from

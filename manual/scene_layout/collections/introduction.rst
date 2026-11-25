@@ -67,4 +67,4 @@ and various other menus. The available colors are defined by
 Blender's interface :doc:`Theme </editors/preferences/themes>`.
 
 To assign a color to a collection,
-use the :ref:`Set Color Tag <bpy.ops.outliner.collection_color_tag_set>` tool in the Outliner.
+use the :ref:`bpy.ops.outliner.collection_color_tag_set` tool in the Outliner.

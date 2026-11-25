@@ -152,7 +152,7 @@ Buoyancy Density
 Buoyancy Heat
    Controls how much gas is affected by temperature.
    The effect this setting has on gas depends on the per flow object
-   :ref:`Initial Temperature <bpy.types.FluidFlowSettings.temperature>`:
+   :ref:`bpy.types.FluidFlowSettings.temperature`:
 
    - Values above 0 will result in the gas rising when the flow object *Initial Temperature* is
      set to a positive value, and gas sinking when the flow object *Initial Temperature* is
@@ -223,7 +223,7 @@ Flame Smoke
 
 Vorticity
    Vorticity for flames in addition to the global fluid
-   :ref:`Vorticity <bpy.types.FluidDomainSettings.vorticity>`.
+   :ref:`bpy.types.FluidDomainSettings.vorticity`.
 
 .. _bpy.types.FluidDomainSettings.flame_max_temp:
 

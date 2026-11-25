@@ -64,7 +64,7 @@ Camera View. It can also be assigned in the *Scene* tab of the
 
    The active camera is normally defined at the scene level and shared across
    all 3D Viewports. However, a different camera can be assigned to an individual
-   viewport using :ref:`Local Camera <bpy.types.SpaceView3D.use_local_camera>`.
+   viewport using :ref:`bpy.types.SpaceView3D.use_local_camera`.
 
 
 Animated Camera Switching
@@ -123,7 +123,7 @@ which changes the orientation of the camera itself and affects the rendered imag
 
 .. seealso::
 
-   :ref:`Roll <bpy.ops.view3d.view_roll>` for more information about viewport
+   :ref:`bpy.ops.view3d.view_roll` for more information about viewport
    rolling and its configurable rotation increment.
 
 
@@ -134,7 +134,7 @@ The Camera View can be flipped horizontally to display a mirrored version
 of the composition. This can help identify visual imbalances or asymmetry
 that may be less noticeable in the original orientation.
 
-Use :ref:`Flip View <bpy.ops.view3d.view_flip>` to toggle the mirrored view.
+Use :ref:`bpy.ops.view3d.view_flip` to toggle the mirrored view.
 
 Flipping the view only affects the viewport display.
 It does not change the camera object's transform or the rendered image.
@@ -158,7 +158,7 @@ such as rolling, panning, and tracking.
 Align Active Camera to View
 ---------------------------
 
-See :ref:`Align Active Camera to View <bpy.ops.view3d.camera_to_view>`.
+See :ref:`bpy.ops.view3d.camera_to_view`.
 
 Aligns the active camera with the current viewport perspective,
 matching its position and orientation.
@@ -186,7 +186,7 @@ The option can also be toggled using the navigation gizmo while in Camera View.
 
 .. seealso::
 
-   :ref:`Fly/Walk Navigation <3dview-fly-walk>` provides first-person
+   :ref:`3dview-fly-walk` provides first-person
    navigation that can also be used to position the active camera.
 
 

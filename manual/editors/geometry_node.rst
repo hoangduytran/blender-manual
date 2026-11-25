@@ -46,7 +46,7 @@ Geometry Node Group
    :doc:`/interface/controls/templates/data_block` for creating and selecting node groups.
 :bl-icon:`unpinned` / :bl-icon:`pinned` Pinned
    The pin button will keep the current node group selection fixed,
-   instead of using the :ref:`Active Modifier <modifier-stack-active>`.
+   instead of using the :ref:`modifier-stack-active`.
    When a node group is pinned, it will remain visible in the Geometry Node editor
    even when another object or modifier is selected elsewhere.
 
@@ -57,7 +57,7 @@ Parent Node Tree
 Snapping
    Snapping options. See :doc:`/interface/controls/nodes/arranging` for details.
 Overlays
-   See :ref:`Overlays <bpy.types.SpaceNodeOverlay.show_overlays>`.
+   See :ref:`bpy.types.SpaceNodeOverlay.show_overlays`.
 
 
 Toolbar
@@ -68,7 +68,7 @@ Select
 Annotate
    See :doc:`/interface/annotate_tool`.
 Links Cut
-   See :ref:`Cut Links <bpy.ops.node.links_cut>`.
+   See :ref:`bpy.ops.node.links_cut`.
 
 
 Sidebar

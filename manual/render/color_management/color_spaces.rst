@@ -60,7 +60,7 @@ Sequencer
    Different color spaces will give different results for color correction, crossfades, and other operations.
 
    The default supported color spaces are described in
-   :ref:`Built-in Color Spaces <ocio-config-default-color-spaces>`.
+   :ref:`ocio-config-default-color-spaces`.
 
 Images and Video
 ================

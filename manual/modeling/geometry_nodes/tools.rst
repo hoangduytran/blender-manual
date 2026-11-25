@@ -53,7 +53,7 @@ or share it with other people, you need to turn it into an
 :ref:`asset <asset_libraries-introduction>`. Simply right-click the node group name
 in the Geometry Node Editor's header and choose *Mark as Asset*.
 
-Once this is done, the node group will appear in the :ref:`Asset Browser <editors-asset_browser>`'s
+Once this is done, the node group will appear in the :ref:`editors-asset_browser`'s
 *Unassigned* :ref:`catalog <asset_libraries-catalogs>`. You can then move it into a catalog
 named after a menu to make it appear at the end of that menu.
 

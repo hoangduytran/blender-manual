@@ -79,7 +79,7 @@ Spacebar Action
       Opens the Toolbar underneath the cursor to quickly change the active tool. This option is good if doing a lot of
       modeling or rigging.
    :Search:
-      Opens up the :ref:`Menu Search <bpy.ops.wm.search_menu>`. This option is good for someone who is new to Blender
+      Opens up the :ref:`bpy.ops.wm.search_menu`. This option is good for someone who is new to Blender
       and is unfamiliar with its menus and shortcuts.
 
 Save New Preferences
@@ -90,7 +90,7 @@ Saving Defaults
 ===============
 
 The preferences are automatically saved when changed. This behavior can be changed by following the instructions under
-:ref:`Auto-Save Preferences <autosave-preferences>`
+:ref:`autosave-preferences`
 
 Changing the default startup file can be done via :menuselection:`File --> Defaults --> Save Startup File`. See
 :ref:`Startup File <startup-file>`.

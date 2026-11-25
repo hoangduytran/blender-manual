@@ -21,7 +21,7 @@ Image Outline
    Shows the :ref:`editors_sequencer_preview_2d-cursor`.
 
 Frame Overlay
-   Shows the :ref:`Frame Overlay <bpy.types.SequenceEditor.show_overlay>`
+   Shows the :ref:`bpy.types.SequenceEditor.show_overlay`
    for comparing the current frame to a reference frame.
 
 .. _bpy.types.SequencerPreviewOverlay.show_safe_areas:

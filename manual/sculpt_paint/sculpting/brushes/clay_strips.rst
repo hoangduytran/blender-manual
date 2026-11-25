@@ -21,7 +21,7 @@ with additional smoothing or polishing often required afterwards.
 This brush can be very versatile with varying stroke directions, repeated strokes
 and pen pressure to achieve various results.
 
-If used together with :ref:`Dyntopo <bpy.ops.sculpt.dynamic_topology_toggle>`
+If used together with :ref:`bpy.ops.sculpt.dynamic_topology_toggle`
 it's easy to continuously build shapes, even in a single stroke.
 
 

@@ -105,7 +105,7 @@ Denoiser
       Uses NVIDIA DLSS Ray Reconstruction for viewport denoising, with optional upscaling
       to improve performance by rendering at a lower resolution.
       Requires a Blender build with DLSS support and a supported NVIDIA GPU enabled in the
-      :ref:`Cycles Render Devices <editors_preferences_cycles>` preferences.
+      :ref:`editors_preferences_cycles` preferences.
       See :ref:`DLSS requirements <render-cycles-gpu-dlss>` for hardware and driver requirements.
 
       With DLSS enabled, the viewport renders continuously instead of accumulating samples toward a sample limit.

@@ -370,7 +370,7 @@ parent/child collections) and disables it for all others. Clicking again enables
    yet don't belong in the final image.
 
 :bl-icon:`holdout_off` Holdout :guilabel:`Collections`
-   Toggles the collection's :ref:`Holdout <bpy.types.LayerCollection.holdout>` property,
+   Toggles the collection's :ref:`bpy.types.LayerCollection.holdout` property,
    which makes the objects in the collection cut a fully transparent hole into the render output of the view layer.
 
 :bl-icon:`indirect_only_off` Indirect Only :guilabel:`Collections` :guilabel:`Cycles`

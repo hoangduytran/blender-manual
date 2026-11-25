@@ -175,7 +175,7 @@ Focus Object
 Focus Distance
    Sets the distance to the focal point when no *Focus Object* is specified.
    This distance can be visualized in the 3D Viewport by enabling :ref:`bpy.types.Camera.show_limits`
-   in the :ref:`Viewport Display <bpy.types.Camera.show>` panel.
+   in the :ref:`bpy.types.Camera.show` panel.
 
    .. hint::
 
@@ -207,7 +207,7 @@ Camera
 ------
 
 These settings adjusts properties that relate to a physical camera body.
-Several :ref:`Presets <ui-presets>` can be chosen to match real-world cameras.
+Several :ref:`ui-presets` can be chosen to match real-world cameras.
 
 .. _bpy.types.Camera.sensor_fit:
 
@@ -317,7 +317,7 @@ Background Source
       Use one of the Movie Clip data-blocks.
 
       Active Clip
-         Display a Movie Clip from the scene's :ref:`Active Clip <bpy.types.Scene.active_clip>`.
+         Display a Movie Clip from the scene's :ref:`bpy.types.Scene.active_clip`.
       Render Undistorted
          Display the background image using undistorted proxies when available.
       Proxy Render Size

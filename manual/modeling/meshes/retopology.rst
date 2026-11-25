@@ -49,7 +49,7 @@ It's useful for the following cases:
 
 - Changing the resolution of, or generally cleaning up, a mesh that you
   want to sculpt. Notably, by setting up the resolution before sculpting,
-  you can leave :ref:`Dyntopo <dyntopo_introduction>` disabled and avoid
+  you can leave :ref:`dyntopo_introduction` disabled and avoid
   its performance impact.
 - Cleaning up a mesh for 3D printing.
 - Generating a simplified standin mesh for use with physics simulation.

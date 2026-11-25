@@ -8,7 +8,7 @@ This page explains general and mode specific settings that are used across vario
 
 Changes to the settings of a brush asset are temporary and will be discarded when Blender is closed. To preserve
 settings, save them to the currently active brush asset using *Save Changes to Asset*, or create a new brush asset
-using *Duplicate Asset*, see :ref:`Asset Operators <brush-management-utility-operators>`. Loading a different file
+using *Duplicate Asset*, see :ref:`brush-management-utility-operators`. Loading a different file
 while Blender remains open does not discard the settings.
 
 
@@ -133,7 +133,7 @@ Blend
       .. tip::
 
          To see the effect of the *Add Alpha* and *Erase Alpha* blend modes in the Image Editor,
-         :ref:`Display Channels <bpy.types.SpaceImageEditor.display_channels>` must be set to
+         :ref:`bpy.types.SpaceImageEditor.display_channels` must be set to
          *Color & Alpha* or *Alpha*. Transparent areas are displayed with a checkered background.
 
 .. _bpy.types.Brush.weight:

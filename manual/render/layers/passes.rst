@@ -67,7 +67,7 @@ Include
       The four components consist of 2D vectors giving the screen-space motion
       based on the next and previous frames.
 
-      This pass is disabled when :ref:`Motion Blur <bpy.types.RenderSettings.use_motion_blur>` is enabled.
+      This pass is disabled when :ref:`bpy.types.RenderSettings.use_motion_blur` is enabled.
 
    .. _bpy.types.ViewLayer.use_pass_uv:
 

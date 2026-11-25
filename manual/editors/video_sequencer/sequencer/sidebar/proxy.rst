@@ -10,7 +10,7 @@ lower quality and/or resolution -- to maintain a smooth editing experience witho
 compromising visual fidelity in the end result.
 
 The quickest way to set up proxies for videos is to simply select a
-:ref:`Proxy Render Size <bpy.types.SpaceSequenceEditor.proxy_render_size>`
+:ref:`bpy.types.SpaceSequenceEditor.proxy_render_size`
 in the *View* tab (visible when the editor is in *Preview* or
 *Sequencer & Preview* mode). This will automatically enable the selected
 proxy resolution in all the strips and start generating the downscaled video files.

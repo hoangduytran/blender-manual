@@ -83,7 +83,7 @@ Thickness
       If the object has a non-uniform scale, the thickness will vary on different sides of the object.
 
       To fix this, either :ref:`Apply <bpy.ops.object.transform_apply>`
-      or :ref:`Clear <bpy.ops.object.*clear>` the scale.
+      or :ref:`bpy.ops.object.*clear` the scale.
 
 Offset
    A value between (-1 to 1) to locate the solidified output inside or outside the original mesh.

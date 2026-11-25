@@ -23,7 +23,7 @@ Options
 
    Limit Distance constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The object or bone to stay close to/keep away from.
 
 Distance

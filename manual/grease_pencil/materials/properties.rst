@@ -368,7 +368,7 @@ Color Ramp :guilabel:`Gradient`
    The gradient follows the selected *Gradient Type* and its mapping settings.
 
    The *Flip Color Ramp* operator in the ramp's tools menu reverses the gradient.
-   See :ref:`Color Ramp Widget <ui-color-ramp-widget>` for the available controls.
+   See :ref:`ui-color-ramp-widget` for the available controls.
 
 .. _bpy.types.MaterialGPencilStyle.use_fill_holdout:
 

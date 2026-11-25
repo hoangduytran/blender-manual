@@ -48,7 +48,7 @@ The most accurate and memory intensive displacement method is to apply true disp
 the mesh surface.
 
 It requires the mesh to be finely subdivided, which can be memory intensive.
-:ref:`Adaptive Subdivision <modifiers-generate-subsurf-adaptive-subdivision>` is the best way
+:ref:`modifiers-generate-subsurf-adaptive-subdivision` is the best way
 to subdivide the mesh, so that exactly the right amount of subdivision is used depending on
 the distance of the object to the camera.
 
