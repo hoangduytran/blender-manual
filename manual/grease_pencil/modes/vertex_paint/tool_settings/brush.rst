@@ -26,8 +26,6 @@ Strength
    :bl-icon:`stylus_pressure` (Strength Pressure)
       Adjusts the brush strength based on the stylus pressure when using a :ref:`Graphics Tablet <hardware-tablet>`.
 
-.. _bpy.types.BrushGpencilSettings.vertex_mode:
-
 Stroke Mode
    :Stroke: Only paint over strokes.
    :Fill: Only paint over fill areas.

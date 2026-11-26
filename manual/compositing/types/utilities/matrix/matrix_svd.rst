@@ -1,4 +1,4 @@
 .. index:: Compositor Nodes; Multiply Matrices
-.. DO NOT EDIT FILE. This is simply a stub which copies everything from the link below.
+.. This is a stub which copies everything from the file below, edit the included file instead.
 .. include:: /modeling/geometry_nodes/utilities/matrix/matrix_svd.rst
    :start-after: .. --- copy below this line ---
