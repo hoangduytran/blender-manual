@@ -821,7 +821,6 @@ dict_ignore = {
     "po-files",
     "pygments",
     "seealso",
-    "sphinx-rtd-theme",
     "stl-file",
     "todo",
     "vdb-files",
