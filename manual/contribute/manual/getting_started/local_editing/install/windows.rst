@@ -59,23 +59,17 @@ Setting up the Build Environment
 
      make setup
 
-- If all goes well, you should see the following message when it is finished::
-
-     Successfully installed Jinja2 MarkupSafe Pygments Sphinx docutils sphinx-rtd-theme Cleaning up...
-
-During setup, some warnings may be shown, but do not worry about them. However, if any errors occur, they may cause
-some problems.
-
 .. note::
 
-   Every now and then you need to re-run this command, to make sure dependencies are up to date.
+   Run ``make setup`` again when Python dependencies change.
 
 .. tip::
 
-   ``make setup`` automatically creates a virtual environment using these commands::
+   ``make setup`` creates a virtual environment and installs the dependencies::
 
       python -m venv .venv
-      .venv/Scripts/pip install -r requirements.txt
+      .venv\Scripts\python -m pip install --upgrade pip
+      .venv\Scripts\python -m pip install --upgrade -r requirements.txt
 
    This avoids interfering with the system Python installation, following `PEP 668 <https://peps.python.org/pep-0668/>`__
 
