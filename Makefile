@@ -7,16 +7,18 @@ Custom Targets
 
 Convenience targets provided for building docs.
 
-- setup                to install Sphinx in a virtual environment.
-- html (default)       to build HTML documentation.
-- livehtml             to auto build HTML on file changes on host on localhost.
+The default target is livehtml when sphinx-autobuild is available, otherwise html.
+
+- setup                to install dependencies in a virtual environment.
+- html                 to build HTML documentation.
+- livehtml             to rebuild HTML on file changes and serve it on localhost.
 - epubpdf              to convert an epub file to PDF.
 
 Translations
 ------------
 
 - update_po            to update PO message catalogs.
-- report_po_progress   to check the progress/fuzzy strings.
+- report_po_progress   to report translation progress and fuzzy strings.
 
 Checking
 --------
@@ -28,7 +30,7 @@ Checking
 Utilities
 ---------
 
-- update               to update the repository to the most recent version.
+- update               to update the manual and translations repositories.
 - format_py            to auto-format Python scripts.
 
 Environment Variables
