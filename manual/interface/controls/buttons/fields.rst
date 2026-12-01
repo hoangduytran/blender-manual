@@ -47,6 +47,22 @@ Text fields store text strings, and provide the means to edit text by standard t
 
 For text fields with an icon and pop-ups, see :ref:`ui-data-id`.
 
+.. _ui-input-method-editors:
+
+Input Method Editors
+--------------------
+
+Text fields support input method editors (IMEs), which allow text to be
+composed using a keyboard layout or input method for languages such as
+Chinese, Japanese, and Korean. While text is being composed, the IME handles
+composition keys before Blender applies text-editing commands.
+
+IME input is supported in :doc:`3D Viewport text object editing
+</modeling/texts/editing>`, :doc:`Python Console
+</editors/python_console>`, :doc:`Text Editor </editors/text_editor>`, and
+:doc:`Sequencer text strips </video_editing/edit/montage/strips/text>`.
+Inline text preview and editing during composition is not currently supported.
+
 
 Text Boxes
 ----------
@@ -69,7 +85,7 @@ for navigating and editing across multiple lines.
    :width: 100%
    :widths: 20 80
 
-   * - :kbd:`Shift-Enter`
+   * - :kbd:`Shift-Return`
      - Insert a new line.
    * - :kbd:`Up`, :kbd:`Down`
      - Move the cursor between lines.
@@ -101,13 +117,13 @@ Incremental Steps
    You can also use :kbd:`Ctrl-Wheel` while hovering over the field to edit the value.
 Dragging
    To change the value with the mouse, hold down :kbd:`LMB` and drag to left or right.
-
-   Hold :kbd:`Ctrl` to snap to the discrete steps while dragging or :kbd:`Shift` for precision input.
 Keyboard Input
    Press :kbd:`LMB` or :kbd:`Return` to enter value by typing it with keyboard.
 
    When entering values by keyboard, number fields work like text fields:
 
+   - Hold :kbd:`Ctrl` to snap to the discrete steps.
+   - Hold :kbd:`Shift` for precision input.
    - Press :kbd:`Return` or :kbd:`LMB` outside the field to apply the change.
    - Press :kbd:`Esc` or :kbd:`RMB` to cancel.
    - Press :kbd:`Tab` to jump to the next field or :kbd:`Shift-Tab` to go to the previous field.

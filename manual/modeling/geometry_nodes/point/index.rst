@@ -22,6 +22,7 @@ Nodes generate or modify point clouds.
    points_to_sdf_grid.rst
    points_to_vertices.rst
    points_to_volume.rst
+   rasterize_points.rst
 
 ----
 
@@ -29,3 +30,10 @@ Nodes generate or modify point clouds.
    :maxdepth: 1
 
    set_point_radius.rst
+
+----
+
+.. toctree::
+   :maxdepth: 1
+
+   set_point_cloud_type.rst

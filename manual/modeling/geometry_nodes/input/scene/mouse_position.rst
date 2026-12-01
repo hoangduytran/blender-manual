@@ -14,7 +14,7 @@ such as its position and the :doc:`region's </interface/window_system/regions>` 
 
 .. tip::
 
-   When using this node, enable :ref:`Wait for Click <bpy.types.GeometryNodeTree.use_wait_for_click>`.
+   When using this node, enable :ref:`bpy.types.GeometryNodeTree.use_wait_for_click`.
    to wait for a mouse click input (:kbd:`LMB`) before running the operator from a menu.
 
 .. note::

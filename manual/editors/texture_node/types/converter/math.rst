@@ -1,4 +1,4 @@
 .. _bpy.types.TextureNodeMath:
-.. DO NOT EDIT FILE. This is simply a stub which copies everything from the link below.
+.. This is a stub which copies everything from the file below, edit the included file instead.
 .. include:: /render/shader_nodes/utilities/math/math.rst
    :start-after: .. --- copy below this line ---

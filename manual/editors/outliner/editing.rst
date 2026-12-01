@@ -30,7 +30,7 @@ Delete Hierarchy
 
 Select
    Adds the items that are selected in the Outliner to the selection in the 3D Viewport. This is only
-   useful when :ref:`Sync Selection <bpy.types.SpaceOutliner.use_sync_select>` is disabled,
+   useful when :ref:`bpy.types.SpaceOutliner.use_sync_select` is disabled,
    as when it's enabled (which is the default), the Outliner selection is synchronized to the
    3D Viewport automatically.
 
@@ -139,7 +139,7 @@ Enable in View Layer
 .. _bpy.ops.outliner.collection_holdout_set:
 
 Set Holdout
-   Enables the :ref:`Holdout <bpy.types.LayerCollection.holdout>` property for the selected collections.
+   Enables the :ref:`bpy.types.LayerCollection.holdout` property for the selected collections.
    Objects inside this collection will generate a holdout/mask in the active view layer.
 
 .. _bpy.ops.outliner.collection_holdout_clear:
@@ -169,8 +169,8 @@ Set Color Tag
 
 .. _bpy.ops.outliner.id_operation:
 
-ID Data
--------
+Data-block
+----------
 
 Unlink
    Removes the current usage of the data-block while keeping any others
@@ -195,6 +195,14 @@ Rename :kbd:`F2`
 Select Linked
    Selects the data-blocks that use the currently selected one (e.g. selecting all the objects that use the
    selected material). See :ref:`bpy.ops.object.select_linked`.
+Pack
+   Packs the external file associated with the selected data-block into
+   the blend-file, making it available without the original external file.
+
+   This is supported by data-block types that reference external files,
+   such as images and sounds.
+
+   See :ref:`Packing Resources <pack-unpack-data>` for more information.
 
 
 Mark as Asset

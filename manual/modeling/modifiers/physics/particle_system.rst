@@ -9,7 +9,7 @@ The Particle System modifier is a container for :doc:`Particle Systems </physics
 .. note::
 
    By default the Particle System modifier does not take into account the :ref:`modifier stack <modifier-stack>`.
-   Make sure to enable :ref:`Use Modifier Stack <bpy.types.ParticleSettings.use_modifier_stack>`
+   Make sure to enable :ref:`bpy.types.ParticleSettings.use_modifier_stack`
    in the Particle properties if you want Particle System modifier to take other modifiers into account.
 
 

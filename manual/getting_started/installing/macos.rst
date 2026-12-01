@@ -23,7 +23,7 @@ Depending on the Security and Privacy preferences of your Mac, macOS will reques
 for the first time.
 
 To make the installation and configuration fully self-contained, set up a
-:ref:`Portable Installation <portable-installation>`.
+:ref:`portable-installation`.
 
 
 Updating on macOS

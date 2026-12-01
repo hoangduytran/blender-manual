@@ -1,5 +1,4 @@
 .. index:: Shader Nodes; Scene Time
-.. _bpy.types.CompositorNodeSceneTime:
-.. DO NOT EDIT FILE. This is simply a stub which copies everything from the link below.
+.. This is a stub which copies everything from the file below, edit the included file instead.
 .. include:: /modeling/geometry_nodes/input/scene/scene_time.rst
    :start-after: .. --- copy below this line ---

@@ -5,7 +5,7 @@ Viewpoint
 *********
 
 The menu :menuselection:`View --> Viewpoint` lets you align the viewing direction to
-a specific axis. This can also be done using the :ref:`Navigation Gizmo <navigation-gizmo>`
+a specific axis. This can also be done using the :ref:`navigation-gizmo`
 or the following hotkeys:
 
 :Top: :kbd:`Numpad7`

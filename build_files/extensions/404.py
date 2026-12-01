@@ -5,17 +5,15 @@
 #
 
 import os
-import re
-import json
 
 from sphinx.util import logging
 
 
-def html_page_context(app, pagename, templatename, context, doctree):
-    """Adds a version tag variable to the context which can be accessed by the template."""
+def build_finished(app, exception):
+    """Write Manual deployment redirects independently of the theme's 404 page."""
 
-    if templatename == "404.html":
-        gen_htaccess(app, context['language'], context['version'])
+    if exception is None and app.builder.format == "html" and app.builder.name != "epub":
+        gen_htaccess(app, app.config.language, app.config.version)
 
 
 def gen_htaccess(app, lang, version):
@@ -26,7 +24,7 @@ def gen_htaccess(app, lang, version):
             build_dir = app.outdir
         except AttributeError as err:
             logger = logging.getLogger(__name__)
-            logger.warning("404.py: Sphinx API change: {1}".format(err))
+            logger.warning("404.py: Sphinx API change: {0}".format(err))
         else:
             write_htaccess(build_dir, text)
 
@@ -48,8 +46,7 @@ def read_htaccess():
 
 
 def write_htaccess(build_dir, text):
-    current_dir = os.path.abspath(os.path.dirname(__file__))
-    ht_fn = os.path.normpath(os.path.join(current_dir, "..", build_dir, ".htaccess"))
+    ht_fn = os.path.join(build_dir, ".htaccess")
 
     try:
         with open(ht_fn, "w", encoding="utf-8") as f:
@@ -62,7 +59,7 @@ def write_htaccess(build_dir, text):
 
 
 def setup(app):
-    app.connect('html-page-context', html_page_context)
+    app.connect('build-finished', build_finished)
     return {
         'parallel_read_safe': True,
         'parallel_write_safe': True,

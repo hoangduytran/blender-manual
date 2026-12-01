@@ -1,5 +1,5 @@
 .. _bpy.types.ShaderNodeMixRGB:
-.. DO NOT EDIT FILE. This is simply a stub which copies everything from the link below.
+.. This is a stub which copies everything from the file below, edit the included file instead.
 .. Editor's Note: This page gets copied into:
 .. - :doc:`</compositing/types/color/mix_color>`
 .. - :doc:`</modeling/geometry_nodes/color/mix_rgb>`

@@ -34,7 +34,7 @@ This panel is used to add, select, manage "Absolute Keying Sets".
 .. _bpy.types.KeyingSets.active_index:
 
 Active Keying Set
-   A :ref:`List View <ui-list-view>` of Keying Sets in the active scene.
+   A :ref:`ui-list-view` of Keying Sets in the active scene.
    Selecting a keying set makes it active
 
    .. -bpy.ops.anim.keying_set_add:
@@ -78,7 +78,7 @@ This panel is used to add properties to the active Keying Set.
 .. _bpy.types.KeyingSetPaths.active_index:
 
 Paths
-   A collection of paths in a :ref:`List View <ui-list-view>` each with a *Data Path* to a property
+   A collection of paths in a :ref:`ui-list-view` each with a *Data Path* to a property
    to add to the active Keying Set.
 
    .. _bpy.ops.anim.keying_set_path_add:

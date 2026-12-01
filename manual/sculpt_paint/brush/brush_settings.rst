@@ -8,7 +8,7 @@ This page explains general and mode specific settings that are used across vario
 
 Changes to the settings of a brush asset are temporary and will be discarded when Blender is closed. To preserve
 settings, save them to the currently active brush asset using *Save Changes to Asset*, or create a new brush asset
-using *Duplicate Asset*, see :ref:`Asset Operators <brush-management-utility-operators>`. Loading a different file
+using *Duplicate Asset*, see :ref:`brush-management-utility-operators`. Loading a different file
 while Blender remains open does not discard the settings.
 
 
@@ -53,7 +53,7 @@ Size
 
 .. _bpy.types.Brush.use_locked_size:
 
-Size Unit :guilabel:`Sculpt Mode`
+Size Unit :guilabel:`Sculpt Mode` :guilabel:`Grease Pencil Draw Mode`
    Controls how the brush *Size* is measured.
 
    :View:
@@ -133,7 +133,7 @@ Blend
       .. tip::
 
          To see the effect of the *Add Alpha* and *Erase Alpha* blend modes in the Image Editor,
-         :ref:`Display Channels <bpy.types.SpaceImageEditor.display_channels>` must be set to
+         :ref:`bpy.types.SpaceImageEditor.display_channels` must be set to
          *Color & Alpha* or *Alpha*. Transparent areas are displayed with a checkered background.
 
 .. _bpy.types.Brush.weight:
@@ -194,12 +194,12 @@ Auto-smooth :guilabel:`Sculpt Mode`
 .. _bpy.types.Brush.topology_rake_factor:
 
 Topology Rake :guilabel:`Sculpt Mode`
-    The higher this setting is set, the more :doc:`Dyntopo </sculpt_paint/sculpting/tool_settings/dyntopo>`
-    aligns mesh edges to the brush direction while tessellating the surface.
-    This generates cleaner edge flow to help define sharp features.
-    *Topology Rake* can have a severe performance impact so it works best on low-poly meshes.
+   The higher this setting is set, the more :doc:`Dyntopo </sculpt_paint/sculpting/tool_settings/dyntopo>`
+   aligns mesh edges to the brush direction while tessellating the surface.
+   This generates cleaner edge flow to help define sharp features.
+   *Topology Rake* can have a severe performance impact so it works best on low-poly meshes.
 
-    .. figure:: /images/sculpt-paint_sculpting_tool-settings_dyntopo_topology-rake.jpg
+   .. figure:: /images/sculpt-paint_sculpting_tool-settings_dyntopo_topology-rake.jpg
 
 Normal Weight :kbd:`Ctrl` :guilabel:`Sculpt Mode`
    Constrains brush movement along the surface normal.
@@ -296,15 +296,6 @@ Original -- Plane :guilabel:`Sculpt Mode`
    When locked keep using the plane origin of surface where stroke was initiated,
    instead of the surface plane currently under the cursor.
 
-
-.. _bpy.types.Brush.use_automasking_topology:
-.. _bpy.types.Brush.use_automasking_boundary_face_sets:
-.. _bpy.types.Brush.use_automasking_boundary_edges:
-.. _bpy.types.Brush.use_automasking_cavity:
-.. _bpy.types.Brush.use_automasking_cavity_inverted:
-.. _bpy.types.Brush.use_automasking_view_normal:
-.. _bpy.types.Brush.use_automasking_start_normal:
-.. _bpy.types.Brush.automasking:
 
 Auto-Masking
 ------------

@@ -7,12 +7,12 @@ Sculpting Tools
 Brush
    Tool to use for any of the sculpting :doc:`brushes <brushes>`.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotation.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previous drawn annotations.

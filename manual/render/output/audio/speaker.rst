@@ -80,7 +80,7 @@ Volume Min, Max
 
 Attenuation
    Controls how strongly volume decreases with distance.
-   The effect depends on the scene's :ref:`Distance Model <bpy.types.Scene.audio_distance_model>`.
+   The effect depends on the scene's :ref:`bpy.types.Scene.audio_distance_model`.
 
 Max Distance
    The maximum distance at which volume attenuation calculations apply.
@@ -135,4 +135,4 @@ Custom Properties
 -----------------
 
 Create and manage your own properties to store data in the action's data block.
-See the :ref:`Custom Properties <files-data_blocks-custom-properties>` page for more information.
+See the :ref:`files-data_blocks-custom-properties` page for more information.

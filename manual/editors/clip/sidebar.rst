@@ -40,7 +40,7 @@ Build Proxy/Timecode
    :menuselection:`Clip --> Proxy --> Rebuild Proxy and Timecode Indices`.
 Proxy Render Size
    Which proxy size to use for display. Depending on the
-   :ref:`Render Undistorted <bpy.types.MovieClipUser.use_render_undistorted>` setting,
+   :ref:`bpy.types.MovieClipUser.use_render_undistorted` setting,
    Blender will use either the Original proxy or the Undistorted proxy.
 
 

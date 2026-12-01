@@ -34,7 +34,7 @@ The *Tool* tab displays settings for the currently active
 :doc:`tool </interface/tool_system>`, along with any settings defined by the
 current workspace.
 
-Unlike the :ref:`Adjust Last Operation <bpy.ops.screen.redo_last>` panel, which
+Unlike the :ref:`bpy.ops.screen.redo_last` panel, which
 modifies the most recently executed operation, the settings in this tab control
 how the active tool behaves before and during its use.
 
@@ -117,7 +117,7 @@ Passepartout
 .. _bpy.types.SpaceView3D.use_render_border:
 
 Render Region
-   Use the :ref:`Render Region <editors-3dview-navigate-render-region>`.
+   Use the :ref:`editors-3dview-navigate-render-region`.
    Defining the region with :kbd:`Ctrl-B` will automatically enable this option.
 
    Note that if you're viewing the scene through the active camera, this option has no effect --
@@ -156,7 +156,7 @@ Lock -- Rotation
 .. hint::
 
    If the camera is parented to an object, you can choose to enable
-   :ref:`Camera Parent Lock <bpy.types.Object.use_camera_lock_parent>`
+   :ref:`bpy.types.Object.use_camera_lock_parent`
    in the camera's properties. This will cause viewport navigation to transform
    the camera's root parent rather than the camera itself.
 

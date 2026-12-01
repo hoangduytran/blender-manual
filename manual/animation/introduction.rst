@@ -65,15 +65,15 @@ typically for the purpose of animation.
 
 Rigging often involves using one or more of the following features:
 
-:ref:`Armatures <armatures-index>`
+:ref:`armatures-index`
    This allows mesh objects to have flexible joints and is often used for skeletal animation.
-:ref:`Constraints <constraints-index>`
+:ref:`constraints-index`
    To control the kinds of motions that make sense and add functionality to the rig.
 :doc:`Object Modifiers </modeling/modifiers/index>`
    Mesh deformation can be quite involved, there are multiple modifiers that help control this.
-:ref:`Shape Keys <animation-shape_keys-index>`
+:ref:`animation-shape_keys-index`
    To support different target shapes *(such as facial expressions)* to be controlled.
-:ref:`Drivers <animation-drivers-index>`
+:ref:`animation-drivers-index`
    So your rig can control many different values at once,
    as well as making some properties automatically update based on changes elsewhere.
 

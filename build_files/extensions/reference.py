@@ -1,6 +1,5 @@
 
 from docutils import nodes
-from docutils.nodes import Element, Node
 from docutils.parsers.rst import directives
 from docutils.parsers.rst.directives.admonitions import BaseAdmonition
 
@@ -43,7 +42,6 @@ class ReferenceDirective(BaseAdmonition, SphinxDirective):
             reference['docname'] = self.env.docname
             self.add_name(reference)
             self.set_source_info(reference)
-            self.state.document.note_explicit_target(reference)
             return [reference]
         else:
             raise RuntimeError  # never reached here

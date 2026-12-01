@@ -9,14 +9,14 @@ Curve Edit Mode tools:
 :ref:`Select <tool-select-tweak>`
    Select or move.
 
-   :ref:`Select Box <tool-select-box>`
+   :ref:`tool-select-box`
       Select objects by dragging a box.
 
       All objects that intersect the box will be selected.
-   :ref:`Select Circle <tool-select-circle>`
+   :ref:`tool-select-circle`
       Select objects by dragging a circle. All objects that intersect the path of
       the circle will be selected.
-   :ref:`Select Lasso <tool-select-lasso>`
+   :ref:`tool-select-lasso`
       Select objects by drawing a lasso.
 
 Cursor
@@ -28,38 +28,38 @@ Rotate
 Scale
    Scale tool.
 
-   :ref:`Scale Cage <tool-scale-cage>`
+   :ref:`tool-scale-cage`
       Change the scale of an object by controlling its cage.
 
 Transform
    Tool to adjust the objects translation, rotations and scale.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotation.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previous drawn annotations.
 
-:ref:`Measure <tool-measure>`
+:ref:`tool-measure`
    Measure distances in the scene.
 
-:ref:`Draw <bpy.ops.curve.draw>`
+:ref:`bpy.ops.curve.draw`
    Free-hand drawing of new curves.
 
-:ref:`Curve Pen <bpy.ops.curve.pen>`
+:ref:`bpy.ops.curve.pen`
    Construct and edit splines.
 
 :ref:`Extrude <modeling-curves-extrude>`
    Extrude the curve by adding new control points.
 
-:ref:`Radius <modeling-curve-radius>`
+:ref:`modeling-curve-radius`
    Control the radius value of the control points.
 
-:ref:`Tilt <modeling-curve-tilt>`
+:ref:`modeling-curve-tilt`
    Control the rotation value of the control points around the curve's axis.
 
 Randomize

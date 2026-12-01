@@ -20,7 +20,7 @@ Align to Vertex Normal
    Rotates all instanced objects according to the corresponding vertex normals of the parent mesh.
 
    To change the axis of direction of the instanced objects,
-   select the child object and change the :ref:`Tracking Axis <bpy.types.Object.track_axis>`.
+   select the child object and change the :ref:`bpy.types.Object.track_axis`.
 
 There are actually two approaches to modeling using instanced vertices.
 They can be used as an arranging tool,
@@ -98,7 +98,7 @@ enabling *Align to Vertex Normal* in the *Instancing* panel.
 This will rotate all base objects according to the vertex normals of the parent mesh.
 
 To change the orientation of the instanced objects,
-select the base object and change the :ref:`Tracking Axis <bpy.types.Object.track_axis>`.
+select the base object and change the :ref:`bpy.types.Object.track_axis`.
 
 .. list-table:: Output of various orientations.
 

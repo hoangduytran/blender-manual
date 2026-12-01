@@ -21,7 +21,7 @@ Options
 
    Shrinkwrap constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The mesh object to snap to.
 
 Distance

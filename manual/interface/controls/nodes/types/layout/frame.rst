@@ -61,7 +61,7 @@ Creates a new *Frame* node around the selected nodes.
 .. _bpy.ops.node.join_named:
 
 When called using the shortcut :kbd:`F`, a popup appears allowing you to assign a custom
-:ref:`Label <bpy.types.Node.label>` to the new frame node.
+:ref:`bpy.types.Node.label` to the new frame node.
 This label is shown as the title of the frame and can be used to describe its contents.
 
 

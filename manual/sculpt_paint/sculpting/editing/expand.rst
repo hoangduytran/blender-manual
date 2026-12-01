@@ -188,8 +188,8 @@ This operator is especially useful for hard surface sculpting.
 
 .. tip::
 
-    If one expansion does not properly fill the entire desired surface,
-    use the operator repeatedly with a different starting point.
+   If one expansion does not properly fill the entire desired surface,
+   use the operator repeatedly with a different starting point.
 
 .. needs visual practical example
 
@@ -231,8 +231,8 @@ Pivot Points for Pose Brush
    Face Sets to define the face set boundaries as pivot point locations.
    Face Sets can be expanded from a point or from a boundary between hidden face sets
    to create them quickly.
-   Alternatively :ref:`Grow/Shrink Face Sets <bpy.ops.sculpt.face_set_edit>`
-   or use the :ref:`Expand Active Face Set <face_set_expand_active>` to dynamically grow/shrink them.
+   Alternatively :ref:`bpy.ops.sculpt.face_set_edit`
+   or use the :ref:`face_set_expand_active` to dynamically grow/shrink them.
 
    .. Visual examples for pose brush on fingers, expanding face set from finger segment boundary
    .. and growing face set segment.
@@ -263,14 +263,14 @@ meaning all the hotkeys and functionality works the same as that tool.
 .. note::
 
    Using any of the Falloff shortcuts :kbd:`1-4`
-   the operator to switch to :ref:`Expand Face Set by Topology <face_set_expand>`.
+   the operator to switch to :ref:`face_set_expand`.
 
 Usage
 -----
 
 Resizing Face Sets
    Resize a Face Set along the surface distances.
-   It is an alternative to :ref:`Grow/Shrink Face Sets <bpy.ops.sculpt.face_set_edit>`
+   It is an alternative to :ref:`bpy.ops.sculpt.face_set_edit`
    which follows the topology instead of geodesic distances.
 
    .. needs visual examples side by side

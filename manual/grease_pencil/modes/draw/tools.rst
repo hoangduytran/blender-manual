@@ -10,6 +10,9 @@ Drawing Tools
 Cursor
    Change the location of the 3D Cursor.
 
+:doc:`Selection Tools </grease_pencil/modes/selection>`
+   Select existing strokes with the Tweak, Box, Circle, and Lasso tools.
+
 :doc:`Brush </grease_pencil/modes/draw/tools/brush>`
    Tool to use for any of the :doc:`drawing brushes </grease_pencil/modes/draw/brushes/draw>`.
 
@@ -40,8 +43,11 @@ Cursor
 :ref:`Trim <tool-grease-pencil-draw-trim>`
    Cut strokes in between others.
 
-:ref:`Eyedropper <tool-grease-pencil-draw-eyedropper>`
+:ref:`Carver <tool-grease-pencil-draw-carver>`
+   Cut strokes and fills using a lasso, creating holes or separate fill islands.
+
+:ref:`tool-grease-pencil-draw-eyedropper`
    Eyedropper to create new materials or palette color based on sampled colors in the 3D Viewport.
 
-:ref:`Interpolate <tool-grease-pencil-draw-interpolate>` :kbd:`Ctrl-E`
+:ref:`tool-grease-pencil-draw-interpolate` :kbd:`Ctrl-E`
    Automatically create a breakdown keyframe between two normal keyframes.

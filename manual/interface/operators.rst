@@ -80,7 +80,7 @@ where they're located.
 
 .. seealso::
 
-   The :ref:`Spacebar Action <keymap-blender_default-spacebar_action>`
+   The :ref:`keymap-blender_default-spacebar_action`
    option in the Preferences.
 
 
@@ -94,7 +94,7 @@ Operator Search
    :Mode:      All Modes
    :Menu:      :menuselection:`Edit --> Operator Search`
 
-When :ref:`Developer Extras <bpy.types.PreferencesView.show_developer_ui>` are activated,
+When :ref:`bpy.types.PreferencesView.show_developer_ui` are activated,
 the Operator Search can be accessed from the Edit menu in the Topbar.
 This menu searches all :doc:`/interface/operators`
 within Blender, even if they are not exposed in a menu.

@@ -64,7 +64,7 @@ Render Cache
 Texture Cache
    Directory to store ``.tx`` texture cache files, relative to the
    source image file or as an absolute path.
-   Used by the Cycles :ref:`Texture Cache <bpy.types.RenderSettings.use_texture_cache>`.
+   Used by the Cycles :ref:`bpy.types.RenderSettings.use_texture_cache`.
 
 
 .. _bpy.ops.preferences.script_directory_add:
@@ -137,7 +137,7 @@ Text Editor
 .. _bpy.types.PreferencesFilePaths.text_editor:
 
 Program
-   Command to launch the text editor when using :ref:`Edit Externally <bpy.ops.text.jump_to_file_at_point>`,
+   Command to launch the text editor when using :ref:`bpy.ops.text.jump_to_file_at_point`,
    either a full path or a command in ``$PATH``. Use the internal editor when left blank.
 
 .. _bpy.types.PreferencesFilePaths.text_editor_args:
@@ -158,7 +158,7 @@ Arguments
 Development
 ===========
 
-Only visible when :ref:`Developer Extras <bpy.types.PreferencesView.show_developer_ui>` are enabled.
+Only visible when :ref:`bpy.types.PreferencesView.show_developer_ui` are enabled.
 
 .. _bpy.types.PreferencesFilePaths.i18n_branches_directory:
 

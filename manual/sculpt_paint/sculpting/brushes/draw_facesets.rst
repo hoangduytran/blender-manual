@@ -8,7 +8,7 @@ Draw Face Sets
    :Mode:      Sculpt Mode
    :Brush:     :menuselection:`Sidebar --> Tool --> Brush Settings --> Advanced --> Brush Type`
 
-Draw new or extend existing :ref:`Face Sets <sculpting-editing-facesets>` with each stroke.
+Draw new or extend existing :ref:`sculpting-editing-facesets` with each stroke.
 
 Holding :kbd:`Ctrl` will continue drawing the same face set as the one under the cursor.
 Holding :kbd:`Shift` will relax or smooth the edges of the face sets

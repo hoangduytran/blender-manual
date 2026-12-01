@@ -49,7 +49,7 @@ Getting Started
 By default, meshes are not created with UVs. First you must map the faces, then
 you can :doc:`edit them </modeling/meshes/uv/editing>`.
 The process of unwrapping your model is done within Edit Mode in the 3D Viewport.
-This process creates one or more UV Islands in the :ref:`UV Editor <editors-uv-index>`.
+This process creates one or more UV Islands in the :ref:`editors-uv-index`.
 
 To begin, choose the *UV Editing* :doc:`workspace </interface/window_system/workspaces>`
 from the selection list at the top of your screen in the Preferences header.
@@ -69,7 +69,7 @@ different approaches to unwrapping:
 #. Select mesh faces in the 3D Viewport.
 #. Select a UV mapping method from the :menuselection:`UV --> Unwrap` menu or
    the UV menu in the 3D Viewport.
-#. Adjust the unwrap settings in the :ref:`Adjust Last Operation <bpy.ops.screen.redo_last>` panel.
+#. Adjust the unwrap settings in the :ref:`bpy.ops.screen.redo_last` panel.
 #. Add a test image to see if there will be any distortion.
    See :doc:`Applying Images to UVs </modeling/meshes/uv/applying_image>`.
 #. Adjust UVs in the UV editor. See :doc:`Editing UVs </modeling/meshes/uv/editing>`.

@@ -178,11 +178,11 @@ More/Less
    Selects geometry that meets certain undesirable conditions.
 
 Select Linked
-   :ref:`Linked <bpy.ops.mesh.select_linked>`
+   :ref:`bpy.ops.mesh.select_linked`
       Selects all elements that are connected directly or indirectly to the current selection.
    :reF:`Shortest Path <bpy.ops.mesh.shortest_path_select>`
       Selects the elements that lie on the shortest path between the two most recently selected ones.
-   :ref:`Linked Flat Faces <bpy.ops.mesh.faces_select_linked_flat>`
+   :ref:`bpy.ops.mesh.faces_select_linked_flat`
       Grows the selection to include the faces that are (approximately) coplanar with the currently
       selected ones.
 

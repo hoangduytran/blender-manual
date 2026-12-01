@@ -11,7 +11,7 @@ Tree View
    Example of a Tree View with expanded items.
 
 The Tree View is used to display hierarchical data in a structured,
-expandable layout. Unlike the :ref:`List View <ui-list-view>`,
+expandable layout. Unlike the :ref:`ui-list-view`,
 items can contain child items that can be expanded or collapsed.
 
 This control is commonly used to organize nested elements such as
@@ -26,6 +26,27 @@ Click :kbd:`LMB` on the triangle to expand or collapse the item.
 
 Expanded items show their child entries indented beneath them.
 Collapsed items hide their contents.
+
+
+Navigation
+==========
+
+Tree Views can be navigated using the keyboard and mouse.
+
+Mouse Wheel
+   Scrolls through the Tree View vertically.
+
+Page Up :kbd:`PageUp`
+   Scrolls up by one page.
+
+Page Down :kbd:`PageDown`
+   Scrolls down by one page.
+
+Home :kbd:`Home`
+   Scrolls to the beginning of the Tree View.
+
+End :kbd:`End`
+   Scrolls to the end of the Tree View.
 
 
 Select
@@ -89,4 +110,4 @@ Depending on the context, buttons may appear alongside the Tree View
 to add, remove, or reorder items.
 
 These behave similarly to the modification buttons in the
-:ref:`List View <ui-list-view>`.
+:ref:`ui-list-view`.

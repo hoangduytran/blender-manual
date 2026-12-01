@@ -12,8 +12,8 @@ This brush is similar to :doc:`Draw </sculpt_paint/sculpting/brushes/clay>`,
 except that the height capped.
 This creates the appearance of a flat layer.
 
-It is recommended to use the :ref:`Persistent <bpy.types.Brush.use_persistent>` setting
-and regularly :ref:`Set Persistent Base <bpy.ops.sculpt.set_persistent_base>`,
+It is recommended to use the :ref:`bpy.types.Brush.use_persistent` setting
+and regularly :ref:`bpy.ops.sculpt.set_persistent_base`,
 so that multiple strokes to not add on top of each other.
 
 

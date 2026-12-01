@@ -20,9 +20,9 @@ View Menu
 The View menu controls the editor's view settings.
 
 Toolbar :kbd:`T`
-   Show or hide the :ref:`Toolbar <ui-region-toolbar>`.
+   Show or hide the :ref:`ui-region-toolbar`.
 Sidebar :kbd:`N`
-   Show or hide the :ref:`Sidebar <ui-region-sidebar>`.
+   Show or hide the :ref:`ui-region-sidebar`.
 Tool Settings
    Show or hide the settings for the currently selected tool.
 Adjust Last Operation
@@ -31,7 +31,7 @@ Adjust Last Operation
 Channels
    Show or hide the :ref:`bpy.types.SequenceTimelineChannel`.
 Playback Controls
-   Show or hide the :ref:`Playback Controls <animation-editors-footer>`.
+   Show or hide the :ref:`animation-editors-footer`.
 
 .. _bpy.types.SpaceSequenceEditor.show_scrubbing_region:
 
@@ -177,6 +177,29 @@ The :doc:`Sequencer Scene </video_editing/sequencer_scene>`
 is the scene that the edit shown in the Sequencer is contained in.
 
 
+Overlap Mode
+------------
+
+The *Ripple*, *Overwrite*, and *Shuffle* buttons determine how overlaps created by editing strips are resolved.
+See :ref:`bpy.types.SequencerToolSettings.overlap_mode`.
+
+
+Edit Mode Popover
+-----------------
+
+The popover next to the Overlap Mode buttons contains options that control ripple operations.
+The settings are grouped by whether they apply to all ripple edits, adding strips, or deleting strips.
+See :ref:`sequencer-ripple-settings`.
+
+
+Snapping Popover
+----------------
+
+The snapping button toggles snapping for strip transforms.
+The adjacent popover controls which timeline elements are used as snap targets and which strips are ignored.
+See :ref:`bpy.types.ToolSettings.use_snap_sequencer`.
+
+
 Playback Controls
 =================
 
@@ -197,7 +220,7 @@ Sync Scene Time
 .. seealso::
 
    For a detailed description of all properties and controls commonly found in the footer,
-   see the :ref:`Playback Controls <animation-editors-footer>` documentation.
+   see the :ref:`animation-editors-footer` documentation.
 
 
 Main View
@@ -219,7 +242,7 @@ Playhead
 --------
 
 The Playhead is the blue vertical line with the current time at the top. To see how to interact with it
-see the :ref:`Playhead <playhead>` documentation. In addition to that, the Video
+see the :ref:`playhead` documentation. In addition to that, the Video
 Sequencer has a special case where if you start dragging on a strip, that strip will be highlighted
 and displayed *solo* in the preview (all other strips are temporarily muted).
 

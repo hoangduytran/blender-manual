@@ -48,9 +48,9 @@ Poly
    Active Spline panel: Poly Spline.
 
 Cyclic U
-   See :ref:`Common Options <spline-common-options>`.
+   See :ref:`spline-common-options`.
 Smooth
-   See :ref:`Common Options <spline-common-options>`.
+   See :ref:`spline-common-options`.
 
 
 .. _bpy.types.Spline.tilt_interpolation:
@@ -65,16 +65,16 @@ Bézier
    Active Spline panel: Bézier Spline.
 
 Cyclic U
-   See :ref:`Common Options <spline-common-options>`.
+   See :ref:`spline-common-options`.
 Resolution U
-   See :ref:`Common Options <spline-common-options>`.
+   See :ref:`spline-common-options`.
 Interpolation Tilt
    Alters how the tilt of a segment is calculated.
 Radius
    Alters how the radius of a beveled curve is calculated.
    The effects are easier to see after :ref:`increasing the radius <modeling-curve-radius>`.
 Smooth
-   See :ref:`Common Options <spline-common-options>`.
+   See :ref:`spline-common-options`.
 
 
 .. _bpy.types.Spline.use_bezier_u:
@@ -98,7 +98,7 @@ Note that, the *Endpoint* and *Bézier* settings only apply to open NURBS curves
 .. _modeling-curve-knot:
 
 Cyclic U
-   See :ref:`Common Options <spline-common-options>`.
+   See :ref:`spline-common-options`.
 Bézier U
    Makes the NURBS curve act like a Bézier curve.
    The NURBS control points act like *Free* handles of Bézier curve.
@@ -134,6 +134,6 @@ Order U
              NURBS curves with orders of 2.
 
 Resolution U
-   See :ref:`Common Options <spline-common-options>`.
+   See :ref:`spline-common-options`.
 Smooth
-   See :ref:`Common Options <spline-common-options>`.
+   See :ref:`spline-common-options`.

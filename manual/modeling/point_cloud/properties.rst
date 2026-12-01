@@ -22,7 +22,7 @@ Attributes
 The *Attributes* panel displays the available data fields associated with each point in the point cloud.
 These attributes define characteristics like point position, size, color, and motion.
 
-Use the :ref:`List View <ui-list-view>` interface to browse, create, edit, or remove attributes.
+Use the :ref:`ui-list-view` interface to browse, create, edit, or remove attributes.
 
 
 Attribute Types
@@ -81,13 +81,16 @@ The following are common built-in attributes supported by point cloud objects:
    * - ``radiance:base``
      - *4D Vector*
      - *Point*
-     - The base (DC) radiance of the point, followed by opacity. Only used if the Point Cloud object is of type 3D Gaussian Splat.
+     - The base (DC) radiance of the point, followed by opacity.
+       Only used if the Point Cloud object is of type 3D Gaussian Splat.
 
    * - ``radiance:sh_{index}``
      - *Vector*
      - *Point*
-     - Spherical harmonics coefficients for bands >= 1. The order is `<L=1 M=-1>`, `<L=1 M=0>`, `<L=1 M=1>`, `<L=2 M=-2>` ..
-       where `L` is the band index, `M` is the basis function. Only used if the Point Cloud object is of type 3D Gaussian Splat.
+     - Spherical harmonics coefficients for bands >= 1.
+       The order is `<L=1 M=-1>`, `<L=1 M=0>`, `<L=1 M=1>`, `<L=2 M=-2>` ..
+       where `L` is the band index, `M` is the basis function.
+       Only used if the Point Cloud object is of type 3D Gaussian Splat.
 
 Custom Attributes
    Custom attribute can be given to particles to hold a custom characteristic.
@@ -115,5 +118,5 @@ Custom Properties
 Custom properties can also be assigned to point cloud objects themselves.
 These properties are stored at the object level and not per point.
 
-See the :ref:`Custom Properties <files-data_blocks-custom-properties>`
+See the :ref:`files-data_blocks-custom-properties`
 documentation for more information on how to add and use them.

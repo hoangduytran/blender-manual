@@ -26,7 +26,7 @@ Options
 
    Floor constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The object or bone that defines the location, and optionally the rotation, of the floor.
 
 Offset

@@ -69,7 +69,7 @@ View Menu
 ---------
 
 Sidebar :kbd:`Ctrl-T`
-   Show or hide the :ref:`Sidebar <ui-region-sidebar>`.
+   Show or hide the :ref:`ui-region-sidebar`.
 
 -----
 

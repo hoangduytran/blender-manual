@@ -100,9 +100,9 @@ Adjust Last Operation
    Displays a pop-up panel to alter properties of the last
    completed operation. See :ref:`bpy.ops.screen.redo_last`.
 Channels
-   Shows or hides the :ref:`Channels Region <editors-graph_editor-channels_region>`.
+   Shows or hides the :ref:`editors-graph_editor-channels_region`.
 Playback Controls
-   Show or hide the :ref:`Playback Controls <animation-editors-footer>`.
+   Show or hide the :ref:`animation-editors-footer`.
 
 ----------
 
@@ -190,7 +190,7 @@ Set Preview Range :kbd:`P`
    having to manually rewind each time.
 
    You can change the start or end frame using the corresponding button in the
-   Timeline editor's :ref:`Playback <animation-editors-playback>` popover.
+   Timeline editor's :ref:`animation-editors-playback` popover.
    Alternatively, you can simply run *Set Preview Range* again.
 Clear Preview Range :kbd:`Alt-P`
    Clears the preview range.
@@ -233,9 +233,9 @@ Box Select (Axis Range) :kbd:`Alt-B`
    even if they're above or below the box.
 Box Select (Include Handles)
    Selects keyframes and their handles inside the defined box.
-:ref:`Circle Select <bpy.ops.*.select_circle>` :kbd:`C`
+:ref:`bpy.ops.*.select_circle` :kbd:`C`
    Displays a circle around the cursor, which you can drag over keyframes and handles to select them.
-:ref:`Lasso Select <bpy.ops.*.select_lasso>` :kbd:`Ctrl-RMB`
+:ref:`bpy.ops.*.select_lasso` :kbd:`Ctrl-RMB`
    Lets you draw a freehand shape and selects the keyframes and handles inside it.
 
 ----------
@@ -431,7 +431,7 @@ These settings allow you to:
 .. seealso::
 
    For a detailed description of all properties and controls commonly found in the footer,
-   see the :ref:`Playback Controls <animation-editors-footer>` documentation.
+   see the :ref:`animation-editors-footer` documentation.
 
 
 Sidebar Region

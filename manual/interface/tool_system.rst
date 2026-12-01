@@ -5,7 +5,7 @@
 Tool System
 ***********
 
-Tools are accessed from the :ref:`Toolbar <ui-region-toolbar>`.
+Tools are accessed from the :ref:`ui-region-toolbar`.
 
 This is a general introduction to tools. Individual tools have their own documentation.
 
@@ -66,7 +66,7 @@ Then you'll be able use :kbd:`Spacebar` like a modifier key
 (similar to holding :kbd:`Ctrl` or :kbd:`Shift`).
 For example, you can press :kbd:`Spacebar T` for Transform,
 :kbd:`Spacebar D` for Annotate, :kbd:`Spacebar M` for Measure and so on.
-See :ref:`Spacebar Action <keymap-blender_default-spacebar_action>`.
+See :ref:`keymap-blender_default-spacebar_action`.
 
 
 Quick Favorites

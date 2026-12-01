@@ -43,8 +43,9 @@ Light emission can also be added. Light emits from below the coat and sheen laye
 to model for example emissive displays with a coat or dust.
 
 Thin Wall Mode
-----------------
-When the :ref:`Thin Wall <bpy.types.ShaderNodePrincipled.thinWall>` Boolean is enabled,
+--------------
+
+When the :ref:`bpy.types.ShaderNodePrincipled.thinWall` Boolean is enabled,
 the surface is switched to thin-walled mode.
 In this mode the surface is a slab with its layers mirrored around the base,
 and the thickness is assumed to be zero.
@@ -56,7 +57,7 @@ and the thickness is assumed to be zero.
      :ref:`Subsurface Scale <bpy.types.ShaderNodePrincipled.Subsurface.Scale>`
      and :ref:`Subsurface Method <bpy.types.ShaderNodePrincipled.Subsurface.Method>`
      inputs are irrelevant in thin-walled mode.
-   - When using thin-walled mode in EEVEE, the :ref:`Thickness <eevee-materials-thickness>`
+   - When using thin-walled mode in EEVEE, the :ref:`eevee-materials-thickness`
      should be set to 0, and the :ref:`Thickness Mode <bpy.types.Material.thickness_mode>` should be set to Slab.
 
 Inputs
@@ -136,7 +137,7 @@ Normal
 Diffuse
 -------
 
-Roughness :guilabel:`Cycles Only`
+Roughness
    Surface roughness; 0.0 gives standard Lambertian reflection, higher values activate the Oren-Nayar BSDF.
 
 
@@ -272,7 +273,8 @@ Tint
       Tint from white to orange
 
 Anisotropy :guilabel:`Cycles Only`
-   Amount of anisotropy for specular reflection and transmission. Higher values give elongated highlights along the tangent direction;
+   Amount of anisotropy for specular reflection and transmission.
+   Higher values give elongated highlights along the tangent direction;
    negative values give highlights shaped perpendicular to the tangent direction.
 
    .. figure:: /images/render_shader-nodes_shader_principled-specular-anisotropic.webp

@@ -48,7 +48,7 @@ For the *Mirror* tool to function correctly, mirrored vertices must be precisely
 If vertices are not accurately positioned at their mirror locations,
 the *Mirror Axis* will not recognize them as mirrored.
 For meshes with visual symmetry but differing topology,
-enabling :ref:`Topology Mirror <bpy.types.Mesh.use_mirror_topology>` can address this limitation.
+enabling :ref:`bpy.types.Mesh.use_mirror_topology` can address this limitation.
 
 .. note::
 
@@ -123,5 +123,5 @@ UVs
 
 Live Unwrap
    Automatically recalculates the UV unwrapping every time an edge has its seam property changed.
-   Note, this is different than the :ref:`Live Unwrap <bpy.types.SpaceUVEditor.use_live_unwrap>`
+   Note, this is different than the :ref:`bpy.types.SpaceUVEditor.use_live_unwrap`
    option in the UV Editor.

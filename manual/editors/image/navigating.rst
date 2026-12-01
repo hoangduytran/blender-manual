@@ -34,9 +34,9 @@ View Menu
 .. _bpy.types.SpaceImageEditor.show_region:
 
 Toolbar :kbd:`T`
-   Show or hide the :ref:`Toolbar <ui-region-toolbar>`.
+   Show or hide the :ref:`ui-region-toolbar`.
 Sidebar :kbd:`N`
-   Show or hide the :ref:`Sidebar <ui-region-sidebar>`.
+   Show or hide the :ref:`ui-region-sidebar`.
 Tool Settings
    Show or hide the settings for the currently selected tool.
 Asset Shelf
@@ -80,10 +80,10 @@ Center View to Cursor
    Pan the view so that the 2D cursor is at the center of the editor.
 Render Region :kbd:`Ctrl-B`
    Only available when viewing the Render Result.
-   See :ref:`Render Region <editors-3dview-navigate-render-region>`.
+   See :ref:`editors-3dview-navigate-render-region`.
 Clear Render Region :kbd:`Ctrl-Alt-B`
    Only available when viewing the Render Result.
-   See :ref:`Render Region <editors-3dview-navigate-render-region>`.
+   See :ref:`editors-3dview-navigate-render-region`.
 Render Slot Cycle Next/Previous :kbd:`J`/:kbd:`Alt-J`
    Switch to the next/previous render slot (that contains a render).
 Area

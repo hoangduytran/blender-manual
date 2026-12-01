@@ -41,7 +41,7 @@ Animating
 =========
 
 Hair can be made dynamic using the cloth solver.
-This is covered in the :ref:`Hair Dynamics <hair-dynamics>` page.
+This is covered in the :ref:`hair-dynamics` page.
 
 
 Rendering

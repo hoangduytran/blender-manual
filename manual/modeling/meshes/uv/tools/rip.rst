@@ -29,7 +29,7 @@ without affecting surrounding geometry.
 .. note::
 
    The *Rip Region* tool is not compatible with
-   :ref:`Sync Selection <bpy.types.ToolSettings.use_uv_select_sync>`.
+   :ref:`bpy.types.ToolSettings.use_uv_select_sync`.
    To use this tool, make sure Sync Selection is disabled in the UV Editor.
 
 .. seealso::

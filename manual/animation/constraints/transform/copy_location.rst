@@ -20,7 +20,7 @@ Options
 
    Copy Location constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The object or bone whose location to copy.
 
 Axis

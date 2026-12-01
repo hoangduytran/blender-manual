@@ -111,7 +111,6 @@ Second Step :guilabel:`Seconds`
    The interval in seconds between each snap point when using the *Seconds* target.
 
 
-
 .. _animation-editors-footer:
 
 Playback Controls
@@ -155,7 +154,7 @@ Sync
 
       3D Viewport red FPS.
 
-   If animation playback can't keep up with the desired :ref:`Frame Rate <bpy.types.RenderSettings.fps>`,
+   If animation playback can't keep up with the desired :ref:`bpy.types.RenderSettings.fps`,
    the actual frame rate (shown in the top left corner of the 3D Viewport) will turn red,
    and the *Sync* option determines how the situation should be handled.
 
@@ -295,7 +294,7 @@ Cycle Aware
    - When overwriting one of the end keys, the other one is updated accordingly.
 
    In addition, when adding a new curve into an action with a
-   :ref:`Manual Frame Range <bpy.types.Action.use_frame_range>`
+   :ref:`bpy.types.Action.use_frame_range`
    and *Cyclic Animation* enabled, the curve is automatically made cyclic with the period matching the frame range.
    For convenience, this check and conversion is also done before adding the second keyframe to such a curve.
 
@@ -315,7 +314,7 @@ frame whenever you transform an object or bone in the 3D Viewport (or change one
 in the :doc:`Properties Editor </editors/properties_editor>`).
 
 One special use case is to record a camera path as you fly through the scene.
-See :ref:`Fly/Walk Navigation <3dview-fly-walk>`.
+See :ref:`3dview-fly-walk`.
 
 .. note::
 

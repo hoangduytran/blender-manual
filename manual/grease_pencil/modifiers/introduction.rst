@@ -100,14 +100,14 @@ Layer / Group
 
 Layer Pass
    Restricts the effect to points or strokes in layers with a matching
-   :ref:`Pass Index <bpy.types.GreasePencilLayer.pass_index>`.
+   :ref:`bpy.types.GreasePencilLayer.pass_index`.
 
 Material
    Restricts the effect to points or strokes using the specified material.
 
 Material Pass
    Restricts the effect to points or strokes whose material has a matching
-   :ref:`Pass Index <bpy.types.MaterialGPencilStyle.pass_index>`.
+   :ref:`bpy.types.MaterialGPencilStyle.pass_index`.
 
 Vertex Group
    Restricts the effect to points or strokes assigned to a specific vertex group.

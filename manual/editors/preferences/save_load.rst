@@ -45,7 +45,7 @@ Save Modified Images
       and will be lost when rendering again, loading a new blend-file,
       or closing Blender unless manually saved.
 
-      See :ref:`Saving Modified Images <files-images-saving-modified>`.
+      See :ref:`files-images-saving-modified`.
 
 .. _bpy.types.PreferencesFilePaths.save_version:
 
@@ -71,7 +71,7 @@ Recent Files
 .. _bpy.types.PreferencesFilePaths.use_auto_save_temporary_files:
 
 Auto Save
-   Enables Blender's :ref:`Auto Save <bpy.ops.wm.recover_auto_save>` feature,
+   Enables Blender's :ref:`bpy.ops.wm.recover_auto_save` feature,
    which periodically saves a temporary backup of the current file to the :ref:`temp-dir`.
 
    This is useful for recovering work after a crash or unexpected shutdown.
@@ -100,7 +100,7 @@ File Preview Types
 .. _bpy.types.PreferencesFilePaths.use_relative_paths:
 
 Default To -- Relative Paths
-   Default value for :ref:`Relative Paths <files-blend-relative_paths>` when loading external files
+   Default value for :ref:`files-blend-relative_paths` when loading external files
    such as images, sounds, and linked libraries. It will be ignored if a path is already set.
 
 .. _bpy.types.PreferencesFilePaths.use_file_compression:
@@ -111,7 +111,7 @@ Default To -- Compress File
 .. _bpy.types.PreferencesFilePaths.use_load_ui:
 
 Default To -- Load UI
-   Default value for :ref:`Load UI <file-load-ui>` when loading blend-files.
+   Default value for :ref:`file-load-ui` when loading blend-files.
 
 .. _bpy.types.PreferencesFilePaths.use_tabs_as_spaces:
 
@@ -129,8 +129,12 @@ Auto Run Python Scripts
 -----------------------
 
 Python scripts (including driver expressions) are not executed by default for security reasons.
-You may be working on projects where you only load files from trusted sources,
-making it more convenient to allow scripts to be executed automatically.
+Enabling this option automatically runs scripts when blend-files are opened, unless their paths are excluded below.
+
+.. warning::
+
+   Opening blend-files from the internet or other untrusted sources is unsafe while this option is enabled.
+   Prefer enabling scripts for individual files with the *Trusted Source* option when possible.
 
 .. _bpy.types.PathCompare:
 

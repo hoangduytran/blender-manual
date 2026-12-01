@@ -51,7 +51,7 @@ Options
 
    Clamp To constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The Curve object to snap to.
 
 Main Axis

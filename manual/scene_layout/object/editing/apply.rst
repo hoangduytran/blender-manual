@@ -94,7 +94,7 @@ Transforms to Deltas
    :Menu:      :menuselection:`Object --> Apply --> Location / Rotation / Scale to Deltas`
 
 Converts the object's primary transforms (*Location*, *Rotation*, *Scale*) into
-:ref:`Delta Transforms <bpy.types.Object.delta>`.
+:ref:`bpy.types.Object.delta`.
 Any existing delta transforms will be added to the new values.
 
 This allows you to "bake" the current transforms into the delta channels, while leaving the primary
@@ -131,7 +131,7 @@ Animated Transform to Deltas
    :Menu:      :menuselection:`Object --> Apply --> Animated Transform to Deltas`
 
 Converts existing animation keyframes from the object's primary transforms
-(*Location*, *Rotation*, *Scale*) into :ref:`Delta Transforms <bpy.types.Object.delta>`.
+(*Location*, *Rotation*, *Scale*) into :ref:`bpy.types.Object.delta`.
 
 This means that the animation data is moved from the main transform channels
 to the corresponding delta channels, leaving the main transforms unchanged at their current values.
@@ -181,7 +181,7 @@ Visual Geometry to Objects
 Creates new objects from the evaluated geometry of the active object,
 including the effects of all modifiers, constraints, and instancing.
 
-This operator is similar to :ref:`Make Instances Real <bpy.ops.object.duplicates_make_real>`,
+This operator is similar to :ref:`bpy.ops.object.duplicates_make_real`,
 but with several key differences:
 
 - Instanced geometry is **not** realized. Instead, shared data is preserved between objects that use it.

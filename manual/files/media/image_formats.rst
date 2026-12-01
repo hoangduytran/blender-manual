@@ -180,7 +180,7 @@ or compositor results, are stored separately from the blend-file itself.
 
 When closing Blender or saving a blend-file, modified images may need to be
 saved manually depending on the configured behavior in
-:ref:`Save Modified Images <bpy.types.PreferencesFilePaths.save_modified_images>`.
+:ref:`bpy.types.PreferencesFilePaths.save_modified_images`.
 
 Unsaved images are marked with an asterisk (``*``) in the Image Editor and
 other interface elements.
@@ -196,7 +196,7 @@ When saving a blend-file, Blender can:
 - Ignore modified images.
 
 This behavior is controlled by the
-:ref:`Save Modified Images <bpy.types.PreferencesFilePaths.save_modified_images>`
+:ref:`bpy.types.PreferencesFilePaths.save_modified_images`
 preference.
 
 

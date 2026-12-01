@@ -31,7 +31,7 @@ Options
 
    Child Of constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The parent object or bone.
 
 Location

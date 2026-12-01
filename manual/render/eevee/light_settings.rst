@@ -25,16 +25,16 @@ EEVEE uses a technique called *Virtual Shadow Mapping* along with *Shadow Map Ra
 *Virtual Shadow Mapping* produces more accurate results than traditional shadow mapping by putting resolution
 only where it is needed. It also includes a very efficient caching mechanism.
 This technique offers better performance than ray tracing and is compatible
-with any :ref:`Render Method <bpy.types.Material.surface_render_method>`.
+with any :ref:`bpy.types.Material.surface_render_method`.
 
 .. tip::
 
    - The error message *Shadow buffer full* means that the system cannot allocate enough shadow memory.
      Increasing the :ref:`Shadow Pool Size <bpy.types.SceneEEVEE.shadow_pool_size>` or
-     the :ref:`Resolution Limit <bpy.types.Light.shadow_maximum_resolution>` on some lights
+     the :ref:`bpy.types.Light.shadow_maximum_resolution` on some lights
      can fix the issue. Otherwise, the only workaround is to disable shadow casting on some lights.
    - *Shadow Map Raytracing* can be tweaked in the :ref:`Render Settings <bpy.types.SceneEEVEE.use_shadows>`.
-   - Turning on :ref:`Jitter <bpy.types.Light.use_shadow_jitter>` can reduce the light leaking artifacts
+   - Turning on :ref:`bpy.types.Light.use_shadow_jitter` can reduce the light leaking artifacts
      caused by large lights and *Shadow Map Raytracing*.
 
 .. seealso:: :ref:`Limitations <eevee-limitations-shadows>`.
@@ -86,7 +86,7 @@ Resolution Limit
 
 Absolute Resolution Limit
    Limit the resolution at 1 unit from the light origin instead of relative to the shadowed pixel.
-   This makes :ref:`Resolution Limit <bpy.types.Light.shadow_maximum_resolution>`
+   This makes :ref:`bpy.types.Light.shadow_maximum_resolution`
    act as a regular shadow map pixel size.
 
    .. hint::
@@ -103,9 +103,11 @@ Absolute Resolution Limit
 
    .. note::
 
-      The setting :ref:`Absolute Resolution Limit <bpy.types.Light.use_absolute_resolution>`
+      The setting :ref:`bpy.types.Light.use_absolute_resolution`
       does not exist for Sun Light.
 
+
+.. _render_eevee_light_settings_influence:
 
 Influence
 =========
@@ -140,7 +142,7 @@ Volume Scatter
 Custom Distance
 ===============
 
-If enabled, uses :ref:`Distance <bpy.types.Light.cutoff_distance>` as the custom attenuation distance
+If enabled, uses :ref:`bpy.types.Light.cutoff_distance` as the custom attenuation distance
 instead of global Light Threshold. In order to avoid long setup times, this distance is first computed
 automatically based on a light threshold.
 The distance is computed at the light origin and using the inverse square falloff.
@@ -152,8 +154,8 @@ Distance
 
 .. note::
 
-   The setting :ref:`Custom Distance <bpy.types.Light.use_custom_distance>` does not exist for Sun Light.
+   The setting :ref:`bpy.types.Light.use_custom_distance` does not exist for Sun Light.
 
 .. seealso::
 
-   Global :ref:`Light Threshold <bpy.types.SceneEEVEE.light_threshold>`.
+   Global :ref:`bpy.types.SceneEEVEE.light_threshold`.

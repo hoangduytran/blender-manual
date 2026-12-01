@@ -37,7 +37,7 @@ See `Use The Terminal <https://docs.blender.org/api/current/info_tips_and_tricks
 
 .. tip::
 
-   You can enable :ref:`Developer Extras <bpy.types.PreferencesView.show_developer_ui>`
+   You can enable :ref:`bpy.types.PreferencesView.show_developer_ui`
    in the preferences to enable features that make developing add-ons easier.
 
 
@@ -196,7 +196,7 @@ However running the script won't move any objects. For this, you need to execute
 
    Operator Search menu.
 
-Open the :ref:`Operator Search <bpy.ops.wm.search_operator>` menu
+Open the :ref:`bpy.ops.wm.search_operator` menu
 and type in "Move X by One" (the ``bl_label``), then :kbd:`Return`.
 
 The objects should move as before.

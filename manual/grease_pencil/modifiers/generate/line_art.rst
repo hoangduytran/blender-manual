@@ -147,7 +147,7 @@ Loose
 
 Light Contour
    Generate light/shadow separation lines from a reference
-   :ref:`Light Object <bpy.types.GreasePencilLineartModifier.light_contour_object>`.
+   :ref:`bpy.types.GreasePencilLineartModifier.light_contour_object`.
 
 .. _bpy.types.GreasePencilLineartModifier.use_shadow:
 
@@ -169,7 +169,7 @@ Light Reference
 .. _bpy.types.GreasePencilLineartModifier.light_contour_object:
 
 Light Object
-   Use this light object to generate :ref:`Light Contour <bpy.types.GreasePencilLineartModifier.use_light_contour>`.
+   Use this light object to generate :ref:`bpy.types.GreasePencilLineartModifier.use_light_contour`.
 
 .. _bpy.types.GreasePencilLineartModifier.shadow_camera_size:
 

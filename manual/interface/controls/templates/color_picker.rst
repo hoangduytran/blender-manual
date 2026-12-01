@@ -40,7 +40,7 @@ Below the color picking widget are a few options, the first affects how the colo
    which matches the visual appearance of the color widgets and is more intuitive for user selection.
 
 The next set of options change the :term:`Color Model` that is used.
-The available options depend on the :ref:`Color Picker Type <bpy.types.PreferencesView.color_picker_type>`.
+The available options depend on the :ref:`bpy.types.PreferencesView.color_picker_type`.
 
 :RGB:
    Defines a color by directly mixing *Red*, *Green*, and *Blue* components.

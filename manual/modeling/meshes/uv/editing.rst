@@ -303,7 +303,7 @@ without affecting surrounding geometry.
 .. note::
 
    The *Rip Move UV* operator is not compatible with
-   :ref:`Sync Selection <bpy.types.ToolSettings.use_uv_select_sync>`.
+   :ref:`bpy.types.ToolSettings.use_uv_select_sync`.
    To use this tool, make sure Sync Selection is disabled in the UV Editor.
 
 .. seealso::
@@ -605,7 +605,7 @@ Custom Region
    :Shortcut:  :kbd:`Ctrl-Alt-B`
 
 Enables or disables the use of a *Custom Region* for UV operations such as
-:ref:`Pack Islands <bpy.ops.uv.pack_islands>`.
+:ref:`bpy.ops.uv.pack_islands`.
 
 When enabled, the previously defined user region (created using
 :ref:`bpy.ops.uv.custom_region_set`) becomes active and visible in the UV Editor.
@@ -776,7 +776,6 @@ Distance
    The distance to move the UVs, measured in the selected unit type.
 
 
-
 .. _bpy.ops.uv.copy:
 
 Copy UVs
@@ -939,7 +938,7 @@ UV Options
 
 Live Unwrap
    Continuously unwraps the selected UV islands while transforming pinned vertices.
-   Note, this is different than the :ref:`Live Unwrap <bpy.types.ToolSettings.use_edge_path_live_unwrap>`
+   Note, this is different than the :ref:`bpy.types.ToolSettings.use_edge_path_live_unwrap`
    option in the 3D Viewport.
 
 .. _bpy.types.SpaceUVEditor.pixel_round_mode:

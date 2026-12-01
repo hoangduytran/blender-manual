@@ -7,7 +7,7 @@ Brushes
 Brush Types
 ===========
 
-See :ref:`Brush Type <sculpt-tool-settings-brush-type>`.
+See :ref:`sculpt-tool-settings-brush-type`.
 
 Available brush types are listed here, together with brushes from the
 *Essentials* asset library using them.

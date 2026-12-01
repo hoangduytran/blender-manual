@@ -27,10 +27,10 @@ General
 -------
 
 Size
-   Pressure Sensitivity is not supported for this brush type. More info at :ref:`Size <bpy.types.Brush.size>`.
+   Pressure Sensitivity is not supported for this brush type. More info at :ref:`bpy.types.Brush.size`.
 
 Strength
-   Pressure Sensitivity is not supported for this brush type. More info at :ref:`Strength <bpy.types.Brush.strength>`.
+   Pressure Sensitivity is not supported for this brush type. More info at :ref:`bpy.types.Brush.strength`.
 
 Normal Radius
    For this brush, this setting is a purely visual change.
@@ -80,7 +80,7 @@ Additional Workflows
 ====================
 
 2D Grab Brush
-   If the :ref:`Falloff Shape <bpy.types.Brush.falloff_shape>` is set to *Projected*,
+   If the :ref:`bpy.types.Brush.falloff_shape` is set to *Projected*,
    the brush can grab infinitely deep into the viewport.
    This is especially useful for much broader changes to a sculpt.
 

@@ -22,7 +22,7 @@ Absorption
 Coefficients
    Probability density per color channel that light is absorbed per unit distance traveled in the medium.
    It is equivalent to :math:`(1-\text{Color}) \times \text{Density}` in
-   :ref:`Volume Absorption <bpy.types.ShaderNodeVolumeAbsorption>`.
+   :ref:`bpy.types.ShaderNodeVolumeAbsorption`.
 
 Scatter
 -------
@@ -30,7 +30,7 @@ Scatter
 Coefficients
    Probability density per color channel of an out-scattering event occurring per unit distance traveled in the
    medium. It is equivalent to :math:`\text{Color} \times \text{Density}` in
-   :ref:`Volume Scatter <bpy.types.ShaderNodeVolumeScatter>`.
+   :ref:`bpy.types.ShaderNodeVolumeScatter`.
 Anisotropy :guilabel:`Henyey-Greenstein` :guilabel:`Draine`
    Controls the relative amount of backward and forward scattering.
 IOR :guilabel:`Fournier-Forand`
@@ -49,7 +49,7 @@ Diameter :guilabel:`Mie`
 
 .. note::
 
-   Above inputs are the same in :ref:`Volume Scatter <bpy.types.ShaderNodeVolumeScatter>`.
+   Above inputs are the same in :ref:`bpy.types.ShaderNodeVolumeScatter`.
 
 
 Emission
@@ -57,14 +57,14 @@ Emission
 
 Coefficients
    Emitted radiance per color channel that is added to a ray per unit distance.
-   It is equivalent to :math:`\text{Color} \times \text{Strength}` in :ref:`Emission <bpy.types.ShaderNodeEmission>`.
+   It is equivalent to :math:`\text{Color} \times \text{Strength}` in :ref:`bpy.types.ShaderNodeEmission`.
 
 
 Properties
 ==========
 
 Phase
-  .. note:: Same as :ref:`Phase <bpy.types.ShaderNodeVolumeScatter.phase>` in Volume Scatter.
+  .. note:: Same as :ref:`bpy.types.ShaderNodeVolumeScatter.phase` in Volume Scatter.
 
   Volume scattering phase function.
 

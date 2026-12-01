@@ -13,14 +13,14 @@ Scripted Expression
 
    A security warning in the Drivers panel.
 
-.. figure:: /images/advanced_scripting_security_autorun-scripts-dialog.png
+.. figure:: /images/advanced_scripting_security_autorun-scripts-dialog.jpg
 
    An Auto-run warning in the Info editor's header.
 
 By default Blender will restrict execution of Python scripts.
 
 If using a *Scripted Expression* Driver Type that doesn't follow
-the :ref:`Simple Expressions <drivers-simple-expressions>`
+the :ref:`drivers-simple-expressions`
 subset, you will have to open the file as *Trusted Source*,
 or set *Auto Run Python Scripts* in :menuselection:`Preferences --> Save & Load --> Blender Files`.
 

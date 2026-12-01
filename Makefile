@@ -8,7 +8,7 @@ Custom Targets
 Convenience targets provided for building docs.
 
 - setup                to install Sphinx in a virtual environment.
-- html (default)       to build HTML documentation.
+- html                 to build HTML documentation.
 - livehtml             to auto build one language (BF_LANG) to build/<lang>/,
                        serving it on host on localhost (own dev server).
 - livehtml-direct      to auto build one language to build/<lang>/ (use with 'make serve').
@@ -21,13 +21,15 @@ Convenience targets provided for building docs.
 - stop                 to stop a running 'liveall'/'serve' (server + rebuilders).
 - snapshot             to print the resolved build configuration and what
                        changed since the previous build (no build).
+
+The default target is livehtml when sphinx-autobuild is available, otherwise html.
 - epubpdf              to convert an epub file to PDF.
 
 Translations
 ------------
 
 - update_po            to update PO message catalogs.
-- report_po_progress   to check the progress/fuzzy strings.
+- report_po_progress   to report translation progress and fuzzy strings.
 
 Checking
 --------
@@ -35,12 +37,11 @@ Checking
 - check_structure      to check the structure of all .rst files.
 - check_syntax         to check the syntax of all .rst files.
 - check_spelling       to check spelling for text in RST files.
-- check_spelling_new   to check spelling for text in RST files (experimental new script)
 
 Utilities
 ---------
 
-- update               to update the repository to the most recent version.
+- update               to update the manual and translations repositories.
 - format_py            to auto-format Python scripts.
 
 Environment Variables
@@ -240,9 +241,6 @@ check_structure:
 
 check_spelling:
 	@python3 tools/check_source/check_spelling.py
-
-check_spelling_new:
-	@python3 tools/check_source/check_spelling_new.py
 
 # Extra language codes passed as make targets (e.g. make checkout_locale vi fr)
 # Only active when checkout_locale is actually being built.

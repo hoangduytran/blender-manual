@@ -63,28 +63,32 @@ if "%1" == "help" (
 	echo.
 	echo Custom Targets
 	echo ==============
-	echo Convenience targets provided for building docs
 	echo.
-	echo - livehtml [default]   to auto build on file changes and host on localhost
+	echo Convenience targets provided for building docs.
+	echo.
+	echo The default target is livehtml.
+	echo.
+	echo - setup                to install dependencies in a virtual environment.
+	echo - html                 to build HTML documentation.
+	echo - livehtml             to rebuild HTML on file changes and serve it on localhost.
 	echo.
 	echo Translations
 	echo ------------
 	echo.
-	echo - update_po            to update PO message catalogs
-	echo - report_po_progress   to check the progress/fuzzy strings [optionally specify locale]
+	echo - update_po            to update PO message catalogs.
+	echo - report_po_progress   to report translation progress and fuzzy strings.
 	echo.
 	echo Checking
 	echo --------
 	echo.
-	echo - check_structure      to check the structure of all .rst files
-	echo - check_syntax         to check the syntax of all .rst files
-	echo - check_spelling       to check spelling for text in RST files
-	echo - check_spelling_new   to check spelling for text in RST files [experimental new script]
+	echo - check_structure      to check the structure of all .rst files.
+	echo - check_syntax         to check the syntax of all .rst files.
+	echo - check_spelling       to check spelling for text in RST files.
 	echo.
 	echo Utilities
 	echo ---------
 	echo.
-	echo - update               to update the repository to the most recent version.
+	echo - update               to update the manual and translations repositories.
 	goto EOF
 )
 
@@ -136,11 +140,6 @@ if "%1" == "report_po_progress" (
 
 if "%1" == "check_spelling" (
 	python tools\check_source\check_spelling.py
-	goto EOF
-)
-
-if "%1" == "check_spelling_new" (
-	python tools\check_source\check_spelling_new.py
 	goto EOF
 )
 

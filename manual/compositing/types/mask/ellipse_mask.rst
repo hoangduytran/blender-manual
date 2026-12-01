@@ -63,7 +63,7 @@ Usage
 =====
 
 The Ellipse Mask node supports an interactive gizmo in the node editor.
-To enable it, make sure :ref:`Active Node <bpy.types.SpaceNodeEditor.show_gizmo_active_node>`  gizmo is enabled,
+To enable it, make sure :ref:`bpy.types.SpaceNodeEditor.show_gizmo_active_node`  gizmo is enabled,
 and select the Ellipse Mask node in the Compositor.
 
 The gizmo allows direct manipulation of the mask shape:

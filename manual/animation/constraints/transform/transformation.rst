@@ -24,7 +24,7 @@ Options
 
    Transformation constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The object or bone to retrieve the transformation from.
 
 Extrapolate
@@ -62,7 +62,7 @@ Location, Rotation, Scale
 
 Mode :guilabel:`Rotation`
    The type of rotation to use, including different :term:`Euler` orders,
-   :term:`Quaternion`, and other :ref:`Rotation Channel Modes <drivers-variables-rotation-modes>`.
+   :term:`Quaternion`, and other :ref:`drivers-variables-rotation-modes`.
    Defaults to using the :term:`Euler` order of the constraint owner.
 
    In the *Quaternion* mode, the channels are converted to weighted angles in the same way as

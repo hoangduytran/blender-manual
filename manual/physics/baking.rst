@@ -149,8 +149,8 @@ Bake All Dynamics
 Delete All Bakes
    Delete bakes of all physics systems in the scene, even those of different types.
 
-   See :ref:`Delete Bake <delete-physics-bake>` for more information.
+   See :ref:`delete-physics-bake` for more information.
 Update All to Frame
    Bake all physics systems in the scene to the current frame.
 
-   See :ref:`Calculate To Frame <calc-physics-bake-to-frame>`.
+   See :ref:`calc-physics-bake-to-frame`.

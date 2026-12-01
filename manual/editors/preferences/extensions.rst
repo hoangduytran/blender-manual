@@ -31,7 +31,7 @@ Install from the Website
    Drag the installation URL into Blender.
 Install from Blender
    Search for the extension name and click on Install.
-:ref:`Install from Disk <bpy.ops.extensions.package_install_files>`
+:ref:`bpy.ops.extensions.package_install_files`
    Use the drop-down menu in the top right,
    or drag-and-drop an extension ``.zip`` package into Blender.
 
@@ -109,8 +109,11 @@ Or show only extensions of a single type:
 
 :All: Show all extensions.
 :Add-ons: Only show add-ons.
+:Asset Libraries: Only show asset libraries.
 :Themes: Only show themes.
 
+
+.. _prefs-extensions-repositories:
 
 Repositories
 ============
