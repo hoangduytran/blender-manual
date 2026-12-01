@@ -134,16 +134,16 @@ To further control how they are presented, the following OSL metadata can be use
 ``[[ string vecsemantics = "NORMAL" ]]``
    Marks a vector parameter as a normal input (direction vector).
 
-``[[ string unit = "radians" ]]``
+``[[ string units = "radians" ]]``
    Marks a float parameter as an angle input, displayed in radians.
 
-``[[ string unit = "m" ]]``
+``[[ string units = "m" ]]``
    Marks a float parameter as a distance input, displayed in meters.
 
-``[[ string unit = "mm" ]]``
+``[[ string units = "mm" ]]``
    Marks a float parameter as a distance input, displayed in millimeters.
 
-``[[ string unit = "s" ]]`` or ``[[ string unit = "sec" ]]``
+``[[ string units = "s" ]]`` or ``[[ string units = "sec" ]]``
    Marks a float parameter as a time input, displayed in seconds.
 
 An Example
