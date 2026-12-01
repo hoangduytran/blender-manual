@@ -18,6 +18,7 @@
    light_accumulation.rst
    mix.rst
    metallic.rst
+   openpbr.rst
    principled.rst
    hair_principled.rst
    volume_principled.rst
