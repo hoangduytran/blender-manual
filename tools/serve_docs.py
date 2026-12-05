@@ -901,6 +901,53 @@ def _wait_for_port_release(port: int) -> bool:
     return False
 
 
+class _ReloadServer(Exception):
+    """Unwind the HTTP loop so the server can replace itself in place."""
+
+
+def _request_reload(_signum: int, _frame: object) -> None:
+    raise _ReloadServer
+
+
+def _reload_listener(marker: Path, port: int, listeners: list[int]) -> None:
+    """Signal only a listener that registered support for in-place reload."""
+    try:
+        pid = int(marker.read_text(encoding="ascii"))
+    except (OSError, ValueError):
+        pid = None
+    if pid is None or pid not in listeners or not hasattr(signal, "SIGHUP"):
+        sys.exit(f"Port {port} has no reload-capable server for this build. "
+                 "The existing server and rebuilders were left running.")
+    os.kill(pid, signal.SIGHUP)
+    print(f"Requested server-only restart on port {port} (PID {pid}).")
+
+
+def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -> None:
+    """Advertise reload support only while a liveall HTTP listener is ready."""
+    reload_supported = live and hasattr(signal, "SIGHUP")
+    if reload_supported:
+        signal.signal(signal.SIGHUP, _request_reload)
+        marker.write_text(str(os.getpid()), encoding="ascii")
+    reload_requested = False
+    try:
+        server.serve_forever()
+    except _ReloadServer:
+        reload_requested = True
+    except KeyboardInterrupt:
+        debug_log("\nShutting down.")
+        if _SEARCH_AVAILABLE:
+            shutdown_pool()
+    finally:
+        if reload_supported:
+            marker.unlink(missing_ok=True)
+        server.server_close()
+    if reload_requested:
+        # Keep the PID that liveall is waiting on, and keep the original
+        # build configuration. Skip the startup port-kill and browser launch.
+        args = [arg for arg in sys.argv if arg not in {"--restart", "--open"}]
+        os.execv(sys.executable, [sys.executable, *args])
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -948,6 +995,8 @@ def main() -> None:
                        help="Kill process(es) listening on host:port and exit")
     group.add_argument("--restart", action="store_true",
                        help="Kill existing listener then start this server")
+    group.add_argument("--reload", action="store_true",
+                       help="Replace a running liveall HTTP server in place")
     group.add_argument("--resume", action="store_true",
                        help=(
                            "Read saved options from build/.serve_docs_opts and restart "
@@ -1016,6 +1065,10 @@ def main() -> None:
 
     # Handle existing listeners
     existing = _find_pids(args.port)
+    reload_marker = Path(args.build_dir) / f".serve_docs_reload.{args.port}"
+    if args.reload:
+        _reload_listener(reload_marker, args.port, existing)
+        return
     if existing:
         if args.kill:
             _kill_pids(existing)
@@ -1147,13 +1200,7 @@ def main() -> None:
     if args.open:
         webbrowser.open(f"{base_url}/{default_lang}/")
 
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        debug_log("\nShutting down.")
-        if _SEARCH_AVAILABLE:
-            shutdown_pool()
-        server.server_close()
+    _serve_until_stopped(server, reload_marker, args.no_search_html_rebuild)
 
 
 if __name__ == "__main__":

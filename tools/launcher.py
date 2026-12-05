@@ -18,6 +18,7 @@ Commands (mirroring the Makefile targets):
     livehtml      live rebuild of --lang with its own server   (make livehtml)
     liveall       live rebuild of every language + one server (make liveall)
     serve         unified server over existing output         (make serve)
+    restart-server  reload only liveall's HTTP server          (make restart-server)
     stop          stop servers and live rebuilders            (make stop)
     search-index  PO-driven search indexes                    (make search-index)
     ensure        build any configured language with no output yet
@@ -66,7 +67,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="launcher", description=__doc__.split("\n\n")[1])
     ap.add_argument(
         "command",
-        choices=["html", "build", "livehtml", "liveall", "serve", "stop",
+        choices=["html", "build", "livehtml", "liveall", "serve", "restart-server", "stop",
                  "search-index", "ensure", "snapshot"],
     )
     ap.add_argument("--lang", help="single language for html/livehtml (default: en)")
@@ -318,6 +319,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     except BuildConfigError as exc:
         print(f"launcher: {exc}", file=sys.stderr)
         return 2
+
+    if args.command == "restart-server":
+        return run([
+            sys.executable, str(PROJECT_ROOT / "tools/serve_docs.py"),
+            "--reload", "--build-dir", str(config.build_root),
+            "--port", str(config.server.port),
+            *config.server.extra_serve_opts,
+        ], dict(os.environ), check=False)
 
     # `stop` needs the snapshot too (serve_docs --kill is driven by it) but has
     # nothing to announce.

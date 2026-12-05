@@ -18,6 +18,7 @@ Convenience targets provided for building docs.
                        (example: make remake local).
 - liveall              to live-rebuild all BF_LANGS and serve them (single command).
 - serve                to serve the build/ directory on localhost:8000.
+- restart-server       to reload only the running liveall HTTP server.
 - stop                 to stop a running 'liveall'/'serve' (server + rebuilders).
 - snapshot             to print the resolved build configuration and what
                        changed since the previous build (no build).
@@ -204,6 +205,9 @@ search-index:
 serve:
 	@$(LAUNCHER) serve $(LAUNCHER_ARGS)
 
+restart-server:
+	@$(LAUNCHER) restart-server $(LAUNCHER_ARGS)
+
 # Stop a running liveall/serve (server, per-language rebuilders, sphinx workers).
 stop:
 	@$(LAUNCHER) stop $(LAUNCHER_ARGS)
@@ -286,7 +290,7 @@ help:
 	@echo ""
 	@echo "$$HELP_TEXT"
 
-.PHONY: help html html-direct livehtml livehtml-direct build remake local liveall ensure-lang-builds serve stop search-index snapshot gettext Makefile
+.PHONY: help html html-direct livehtml livehtml-direct build remake local liveall ensure-lang-builds serve restart-server stop search-index snapshot gettext Makefile
 
 # Catch-all target: route all unknown targets to Sphinx using the new
 # "make mode" option. $(O) is meant as a shortcut for $(SPHINXOPTS).
