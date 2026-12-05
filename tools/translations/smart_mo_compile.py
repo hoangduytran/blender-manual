@@ -648,6 +648,7 @@ def _msgid_to_locations(
     next time their own RST mtime changes).
     """
     out: dict[str, set[Path]] = {}
+    resolved_by_filename: dict[str, Path | None] = {}
     for message in catalog:
         if not message.id:                                       # Skip header.
             continue
@@ -655,7 +656,9 @@ def _msgid_to_locations(
         msgid = message.id if isinstance(message.id, str) else "\x01".join(message.id)
         paths: set[Path] = set()
         for filename, _lineno in message.locations or ():        # `_lineno` not needed; mtime touch is per-file.
-            resolved = _resolve_location(filename, config_record)
+            if filename not in resolved_by_filename:
+                resolved_by_filename[filename] = _resolve_location(filename, config_record)
+            resolved = resolved_by_filename[filename]
             if resolved is not None:
                 paths.add(resolved)
         if paths:
