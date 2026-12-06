@@ -97,6 +97,9 @@ catalogues rather than Sphinx's default English-only index.
 - Each translated language gets `build/<lang>/searchindex.pkl.gz`, built by
   [tools/search/index_builder.py](tools/search/index_builder.py) from its PO file
   (`make search-index`, also run automatically by `make build` / `make liveall`).
+- Find is optional. `make <target> NO_FIND=1` (launcher `--no-find`), or a
+  checkout without `tools/search`, skips the search-index stage and serves
+  without the overlay; every other build stage runs the same.
 - English has no PO file, so
   [build_files/extensions/search_index_builder.py](build_files/extensions/search_index_builder.py)
   builds the English index straight from the doctree — the source-language
@@ -109,18 +112,24 @@ catalogues rather than Sphinx's default English-only index.
   exact msgid, partial msgstr, partial msgid, one per page section.
 - With the server running, Sphinx's `search.html?q=…` redirects to the overlay.
   Without the server (static HTML), Sphinx's own search page still works.
-- `serve_docs.py` holds one hook, `search.integration.load_search()`; the
-  feature lives in [tools/search/](tools/search/):
-  - `feature.py`: start (index pre-warm and PO watcher), overlay, redirect,
-    endpoint, stop; `integration.py`: the hook, with a disabled stand-in when
-    the engine cannot be imported;
+- `serve_docs.py` holds one hook, `common.search_hook.load_search()`, with a
+  disabled stand-in when Find is switched off (`--no-find`) or not installed;
+  the feature lives in [tools/search/](tools/search/):
+  - `feature.py`: start (index pre-warm), overlay, redirect, endpoint, stop,
+    and its PO-change consumer;
   - `endpoint.py`: `/api/search` query string → Server-Sent Events;
     `ui.py` + `overlay.html`: the overlay;
   - `index_builder.py`, `index_loader.py` (mtime-aware cache),
-    `index_searcher.py`, `po_parser.py`, `po_watcher.py`, `section_map.py`,
-    `searchable_record.py`: the index and the matcher.
-- `--no-search-html-rebuild` makes a PO change refresh only the search index,
-  never the HTML.
+    `index_searcher.py`, `index_refresh.py` (index refresh on a PO change),
+    `section_map.py`, `searchable_record.py`: the index and the matcher.
+- The server watches the PO files once
+  ([tools/common/po_changes.py](tools/common/po_changes.py)) and notifies each
+  consumer: Find refreshes the search index; the MO + targeted HTML rebuild
+  ([tools/common/po_html_rebuild.py](tools/common/po_html_rebuild.py)) runs
+  unless `--no-search-html-rebuild` is given, with or without Find.
+- `--live` turns on in-place server reload (`make restart-server`); liveall
+  passes it. `--no-search-html-rebuild` alone still implies it, as before;
+  `--no-live` separates them. See the `serve_docs.py` docstring.
 
 ### 4. Reading-hint pills (repeatable-record)
 
@@ -194,7 +203,7 @@ fork:
 
 | Target | What it does |
 | --- | --- |
-| `make build` | Build every `BF_LANGS` language into `build/<lang>/`, then build search indexes. |
+| `make build` | Build every `BF_LANGS` language into `build/<lang>/`, then build search indexes (not with `NO_FIND=1`). |
 | `make remake` | `make clean` + `make build`. |
 | `make liveall` | Live-rebuild all `BF_LANGS` **and** serve them at <http://localhost:8000> (single command). |
 | `make serve` | Serve the existing `build/` directory with language switching. |

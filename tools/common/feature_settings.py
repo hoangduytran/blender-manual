@@ -115,7 +115,7 @@ class RepeatableSettings:
 
 @dataclass(frozen=True, slots=True)
 class SharedAssetsConfig:
-    """Post-build asset sharing (build_files/extensions/shared_assets).
+    """Post-build asset sharing (build_files/extensions/shared_assets/).
 
     Acts at ``build-finished`` only: HTML references to ``_images``/``_static``
     are path-stable whether the target is a copy or a link, so none of this is

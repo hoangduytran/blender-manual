@@ -109,13 +109,25 @@ các catalô PO thay vì chỉ mục mặc định chỉ-tiếng-Anh của Sphin
   dấu vẫn khớp văn bản có dấu (`thuat ngu` tìm thấy `Thuật Ngữ`).
 - Khi máy chủ đang chạy, `search.html?q=…` của Sphinx chuyển sang lớp phủ tìm
   kiếm. Không có máy chủ (HTML tĩnh), trang tìm kiếm của Sphinx vẫn hoạt động.
-- `serve_docs.py` chỉ giữ một điểm nối, `search.integration.load_search()`;
-  tính năng nằm trong [tools/search/](tools/search/): `feature.py`,
-  `integration.py`, `endpoint.py`, `ui.py` + `overlay.html`, cùng `index_builder.py`,
-  `index_loader.py`, `index_searcher.py`, `po_parser.py`, `po_watcher.py`,
-  `section_map.py`, `searchable_record.py`.
-- `--no-search-html-rebuild`: khi PO thay đổi chỉ làm mới chỉ mục tìm kiếm,
-  không dựng lại HTML.
+- Tìm kiếm là tính năng tùy chọn. `make <target> NO_FIND=1` (launcher
+  `--no-find`), hoặc một bản checkout không có `tools/search`, sẽ bỏ qua bước
+  dựng chỉ mục tìm kiếm và phục vụ không có lớp phủ; mọi bước dựng khác vẫn chạy
+  như cũ.
+- `serve_docs.py` chỉ giữ một điểm nối, `common.search_hook.load_search()`, có
+  bản thay thế vô hiệu khi tắt Tìm kiếm (`--no-find`) hoặc khi chưa cài; tính
+  năng nằm trong [tools/search/](tools/search/): `feature.py`, `endpoint.py`,
+  `ui.py` + `overlay.html`, cùng `index_builder.py`, `index_loader.py`,
+  `index_searcher.py`, `index_refresh.py`, `section_map.py`,
+  `searchable_record.py`.
+- Máy chủ theo dõi các tệp PO một lần
+  ([tools/common/po_changes.py](tools/common/po_changes.py)) và báo cho từng bên
+  sử dụng: Tìm kiếm làm mới chỉ mục; việc biên dịch MO + dựng lại HTML có chọn
+  lọc ([tools/common/po_html_rebuild.py](tools/common/po_html_rebuild.py)) chạy
+  trừ khi có `--no-search-html-rebuild`, dù có Tìm kiếm hay không.
+- `--live` bật việc nạp lại máy chủ tại chỗ (`make restart-server`); liveall
+  truyền tùy chọn này. Riêng `--no-search-html-rebuild` vẫn kéo theo `--live`
+  như trước; dùng `--no-live` để tách hai việc. Xem docstring của
+  `serve_docs.py`.
 
 ### 4. Thẻ gợi ý khi đọc (repeatable-record)
 
