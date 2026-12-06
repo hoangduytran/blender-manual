@@ -208,10 +208,14 @@ Each translated build would otherwise copy `_static` (~10 MB) and `_images`
 (~250 MB) into `build/<lang>/`. Since the screenshots are identical across
 languages, that wastes disk and build time.
 
-- [build_files/extensions/shared_assets.py](build_files/extensions/shared_assets.py)
+- [build_files/extensions/shared_assets/](build_files/extensions/shared_assets/)
   centralises shared assets under `build/shared/` and links each language to
   them, while still allowing **per-language overrides** (a localized screenshot
   in `locale/<lang>/…` wins over the shared English one).
+- Only identical bytes are shared. Sphinx's per-language generated files
+  (`documentation_options.js`, `language_data.js`, `translations.js`) and every
+  override stay per language, so one language never changes another, whatever
+  the build order.
 - `liveall` watches the per-language override directories so swapping in a
   localized asset triggers a rebuild.
 
@@ -546,7 +550,7 @@ build_files/extensions/   Sphinx extensions added by the fork
   i18n_shards.py            registers tools/incremental/outdated.py and navigation.py with Sphinx
   kbd_fix.py                :kbd: re-splitting for translated key names
   search_index_builder.py   English source-language search index
-  shared_assets.py          shared _static/_images across languages
+  shared_assets/            shared _static/_images across languages
   repeatable_*.py           reading-hint pill capture/render
 build_files/theme/js/      theme JavaScript (image_viewer, sidebar_splitter)
 tools/serve_docs.py        unified multi-language dev server

@@ -208,10 +208,14 @@ Nếu không tối ưu, mỗi bản dựng ngôn ngữ sẽ sao chép `_static` 
 `_images` (~250 MB) vào `build/<lang>/`. Vì các ảnh chụp màn hình giống hệt nhau
 giữa các ngôn ngữ, điều đó lãng phí cả dung lượng đĩa lẫn thời gian dựng.
 
-- [build_files/extensions/shared_assets.py](build_files/extensions/shared_assets.py)
+- [build_files/extensions/shared_assets/](build_files/extensions/shared_assets/)
   gom các tài nguyên dùng chung về dưới `build/shared/` và cho mỗi ngôn ngữ tham
   chiếu tới đó, đồng thời vẫn cho phép **ghi đè theo từng ngôn ngữ** (một ảnh đã
   bản địa hóa trong `locale/<lang>/…` sẽ thắng ảnh tiếng Anh dùng chung).
+- Chỉ những tệp giống hệt nhau mới được dùng chung. Các tệp Sphinx sinh riêng
+  cho từng ngôn ngữ (`documentation_options.js`, `language_data.js`,
+  `translations.js`) và mọi tệp ghi đè đều giữ riêng cho từng ngôn ngữ, nên một
+  ngôn ngữ không bao giờ làm thay đổi ngôn ngữ khác, bất kể thứ tự dựng.
 - `liveall` theo dõi các thư mục ghi đè theo từng ngôn ngữ nên khi thay vào một
   tài nguyên đã bản địa hóa sẽ kích hoạt dựng lại.
 
@@ -551,7 +555,7 @@ build_files/extensions/   Các extension Sphinx do fork thêm
   i18n_shards.py            đăng ký tools/incremental/outdated.py và navigation.py với Sphinx
   kbd_fix.py                tách lại :kbd: cho tên phím đã dịch
   search_index_builder.py   chỉ mục tìm kiếm ngôn ngữ nguồn (tiếng Anh)
-  shared_assets.py          dùng chung _static/_images giữa các ngôn ngữ
+  shared_assets/            dùng chung _static/_images giữa các ngôn ngữ
   repeatable_*.py           thu thập/kết xuất thẻ gợi ý khi đọc
 build_files/theme/js/      JavaScript giao diện (image_viewer, sidebar_splitter)
 tools/serve_docs.py        máy chủ phát triển đa ngôn ngữ hợp nhất

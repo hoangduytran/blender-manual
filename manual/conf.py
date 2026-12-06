@@ -100,7 +100,7 @@ extensions = [
     # Centralises _static/_images under build/shared and references them per
     # language via symlink, so the ~250 MB image set is copied once instead of
     # per language. A language may override an asset by dropping a file under
-    # locale/<lang>/_images or locale/<lang>/_static. See shared_assets.py.
+    # locale/<lang>/_images or locale/<lang>/_static. See build_files/extensions/shared_assets/.
     "shared_assets",
     # Fixes Sphinx's over-eager :kbd: splitting for translated text. Sphinx
     # splits on spaces, '-', '+', '^', which breaks Vietnamese key names like
