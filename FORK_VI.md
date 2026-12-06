@@ -76,14 +76,63 @@ ngữ. Biên dịch lại và kết xuất lại toàn bộ catalô sau mỗi l�
 Bản fork này biên dịch tệp PO khổng lồ thành **một tệp `.mo` cho mỗi tài liệu**
 và chỉ dựng lại những tài liệu có bản dịch thực sự thay đổi.
 
-- [tools/translations/smart_mo_compile.py](tools/translations/smart_mo_compile.py) —
-  biên dịch `locale/<lang>/LC_MESSAGES/blender_manual.po` thành các mảnh (shard)
-  theo từng tài liệu dưới `build/.i18n_shards/locale/<lang>/LC_MESSAGES/`, kèm
-  một bộ nhớ đệm bản dịch để bỏ qua các tài liệu không đổi.
-- [build_files/extensions/i18n_shards.py](build_files/extensions/i18n_shards.py) —
-  một extension Sphinx đánh dấu một tài liệu là *cũ* (outdated) khi mảnh sinh ra
-  của nó mới hơn lần cuối Sphinx đọc tài liệu đó, nhờ vậy bản dựng tăng dần nhận
-  ra các sửa đổi bản dịch một cách đáng tin cậy qua các phiên bản Sphinx.
+Tính năng nằm trong [tools/incremental/](tools/incremental/) (Incremental
+LiveHTML); docstring của gói mô tả từng mô-đun:
+
+- `smart_mo_compile.py` (dòng lệnh) → `compiler.py`: biên dịch
+  `locale/<lang>/LC_MESSAGES/blender_manual.po` thành các mảnh (shard) theo từng
+  tài liệu dưới `build/.i18n_shards/locale/<lang>/LC_MESSAGES/`. Kiểm tra rẻ
+  trước: stat của PO, băm thô, rồi băm ngữ nghĩa/bố cục; khi trùng thì không
+  ghi gì, nhưng chỉ khi mọi mảnh và mọi trang trong bộ nhớ đệm vẫn còn. Nếu
+  không, chỉ ghi lại mảnh của các trang có mục thay đổi (`state.py`: bộ nhớ
+  đệm và snapshot; `shards.py`: tách và ghi có so sánh byte; `touch.py`).
+- `outdated.py`, được
+  [build_files/extensions/i18n_shards.py](build_files/extensions/i18n_shards.py)
+  đăng ký: một tài liệu là *cũ* (outdated) khi mảnh của nó mới hơn lần cuối
+  Sphinx đọc tài liệu đó.
+- `navigation.py`, cũng do phần mở rộng đó đăng ký: khi một tài liệu được
+  thêm, xóa, đổi tên hoặc chuyển sang mục lục (toctree) khác, hoặc một tiêu
+  đề hay đề mục thay đổi (tiếng Anh hoặc bản dịch), riêng Sphinx chỉ viết lại
+  các trang đã thay đổi, để thanh bên và liên kết trước/sau của mọi trang khác
+  bị cũ. Quy tắc này khi đó cho Sphinx viết lại mọi trang từ doctree của nó
+  (không đọc lại thêm gì), và sau một lần dựng thành công thì xóa HTML của tài
+  liệu đã bị loại bỏ, nhưng chỉ khi tệp nguồn của nó thật sự không còn. Một
+  lần dựng bị dừng giữa lúc viết sẽ được lần sau hoàn tất
+  (`build/.doctrees/<lang>/incremental_navigation_pending.json`). Các sửa đổi
+  thông thường, kể cả bản dịch phần thân văn bản, vẫn giữ lần dựng hẹp.
+- `html_rebuild.py`: bên nhận thay đổi PO của máy chủ. Mỗi lúc chỉ một lần dựng
+  lại, cho mọi ngôn ngữ (chúng dùng chung `build/shared`); các sửa đổi đến
+  trong lúc đó được gộp theo ngôn ngữ thành một lần dựng tiếp theo, đọc PO
+  đúng như lúc nó chạy. Một lần dựng lại biên dịch các mảnh rồi chạy
+  `sphinx-build` tăng dần bình thường (Sphinx ghi mọi trang nó đã đọc lại; chỉ
+  định tên trang sẽ để các trang khác bị cũ). Chỉ thành công khi cả hai trả về
+  0; lỗi được ghi log và được thử lại ở lần lưu PO kế tiếp (một lần lưu không
+  đổi trang nào thì không gây dựng lại). Dừng hoặc nạp lại máy chủ sẽ dừng lần
+  dựng đang chạy và bỏ các lần đang chờ; lần dựng kế tiếp của ngôn ngữ đó sẽ
+  bù lại.
+
+Việc mục PO nào thay đổi và chúng nằm trên trang nào là một quy tắc dùng chung,
+[tools/common/page_mapping.py](tools/common/page_mapping.py), cho cả trình biên
+dịch lẫn bộ theo dõi PO của máy chủ:
+
+- một mục là `[msgctxt\x04]msgid` (các dạng số nhiều nối bằng `\x01`);
+- một bản dịch có hiệu lực khi không phải phần đầu, không fuzzy và không rỗng
+  (đúng những gì MO cài đặt), nên bỏ `fuzzy` là một thay đổi còn sửa một mục
+  fuzzy thì không;
+- thay đổi là bản dịch được thêm, sửa, xoá hoặc chuyển sang trang khác; các
+  trang bị ảnh hưởng là trang của các mục thay đổi, trước và sau;
+- đường dẫn `#:` được phân giải thành một `.rst` có thật dưới `manual/`.
+
+Incremental LiveHTML là tuỳ chọn: `NO_INCREMENTAL=1` (launcher
+`--no-incremental`) giữ trình biên dịch mảnh cho bản dựng nhưng bỏ phần trực
+tiếp (không dựng lại trang khi PO thay đổi; livehtml không theo dõi PO). Một
+bản checkout không có `tools/incremental` dựng từ catalô nguyên khối của Sphinx
+(`conf.py` tự chuyển sang). Tìm kiếm và Incremental độc lập với nhau:
+
+| | Có Tìm kiếm | Không Tìm kiếm |
+| --- | --- | --- |
+| Có Incremental | làm mới chỉ mục và trang khi PO thay đổi | chỉ trang |
+| Không Incremental | chỉ chỉ mục tìm kiếm | không gì theo dõi PO |
 
 Tệp PO vẫn là nguồn sự thật duy nhất do con người chỉnh sửa; các mảnh chỉ là sản
 phẩm phụ của quá trình dựng.
@@ -121,9 +170,10 @@ các catalô PO thay vì chỉ mục mặc định chỉ-tiếng-Anh của Sphin
   `searchable_record.py`.
 - Máy chủ theo dõi các tệp PO một lần
   ([tools/common/po_changes.py](tools/common/po_changes.py)) và báo cho từng bên
-  sử dụng: Tìm kiếm làm mới chỉ mục; việc biên dịch MO + dựng lại HTML có chọn
-  lọc ([tools/common/po_html_rebuild.py](tools/common/po_html_rebuild.py)) chạy
-  trừ khi có `--no-search-html-rebuild`, dù có Tìm kiếm hay không.
+  sử dụng: Tìm kiếm làm mới chỉ mục; việc biên dịch MO + dựng lại HTML
+  ([tools/incremental/html_rebuild.py](tools/incremental/html_rebuild.py)) chạy
+  trừ khi có `--no-search-html-rebuild` hoặc `--no-incremental`, dù có Tìm kiếm
+  hay không. Một bên sử dụng bị lỗi thì được ghi log; các bên khác vẫn chạy.
 - `--live` bật việc nạp lại máy chủ tại chỗ (`make restart-server`); liveall
   truyền tùy chọn này. Riêng `--no-search-html-rebuild` vẫn kéo theo `--live`
   như trước; dùng `--no-live` để tách hai việc. Xem docstring của
@@ -192,6 +242,13 @@ bao giờ bên trong ngoặc đơn, không bao giờ tại dấu cách).
   (`constants.py`, `utils.py`).
 - Cải tiến công cụ dịch thuật: `po_shortcuts.py`, `update_po.py`,
   `file_translation_progress.py`, `rst_find_reference.py`.
+- `tools/resource_integrity.py`: kiểm tra một bản Manual đã dựng (bật hay tắt
+  bất kỳ tính năng nào) để tìm tài nguyên cục bộ bị thiếu, liên kết tượng
+  trưng (symlink) hỏng, đường dẫn tuyệt đối của máy, trỏ ra ngoài
+  `build/<lang>` và `build/shared` hoặc sang ngôn ngữ khác, cùng thiết lập sai
+  ngôn ngữ và tệp ghi đè của locale bị lộ sang ngôn ngữ khác; `--compare OTHER`
+  so sánh hai bản dựng theo từng tham chiếu. Trả về 1 khi có bất kỳ phát hiện
+  nào: `python3 tools/resource_integrity.py --build-root build --langs en vi`.
 - Một bộ kiểm thử chấp nhận đa nền tảng dưới [tests/](tests/) (tìm kiếm,
   repeatable-record, tài nguyên dùng chung, PO shortcuts, ghi nhật ký đa tiến
   trình) cùng các tài liệu thiết kế/kế hoạch.
@@ -224,6 +281,8 @@ hoặc thay đổi bởi bản fork này:
 | --- | --- |
 | `BF_LANG` | Mã ngôn ngữ cho bản dựng hiện tại (mặc định `en`). Truyền cho Sphinx dưới dạng `-D language=<mã>`. |
 | `BF_LANGS` | Mã ngôn ngữ cần dựng, cách nhau bằng dấu cách hoặc dấu phẩy (mặc định: mọi ngôn ngữ có `locale/<mã>/LC_MESSAGES/blender_manual.po`). Được phân giải một lần bởi `tools/launcher.py`: tiếng Anh luôn đứng đầu (hạt giống tài nguyên dùng chung, nên `BF_LANGS="vi ru"` trở thành `en vi ru`), mã trùng bị loại, và mã không có catalogue sẽ báo lỗi. `make snapshot` in ra cấu hình đã phân giải. |
+| `NO_FIND` | `1`: không có Tìm kiếm (không có bước chỉ mục, không có lớp phủ). |
+| `NO_INCREMENTAL` | `1`: không có phần trực tiếp của Incremental LiveHTML (không dựng lại trang khi PO thay đổi). |
 | `NO_INTERSPHINX` | Khi khác rỗng (tương đương bổ trợ `local`), intersphinx chỉ dùng inventory đã lưu — không cần truy cập mạng. |
 
 Ví dụ — dựng tiếng Anh + tiếng Việt và phục vụ trực tiếp:
@@ -329,10 +388,10 @@ extension).
    điền các mục `msgstr` (trực tiếp, hoặc dùng các trợ thủ PO của dự án trong
    [tools/translations/](tools/translations/)).
 2. Khi lưu:
-   - `smart_mo_compile.py` biên dịch lại **chỉ** những mảnh tài liệu có bản dịch
-     thay đổi,
+   - trình biên dịch mảnh (`tools/incremental`) biên dịch lại **chỉ** những
+     mảnh tài liệu có bản dịch thay đổi,
    - ngôn ngữ đó dựng lại và trình duyệt làm mới,
-   - `MultiPOWatcher` của máy chủ dựng lại **chỉ mục tìm kiếm** của ngôn ngữ đó,
+   - bộ theo dõi PO của máy chủ làm mới **chỉ mục tìm kiếm** của ngôn ngữ đó,
      nên tìm kiếm cũng phản ánh ngay bản dịch mới của bạn.
 3. Kiểm tra mức độ bao phủ bất cứ lúc nào:
 
@@ -489,16 +548,17 @@ xem lại và hợp nhất PR.
 
 ```
 build_files/extensions/   Các extension Sphinx do fork thêm
-  i18n_shards.py            phát hiện cũ cho mảnh MO theo từng tài liệu
+  i18n_shards.py            đăng ký tools/incremental/outdated.py và navigation.py với Sphinx
   kbd_fix.py                tách lại :kbd: cho tên phím đã dịch
   search_index_builder.py   chỉ mục tìm kiếm ngôn ngữ nguồn (tiếng Anh)
   shared_assets.py          dùng chung _static/_images giữa các ngôn ngữ
   repeatable_*.py           thu thập/kết xuất thẻ gợi ý khi đọc
 build_files/theme/js/      JavaScript giao diện (image_viewer, sidebar_splitter)
 tools/serve_docs.py        máy chủ phát triển đa ngôn ngữ hợp nhất
-tools/translations/        smart_mo_compile.py + công cụ PO
+tools/translations/        công cụ PO (update_po, báo cáo tiến độ)
+tools/incremental/         Incremental LiveHTML: trình biên dịch mảnh, quy tắc cũ, dựng lại khi PO đổi
 tools/search/              chỉ mục tìm kiếm dựa trên PO + bộ tìm
-tools/common/              hằng số/tiện ích dùng chung
+tools/common/              hằng số/tiện ích dùng chung, cấu hình dựng, bộ theo dõi PO, ánh xạ trang
 tests/                     kiểm thử chấp nhận + tài liệu thiết kế/kế hoạch
 Makefile                   các mục tiêu dựng/phục vụ/dừng đa ngôn ngữ
 ```

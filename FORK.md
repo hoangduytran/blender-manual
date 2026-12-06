@@ -74,14 +74,64 @@ Recompiling and re-rendering the whole catalogue on every edit is slow. This
 fork compiles the monolithic PO into **one generated `.mo` per document** and
 only rebuilds the documents whose translations actually changed.
 
-- [tools/translations/smart_mo_compile.py](tools/translations/smart_mo_compile.py) —
-  compiles `locale/<lang>/LC_MESSAGES/blender_manual.po` into per-document shards
-  under `build/.i18n_shards/locale/<lang>/LC_MESSAGES/`, with a translation
-  cache so unchanged documents are skipped.
-- [build_files/extensions/i18n_shards.py](build_files/extensions/i18n_shards.py) —
-  a Sphinx extension that marks a document *outdated* when its generated shard is
-  newer than the last time Sphinx read it, so incremental builds pick up
-  translation edits reliably across Sphinx versions.
+The feature lives in [tools/incremental/](tools/incremental/) (Incremental
+LiveHTML); the package docstring describes each module:
+
+- `smart_mo_compile.py` (CLI) → `compiler.py`: compiles
+  `locale/<lang>/LC_MESSAGES/blender_manual.po` into per-document shards under
+  `build/.i18n_shards/locale/<lang>/LC_MESSAGES/`. Cheap checks first: PO
+  stat, raw hash, then semantic/layout hash; a hit writes nothing, but only
+  while every cached shard and every cached page still exists. Otherwise only
+  the shards of the changed entries' pages are rewritten (`state.py`: cache
+  and snapshot; `shards.py`: splitting and byte-compared writes; `touch.py`).
+- `outdated.py`, registered by
+  [build_files/extensions/i18n_shards.py](build_files/extensions/i18n_shards.py):
+  a document is *outdated* when its shard is newer than Sphinx's last read of it.
+- `navigation.py`, registered by the same extension: when a document is
+  added, removed, renamed or moved between toctrees, or a title or heading
+  changes (English or translated), Sphinx alone would rewrite only the
+  changed pages and leave every other sidebar and prev/next link stale. The
+  rule then has Sphinx write every page again from its doctree (nothing extra
+  is re-read), and after a successful build it deletes the HTML of a removed
+  document, but only once its source file is really gone. A build stopped
+  during that write is finished by the next one
+  (`build/.doctrees/<lang>/incremental_navigation_pending.json`). Ordinary
+  edits, including translations of body text, keep the narrow build.
+- `html_rebuild.py`: the server's PO-change consumer. One rebuild at a
+  time, for all languages (they share `build/shared`); edits arriving
+  meanwhile are merged per language into one follow-up, which reads the PO
+  as it is then. A rebuild compiles the shards, then runs a normal
+  incremental `sphinx-build` (Sphinx writes every page it re-read; naming
+  pages would leave the others stale). It succeeds only when both return 0;
+  a failure is logged and retried with the next save of that PO (a save
+  that changes no rendered page starts no rebuild otherwise). Stopping or
+  reloading the server terminates the running build and drops pending ones;
+  the next build of that language catches up.
+
+Which PO entries changed and which pages they are on is one shared rule,
+[tools/common/page_mapping.py](tools/common/page_mapping.py), used by the
+compiler and by the server's PO watcher alike:
+
+- an entry is `[msgctxt\x04]msgid` (plural forms joined with `\x01`);
+- a translation counts when it is not the header, not fuzzy and not empty
+  (what the compiled MO installs), so removing `fuzzy` is a change and
+  editing a fuzzy entry is not;
+- a change is a translation added, changed or removed, or moved to other
+  pages; the affected pages are those of the changed entries, before and
+  after;
+- `#:` paths resolve to an existing `.rst` under `manual/`.
+
+Incremental LiveHTML is optional: `NO_INCREMENTAL=1` (launcher
+`--no-incremental`) keeps the shard compiler for builds but drops the live
+part (no page rebuild on PO changes; livehtml does not watch the PO). A
+checkout without `tools/incremental` builds from Sphinx's monolithic
+catalogue (`conf.py` falls back on its own). Find and Incremental are
+independent:
+
+| | Find on | Find off |
+| --- | --- | --- |
+| Incremental on | search index and pages refreshed on a PO change | pages only |
+| Incremental off | search index only | nothing watches the PO |
 
 The PO stays the single human-editable source of truth; the shards are a build
 artefact.
@@ -124,9 +174,10 @@ catalogues rather than Sphinx's default English-only index.
     `section_map.py`, `searchable_record.py`: the index and the matcher.
 - The server watches the PO files once
   ([tools/common/po_changes.py](tools/common/po_changes.py)) and notifies each
-  consumer: Find refreshes the search index; the MO + targeted HTML rebuild
-  ([tools/common/po_html_rebuild.py](tools/common/po_html_rebuild.py)) runs
-  unless `--no-search-html-rebuild` is given, with or without Find.
+  consumer: Find refreshes the search index; the MO + HTML rebuild
+  ([tools/incremental/html_rebuild.py](tools/incremental/html_rebuild.py)) runs
+  unless `--no-search-html-rebuild` or `--no-incremental` is given, with or
+  without Find. A consumer that fails is logged; the others still run.
 - `--live` turns on in-place server reload (`make restart-server`); liveall
   passes it. `--no-search-html-rebuild` alone still implies it, as before;
   `--no-live` separates them. See the `serve_docs.py` docstring.
@@ -190,6 +241,12 @@ parentheses, never on spaces).
 - Shared helpers in [tools/common/](tools/common/) (`constants.py`, `utils.py`).
 - Enhancements to translation tooling: `po_shortcuts.py`, `update_po.py`,
   `file_translation_progress.py`, `rst_find_reference.py`.
+- `tools/resource_integrity.py`: checks a built Manual (any features on or
+  off) for local resources that are missing, broken symlinks, absolute
+  machine paths, resolving outside `build/<lang>` and `build/shared`, or into
+  another language, plus wrong-language settings and leaked locale overrides;
+  `--compare OTHER` compares two builds reference by reference. Exit 1 on any
+  finding: `python3 tools/resource_integrity.py --build-root build --langs en vi`.
 - A cross-platform acceptance test suite under [tests/](tests/) (search,
   repeatable-record, shared assets, PO shortcuts, multiprocessing logging) plus
   design/plan docs.
@@ -222,6 +279,8 @@ fork:
 | --- | --- |
 | `BF_LANG` | Language code for the current build (default `en`). Passed to Sphinx as `-D language=<code>`. |
 | `BF_LANGS` | Space- or comma-separated languages to build (default: every language with a `locale/<code>/LC_MESSAGES/blender_manual.po`). Resolved once by `tools/launcher.py`: English is always first (the shared-asset seed, so `BF_LANGS="vi ru"` becomes `en vi ru`), duplicates are dropped, and a code without a catalogue is an error. `make snapshot` prints the resolved configuration. |
+| `NO_FIND` | `1`: without Find (no search-index stage, no overlay). |
+| `NO_INCREMENTAL` | `1`: without Incremental LiveHTML's live part (no page rebuild on PO changes). |
 | `NO_INTERSPHINX` | When non-empty (same as the `local` modifier), intersphinx only uses its cached inventories — no online access needed. |
 
 Example — build English + Vietnamese and live-serve them:
@@ -326,10 +385,10 @@ extensions).
    and fill in `msgstr` entries (directly, or via the project's PO helpers in
    [tools/translations/](tools/translations/)).
 2. On save:
-   - `smart_mo_compile.py` recompiles **only** the document shards whose
-     translations changed,
+   - the shard compiler (`tools/incremental`) recompiles **only** the
+     document shards whose translations changed,
    - that language rebuilds and the browser refreshes,
-   - the server's `MultiPOWatcher` rebuilds that language's **search index**,
+   - the server's PO watcher refreshes that language's **search index**,
      so search reflects your new translations live too.
 3. Check coverage at any time:
 
@@ -484,16 +543,17 @@ bot — you review and merge the PR.
 
 ```
 build_files/extensions/   Sphinx extensions added by the fork
-  i18n_shards.py            outdated-detection for per-document MO shards
+  i18n_shards.py            registers tools/incremental/outdated.py and navigation.py with Sphinx
   kbd_fix.py                :kbd: re-splitting for translated key names
   search_index_builder.py   English source-language search index
   shared_assets.py          shared _static/_images across languages
   repeatable_*.py           reading-hint pill capture/render
 build_files/theme/js/      theme JavaScript (image_viewer, sidebar_splitter)
 tools/serve_docs.py        unified multi-language dev server
-tools/translations/        smart_mo_compile.py + PO tooling
+tools/translations/        PO tooling (update_po, progress reports)
+tools/incremental/         Incremental LiveHTML: shard compiler, outdated rule, PO-change rebuild
 tools/search/              PO-based Find: index, searcher, endpoint, overlay
-tools/common/              shared constants/utils
+tools/common/              shared constants/utils, build config, PO watcher, page mapping
 tests/                     acceptance tests + design/plan docs
 Makefile                   multi-language build/serve/stop targets
 ```
