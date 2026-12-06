@@ -272,23 +272,59 @@ def test_sync_does_not_touch_non_theme_static(tmp_path):
     assert (shared / "documentation_options.js").read_bytes() == b"EN-OPTS"
 
 
-def test_static_second_language_links_divergent_file_to_shared(tmp_path):
+def test_static_second_language_keeps_divergent_file_real(tmp_path):
     shared = tmp_path / "shared" / "_static"
     # shared already holds the base file (seeded by the first language)
-    _write(shared / "documentation_options.js", b"EN-OPTS")
+    _write(shared / "custom.js", b"EN")
     _write(shared / "theme.css", b"body{}")
 
     out = tmp_path / "vi" / "_static"
-    perlang = _write(out / "documentation_options.js", b"VI-OPTS")  # differs
+    perlang = _write(out / "custom.js", b"VI")  # differs
     theme = _write(out / "theme.css", b"body{}")  # identical
 
-    static.dedup_subdir(out, shared, "auto", force_shared=True)
+    static.dedup_subdir(out, shared, "auto")
 
     assert theme.is_symlink()
-    assert perlang.is_symlink()
-    assert perlang.read_bytes() == b"EN-OPTS"
+    assert not perlang.is_symlink()
+    assert perlang.read_bytes() == b"VI"
     # shared base untouched
-    assert (shared / "documentation_options.js").read_bytes() == b"EN-OPTS"
+    assert (shared / "custom.js").read_bytes() == b"EN"
+
+
+def test_static_language_owned_files_are_never_seeded_or_linked(tmp_path):
+    shared = tmp_path / "shared" / "_static"
+    _write(shared / "theme.css", b"body{}")
+    out = tmp_path / "vi" / "_static"
+    owned = _write(out / "documentation_options.js", b"VI-OPTS")  # shared copy missing
+    added = _write(out / "vi_only.js", b"VI")
+    same = _write(out / "theme.css", b"body{}")  # identical, but language-owned
+
+    static.dedup_subdir(out, shared, "auto", language_owned=frozenset(
+        {Path("documentation_options.js"), Path("vi_only.js"), Path("theme.css")}))
+
+    assert not owned.is_symlink() and not added.is_symlink() and not same.is_symlink()
+    assert sorted(p.name for p in shared.iterdir()) == ["theme.css"]
+
+
+@pytest.mark.parametrize("link", ["symlink", "hardlink"])
+def test_static_builder_inited_detaches_links_so_sphinx_cannot_write_through(tmp_path, link):
+    app = _fake_app(tmp_path, "vi")
+    shared_file = _write(tmp_path / "build" / "shared" / "_static" / "documentation_options.js", b"EN-OPTS")
+    out_file = _ensure(Path(app.outdir) / "_static" / "documentation_options.js")
+    if link == "symlink":
+        out_file.symlink_to(shared_file)
+    else:
+        os.link(shared_file, out_file)
+    real = _write(Path(app.outdir) / "_static" / "local.js", b"LOCAL")
+    app.builder.copy_static_files = lambda: out_file.write_bytes(b"VI-OPTS")  # Sphinx's in-place rewrite
+
+    static.on_builder_inited(app)
+    assert out_file.read_bytes() == b"EN-OPTS"  # links stay in place while documents are built
+    app.builder.copy_static_files()
+
+    assert shared_file.read_bytes() == b"EN-OPTS"
+    assert out_file.read_bytes() == b"VI-OPTS" and not out_file.is_symlink()
+    assert real.read_bytes() == b"LOCAL" and not real.is_symlink()
 
 
 def test_dedup_info_logs_shared_copy_reuse_and_links(tmp_path, monkeypatch):
@@ -301,7 +337,7 @@ def test_dedup_info_logs_shared_copy_reuse_and_links(tmp_path, monkeypatch):
 
     monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
-    static.dedup_subdir(out, shared, "auto", force_shared=True)
+    static.dedup_subdir(out, shared, "auto")
 
     assert any(
         "_static shared-reuse [" in line and "theme.css" in line
@@ -354,7 +390,7 @@ def test_on_builder_inited_sets_per_file_verbosity_from_config(tmp_path, monkeyp
     app.builder.images = {}
     app.builder.srcdir = tmp_path / "manual"
 
-    shared_assets.on_builder_inited(app)
+    images.on_builder_inited(app)
 
     assert progress._per_file_verbosity == 2
 
@@ -513,7 +549,7 @@ def test_on_builder_inited_creates_real_images_dir(tmp_path):
     app.builder.srcdir = tmp_path / "manual"
     out_images = Path(app.outdir) / "_images"
 
-    shared_assets.on_builder_inited(app)
+    images.on_builder_inited(app)
 
     assert out_images.is_dir()
     assert not out_images.is_symlink()
@@ -538,7 +574,7 @@ def test_on_builder_inited_preserves_existing_links_incremental(tmp_path):
     linking.link_or_copy(shared_images / "a.png", out_images / "a.png", "auto")
     assert (out_images / "a.png").is_symlink()
 
-    shared_assets.on_builder_inited(app)
+    images.on_builder_inited(app)
 
     # existing link survives the (no-op image) rebuild
     assert (out_images / "a.png").is_symlink()
@@ -557,7 +593,7 @@ def test_on_builder_inited_self_heals_missing_links(tmp_path):
     _write(shared_images / "nested" / "b.png", b"B")
     out_images.mkdir(parents=True)  # emptied dir (the bug's aftermath)
 
-    shared_assets.on_builder_inited(app)
+    images.on_builder_inited(app)
 
     assert (out_images / "a.png").is_symlink()
     assert (out_images / "a.png").read_bytes() == b"A"
@@ -613,20 +649,35 @@ def test_on_build_finished_applies_english_override(tmp_path, monkeypatch):
     assert (shared / "_images" / "logo.png").read_bytes() == b"SHARED-LOGO"
 
 
-def test_on_build_finished_forces_static_to_shared(tmp_path, monkeypatch):
+def test_on_build_finished_never_seeds_shared_from_earlier_override(tmp_path, monkeypatch):
+    """A repeated vi build must not seed shared with vi's own added/override bytes."""
+    monkeypatch.setenv("BF_LANG", "vi")
+    app = _fake_app(tmp_path, "vi")
+    out = Path(app.outdir)
+    _write(tmp_path / "locale" / "vi" / "_images" / "vi_only.png", b"VI-ONLY")
+    left = _write(out / "_images" / "vi_only.png", b"VI-ONLY")  # copied by the first vi build
+
+    shared_assets.on_build_finished(app, None)
+
+    assert not left.is_symlink() and left.read_bytes() == b"VI-ONLY"
+    assert not (tmp_path / "build" / "shared" / "_images" / "vi_only.png").exists()
+
+
+def test_on_build_finished_keeps_generated_language_files_real(tmp_path, monkeypatch):
     monkeypatch.setenv("BF_LANG", "fr")
     app = _fake_app(tmp_path, "fr")
 
     shared = tmp_path / "build" / "shared" / "_static"
-    _write(shared / "documentation_options.js", b"EN-OPTS")
+    _write(shared / "documentation_options.js", b"EN-OPTS")  # left by an old build
 
     out = Path(app.outdir)
     doc_options = _write(out / "_static" / "documentation_options.js", b"FR-OPTS")
+    translations = _write(out / "_static" / "translations.js", b"FR-T")
 
     shared_assets.on_build_finished(app, None)
 
-    assert doc_options.is_symlink()
-    assert doc_options.read_bytes() == b"EN-OPTS"
+    assert not doc_options.is_symlink() and doc_options.read_bytes() == b"FR-OPTS"
+    assert not translations.is_symlink() and not (shared / "translations.js").exists()
 
 
 def test_on_build_finished_noop_when_disabled(tmp_path):

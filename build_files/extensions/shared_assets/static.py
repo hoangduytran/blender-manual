@@ -9,7 +9,7 @@ from pathlib import Path
 from sphinx.util.osutil import ensuredir
 
 from .linking import iter_files, link_or_copy
-from .paths import html_static_sources
+from .paths import html_static_sources, is_active
 from .progress import log_asset_step, logger
 
 
@@ -23,8 +23,8 @@ def sync_shared_theme_static(app, shared_static: Path) -> int:
     through a per-language symlink. Returns the number of files refreshed.
 
     Only language-independent html_static_path assets are touched. Generated,
-    genuinely per-language ``_static`` files (``documentation_options.js`` etc.)
-    are not under html_static_path and are left to the per-language dedup.
+    per-language ``_static`` files (``documentation_options.js`` etc.) are not
+    under html_static_path; ``dedup_subdir`` keeps them real per language.
     """
     refreshed = 0
     for src_abs, rel in html_static_sources(app):
@@ -44,7 +44,6 @@ def seed_or_link(
     shared_file: Path,
     mode: str,
     *,
-    force_shared: bool = False,
     subdir: str = "",
     rel: Path | str | None = None,
     index: int = 0,
@@ -54,7 +53,7 @@ def seed_or_link(
 
     - shared copy missing  -> copy out_file into shared, then link out_file to it
     - shared copy identical -> replace out_file with a link to shared
-    - shared copy differs   -> link to shared when force_shared, else keep real
+    - shared copy differs   -> keep out_file real (this language's own bytes)
     """
     display_rel = rel if rel is not None else out_file.name
     if not shared_file.exists():
@@ -82,8 +81,7 @@ def seed_or_link(
             method=method,
         )
         return method
-    files_match = filecmp.cmp(out_file, shared_file, shallow=False)
-    if force_shared or files_match:
+    if filecmp.cmp(out_file, shared_file, shallow=False):
         log_asset_step(
             subdir,
             "shared-reuse",
@@ -122,16 +120,22 @@ def dedup_subdir(
     shared_dir: Path,
     mode: str,
     *,
-    force_shared: bool = False,
+    language_owned: frozenset[Path] = frozenset(),
 ) -> None:
-    """Per-file sharing of *out_dir* against *shared_dir* (e.g. ``_static``)."""
+    """Per-file sharing of *out_dir* against *shared_dir* (e.g. ``_static``).
+
+    Files whose relative path is in *language_owned* (this language's override
+    and added files from an earlier build, and Sphinx's per-language generated
+    files) are never seeded into or linked to the shared tree: their bytes belong
+    to this language only, whichever language happens to be built first.
+    """
     if not out_dir.is_dir() or out_dir.is_symlink():
         return
     linked = kept = 0
     files = [
         (out_file, rel)
         for out_file, rel in iter_files(out_dir)
-        if not out_file.is_symlink()
+        if not out_file.is_symlink() and rel not in language_owned
     ]
     total = len(files)
     for index, (out_file, rel) in enumerate(files, 1):
@@ -139,7 +143,6 @@ def dedup_subdir(
             out_file,
             shared_dir / rel,
             mode,
-            force_shared=force_shared,
             subdir=out_dir.name,
             rel=rel,
             index=index,
@@ -150,12 +153,56 @@ def dedup_subdir(
         else:
             linked += 1
     logger.info(
-        "shared_assets: %s share (linked=%d, per-language=%d, force_shared=%s)",
+        "shared_assets: %s share (linked=%d, per-language=%d, language-owned=%d)",
         out_dir.name,
         linked,
         kept,
-        force_shared,
+        len(language_owned),
     )
+
+
+def detach_shared_links(out_dir: Path) -> int:
+    """Unlink every file in *out_dir* that is a symlink or a hardlink.
+
+    Sphinx rewrites all of ``_static`` on every build, overwriting in place.
+    Writing to a linked file writes through into the shared tree (and so into
+    every language), which is how one language's ``documentation_options.js``
+    reached all others. Unlinking first makes Sphinx write real per-language
+    files; ``dedup_subdir`` links the identical ones back at build-finished.
+    Returns the number of links removed.
+    """
+    if not out_dir.is_dir() or out_dir.is_symlink():
+        return 0
+    detached = 0
+    for out_file, _rel in list(iter_files(out_dir)):
+        if out_file.is_symlink() or out_file.stat().st_nlink > 1:
+            out_file.unlink()
+            detached += 1
+    return detached
+
+
+def detach_before_copy_static_files(builder, out_static: Path):
+    """Wrap ``builder.copy_static_files`` so links are detached right before it runs.
+
+    Detaching at the last moment keeps the language's ``_static`` links in place
+    while documents are read and written (a live server keeps serving them);
+    only Sphinx's own static copy, which rewrites every file, sees real paths.
+    """
+    copy_static_files = builder.copy_static_files
+
+    def wrapped(*args, **kwargs):
+        detached = detach_shared_links(out_static)
+        if detached:
+            logger.info("shared_assets: _static detached %d shared link(s) before Sphinx writes", detached)
+        return copy_static_files(*args, **kwargs)
+
+    return wrapped
+
+
+def on_builder_inited(app) -> None:
+    if not is_active(app) or "_static" not in app.config.shared_assets_subdirs:
+        return
+    app.builder.copy_static_files = detach_before_copy_static_files(app.builder, Path(app.outdir) / "_static")
 
 
 def materialize_symlinked_dir(out_dir: Path, shared_dir: Path, mode: str) -> None:

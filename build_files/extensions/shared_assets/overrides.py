@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import filecmp
 import shutil
 from pathlib import Path
 
@@ -10,6 +11,23 @@ from sphinx.util.osutil import ensuredir
 from .linking import iter_files
 from .progress import log_asset_step, logger
 from .static import materialize_symlinked_dir
+
+
+def language_owned_paths(override_dir: Path, out_dir: Path) -> frozenset[Path]:
+    """Override paths whose output file already holds this language's own bytes.
+
+    An output file equal to its ``locale/<lang>/<subdir>`` override was put there
+    by an earlier build of this language (an override or an added file). It must
+    never seed or link into the shared tree, or the next language built would
+    pick up this language's asset. An output file that differs from its override
+    is the base Sphinx just wrote from source, and may be shared as usual.
+    """
+    if not override_dir.is_dir():
+        return frozenset()
+    return frozenset(
+        rel for override_file, rel in iter_files(override_dir)
+        if (out_dir / rel).is_file() and filecmp.cmp(override_file, out_dir / rel, shallow=False)
+    )
 
 
 def apply_overrides(

@@ -16,10 +16,14 @@ language reference it instead of re-copying:
     language seeds the shared tree; every later language copies nothing.
 
 ``_static`` (mostly shared, a few genuinely per-language JS files)
-    Handled at ``build-finished`` with per-file sharing: files become links to the
-    shared copy even when Sphinx generated different bytes for that language.
-    A language that needs a local ``_static`` file must provide a same-path
-    override under ``locale/<lang>/_static``.
+    Handled per file. Immediately before Sphinx's ``copy_static_files`` (wrapped
+    at ``builder-inited``) every link in ``build/<lang>/_static`` is removed, so
+    Sphinx writes real files instead of writing through a link into the shared
+    tree; until then the links keep serving. At ``build-finished`` a file identical to the shared
+    copy becomes a link to it; a file with different bytes stays real. Sphinx's
+    language-specific generated files (``SHARED_ASSETS_LANGUAGE_STATIC_FILES``:
+    ``documentation_options.js``, ``language_data.js``, ``translations.js``) are
+    always kept real per language and never enter the shared tree.
 
 Per-language overrides
     A language may override or add an asset by dropping a file under
@@ -28,6 +32,8 @@ Per-language overrides
     first**, then the real bytes are copied over it (a plain copy would follow the
     symlink and corrupt the shared base for every language). A file with no shared
     counterpart is copied in as a new asset when ``shared_assets_copy_new`` is set.
+    Override and added paths are language-owned: they are never seeded into the
+    shared tree, whatever the build order, so they cannot reach another language.
     English is treated the same as every other language: ``locale/en/_images`` may
     override a shared image when needed.
 
@@ -60,11 +66,15 @@ _TOOLS = _REPO_ROOT / "tools"
 if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
-from .images import on_builder_inited  # noqa: E402
-from .overrides import apply_overrides  # noqa: E402
+from common.constants import SHARED_ASSETS_LANGUAGE_STATIC_FILES  # type: ignore[import-not-found]  # noqa: E402
+
+from . import images, static  # noqa: E402
+from .overrides import apply_overrides, language_owned_paths  # noqa: E402
 from .paths import current_lang, is_active, override_root, shared_root  # noqa: E402
 from .progress import logger, on_env_before_read_docs, on_env_check_consistency, on_env_updated  # noqa: E402
 from .static import dedup_subdir, sync_shared_theme_static  # noqa: E402
+
+_GENERATED_LANGUAGE_FILES = {"_static": frozenset(Path(name) for name in SHARED_ASSETS_LANGUAGE_STATIC_FILES)}
 
 
 def on_build_finished(app, exception) -> None:
@@ -97,12 +107,9 @@ def on_build_finished(app, exception) -> None:
         shared_dir = shared_base / subdir
         # _images and _static are real per-language dirs with per-file shared
         # links, so each configured subdir is reconciled here.
-        dedup_subdir(
-            out_dir,
-            shared_dir,
-            mode,
-            force_shared=subdir == "_static",
-        )
+        language_owned = language_owned_paths(override_base / subdir, out_dir) | _GENERATED_LANGUAGE_FILES.get(
+            subdir, frozenset())
+        dedup_subdir(out_dir, shared_dir, mode, language_owned=language_owned)
         apply_overrides(
             override_base / subdir,
             out_dir,
@@ -129,7 +136,8 @@ def setup(app):
     app.add_config_value("shared_assets_link_mode", "auto", "")
     app.add_config_value("shared_assets_copy_new", True, "")
 
-    app.connect("builder-inited", on_builder_inited)
+    app.connect("builder-inited", images.on_builder_inited)
+    app.connect("builder-inited", static.on_builder_inited)
     app.connect("env-before-read-docs", on_env_before_read_docs)
     app.connect("env-updated", on_env_updated)
     app.connect("env-check-consistency", on_env_check_consistency)

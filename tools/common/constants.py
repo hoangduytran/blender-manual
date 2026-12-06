@@ -93,6 +93,10 @@ DEFAULT_SERVE_PORT: int = 8000
 DEFAULT_AUTOBUILD_BASE_PORT: int = 8081            # one port per language, in language order
 DEFAULT_AUTOBUILD_DELAY: int = 0
 OVERRIDE_SUBDIRS: tuple[str, ...] = ("_images", "_static")   # locale/<lang>/<subdir> overrides
+# Sphinx writes these into <lang>/_static with language-specific content (LANGUAGE,
+# translations, stemmer); shared_assets keeps them real per language, never shared.
+SHARED_ASSETS_LANGUAGE_STATIC_FILES: frozenset[str] = frozenset({
+    "documentation_options.js", "language_data.js", "translations.js"})
 LIVE_WATCH_DIRS: tuple[str, ...] = ("build_files",)          # extra autobuild --watch dirs
 AUTOBUILD_IGNORE_PATTERNS: tuple[str, ...] = (               # relative to project root
     "*/LC_MESSAGES/*.mo",
