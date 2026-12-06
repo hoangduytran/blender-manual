@@ -125,3 +125,10 @@ def test_search_index_command_needs_find(project, monkeypatch, missing: bool) ->
 def test_search_index_command_with_find(project, monkeypatch) -> None:
     code, calls = launch(monkeypatch, "search-index")
     assert code == 0 and [k for k, _ in calls] == ["index", "index"]
+
+
+def test_liveall_server_gets_explicit_live_and_serve_does_not(project, monkeypatch) -> None:
+    liveall = _serve(launch(monkeypatch, "liveall")[1])
+    serve = _serve(launch(monkeypatch, "serve")[1])
+    assert "--live" in liveall and "--no-search-html-rebuild" in liveall
+    assert "--live" not in serve and "--no-search-html-rebuild" not in serve

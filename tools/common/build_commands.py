@@ -186,13 +186,14 @@ def serve_argv(
     action: str = "",
     open_browser: bool | None = None,
     no_search_html_rebuild: bool = False,
+    live: bool = False,
     find: bool = True,
     port: int | None = None,
     quiet: bool = False,
 ) -> list[str]:
     """``serve_docs.py`` driven by the snapshot. *action* is one of
-    ``""`` (serve), ``"restart"``, ``"kill"``. *find* False serves without
-    the Find feature (``--no-find``)."""
+    ``""`` (serve), ``"restart"``, ``"kill"``. *live* enables in-place server
+    reload (``--live``); *find* False serves without Find (``--no-find``)."""
     argv = [
         sys.executable,
         str(config.project_root / SERVE_DOCS_SCRIPT),
@@ -205,6 +206,8 @@ def serve_argv(
     if open_browser if open_browser is not None else config.server.open_browser:
         if action != "kill":
             argv.append("--open")
+    if live:
+        argv.append("--live")
     if no_search_html_rebuild:
         argv.append("--no-search-html-rebuild")
     if not find and action != "kill":

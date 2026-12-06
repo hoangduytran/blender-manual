@@ -313,7 +313,8 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> No
               f"http://{config.server.host}:{config.server.port} ...")
         print("Live-reload is on: edited pages refresh automatically once a rebuild finishes.")
         print("Press Ctrl-C to stop.")
-        run(commands.serve_argv(config, action="restart", no_search_html_rebuild=True, find=find),
+        run(commands.serve_argv(config, action="restart", live=True,
+                                    no_search_html_rebuild=True, find=find),
             dict(os.environ), check=False)
     except KeyboardInterrupt:
         pass

@@ -20,6 +20,26 @@ Usage:
     python3 tools/serve_docs.py --help
     python3 tools/serve_docs.py --kill       # stop existing server on that port
     python3 tools/serve_docs.py --restart --open
+
+What each option controls (one responsibility each):
+
+    browser live reload     always on: pages poll /__livereload and refresh
+                            when their file changes on disk
+    --live / --no-live      in-place server reload (``make restart-server``
+                            replaces this HTTP server without stopping the
+                            live rebuilders); for the server liveall starts
+    --no-search-html-rebuild
+                            a PO change does not compile MO shards or rebuild
+                            HTML (liveall: sphinx-autobuild already does)
+    --no-find               no Find: no search overlay, no search-index refresh
+
+PO changes are detected only when something consumes them: the search-index
+refresh (Find on) or the MO + targeted HTML rebuild (--no-search-html-rebuild
+absent).
+
+Compatibility: --no-search-html-rebuild given without --live/--no-live still
+turns in-place reload on, as it did when the two were one switch, so existing
+startup commands keep their behaviour. Pass --no-live to separate them.
 """
 
 import argparse
@@ -586,15 +606,8 @@ from common.build_config import (  # type: ignore[import-not-found]  # noqa: E40
 )
 
 
-def select_search(no_find: bool, build_dir: Path) -> Search:
-    """Find for this server: disabled by ``--no-find`` or when not installed."""
-    return DisabledSearch() if no_find else load_search(build_dir)
-
-
-def main() -> None:
-    # Resolve project root (two levels up from this script: tools/ → project/)
-    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
+def build_parser() -> argparse.ArgumentParser:
+    """The server's command line (see the module docstring for what each option controls)."""
     ap = argparse.ArgumentParser(
         description="Serve Blender manual with local language switching.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -619,10 +632,15 @@ def main() -> None:
     ap.add_argument("--quiet", action="store_true", help="Suppress per-request logging")
     ap.add_argument("--no-search-html-rebuild", action="store_true",
                     help=(
-                        "When a PO file changes, rebuild only the search index, "
-                        "not HTML. Use under 'make liveall', where sphinx-autobuild "
-                        "already rebuilds HTML — this avoids a double build."
+                        "When a PO file changes, do not compile MO shards or rebuild "
+                        "HTML (the search index is still refreshed). Use under "
+                        "'make liveall', where sphinx-autobuild already rebuilds HTML. "
+                        "Without --live/--no-live it also implies --live (compatibility)."
                     ))
+    ap.add_argument("--live", action=argparse.BooleanOptionalAction, default=None,
+                    help=("In-place server reload for 'make restart-server' (liveall). "
+                          "Default: off, except that --no-search-html-rebuild alone "
+                          "still implies it (compatibility)."))
     ap.add_argument("--no-find", action="store_true",
                     help=("Serve without the Find feature: no search overlay, no search-index "
                           "refresh; Sphinx's own search page stays in use."))
@@ -639,7 +657,25 @@ def main() -> None:
                            "with the same --build-dir/--langs/--port/--host as last time. "
                            "Works on all platforms — no shell grep/cut needed."
                        ))
-    args = ap.parse_args()
+    return ap
+
+
+def live_mode(live: bool | None, no_search_html_rebuild: bool) -> bool:
+    """In-place reload: --live/--no-live when given, else the legacy implication
+    of --no-search-html-rebuild (the two used to be one switch)."""
+    return no_search_html_rebuild if live is None else live
+
+
+def select_search(no_find: bool, build_dir: Path) -> Search:
+    """Find for this server: disabled by ``--no-find`` or when not installed."""
+    return DisabledSearch() if no_find else load_search(build_dir)
+
+
+def main() -> None:
+    # Resolve project root (two levels up from this script: tools/ → project/)
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    args = build_parser().parse_args()
 
     # --resume: load last-saved options from the state file, then restart.
     if args.resume:
@@ -799,7 +835,7 @@ def main() -> None:
     if args.open:
         webbrowser.open(f"{base_url}/{default_lang}/")
 
-    _serve_until_stopped(server, reload_marker, args.no_search_html_rebuild)
+    _serve_until_stopped(server, reload_marker, live_mode(args.live, args.no_search_html_rebuild))
 
 
 if __name__ == "__main__":
