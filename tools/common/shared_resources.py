@@ -57,9 +57,16 @@ def resolve_shared_root(configured: str, confdir: Path, build_root: Path) -> Pat
     return Path(build_root) / SHARED_ASSETS_DIRNAME
 
 
+def shared_settings(config):
+    """*config*'s shared-assets settings (``enabled``, ``root`` ...): the only place the
+    orchestration reads them, so a change in how the build configuration stores feature settings
+    is adapted here alone."""
+    return config.shared_assets
+
+
 def shared_dir_for(config) -> Path:
     """The build/shared directory the extension uses for *config* (a MultiLanguageBuildConfig)."""
-    return resolve_shared_root(config.shared_assets.root, config.source_dir, config.build_root)
+    return resolve_shared_root(shared_settings(config).root, config.source_dir, config.build_root)
 
 
 def _replace_atomically(dst: Path, fill: Callable[[Path], object]) -> None:

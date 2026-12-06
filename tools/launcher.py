@@ -212,7 +212,7 @@ def ensure_shared_ready(config: MultiLanguageBuildConfig, quiet: bool, *, owner_
     first, unless it was already built in this run. Nothing is started if English then still has
     not published.
     """
-    if not config.shared_assets.enabled:
+    if not shared_resources.shared_settings(config).enabled:
         return
     shared = shared_resources.shared_dir_for(config)
     problems = shared_resources.readiness_problems(shared)
@@ -356,7 +356,7 @@ def start_live_rebuilders(config: MultiLanguageBuildConfig, children: list[subpr
             commands.child_environment(config, code),
         )
         children.append(child)
-        if code != SHARED_ASSETS_OWNER_LANGUAGE or not config.shared_assets.enabled:
+        if code != SHARED_ASSETS_OWNER_LANGUAGE or not shared_resources.shared_settings(config).enabled:
             continue
         print(f"  [{code}] waiting for build/shared to be published before starting other languages ...",
               flush=True)

@@ -12,8 +12,8 @@ process runs.
 
 from __future__ import annotations
 
-import dataclasses
 import sys
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -29,13 +29,10 @@ from common.constants import SHARED_ASSETS_OWNER_LANGUAGE, SHARED_ASSETS_READY_S
 OWNER = SHARED_ASSETS_OWNER_LANGUAGE
 
 
-def make_config(tmp_path: Path, languages: list[str], *, enabled: bool = True) -> MultiLanguageBuildConfig:
-    config = MultiLanguageBuildConfig.from_inputs(
+def make_config(tmp_path: Path, languages: list[str]) -> MultiLanguageBuildConfig:
+    return MultiLanguageBuildConfig.from_inputs(
         tmp_path, languages=languages, build_root=tmp_path / "build",
         _available_languages=("en", "ru", "vi", "zh-hans"), _po_stats={})
-    # dataclasses.replace, not SharedAssetsConfig(...): the class lives in common.build_config
-    # here and in common.feature_settings after the common-infrastructure packet.
-    return dataclasses.replace(config, shared_assets=dataclasses.replace(config.shared_assets, enabled=enabled))
 
 
 def publish_english(config: MultiLanguageBuildConfig) -> None:
@@ -139,8 +136,9 @@ def test_ensure_with_english_present_and_published_builds_only_the_missing(tmp_p
     assert builds.order == ["vi"]
 
 
-def test_disabled_shared_assets_has_no_gate(tmp_path, builds) -> None:
-    config = make_config(tmp_path, ["vi"], enabled=False)
+def test_disabled_shared_assets_has_no_gate(tmp_path, builds, monkeypatch) -> None:
+    config = make_config(tmp_path, ["vi"])
+    monkeypatch.setattr(shared_resources, "shared_settings", lambda config: SimpleNamespace(enabled=False, root=""))
     launcher.cmd_html(config, "vi", quiet=True)
     assert builds.order == ["vi"]
 
