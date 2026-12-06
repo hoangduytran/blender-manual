@@ -74,18 +74,18 @@ def run_git(args, with_output=False):
         )
 
 
-def run_multiprocess__single(arg_list):
+def run_multiprocess__single(command, arg_list):
     return_codes = [None] * len(arg_list)
     # Single process.
     for args_index, args in enumerate(arg_list):
-        proc = subprocess.Popen([*SPHINX_INTL_CMD, *args])
+        proc = subprocess.Popen([*command, *args])
         proc.wait()
         return_codes[args_index] = proc.returncode
 
     return return_codes
 
 
-def run_multiprocess__multi(arg_list, job_total=1):
+def run_multiprocess__multi(command, arg_list, job_total=1):
     return_codes = [None] * len(arg_list)
 
     # Real multi-processing.
@@ -111,7 +111,7 @@ def run_multiprocess__multi(arg_list, job_total=1):
         sys.stderr.flush()
 
         processes.append(
-            (args_index, subprocess.Popen([*SPHINX_INTL_CMD, *args])))
+            (args_index, subprocess.Popen([*command, *args])))
 
     while processes:
         processes_clear_finished()
@@ -120,21 +120,15 @@ def run_multiprocess__multi(arg_list, job_total=1):
     return return_codes
 
 
-def run_multiprocess(arg_list, job_total=1):
+def run_multiprocess(command, arg_list, job_total=1):
     if job_total <= 1:
-        return run_multiprocess__single(arg_list)
+        return run_multiprocess__single(command, arg_list)
     else:
-        return run_multiprocess__multi(arg_list, job_total)
+        return run_multiprocess__multi(command, arg_list, job_total)
 
 
 # -----------------------------------------------------------------------------
-# Setup Global State
-
-
-if USE_MULTI_PROCESS:
-    CPU_COUNT = multiprocessing.cpu_count()
-else:
-    CPU_COUNT = 1
+# Constants
 
 # --- Environment, directory, and filename literals (declared once) ---
 LANG_ENV_VAR = "LANG"              # env var Python/gettext read for the locale
@@ -147,29 +141,50 @@ MANUAL_SUBDIR = "manual"           # RST source root (holds conf.py)
 CONF_PY_FILENAME = "conf.py"       # Sphinx config scraped for settings
 POT_FILENAME = "blender_manual.pot"  # gettext template merged into each .po
 
-# Python needs utf-8.
-os.environ[LANG_ENV_VAR] = UTF8_LOCALE
-
-# Ensure we're in the repo's base:
+# The repository root (tools/translations/../..).
 ROOT_DIR = os.path.normpath(os.path.join(
     os.path.abspath(os.path.dirname(__file__)), PARENT_DIR, PARENT_DIR))
-os.chdir(ROOT_DIR)
 LOCALE_BUILD_DIR = os.path.join(ROOT_DIR, BUILD_SUBDIR, GETTEXT_SUBDIR)
 
 LOCALE_DIR = os.path.join(ROOT_DIR, LOCALE_SUBDIR)
 
 POT_FILE = os.path.join(LOCALE_DIR, POT_FILENAME)
 
-# sphinx-intl invocation as an argv list, sourced from manual/conf.py so the
-# tool name is declared in one place (see read_sphinx_intl_command).
-SPHINX_INTL_CMD = read_sphinx_intl_command(
-    os.path.join(ROOT_DIR, MANUAL_SUBDIR, CONF_PY_FILENAME))
+
+def gettext_build_argv(source_dir, dest_dir, jobs, conf_dir=None):
+    """``sphinx-build -b gettext`` for the translator catalogue (same as ``make gettext``).
+
+    ``-t legacy_gettext`` makes manual/conf.py use the single ``blender_manual``
+    domain; without it the runtime setting ``gettext_compact = False`` yields
+    one ``.pot`` per document and no ``blender_manual.pot`` to merge.
+    """
+    return [
+        "sphinx-build",
+        "-t", "builder_html",
+        "-t", "legacy_gettext",
+        "-b", "gettext",
+        "-j", str(jobs),
+        *(["-c", str(conf_dir)] if conf_dir is not None else []),
+        # Source.
+        str(source_dir),
+        # Destination.
+        str(dest_dir),
+    ]
 
 
 # -----------------------------------------------------------------------------
 # Main Function
 
 def main():
+    # Python needs utf-8.
+    os.environ[LANG_ENV_VAR] = UTF8_LOCALE
+    # Ensure we're in the repo's base:
+    os.chdir(ROOT_DIR)
+    cpu_count = multiprocessing.cpu_count() if USE_MULTI_PROCESS else 1
+    # sphinx-intl invocation as an argv list, sourced from manual/conf.py so the
+    # tool name is declared in one place (see read_sphinx_intl_command).
+    sphinx_intl_cmd = read_sphinx_intl_command(
+        os.path.join(ROOT_DIR, MANUAL_SUBDIR, CONF_PY_FILENAME))
 
     # ---------------------
     # Update the Locale Dir
@@ -188,16 +203,7 @@ def main():
         shutil.rmtree(LOCALE_BUILD_DIR)
 
     # Same as 'make gettext'.
-    subprocess.check_call([
-        "sphinx-build",
-        "-t", "builder_html",
-        "-b", "gettext",
-        "-j", str(CPU_COUNT),
-        # Source.
-        MANUAL_SUBDIR,
-        # Destination.
-        LOCALE_BUILD_DIR,
-    ])
+    subprocess.check_call(gettext_build_argv(MANUAL_SUBDIR, LOCALE_BUILD_DIR, cpu_count))
 
     # -------------
     # Copy POT File
@@ -228,8 +234,9 @@ def main():
         ])
 
     sphinx_intl_return_codes = run_multiprocess(
+        sphinx_intl_cmd,
         sphinx_intl_arg_list,
-        job_total=CPU_COUNT,
+        job_total=cpu_count,
     )
 
     if set(sphinx_intl_return_codes) - {0}:
@@ -238,7 +245,7 @@ def main():
             if returncode != 0:
                 _logger.warning(
                     "returncode: %s from command: %s %s",
-                    returncode, " ".join(SPHINX_INTL_CMD), arg,
+                    returncode, " ".join(sphinx_intl_cmd), arg,
                 )
         _logger.warning("Some manual corrections might need to be done.")
     del sphinx_intl_return_codes, sphinx_intl_arg_list
