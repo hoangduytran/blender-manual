@@ -20,7 +20,7 @@ import pytest
 from sphinx.config import Config
 from sphinx.util.tags import Tags
 
-from conftest import REPO_ROOT
+from incremental_fixture import REPO_ROOT
 
 import serve_docs  # noqa: E402
 from common.incremental_hook import DisabledIncremental, load_incremental  # noqa: E402
@@ -106,3 +106,13 @@ def test_conf_uses_shards_with_the_feature_and_sphinx_catalogue_without(tmp_path
     assert raw_with["gettext_compact"] is False and raw_with["gettext_auto_build"] is False
     assert (raw_without["gettext_compact"], raw_without["gettext_auto_build"], raw_without["locale_dirs"]) == (
         "blender_manual", True, ["../locale/"])
+
+
+def test_stopping_the_feature_closes_its_rebuilder_and_disabled_stop_is_harmless() -> None:
+    DisabledIncremental().stop()
+    IncrementalFeature().stop()                          # never asked for a listener: nothing to close
+    feature = IncrementalFeature()
+    rebuilder = feature.po_listener()
+    assert feature.po_listener() is rebuilder           # one rebuilder per server
+    feature.stop()
+    assert rebuilder.scheduler.wait_idle(0) and rebuilder.scheduler._closed

@@ -81,7 +81,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
 from common.po_changes import PoChangeListener, start_watcher  # type: ignore[import-not-found]  # noqa: E402
-from common.incremental_hook import Incremental, load_incremental  # type: ignore[import-not-found]  # noqa: E402
+from common.incremental_hook import DisabledIncremental, Incremental, load_incremental  # type: ignore[import-not-found]  # noqa: E402
 from common.search_hook import DisabledSearch, Search, load_search  # type: ignore[import-not-found]  # noqa: E402
 from serve_repeatable import make_repeatable_pills  # noqa: E402
 
@@ -294,6 +294,7 @@ class DocsHandler(BaseHTTPRequestHandler):
     quiet: bool = False
     default_language: str = DEFAULT_LANGUAGE
     search: Search = DisabledSearch()   # the Find feature (tools/search/), set in main()
+    incremental: Incremental = DisabledIncremental()   # Incremental LiveHTML (tools/incremental/), set in main()
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         if self.quiet:
@@ -599,6 +600,9 @@ def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -
         if reload_supported:
             marker.unlink(missing_ok=True)
         server.server_close()
+        # Before exiting or re-executing: no rebuild child may outlive this
+        # process and overlap the next server's rebuild of the same output.
+        DocsHandler.incremental.stop()
     if reload_requested:
         # Keep the PID that liveall is waiting on, and keep the original
         # build configuration. Skip the startup port-kill and browser launch.
@@ -851,8 +855,9 @@ def main() -> None:
     # No consumer, no watcher.
     DocsHandler.search = select_search(args.no_find, Path(args.build_dir))
     DocsHandler.search.start(available)
+    DocsHandler.incremental = load_incremental(args.no_incremental)
     start_watcher(Path(project_root),
-                  po_listeners(DocsHandler.search, load_incremental(args.no_incremental),
+                  po_listeners(DocsHandler.search, DocsHandler.incremental,
                                Path(project_root), rebuild_html=not args.no_search_html_rebuild),
                   build_config)
 

@@ -122,3 +122,17 @@ def test_a_failing_listener_neither_stops_the_others_nor_the_watcher(project: Pa
     _write_po(project, "vi", "Chào bạn", 300)
     watcher.poll()
     assert [name for name, _ in log] == ["html", "html"]
+
+
+def test_an_idle_po_notifies_nobody_and_a_save_without_rendered_change_says_so(project: Path) -> None:
+    log: list = []
+    watcher = PoChangeWatcher(project, [Recorder("html", log)], _config(project))
+    for _ in range(3):
+        watcher.poll()
+    assert log == []                                               # unchanged PO: no notification
+    _write_po(project, "vi", "Xin chào", 200)                      # saved, same content
+    watcher.poll()
+    _write_po(project, "vi", "Chào", 300)
+    watcher.poll()
+    assert [(c.renders_the_same, c.changed_entries) for _, c in log] == [
+        (True, frozenset()), (False, frozenset({"Hello"}))]

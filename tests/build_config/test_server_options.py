@@ -28,3 +28,35 @@ def test_option_combinations(argv: list[str], live: bool, html_rebuild: bool, fi
 
 def test_live_and_no_live_are_exclusive_last_wins() -> None:
     assert serve_docs.build_parser().parse_args(["--live", "--no-live"]).live is False
+
+
+class _Stoppable:
+    def __init__(self) -> None:
+        self.stopped = 0
+
+    def po_listener(self):
+        return None
+
+    def stop(self) -> None:
+        self.stopped += 1
+
+
+class _Server:
+    def __init__(self, exc: BaseException) -> None:
+        self.exc = exc
+
+    def serve_forever(self) -> None:
+        raise self.exc
+
+    def server_close(self) -> None:
+        pass
+
+
+@pytest.mark.parametrize("exc", [KeyboardInterrupt(), serve_docs._ReloadServer()], ids=["ctrl-c", "reload"])
+def test_shutdown_and_reload_stop_incremental_rebuilds_first(tmp_path, monkeypatch, exc) -> None:
+    """No rebuild child may outlive the server and overlap the next server's rebuild."""
+    incremental = _Stoppable()
+    monkeypatch.setattr(serve_docs.DocsHandler, "incremental", incremental)
+    monkeypatch.setattr(serve_docs.os, "execv", lambda *a: None)
+    serve_docs._serve_until_stopped(_Server(exc), tmp_path / "marker", live=False)
+    assert incremental.stopped == 1

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import REPO_ROOT, Project, entry  # noqa: E402
+from incremental_fixture import REPO_ROOT, Project, entry  # noqa: E402
 from common import build_commands  # noqa: E402
 from common.po_changes import PoChange  # noqa: E402
 from incremental.html_rebuild import RebuildRequest, rebuild_html  # noqa: E402

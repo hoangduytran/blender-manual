@@ -25,6 +25,7 @@ class Incremental(Protocol):
     """What the docs server needs from Incremental LiveHTML."""
 
     def po_listener(self) -> PoChangeListener | None: ...
+    def stop(self) -> None: ...
 
 
 class DisabledIncremental:
@@ -32,6 +33,9 @@ class DisabledIncremental:
 
     def po_listener(self) -> PoChangeListener | None:
         return None
+
+    def stop(self) -> None:
+        pass
 
 
 def load_incremental(disabled: bool = False) -> Incremental:

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import Project, entry  # noqa: E402
+from incremental_fixture import Project, entry  # noqa: E402
 from incremental import compiler  # noqa: E402
 
 GOLDEN_OLD_CACHE = Path(__file__).parent / "data" / "cache_v3_before_extraction.pickle"

@@ -10,7 +10,7 @@ Run: python3 -m pytest tests/incremental/test_entry_identity.py -q
 
 from __future__ import annotations
 
-from conftest import entry
+from incremental_fixture import entry
 
 
 def test_context_entry_does_not_replace_the_plain_msgid(project) -> None:

@@ -15,16 +15,28 @@ One rebuild (:func:`rebuild_html`)
     :class:`RebuildResult`; it is ``ok`` only when both steps returned 0.
 
 Many rebuilds (:class:`RebuildScheduler`)
-    At most one rebuild per language runs at a time. Changes that arrive
-    while it runs are merged into one pending request, which runs as soon as
-    the current one ends: they are coalesced, never dropped and never run
-    concurrently on the same output. A failed request is kept and merged into
-    the next change, so its pages are rebuilt then; it is not retried on its
-    own (a broken PO would otherwise loop).
+    One worker runs every rebuild, for all languages, one at a time: two
+    builds never overlap, whether of one language (same output) or of two
+    (shared assets under ``build/shared``). Changes that arrive while a
+    rebuild runs are merged per language into one pending request, which runs
+    next and reads the PO as it is then: they are coalesced, never dropped.
+    A failed request is kept and merged into the next change of its language,
+    so its pages are rebuilt then; it is not retried on its own (a broken PO
+    would otherwise loop). A PO save that cannot change a rendered page
+    (:attr:`~common.po_changes.PoChange.renders_the_same`) starts no rebuild,
+    unless a failed one is waiting: then that save is the retry.
+
+Shutdown (:meth:`RebuildScheduler.close`)
+    New changes are refused, pending requests are dropped (logged), the
+    running child process is terminated and the worker is waited for. Nothing
+    is lost for good: the shard cache is written only after a successful
+    compile, and Sphinx rewrites any page whose doctree is newer than its HTML,
+    so the next build of that language catches up.
 """
 
 from __future__ import annotations
 
+import signal
 import subprocess
 import threading
 import time
@@ -93,49 +105,96 @@ def rebuild_html(request: RebuildRequest, run: Runner = subprocess.run) -> Rebui
 
 
 class RebuildScheduler:
-    """One worker per language at a time; changes arriving meanwhile are coalesced."""
+    """One worker for every language; changes arriving meanwhile are coalesced per language."""
 
-    def __init__(self, rebuild: Callable[[RebuildRequest], RebuildResult] = rebuild_html) -> None:
-        self._rebuild = rebuild
+    def __init__(self, rebuild: Callable[[RebuildRequest], RebuildResult] | None = None) -> None:
+        self._rebuild = rebuild if rebuild is not None else self._rebuild_with_children
         self._cond = threading.Condition()
-        self._pending: dict[str, RebuildRequest] = {}
+        self._pending: dict[str, RebuildRequest] = {}      # insertion order = run order
         self._failed: dict[str, RebuildRequest] = {}
-        self._running: set[str] = set()
+        self._busy = False
+        self._closed = False
+        self._child: subprocess.Popen | None = None
         self.results: list[RebuildResult] = []
 
     def submit(self, change: PoChange) -> None:
         request = RebuildRequest.from_change(change)
         lang = request.language
         with self._cond:
-            for earlier in (self._failed.pop(lang, None), self._pending.get(lang)):
+            if self._closed:
+                _logger.debug("[po_html] closed; ignoring the %s change", lang)
+                return
+            if change.renders_the_same and lang not in self._failed:
+                _logger.debug("[po_html] %s: no rendered change; no rebuild", lang)
+                return
+            for earlier in (self._failed.pop(lang, None), self._pending.pop(lang, None)):
                 if earlier is not None:
                     request = earlier.merge(request)
             self._pending[lang] = request
-            if lang in self._running:
+            if self._busy:
                 return
-            self._running.add(lang)
-        threading.Thread(target=self._work, args=(lang,), name=f"po-html-{lang}", daemon=True).start()
+            self._busy = True
+        threading.Thread(target=self._work, name="po-html-rebuild", daemon=True).start()
 
     def wait_idle(self, timeout: float | None = None) -> bool:
         """Block until no rebuild is running or pending; False on timeout."""
         with self._cond:
-            return self._cond.wait_for(lambda: not self._running, timeout)
+            return self._cond.wait_for(lambda: not self._busy, timeout)
 
-    def _work(self, lang: str) -> None:
+    def close(self, timeout: float = 30.0) -> bool:
+        """Refuse new changes, drop pending ones, stop the running child; True once idle."""
+        with self._cond:
+            self._closed = True
+            dropped = sorted(self._pending)
+            self._pending.clear()
+            child = self._child
+        if dropped:
+            _logger.info("[po_html] shutdown: pending rebuild(s) dropped for %s; the next build catches up",
+                         ", ".join(dropped))
+        if child is not None:
+            child.terminate()
+        if self.wait_idle(timeout):
+            return True
+        with self._cond:
+            child = self._child
+        if child is not None:
+            child.kill()
+        return self.wait_idle(timeout)
+
+    def _rebuild_with_children(self, request: RebuildRequest) -> RebuildResult:
+        return rebuild_html(request, run=self._run_child)
+
+    def _run_child(self, argv, **kwargs) -> subprocess.CompletedProcess:
+        """``subprocess.run`` whose child :meth:`close` can terminate; none starts once closed."""
+        kwargs.pop("check", None)
+        with self._cond:
+            if self._closed:
+                return subprocess.CompletedProcess(argv, -signal.SIGTERM)
+            child = self._child = subprocess.Popen(argv, **kwargs)
+        try:
+            return subprocess.CompletedProcess(argv, child.wait())
+        finally:
+            with self._cond:
+                self._child = None
+
+    def _work(self) -> None:
         while True:
             with self._cond:
-                request = self._pending.pop(lang, None)
-                if request is None:
-                    self._running.discard(lang)
+                if not self._pending:
+                    self._busy = False
                     self._cond.notify_all()
                     return
+                lang = next(iter(self._pending))
+                request = self._pending.pop(lang)
             result = self._run_one(request)
             with self._cond:
                 self.results.append(result)
-                if not result.ok and lang not in self._pending:
-                    self._failed[lang] = request
-                elif not result.ok:
-                    self._pending[lang] = request.merge(self._pending[lang])
+                if not result.ok and not self._closed:
+                    later = self._pending.pop(lang, None)
+                    if later is None:
+                        self._failed[lang] = request
+                    else:
+                        self._pending[lang] = request.merge(later)
 
     def _run_one(self, request: RebuildRequest) -> RebuildResult:
         try:
@@ -149,7 +208,6 @@ class RebuildScheduler:
                             request.language, result.stage, result.returncode, result.detail)
         return result
 
-
 class PoHtmlRebuilder:
     """Hand each PO change to a :class:`RebuildScheduler`."""
 
@@ -161,3 +219,6 @@ class PoHtmlRebuilder:
 
     def on_po_change(self, change: PoChange) -> None:
         self.scheduler.submit(change)
+
+    def close(self, timeout: float = 30.0) -> bool:
+        return self.scheduler.close(timeout)

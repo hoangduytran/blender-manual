@@ -14,12 +14,13 @@ Run: python3 -m pytest tests/incremental/test_html_rebuild.py -q
 
 from __future__ import annotations
 
+import sys
 import threading
 
 import pytest
 
 from common.po_changes import PoChange  # noqa: E402
-from conftest import Project, entry  # noqa: E402
+from incremental_fixture import Project, entry  # noqa: E402
 from incremental import html_rebuild  # noqa: E402
 from incremental.html_rebuild import PoHtmlRebuilder, RebuildRequest, RebuildResult, RebuildScheduler  # noqa: E402
 
@@ -152,3 +153,70 @@ def test_rebuilder_hands_every_change_to_its_scheduler(ready: Project) -> None:
     assert rebuilder.scheduler.wait_idle(WAIT)
     assert rebuild.seen == [frozenset({"a"})]
     assert rebuilder.needs_initial_refresh("vi", ready.po) is False
+
+
+def test_two_languages_never_build_at_once(ready: Project) -> None:
+    """Different outputs, but shared assets (build/shared): one worker for all languages."""
+    rebuild = _GatedRebuild()
+    scheduler = RebuildScheduler(rebuild)
+    scheduler.submit(_change(ready, "a"))
+    assert rebuild.started.wait(WAIT)
+    scheduler.submit(PoChange("ru", ready.po, frozenset(), frozenset({"r"}), ready.config))
+    rebuild.release.set()
+    assert scheduler.wait_idle(WAIT)
+    assert rebuild.seen == [frozenset({"a"}), frozenset({"r"})] and rebuild.peak == 1
+    assert [r.language for r in scheduler.results] == ["vi", "ru"]
+
+
+def test_the_follow_up_reads_the_po_as_it_is_when_it_runs(ready: Project) -> None:
+    contents: list[str] = []
+    gate = _GatedRebuild()
+
+    def rebuild(request: RebuildRequest) -> RebuildResult:
+        contents.append(request.po_path.read_text(encoding="utf-8"))
+        return gate(request)
+
+    scheduler = RebuildScheduler(rebuild)
+    scheduler.submit(_change(ready, "a"))
+    assert gate.started.wait(WAIT)
+    for value in ("v2", "v3"):
+        ready.write_po(entry("A", value))
+        scheduler.submit(_change(ready, "a"))
+    gate.release.set()
+    assert scheduler.wait_idle(WAIT)
+    assert len(contents) == 2 and '"v3"' in contents[1]
+
+
+def _same(project: Project) -> PoChange:
+    return PoChange("vi", project.po, frozenset(), frozenset(), project.config, compared=True)
+
+
+def test_a_save_that_renders_the_same_starts_no_rebuild_unless_one_failed(ready: Project) -> None:
+    rebuild = _GatedRebuild([False, True])
+    rebuild.release.set()
+    scheduler = RebuildScheduler(rebuild)
+    scheduler.submit(_same(ready))
+    assert scheduler.wait_idle(WAIT) and rebuild.seen == []            # idle server: nothing rebuilt
+    scheduler.submit(_change(ready, "a"))
+    assert scheduler.wait_idle(WAIT) and [r.ok for r in scheduler.results] == [False]
+    scheduler.submit(_same(ready))                                     # saving again retries the failure
+    assert scheduler.wait_idle(WAIT)
+    assert [r.ok for r in scheduler.results] == [False, True] and rebuild.seen[-1] == frozenset({"a"})
+
+
+def test_close_stops_the_running_child_drops_pending_work_and_refuses_more(ready: Project) -> None:
+    started = threading.Event()
+    scheduler = RebuildScheduler()
+
+    def run(argv, **kwargs):
+        started.set()
+        return scheduler._run_child([sys.executable, "-c", "import threading; threading.Event().wait()"], **kwargs)
+
+    scheduler._rebuild = lambda request: html_rebuild.rebuild_html(request, run=run)
+    scheduler.submit(_change(ready, "a"))
+    assert started.wait(WAIT)
+    scheduler.submit(_change(ready, "b"))                              # pending behind the running one
+    assert scheduler.close(WAIT)
+    assert [(r.ok, r.stage, r.documents) for r in scheduler.results] == [(False, "mo", frozenset({"a"}))]
+    scheduler.submit(_change(ready, "c"))
+    assert scheduler.wait_idle(WAIT) and len(scheduler.results) == 1

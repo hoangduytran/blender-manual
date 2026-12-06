@@ -56,6 +56,12 @@ class PoChange:
     affected_documents: frozenset[str]   # Sphinx docnames, before or after the change; empty: unknown
     build_config: MultiLanguageBuildConfig | None   # None: language not in the configuration
     initial: bool = False              # startup catch-up rather than an edit
+    compared: bool = False             # two readable versions were compared: changed_entries is exact
+
+    @property
+    def renders_the_same(self) -> bool:
+        """True when the edit cannot change a rendered page (e.g. a fuzzy entry edited, or a save)."""
+        return self.compared and not self.initial and not self.changed_entries
 
 
 class PoChangeListener(Protocol):
@@ -196,11 +202,12 @@ class PoChangeWatcher(threading.Thread):
         state.last_mtime = new_mtime
         new_entries = load_po_entries(state.po_path, self.source_dir)
         keys, documents = diff_entries(state.entries, new_entries)
+        compared = state.entries is not None and new_entries is not None
         state.entries = new_entries
         change = PoChange(language=lang, po_path=state.po_path, changed_entries=keys,
                           affected_documents=documents,
                           build_config=config_for(self.project_root, lang, self.build_config),
-                          initial=initial)
+                          initial=initial, compared=compared)
         _logger.debug("[po_changes] %s: %d entr(y/ies), %d page(s) changed",
                       lang, len(keys), len(documents))
         for listener in self.listeners:
