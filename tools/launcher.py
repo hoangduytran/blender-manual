@@ -252,13 +252,16 @@ def ensure_shared_ready(config: MultiLanguageBuildConfig, quiet: bool, *, owner_
     """
     if not shared_resources.shared_settings(config).enabled:
         return
-    shared = shared_resources.shared_dir_for(config)
-    problems = shared_resources.readiness_problems(shared)
-    if problems and not owner_built:
+
+    def build_owner(problems: list[str]) -> bool:
+        if owner_built:
+            return False                     # built in this run and still not published
         print(f"  [shared] {'; '.join(problems)}: building {SHARED_ASSETS_OWNER_LANGUAGE} first "
               "(the only writer of build/shared).", flush=True)
-        build_language(config, SHARED_ASSETS_OWNER_LANGUAGE, quiet=quiet)
-        problems = shared_resources.readiness_problems(shared)
+        build_language(config, SHARED_ASSETS_OWNER_LANGUAGE, quiet=quiet)   # SystemExit on failure
+        return True
+
+    problems = shared_resources.ensure_published(shared_resources.shared_dir_for(config), build_owner)
     if problems:
         print(f"launcher: shared resources not ready after the {SHARED_ASSETS_OWNER_LANGUAGE} build: "
               f"{'; '.join(problems)}; no other language started.", file=sys.stderr)
