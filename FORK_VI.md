@@ -103,9 +103,19 @@ các catalô PO thay vì chỉ mục mặc định chỉ-tiếng-Anh của Sphin
   [build_files/extensions/search_index_builder.py](build_files/extensions/search_index_builder.py)
   dựng chỉ mục tiếng Anh thẳng từ cây tài liệu (doctree) — tương đương với
   `blender_manual.pot` ở ngôn ngữ nguồn.
-- Phần bên trong của tìm kiếm: [tools/search/](tools/search/) (`index_builder.py`,
+- So khớp Unicode thuần, không dùng bộ tách gốc từ: tìm kiếm có sẵn của Sphinx
+  chạy bộ tách gốc từ Snowball tiếng Anh, làm hỏng tiếng Việt (`này` → `nay`).
+  Tùy chọn: Regex (mặc định), Phân biệt chữ hoa/thường và Nguyên từ. Gõ không
+  dấu vẫn khớp văn bản có dấu (`thuat ngu` tìm thấy `Thuật Ngữ`).
+- Khi máy chủ đang chạy, `search.html?q=…` của Sphinx chuyển sang lớp phủ tìm
+  kiếm. Không có máy chủ (HTML tĩnh), trang tìm kiếm của Sphinx vẫn hoạt động.
+- `serve_docs.py` chỉ giữ một điểm nối, `search.integration.load_search()`;
+  tính năng nằm trong [tools/search/](tools/search/): `feature.py`,
+  `integration.py`, `endpoint.py`, `ui.py` + `overlay.html`, cùng `index_builder.py`,
   `index_loader.py`, `index_searcher.py`, `po_parser.py`, `po_watcher.py`,
-  `section_map.py`, `searchable_record.py`).
+  `section_map.py`, `searchable_record.py`.
+- `--no-search-html-rebuild`: khi PO thay đổi chỉ làm mới chỉ mục tìm kiếm,
+  không dựng lại HTML.
 
 ### 4. Thẻ gợi ý khi đọc (repeatable-record)
 

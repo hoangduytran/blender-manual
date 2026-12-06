@@ -149,6 +149,15 @@ SEARCH_DEFAULT_LIMIT: int = 200
 SEARCH_DEFAULT_LANG: str = "vi"
 
 # ---------------------------------------------------------------------------
+# Find overlay served by tools/serve_docs.py (tools/search/)
+# ---------------------------------------------------------------------------
+
+SEARCH_API_PATH: str = "/api/search"            # SSE search endpoint
+SEARCH_OVERLAY_PARAM: str = "ls-q"              # ?ls-q=<query> opens the overlay on load
+SEARCH_OVERLAY_FILENAME: str = "overlay.html"   # overlay template, next to tools/search/ui.py
+SPHINX_SEARCH_PAGE: str = "search.html"         # Sphinx's own search page, redirected to the overlay
+
+# ---------------------------------------------------------------------------
 # SearchHit scoring weights
 #
 # Final score = base_or_exact + msgstr_bonus.

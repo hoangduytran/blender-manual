@@ -1,3 +1,7 @@
+> **Superseded (historical).** This first plan walked the built HTML at query time.
+> The implemented Find uses per-language PO search indexes (`tools/search/`); see
+> `FORK.md` §3 and `tests/20260620_095038_po-pickle-search-index-plan-v2.md`.
+
 # Plan: Server-Side Python Search in serve_docs.py
 
 ## Problem

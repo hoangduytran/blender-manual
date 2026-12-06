@@ -23,14 +23,11 @@ Usage:
 """
 
 import argparse
-import dataclasses
-import json
 import mimetypes
 import os
 import signal
 import subprocess
 import sys
-import threading
 import time
 import urllib.parse
 import webbrowser
@@ -50,12 +47,12 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     LOCALE_DIR,
     PO_FILENAME,
     REPEATABLE_PO_FILENAME,
-    SEARCH_INDEX_FILENAME,
-    SearchField,
+    SEARCH_API_PATH,
 )
 
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
+from search.integration import DisabledSearch, Search, load_search  # noqa: E402
 from serve_repeatable import make_repeatable_pills  # noqa: E402
 
 _logger = _get_logger(__name__)
@@ -64,16 +61,6 @@ _logger = _get_logger(__name__)
 def debug_log(message: str, *args: object, **_kw: object) -> None:
     _logger.debug(message, *args)
 
-# PO-based search engine (tools/search/)
-try:
-    from search.index_loader import invalidate_cache, load_index_for, prewarm
-    from search.index_searcher import run_parallel_search, shutdown_pool
-    from search.po_watcher import MultiPOWatcher
-    from search.searchable_record import SearchRequest
-    _SEARCH_AVAILABLE = True
-except ImportError as _e:
-    debug_log("PO search engine not available: %s", _e)
-    _SEARCH_AVAILABLE = False
 
 
 # ---------------------------------------------------------------------------
@@ -227,263 +214,6 @@ def _make_lang_switcher_js(current_lang: str, available: list[str]) -> str:
 """
 
 
-def _make_search_ui_snippet(lang: str) -> str:
-    """Return the search overlay HTML+CSS+JS injected before </body>.
-
-    Keyboard shortcut: press '/' to open.  Esc to close.
-
-    Three independent checkboxes below the input:
-      [x] Regex   [ ] Case Sensitive   [ ] Whole Word
-
-    Options are sent as ?regex=1&cs=0&ww=0 to /api/search.
-    Results stream in via SSE; each hit deep-links via Text Fragment URLs.
-    """
-    lang_js = json.dumps(lang)
-    return f"""
-<!-- PO search overlay — injected by tools/serve_docs.py -->
-<style>
-#ls-overlay{{
-  display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);
-  z-index:9999;align-items:flex-start;justify-content:center;padding-top:8vh
-}}
-#ls-panel{{
-  background:#fff;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.25);
-  width:min(680px,96vw);max-height:80vh;display:flex;flex-direction:column;
-  overflow:hidden
-}}
-#ls-head{{padding:.75rem 1rem .5rem;border-bottom:1px solid #e8e8e8}}
-#ls-row1{{display:flex;gap:.5rem;align-items:center}}
-#ls-input{{
-  flex:1;padding:.45rem .7rem;font-size:1rem;border:1px solid #ccc;
-  border-radius:5px;min-width:0;outline:none
-}}
-#ls-input:focus{{border-color:#2980b9;box-shadow:0 0 0 2px rgba(41,128,185,.2)}}
-#ls-close{{
-  background:none;border:none;font-size:1.3rem;cursor:pointer;
-  color:#888;padding:0 .3rem;line-height:1
-}}
-#ls-close:hover{{color:#333}}
-#ls-opts{{display:flex;gap:.75rem;margin-top:.5rem;flex-wrap:wrap;align-items:center}}
-.ls-opt{{
-  display:flex;align-items:center;gap:.25rem;font-size:.8rem;
-  color:#555;cursor:pointer;user-select:none
-}}
-.ls-opt input[type=checkbox]{{cursor:pointer;accent-color:#2980b9}}
-#ls-status{{
-  font-size:.8rem;color:#888;padding:.3rem 1rem .2rem;
-  border-bottom:1px solid #f0f0f0;min-height:1.6rem
-}}
-#ls-results{{overflow-y:auto;padding:.5rem 1rem 1rem;flex:1}}
-.ls-hit{{
-  border-bottom:1px solid #f0f0f0;padding:.6rem 0;display:flex;
-  flex-direction:column;gap:.2rem
-}}
-.ls-hit:last-child{{border-bottom:none}}
-.ls-hit a{{
-  color:#2980b9;text-decoration:none;font-size:.9rem;font-weight:500
-}}
-.ls-hit a:hover{{text-decoration:underline}}
-.ls-breadcrumb{{font-size:.75rem;color:#27ae60;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-.ls-snippet{{font-size:.85rem;color:#555;line-height:1.5}}
-.ls-snippet mark{{background:#fff176;color:inherit;padding:0 1px;border-radius:2px}}
-#ls-empty{{color:#888;font-size:.9rem;padding:.5rem 0}}
-</style>
-
-<div id="ls-overlay" role="dialog" aria-modal="true" aria-label="Search manual">
-  <div id="ls-panel">
-    <div id="ls-head">
-      <div id="ls-row1">
-        <input id="ls-input" type="search" placeholder="Search (Regex mode by default)…"
-               autocomplete="off" aria-label="Search manual" spellcheck="false">
-        <button id="ls-close" aria-label="Close search">✕</button>
-      </div>
-      <div id="ls-opts" role="group" aria-label="Search options">
-        <label class="ls-opt" title="Treat query as a regular expression">
-          <input type="checkbox" id="ls-regex" checked> Regex
-        </label>
-        <label class="ls-opt" title="Match uppercase and lowercase separately">
-          <input type="checkbox" id="ls-cs"> Case Sensitive
-        </label>
-        <label class="ls-opt" title="Only match whole words (not mid-word substrings)">
-          <input type="checkbox" id="ls-ww"> Whole Word
-        </label>
-      </div>
-    </div>
-    <div id="ls-status"></div>
-    <div id="ls-results" role="list"></div>
-  </div>
-</div>
-
-<script>
-(function(){{
-  var LANG = {lang_js};
-  var overlay  = document.getElementById('ls-overlay');
-  var panel    = document.getElementById('ls-panel');
-  var input    = document.getElementById('ls-input');
-  var closeBtn = document.getElementById('ls-close');
-  var status   = document.getElementById('ls-status');
-  var results  = document.getElementById('ls-results');
-  var cbRegex  = document.getElementById('ls-regex');
-  var cbCs     = document.getElementById('ls-cs');
-  var cbWw     = document.getElementById('ls-ww');
-
-  var currentES = null;
-  var debTimer  = null;
-  var total     = 0;
-
-  /* ---- option checkboxes: re-search on change ---- */
-  [cbRegex, cbCs, cbWw].forEach(function(cb){{
-    cb.addEventListener('change', function(){{ _doSearch(input.value.trim()); }});
-  }});
-
-  /* ---- open/close ---- */
-  function open(q){{
-    overlay.style.display = 'flex';
-    if (q !== undefined) input.value = q;
-    input.focus();
-    input.select();
-    if (q) _doSearch(q);
-  }}
-  function close(){{
-    overlay.style.display = 'none';
-    _cancel();
-  }}
-
-  // Global hook so search.html redirect and sidebar form can open us
-  window._lsOpen = open;
-
-  document.addEventListener('keydown', function(e){{
-    var tag = document.activeElement ? document.activeElement.tagName : '';
-    if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA'){{
-      e.preventDefault();
-      open();
-    }}
-    if (e.key === 'Escape' && overlay.style.display !== 'none') close();
-  }});
-  closeBtn.addEventListener('click', close);
-  overlay.addEventListener('click', function(e){{
-    if (!panel.contains(e.target)) close();
-  }});
-
-  /* ---- intercept Sphinx sidebar search form ---- */
-  function _interceptSphinxForms(){{
-    document.querySelectorAll('form[action*="search.html"]').forEach(function(form){{
-      form.addEventListener('submit', function(e){{
-        e.preventDefault();
-        var qf = form.querySelector('input[name="q"]');
-        if (qf) open(qf.value.trim());
-      }});
-    }});
-  }}
-  if (document.readyState === 'loading'){{
-    document.addEventListener('DOMContentLoaded', _interceptSphinxForms);
-  }} else {{
-    _interceptSphinxForms();
-  }}
-
-  /* ---- auto-open when URL has ?ls-q= (set by search.html redirect) ---- */
-  (function(){{
-    var params = new URLSearchParams(window.location.search);
-    var lsq = params.get('ls-q');
-    if (lsq){{
-      if (document.readyState === 'loading'){{
-        document.addEventListener('DOMContentLoaded', function(){{ open(lsq); }});
-      }} else {{
-        setTimeout(function(){{ open(lsq); }}, 0);
-      }}
-    }}
-  }})();
-
-  /* ---- search ---- */
-  input.addEventListener('input', function(){{
-    clearTimeout(debTimer);
-    debTimer = setTimeout(function(){{ _doSearch(input.value.trim()); }}, 300);
-  }});
-
-  function _cancel(){{
-    if (currentES){{ currentES.close(); currentES = null; }}
-    clearTimeout(debTimer);
-  }}
-
-  function _doSearch(q){{
-    _cancel();
-    results.innerHTML = '';
-    total = 0;
-    if (!q){{ status.textContent = ''; return; }}
-
-    status.textContent = 'Searching…';
-    var url = '/api/search?q=' + encodeURIComponent(q)
-            + '&lang='  + encodeURIComponent(LANG)
-            + '&regex=' + (cbRegex.checked ? '1' : '0')
-            + '&cs='    + (cbCs.checked    ? '1' : '0')
-            + '&ww='    + (cbWw.checked    ? '1' : '0');
-    var es = new EventSource(url);
-    currentES = es;
-
-    es.onmessage = function(evt){{
-      var d = JSON.parse(evt.data);
-      if (d.hits && d.hits.length){{
-        d.hits.forEach(function(h){{ _appendHit(h); }});
-      }}
-      if (d.done){{
-        status.textContent = total ? total + ' result' + (total !== 1 ? 's' : '') : 'No results';
-        if (!total) results.innerHTML = '<div id="ls-empty">No results for <strong>' + _esc(q) + '</strong></div>';
-        es.close(); currentES = null;
-      }}
-    }};
-
-    es.onerror = function(){{
-      status.textContent = 'Search error';
-      if (es){{ es.close(); currentES = null; }}
-    }};
-  }}
-
-  function _appendHit(h){{
-    total++;
-    var li = document.createElement('div');
-    li.className = 'ls-hit';
-    li.setAttribute('role', 'listitem');
-
-    // Deep-link: page + section anchor + Text Fragment (:~:text=…)
-    // Clicking opens the page, scrolls to #section, and the browser
-    // highlights the matched span automatically (Chrome/Edge/Safari/Firefox).
-    var href = h.fragment_url || (h.html_page + h.section_key);
-
-    // Section label: strip leading /<lang>/ from the page path, keep section
-    var pageLabel = (h.html_page || '').replace(/^\\/[^/]+\\//, '');
-    var secLabel  = (h.section_key || '').replace(/^#/, '').replace(/-/g, ' ');
-
-    var a = document.createElement('a');
-    a.href = href;
-    a.title = 'Open page and jump to section';
-    a.textContent = pageLabel + (secLabel ? ' › ' + secLabel : '');
-
-    // Breadcrumb: full URL path so the user can see exactly where it lives
-    var bc = document.createElement('div');
-    bc.className = 'ls-breadcrumb';
-    bc.textContent = href.split(':~:')[0];   // strip :~:text= for display
-
-    // Snippet with <mark>…</mark> around the matched span
-    var snip = document.createElement('div');
-    snip.className = 'ls-snippet';
-    snip.innerHTML = h.snippet || '';
-
-    li.appendChild(a);
-    li.appendChild(bc);
-    li.appendChild(snip);
-    results.appendChild(li);
-  }}
-
-  function _esc(s){{
-    return String(s)
-      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
-      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  }}
-}})();
-</script>
-"""
-
-
 def _make_livereload_js(token: str) -> str:
     """Return the live-reload JS snippet injected just before </body>.
 
@@ -532,10 +262,8 @@ class DocsHandler(BaseHTTPRequestHandler):
     default_lang: str = "en"
     available_langs: list[str] = ["en"]
     quiet: bool = False
-    # Search index constants from ConfigRecord / conf.py (set in main())
-    search_index_filename: str = SEARCH_INDEX_FILENAME
-    html_builder_name: str = HTML_BUILDER_NAME
     default_language: str = DEFAULT_LANGUAGE
+    search: Search = DisabledSearch()   # the Find feature (tools/search/), set in main()
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         if self.quiet:
@@ -593,9 +321,8 @@ class DocsHandler(BaseHTTPRequestHandler):
             return
 
         # PO-based search SSE endpoint — language-agnostic route
-        if path == "/api/search":
-            qs = urllib.parse.parse_qs(parsed.query)
-            self._handle_api_search(qs)
+        if path == SEARCH_API_PATH:
+            self.search.serve(self, parsed.query)
             return
 
         # Detect language from URL prefix
@@ -614,13 +341,11 @@ class DocsHandler(BaseHTTPRequestHandler):
             self._send_404()
             return
 
-        # Intercept Sphinx search.html → redirect to our overlay
-        if path.endswith("/search.html") and _SEARCH_AVAILABLE:
-            qs_dict = urllib.parse.parse_qs(parsed.query)
-            q = qs_dict.get("q", [""])[0].strip()
-            if q:
-                self._redirect(f"/{lang}/?ls-q={urllib.parse.quote(q)}")
-                return
+        # Sphinx search.html?q=… → the Find overlay
+        overlay_url = self.search.redirect(lang, path, parsed.query)
+        if overlay_url:
+            self._redirect(overlay_url)
+            return
 
         # Map URL path to filesystem path (use per-lang dir, may differ from build_dir/lang)
         sub = path[len(f"/{lang}"):]  # everything after /<lang>
@@ -677,102 +402,6 @@ class DocsHandler(BaseHTTPRequestHandler):
             pass
 
     # ------------------------------------------------------------------
-    def _handle_api_search(self, qs: dict) -> None:
-        """SSE endpoint: /api/search?q=…&lang=…&mode=…&field=…&limit=…
-
-        Streams ``data: {"hits":[…]}`` events as worker batches complete,
-        then a final ``data: {"done":true,"total":N}`` sentinel.
-        """
-        if not _SEARCH_AVAILABLE:
-            self.send_response(503)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(b'{"error":"search engine not available"}')
-            return
-
-        req = SearchRequest.from_qs(qs)
-        # Source language (English) has no translation: its index carries empty
-        # msgstr, so search must run on msgid only. (SearchRequest is frozen.)
-        is_source_language = req.lang == self.default_language
-        if is_source_language:
-            req = dataclasses.replace(req, field=SearchField.MSGID)
-        build_dir = Path(self.build_dir)
-
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("X-Accel-Buffering", "no")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.end_headers()
-
-        def send(data: dict) -> bool:
-            try:
-                self.wfile.write(
-                    f"data: {json.dumps(data, ensure_ascii=False)}\n\n".encode("utf-8")
-                )
-                self.wfile.flush()
-                return True
-            except (BrokenPipeError, ConnectionResetError, OSError):
-                return False
-
-        if not req.query:
-            send({"done": True, "total": 0})
-            return
-
-        idx = load_index_for(
-            build_dir, req.lang,
-            self.search_index_filename,
-            self.html_builder_name,
-            self.default_language,
-        )
-        if idx is None:
-            send({"error": f"index not found for lang={req.lang}", "done": True, "total": 0})
-            return
-
-        debug_log("api/search query=%r lang=%s regex=%s cs=%s ww=%s",
-                  req.query, req.lang, req.regex, req.case_sensitive, req.whole_word)
-        total = 0
-        try:
-            # Collect all hits so we can sort by score (exact-phrase / msgstr first).
-            # Search is typically < 200 ms so collecting before sending is fine.
-            all_hits = []
-            for hits in run_parallel_search(idx, req):
-                all_hits.extend(hits)
-            all_hits.sort(key=lambda h: h.score, reverse=True)
-
-            # Deduplicate by fragment_url so the same page+section is not listed twice.
-            seen_urls: set[str] = set()
-            deduped = []
-            for h in all_hits:
-                key = h.fragment_url or (h.html_page + h.section_key)
-                if key not in seen_urls:
-                    seen_urls.add(key)
-                    deduped.append(h)
-
-            payload = [
-                {
-                    "msgid":       h.msgid,
-                    "msgstr":      h.msgstr,
-                    "html_page":   h.html_page,
-                    "section_key": h.section_key,
-                    "fragment_url":h.fragment_url,
-                    "snippet":     h.snippet,
-                    "match_field": h.match_field,
-                    "score":       h.score,
-                }
-                for h in deduped
-            ]
-            if payload and not send({"hits": payload}):
-                return
-            total = len(deduped)
-        except Exception as exc:
-            debug_log("api/search error: %s", exc)
-            send({"error": str(exc), "done": True, "total": total})
-            return
-
-        send({"done": True, "total": total})
-
-    # ------------------------------------------------------------------
     def _redirect(self, location: str) -> None:
         self.send_response(302)
         self.send_header("Location", location)
@@ -808,8 +437,7 @@ class DocsHandler(BaseHTTPRequestHandler):
 
         # Inject lang-switcher + search UI + live-reload before </body>
         snippet = _make_lang_switcher_js(lang, self.available_langs)
-        if _SEARCH_AVAILABLE:
-            snippet += _make_search_ui_snippet(lang)
+        snippet += self.search.overlay(lang)
         snippet += _make_livereload_js(f"{token:.6f}")
         if lang != self.default_language:
             lang_dir = self.lang_dirs.get(lang) or os.path.join(self.build_dir, lang)
@@ -936,8 +564,7 @@ def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -
         reload_requested = True
     except KeyboardInterrupt:
         debug_log("\nShutting down.")
-        if _SEARCH_AVAILABLE:
-            shutdown_pool()
+        DocsHandler.search.stop()
     finally:
         if reload_supported:
             marker.unlink(missing_ok=True)
@@ -1148,53 +775,16 @@ def main() -> None:
     except OSError:
         pass  # non-fatal; restart will fall back to Makefile defaults
 
-    # Project-level search settings: tools/common/constants.py is the single
-    # owner (conf.py consumes the same names), so no scrape of conf.py here.
-    _search_index_filename = SEARCH_INDEX_FILENAME
-    _html_builder_name = HTML_BUILDER_NAME
-    _default_language = DEFAULT_LANGUAGE
-
-    # Pre-warm the PO search index and start PO file watchers
-    if _SEARCH_AVAILABLE:
-        build_dir_path = Path(args.build_dir)
-
-        DocsHandler.search_index_filename = _search_index_filename
-        DocsHandler.html_builder_name = _html_builder_name
-        DocsHandler.default_language = _default_language
-
-        for lang in available:
-            # Pre-warm: load index into cache before first request
-            threading.Thread(
-                target=prewarm,
-                args=(build_dir_path, lang),
-                kwargs={
-                    "index_filename": _search_index_filename,
-                    "html_builder_name": _html_builder_name,
-                    "default_language": _default_language,
-                },
-                name=f"search-prewarm-{lang}",
-                daemon=True,
-            ).start()
-
-        # MultiPOWatcher: single thread watching ALL locale/<lang>/blender_manual.po
-        # rebuild_html=False under 'make liveall' — sphinx-autobuild already
-        # rebuilds HTML there, so the watcher only refreshes the search index.
-        MultiPOWatcher(
-            project_root=Path(project_root),
-            build_dir=build_dir_path,
-            invalidate=invalidate_cache,
-            rebuild_html=not args.no_search_html_rebuild,
-            build_config=build_config,
-        ).start()
-        debug_log("MultiPOWatcher started (watching all languages, rebuild_html=%s)",
-                  not args.no_search_html_rebuild)
+    # Find: pre-warm the search indexes and watch the PO files; with
+    # --no-search-html-rebuild a PO change refreshes only the search index.
+    DocsHandler.search = load_search(Path(args.build_dir))
+    DocsHandler.search.start(available, Path(project_root), build_config,
+                             rebuild_html=not args.no_search_html_rebuild)
 
     base_url = f"http://{args.host}:{args.port}"
     debug_log("\nServing Blender manual at %s", base_url)
     for lang in available:
         debug_log("  %s  →  %s/%s/", LANG_NAMES.get(lang, lang), base_url, lang)
-    if _SEARCH_AVAILABLE:
-        debug_log("  Search: %s/api/search?q=…&lang=vi&mode=regex", base_url)
     debug_log("Live-reload on: edited pages refresh automatically after rebuild.")
     debug_log("Press Ctrl-C to stop.\n")
 
