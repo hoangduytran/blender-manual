@@ -78,10 +78,21 @@ def test_shared_tree_holds_no_language_owned_bytes(built: Path) -> None:
     assert leaked == []
 
 
+def _linked_languages(root: Path) -> tuple[str, ...]:
+    """Languages expected to link into build/shared: English, and a language last built after English.
+
+    Only English writes build/shared (owner decision 2026-12-06). A language built
+    before English finds no shared copy and keeps its own files until its next build.
+    """
+    order = ORDERS[root.name.rstrip("0123456789")]
+    return tuple(lang for lang in fx.LANGS
+                 if lang == "en" or max(i for i, x in enumerate(order) if x == lang) > order.index("en"))
+
+
 def test_images_shared_overridden_added_and_missing(built: Path) -> None:
     for lang in fx.LANGS:
         assert fx.read(built, f"{lang}/_images/shared.png") == fx.SHARED_PNG
-        assert _in_shared(built, f"{lang}/_images/shared.png")  # sharing preserved
+        assert _in_shared(built, f"{lang}/_images/shared.png") is (lang in _linked_languages(built))
     assert fx.read(built, "en/_images/overridden.png") == fx.EN_OVERRIDDEN_PNG
     assert _in_shared(built, "en/_images/overridden.png")
     assert fx.read(built, "vi/_images/overridden.png") == fx.VI_OVERRIDDEN_PNG
@@ -97,8 +108,9 @@ def test_static_shared_overridden_added_and_fallback(built: Path) -> None:
     assert not _in_shared(built, "vi/_static/theme.js")
     assert fx.read(built, "vi/_static/vi_only.js") == fx.VI_ONLY_JS
     assert not (built / "build" / "en" / "_static" / "vi_only.js").exists()
-    for lang in fx.LANGS:  # language-independent Sphinx files fall back to the shared copy
-        assert _in_shared(built, f"{lang}/_static/doctools.js")
+    for lang in fx.LANGS:  # language-independent Sphinx files: shared copy, else the language's own
+        assert fx.read(built, f"{lang}/_static/doctools.js")
+        assert _in_shared(built, f"{lang}/_static/doctools.js") is (lang in _linked_languages(built))
 
 
 class _Refs(HTMLParser):

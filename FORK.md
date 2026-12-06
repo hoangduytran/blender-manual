@@ -53,7 +53,9 @@ Build **every** configured language into its own output tree and serve them all
 from one local site with a working language switcher.
 
 - `make build` builds each code in `BF_LANGS` into `build/<lang>/`. English is
-  always built first as the shared-asset seed language.
+  always built first, as the only writer of `build/shared`: the launcher enforces
+  it whatever order is requested, and starts the other languages only once
+  English has published the shared resources (see section 5).
 - `make serve` starts a unified server at <http://localhost:8000> that routes
   `/<lang>/…` to the matching build and injects a sidebar language switcher
   listing exactly the locally available languages.
@@ -141,6 +143,22 @@ languages, that wastes disk and build time.
   the build order.
 - `liveall` watches the per-language override directories so swapping in a
   localized asset triggers a rebuild.
+- **English owns `build/shared` exclusively** (permanent rule, 2026-12-06). Only
+  an English build creates, updates or removes shared files. Every other
+  language, including a bare `sphinx-build -D language=vi`, only reads them: it
+  links to a shared file with the bytes it needs, and otherwise keeps a local
+  copy and reports it. It never repairs `build/shared`. Shared files are replaced
+  atomically, so a reader never sees a missing or partial file.
+- **English first, enforced by the launcher.** For `make build`, `make html`,
+  `make livehtml`, `make serve`/`liveall` (initial builds) and `liveall`'s
+  rebuilders, English runs first and publishes `build/shared/.shared_ready.json`.
+  Other languages start only after that, and none start if English fails. A
+  Vietnamese-only build reuses a published tree without rebuilding English; an
+  unpublished or incomplete tree makes the launcher build English first.
+  Afterwards the other languages may build concurrently. Keep one builder per
+  language directory at a time. Details:
+  `tests/20260623_001912_shared-static-images-per-language-override-design.md`
+  (update 2026-12-06).
 
 ### 6. Theme / reading UX
 
@@ -199,7 +217,7 @@ fork:
 | Variable | Meaning |
 | --- | --- |
 | `BF_LANG` | Language code for the current build (default `en`). Passed to Sphinx as `-D language=<code>`. |
-| `BF_LANGS` | Space- or comma-separated languages to build (default: every language with a `locale/<code>/LC_MESSAGES/blender_manual.po`). Resolved once by `tools/launcher.py`: English is always first (the shared-asset seed, so `BF_LANGS="vi ru"` becomes `en vi ru`), duplicates are dropped, and a code without a catalogue is an error. `make snapshot` prints the resolved configuration. |
+| `BF_LANGS` | Space- or comma-separated languages to build (default: every language with a `locale/<code>/LC_MESSAGES/blender_manual.po`). Resolved once by `tools/launcher.py`: English is always first (the only writer of `build/shared`, so `BF_LANGS="vi ru"` becomes `en vi ru`), duplicates are dropped, and a code without a catalogue is an error. `make snapshot` prints the resolved configuration. |
 | `NO_INTERSPHINX` | When non-empty (same as the `local` modifier), intersphinx only uses its cached inventories — no online access needed. |
 
 Example — build English + Vietnamese and live-serve them:
@@ -326,8 +344,10 @@ make livehtml-direct BF_LANG=vi     # terminal 1: rebuilder
 make serve BF_LANGS="en vi"         # terminal 2: unified server w/ switcher
 ```
 
-> Reminder: `BF_LANGS` always builds English first (the shared-asset seed), so
-> `BF_LANGS="vi"` is treated as `"en vi"`.
+> Reminder: `BF_LANGS` always builds English first (the only writer of
+> `build/shared`), so `BF_LANGS="vi"` is treated as `"en vi"`. `make html
+> BF_LANG=vi` builds only Vietnamese when English has already published
+> `build/shared`, and English first otherwise.
 
 ## Customizing images and styles
 

@@ -55,7 +55,9 @@ Dựng **mọi** ngôn ngữ đã cấu hình vào cây kết xuất riêng củ
 cả từ một trang web cục bộ duy nhất kèm bộ chuyển đổi ngôn ngữ hoạt động được.
 
 - `make build` dựng từng mã trong `BF_LANGS` vào `build/<lang>/`. Tiếng Anh luôn
-  được dựng đầu tiên với vai trò ngôn ngữ "hạt giống" cho tài nguyên dùng chung.
+  được dựng đầu tiên, vì là bên duy nhất được ghi vào `build/shared`. Trình khởi
+  chạy (launcher) bắt buộc thứ tự này bất kể thứ tự được yêu cầu, và chỉ bắt đầu
+  các ngôn ngữ khác khi tiếng Anh đã công bố tài nguyên dùng chung (xem mục 5).
 - `make serve` khởi động một máy chủ hợp nhất tại <http://localhost:8000>, định
   tuyến `/<lang>/…` tới bản dựng tương ứng và chèn vào thanh bên một bộ chuyển
   ngôn ngữ liệt kê đúng các ngôn ngữ hiện có tại máy.
@@ -146,6 +148,22 @@ giữa các ngôn ngữ, điều đó lãng phí cả dung lượng đĩa lẫn 
   ngôn ngữ không bao giờ làm thay đổi ngôn ngữ khác, bất kể thứ tự dựng.
 - `liveall` theo dõi các thư mục ghi đè theo từng ngôn ngữ nên khi thay vào một
   tài nguyên đã bản địa hóa sẽ kích hoạt dựng lại.
+- **Tiếng Anh độc quyền sở hữu `build/shared`** (quy tắc lâu dài, 2026-12-06). Chỉ
+  bản dựng tiếng Anh mới được tạo, cập nhật hay xóa tệp dùng chung. Mọi ngôn ngữ
+  khác, kể cả khi gọi thẳng `sphinx-build -D language=vi`, chỉ được đọc: liên kết
+  tới tệp dùng chung có đúng nội dung cần dùng, nếu không thì giữ một bản sao
+  riêng và báo lại. Không bao giờ sửa `build/shared`. Tệp dùng chung được thay
+  thế nguyên tử, nên bên đọc không bao giờ gặp tệp bị thiếu hay ghi dở.
+- **Tiếng Anh trước, do launcher bắt buộc.** Với `make build`, `make html`,
+  `make livehtml`, `make serve`/`liveall` (bản dựng ban đầu) và các bộ dựng lại
+  của `liveall`, tiếng Anh chạy trước và công bố
+  `build/shared/.shared_ready.json`. Các ngôn ngữ khác chỉ bắt đầu sau đó, và
+  không ngôn ngữ nào bắt đầu nếu tiếng Anh lỗi. Bản dựng chỉ tiếng Việt dùng lại
+  cây đã công bố mà không dựng lại tiếng Anh; nếu cây chưa công bố hoặc thiếu tệp
+  thì launcher dựng tiếng Anh trước. Sau đó các ngôn ngữ khác có thể dựng song
+  song. Mỗi thư mục ngôn ngữ chỉ có một tiến trình dựng tại một thời điểm. Chi tiết:
+  `tests/20260623_001912_shared-static-images-per-language-override-design.md`
+  (cập nhật 2026-12-06).
 
 ### 6. Giao diện và trải nghiệm đọc
 
@@ -205,7 +223,7 @@ hoặc thay đổi bởi bản fork này:
 | Biến | Ý nghĩa |
 | --- | --- |
 | `BF_LANG` | Mã ngôn ngữ cho bản dựng hiện tại (mặc định `en`). Truyền cho Sphinx dưới dạng `-D language=<mã>`. |
-| `BF_LANGS` | Mã ngôn ngữ cần dựng, cách nhau bằng dấu cách hoặc dấu phẩy (mặc định: mọi ngôn ngữ có `locale/<mã>/LC_MESSAGES/blender_manual.po`). Được phân giải một lần bởi `tools/launcher.py`: tiếng Anh luôn đứng đầu (hạt giống tài nguyên dùng chung, nên `BF_LANGS="vi ru"` trở thành `en vi ru`), mã trùng bị loại, và mã không có catalogue sẽ báo lỗi. `make snapshot` in ra cấu hình đã phân giải. |
+| `BF_LANGS` | Mã ngôn ngữ cần dựng, cách nhau bằng dấu cách hoặc dấu phẩy (mặc định: mọi ngôn ngữ có `locale/<mã>/LC_MESSAGES/blender_manual.po`). Được phân giải một lần bởi `tools/launcher.py`: tiếng Anh luôn đứng đầu (bên duy nhất ghi vào `build/shared`, nên `BF_LANGS="vi ru"` trở thành `en vi ru`), mã trùng bị loại, và mã không có catalogue sẽ báo lỗi. `make snapshot` in ra cấu hình đã phân giải. |
 | `NO_INTERSPHINX` | Khi khác rỗng (tương đương bổ trợ `local`), intersphinx chỉ dùng inventory đã lưu — không cần truy cập mạng. |
 
 Ví dụ — dựng tiếng Anh + tiếng Việt và phục vụ trực tiếp:
@@ -333,8 +351,10 @@ make livehtml-direct BF_LANG=vi     # terminal 1: bộ dựng-lại
 make serve BF_LANGS="en vi"         # terminal 2: máy chủ hợp nhất kèm bộ chuyển
 ```
 
-> Nhắc lại: `BF_LANGS` luôn dựng tiếng Anh đầu tiên (hạt giống tài nguyên dùng
-> chung), nên `BF_LANGS="vi"` được hiểu là `"en vi"`.
+> Nhắc lại: `BF_LANGS` luôn dựng tiếng Anh đầu tiên (bên duy nhất ghi vào
+> `build/shared`), nên `BF_LANGS="vi"` được hiểu là `"en vi"`. `make html
+> BF_LANG=vi` chỉ dựng tiếng Việt khi tiếng Anh đã công bố `build/shared`, nếu
+> chưa thì dựng tiếng Anh trước.
 
 ## Tùy biến ảnh và kiểu dáng
 

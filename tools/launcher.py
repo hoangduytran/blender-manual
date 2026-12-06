@@ -43,6 +43,7 @@ if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
 from common import build_commands as commands  # noqa: E402
+from common import shared_resources  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
     MultiLanguageBuildConfig,
@@ -50,7 +51,11 @@ from common.build_config import (  # noqa: E402
     diff_snapshots,
     format_diff,
 )
-from common.constants import FILE_ENCODING  # noqa: E402
+from common.constants import (  # noqa: E402
+    FILE_ENCODING,
+    SHARED_ASSETS_OWNER_LANGUAGE,
+    SHARED_ASSETS_READY_TIMEOUT_S,
+)
 
 PROJECT_ROOT = _TOOLS.parent
 
@@ -199,7 +204,46 @@ def build_language(config: MultiLanguageBuildConfig, code: str, *, quiet: bool =
     run(commands.sphinx_build_argv(config, code, quiet=quiet), env)
 
 
+def ensure_shared_ready(config: MultiLanguageBuildConfig, quiet: bool, *, owner_built: bool = False) -> None:
+    """Gate before a non-English build: English must have published build/shared.
+
+    English is the only producer of build/shared (common/shared_resources.py). When it has not
+    published, or a published file is missing, the dependency is reported and English is built
+    first, unless it was already built in this run. Nothing is started if English then still has
+    not published.
+    """
+    if not config.shared_assets.enabled:
+        return
+    shared = shared_resources.shared_dir_for(config)
+    problems = shared_resources.readiness_problems(shared)
+    if problems and not owner_built:
+        print(f"  [shared] {'; '.join(problems)}: building {SHARED_ASSETS_OWNER_LANGUAGE} first "
+              "(the only writer of build/shared).", flush=True)
+        build_language(config, SHARED_ASSETS_OWNER_LANGUAGE, quiet=quiet)
+        problems = shared_resources.readiness_problems(shared)
+    if problems:
+        print(f"launcher: shared resources not ready after the {SHARED_ASSETS_OWNER_LANGUAGE} build: "
+              f"{'; '.join(problems)}; no other language started.", file=sys.stderr)
+        raise SystemExit(1)
+
+
+def build_languages(config: MultiLanguageBuildConfig, codes: Sequence[str], quiet: bool) -> None:
+    """Build *codes* English first, whatever order they were requested in; each other language
+    starts only once English has published build/shared. A failed English build raises
+    SystemExit from :func:`run`, so no dependent language starts."""
+    owner_built = False
+    for code in shared_resources.owner_first(codes):
+        if code == SHARED_ASSETS_OWNER_LANGUAGE:
+            build_language(config, code, quiet=quiet)
+            owner_built = True
+            continue
+        ensure_shared_ready(config, quiet, owner_built=owner_built)
+        build_language(config, code, quiet=quiet)
+
+
 def cmd_html(config: MultiLanguageBuildConfig, code: str, quiet: bool) -> None:
+    if code != SHARED_ASSETS_OWNER_LANGUAGE:
+        ensure_shared_ready(config, quiet)
     build_language(config, code, quiet=quiet)
     print("To view, open:", config.for_language(code).output_dir / "index.html")
 
@@ -218,9 +262,8 @@ def cmd_search_index(config: MultiLanguageBuildConfig) -> None:
 
 
 def cmd_build(config: MultiLanguageBuildConfig, quiet: bool) -> None:
-    print("Building languages:", ", ".join(config.language_codes))
-    for code in config.language_codes:
-        build_language(config, code, quiet=quiet)
+    print("Building languages:", ", ".join(shared_resources.owner_first(config.language_codes)))
+    build_languages(config, config.language_codes, quiet)
     cmd_search_index(config)
     print("\nDone. Serve with: make serve")
     for record in config.languages:
@@ -228,11 +271,11 @@ def cmd_build(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 
 
 def cmd_ensure(config: MultiLanguageBuildConfig, quiet: bool) -> None:
-    for record in config.languages:
-        if (record.output_dir / "index.html").is_file():
-            continue
-        print(f"\n=== Initial build for missing language: {record.language} ===")
-        build_language(config, record.language, quiet=quiet)
+    missing = [record.language for record in config.languages
+               if not (record.output_dir / "index.html").is_file()]
+    if missing:
+        print(f"\n=== Initial build for missing language(s): {', '.join(shared_resources.owner_first(missing))} ===")
+        build_languages(config, missing, quiet)
 
 
 def stop_listeners(config: MultiLanguageBuildConfig) -> None:
@@ -265,7 +308,9 @@ def cmd_stop(config: MultiLanguageBuildConfig) -> None:
     print("Stopped.")
 
 
-def cmd_livehtml(config: MultiLanguageBuildConfig, code: str) -> None:
+def cmd_livehtml(config: MultiLanguageBuildConfig, code: str, quiet: bool) -> None:
+    if code != SHARED_ASSETS_OWNER_LANGUAGE:
+        ensure_shared_ready(config, quiet)
     env = commands.child_environment(config, code)
     argv = commands.autobuild_argv(
         config, code, port=config.server.port, open_browser=config.server.open_browser
@@ -279,16 +324,9 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool) -> None:
     cmd_search_index(config)
     print("Stopping existing liveall listeners...")
     stop_listeners(config)
-    print("Starting live rebuilders for:", ", ".join(config.language_codes))
     children: list[subprocess.Popen] = []
     try:
-        for code in config.language_codes:
-            port = commands.autobuild_port(config, code)
-            print(f"  [{code}] → {config.for_language(code).output_dir} (autobuild on port {port})")
-            children.append(spawn(
-                commands.autobuild_argv(config, code, port=port, open_browser=False),
-                commands.child_environment(config, code),
-            ))
+        start_live_rebuilders(config, children)
         print()
         print(f"Rebuilders running. Starting unified server at "
               f"http://{config.server.host}:{config.server.port} ...")
@@ -301,6 +339,31 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool) -> None:
     finally:
         terminate_all(children)
         print("Stopped.")
+
+
+def start_live_rebuilders(config: MultiLanguageBuildConfig, children: list[subprocess.Popen]) -> None:
+    """One sphinx-autobuild per language, English first. The others start only after English's
+    initial build has published build/shared; if English ends or times out first, none start."""
+    codes = shared_resources.owner_first(config.language_codes)
+    print("Starting live rebuilders for:", ", ".join(codes))
+    shared = shared_resources.shared_dir_for(config)
+    for code in codes:
+        port = commands.autobuild_port(config, code)
+        since_ns = time.time_ns()
+        print(f"  [{code}] → {config.for_language(code).output_dir} (autobuild on port {port})")
+        child = spawn(
+            commands.autobuild_argv(config, code, port=port, open_browser=False),
+            commands.child_environment(config, code),
+        )
+        children.append(child)
+        if code != SHARED_ASSETS_OWNER_LANGUAGE or not config.shared_assets.enabled:
+            continue
+        print(f"  [{code}] waiting for build/shared to be published before starting other languages ...",
+              flush=True)
+        if not shared_resources.wait_for_publication(
+                shared, since_ns, lambda: child.poll() is None, timeout_s=SHARED_ASSETS_READY_TIMEOUT_S):
+            raise SystemExit(f"launcher: the {code} live rebuilder did not publish {shared}; "
+                             "no other language started.")
 
 
 def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool) -> None:
@@ -343,7 +406,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "search-index":
         cmd_search_index(config)
     elif args.command == "livehtml":
-        cmd_livehtml(config, single_language(args, config))
+        cmd_livehtml(config, single_language(args, config), args.quiet)
     elif args.command == "liveall":
         cmd_liveall(config, args.quiet)
     elif args.command == "serve":

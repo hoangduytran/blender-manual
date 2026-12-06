@@ -19,6 +19,60 @@ The goal properties:
 
 ---
 
+## Update 2026-12-06 — Exclusive English ownership and English-first build order (permanent rule) ✅
+
+Owner decision 2026-12-06. English is the **producer** of `build/shared`; every other language is a
+**consumer**. Both the resource management and the orchestration enforce it, with executable tests.
+
+| Rule | Where it is enforced | Tests |
+|---|---|---|
+| Only English (`SHARED_ASSETS_OWNER_LANGUAGE`) creates, updates or removes anything under `build/shared`. | `shared_assets.paths.owns_shared`; `images.patched_copy_image_files`, `static.seed_or_link`, `__init__.on_build_finished` (theme refresh, seeding) | `tests/assets/test_shared_assets_ownership.py` |
+| A non-English build, including a bare `sphinx-build -D language=vi`, is read-only on `build/shared`. It links to a shared file that has the bytes it needs. Otherwise it keeps a language-local file and reports it ("not in build/shared"). It never repairs shared storage. | same (it is a Sphinx extension, so every entry point gets it) | ownership tests: snapshot of every entry (kind, hash, size, inode, mtime, link target) before/after; **zero** modifications |
+| Before a language-local write, an existing symlink or hardlink is detached, so the write cannot reach the shared file. | `static.detach_before_copy_static_files` / `detach_shared_links` (`_static`); local image copies and every shared write use `atomic_copy` (new inode via `os.replace`); `overrides.apply_overrides` unlinks first | `test_shared_assets.py`, ownership tests |
+| Language-dependent generated files (`documentation_options.js`, `language_data.js`, `translations.js`) stay per language (B1); overrides and additions are language-owned (B1b). | `SHARED_ASSETS_LANGUAGE_STATIC_FILES`, `overrides.language_owned_paths` | `test_shared_assets_isolation.py` |
+| Every shared write is atomic: a unique temporary sibling, then `os.replace`. A reader sees the old bytes or the new ones, never a gap. Two English writers of one file never fail on each other. | `common.shared_resources.atomic_copy` | `tests/assets/test_shared_tree_concurrency.py` |
+| English keeps the whole shared tree current. Images and `html_static_path` files are refreshed from source. Any other shared `_static` file that differs from English's freshly written copy (Sphinx's own `doctools.js`, `pygments.css`, …, after a Sphinx or style change) is replaced from it. | `images.patched_copy_image_files`, `static.sync_shared_theme_static`, `static.seed_or_link` (owner) | `test_english_refreshes_a_stale_sphinx_static_file_in_shared` |
+| Readiness stamp. An English build withdraws `build/shared/.shared_ready.json` when it starts (builder-inited) and publishes it again, with owner and inventory, only after a successful build-finished. An English build that fails part-way therefore leaves the tree unpublished, and the launcher builds English again before any consumer. | `__init__.on_builder_inited` → `withdraw`, `__init__.on_build_finished` → `publish` | `test_only_english_publishes_build_shared`, `test_failed_english_build_withdraws_readiness` |
+| One rule for where build/shared is. | `common.shared_resources.resolve_shared_root`, used by both `paths.shared_root` and the launcher | all of the above |
+| **Build order.** English first, whatever order was requested (`vi,ru,en` → `en,vi,ru`). A non-English language starts only once `readiness_problems()` is empty. Unpublished or missing shared files are reported, and English is built first through the orchestrator. A failed English build starts nothing. A vi-only build with a valid published tree does not rebuild English. | `tools/launcher.py`: `build_languages`, `ensure_shared_ready` (`make build`, `make html`, `make livehtml`, `ensure` → `make serve`/`liveall`), `start_live_rebuilders` (`make liveall`: the other autobuilders start after English's initial build has published) | `tests/build_config/test_launcher_english_first.py` |
+| Consumers may build at the same time once English has published; each writes only `build/<lang>`. | design; `test_concurrent_vietnamese_and_russian` | ownership tests |
+
+**Dependency on common infrastructure.** The orchestration hook is `tools/common/shared_resources.py`
+plus the small gate in the launcher's stage functions, and the constants `SHARED_ASSETS_OWNER_LANGUAGE`,
+`SHARED_ASSETS_READY_STAMP` and `SHARED_ASSETS_READY_TIMEOUT_S` in `tools/common/constants.py`. The
+common configuration's `normalize_languages` also lists English first. Feature B does not rely on that:
+`owner_first` enforces the order by itself. Nothing depends on Find, Repeat Pills or Incremental
+LiveHTML.
+
+**B5 reclassified** under the single-writer rule:
+- *Cross-language shared writes* are prohibited by design, and the tests above enforce it.
+- *Concurrent English writers* (two launchers, or a live rebuilder next to a one-shot English build):
+  every write is atomic and per-call unique. Both writers succeed and the last complete copy wins.
+  Not locked, by design: serialising them would only order identical work.
+- *Readers during an English update* are protected by safe publication (`os.replace`). During a live
+  theme edit, a consumer rebuilding at the same moment may still see the old shared file. It then keeps
+  its own correct local copy and relinks on its next build.
+- *Several builders targeting one language's directory* (`build/<lang>`) are a separate concern that is
+  not covered here. Operational rule: one builder per language and build root at a time (`make build`,
+  the server scheduler and one autobuilder per language all satisfy it).
+
+**Known limitations (documented, not defects of the rule):**
+- *liveall and a failing English initial build.* `sphinx-autobuild` keeps running after a failed
+  build, so the launcher learns of the failure only at `SHARED_ASSETS_READY_TIMEOUT_S` (30 min). It
+  starts no consumer in the meantime. Stop with Ctrl-C, fix the error and start again.
+- *Hardlink mode.* With `shared_assets_link_mode = "hardlink"` (the Windows fallback when symlinks
+  are unavailable), a consumer's hardlink raises the shared file's link count and ctime. That is
+  inode metadata, not content: shared bytes, names and mtimes stay unchanged. The tests use the
+  default `auto` mode (symlinks), where nothing in build/shared changes at all.
+- *Stale entries English no longer produces* (for example images of a deleted document, A-S1, or
+  B1 residue in an old tree) are never removed automatically. Removal from build/shared is a
+  separate, owner-approved step.
+
+The parallel-write note below ("concurrent writes of identical bytes are safe") is superseded by this
+section.
+
+---
+
 ## Update 2026-06-23 — As-built + live-rebuild support ✅
 
 Phase 3 is implemented in `build_files/extensions/shared_assets.py` and wired into `manual/conf.py`.
@@ -92,7 +146,7 @@ rebuilding only `en` updated `shared`, and `ru`+`vi` reflected it immediately vi
   default build quiet and fast — the 3107-image copy emitted ~6.2k INFO lines per language otherwise.
   Summary counts (`copied/already-shared/linked`, `@timing done …`) are always shown.
 
-### Parallel-write note (supersedes the draft's "sequential, no race")
+### Parallel-write note (supersedes the draft's "sequential, no race"; itself superseded by the 2026-12-06 ownership update)
 
 `make build` is still sequential, but `make liveall` rebuilds languages **concurrently**. The shared-tree
 writes during live rebuilds are idempotent — image and theme bytes are identical across languages — so
