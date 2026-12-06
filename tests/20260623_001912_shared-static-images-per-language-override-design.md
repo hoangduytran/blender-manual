@@ -26,16 +26,50 @@ Owner decision 2026-12-06. English is the **producer** of `build/shared`; every 
 
 | Rule | Where it is enforced | Tests |
 |---|---|---|
-| Only English (`SHARED_ASSETS_OWNER_LANGUAGE`) creates, updates or removes anything under `build/shared`. | `shared_assets.paths.owns_shared`; `images.patched_copy_image_files`, `static.seed_or_link`, `__init__.on_build_finished` (theme refresh, seeding) | `tests/assets/test_shared_assets_ownership.py` |
+| Only English (`SHARED_ASSETS_OWNER_LANGUAGE`) creates, updates or removes anything under `build/shared`. | `shared_assets.paths.owns_shared`; `images.patched_copy_image_files`, `static.publish_subdir` (English only), `static.seed_or_link` (consumers: link or keep local, never seed), `__init__.on_build_finished` | `tests/assets/test_shared_assets_ownership.py` |
 | A non-English build, including a bare `sphinx-build -D language=vi`, is read-only on `build/shared`. It links to a shared file that has the bytes it needs. Otherwise it keeps a language-local file and reports it ("not in build/shared"). It never repairs shared storage. | same (it is a Sphinx extension, so every entry point gets it) | ownership tests: snapshot of every entry (kind, hash, size, inode, mtime, link target) before/after; **zero** modifications |
 | Before a language-local write, an existing symlink or hardlink is detached, so the write cannot reach the shared file. | `static.detach_before_copy_static_files` / `detach_shared_links` (`_static`); local image copies and every shared write use `atomic_copy` (new inode via `os.replace`); `overrides.apply_overrides` unlinks first | `test_shared_assets.py`, ownership tests |
 | Language-dependent generated files (`documentation_options.js`, `language_data.js`, `translations.js`) stay per language (B1); overrides and additions are language-owned (B1b). | `SHARED_ASSETS_LANGUAGE_STATIC_FILES`, `overrides.language_owned_paths` | `test_shared_assets_isolation.py` |
 | Every shared write is atomic: a unique temporary sibling, then `os.replace`. A reader sees the old bytes or the new ones, never a gap. Two English writers of one file never fail on each other. | `common.shared_resources.atomic_copy` | `tests/assets/test_shared_tree_concurrency.py` |
-| English keeps the whole shared tree current. Images and `html_static_path` files are refreshed from source. Any other shared `_static` file that differs from English's freshly written copy (Sphinx's own `doctools.js`, `pygments.css`, …, after a Sphinx or style change) is replaced from it. | `images.patched_copy_image_files`, `static.sync_shared_theme_static`, `static.seed_or_link` (owner) | `test_english_refreshes_a_stale_sphinx_static_file_in_shared` |
+| English keeps the whole shared tree current. Images and `html_static_path` files are refreshed from source. Any other shared `_static` file that differs from English's freshly written copy (Sphinx's own `doctools.js`, `pygments.css`, …, after a Sphinx or style change) is replaced from it. | `images.patched_copy_image_files`, `static.publish_subdir` | `test_english_refreshes_a_stale_sphinx_static_file_in_shared` |
 | Readiness stamp. An English build withdraws `build/shared/.shared_ready.json` when it starts (builder-inited) and publishes it again, with owner and inventory, only after a successful build-finished. An English build that fails part-way therefore leaves the tree unpublished, and the launcher builds English again before any consumer. | `__init__.on_builder_inited` → `withdraw`, `__init__.on_build_finished` → `publish` | `test_only_english_publishes_build_shared`, `test_failed_english_build_withdraws_readiness` |
 | One rule for where build/shared is. | `common.shared_resources.resolve_shared_root`, used by both `paths.shared_root` and the launcher | all of the above |
 | **Build order.** English first, whatever order was requested (`vi,ru,en` → `en,vi,ru`). A non-English language starts only once `readiness_problems()` is empty. Unpublished or missing shared files are reported, and English is built first through the orchestrator. A failed English build starts nothing. A vi-only build with a valid published tree does not rebuild English. | `tools/launcher.py`: `build_languages`, `ensure_shared_ready` (`make build`, `make html`, `make livehtml`, `ensure` → `make serve`/`liveall`), `start_live_rebuilders` (`make liveall`: the other autobuilders start after English's initial build has published) | `tests/build_config/test_launcher_english_first.py` |
 | Consumers may build at the same time once English has published; each writes only `build/<lang>`. | design; `test_concurrent_vietnamese_and_russian` | ownership tests |
+| The reconciliation (English publish + readiness stamp; consumer link/keep + overrides) runs **after every other `build-finished` listener**, so it sees the output's final bytes. Furo rewrites `_static/pygments.css` in place at `build-finished`: before this rule English published Sphinx's earlier copy (no dark-mode highlighting in build/shared), and a consumer linked that file and Furo then wrote through the link into build/shared. | `__init__.BUILD_FINISHED_PRIORITY` (900; Sphinx's default is 500) | `test_static_files_rewritten_at_build_finished_are_published_and_never_written_through` |
+
+### Producer and consumer layouts (owner review 2026-12-06) ✅
+
+English produces `build/shared`; it does not need the consumers' override machinery, so it does
+not carry it. The HTML is the same in both layouts (`../_images/x.png`, `../_static/x.css`), so no page
+changes, static (`file://`) browsing keeps working, and the layout is chosen per language at
+builder-inited.
+
+| | English (producer) | Other languages (consumers) |
+|---|---|---|
+| `_images` | ONE relative directory link `build/en/_images -> ../shared/_images`. The patched image copy writes a changed or missing image straight into the shared tree (atomic); nothing is linked. | Real directory with a per-file link per shared image; overrides and local copies are real files. |
+| `_static` | Real files written by Sphinx and the theme; at build-finished every non-language-owned file that differs from (or is missing in) `build/shared/_static` is published (`publish_subdir`). | Links detached right before Sphinx's static copy; at build-finished identical files become links, others stay real. |
+| Falls back to per-file | Only with its own `locale/en/_images` overrides, link mode `copy`/`hardlink`, or no directory symlinks on the platform. | — |
+| Migration | The next English build turns an older per-file `build/en/_images` into the directory link (real files missing from shared are moved there first; nothing is lost). | — |
+
+Measured on the real Manual (3,246 images, scratch clone with every cache reused; one run each,
+load average about 2.5, so differences under about 0.3 s are noise):
+
+| Measure | English per-file links (before) | English directory link (chosen) |
+|---|---|---|
+| Links under `build/en` | 3,292 | 1 |
+| `du -sk build/en` | 1,138,884 KB | 1,148,912 KB (+10 MB: `_static` now real files) |
+| Image phase, full pass over every image (bench) | 3,246 compares + 3,246 unlinks + 3,246 symlinks, 1.05 s; builder-inited 0.09 s | 3,246 compares only, 0.78–0.80 s warm (1.69 s cold); builder-inited no operations |
+| English build, no change | 4.39 s / 4.39 s | 3.95 s / 3.93 s |
+| English build, one image edited | 7.24 s (copied 1, linked 6) | 6.82 s (copied 1, linked 0) |
+| Vietnamese build afterwards, no change | 7.19 s, build/shared unmodified | 7.12 s, build/shared unmodified (snapshot: kind, hash, size, inode, mtime) |
+
+Directory-level links for consumers were not adopted: every consumer may override any single file, and a
+directory link would force the materialise-on-override step on every consumer with an override (vi has
+some). Per-file links remain the simplest correct arrangement there. Real-Manual verification of the
+chosen layout: resource validator (en and vi, 2,454 pages each, every local reference resolved),
+B1/B1b check, content check, and a browser check (images decode in en and vi, `pygments.css` has the
+dark-mode rules in both, `LANGUAGE` per language, vi overrides served).
 
 **Dependency on common infrastructure.** The orchestration hook is `tools/common/shared_resources.py`
 plus the small gate in the launcher's stage functions, and the constants `SHARED_ASSETS_OWNER_LANGUAGE`,
