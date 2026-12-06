@@ -713,7 +713,7 @@ def setup(app):
     app.connect("build-finished", on_build_finished)
     return {
         "version": "1.2",
-        "env_version": 2,  # bumped: RepeatableRecord gained is_glossary
+        "env_version": 3,  # Refresh cached records with corrected toctree title pairing.
         "parallel_read_safe": True,
         "parallel_write_safe": True,
     }

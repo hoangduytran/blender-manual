@@ -313,12 +313,25 @@ def _doc_with_toctree(toctree) -> nodes.document:
     return document
 
 
+
+def test_rendered_ellipsis_matches_escaped_source():
+    hint = rx.classify_terminal_hint(
+        "Tôi có nên dịch hay không... ? [Should I Translate... ?]",
+        r"Should I Translate\.\.\. ?",
+    )
+    assert hint is not None and hint.exact
+
+
 def test_toctree_caption_and_entries_paired():
     toctree = addnodes.toctree()
     toctree["rawcaption"] = "Chapters"
     toctree["caption"] = "Chương"
     toctree["rawentries"] = ["Introduction", "Advanced"]
-    toctree["entries"] = [("Giới Thiệu", "intro"), (None, "advanced")]
+    toctree["entries"] = [
+        (None, "implicit"),
+        ("Giới Thiệu", "intro"),
+        ("Advanced", "advanced"),
+    ]
     toctree.source = "/repo/manual/index.rst"
     toctree.line = 1
 
@@ -329,7 +342,7 @@ def test_toctree_caption_and_entries_paired():
     assert by_msgid["Chapters"].msgstr == "Chương"
     assert by_msgid["Chapters"].node_tagname == "toctree"
     assert by_msgid["Introduction"].msgstr == "Giới Thiệu"
-    assert by_msgid["Advanced"].msgstr == ""  # entry without explicit title
+    assert by_msgid["Advanced"].msgstr == ""  # explicit title with no translation
 
 
 # ---------------------------------------------------------------------------
