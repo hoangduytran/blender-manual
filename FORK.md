@@ -101,9 +101,26 @@ catalogues rather than Sphinx's default English-only index.
   [build_files/extensions/search_index_builder.py](build_files/extensions/search_index_builder.py)
   builds the English index straight from the doctree — the source-language
   analogue of `blender_manual.pot`.
-- Search internals: [tools/search/](tools/search/) (`index_builder.py`,
-  `index_loader.py`, `index_searcher.py`, `po_parser.py`, `po_watcher.py`,
-  `section_map.py`, `searchable_record.py`).
+- Matching is plain Unicode, with no stemming: Sphinx's built-in search runs an
+  English Snowball stemmer that mangles Vietnamese (`này` → `nay`). Options:
+  Regex (default), Case Sensitive and Whole Word (word characters are Unicode
+  letters, digits and `_`). A query typed without diacritics also matches the
+  accented text (`thuat ngu` finds `Thuật Ngữ`). Hits are ranked exact msgstr,
+  exact msgid, partial msgstr, partial msgid, one per page section.
+- With the server running, Sphinx's `search.html?q=…` redirects to the overlay.
+  Without the server (static HTML), Sphinx's own search page still works.
+- `serve_docs.py` holds one hook, `search.integration.load_search()`; the
+  feature lives in [tools/search/](tools/search/):
+  - `feature.py`: start (index pre-warm and PO watcher), overlay, redirect,
+    endpoint, stop; `integration.py`: the hook, with a disabled stand-in when
+    the engine cannot be imported;
+  - `endpoint.py`: `/api/search` query string → Server-Sent Events;
+    `ui.py` + `overlay.html`: the overlay;
+  - `index_builder.py`, `index_loader.py` (mtime-aware cache),
+    `index_searcher.py`, `po_parser.py`, `po_watcher.py`, `section_map.py`,
+    `searchable_record.py`: the index and the matcher.
+- `--no-search-html-rebuild` makes a PO change refresh only the search index,
+  never the HTML.
 
 ### 4. Reading-hint pills (repeatable-record)
 
@@ -466,7 +483,7 @@ build_files/extensions/   Sphinx extensions added by the fork
 build_files/theme/js/      theme JavaScript (image_viewer, sidebar_splitter)
 tools/serve_docs.py        unified multi-language dev server
 tools/translations/        smart_mo_compile.py + PO tooling
-tools/search/              PO-based search index + searcher
+tools/search/              PO-based Find: index, searcher, endpoint, overlay
 tools/common/              shared constants/utils
 tests/                     acceptance tests + design/plan docs
 Makefile                   multi-language build/serve/stop targets

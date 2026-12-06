@@ -14,9 +14,6 @@
   * rebuilds the search-index pickle FIRST (reads the PO directly, no Sphinx
     run needed) so search results are hot within ~30 s of a PO save;
   * rebuilds HTML in a background thread so the poll loop is not blocked.
-
-``POWatcher`` (single-language) is retained for callers that start one
-watcher per language; it delegates to the same helpers.
 """
 
 from __future__ import annotations
@@ -44,20 +41,13 @@ except ImportError:
     _BuildConfigError = Exception  # type: ignore[assignment,misc]
     _HAS_BUILD_CONFIG = False
 
-try:
-    from common.constants import (  # type: ignore[import-not-found]
-        LC_MESSAGES as _LC_MESSAGES,
-        LOCALE_DIR as _LOCALE_DIR,
-        PO_FILENAME as _PO_FILENAME,
-        RST_SOURCE_DIR as _RST_SOURCE_DIR,
-        SEARCH_INDEX_FILENAME as _SEARCH_INDEX_FILENAME,
-    )
-except ImportError:
-    _LC_MESSAGES = "LC_MESSAGES"
-    _LOCALE_DIR = "locale"
-    _PO_FILENAME = "blender_manual.po"
-    _RST_SOURCE_DIR = "manual"
-    _SEARCH_INDEX_FILENAME = "searchindex.pkl.gz"
+from common.constants import (  # type: ignore[import-not-found]
+    LC_MESSAGES as _LC_MESSAGES,
+    LOCALE_DIR as _LOCALE_DIR,
+    PO_FILENAME as _PO_FILENAME,
+    RST_SOURCE_DIR as _RST_SOURCE_DIR,
+    SEARCH_INDEX_FILENAME as _SEARCH_INDEX_FILENAME,
+)
 
 try:
     if __package__:
@@ -422,155 +412,3 @@ class MultiPOWatcher(threading.Thread):
         debug_log(
             "[MultiPOWatcher] HTML rebuild started in background for %s", lang,
         )
-
-
-# ---------------------------------------------------------------------------
-# POWatcher — single-language wrapper (kept for backward compatibility)
-# ---------------------------------------------------------------------------
-
-class POWatcher(threading.Thread):
-    """Watch one language's PO file and rebuild its search index when it changes.
-
-    A daemon thread that polls a single ``blender_manual.po`` every *interval*
-    seconds. On each detected change it (1) rebuilds that language's search
-    index synchronously, (2) evicts the in-memory cache via the *invalidate*
-    callback so the next query reads the fresh index, and (3) kicks off a
-    background Sphinx HTML rebuild — targeted to just the changed RST files when
-    they can be determined, otherwise a full rebuild.
-
-    Prefer :class:`MultiPOWatcher` for new code: a single thread there watches
-    every language and also auto-discovers languages added after startup. This
-    class is retained for existing callers that construct one watcher per
-    language, and delegates to the same module-level helpers
-    (``_rebuild_index``, ``_rebuild_html``, ``_load_po_snapshot``).
-
-    Notes:
-        - Runs as a ``daemon`` thread, so it does not block interpreter exit.
-        - The index rebuild is synchronous (blocks the poll loop briefly); the
-          HTML rebuild runs in its own short-lived thread so the watcher keeps
-          polling.
-        - Not thread-safe to share across threads; create one per language.
-    """
-
-    daemon = True
-
-    def __init__(
-        self,
-        po_path: Path,
-        rst_root: Path,
-        build_dir: Path,
-        lang: str,
-        invalidate,
-        project_root: Path | None = None,
-        interval: int = 5,
-    ) -> None:
-        """Initialise the watcher and decide whether a startup rebuild is due.
-
-        Args:
-            po_path: Path to the language's ``blender_manual.po`` to watch.
-            rst_root: Root of the RST sources (``manual/``), used to resolve
-                section anchors during the index rebuild.
-            build_dir: This language's output directory (``build/<lang>/``);
-                the search index is written/read here.
-            lang: Language code (e.g. ``"vi"``).
-            invalidate: Callback ``(lang: str) -> None`` that evicts *lang* from
-                the in-memory index cache after a successful rebuild.
-            project_root: Repository root; defaults to ``po_path.parents[3]``
-                (``locale/<lang>/LC_MESSAGES/blender_manual.po`` → repo root).
-            interval: Poll interval in seconds (default 5).
-
-        Notes:
-            If the PO file is newer than the existing index (or the index is
-            missing), ``_last_mtime`` is set to ``0.0`` so the first
-            :meth:`run` poll fires an immediate rebuild instead of waiting for
-            the next edit. The PO snapshot is loaded eagerly only when no such
-            startup rebuild is queued, since a queued rebuild reloads it anyway.
-        """
-        super().__init__(name=f"POWatcher-{lang}")
-        self.po_path = po_path
-        self.rst_root = rst_root
-        self.build_dir = build_dir
-        self.lang = lang
-        self.invalidate = invalidate
-        self.project_root = project_root or po_path.parents[3]
-        self.interval = interval
-
-        try:
-            po_mtime = po_path.stat().st_mtime
-        except FileNotFoundError:
-            po_mtime = 0.0
-
-        try:
-            idx_mtime = (build_dir / _SEARCH_INDEX_FILENAME).stat().st_mtime
-        except FileNotFoundError:
-            idx_mtime = 0.0
-
-        if po_mtime > idx_mtime:
-            debug_log(
-                "[POWatcher] %s is newer than index — rebuild queued for startup",
-                po_path.name,
-            )
-            self._last_mtime: float = 0.0
-        else:
-            self._last_mtime = po_mtime
-
-        self._snapshot: _Snapshot = _load_po_snapshot(po_path) if self._last_mtime != 0.0 else {}
-
-    def run(self) -> None:
-        """Poll loop: check once immediately, then every *interval* seconds.
-
-        The immediate first check lets a startup-stale index (see ``__init__``)
-        be rebuilt before the first user request rather than up to *interval*
-        seconds later. Runs until the process exits (daemon thread).
-        """
-        self._check()
-        while True:
-            time.sleep(self.interval)
-            self._check()
-
-    def _check(self) -> None:
-        """Rebuild index + HTML if the PO file changed since the last check.
-
-        Returns early (no-op) when the PO file is missing or its mtime is
-        unchanged. On a real change it diffs the previous PO snapshot against
-        the current one to find which RST files were affected, rebuilds the
-        search index synchronously, invalidates the cache, then starts a
-        background HTML rebuild scoped to those RST files (or a full rebuild
-        when the changed set cannot be determined).
-        """
-        try:
-            mtime = self.po_path.stat().st_mtime
-        except FileNotFoundError:
-            return
-        if mtime == self._last_mtime:
-            return
-        self._last_mtime = mtime
-        cfg = _config_for(self.project_root, self.lang)
-
-        new_snapshot = _load_po_snapshot(self.po_path)
-        changed_rst: set[str] | None = (
-            _find_changed_rst_paths(self._snapshot, new_snapshot) or None
-        )
-        self._snapshot = new_snapshot
-
-        if changed_rst:
-            debug_log(
-                "[POWatcher] %s — %d RST file(s): %s",
-                self.po_path.name, len(changed_rst),
-                ", ".join(sorted(changed_rst)[:3]) + ("…" if len(changed_rst) > 3 else ""),
-            )
-        else:
-            debug_log("[POWatcher] %s changed (full rebuild)", self.po_path.name)
-
-        _rebuild_index(self.po_path, self.rst_root, self.build_dir, self.lang, cfg)
-        self.invalidate(self.lang)
-        debug_log("[POWatcher] search index hot-swapped for %s", self.lang)
-
-        threading.Thread(
-            target=_rebuild_html,
-            args=(self.project_root, self.build_dir, self.lang,
-                  self.po_path, cfg, changed_rst),
-            name=f"POWatcher-html-{self.lang}",
-            daemon=True,
-        ).start()
-        debug_log("[POWatcher] HTML rebuild started in background for %s", self.lang)
