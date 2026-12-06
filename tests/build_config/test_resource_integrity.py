@@ -127,6 +127,9 @@ EDGE_PAGE = """<html lang="vi"><body>
 <img src="data:image/png;base64,AAAA">
 <img src="http://example.org/a.png"><script src="//cdn.example.org/x.js"></script>
 <a href="missing.html">navigation</a><a href="#top">fragment</a>
+<!-- <img src="commented-out.png"> -->
+<script>document.write('<img src="written-by-script.png">');</script>
+<span style="background: url('_images/my%20shot.png')">styled</span>
 </body></html>"""
 
 
@@ -137,7 +140,8 @@ def test_encoded_names_queries_fragments_and_the_shared_root_resolve(build: Path
     (build / "vi" / "edge.html").write_text(EDGE_PAGE)
     report = check_language(build, "vi", ["en", "vi"])
     assert report.findings == []
-    assert report.references == 14 + 4      # the 4 local references of edge.html; remote, data and links skipped
+    # the 5 local references of edge.html; remote, data, links, comments and script bodies skipped
+    assert report.references == 14 + 5
 
 
 def test_each_finding_names_its_page(build: Path) -> None:

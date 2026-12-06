@@ -61,6 +61,11 @@ RESOURCE_ATTRS: dict[str, tuple[str, ...]] = {
 CSS_URL = re.compile(r"""url\(\s*(['"]?)([^'")]+)\1\s*\)""")
 CSS_IMPORT = re.compile(r"""@import\s+(['"])([^'"]+)\1""")
 DOC_OPTIONS_LANGUAGE = re.compile(r"""LANGUAGE:\s*['"]([^'"]*)['"]""")
+# Only tags that can carry a resource reach the HTML parser: a page's navigation
+# tree alone holds thousands of tags. Comments and inline script bodies go first.
+_NOT_MARKUP = re.compile(r"<!--.*?-->|(<script\b[^>]*>).*?</script\s*>", re.S | re.I)
+_RESOURCE_TAG = re.compile(r"<(%s)\b[^>]*>|<([a-zA-Z][\w:-]*)\s[^>]*\bstyle\s*=[^>]*>" % "|".join(
+    ("html", "img", "source", "script", "link", "video", "audio", "object", "embed", "image", "input", "track")), re.I)
 MACHINE_PREFIXES = ("/Users/", "/Volumes/", "/private/", "/tmp/", "/var/", "/home/", "/opt/")
 OVERRIDE_SUBDIRS = ("_images", "_static")
 SHARED_ROOT = "shared"      # <build_root>/shared: the one permitted root besides the language's own
@@ -85,6 +90,15 @@ class Report:
 
     def counts(self) -> dict[str, int]:
         return dict(Counter(f.kind for f in self.findings))
+
+
+def _references(html: str) -> _References:
+    parser = _References()
+    stripped = _NOT_MARKUP.sub(lambda m: m.group(1) + "</script>" if m.group(1) else "", html)
+    # Each tag closed again: the parser reads what follows an open <script>, <iframe>,
+    # <textarea> ... as raw text. A stray end tag is ignored.
+    parser.feed("".join(f"{m.group(0)}</{m.group(1) or m.group(2)}>" for m in _RESOURCE_TAG.finditer(stripped)))
+    return parser
 
 
 class _References(HTMLParser):
@@ -164,8 +178,7 @@ def check_language(build_root: Path, lang: str, languages: Sequence[str]) -> Rep
     doc_options: dict[Path, str | None] = {}
     for page_path in sorted(out_dir.rglob("*.html")):
         page = str(page_path.relative_to(out_dir))
-        parser = _References()
-        parser.feed(page_path.read_text(encoding="utf-8", errors="replace"))
+        parser = _references(page_path.read_text(encoding="utf-8", errors="replace"))
         report.pages += 1
         if parser.html_lang is not None and parser.html_lang != lang:
             report.findings.append(Finding("wrong_language_setting", lang, page, "<html lang>", parser.html_lang))
@@ -218,8 +231,7 @@ def resolution_map(build_root: Path, lang: str) -> dict[tuple[str, str], str]:
     result: dict[tuple[str, str], str] = {}
     digests: dict[Path, str] = {}
     for page_path in sorted(out_dir.rglob("*.html")):
-        parser = _References()
-        parser.feed(page_path.read_text(encoding="utf-8", errors="replace"))
+        parser = _references(page_path.read_text(encoding="utf-8", errors="replace"))
         for _where, url in parser.urls:
             path = local_path(url)
             if path is None or path.startswith(MACHINE_PREFIXES):
