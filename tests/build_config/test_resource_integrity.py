@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 
 from common.resource_integrity import (  # noqa: E402
+    _References,
+    _references,
     check_language,
     check_overrides,
     compare_resolution,
@@ -148,3 +150,25 @@ def test_each_finding_names_its_page(build: Path) -> None:
     (build / "vi" / "edge.html").write_text('<html lang="vi"><img src="a/missing.png"></html>')
     [finding] = check_language(build, "vi", ["en", "vi"]).findings
     assert (finding.kind, finding.page, finding.reference) == ("missing", "edge.html", "a/missing.png")
+
+
+ORACLE_PAGES = {
+    "quoted-gt": '<img alt="a > b" src="x.png"><img title=\'c>d\' srcset="y.png 1x, z.png 2x">',
+    "raw-text": '<textarea><img src="no1.png"></textarea><title><img src="no2.png"></title>'
+                '<iframe src="https://e.org/v"><img src="no3.png"></iframe><style>a{}</style><img src="yes.png">',
+    "script-body": '<script>var s = "<img src=no.png>";</script><script src="s.js"></script><img src="after.png">',
+    "comment": '<!-- <img src="no.png"> --><IMG SRC="UPPER.png"><Link rel=stylesheet href=a.css>',
+    "style": '<div class="x" style="background:url(\'bg.png\')"><p data-x="style=url(no.png)">t</p></div>'
+             '<span title="a>b" style="mask: url(m.svg#i)">s</span>',
+    "svg": '<svg><image href="i.png"/><image xlink:href="j.png"></image></svg><object data="o.svg"></object>',
+    "media": '<video src="v.mp4" poster="p.png"><source src="v.webm"><track src="t.vtt"></video><embed src="e.swf">',
+}
+
+
+@pytest.mark.parametrize("page", ORACLE_PAGES.values(), ids=list(ORACLE_PAGES))
+def test_the_prefilter_finds_exactly_what_the_full_parser_finds(page: str) -> None:
+    oracle = _References()
+    oracle.feed(f'<html lang="vi"><body><nav>{"<li><a href=p.html>p</a></li>" * 50}</nav>{page}</body></html>')
+    fast = _references(f'<html lang="vi"><body><nav>{"<li><a href=p.html>p</a></li>" * 50}</nav>{page}</body></html>')
+    assert (fast.urls, fast.html_lang) == (oracle.urls, oracle.html_lang)
+    assert oracle.urls, "the page must hold references"

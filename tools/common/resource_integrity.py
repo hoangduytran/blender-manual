@@ -62,10 +62,14 @@ CSS_URL = re.compile(r"""url\(\s*(['"]?)([^'")]+)\1\s*\)""")
 CSS_IMPORT = re.compile(r"""@import\s+(['"])([^'"]+)\1""")
 DOC_OPTIONS_LANGUAGE = re.compile(r"""LANGUAGE:\s*['"]([^'"]*)['"]""")
 # Only tags that can carry a resource reach the HTML parser: a page's navigation
-# tree alone holds thousands of tags. Comments and inline script bodies go first.
-_NOT_MARKUP = re.compile(r"<!--.*?-->|(<script\b[^>]*>).*?</script\s*>", re.S | re.I)
-_RESOURCE_TAG = re.compile(r"<(%s)\b[^>]*>|<([a-zA-Z][\w:-]*)\s[^>]*\bstyle\s*=[^>]*>" % "|".join(
-    ("html", "img", "source", "script", "link", "video", "audio", "object", "embed", "image", "input", "track")), re.I)
+# tree alone holds thousands of tags. The parser's own reading is kept: comments
+# and the bodies of its raw-text elements (script, style, iframe, textarea, title
+# ...) are dropped first, and a quoted attribute value may contain ">".
+_ATTRS = r"""(?:[^>"']|"[^"]*"|'[^']*')*?"""
+_RAW_TEXT = (*HTMLParser.CDATA_CONTENT_ELEMENTS, *getattr(HTMLParser, "RCDATA_CONTENT_ELEMENTS", ()))
+_NOT_MARKUP = re.compile(r"<!--.*?-->|(<(%s)\b%s>).*?</\2\s*>" % ("|".join(_RAW_TEXT), _ATTRS), re.S | re.I)
+_RESOURCE_TAG = re.compile(r"<(%s)\b%s>|<([a-zA-Z][\w:-]*)\s(?=%s\bstyle\s*=)%s>" % (
+    "|".join(("html", *RESOURCE_ATTRS)), _ATTRS, _ATTRS, _ATTRS), re.I)
 MACHINE_PREFIXES = ("/Users/", "/Volumes/", "/private/", "/tmp/", "/var/", "/home/", "/opt/")
 OVERRIDE_SUBDIRS = ("_images", "_static")
 SHARED_ROOT = "shared"      # <build_root>/shared: the one permitted root besides the language's own
@@ -94,9 +98,9 @@ class Report:
 
 def _references(html: str) -> _References:
     parser = _References()
-    stripped = _NOT_MARKUP.sub(lambda m: m.group(1) + "</script>" if m.group(1) else "", html)
-    # Each tag closed again: the parser reads what follows an open <script>, <iframe>,
-    # <textarea> ... as raw text. A stray end tag is ignored.
+    stripped = _NOT_MARKUP.sub(lambda m: f"{m.group(1)}</{m.group(2)}>" if m.group(1) else "", html)
+    # Each tag closed again: the parser reads what follows an open raw-text element
+    # as text. A stray end tag is ignored.
     parser.feed("".join(f"{m.group(0)}</{m.group(1) or m.group(2)}>" for m in _RESOURCE_TAG.finditer(stripped)))
     return parser
 
