@@ -120,7 +120,7 @@ Measured duplication (5 languages built):
 |---|---|---|
 | `_images/` | ~247 MB | English screenshots, identical across languages (sampled 60/60 identical) |
 | `_static/` | ~9.8 MB | theme CSS/JS/fonts + Furo bundle, identical across languages |
-| **Sphinx-generated `_static` that may differ** | small | `documentation_options.js`, `language_data.js`, `*-stemmer.js`, `translations.js`, `opensearch.xml`; the chosen shared-assets rule still links these to shared unless `locale/<lang>/_static` overrides them |
+| **Sphinx-generated `_static` that may differ** | small | `documentation_options.js`, `language_data.js`, `*-stemmer.js`, `translations.js`, `opensearch.xml`; `documentation_options.js`, `language_data.js` and `translations.js` (`SHARED_ASSETS_LANGUAGE_STATIC_FILES`) are always kept real per language; any other file whose bytes differ from the shared copy also stays real |
 
 Filesystem: **APFS** (`/Volumes/1TB_BK`) — supports hardlinks and copy-on-write clones (`clonefile`/`cp -c`).
 
@@ -161,8 +161,9 @@ Why **not** page JS (incl. Service Worker) as the *primary* resolver:
 6. **Phase 3 (CHOSEN single-physical-tree):** one `build/shared/_{images,static}` base. Each language's
    `build/<lang>/_images` is a **real directory** whose files are per-file symlinks to
    `build/shared/_images`, created at **`builder-inited`** so later languages skip image copying while
-   still allowing one image to be overridden locally. `_static` is linked to
-   `build/shared/_static` at **`build-finished`** even when Sphinx generated different bytes.
+   still allowing one image to be overridden locally. `_static` files identical to the shared copy are
+   linked to `build/shared/_static` at **`build-finished`**; files with language-specific bytes stay real
+   (B1 fix, 2026-12-06).
    `locale/<lang>/_{images,static}` files are copied **over** shared links
    (`unlink`-then-copy) as explicit per-language overrides. HTML/`../` paths are left untouched.
 7. **Deploy parity is explicit.** Symlinks must be preserved in transfer (`rsync -a` / `tar`) and the
@@ -238,8 +239,9 @@ flowchart TD
 
 **Goal:** store each shared asset **once** under `build/shared/_{images,static}`; every language's
 `build/<lang>/_images` is a **real directory** whose files are per-file links back to the shared image
-tree, and `_static` files are per-file links back to `build/shared/_static`. Files a language genuinely
-overrides become real copies sourced from `locale/<lang>/_{images,static}`.
+tree, and identical `_static` files are per-file links back to `build/shared/_static`. Files a language
+genuinely overrides become real copies sourced from `locale/<lang>/_{images,static}`; Sphinx-generated
+per-language files stay real.
 
 **Guiding principle — the shared tree is *only a base*; each language opts in to diverge.** A language
 gets everything for free by reference (symlink), and may, at its own discretion, either **override** an
@@ -256,8 +258,9 @@ rewriting, no page JS, no FOUC, works for crawlers / no-JS / print.
 fires per-document during the *write* phase and is the wrong layer for output-tree asset setup. `_images`
 is set up at `builder-inited` so Sphinx's image-copy step writes missing files into
 `build/shared/_images` and creates per-file links inside `build/<lang>/_images`; later languages skip
-all already-shared image copies. `_static` is copied by Sphinx, then linked back to
-`build/shared/_static` at `build-finished`; same-path locale overrides are also applied there.
+all already-shared image copies. Right before Sphinx copies `_static`, the language's `_static` links are
+removed so Sphinx writes real files (never through a link into the shared tree); at `build-finished`
+identical files are linked back to `build/shared/_static` and same-path locale overrides are applied.
 
 ```mermaid
 flowchart TD
@@ -265,7 +268,7 @@ flowchart TD
     B --> C["ensure real build/&lt;lang&gt;/_images directory"]
     C --> D["patch Sphinx image copy: copy missing to shared, link each output file"]
     D --> E["build-finished"]
-    E --> F["link build/&lt;lang&gt;/_static files to build/shared/_static"]
+    E --> F["link identical build/&lt;lang&gt;/_static files to build/shared/_static; keep language-specific files real"]
     F --> G["apply locale/&lt;lang&gt;/_{images,static} overrides"]
     G --> H{"target is shared link?"}
     H -- Yes --> I["UNLINK first, then copy locale file as real bytes"]
@@ -281,9 +284,10 @@ flowchart TD
 2. Patch Sphinx's image copy step so the first language seeds shared images, every language gets
    per-file links inside `build/<lang>/_images`, and later languages skip already-shared copies
    (`copied=0, already-shared=N, linked=N`).
-3. At `build-finished`, link `_static` files to `build/shared/_static` even when Sphinx generated
-   different bytes. To keep a language-specific `_static` file, put that file under
-   `locale/<lang>/_static/<same-path>`.
+3. At `build-finished`, link each `_static` file that is identical to `build/shared/_static`. A file
+   with different bytes stays real; `documentation_options.js`, `language_data.js` and `translations.js`
+   are always real per language. A file already equal to its `locale/<lang>` override is never seeded
+   into the shared tree, so build order cannot leak one language's asset into another.
 4. **Then apply `locale/<lang>` overrides** — for every file under `locale/<lang>/_{images,static}/`,
    **unlink the shared link first** and copy the local file as a real per-language file. This applies to
    English too (`locale/en/...`).
@@ -466,7 +470,7 @@ Phase 3 (CHOSEN — symlink to shared tree + `locale/<lang>` override):
   **Configuration** above) and registers `builder-inited` + `build-finished`. On `builder-inited`, it
   creates a real `build/<lang>/_images` directory and patches Sphinx's image copy step to copy missing
   files into `build/shared/_images` while linking each output image file back to shared. On
-  `build-finished`, it links `_static` against shared and applies
+  `build-finished`, it links identical `_static` files against shared (language-specific files stay real) and applies
   `<override_root>/<lang>/<subdir>` overrides with `os.unlink()` before copying. Idempotent; guards
   against `cp`-through-symlink.
 - `manual/conf.py` — add `shared_assets` to `extensions`, and set the project defaults +
@@ -493,8 +497,11 @@ Phase 3 (CHOSEN — symlink to shared tree + `locale/<lang>` override):
   - **relative-path matching**: `locale/vi/_images/render/foo.png` overrides `build/vi/_images/render/foo.png` (nested), and does **not** touch a same-basename `_images/ui/foo.png` elsewhere.
   - **language-only asset** (`locale/vi/_images/extra.png`, no shared counterpart): with `shared_assets_copy_new=True` → copied in as a new real file (parents created); with `False` → skipped + warning, nothing written.
   - **shared base is NOT mutated** by the override (regression test for the `cp`-through-symlink footgun): write a sentinel into `build/shared/_images/foo.png`, run override for one lang, assert shared bytes unchanged and other langs still point at shared.
-  - `_static` file with differing generated bytes and no `locale` override → still links to shared; a
-    same-path `locale/<lang>/_static` override materializes a real per-language file.
+  - `_static` file with differing generated bytes and no `locale` override → stays a real per-language
+    file; a same-path `locale/<lang>/_static` override materializes a real per-language file.
+  - **language isolation (B1, 2026-12-06)**: `tests/assets/test_shared_assets_isolation.py` builds the
+    `sphinx_fixture` en+vi project with real `sphinx-build` in five orders and checks per-language
+    `documentation_options.js`, no language-owned bytes in `build/shared`, and that a vi change leaves en unchanged.
   - idempotent: second run on an already-linked tree is a no-op.
   - `_static` covered by the same cases as `_images`.
   - serving: request `/<lang>/_images/foo.png` through `serve_docs.py` resolves the symlink (shared) and the override (local) correctly.

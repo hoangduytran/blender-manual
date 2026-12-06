@@ -135,6 +135,10 @@ languages, that wastes disk and build time.
   centralises shared assets under `build/shared/` and links each language to
   them, while still allowing **per-language overrides** (a localized screenshot
   in `locale/<lang>/…` wins over the shared English one).
+- Only identical bytes are shared. Sphinx's per-language generated files
+  (`documentation_options.js`, `language_data.js`, `translations.js`) and every
+  override stay per language, so one language never changes another, whatever
+  the build order.
 - `liveall` watches the per-language override directories so swapping in a
   localized asset triggers a rebuild.
 

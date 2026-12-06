@@ -140,6 +140,10 @@ giữa các ngôn ngữ, điều đó lãng phí cả dung lượng đĩa lẫn 
   gom các tài nguyên dùng chung về dưới `build/shared/` và cho mỗi ngôn ngữ tham
   chiếu tới đó, đồng thời vẫn cho phép **ghi đè theo từng ngôn ngữ** (một ảnh đã
   bản địa hóa trong `locale/<lang>/…` sẽ thắng ảnh tiếng Anh dùng chung).
+- Chỉ những tệp giống hệt nhau mới được dùng chung. Các tệp Sphinx sinh riêng
+  cho từng ngôn ngữ (`documentation_options.js`, `language_data.js`,
+  `translations.js`) và mọi tệp ghi đè đều giữ riêng cho từng ngôn ngữ, nên một
+  ngôn ngữ không bao giờ làm thay đổi ngôn ngữ khác, bất kể thứ tự dựng.
 - `liveall` theo dõi các thư mục ghi đè theo từng ngôn ngữ nên khi thay vào một
   tài nguyên đã bản địa hóa sẽ kích hoạt dựng lại.
 
