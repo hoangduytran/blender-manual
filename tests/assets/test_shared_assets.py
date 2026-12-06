@@ -15,6 +15,7 @@ if str(EXTENSIONS_DIR) not in sys.path:
     sys.path.insert(0, str(EXTENSIONS_DIR))
 
 import shared_assets  # noqa: E402
+from shared_assets import images, linking, overrides, progress, static  # noqa: E402
 
 
 def _write(path: Path, data: bytes) -> Path:
@@ -29,7 +30,7 @@ def _capture_info_logs(monkeypatch) -> list[str]:
     def fake_info(message: str, *args: object, **_kw: object) -> None:
         logs.append(message % args if args else message)
 
-    monkeypatch.setattr(shared_assets.logger, "info", fake_info)
+    monkeypatch.setattr(progress.logger, "info", fake_info)
     return logs
 
 
@@ -41,7 +42,7 @@ def test_link_or_copy_symlink(tmp_path):
     src = _write(tmp_path / "shared" / "a.png", b"PNG")
     dst = tmp_path / "lang" / "a.png"
     dst.parent.mkdir(parents=True)
-    mode = shared_assets.link_or_copy(src, dst, "auto")
+    mode = linking.link_or_copy(src, dst, "auto")
     assert mode == "symlink"
     assert dst.is_symlink()
     assert dst.read_bytes() == b"PNG"
@@ -53,7 +54,7 @@ def test_link_or_copy_forced_copy(tmp_path):
     src = _write(tmp_path / "shared" / "a.png", b"PNG")
     dst = tmp_path / "lang" / "a.png"
     dst.parent.mkdir(parents=True)
-    mode = shared_assets.link_or_copy(src, dst, "copy")
+    mode = linking.link_or_copy(src, dst, "copy")
     assert mode == "copy"
     assert not dst.is_symlink()
     assert dst.read_bytes() == b"PNG"
@@ -67,8 +68,8 @@ def test_link_or_copy_fallback_when_symlink_unavailable(tmp_path, monkeypatch):
     def boom(*_a, **_k):
         raise OSError("no symlinks here (simulated Windows)")
 
-    monkeypatch.setattr(shared_assets.os, "symlink", boom)
-    mode = shared_assets.link_or_copy(src, dst, "auto")
+    monkeypatch.setattr(linking.os, "symlink", boom)
+    mode = linking.link_or_copy(src, dst, "auto")
     # falls back to hardlink (same volume) and the bytes are still correct
     assert mode in {"hardlink", "copy"}
     assert dst.read_bytes() == b"PNG"
@@ -94,7 +95,7 @@ def test_patched_image_copy_uses_real_dir_with_per_file_links(tmp_path, monkeypa
         config=SimpleNamespace(verbosity=0),
     )
     progress_calls: list[tuple[str, int]] = []
-    monkeypatch.setattr(shared_assets, "_per_file_verbosity", 2)
+    monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
 
     def fake_status_iterator(
@@ -111,9 +112,9 @@ def test_patched_image_copy_uses_real_dir_with_per_file_links(tmp_path, monkeypa
                 stringify_func(item)
             yield item
 
-    monkeypatch.setattr(shared_assets, "status_iterator", fake_status_iterator)
+    monkeypatch.setattr(images, "status_iterator", fake_status_iterator)
 
-    copy_images = shared_assets._patched_copy_image_files(builder, shared, out, "auto")
+    copy_images = images.patched_copy_image_files(builder, shared, out, "auto")
     stats = copy_images()
 
     assert progress_calls == [("copying images... ", 2)]
@@ -159,9 +160,9 @@ def test_image_edit_refreshes_shared(tmp_path, monkeypatch):
         images={"images/a.png": "a.png"},
         config=SimpleNamespace(verbosity=0),
     )
-    monkeypatch.setattr(shared_assets, "status_iterator", lambda it, *a, **k: iter(it))
+    monkeypatch.setattr(images, "status_iterator", lambda it, *a, **k: iter(it))
 
-    stats = shared_assets._patched_copy_image_files(builder, shared, out, "auto")()
+    stats = images.patched_copy_image_files(builder, shared, out, "auto")()
 
     assert stats.copied == 1 and stats.already_shared == 0
     assert (shared / "a.png").read_bytes() == b"NEW-BYTES"  # shared refreshed
@@ -180,9 +181,9 @@ def test_image_unchanged_reuses_shared(tmp_path, monkeypatch):
         images={"images/a.png": "a.png"},
         config=SimpleNamespace(verbosity=0),
     )
-    monkeypatch.setattr(shared_assets, "status_iterator", lambda it, *a, **k: iter(it))
+    monkeypatch.setattr(images, "status_iterator", lambda it, *a, **k: iter(it))
 
-    stats = shared_assets._patched_copy_image_files(builder, shared, out, "auto")()
+    stats = images.patched_copy_image_files(builder, shared, out, "auto")()
 
     assert stats.already_shared == 1 and stats.copied == 0
 
@@ -199,7 +200,7 @@ def test_dedup_links_identical_and_keeps_divergent(tmp_path):
     nested = _write(out / "css" / "extra.css", b"a{}")
     perlang = _write(out / "documentation_options.js", b"VI-OPTS")
 
-    shared_assets._dedup_subdir(out, shared, "auto")
+    static.dedup_subdir(out, shared, "auto")
 
     # identical files become symlinks pointing into the shared tree
     assert same.is_symlink()
@@ -226,7 +227,7 @@ def test_sync_shared_theme_static_refreshes_changed_source(tmp_path):
     shared = tmp_path / "shared" / "_static"
     _write(shared / "css" / "theme.css", b"OLD")  # stale shared copy
 
-    refreshed = shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared)
+    refreshed = static.sync_shared_theme_static(_theme_app(tmp_path), shared)
 
     assert refreshed == 1
     assert (shared / "css" / "theme.css").read_bytes() == b"NEW"
@@ -237,7 +238,7 @@ def test_sync_shared_theme_static_skips_unchanged(tmp_path):
     shared = tmp_path / "shared" / "_static"
     _write(shared / "css" / "theme.css", b"SAME")
 
-    refreshed = shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared)
+    refreshed = static.sync_shared_theme_static(_theme_app(tmp_path), shared)
 
     assert refreshed == 0
 
@@ -251,9 +252,9 @@ def test_sync_refresh_reaches_all_languages_via_symlink(tmp_path):
     for lang in ("en", "vi"):
         out = tmp_path / lang / "_static" / "css"
         out.mkdir(parents=True)
-        shared_assets.link_or_copy(shared / "css" / "theme.css", out / "theme.css", "auto")
+        linking.link_or_copy(shared / "css" / "theme.css", out / "theme.css", "auto")
 
-    shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared)
+    static.sync_shared_theme_static(_theme_app(tmp_path), shared)
 
     # both languages now resolve to the refreshed bytes through their links
     assert (tmp_path / "en" / "_static" / "css" / "theme.css").read_bytes() == b"NEW"
@@ -266,7 +267,7 @@ def test_sync_does_not_touch_non_theme_static(tmp_path):
     shared = tmp_path / "shared" / "_static"
     _write(shared / "documentation_options.js", b"EN-OPTS")  # not a theme source
 
-    shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared)
+    static.sync_shared_theme_static(_theme_app(tmp_path), shared)
 
     assert (shared / "documentation_options.js").read_bytes() == b"EN-OPTS"
 
@@ -281,7 +282,7 @@ def test_static_second_language_links_divergent_file_to_shared(tmp_path):
     perlang = _write(out / "documentation_options.js", b"VI-OPTS")  # differs
     theme = _write(out / "theme.css", b"body{}")  # identical
 
-    shared_assets._dedup_subdir(out, shared, "auto", force_shared=True)
+    static.dedup_subdir(out, shared, "auto", force_shared=True)
 
     assert theme.is_symlink()
     assert perlang.is_symlink()
@@ -298,9 +299,9 @@ def test_dedup_info_logs_shared_copy_reuse_and_links(tmp_path, monkeypatch):
     _write(out / "theme.css", b"body{}")
     _write(out / "new.js", b"NEW")
 
-    monkeypatch.setattr(shared_assets, "_per_file_verbosity", 2)
+    monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
-    shared_assets._dedup_subdir(out, shared, "auto", force_shared=True)
+    static.dedup_subdir(out, shared, "auto", force_shared=True)
 
     assert any(
         "_static shared-reuse [" in line and "theme.css" in line
@@ -325,9 +326,9 @@ def test_per_file_logs_suppressed_by_default(tmp_path, monkeypatch):
     out = tmp_path / "vi" / "_static"
     _write(out / "theme.css", b"body{}")
 
-    monkeypatch.setattr(shared_assets, "_per_file_verbosity", 0)
+    monkeypatch.setattr(progress, "_per_file_verbosity", 0)
     info_logs = _capture_info_logs(monkeypatch)
-    shared_assets._dedup_subdir(out, shared, "auto")
+    static.dedup_subdir(out, shared, "auto")
 
     # no per-file step lines...
     assert not any(" [" in line and "_static " in line for line in info_logs)
@@ -340,22 +341,22 @@ def test_per_file_logs_enabled_when_verbose(tmp_path, monkeypatch):
     out = tmp_path / "vi" / "_static"
     _write(out / "theme.css", b"body{}")
 
-    monkeypatch.setattr(shared_assets, "_per_file_verbosity", 2)
+    monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
-    shared_assets._dedup_subdir(out, shared, "auto")
+    static.dedup_subdir(out, shared, "auto")
 
     assert any("_static build-link [" in line for line in info_logs)
 
 
 def test_on_builder_inited_sets_per_file_verbosity_from_config(tmp_path, monkeypatch):
-    monkeypatch.setattr(shared_assets, "_per_file_verbosity", 0)
+    monkeypatch.setattr(progress, "_per_file_verbosity", 0)
     app = _fake_app(tmp_path, "vi", verbosity=2)
     app.builder.images = {}
     app.builder.srcdir = tmp_path / "manual"
 
     shared_assets.on_builder_inited(app)
 
-    assert shared_assets._per_file_verbosity == 2
+    assert progress._per_file_verbosity == 2
 
 
 # ---------------------------------------------------------------------------
@@ -370,13 +371,13 @@ def test_override_replaces_symlink_without_mutating_shared(tmp_path, monkeypatch
     _write(shared / "logo.png", b"SHARED-LOGO")
     # vi/_images/logo.png starts as a symlink to the shared base
     out.mkdir(parents=True)
-    shared_assets.link_or_copy(shared / "logo.png", out / "logo.png", "auto")
+    linking.link_or_copy(shared / "logo.png", out / "logo.png", "auto")
     assert (out / "logo.png").is_symlink()
 
     _write(override / "logo.png", b"VI-LOGO")
-    monkeypatch.setattr(shared_assets, "_per_file_verbosity", 2)
+    monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
-    shared_assets._apply_overrides(
+    overrides.apply_overrides(
         override, out, shared, copy_new=True, mode="auto"
     )
 
@@ -399,11 +400,11 @@ def test_override_relative_path_match_is_scoped(tmp_path):
     _write(shared / "render" / "foo.png", b"SHARED-RENDER")
     _write(shared / "ui" / "foo.png", b"SHARED-UI")
     out.mkdir(parents=True)
-    shared_assets.link_or_copy(shared / "render" / "foo.png", _ensure(out / "render" / "foo.png"), "auto")
-    shared_assets.link_or_copy(shared / "ui" / "foo.png", _ensure(out / "ui" / "foo.png"), "auto")
+    linking.link_or_copy(shared / "render" / "foo.png", _ensure(out / "render" / "foo.png"), "auto")
+    linking.link_or_copy(shared / "ui" / "foo.png", _ensure(out / "ui" / "foo.png"), "auto")
 
     _write(override / "render" / "foo.png", b"VI-RENDER")
-    shared_assets._apply_overrides(override, out, shared, copy_new=True, mode="auto")
+    overrides.apply_overrides(override, out, shared, copy_new=True, mode="auto")
 
     # only the nested render/foo.png diverged; same-basename ui/foo.png untouched
     assert (out / "render" / "foo.png").read_bytes() == b"VI-RENDER"
@@ -419,7 +420,7 @@ def test_override_new_asset_copy_new_true(tmp_path):
     out.mkdir(parents=True)
 
     _write(override / "extra.png", b"VI-ONLY")
-    shared_assets._apply_overrides(override, out, shared, copy_new=True, mode="auto")
+    overrides.apply_overrides(override, out, shared, copy_new=True, mode="auto")
 
     assert (out / "extra.png").read_bytes() == b"VI-ONLY"
     assert not (out / "extra.png").is_symlink()
@@ -433,7 +434,7 @@ def test_override_new_asset_copy_new_false_skips(tmp_path):
     out.mkdir(parents=True)
 
     _write(override / "extra.png", b"VI-ONLY")
-    shared_assets._apply_overrides(override, out, shared, copy_new=False, mode="auto")
+    overrides.apply_overrides(override, out, shared, copy_new=False, mode="auto")
 
     assert not (out / "extra.png").exists()
 
@@ -445,7 +446,7 @@ def test_static_override_materializes_for_language(tmp_path):
 
     _write(shared / "documentation_options.js", b"SHARED-OPTS")
     out.mkdir(parents=True)
-    shared_assets.link_or_copy(
+    linking.link_or_copy(
         shared / "documentation_options.js",
         out / "documentation_options.js",
         "auto",
@@ -453,7 +454,7 @@ def test_static_override_materializes_for_language(tmp_path):
     assert (out / "documentation_options.js").is_symlink()
 
     _write(override / "documentation_options.js", b"VI-OPTS")
-    shared_assets._apply_overrides(override, out, shared, copy_new=True, mode="auto")
+    overrides.apply_overrides(override, out, shared, copy_new=True, mode="auto")
 
     assert not (out / "documentation_options.js").is_symlink()
     assert (out / "documentation_options.js").read_bytes() == b"VI-OPTS"
@@ -474,7 +475,7 @@ def test_legacy_whole_dir_symlink_override_is_materialized(tmp_path):
     assert out.is_symlink()
 
     _write(override / "a.png", b"VI-A")
-    shared_assets._apply_overrides(override, out, shared, copy_new=True, mode="auto")
+    overrides.apply_overrides(override, out, shared, copy_new=True, mode="auto")
 
     assert not out.is_symlink()  # expanded into a real dir
     assert (out / "a.png").read_bytes() == b"VI-A"  # override applied
@@ -534,7 +535,7 @@ def test_on_builder_inited_preserves_existing_links_incremental(tmp_path):
     # shared tree already seeded (a prior full build) + a live link in the lang dir
     _write(shared_images / "a.png", b"A")
     out_images.mkdir(parents=True)
-    shared_assets.link_or_copy(shared_images / "a.png", out_images / "a.png", "auto")
+    linking.link_or_copy(shared_images / "a.png", out_images / "a.png", "auto")
     assert (out_images / "a.png").is_symlink()
 
     shared_assets.on_builder_inited(app)
@@ -570,7 +571,7 @@ def test_self_heal_does_not_clobber_override(tmp_path):
     _write(shared_images / "logo.png", b"SHARED")
     override = _write(out_images / "logo.png", b"VI-LOCAL")  # real file, not a link
 
-    healed = shared_assets._link_missing_shared_images(shared_images, out_images, "auto")
+    healed = images.link_missing_shared_images(shared_images, out_images, "auto")
 
     assert healed == 0
     assert not override.is_symlink()
