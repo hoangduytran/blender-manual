@@ -21,6 +21,7 @@ import threading
 
 import pytest
 
+from common import shared_resources  # noqa: E402
 from common.po_changes import PoChange  # noqa: E402
 from incremental_fixture import Project, entry  # noqa: E402
 from incremental import html_rebuild  # noqa: E402
@@ -49,6 +50,7 @@ def _change(project: Project, *docs: str) -> PoChange:
 @pytest.fixture
 def ready(project: Project) -> Project:
     project.write_po(entry("A", "x"))
+    shared_resources.publish(shared_resources.shared_dir_for(project.config))   # English built earlier
     return project
 
 
@@ -251,3 +253,44 @@ def test_close_terminates_the_whole_build_process_tree(ready: Project) -> None:
         assert os.read(read_end, 1) == b""                      # EOF: every holder has exited
     finally:
         os.close(read_end)
+
+
+# --- English-first (Feature B: English is the only writer of build/shared) ----
+
+def _english_runner(project: Project, calls: list[str], *, english_code: int = 0, publishes: bool = True):
+    english_out = str(project.config.for_language("en").output_dir)
+
+    def run(argv, **_kw):
+        argv = list(map(str, argv))
+        if english_out in argv:
+            calls.append("en-html")
+            if english_code == 0 and publishes:
+                shared_resources.publish(shared_resources.shared_dir_for(project.config))
+            return _Done(english_code)
+        calls.append("mo" if "smart_mo_compile" in " ".join(argv) else "html")
+        return _Done(0)
+    return run
+
+
+def _unpublished(project: Project) -> Project:
+    project.write_po(entry("A", "x"))
+    assert shared_resources.readiness_problems(shared_resources.shared_dir_for(project.config))
+    return project
+
+
+def test_unpublished_shared_builds_english_before_the_language(project: Project) -> None:
+    calls: list[str] = []
+    request = RebuildRequest.from_change(_change(_unpublished(project), "a"))
+    result = html_rebuild.rebuild_html(request, run=_english_runner(project, calls))
+    assert calls == ["en-html", "mo", "html"]
+    assert (result.ok, result.stage) == (True, "html")
+
+
+@pytest.mark.parametrize("english_code, publishes", [(2, False), (0, False)])
+def test_failed_english_preparation_starts_no_language_build(project: Project, english_code, publishes) -> None:
+    calls: list[str] = []
+    request = RebuildRequest.from_change(_change(_unpublished(project), "a"))
+    result = html_rebuild.rebuild_html(
+        request, run=_english_runner(project, calls, english_code=english_code, publishes=publishes))
+    assert calls == ["en-html"]
+    assert (result.ok, result.stage) == (False, "shared")

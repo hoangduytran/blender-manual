@@ -6,7 +6,10 @@ rebuilds HTML). It is independent of Find: ``make serve NO_FIND=1`` still
 rebuilds pages after a PO edit.
 
 One rebuild (:func:`rebuild_html`)
-    The shard compiler runs first; only if it succeeds does a normal
+    English is the only writer of ``build/shared`` (Feature B). If English has
+    not published it (``common.shared_resources.ensure_published``), English is
+    built first, and nothing else runs if it fails or still has not published
+    (stage ``shared``). The shard compiler runs next; only if it succeeds does a normal
     incremental ``sphinx-build`` run. Sphinx itself decides which pages to
     re-read (``i18n_shards`` marks the pages whose shard changed) and writes
     every page it re-read. A targeted build (``sphinx-build ... page.rst``)
@@ -49,8 +52,9 @@ from pathlib import Path
 
 from sphinx.util.logging import getLogger
 
-from common import build_commands  # type: ignore[import-not-found]
+from common import build_commands, shared_resources  # type: ignore[import-not-found]
 from common.build_config import MultiLanguageBuildConfig  # type: ignore[import-not-found]
+from common.constants import SHARED_ASSETS_OWNER_LANGUAGE  # type: ignore[import-not-found]
 from common.po_changes import PoChange  # type: ignore[import-not-found]
 
 _logger = getLogger(__name__)
@@ -76,7 +80,7 @@ class RebuildRequest:
 
 @dataclass(frozen=True)
 class RebuildResult:
-    """Outcome of one rebuild: ``stage`` is where it ended (skipped, mo, html, error)."""
+    """Outcome of one rebuild: ``stage`` is where it ended (skipped, shared, mo, html, error)."""
 
     language: str
     ok: bool
@@ -90,6 +94,22 @@ class RebuildResult:
 Runner = Callable[..., subprocess.CompletedProcess]
 
 
+def _shared_ready(cfg: MultiLanguageBuildConfig, lang: str, run: Runner) -> list[str]:
+    """English's build/shared is published (building English first if not): [] means go on."""
+    if lang == SHARED_ASSETS_OWNER_LANGUAGE or not shared_resources.shared_settings(cfg).enabled:
+        return []
+    owner = SHARED_ASSETS_OWNER_LANGUAGE
+
+    def build_owner(problems: list[str]) -> bool:
+        _logger.warning("[po_html] %s: %s; building %s first (the only writer of build/shared)",
+                        lang, "; ".join(problems), owner)
+        argv = build_commands.sphinx_build_argv(cfg, owner, quiet=True)
+        env = build_commands.child_environment(cfg, owner)
+        return run(argv, check=False, cwd=str(cfg.project_root), env=env).returncode == 0
+
+    return shared_resources.ensure_published(shared_resources.shared_dir_for(cfg), build_owner)
+
+
 def rebuild_html(request: RebuildRequest, run: Runner = subprocess.run) -> RebuildResult:
     """Compile the MO shards, then run a normal incremental Sphinx build of *request*'s language."""
     lang, cfg, docs = request.language, request.build_config, request.documents
@@ -98,6 +118,10 @@ def rebuild_html(request: RebuildRequest, run: Runner = subprocess.run) -> Rebui
     if cfg is None:
         return RebuildResult(lang, True, "skipped", docs, detail="language not in the build configuration")
     start = time.monotonic()
+    problems = _shared_ready(cfg, lang, run)
+    if problems:
+        return RebuildResult(lang, False, "shared", docs, detail="; ".join(problems),
+                             seconds=time.monotonic() - start)
     env = build_commands.child_environment(cfg, lang)
     for stage, argv in (("mo", build_commands.smart_mo_argv(cfg, lang)),
                         ("html", build_commands.sphinx_build_argv(cfg, lang, quiet=True))):

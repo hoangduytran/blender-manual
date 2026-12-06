@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from incremental_fixture import REPO_ROOT, Project, entry  # noqa: E402
-from common import build_commands  # noqa: E402
+from common import build_commands, shared_resources  # noqa: E402
 from common.po_changes import PoChange  # noqa: E402
 from incremental.html_rebuild import RebuildRequest, rebuild_html  # noqa: E402
 
@@ -51,6 +51,9 @@ def manual(project: Project) -> Project:
     (src / "conf.py").write_text(CONF.format(tools=str(REPO_ROOT / "tools"),
                                              extensions=str(REPO_ROOT / "build_files" / "extensions"),
                                              shards=str(project.record.translation_shard_root)), encoding="utf-8")
+    # English was built earlier and published build/shared (Feature B); without that the rebuild
+    # would build English first, which this fixture (no shared_assets extension) cannot publish.
+    shared_resources.publish(shared_resources.shared_dir_for(project.config))
     return project
 
 
