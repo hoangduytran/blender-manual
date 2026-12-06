@@ -582,6 +582,10 @@ def _reload_listener(marker: Path, port: int, listeners: list[int]) -> None:
     print(f"Requested server-only restart on port {port} (PID {pid}).")
 
 
+def _terminate_as_interrupt(signum, frame) -> None:
+    raise KeyboardInterrupt
+
+
 def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -> None:
     """Advertise reload support only while a liveall HTTP listener is ready."""
     reload_supported = live and hasattr(signal, "SIGHUP")
@@ -589,6 +593,9 @@ def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -
         signal.signal(signal.SIGHUP, _request_reload)
         marker.write_text(str(os.getpid()), encoding="ascii")
     reload_requested = False
+    # `serve_docs.py --kill` / make stop send SIGTERM: shut down like Ctrl-C,
+    # so the finally clause stops Incremental's build before the process exits.
+    previous_sigterm = signal.signal(signal.SIGTERM, _terminate_as_interrupt)
     try:
         server.serve_forever()
     except _ReloadServer:
@@ -597,6 +604,7 @@ def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -
         debug_log("\nShutting down.")
         DocsHandler.search.stop()
     finally:
+        signal.signal(signal.SIGTERM, previous_sigterm)
         if reload_supported:
             marker.unlink(missing_ok=True)
         server.server_close()

@@ -14,6 +14,8 @@ Run: python3 -m pytest tests/incremental/test_html_rebuild.py -q
 
 from __future__ import annotations
 
+import os
+import select
 import sys
 import threading
 
@@ -220,3 +222,32 @@ def test_close_stops_the_running_child_drops_pending_work_and_refuses_more(ready
     assert [(r.ok, r.stage, r.documents) for r in scheduler.results] == [(False, "mo", frozenset({"a"}))]
     scheduler.submit(_change(ready, "c"))
     assert scheduler.wait_idle(WAIT) and len(scheduler.results) == 1
+
+
+GRANDCHILD = """
+import os, subprocess, sys, threading
+fd = int(sys.argv[1])
+subprocess.Popen([sys.executable, "-c", "import threading; threading.Event().wait()"], pass_fds=(fd,))
+os.write(fd, b"started")
+threading.Event().wait()
+"""
+
+
+def test_close_terminates_the_whole_build_process_tree(ready: Project) -> None:
+    """sphinx-build -j forks workers: none may outlive close() (each holds the pipe's write end)."""
+    read_end, write_end = os.pipe()
+    scheduler = RebuildScheduler()
+
+    def run(argv, **kwargs):
+        return scheduler._run_child([sys.executable, "-c", GRANDCHILD, str(write_end)], pass_fds=(write_end,), **kwargs)
+
+    scheduler._rebuild = lambda request: html_rebuild.rebuild_html(request, run=run)
+    scheduler.submit(_change(ready, "a"))
+    try:
+        assert select.select([read_end], [], [], WAIT)[0] and os.read(read_end, 7) == b"started"
+        os.close(write_end)
+        assert scheduler.close(WAIT)
+        assert select.select([read_end], [], [], WAIT)[0], "a build process survived close()"
+        assert os.read(read_end, 1) == b""                      # EOF: every holder has exited
+    finally:
+        os.close(read_end)

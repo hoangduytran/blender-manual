@@ -5,6 +5,9 @@ Run: python3 -m pytest tests/build_config/test_server_options.py -q
 
 from __future__ import annotations
 
+import os
+import signal
+
 import pytest
 
 import serve_docs  # noqa: E402
@@ -60,3 +63,20 @@ def test_shutdown_and_reload_stop_incremental_rebuilds_first(tmp_path, monkeypat
     monkeypatch.setattr(serve_docs.os, "execv", lambda *a: None)
     serve_docs._serve_until_stopped(_Server(exc), tmp_path / "marker", live=False)
     assert incremental.stopped == 1
+
+
+class _Terminated(_Server):
+    def __init__(self) -> None:
+        super().__init__(RuntimeError("unused"))
+
+    def serve_forever(self) -> None:
+        os.kill(os.getpid(), signal.SIGTERM)     # what `serve_docs.py --kill` / make stop sends
+
+
+def test_sigterm_stops_incremental_before_the_server_exits(tmp_path, monkeypatch) -> None:
+    incremental = _Stoppable()
+    monkeypatch.setattr(serve_docs.DocsHandler, "incremental", incremental)
+    before = signal.getsignal(signal.SIGTERM)
+    serve_docs._serve_until_stopped(_Terminated(), tmp_path / "marker", live=False)
+    assert incremental.stopped == 1
+    assert signal.getsignal(signal.SIGTERM) is before       # the handler is restored

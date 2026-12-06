@@ -28,7 +28,9 @@ Many rebuilds (:class:`RebuildScheduler`)
 
 Shutdown (:meth:`RebuildScheduler.close`)
     New changes are refused, pending requests are dropped (logged), the
-    running child process is terminated and the worker is waited for. Nothing
+    running build's whole process group (smart_mo or sphinx-build and its
+    ``-j`` workers) is terminated, then killed if it lingers, and the worker
+    is waited for. Nothing
     is lost for good: the shard cache is written only after a successful
     compile, and Sphinx rewrites any page whose doctree is newer than its HTML,
     so the next build of that language catches up.
@@ -36,6 +38,7 @@ Shutdown (:meth:`RebuildScheduler.close`)
 
 from __future__ import annotations
 
+import os
 import signal
 import subprocess
 import threading
@@ -104,6 +107,16 @@ def rebuild_html(request: RebuildRequest, run: Runner = subprocess.run) -> Rebui
     return RebuildResult(lang, True, "html", docs, 0, seconds=time.monotonic() - start)
 
 
+def _signal_group(group: int | None, sig: int) -> None:
+    """Send *sig* to every process left in a build's process group (its leader may have exited)."""
+    if group is None:
+        return
+    try:
+        os.killpg(group, sig)
+    except ProcessLookupError:
+        pass
+
+
 class RebuildScheduler:
     """One worker for every language; changes arriving meanwhile are coalesced per language."""
 
@@ -147,19 +160,17 @@ class RebuildScheduler:
             self._closed = True
             dropped = sorted(self._pending)
             self._pending.clear()
-            child = self._child
+            group = self._child.pid if self._child is not None else None   # started as a session leader
         if dropped:
             _logger.info("[po_html] shutdown: pending rebuild(s) dropped for %s; the next build catches up",
                          ", ".join(dropped))
-        if child is not None:
-            child.terminate()
-        if self.wait_idle(timeout):
-            return True
-        with self._cond:
-            child = self._child
-        if child is not None:
-            child.kill()
-        return self.wait_idle(timeout)
+        _signal_group(group, signal.SIGTERM)
+        idle = self.wait_idle(timeout)
+        if not idle:
+            _signal_group(group, signal.SIGKILL)
+            idle = self.wait_idle(timeout)
+        _signal_group(group, signal.SIGKILL)   # workers still exiting must not overlap the next server's build
+        return idle
 
     def _rebuild_with_children(self, request: RebuildRequest) -> RebuildResult:
         return rebuild_html(request, run=self._run_child)
@@ -170,7 +181,8 @@ class RebuildScheduler:
         with self._cond:
             if self._closed:
                 return subprocess.CompletedProcess(argv, -signal.SIGTERM)
-            child = self._child = subprocess.Popen(argv, **kwargs)
+            # Own process group: close() reaches sphinx-build's -j workers too.
+            child = self._child = subprocess.Popen(argv, start_new_session=True, **kwargs)
         try:
             return subprocess.CompletedProcess(argv, child.wait())
         finally:
