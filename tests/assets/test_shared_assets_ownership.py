@@ -258,3 +258,42 @@ def test_per_file_english_images_migrate_to_the_directory_link(tmp_path: Path) -
     assert fx.read(root, "en/_images/shared.png") == fx.PNG + b"edited"
     assert fx.read(root, "en/_images/overridden.png") == fx.EN_OVERRIDDEN_PNG
     assert shared_resources.readiness_problems(root / "build" / "shared") == []
+
+
+LATE_WRITER = '''
+import os
+
+
+def rewrite_pygments_css(app, exception):
+    """What Furo's _overwrite_pygments_css does: an in-place write at build-finished."""
+    if exception is None:
+        with open(os.path.join(app.builder.outdir, "_static", "pygments.css"), "w", encoding="utf-8") as f:
+            f.write("/* light and dark highlighting, written at build-finished */\\n")
+
+
+def setup(app):
+    app.connect("build-finished", rewrite_pygments_css)
+    return {"parallel_read_safe": True}
+'''
+
+
+def test_static_files_rewritten_at_build_finished_are_published_and_never_written_through(tmp_path: Path) -> None:
+    """A theme that rewrites a _static file at build-finished (Furo: pygments.css).
+
+    English must publish the final bytes, not Sphinx's earlier copy. A consumer must not have
+    linked that file to build/shared before the theme writes it, or the write goes through the
+    link into build/shared.
+    """
+    root = fx.make_project(tmp_path)
+    (root / "manual/late_writer.py").write_text(LATE_WRITER, encoding="utf-8")
+    with open(root / "manual/conf.py", "a", encoding="utf-8") as conf:
+        conf.write("sys.path.insert(0, __import__('os').path.dirname(__file__))\n"
+                   "extensions.append('late_writer')\n")
+    final = b"/* light and dark highlighting, written at build-finished */\n"
+    fx.build(root, "en")
+    assert fx.read(root, "en/_static/pygments.css") == final
+    assert fx.read(root, "shared/_static/pygments.css") == final
+    build_reader(root, "vi")
+    assert fx.read(root, "vi/_static/pygments.css") == final
+    build_reader(root, "vi")
+    assert fx.read(root, "vi/_static/pygments.css") == final

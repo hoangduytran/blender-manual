@@ -36,6 +36,10 @@ machinery: no per-file links of its own.
     Sphinx writes real files instead of writing through a link into the shared
     tree; until then the links keep serving. At ``build-finished`` a file
     identical to the shared copy becomes a link to it; any other stays real.
+    This reconciliation runs after every other ``build-finished`` listener
+    (``BUILD_FINISHED_PRIORITY``): the Furo theme rewrites ``_static/pygments.css``
+    in place at ``build-finished``, so English must publish the theme's final bytes
+    and a consumer must not link that file before the theme has written it.
     Sphinx's language-specific generated files
     (``SHARED_ASSETS_LANGUAGE_STATIC_FILES``: ``documentation_options.js``,
     ``language_data.js``, ``translations.js``) are always real per language, for
@@ -103,6 +107,11 @@ from .progress import logger, on_env_before_read_docs, on_env_check_consistency,
 from .static import dedup_subdir, publish_subdir  # noqa: E402
 
 _GENERATED_LANGUAGE_FILES = {"_static": frozenset(Path(name) for name in SHARED_ASSETS_LANGUAGE_STATIC_FILES)}
+
+# Sphinx calls listeners in ascending priority (default 500). The shared-tree reconciliation
+# must see the output's final bytes, after themes and extensions have written theirs
+# (Furo: _static/pygments.css at build-finished, in place).
+BUILD_FINISHED_PRIORITY = 900
 
 
 def on_builder_inited(app) -> None:
@@ -176,7 +185,7 @@ def setup(app):
     app.connect("env-before-read-docs", on_env_before_read_docs)
     app.connect("env-updated", on_env_updated)
     app.connect("env-check-consistency", on_env_check_consistency)
-    app.connect("build-finished", on_build_finished)
+    app.connect("build-finished", on_build_finished, priority=BUILD_FINISHED_PRIORITY)
     return {
         "version": "1.0",
         "parallel_read_safe": True,
