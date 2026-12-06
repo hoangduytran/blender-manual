@@ -36,6 +36,8 @@ from incremental.shards import (
     hash_catalog,
     hash_shard_layout,
     index_messages_by_id,
+    rst_path_for_slug,
+    shard_target_path,
     write_or_delete_doc_shard,
     write_or_delete_orphan_shard,
 )
@@ -127,45 +129,59 @@ def main() -> int:
     return main_shard(config_record)
 
 
+def cached_outputs_intact(config_record: ShardRunConfig, cache: dict) -> bool:
+    """True iff every shard the cache recorded exists and every page it names still exists.
+
+    The cheap tiers trust the cache only while its outputs and inputs are on
+    disk: a deleted shard (someone wiped one ``.mo``, or the whole
+    ``build/.i18n_shards``) or a deleted page must force tier 4, which
+    rewrites the missing shard or removes the dead one, even when the PO is
+    unchanged. One stat per page.
+    """
+    if not config_record.shard_lc_dir.is_dir():
+        return False
+    slugs = cache.get(CacheKey.DOC_HASHES)
+    if not isinstance(slugs, dict):
+        return False
+    return all(shard_target_path(config_record, slug).is_file()
+               and (slug == ORPHAN_SLUG or rst_path_for_slug(config_record, slug).is_file())
+               for slug in slugs)
+
+
 def shard_tier1_hit(
     config_record: ShardRunConfig, cache: dict | None, mtime_ns: int, size: int,
 ) -> bool:
-    """True iff the cached stat() pair matches the current PO *and* shards exist.
-
-    Adds an existence check for the shard tree on top of the legacy tier-1
-    rule: a missing shard root (e.g. someone wiped `build/.i18n_shards`)
-    must force tier 4, even with a valid cache.
-    """
+    """True iff the cached stat() pair matches the current PO and its outputs are intact."""
     if cache is None:
         return False
     if cache.get(CacheKey.PO_MTIME_NS) != mtime_ns or cache.get(CacheKey.PO_SIZE) != size:
         return False
-    return config_record.shard_lc_dir.is_dir()
+    return cached_outputs_intact(config_record, cache)
 
 
 def shard_tier2_hit(
     config_record: ShardRunConfig, cache: dict | None, raw_hash: str,
 ) -> bool:
-    """True iff the raw bytes hash matches the cache *and* shards exist."""
+    """True iff the raw bytes hash matches the cache and its outputs are intact."""
     if cache is None:
         return False
     if cache.get(CacheKey.RAW_HASH) != raw_hash:
         return False
-    return config_record.shard_lc_dir.is_dir()
+    return cached_outputs_intact(config_record, cache)
 
 
 def shard_tier3_hit(
     config_record: ShardRunConfig, cache: dict | None,
     semantic_hash: str, layout_hash: str,
 ) -> bool:
-    """True iff semantic/layout hashes match the cache *and* shards exist."""
+    """True iff semantic/layout hashes match the cache and its outputs are intact."""
     if cache is None:
         return False
     if cache.get(CacheKey.SEMANTIC_HASH) != semantic_hash:
         return False
     if cache.get(CacheKey.LAYOUT_HASH) != layout_hash:
         return False
-    return config_record.shard_lc_dir.is_dir()
+    return cached_outputs_intact(config_record, cache)
 
 
 def log_shard_tier4(

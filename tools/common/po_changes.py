@@ -6,12 +6,13 @@ once, works out what changed, and hands a :class:`PoChange` to each
 
     Find                 refreshes the language's search index
                          (search.index_refresh.SearchIndexRefresher)
-    MO + HTML rebuild    compiles MO shards and rebuilds the affected pages
-                         (incremental.html_rebuild.PoHtmlRebuilder; the seam
-                         Incremental LiveHTML will take over)
+    MO + HTML rebuild    compiles MO shards and rebuilds the changed pages
+                         (incremental.html_rebuild.PoHtmlRebuilder, part of
+                         the optional Incremental LiveHTML)
 
 A listener decides what to do with a change and must return quickly: long
-work runs on its own thread. Listeners are called in the order given.
+work runs on its own thread. Listeners are called in the order given; one
+that raises is logged and skipped, and the others still get the change.
 
 Which entries changed and which pages they are on come from
 :mod:`common.page_mapping`, the same rules the shard compiler uses (fuzzy and
@@ -203,7 +204,10 @@ class PoChangeWatcher(threading.Thread):
         _logger.debug("[po_changes] %s: %d entr(y/ies), %d page(s) changed",
                       lang, len(keys), len(documents))
         for listener in self.listeners:
-            listener.on_po_change(change)
+            try:
+                listener.on_po_change(change)
+            except Exception as exc:  # noqa: BLE001 - one consumer's bug must not starve the others
+                _logger.warning("[po_changes] %s failed on the %s change: %r", type(listener).__name__, lang, exc)
 
 
 def start_watcher(project_root: Path, listeners: Sequence[Any],

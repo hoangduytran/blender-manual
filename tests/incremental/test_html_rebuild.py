@@ -1,0 +1,154 @@
+"""The PO-change HTML rebuild: outcome of one rebuild, and scheduling of many.
+
+``subprocess.run`` and the rebuild itself are replaced by recorders; threads are
+coordinated with events (no sleeps) and every worker is joined through
+``RebuildScheduler.wait_idle``.
+
+Before this was fixed, each PO change started its own thread (two rebuilds of
+one language ran sphinx-build on the same output at once), return codes were
+ignored (Sphinx ran after a failed MO compile and a failure looked like a
+success), and the targeted build left re-read pages unwritten (stale HTML).
+
+Run: python3 -m pytest tests/incremental/test_html_rebuild.py -q
+"""
+
+from __future__ import annotations
+
+import threading
+
+import pytest
+
+from common.po_changes import PoChange  # noqa: E402
+from conftest import Project, entry  # noqa: E402
+from incremental import html_rebuild  # noqa: E402
+from incremental.html_rebuild import PoHtmlRebuilder, RebuildRequest, RebuildResult, RebuildScheduler  # noqa: E402
+
+WAIT = 5.0   # generous upper bound for event waits; never slept
+
+
+class _Done:
+    def __init__(self, returncode: int) -> None:
+        self.returncode = returncode
+
+
+def _runner(codes: dict[str, int], calls: list[tuple[str, list[str]]]):
+    def run(argv, **_kw):
+        kind = "mo" if "smart_mo_compile" in " ".join(map(str, argv)) else "html"
+        calls.append((kind, list(map(str, argv))))
+        return _Done(codes.get(kind, 0))
+    return run
+
+
+def _change(project: Project, *docs: str) -> PoChange:
+    return PoChange("vi", project.po, frozenset(), frozenset(docs), project.config)
+
+
+@pytest.fixture
+def ready(project: Project) -> Project:
+    project.write_po(entry("A", "x"))
+    return project
+
+
+# --- one rebuild -------------------------------------------------------------
+
+def test_success_compiles_mo_then_runs_a_normal_incremental_build(ready: Project) -> None:
+    calls: list = []
+    result = html_rebuild.rebuild_html(RebuildRequest.from_change(_change(ready, "a")), run=_runner({}, calls))
+    assert [kind for kind, _ in calls] == ["mo", "html"]
+    assert not any(arg.endswith(".rst") for arg in calls[1][1]), "a targeted build leaves re-read pages stale"
+    assert (result.ok, result.stage, result.documents) == (True, "html", frozenset({"a"}))
+
+
+def test_failed_mo_compile_is_a_failure_and_sphinx_does_not_run(ready: Project) -> None:
+    calls: list = []
+    result = html_rebuild.rebuild_html(RebuildRequest.from_change(_change(ready, "a")), run=_runner({"mo": 3}, calls))
+    assert [kind for kind, _ in calls] == ["mo"]
+    assert (result.ok, result.stage, result.returncode) == (False, "mo", 3)
+
+
+def test_failed_sphinx_build_is_a_failure(ready: Project) -> None:
+    result = html_rebuild.rebuild_html(RebuildRequest.from_change(_change(ready, "a")), run=_runner({"html": 2}, []))
+    assert (result.ok, result.stage, result.returncode) == (False, "html", 2)
+
+
+@pytest.mark.parametrize("why", ["po-missing", "not-configured"])
+def test_nothing_to_rebuild_runs_nothing(ready: Project, why: str) -> None:
+    calls: list = []
+    change = _change(ready, "a")
+    if why == "po-missing":
+        change = PoChange("vi", ready.po.with_name("gone.po"), frozenset(), frozenset(), ready.config)
+    else:
+        change = PoChange("vi", ready.po, frozenset(), frozenset(), None)
+    result = html_rebuild.rebuild_html(RebuildRequest.from_change(change), run=_runner({}, calls))
+    assert calls == [] and (result.ok, result.stage) == (True, "skipped")
+
+
+def test_requests_merge_their_pages_and_keep_the_newest_configuration(ready: Project) -> None:
+    first = RebuildRequest.from_change(_change(ready, "a"))
+    later = RebuildRequest.from_change(PoChange("vi", ready.po, frozenset(), frozenset({"b"}), None))
+    merged = first.merge(later)
+    assert merged.documents == frozenset({"a", "b"}) and merged.build_config is None
+
+
+# --- scheduling --------------------------------------------------------------
+
+class _GatedRebuild:
+    """A rebuild that blocks until released and records overlap."""
+
+    def __init__(self, outcomes=()) -> None:
+        self.started, self.release = threading.Event(), threading.Event()
+        self.seen: list[frozenset[str]] = []
+        self.outcomes = list(outcomes)
+        self._lock, self._active, self.peak = threading.Lock(), 0, 0
+
+    def __call__(self, request: RebuildRequest) -> RebuildResult:
+        with self._lock:
+            self._active += 1
+            self.peak = max(self.peak, self._active)
+            self.seen.append(request.documents)
+        self.started.set()
+        self.release.wait(WAIT)
+        with self._lock:
+            self._active -= 1
+        outcome = self.outcomes.pop(0) if self.outcomes else True
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return RebuildResult(request.language, outcome, "html", request.documents, 0 if outcome else 1)
+
+
+def test_changes_during_a_rebuild_are_coalesced_into_one_follow_up(ready: Project) -> None:
+    rebuild = _GatedRebuild()
+    scheduler = RebuildScheduler(rebuild)
+    scheduler.submit(_change(ready, "a"))
+    assert rebuild.started.wait(WAIT)
+    scheduler.submit(_change(ready, "b"))
+    scheduler.submit(_change(ready, "c"))
+    rebuild.release.set()
+    assert scheduler.wait_idle(WAIT)
+    assert rebuild.seen == [frozenset({"a"}), frozenset({"b", "c"})]   # nothing lost, nothing repeated
+    assert rebuild.peak == 1                                            # never two builds of one language
+    assert [r.ok for r in scheduler.results] == [True, True]
+
+
+@pytest.mark.parametrize("outcome", [False, RuntimeError("boom")], ids=["build-failed", "rebuild-raised"])
+def test_a_failure_is_recorded_as_failed_and_retried_with_the_next_change(ready: Project, outcome) -> None:
+    rebuild = _GatedRebuild([outcome, True])
+    rebuild.release.set()
+    scheduler = RebuildScheduler(rebuild)
+    scheduler.submit(_change(ready, "a"))
+    assert scheduler.wait_idle(WAIT)
+    assert [(r.ok, r.documents) for r in scheduler.results] == [(False, frozenset({"a"}))]
+    scheduler.submit(_change(ready, "b"))
+    assert scheduler.wait_idle(WAIT)
+    assert rebuild.seen[-1] == frozenset({"a", "b"})                  # the failed pages are not forgotten
+    assert [r.ok for r in scheduler.results] == [False, True]
+
+
+def test_rebuilder_hands_every_change_to_its_scheduler(ready: Project) -> None:
+    rebuild = _GatedRebuild()
+    rebuild.release.set()
+    rebuilder = PoHtmlRebuilder(RebuildScheduler(rebuild))
+    rebuilder.on_po_change(_change(ready, "a"))
+    assert rebuilder.scheduler.wait_idle(WAIT)
+    assert rebuild.seen == [frozenset({"a"})]
+    assert rebuilder.needs_initial_refresh("vi", ready.po) is False

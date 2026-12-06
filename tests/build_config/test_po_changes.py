@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-from incremental import html_rebuild as po_html_rebuild  # noqa: E402
 from common.build_config import MultiLanguageBuildConfig  # noqa: E402
 from common.page_mapping import CatalogEntries  # noqa: E402
 from common.po_changes import PoChange, PoChangeWatcher, diff_entries, start_watcher  # noqa: E402
@@ -109,20 +108,17 @@ def test_no_consumer_means_no_watcher(project: Path) -> None:
     assert start_watcher(project, [], _config(project)) is None
 
 
-def test_html_rebuild_compiles_mo_then_builds_only_affected_existing_pages(project: Path, monkeypatch) -> None:
-    runs: list[list[str]] = []
-    monkeypatch.setattr(po_html_rebuild.subprocess, "run", lambda argv, **kw: runs.append(list(map(str, argv))))
-    (project / "manual" / "a.rst").write_text("x", encoding="utf-8")
-    po = project / "locale" / "vi" / "LC_MESSAGES" / "blender_manual.po"
-    change = PoChange("vi", po, frozenset({"Hello"}), frozenset({"a", "gone"}), _config(project))
-    po_html_rebuild.rebuild_html(change)
-    assert "smart_mo_compile.py" in runs[0][1]
-    assert runs[1][-1] == str(project / "manual" / "a.rst") and "gone.rst" not in " ".join(runs[1])
+class _Broken(Recorder):
+    def on_po_change(self, change: PoChange) -> None:
+        raise RuntimeError("listener bug")
 
 
-def test_html_rebuild_skips_a_language_outside_the_configuration(project: Path, monkeypatch) -> None:
-    runs: list = []
-    monkeypatch.setattr(po_html_rebuild.subprocess, "run", lambda argv, **kw: runs.append(argv))
-    po = project / "locale" / "vi" / "LC_MESSAGES" / "blender_manual.po"
-    po_html_rebuild.rebuild_html(PoChange("vi", po, frozenset(), frozenset(), None))
-    assert runs == []
+def test_a_failing_listener_neither_stops_the_others_nor_the_watcher(project: Path) -> None:
+    log: list = []
+    watcher = PoChangeWatcher(project, [_Broken("find", log), Recorder("html", log)], _config(project))
+    watcher.poll()
+    _write_po(project, "vi", "Chào", 200)
+    watcher.poll()                                  # must not raise
+    _write_po(project, "vi", "Chào bạn", 300)
+    watcher.poll()
+    assert [name for name, _ in log] == ["html", "html"]
