@@ -73,7 +73,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
 from common.po_changes import PoChangeListener, start_watcher  # type: ignore[import-not-found]  # noqa: E402
-from common.po_html_rebuild import PoHtmlRebuilder  # type: ignore[import-not-found]  # noqa: E402
+from incremental.html_rebuild import PoHtmlRebuilder  # type: ignore[import-not-found]  # noqa: E402
 from common.search_hook import DisabledSearch, Search, load_search  # type: ignore[import-not-found]  # noqa: E402
 from serve_repeatable import make_repeatable_pills  # noqa: E402
 

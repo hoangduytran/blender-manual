@@ -3,7 +3,7 @@
 Registered with the server's :class:`common.po_changes.PoChangeWatcher`. It
 only rebuilds ``build/<lang>/searchindex.pkl.gz`` from the PO (no Sphinx run)
 and evicts the in-memory copy; MO compilation and HTML rebuilding belong to
-another listener (common.po_html_rebuild) and are not Find's concern.
+another listener (incremental.html_rebuild) and are not Find's concern.
 """
 
 from __future__ import annotations

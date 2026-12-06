@@ -27,7 +27,7 @@ from common.constants import (  # type: ignore[import-not-found]
     SEARCH_INDEX_FILENAME,
 )
 
-SMART_MO_SCRIPT = Path("tools") / "translations" / "smart_mo_compile.py"
+SMART_MO_SCRIPT = Path("tools") / "incremental" / "smart_mo_compile.py"
 INDEX_BUILDER_SCRIPT = Path("tools") / "search" / "index_builder.py"
 SERVE_DOCS_SCRIPT = Path("tools") / "serve_docs.py"
 

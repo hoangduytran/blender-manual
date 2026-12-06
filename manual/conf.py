@@ -210,7 +210,7 @@ else:
     locale_dirs = _sv["locale_dirs"]
     gettext_compact = _sv["gettext_compact"]
 
-# Disable Sphinx's built-in .mo writer so `tools/translations/smart_mo_compile.py`
+# Disable Sphinx's built-in .mo writer so `tools/incremental/smart_mo_compile.py`
 # is the single writer of blender_manual.mo.
 gettext_auto_build = False
 

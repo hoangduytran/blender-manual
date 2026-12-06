@@ -5,9 +5,8 @@ Registered with the server's :class:`common.po_changes.PoChangeWatcher` unless
 rebuilds HTML). It is independent of Find: ``make serve NO_FIND=1`` still
 rebuilds pages after a PO edit.
 
-This is the seam Incremental LiveHTML (the future ``tools/incremental/``) takes
-over: it will receive the same :class:`~common.po_changes.PoChange` and decide
-which shards and pages to rebuild with its own msgid→document mapping.
+Part of Incremental LiveHTML: it receives the same
+:class:`~common.po_changes.PoChange` as Find and rebuilds shards and pages.
 """
 
 from __future__ import annotations

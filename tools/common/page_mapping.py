@@ -1,0 +1,185 @@
+"""Which PO entries changed, and which Manual pages they appear on.
+
+Feature-neutral and shared: the server's PO watcher (common.po_changes) and
+Incremental LiveHTML's shard compiler (tools/incremental) both read PO entries
+through this module, so there is one definition of an entry's identity, of an
+effective translation, and of the page a ``#:`` source reference names.
+
+Entry identity
+    ``entry_key(message)``: the msgid, plural forms joined with ``\\x01``.
+
+Effective translation
+    What a compiled MO installs, matching Babel ``write_mo(use_fuzzy=False)``
+    and ``gettext_allow_fuzzy_translations = False`` in manual/conf.py: not the
+    header, not fuzzy, non-empty ``msgstr``. Obsolete (``#~``) entries never
+    appear, because Babel keeps them out of catalogue iteration.
+
+Pages
+    A ``#:`` location is resolved to an existing ``.rst`` under the source
+    directory (:func:`resolve_location`) and named by its Sphinx docname
+    (:func:`doc_slug`): ``modeling/meshes/intro`` for
+    ``manual/modeling/meshes/intro.rst``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Iterable, Mapping
+from pathlib import Path, PurePosixPath
+
+
+def msgstr_text(message) -> str:
+    """``message.string`` as one string: plural forms joined with ``\\x01``, None as ``""``."""
+    s = message.string
+    if s is None:
+        return ""
+    return s if isinstance(s, str) else "\x01".join(s)
+
+
+def entry_key(message) -> str:
+    """The identity of *message*: its msgid, plural forms joined with ``\\x01``."""
+    i = message.id
+    return i if isinstance(i, str) else "\x01".join(i)
+
+
+def is_effective_translation(message) -> bool:
+    """True iff *message* contributes a translation to a compiled MO.
+
+    The header, fuzzy entries and empty translations are left out by Babel's
+    ``write_mo(use_fuzzy=False)`` and by Sphinx (``gettext_allow_fuzzy_translations
+    = False``); filtering identically is what makes a PO/MO comparison converge.
+    """
+    if not message.id:
+        return False
+    if "fuzzy" in (message.flags or set()):
+        return False
+    return bool(msgstr_text(message))
+
+
+def effective_translations(catalog) -> dict[str, str]:
+    """``{entry key: msgstr}`` for the effective translations of *catalog*."""
+    return {entry_key(m): msgstr_text(m) for m in catalog if is_effective_translation(m)}
+
+
+def translation_changes(current: dict[str, str], old: dict[str, str]) -> set[str]:
+    """Entries whose effective translation was added, changed or removed.
+
+    Clearing a msgstr or marking it fuzzy removes it from the effective map, so
+    it appears here as a removal; removing fuzzy from a translation adds it.
+    """
+    changed = {key for key, msgstr in current.items() if old.get(key) != msgstr}
+    changed.update(key for key in old if key not in current)
+    return changed
+
+
+def resolve_location(filename: str, srcdir: Path, po_dir: Path) -> Path | None:
+    """Resolve a ``#:`` location to an existing file under *srcdir*, or None.
+
+    sphinx-build's gettext builder writes ``#:`` paths relative to
+    ``build/gettext/`` (``../../manual/foo.rst``) and sphinx-intl copies them
+    verbatim into ``locale/<lang>/LC_MESSAGES/blender_manual.po``, where they
+    no longer resolve relative to the PO. So the leading ``..`` segments are
+    ignored and ``srcdir.name`` (``manual``) is looked for among the path
+    components; what follows it is the path from *srcdir*. A document path may
+    repeat that name (``manual/contribute/manual/...``), so a candidate is made
+    for every occurrence, left to right, and the first existing file wins.
+    Candidates outside *srcdir* are rejected.
+    """
+    p = Path(filename)
+    parts = p.parts
+
+    if p.is_absolute():
+        try:
+            r = p.resolve(strict=True)
+        except (OSError, FileNotFoundError):
+            return None
+        try:
+            r.relative_to(srcdir)
+        except ValueError:
+            return None
+        return r if r.is_file() else None
+
+    candidates: list[Path] = []
+    for i, part in enumerate(parts):
+        if part == srcdir.name:
+            tail = parts[i + 1:]
+            if tail:
+                candidates.append(srcdir.joinpath(*tail))
+    # Fallbacks for unusual layouts (a hand-edited PO, etc.).
+    candidates.append(po_dir / p)
+    candidates.append(srcdir / p)
+    candidates.append(srcdir.parent / p)
+
+    for cand in candidates:
+        try:
+            cand_r = cand.resolve()
+        except OSError:
+            continue
+        if not cand_r.is_file():
+            continue
+        try:
+            cand_r.relative_to(srcdir)
+        except ValueError:
+            continue
+        return cand_r
+    return None
+
+
+def doc_slug(resolved_rst: Path, srcdir: Path) -> str | None:
+    """The Sphinx docname of a resolved RST under a resolved *srcdir*, or None outside it.
+
+    Mirrors ``sphinx.util.i18n.docname_to_domain`` with ``gettext_compact =
+    False``: POSIX separators, suffix stripped.
+    """
+    try:
+        rel = resolved_rst.relative_to(srcdir)
+    except ValueError:
+        return None
+    return PurePosixPath(rel.with_suffix("").as_posix()).as_posix()
+
+
+def entry_sources(catalog, srcdir: Path, po_dir: Path,
+                  only: Collection[str] | None = None) -> dict[str, set[Path]]:
+    """``{entry key: {rst path, ...}}`` for entries with at least one resolvable location.
+
+    Every entry is considered, effective or not: an emptied or fuzzy entry still
+    names the page that must lose its translation. *only* restricts the result
+    to those keys.
+    """
+    out: dict[str, set[Path]] = {}
+    resolved_by_filename: dict[str, Path | None] = {}
+    for message in catalog:
+        if not message.id:
+            continue
+        key = entry_key(message)
+        if only is not None and key not in only:
+            continue
+        paths: set[Path] = set()
+        for filename, _lineno in message.locations or ():
+            if filename not in resolved_by_filename:
+                resolved_by_filename[filename] = resolve_location(filename, srcdir, po_dir)
+            resolved = resolved_by_filename[filename]
+            if resolved is not None:
+                paths.add(resolved)
+        if paths:
+            out[key] = paths
+    return out
+
+
+def entry_documents(catalog, srcdir: Path, po_dir: Path,
+                    only: Collection[str] | None = None) -> dict[str, set[str]]:
+    """``{entry key: {docname, ...}}``: :func:`entry_sources` named by docname."""
+    out: dict[str, set[str]] = {}
+    for key, paths in entry_sources(catalog, srcdir, po_dir, only).items():
+        slugs = {s for s in (doc_slug(p, srcdir) for p in paths) if s is not None}
+        if slugs:
+            out[key] = slugs
+    return out
+
+
+def documents_to_entries(entry_docs: Mapping[str, Iterable[str]]) -> dict[str, set[str]]:
+    """Invert ``{entry key: docnames}`` into ``{docname: entry keys}``."""
+    out: dict[str, set[str]] = {}
+    for key, slugs in entry_docs.items():
+        for slug in slugs:
+            out.setdefault(slug, set()).add(key)
+    return out

@@ -32,7 +32,7 @@ USE_MULTI_PROCESS = True
 SPHINX_INTL_COMMAND_DEFAULT = "sphinx-intl"
 
 # Regex scraping `sphinx_intl_command = "..."` out of manual/conf.py.  Same
-# shape as smart_mo_compile.ConfPattern's conf.py scrapers: an anchored
+# shape as the former conf.py scrapers of the shard compiler: an anchored
 # assignment whose quoted value is captured in the named group `value`.
 SPHINX_INTL_COMMAND_RE = r'^sphinx_intl_command\s*=\s*["\'](?P<value>[^"\']+)["\']'
 

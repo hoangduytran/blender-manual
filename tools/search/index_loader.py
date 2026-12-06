@@ -5,7 +5,7 @@ memory per language, and pre-splits records into worker batches (§18.4).
 
 All file-naming constants (*index_filename*, *html_builder_name*,
 *default_language*) come from
-:class:`~translations.smart_mo_compile.ConfigRecord` so nothing is hard-coded
+:mod:`common.build_config` so nothing is hard-coded
 in this module.
 """
 

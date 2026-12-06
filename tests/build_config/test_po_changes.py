@@ -14,10 +14,10 @@ from pathlib import Path
 import pytest
 
 import serve_docs  # noqa: E402
-from common import po_html_rebuild  # noqa: E402
+from incremental import html_rebuild as po_html_rebuild  # noqa: E402
 from common.build_config import MultiLanguageBuildConfig  # noqa: E402
 from common.po_changes import PoChange, PoChangeWatcher, diff_snapshots, start_watcher  # noqa: E402
-from common.po_html_rebuild import PoHtmlRebuilder  # noqa: E402
+from incremental.html_rebuild import PoHtmlRebuilder  # noqa: E402
 from common.search_hook import DisabledSearch  # noqa: E402
 
 PO = '''msgid ""

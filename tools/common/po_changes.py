@@ -7,7 +7,7 @@ once, works out what changed, and hands a :class:`PoChange` to each
     Find                 refreshes the language's search index
                          (search.index_refresh.SearchIndexRefresher)
     MO + HTML rebuild    compiles MO shards and rebuilds the affected pages
-                         (common.po_html_rebuild.PoHtmlRebuilder; the seam
+                         (incremental.html_rebuild.PoHtmlRebuilder; the seam
                          Incremental LiveHTML will take over)
 
 A listener decides what to do with a change and must return quickly: long

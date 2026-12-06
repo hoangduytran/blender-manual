@@ -101,7 +101,7 @@ def rst_to_html_page(
     Output: ``"/vi/editors/3dview/3d_cursor.html"``
 
     All three conversion strings (*rst_prefix*, *rst_suffix*, *html_suffix*)
-    come from :class:`~translations.smart_mo_compile.ConfigRecord` so they are
+    come from :mod:`common.build_config` so they are
     never hard-coded here.
     """
     stripped = rst_rel_path.removeprefix(rst_prefix)
