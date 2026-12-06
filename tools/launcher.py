@@ -21,6 +21,11 @@ Commands (mirroring the Makefile targets):
     restart-server  reload only liveall's HTTP server          (make restart-server)
     stop          stop servers and live rebuilders            (make stop)
     search-index  PO-driven search indexes                    (make search-index)
+
+Find (PO search) is optional. Its search-index stage runs after ``build`` and
+before ``liveall`` starts, and the server shows its overlay, only when Find is
+installed (``tools/search``) and not switched off with ``--no-find``
+(``make <target> NO_FIND=1``). Every other stage runs the same either way.
     ensure        build any configured language with no output yet
     snapshot      print the resolved configuration and the diff, build nothing
 """
@@ -81,6 +86,8 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     ap.add_argument("--no-open", action="store_true", help="do not open a browser")
     ap.add_argument("--serve-opts", default="", help="extra options for serve_docs.py")
     ap.add_argument("--quiet", action="store_true", help="less child output")
+    ap.add_argument("--no-find", action="store_true",
+                    help="without Find: no search-index stage, server without the search overlay")
     return ap.parse_args(argv)
 
 
@@ -113,6 +120,16 @@ def resolve(args: argparse.Namespace) -> MultiLanguageBuildConfig:
         server = dataclasses.replace(server, **changes)
     overrides["server"] = server
     return MultiLanguageBuildConfig.from_environment(environ, PROJECT_ROOT, **overrides)
+
+
+def find_enabled(args: argparse.Namespace, config: MultiLanguageBuildConfig) -> bool:
+    """Whether the optional Find stages run: installed and not switched off."""
+    if args.no_find:
+        return False
+    if not commands.index_builder_available(config):
+        print("Find is not installed (tools/search); search-index stage skipped.")
+        return False
+    return True
 
 
 def single_language(args: argparse.Namespace, config: MultiLanguageBuildConfig) -> str:
@@ -217,11 +234,12 @@ def cmd_search_index(config: MultiLanguageBuildConfig) -> None:
             commands.child_environment(config, record.language))
 
 
-def cmd_build(config: MultiLanguageBuildConfig, quiet: bool) -> None:
+def cmd_build(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> None:
     print("Building languages:", ", ".join(config.language_codes))
     for code in config.language_codes:
         build_language(config, code, quiet=quiet)
-    cmd_search_index(config)
+    if find:
+        cmd_search_index(config)
     print("\nDone. Serve with: make serve")
     for record in config.languages:
         print("  open", record.output_dir / "index.html")
@@ -273,10 +291,11 @@ def cmd_livehtml(config: MultiLanguageBuildConfig, code: str) -> None:
     raise SystemExit(run(argv, env, check=False))
 
 
-def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool) -> None:
+def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> None:
     cmd_ensure(config, quiet)
-    print("Building search indexes (so search is live from the start)...")
-    cmd_search_index(config)
+    if find:
+        print("Building search indexes (so search is live from the start)...")
+        cmd_search_index(config)
     print("Stopping existing liveall listeners...")
     stop_listeners(config)
     print("Starting live rebuilders for:", ", ".join(config.language_codes))
@@ -294,7 +313,7 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool) -> None:
               f"http://{config.server.host}:{config.server.port} ...")
         print("Live-reload is on: edited pages refresh automatically once a rebuild finishes.")
         print("Press Ctrl-C to stop.")
-        run(commands.serve_argv(config, action="restart", no_search_html_rebuild=True),
+        run(commands.serve_argv(config, action="restart", no_search_html_rebuild=True, find=find),
             dict(os.environ), check=False)
     except KeyboardInterrupt:
         pass
@@ -303,9 +322,9 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool) -> None:
         print("Stopped.")
 
 
-def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool) -> None:
+def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> None:
     cmd_ensure(config, quiet)
-    raise SystemExit(run(commands.serve_argv(config), dict(os.environ), check=False))
+    raise SystemExit(run(commands.serve_argv(config, find=find), dict(os.environ), check=False))
 
 
 # ---------------------------------------------------------------------------
@@ -337,17 +356,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "html":
         cmd_html(config, single_language(args, config), args.quiet)
     elif args.command == "build":
-        cmd_build(config, args.quiet)
+        cmd_build(config, args.quiet, find_enabled(args, config))
     elif args.command == "ensure":
         cmd_ensure(config, args.quiet)
     elif args.command == "search-index":
+        if not find_enabled(args, config):
+            print("launcher: search-index needs Find (installed, without --no-find)", file=sys.stderr)
+            return 2
         cmd_search_index(config)
     elif args.command == "livehtml":
         cmd_livehtml(config, single_language(args, config))
     elif args.command == "liveall":
-        cmd_liveall(config, args.quiet)
+        cmd_liveall(config, args.quiet, find_enabled(args, config))
     elif args.command == "serve":
-        cmd_serve(config, args.quiet)
+        cmd_serve(config, args.quiet, find_enabled(args, config))
     elif args.command == "stop":
         cmd_stop(config)
     return 0

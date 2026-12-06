@@ -107,8 +107,9 @@ BF_LANG         ?= en
 SPHINXOPTS      ?= -v -j auto -D language='$(BF_LANG)'
 LATEXOPTS       ?= "-interaction nonstopmode"
 SERVE_OPTS      ?=
+NO_FIND         ?=
 LAUNCHER         = python3 tools/launcher.py
-LAUNCHER_ARGS    = --build-root "$(BUILDDIR)" $(if $(BF_LANGS),--langs "$(BF_LANGS)",) $(if $(SERVE_OPTS),--serve-opts "$(SERVE_OPTS)",)
+LAUNCHER_ARGS    = --build-root "$(BUILDDIR)" $(if $(BF_LANGS),--langs "$(BF_LANGS)",) $(if $(SERVE_OPTS),--serve-opts "$(SERVE_OPTS)",) $(if $(filter 1,$(NO_FIND)),--no-find,)
 
 # Modifier target: `make <target> local` means "offline": intersphinx keeps
 # its cached inventories and never touches the network. It is parsed before

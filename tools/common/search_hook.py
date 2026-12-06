@@ -1,8 +1,12 @@
 """The docs server's single entry to Find: :func:`load_search`.
 
 The server holds one :class:`Search` and never branches on availability: it gets
-:class:`~search.feature.SearchFeature`, or :class:`DisabledSearch` when the search
-engine cannot be imported, in which case Sphinx's own static search page stays in use.
+:class:`~search.feature.SearchFeature`, or :class:`DisabledSearch` when Find
+(``tools/search``) is not installed or cannot be imported, in which case
+Sphinx's own static search page stays in use.
+
+This contract lives with the server, not in ``tools/search``, so the server
+starts whether or not Find is present.
 """
 
 from http.server import BaseHTTPRequestHandler
@@ -49,7 +53,7 @@ class DisabledSearch:
 def load_search(build_dir: Path) -> Search:
     """The Find feature for *build_dir*, or :class:`DisabledSearch` without its engine."""
     try:
-        from .feature import SearchFeature  # noqa: PLC0415 - optional engine, imported only here
+        from search.feature import SearchFeature  # noqa: PLC0415 - optional feature, imported only here
     except ImportError as exc:
         _logger.debug("PO search engine not available: %s", exc)
         return DisabledSearch()

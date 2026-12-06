@@ -159,6 +159,11 @@ def autobuild_port(config: MultiLanguageBuildConfig, code: str) -> int:
 # Search index and unified server
 # ---------------------------------------------------------------------------
 
+def index_builder_available(config: MultiLanguageBuildConfig) -> bool:
+    """Whether Find's PO index builder is installed in this checkout."""
+    return (config.project_root / INDEX_BUILDER_SCRIPT).is_file()
+
+
 def index_builder_argv(config: MultiLanguageBuildConfig, code: str) -> list[str]:
     """PO-driven search index for one translated language."""
     record = config.for_language(code)
@@ -181,11 +186,13 @@ def serve_argv(
     action: str = "",
     open_browser: bool | None = None,
     no_search_html_rebuild: bool = False,
+    find: bool = True,
     port: int | None = None,
     quiet: bool = False,
 ) -> list[str]:
     """``serve_docs.py`` driven by the snapshot. *action* is one of
-    ``""`` (serve), ``"restart"``, ``"kill"``."""
+    ``""`` (serve), ``"restart"``, ``"kill"``. *find* False serves without
+    the Find feature (``--no-find``)."""
     argv = [
         sys.executable,
         str(config.project_root / SERVE_DOCS_SCRIPT),
@@ -200,6 +207,8 @@ def serve_argv(
             argv.append("--open")
     if no_search_html_rebuild:
         argv.append("--no-search-html-rebuild")
+    if not find and action != "kill":
+        argv.append("--no-find")
     if quiet:
         argv.append("--quiet")
     argv.extend(config.server.extra_serve_opts)
@@ -220,6 +229,7 @@ __all__ = [
     "describe_argv",
     "find_executable",
     "index_builder_argv",
+    "index_builder_available",
     "serve_argv",
     "smart_mo_argv",
     "sphinx_build_argv",

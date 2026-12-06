@@ -52,7 +52,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
-from search.integration import DisabledSearch, Search, load_search  # noqa: E402
+from common.search_hook import DisabledSearch, Search, load_search  # type: ignore[import-not-found]  # noqa: E402
 from serve_repeatable import make_repeatable_pills  # noqa: E402
 
 _logger = _get_logger(__name__)
@@ -586,6 +586,11 @@ from common.build_config import (  # type: ignore[import-not-found]  # noqa: E40
 )
 
 
+def select_search(no_find: bool, build_dir: Path) -> Search:
+    """Find for this server: disabled by ``--no-find`` or when not installed."""
+    return DisabledSearch() if no_find else load_search(build_dir)
+
+
 def main() -> None:
     # Resolve project root (two levels up from this script: tools/ → project/)
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -618,6 +623,9 @@ def main() -> None:
                         "not HTML. Use under 'make liveall', where sphinx-autobuild "
                         "already rebuilds HTML — this avoids a double build."
                     ))
+    ap.add_argument("--no-find", action="store_true",
+                    help=("Serve without the Find feature: no search overlay, no search-index "
+                          "refresh; Sphinx's own search page stays in use."))
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--kill", action="store_true",
                        help="Kill process(es) listening on host:port and exit")
@@ -777,7 +785,7 @@ def main() -> None:
 
     # Find: pre-warm the search indexes and watch the PO files; with
     # --no-search-html-rebuild a PO change refreshes only the search index.
-    DocsHandler.search = load_search(Path(args.build_dir))
+    DocsHandler.search = select_search(args.no_find, Path(args.build_dir))
     DocsHandler.search.start(available, Path(project_root), build_config,
                              rebuild_html=not args.no_search_html_rebuild)
 

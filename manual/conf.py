@@ -112,6 +112,12 @@ extensions = [
     "sphinx.ext.todo",
 ]
 
+# Find (PO search) is optional. Without tools/search the English index builder
+# cannot import, so it is left out. Find switched off with --no-find keeps it:
+# toggling an extension discards the whole environment (see intersphinx below).
+if not os.path.isfile(os.path.join("..", "tools", "search", "index_builder.py")):
+    extensions.remove("search_index_builder")
+
 # Provides copy button next to code-blocks (nice to have but not essential).
 if has_module("sphinx_copybutton"):
     extensions.append("sphinx_copybutton")

@@ -28,7 +28,7 @@ from search import endpoint, index_loader, po_watcher  # noqa: E402
 from search.feature import SearchFeature  # noqa: E402
 from search.index_builder import _strip_tones, write_index  # noqa: E402
 from search.index_searcher import search_batch  # noqa: E402
-from search.integration import DisabledSearch  # noqa: E402
+from common.search_hook import DisabledSearch  # noqa: E402
 from search.searchable_record import SearchableRecord  # noqa: E402
 
 ROWS = [
