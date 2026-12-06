@@ -12,8 +12,9 @@ language reference it instead of re-copying:
     Handled at ``builder-inited`` for a **build-time** win:
     ``build/<lang>/_images`` is a real directory, and each image inside it is a
     per-file link to ``build/shared/_images``. Sphinx's image-copy step is patched
-    to write only the files that are not already in the shared tree. The first
-    language seeds the shared tree; every later language copies nothing.
+    to write only the files that are not already in the shared tree. The English
+    build seeds and refreshes the shared tree; every other language copies only
+    what the shared tree lacks, and only into its own ``_images``.
 
 ``_static`` (mostly shared, a few genuinely per-language JS files)
     Handled per file. Immediately before Sphinx's ``copy_static_files`` (wrapped
@@ -45,8 +46,19 @@ No ``foo.<lang>.png`` convention
 
 Resolution is purely filesystem-level: the emitted HTML keeps its existing
 ``../_images/foo.png`` references and resolves through the symlinks, so there is no
-FOUC and crawlers / no-JS / print all work. ``make build`` builds languages
-sequentially, so there is no write race on the shared tree.
+FOUC and crawlers / no-JS / print all work.
+
+Exclusive English ownership (owner decision 2026-12-06)
+    Only the English build (``SHARED_ASSETS_OWNER_LANGUAGE``) creates, updates or
+    removes anything under ``build/shared``. Any other language, including a bare
+    ``sphinx-build -D language=vi``, is a read-only consumer: it links to a shared
+    file holding the bytes it needs and otherwise keeps a language-local file
+    (missing or stale shared files are reported, never repaired). Every shared
+    write goes through ``common.shared_resources.atomic_copy`` (temporary sibling +
+    ``os.replace``), so a concurrent reader never sees a missing or partial file.
+    A successful English build then calls ``common.shared_resources.publish``,
+    and the launcher starts other languages only after that (English first,
+    whatever order was requested; see ``tools/common/shared_resources.py``).
 
 Cross-platform: symlinks are used where the OS allows them unprivileged
 (Linux/macOS, and Windows with Developer Mode); otherwise ``link_or_copy`` falls
@@ -67,14 +79,22 @@ if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
 from common.constants import SHARED_ASSETS_LANGUAGE_STATIC_FILES  # type: ignore[import-not-found]  # noqa: E402
+from common.shared_resources import publish, withdraw  # type: ignore[import-not-found]  # noqa: E402
 
 from . import images, static  # noqa: E402
 from .overrides import apply_overrides, language_owned_paths  # noqa: E402
-from .paths import current_lang, is_active, override_root, shared_root  # noqa: E402
+from .paths import current_lang, is_active, override_root, owns_shared, shared_root  # noqa: E402
 from .progress import logger, on_env_before_read_docs, on_env_check_consistency, on_env_updated  # noqa: E402
 from .static import dedup_subdir, sync_shared_theme_static  # noqa: E402
 
 _GENERATED_LANGUAGE_FILES = {"_static": frozenset(Path(name) for name in SHARED_ASSETS_LANGUAGE_STATIC_FILES)}
+
+
+def on_builder_inited(app) -> None:
+    """An English build starts updating build/shared: withdraw the readiness stamp first, so a
+    build that fails part-way leaves the tree unpublished (republished at build-finished)."""
+    if is_active(app) and owns_shared(app):
+        withdraw(shared_root(app))
 
 
 def on_build_finished(app, exception) -> None:
@@ -95,7 +115,8 @@ def on_build_finished(app, exception) -> None:
     )
     # Keep shared _static theme assets in sync with their html_static_path source,
     # so a live theme edit (CSS/JS/fonts) reaches every language through its link.
-    if "_static" in app.config.shared_assets_subdirs:
+    owner = owns_shared(app)
+    if owner and "_static" in app.config.shared_assets_subdirs:
         refreshed = sync_shared_theme_static(app, shared_base / "_static")
         if refreshed:
             logger.info(
@@ -109,7 +130,7 @@ def on_build_finished(app, exception) -> None:
         # links, so each configured subdir is reconciled here.
         language_owned = language_owned_paths(override_base / subdir, out_dir) | _GENERATED_LANGUAGE_FILES.get(
             subdir, frozenset())
-        dedup_subdir(out_dir, shared_dir, mode, language_owned=language_owned)
+        dedup_subdir(out_dir, shared_dir, mode, owner=owner, language_owned=language_owned)
         apply_overrides(
             override_base / subdir,
             out_dir,
@@ -117,6 +138,9 @@ def on_build_finished(app, exception) -> None:
             copy_new=copy_new,
             mode=mode,
         )
+    if owner:
+        # Last step, after a successful English update: consumers may start now.
+        publish(shared_base)
 
 
 # ---------------------------------------------------------------------------
@@ -136,6 +160,7 @@ def setup(app):
     app.add_config_value("shared_assets_link_mode", "auto", "")
     app.add_config_value("shared_assets_copy_new", True, "")
 
+    app.connect("builder-inited", on_builder_inited)
     app.connect("builder-inited", images.on_builder_inited)
     app.connect("builder-inited", static.on_builder_inited)
     app.connect("env-before-read-docs", on_env_before_read_docs)

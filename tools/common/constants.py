@@ -97,6 +97,14 @@ OVERRIDE_SUBDIRS: tuple[str, ...] = ("_images", "_static")   # locale/<lang>/<su
 # translations, stemmer); shared_assets keeps them real per language, never shared.
 SHARED_ASSETS_LANGUAGE_STATIC_FILES: frozenset[str] = frozenset({
     "documentation_options.js", "language_data.js", "translations.js"})
+# Single writer of build/shared: only this language's build creates, updates or removes
+# shared files; every other language only reads them (owner decision 2026-12-06).
+SHARED_ASSETS_OWNER_LANGUAGE: str = DEFAULT_LANGUAGE
+# Written into build/shared by the owner's build once its update is complete; consumers start only
+# when it exists and every file it lists is present (common/shared_resources.py).
+SHARED_ASSETS_READY_STAMP: str = ".shared_ready.json"
+# Longest wait for the owner's live rebuilder to publish before consumers start (liveall).
+SHARED_ASSETS_READY_TIMEOUT_S: float = 1800.0
 LIVE_WATCH_DIRS: tuple[str, ...] = ("build_files",)          # extra autobuild --watch dirs
 AUTOBUILD_IGNORE_PATTERNS: tuple[str, ...] = (               # relative to project root
     "*/LC_MESSAGES/*.mo",

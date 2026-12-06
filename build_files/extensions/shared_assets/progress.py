@@ -38,12 +38,13 @@ class ImageCopyStats:
     copied: int = 0
     already_shared: int = 0
     linked: int = 0
+    local: int = 0
 
 
 def format_image_copy_timing(stats: ImageCopyStats) -> str:
     return (
         f"images={stats.total} copied={stats.copied} "
-        f"already-shared={stats.already_shared} linked={stats.linked}"
+        f"already-shared={stats.already_shared} linked={stats.linked} local={stats.local}"
     )
 
 

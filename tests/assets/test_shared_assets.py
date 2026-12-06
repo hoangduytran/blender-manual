@@ -114,7 +114,7 @@ def test_patched_image_copy_uses_real_dir_with_per_file_links(tmp_path, monkeypa
 
     monkeypatch.setattr(images, "status_iterator", fake_status_iterator)
 
-    copy_images = images.patched_copy_image_files(builder, shared, out, "auto")
+    copy_images = images.patched_copy_image_files(builder, shared, out, "auto", owner=True)
     stats = copy_images()
 
     assert progress_calls == [("copying images... ", 2)]
@@ -153,7 +153,7 @@ def test_image_edit_refreshes_shared(tmp_path, monkeypatch):
     srcdir = tmp_path / "manual"
     _write(srcdir / "images" / "a.png", b"NEW-BYTES")
     shared = tmp_path / "build" / "shared" / "_images"
-    out = tmp_path / "build" / "vi" / "_images"
+    out = tmp_path / "build" / "en" / "_images"
     _write(shared / "a.png", b"OLD-BYTES")  # stale shared copy
     builder = SimpleNamespace(
         srcdir=srcdir,
@@ -162,7 +162,7 @@ def test_image_edit_refreshes_shared(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(images, "status_iterator", lambda it, *a, **k: iter(it))
 
-    stats = images.patched_copy_image_files(builder, shared, out, "auto")()
+    stats = images.patched_copy_image_files(builder, shared, out, "auto", owner=True)()
 
     assert stats.copied == 1 and stats.already_shared == 0
     assert (shared / "a.png").read_bytes() == b"NEW-BYTES"  # shared refreshed
@@ -174,7 +174,7 @@ def test_image_unchanged_reuses_shared(tmp_path, monkeypatch):
     srcdir = tmp_path / "manual"
     _write(srcdir / "images" / "a.png", b"SAME")
     shared = tmp_path / "build" / "shared" / "_images"
-    out = tmp_path / "build" / "vi" / "_images"
+    out = tmp_path / "build" / "en" / "_images"
     _write(shared / "a.png", b"SAME")
     builder = SimpleNamespace(
         srcdir=srcdir,
@@ -183,7 +183,7 @@ def test_image_unchanged_reuses_shared(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(images, "status_iterator", lambda it, *a, **k: iter(it))
 
-    stats = images.patched_copy_image_files(builder, shared, out, "auto")()
+    stats = images.patched_copy_image_files(builder, shared, out, "auto", owner=True)()
 
     assert stats.already_shared == 1 and stats.copied == 0
 
@@ -194,23 +194,23 @@ def test_image_unchanged_reuses_shared(tmp_path, monkeypatch):
 
 def test_dedup_links_identical_and_keeps_divergent(tmp_path):
     shared = tmp_path / "shared" / "_static"
-    out = tmp_path / "vi" / "_static"
+    out = tmp_path / "en" / "_static"
 
     same = _write(out / "theme.css", b"body{}")
     nested = _write(out / "css" / "extra.css", b"a{}")
-    perlang = _write(out / "documentation_options.js", b"VI-OPTS")
+    perlang = _write(out / "documentation_options.js", b"EN-OPTS")
 
-    static.dedup_subdir(out, shared, "auto")
+    static.dedup_subdir(out, shared, "auto", owner=True)
 
     # identical files become symlinks pointing into the shared tree
     assert same.is_symlink()
     assert nested.is_symlink()
     assert os.path.realpath(same) == os.path.realpath(shared / "theme.css")
-    # the shared tree was seeded with the first language's bytes
+    # English (the owner) seeded the shared tree
     assert (shared / "theme.css").read_bytes() == b"body{}"
     assert (shared / "css" / "extra.css").read_bytes() == b"a{}"
-    # per-language file is also seeded+linked for the first language (correct bytes)
-    assert perlang.read_bytes() == b"VI-OPTS"
+    # English's own copy still serves the right bytes
+    assert perlang.read_bytes() == b"EN-OPTS"
 
 
 def _theme_app(tmp_path, static_path="../build_files/theme"):
@@ -282,7 +282,7 @@ def test_static_second_language_keeps_divergent_file_real(tmp_path):
     perlang = _write(out / "custom.js", b"VI")  # differs
     theme = _write(out / "theme.css", b"body{}")  # identical
 
-    static.dedup_subdir(out, shared, "auto")
+    static.dedup_subdir(out, shared, "auto", owner=False)   # vi: a consumer
 
     assert theme.is_symlink()
     assert not perlang.is_symlink()
@@ -299,7 +299,7 @@ def test_static_language_owned_files_are_never_seeded_or_linked(tmp_path):
     added = _write(out / "vi_only.js", b"VI")
     same = _write(out / "theme.css", b"body{}")  # identical, but language-owned
 
-    static.dedup_subdir(out, shared, "auto", language_owned=frozenset(
+    static.dedup_subdir(out, shared, "auto", owner=False, language_owned=frozenset(
         {Path("documentation_options.js"), Path("vi_only.js"), Path("theme.css")}))
 
     assert not owned.is_symlink() and not added.is_symlink() and not same.is_symlink()
@@ -331,13 +331,13 @@ def test_dedup_info_logs_shared_copy_reuse_and_links(tmp_path, monkeypatch):
     shared = tmp_path / "shared" / "_static"
     _write(shared / "theme.css", b"body{}")
 
-    out = tmp_path / "vi" / "_static"
+    out = tmp_path / "en" / "_static"
     _write(out / "theme.css", b"body{}")
     _write(out / "new.js", b"NEW")
 
     monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
-    static.dedup_subdir(out, shared, "auto")
+    static.dedup_subdir(out, shared, "auto", owner=True)
 
     assert any(
         "_static shared-reuse [" in line and "theme.css" in line
@@ -359,12 +359,12 @@ def test_dedup_info_logs_shared_copy_reuse_and_links(tmp_path, monkeypatch):
 def test_per_file_logs_suppressed_by_default(tmp_path, monkeypatch):
     """Default (non-verbose) builds emit only summary counts, no per-file lines."""
     shared = tmp_path / "shared" / "_static"
-    out = tmp_path / "vi" / "_static"
+    out = tmp_path / "en" / "_static"
     _write(out / "theme.css", b"body{}")
 
     monkeypatch.setattr(progress, "_per_file_verbosity", 0)
     info_logs = _capture_info_logs(monkeypatch)
-    static.dedup_subdir(out, shared, "auto")
+    static.dedup_subdir(out, shared, "auto", owner=True)
 
     # no per-file step lines...
     assert not any(" [" in line and "_static " in line for line in info_logs)
@@ -374,12 +374,12 @@ def test_per_file_logs_suppressed_by_default(tmp_path, monkeypatch):
 
 def test_per_file_logs_enabled_when_verbose(tmp_path, monkeypatch):
     shared = tmp_path / "shared" / "_static"
-    out = tmp_path / "vi" / "_static"
+    out = tmp_path / "en" / "_static"
     _write(out / "theme.css", b"body{}")
 
     monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
-    static.dedup_subdir(out, shared, "auto")
+    static.dedup_subdir(out, shared, "auto", owner=True)
 
     assert any("_static build-link [" in line for line in info_logs)
 
@@ -543,8 +543,10 @@ def _fake_app(tmp_path, lang, **config):
     )
 
 
-def test_on_builder_inited_creates_real_images_dir(tmp_path):
-    app = _fake_app(tmp_path, "vi")
+@pytest.mark.parametrize("lang, creates_shared", [("en", True), ("vi", False)])
+def test_on_builder_inited_creates_real_images_dir(tmp_path, lang, creates_shared):
+    """Only English may create build/shared; every language gets a real _images dir."""
+    app = _fake_app(tmp_path, lang)
     app.builder.images = {}
     app.builder.srcdir = tmp_path / "manual"
     out_images = Path(app.outdir) / "_images"
@@ -553,7 +555,7 @@ def test_on_builder_inited_creates_real_images_dir(tmp_path):
 
     assert out_images.is_dir()
     assert not out_images.is_symlink()
-    assert (tmp_path / "build" / "shared" / "_images").is_dir()
+    assert (tmp_path / "build" / "shared" / "_images").is_dir() is creates_shared
 
 
 def test_on_builder_inited_preserves_existing_links_incremental(tmp_path):
@@ -626,9 +628,11 @@ def test_on_build_finished_dedup_and_override(tmp_path, monkeypatch):
     shared_assets.on_build_finished(app, None)
 
     shared = tmp_path / "build" / "shared"
-    assert (out / "_static" / "theme.css").is_symlink()
-    assert (shared / "_static" / "theme.css").read_bytes() == b"body{}"
-    # override wins, shared base seeded from the copied bytes then preserved
+    # build/shared is English's: vi seeds nothing and keeps its files real
+    assert not (out / "_static" / "theme.css").is_symlink()
+    assert (out / "_static" / "theme.css").read_bytes() == b"body{}"
+    assert not shared.exists() or not any(p.is_file() for p in shared.rglob("*"))
+    # override wins
     assert (out / "_images" / "logo.png").read_bytes() == b"VI-LOGO"
 
 

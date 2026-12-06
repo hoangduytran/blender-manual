@@ -9,12 +9,13 @@ from time import perf_counter
 from sphinx.environment.adapters.asset import ImageAdapter
 from sphinx.locale import __
 from sphinx.util.display import status_iterator
-from sphinx.util.osutil import copyfile, ensuredir
+from sphinx.util.osutil import ensuredir
 
+from common.shared_resources import atomic_copy  # type: ignore[import-not-found]
 from common.utils import format_duration, timing  # type: ignore[import-not-found]
 
 from .linking import iter_files, link_or_copy, remove
-from .paths import is_active, shared_root
+from .paths import is_active, owns_shared, shared_root
 from .progress import ImageCopyStats, format_image_copy_timing, log_asset_step, logger, set_per_file_verbosity
 
 
@@ -24,11 +25,15 @@ def patched_copy_image_files(
     out_images: Path,
     mode: str,
     configured_at: float | None = None,
+    *,
+    owner: bool,
 ):
     """Replacement for ``builder.copy_image_files`` that skips shared files.
 
-    Writes only images not already present in the shared tree, then makes the
-    per-language output file a link to the shared copy. This keeps
+    English (*owner*) writes the images missing from, or stale in, the shared tree
+    and links its output file to the shared copy. Any other language never writes
+    build/shared: it links to a shared copy holding the source's bytes, and
+    otherwise keeps a language-local copy of the source image. This keeps
     ``build/<lang>/_images`` as a real directory, so a locale override can replace
     one file without materialising the whole image tree.
     """
@@ -49,9 +54,11 @@ def patched_copy_image_files(
         if not images:
             logger.info("shared_assets: _images copy phase skipped (no images)")
             return ImageCopyStats()
-        ensuredir(shared_images)
+        if owner:
+            ensuredir(shared_images)
         ensuredir(out_images)
-        copied = skipped = linked = 0
+        copied = skipped = linked = local = 0
+        missing: list[str] = []
         verbosity = getattr(getattr(builder, "config", None), "verbosity", 0)
         total = len(images)
         if configured_at is not None:
@@ -85,7 +92,7 @@ def patched_copy_image_files(
             # links below + self-heal, to every language. Images are the same
             # English source across languages, so re-copying identical bytes from
             # a later language is idempotent.
-            if shared_target.exists() and filecmp.cmp(src_path, shared_target, shallow=False):
+            if _same_bytes(src_path, shared_target):
                 skipped += 1
                 log_asset_step(
                     "_images",
@@ -95,14 +102,23 @@ def patched_copy_image_files(
                     rel,
                     dst=shared_target,
                 )
+            elif not owner:
+                # build/shared belongs to English: a missing or stale shared copy is
+                # never repaired from here. This language keeps its own copy.
+                if out_target.exists() or out_target.is_symlink():
+                    remove(out_target)
+                ensuredir(out_target.parent)
+                atomic_copy(src_path, out_target)
+                local += 1
+                missing.append(str(rel))
+                log_asset_step("_images", "local-copy", index, total, rel, src=src_path, dst=out_target)
+                continue
             else:
                 ensuredir(shared_target.parent)
                 try:
-                    # sphinx's copyfile aborts if the destination exists, so drop a
-                    # stale shared copy first (the content-changed refresh case).
-                    if shared_target.exists():
-                        shared_target.unlink()
-                    copyfile(src_path, shared_target)
+                    # A temporary sibling and os.replace: a reader (another
+                    # language's build, the server) never finds the file missing.
+                    atomic_copy(src_path, shared_target)
                     copied += 1
                     log_asset_step(
                         "_images",
@@ -113,10 +129,9 @@ def patched_copy_image_files(
                         src=src_path,
                         dst=shared_target,
                     )
-                except Exception as err:  # pragma: no cover - mirrors Sphinx logging
+                except OSError as err:  # pragma: no cover - mirrors Sphinx logging
                     logger.warning("shared_assets: cannot copy image '%s': %s", src, err)
                     continue
-
             if out_target.exists() or out_target.is_symlink():
                 remove(out_target)
             ensuredir(out_target.parent)
@@ -134,19 +149,37 @@ def patched_copy_image_files(
             linked += 1
         logger.info(
             "shared_assets: images into shared tree "
-            "(copied=%d, already-shared=%d, linked=%d)",
+            "(copied=%d, already-shared=%d, linked=%d, local=%d)",
             copied,
             skipped,
             linked,
+            local,
         )
+        if missing:
+            logger.warning(
+                "shared_assets: %d image(s) not in build/shared with the source's bytes "
+                "(missing or stale; only the English build writes build/shared), kept "
+                "language-local: %s",
+                len(missing),
+                ", ".join(missing[:10]) + (" ..." if len(missing) > 10 else ""),
+            )
         return ImageCopyStats(
             total=total,
             copied=copied,
             already_shared=skipped,
             linked=linked,
+            local=local,
         )
 
     return copy_image_files
+
+
+def _same_bytes(src: Path, shared: Path) -> bool:
+    """Whether *shared* exists and holds *src*'s bytes (False if it vanishes meanwhile)."""
+    try:
+        return shared.is_file() and filecmp.cmp(src, shared, shallow=False)
+    except OSError:
+        return False
 
 
 def link_missing_shared_images(shared_images: Path, out_images: Path, mode: str) -> int:
@@ -181,7 +214,9 @@ def on_builder_inited(app) -> None:
     out_images = Path(app.outdir) / "_images"
     mode = app.config.shared_assets_link_mode
 
-    ensuredir(shared_images)
+    owner = owns_shared(app)
+    if owner:
+        ensuredir(shared_images)
     # Do NOT wipe an existing real _images directory: incremental rebuilds
     # (sphinx-autobuild / live) only re-read changed docs, so the patched
     # copy_image_files only re-links *those* images. Wiping here would drop every
@@ -206,6 +241,7 @@ def on_builder_inited(app) -> None:
         out_images,
         app.config.shared_assets_link_mode,
         perf_counter(),
+        owner=owner,
     )
     app._shared_build_started = perf_counter()
     logger.info(

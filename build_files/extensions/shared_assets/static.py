@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import filecmp
-import shutil
 from pathlib import Path
 
 from sphinx.util.osutil import ensuredir
+
+from common.shared_resources import atomic_copy  # type: ignore[import-not-found]
 
 from .linking import iter_files, link_or_copy
 from .paths import html_static_sources, is_active
@@ -32,9 +33,9 @@ def sync_shared_theme_static(app, shared_static: Path) -> int:
         if shared_file.exists() and filecmp.cmp(src_abs, shared_file, shallow=False):
             continue
         ensuredir(shared_file.parent)
-        if shared_file.exists() or shared_file.is_symlink():
+        if shared_file.is_symlink():
             shared_file.unlink()
-        shutil.copy2(src_abs, shared_file)
+        atomic_copy(src_abs, shared_file)
         refreshed += 1
     return refreshed
 
@@ -44,6 +45,7 @@ def seed_or_link(
     shared_file: Path,
     mode: str,
     *,
+    owner: bool,
     subdir: str = "",
     rel: Path | str | None = None,
     index: int = 0,
@@ -51,17 +53,24 @@ def seed_or_link(
 ) -> str | None:
     """Reconcile a single real output file against the shared tree.
 
-    - shared copy missing  -> copy out_file into shared, then link out_file to it
+    - shared copy missing  -> English (*owner*): copy out_file into shared, then link
+                              out_file to it; any other language: keep out_file real
     - shared copy identical -> replace out_file with a link to shared
-    - shared copy differs   -> keep out_file real (this language's own bytes)
+    - shared copy differs   -> English (*owner*): the shared copy is stale (e.g. a Sphinx
+                              upgrade changed doctools.js); refresh it from out_file, then
+                              link; any other language: keep out_file real
     """
     display_rel = rel if rel is not None else out_file.name
-    if not shared_file.exists():
+    missing = not shared_file.exists()
+    if missing or (owner and not filecmp.cmp(out_file, shared_file, shallow=False)):
+        if not owner:
+            log_asset_step(subdir, "local-keep", index, total, display_rel, src=out_file)
+            return None  # build/shared is English's: never seeded by another language
         ensuredir(shared_file.parent)
-        shutil.copy2(out_file, shared_file)
+        atomic_copy(out_file, shared_file)
         log_asset_step(
             subdir,
-            "shared-copy",
+            "shared-copy" if missing else "shared-refresh",
             index,
             total,
             display_rel,
@@ -120,6 +129,7 @@ def dedup_subdir(
     shared_dir: Path,
     mode: str,
     *,
+    owner: bool,
     language_owned: frozenset[Path] = frozenset(),
 ) -> None:
     """Per-file sharing of *out_dir* against *shared_dir* (e.g. ``_static``).
@@ -143,6 +153,7 @@ def dedup_subdir(
             out_file,
             shared_dir / rel,
             mode,
+            owner=owner,
             subdir=out_dir.name,
             rel=rel,
             index=index,

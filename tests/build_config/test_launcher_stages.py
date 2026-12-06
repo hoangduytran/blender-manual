@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 import launcher  # noqa: E402
-from common import build_commands  # noqa: E402
+from common import build_commands, shared_resources  # noqa: E402
 
 INDEX_BUILDER = build_commands.INDEX_BUILDER_SCRIPT
 SHARD_COMPILER = build_commands.SMART_MO_SCRIPT
@@ -40,6 +40,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for script in (INDEX_BUILDER, SHARD_COMPILER):
         (root / script).parent.mkdir(parents=True)
         (root / script).write_text("", encoding="utf-8")
+    # English has published build/shared earlier (Feature B: consumers start only after that).
+    shared_resources.publish(root / "build" / "shared")
     monkeypatch.setattr(launcher, "PROJECT_ROOT", root)
     for name in [k for k in os.environ if k.startswith("BF_")]:
         monkeypatch.delenv(name)
@@ -59,7 +61,13 @@ def _kind(argv: list[str]) -> str:
 def launch(monkeypatch: pytest.MonkeyPatch, *argv: str) -> tuple[object, list[tuple[str, list[str]]]]:
     calls: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(launcher, "run", lambda a, env, check=True: calls.append((_kind(list(map(str, a))), list(map(str, a)))) or 0)
-    monkeypatch.setattr(launcher, "spawn", lambda a, env: calls.append((_kind(list(map(str, a))), list(map(str, a)))) or _Child())
+    def spawn(a, env):
+        argv = list(map(str, a))
+        calls.append((_kind(argv), argv))
+        if _kind(argv) == "autobuild" and str(launcher.PROJECT_ROOT / "build" / "en") in argv:
+            shared_resources.publish(launcher.PROJECT_ROOT / "build" / "shared")   # its initial build
+        return _Child()
+    monkeypatch.setattr(launcher, "spawn", spawn)
     monkeypatch.setattr(launcher, "terminate_all", lambda children: None)
     try:
         code: object = launcher.main([*argv, "--no-open"])
