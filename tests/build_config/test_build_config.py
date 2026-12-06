@@ -48,12 +48,12 @@ from common.build_config import (  # noqa: E402
     LanguageBuildConfig,
     MultiLanguageBuildConfig,
     ServerConfig,
-    SharedAssetsConfig,
     TranslationOptions,
     diff_snapshots,
     format_diff,
     sphinx_config_for_this_process,
 )
+from common.feature_settings import RepeatableSettings, SharedAssetsConfig  # noqa: E402
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 RESOLVER_MODULE: Path = REPO_ROOT / "tools" / "common" / "build_config.py"
@@ -308,7 +308,7 @@ def test_from_environment_reads_no_intersphinx(project: Path, value: str | None,
 def test_from_environment_reads_bf_check_repeatable(project: Path, value: str | None, expected: bool) -> None:
     env = _env() if value is None else _env(BF_CHECK_REPEATABLE=value)
     cfg = MultiLanguageBuildConfig.from_environment(env, project)
-    assert cfg.check_repeatable is expected, f"BF_CHECK_REPEATABLE={value!r} -> check_repeatable should be {expected}"
+    assert cfg.feature(RepeatableSettings).check is expected, f"BF_CHECK_REPEATABLE={value!r} -> check_repeatable should be {expected}"
 
 
 @pytest.mark.parametrize(
@@ -319,7 +319,7 @@ def test_from_environment_reads_bf_check_repeatable(project: Path, value: str | 
 def test_from_environment_reads_is_pilling_repeatable(project: Path, value: str | None, expected: bool) -> None:
     env = _env() if value is None else _env(IS_PILLING_REPEATABLE=value)
     cfg = MultiLanguageBuildConfig.from_environment(env, project)
-    assert cfg.pilling_repeatable is expected, f"IS_PILLING_REPEATABLE={value!r} -> pilling_repeatable should be {expected}"
+    assert cfg.feature(RepeatableSettings).pilling is expected, f"IS_PILLING_REPEATABLE={value!r} -> pilling_repeatable should be {expected}"
 
 
 def test_from_environment_reads_bf_shared_variables(project: Path) -> None:
@@ -334,7 +334,7 @@ def test_from_environment_reads_bf_shared_variables(project: Path) -> None:
         ),
         project,
     )
-    assert cfg.shared_assets == SharedAssetsConfig(
+    assert cfg.feature(SharedAssetsConfig) == SharedAssetsConfig(
         enabled=False,
         subdirs=("_images",),
         link_mode="copy",
@@ -343,7 +343,7 @@ def test_from_environment_reads_bf_shared_variables(project: Path) -> None:
         override_root="override_root_here",
     )
     two = MultiLanguageBuildConfig.from_environment(_env(BF_SHARED_SUBDIRS="_static _images"), project)
-    assert two.shared_assets.subdirs == ("_static", "_images")
+    assert two.feature(SharedAssetsConfig).subdirs == ("_static", "_images")
 
 
 def test_from_environment_uses_contract_defaults_when_unset(project: Path) -> None:
@@ -359,10 +359,10 @@ def test_from_environment_uses_contract_defaults_when_unset(project: Path) -> No
     assert cfg.jobs == "auto"
     assert cfg.live is False
     assert cfg.no_intersphinx is False
-    assert cfg.check_repeatable is True
-    assert cfg.pilling_repeatable is False
+    assert cfg.feature(RepeatableSettings).check is True
+    assert cfg.feature(RepeatableSettings).pilling is False
     assert cfg.verbose is True
-    assert cfg.shared_assets == SharedAssetsConfig()
+    assert cfg.feature(SharedAssetsConfig) == SharedAssetsConfig()
     assert cfg.translation == TranslationOptions()
     assert cfg.server == ServerConfig()
     assert SharedAssetsConfig() == SharedAssetsConfig(
@@ -554,7 +554,7 @@ def test_all_collections_are_tuples(project: Path) -> None:
     assert type(cfg.languages) is tuple
     assert all(isinstance(lc, LanguageBuildConfig) for lc in cfg.languages)
     assert type(cfg.available_languages) is tuple
-    assert type(cfg.shared_assets.subdirs) is tuple
+    assert type(cfg.feature(SharedAssetsConfig).subdirs) is tuple
     assert type(cfg.server.extra_serve_opts) is tuple
 
 
@@ -566,7 +566,7 @@ def test_all_collections_are_tuples(project: Path) -> None:
 def test_check_repeatable_toggle_changes_only_the_post_build_projection(project: Path) -> None:
     on = _from_env(project, BF_CHECK_REPEATABLE="1")
     off = _from_env(project, BF_CHECK_REPEATABLE="0")
-    assert on.check_repeatable is True and off.check_repeatable is False
+    assert on.feature(RepeatableSettings).check is True and off.feature(RepeatableSettings).check is False
     assert on.post_build_projection() != off.post_build_projection()
     _assert_only_these_changed(_all_fingerprints(on), _all_fingerprints(off), {"post_build"})
     for lang in _codes(on):
@@ -584,7 +584,7 @@ def test_check_repeatable_toggle_changes_only_the_post_build_projection(project:
 def test_pilling_repeatable_toggle_changes_html_fingerprint_but_not_env(project: Path) -> None:
     off = _from_env(project, IS_PILLING_REPEATABLE="0")
     on = _from_env(project, IS_PILLING_REPEATABLE="1")
-    assert off.pilling_repeatable is False and on.pilling_repeatable is True
+    assert off.feature(RepeatableSettings).pilling is False and on.feature(RepeatableSettings).pilling is True
     for lang in _codes(off):
         assert off.sphinx_html_fingerprint(lang) != on.sphinx_html_fingerprint(lang), f"html must change for {lang}"
         assert off.sphinx_env_fingerprint(lang) == on.sphinx_env_fingerprint(lang), f"env must not change for {lang}"

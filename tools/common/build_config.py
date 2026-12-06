@@ -40,7 +40,7 @@ import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from common.constants import (  # type: ignore[import-not-found]
     AUTOBUILD_IGNORE_PATTERNS,
@@ -59,7 +59,6 @@ from common.constants import (  # type: ignore[import-not-found]
     ENV_AUTOBUILD_DELAY,
     ENV_BUILD_CONFIG,
     ENV_BUILD_ROOT,
-    ENV_CHECK_REPEATABLE,
     ENV_FORCE_REBUILD,
     ENV_JOBS,
     ENV_LANGUAGE,
@@ -68,15 +67,8 @@ from common.constants import (  # type: ignore[import-not-found]
     ENV_NO_INTERSPHINX,
     ENV_NO_TOUCH_RST,
     ENV_OPEN_BROWSER,
-    ENV_PILLING_REPEATABLE,
     ENV_SERVE_HOST,
     ENV_SERVE_PORT,
-    ENV_SHARED_ASSETS,
-    ENV_SHARED_COPY_NEW,
-    ENV_SHARED_LINK_MODE,
-    ENV_SHARED_OVERRIDE_ROOT,
-    ENV_SHARED_ROOT,
-    ENV_SHARED_SUBDIRS,
     ENV_VERBOSE,
     FILE_ENCODING,
     I18N_SHARDS_DIRNAME,
@@ -90,14 +82,12 @@ from common.constants import (  # type: ignore[import-not-found]
     OVERRIDE_SUBDIRS,
     PO_CATALOG_NAME,
     PO_SUFFIX,
-    REPEATABLE_MISMATCH_FILENAME,
-    REPEATABLE_PICKLE_FILENAME,
-    REPEATABLE_PO_FILENAME,
     RST_SOURCE_DIR,
-    SEARCH_INDEX_FILENAME,
     SHARED_ASSETS_DIRNAME,
     TRANSLATION_CACHE_DIRNAME,
 )
+from common.env_values import BuildConfigError, flag, integer, text  # type: ignore[import-not-found]
+from common.feature_settings import FEATURE_SECTIONS, default_sections  # type: ignore[import-not-found]
 
 __all__ = [
     "ENV_BUILD_CONFIG",
@@ -108,7 +98,6 @@ __all__ = [
     "LanguageBuildConfig",
     "MultiLanguageBuildConfig",
     "ServerConfig",
-    "SharedAssetsConfig",
     "TranslationOptions",
     "detect_available_languages",
     "diff_snapshots",
@@ -119,55 +108,20 @@ __all__ = [
 ]
 
 
-class BuildConfigError(ValueError):
-    """An input could not be resolved into a valid build configuration."""
-
-
 SNAPSHOT_FILENAME = BUILD_CONFIG_SNAPSHOT_FILENAME
+
+_Section = TypeVar("_Section")
 
 
 # ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
 
-_FALSE_WORDS = frozenset({"0", "false", "no", "off"})
-
-
-def _flag(environ: Mapping[str, str], name: str, default: bool) -> bool:
-    """Boolean from an environment variable; empty or unset means *default*."""
-    raw = environ.get(name)
-    if raw is None or not raw.strip():
-        return default
-    return raw.strip().lower() not in _FALSE_WORDS
-
-
-def _text(environ: Mapping[str, str], name: str, default: str) -> str:
-    raw = environ.get(name)
-    if raw is None or not raw.strip():
-        return default
-    return raw.strip()
-
-
-def _int(environ: Mapping[str, str], name: str, default: int) -> int:
-    raw = _text(environ, name, "")
-    if not raw:
-        return default
-    try:
-        return int(raw)
-    except ValueError as exc:
-        raise BuildConfigError(f"{name} must be an integer, got {raw!r}") from exc
-
-
 def _split_codes(raw: str | None) -> tuple[str, ...]:
     """Split a language list given as ``"en vi"`` / ``"en,vi"`` / mixed."""
     if not raw:
         return ()
     return tuple(part for part in raw.replace(",", " ").split() if part)
-
-
-def _split_words(raw: str, default: tuple[str, ...]) -> tuple[str, ...]:
-    words = tuple(raw.split())
-    return words or default
 
 
 def _posix_rel(path: Path, root: Path) -> str:
@@ -273,34 +227,6 @@ def normalize_languages(
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True, slots=True)
-class SharedAssetsConfig:
-    """Post-build asset sharing (build_files/extensions/shared_assets.py).
-
-    Acts at ``build-finished`` only: HTML references to ``_images``/``_static``
-    are path-stable whether the target is a copy or a link, so none of this is
-    doctree or page identity.
-    """
-
-    enabled: bool = True
-    subdirs: tuple[str, ...] = OVERRIDE_SUBDIRS
-    link_mode: str = "auto"
-    copy_new: bool = True
-    root: str = ""            # "" -> <build_root>/shared, derived by the extension
-    override_root: str = ""   # "" -> locale/, derived by the extension
-
-    @classmethod
-    def from_environment(cls, environ: Mapping[str, str]) -> "SharedAssetsConfig":
-        return cls(
-            enabled=_flag(environ, ENV_SHARED_ASSETS, True),
-            subdirs=_split_words(_text(environ, ENV_SHARED_SUBDIRS, ""), OVERRIDE_SUBDIRS),
-            link_mode=_text(environ, ENV_SHARED_LINK_MODE, "auto"),
-            copy_new=_flag(environ, ENV_SHARED_COPY_NEW, True),
-            root=_text(environ, ENV_SHARED_ROOT, ""),
-            override_root=_text(environ, ENV_SHARED_OVERRIDE_ROOT, ""),
-        )
-
-
-@dataclass(frozen=True, slots=True)
 class TranslationOptions:
     """How smart_mo_compile behaves this invocation (not Sphinx identity)."""
 
@@ -312,9 +238,9 @@ class TranslationOptions:
     @classmethod
     def from_environment(cls, environ: Mapping[str, str]) -> "TranslationOptions":
         return cls(
-            force_rebuild=_flag(environ, ENV_FORCE_REBUILD, False),
-            no_touch_rst=_flag(environ, ENV_NO_TOUCH_RST, True),
-            verbose=_flag(environ, ENV_VERBOSE, False),
+            force_rebuild=flag(environ, ENV_FORCE_REBUILD, False),
+            no_touch_rst=flag(environ, ENV_NO_TOUCH_RST, True),
+            verbose=flag(environ, ENV_VERBOSE, False),
             quiet=False,
         )
 
@@ -333,11 +259,11 @@ class ServerConfig:
     @classmethod
     def from_environment(cls, environ: Mapping[str, str]) -> "ServerConfig":
         return cls(
-            host=_text(environ, ENV_SERVE_HOST, DEFAULT_SERVE_HOST),
-            port=_int(environ, ENV_SERVE_PORT, DEFAULT_SERVE_PORT),
-            autobuild_base_port=_int(environ, ENV_AUTOBUILD_BASE_PORT, DEFAULT_AUTOBUILD_BASE_PORT),
-            delay=_int(environ, ENV_AUTOBUILD_DELAY, DEFAULT_AUTOBUILD_DELAY),
-            open_browser=_flag(environ, ENV_OPEN_BROWSER, True),
+            host=text(environ, ENV_SERVE_HOST, DEFAULT_SERVE_HOST),
+            port=integer(environ, ENV_SERVE_PORT, DEFAULT_SERVE_PORT),
+            autobuild_base_port=integer(environ, ENV_AUTOBUILD_BASE_PORT, DEFAULT_AUTOBUILD_BASE_PORT),
+            delay=integer(environ, ENV_AUTOBUILD_DELAY, DEFAULT_AUTOBUILD_DELAY),
+            open_browser=flag(environ, ENV_OPEN_BROWSER, True),
         )
 
 
@@ -438,9 +364,9 @@ class MultiLanguageBuildConfig:
     jobs: str = DEFAULT_SPHINX_JOBS
     live: bool = False
     no_intersphinx: bool = False     # runtime: offline inventory policy
-    check_repeatable: bool = True    # post-build
-    pilling_repeatable: bool = False # html
-    shared_assets: SharedAssetsConfig = field(default_factory=SharedAssetsConfig)
+    # One settings section per optional feature (common.feature_settings), in
+    # FEATURE_SECTIONS order. The core never reads a feature's fields itself.
+    features: tuple[Any, ...] = field(default_factory=default_sections)
     translation: TranslationOptions = field(default_factory=TranslationOptions)
     server: ServerConfig = field(default_factory=ServerConfig)
     verbose: bool = True             # sphinx -v (runtime)
@@ -456,9 +382,6 @@ class MultiLanguageBuildConfig:
         build_root: str | os.PathLike[str] = DEFAULT_BUILD_ROOT,
         live: bool = False,
         no_intersphinx: bool = False,
-        check_repeatable: bool = True,
-        pilling_repeatable: bool = False,
-        shared_assets: SharedAssetsConfig | None = None,
         translation: TranslationOptions | None = None,
         server: ServerConfig | None = None,
         jobs: str = DEFAULT_SPHINX_JOBS,
@@ -467,9 +390,19 @@ class MultiLanguageBuildConfig:
         domain: str = PO_CATALOG_NAME,
         _available_languages: Sequence[str] | None = None,
         _po_stats: Mapping[str, tuple[int, int] | None] | None = None,
+        **feature_inputs: Any,
     ) -> "MultiLanguageBuildConfig":
         """Resolve explicit inputs into the record. The only constructor path
-        besides ``from_json`` (which calls this with the stored inputs)."""
+        besides ``from_json`` (which calls this with the stored inputs).
+
+        *feature_inputs* are the feature sections' own keys (for example
+        ``check_repeatable`` or ``shared_assets``); each section takes its keys,
+        and a key no section owns is an error.
+        """
+        remaining = dict(feature_inputs)
+        features = tuple(section.from_inputs(remaining) for section in FEATURE_SECTIONS)
+        if remaining:
+            raise TypeError(f"unknown build configuration inputs: {', '.join(sorted(remaining))}")
         root = Path(project_root).resolve()
         source_dir = root / RST_SOURCE_DIR
         build_dir = Path(build_root)
@@ -519,9 +452,7 @@ class MultiLanguageBuildConfig:
             jobs=str(jobs),
             live=bool(live),
             no_intersphinx=bool(no_intersphinx),
-            check_repeatable=bool(check_repeatable),
-            pilling_repeatable=bool(pilling_repeatable),
-            shared_assets=shared_assets or SharedAssetsConfig(),
+            features=features,
             translation=translation or TranslationOptions(),
             server=server or ServerConfig(),
             verbose=bool(verbose),
@@ -541,25 +472,38 @@ class MultiLanguageBuildConfig:
         """
         requested = _split_codes(environ.get(ENV_LANGUAGES))
         if not requested:
-            single = _text(environ, ENV_LANGUAGE, "")
+            single = text(environ, ENV_LANGUAGE, "")
             requested = (single,) if single else ()
         inputs: dict[str, Any] = {
             "languages": requested or None,
-            "build_root": _text(environ, ENV_BUILD_ROOT, DEFAULT_BUILD_ROOT),
-            "live": _flag(environ, ENV_LIVE, False),
-            "no_intersphinx": _flag(environ, ENV_NO_INTERSPHINX, False),
-            "check_repeatable": _flag(environ, ENV_CHECK_REPEATABLE, True),
-            "pilling_repeatable": _flag(environ, ENV_PILLING_REPEATABLE, False),
-            "shared_assets": SharedAssetsConfig.from_environment(environ),
+            "build_root": text(environ, ENV_BUILD_ROOT, DEFAULT_BUILD_ROOT),
+            "live": flag(environ, ENV_LIVE, False),
+            "no_intersphinx": flag(environ, ENV_NO_INTERSPHINX, False),
             "translation": TranslationOptions.from_environment(environ),
             "server": ServerConfig.from_environment(environ),
-            "jobs": _text(environ, ENV_JOBS, DEFAULT_SPHINX_JOBS),
-            "verbose": _flag(environ, ENV_VERBOSE, True),
+            "jobs": text(environ, ENV_JOBS, DEFAULT_SPHINX_JOBS),
+            "verbose": flag(environ, ENV_VERBOSE, True),
         }
+        for section in FEATURE_SECTIONS:
+            inputs.update(section.from_environment(environ).inputs())
         inputs.update(overrides)
         return cls.from_inputs(project_root, **inputs)
 
     # ----- lookup ---------------------------------------------------------
+
+    def feature(self, kind: type[_Section]) -> _Section:
+        """This record's settings section of type *kind* (see FEATURE_SECTIONS)."""
+        for section in self.features:
+            if isinstance(section, kind):
+                return section
+        raise BuildConfigError(f"no {kind.__name__} section in this build configuration")
+
+    def _merged(self, part: str) -> dict[str, Any]:
+        """Every feature section's *part* (``post_build``, ``sphinx_html`` ...) in one dict."""
+        merged: dict[str, Any] = {}
+        for section in self.features:
+            merged.update(getattr(section, part)())
+        return merged
 
     @property
     def language_codes(self) -> tuple[str, ...]:
@@ -637,7 +581,7 @@ class MultiLanguageBuildConfig:
         return _sorted({
             "language": record.language,
             "html_use_opensearch": OPENSEARCH_URL_TEMPLATE.format(lang=record.language),
-            "pilling_repeatable": self.pilling_repeatable,
+            **self._merged("sphinx_html"),
         })
 
     def translation_projection(self, code: str) -> dict[str, Any]:
@@ -663,21 +607,7 @@ class MultiLanguageBuildConfig:
         })
 
     def post_build_projection(self) -> dict[str, Any]:
-        return _sorted({
-            "check_repeatable": self.check_repeatable,
-            "repeatable_pickle_filename": REPEATABLE_PICKLE_FILENAME,
-            "repeatable_po_filename": REPEATABLE_PO_FILENAME,
-            "repeatable_mismatch_filename": REPEATABLE_MISMATCH_FILENAME,
-            "search_index_filename": SEARCH_INDEX_FILENAME,
-            "shared_assets": {
-                "enabled": self.shared_assets.enabled,
-                "subdirs": list(self.shared_assets.subdirs),
-                "link_mode": self.shared_assets.link_mode,
-                "copy_new": self.shared_assets.copy_new,
-                "root": self.shared_assets.root,
-                "override_root": self.shared_assets.override_root,
-            },
-        })
+        return _sorted(self._merged("post_build"))
 
     def watch_dirs(self, code: str) -> tuple[Path, ...]:
         """Directories sphinx-autobuild must watch for one language: its
@@ -689,7 +619,8 @@ class MultiLanguageBuildConfig:
         dirs: list[Path] = []
         if record.locale_dir is not None and (record.locale_dir / LC_MESSAGES).is_dir():
             dirs.append(record.locale_dir / LC_MESSAGES)
-        dirs.extend(record.override_dirs(self.shared_assets.subdirs))
+        subdirs = tuple(dict.fromkeys(sub for section in self.features for sub in section.watch_subdirs()))
+        dirs.extend(record.override_dirs(subdirs))
         return tuple(dirs)
 
     def runtime_projection(self) -> dict[str, Any]:
@@ -743,30 +674,18 @@ class MultiLanguageBuildConfig:
     def sphinx_values(self, code: str) -> dict[str, Any]:
         """Exact ``conf.py`` names -> values for one language's Sphinx process.
 
-        Built only from the env, html and post-build projections plus the one
-        runtime policy Sphinx exposes with rebuild scope "" (intersphinx cache
+        Built only from the env and html projections, the feature sections'
+        own ``conf.py`` values, and the one runtime policy Sphinx exposes with rebuild scope "" (intersphinx cache
         expiry). Nothing else from the runtime projection can get in here.
         """
         env = self.sphinx_env_projection(code)
         html = self.sphinx_html_projection(code)
-        post = self.post_build_projection()
-        shared = post["shared_assets"]
         return {
             "language": env["language"],
             "locale_dirs": list(env["locale_dirs"]),
             "gettext_compact": env["gettext_compact"],
             "html_use_opensearch": html["html_use_opensearch"],
-            "is_pilling_repeatable": html["pilling_repeatable"],
-            "is_check_repeatable": post["check_repeatable"],
-            "repeatable_pickle_filename": post["repeatable_pickle_filename"],
-            "repeatable_po_filename": post["repeatable_po_filename"],
-            "repeatable_mismatch_filename": post["repeatable_mismatch_filename"],
-            "shared_assets_enabled": shared["enabled"],
-            "shared_assets_subdirs": list(shared["subdirs"]),
-            "shared_assets_link_mode": shared["link_mode"],
-            "shared_assets_copy_new": shared["copy_new"],
-            "shared_assets_root": shared["root"],
-            "shared_assets_override_root": shared["override_root"],
+            **self._merged("sphinx_values"),
             "intersphinx_cache_limit": (
                 INTERSPHINX_CACHE_LIMIT_OFFLINE
                 if self.no_intersphinx
@@ -797,10 +716,8 @@ class MultiLanguageBuildConfig:
             "build_root": self._rel(self.build_root),
             "live": self.live,
             "no_intersphinx": self.no_intersphinx,
-            "check_repeatable": self.check_repeatable,
-            "pilling_repeatable": self.pilling_repeatable,
             "po_stats": {r.language: (list(r.po_stat) if r.po_stat else None) for r in self.languages},
-            "shared_assets": _jsonable(dataclasses.asdict(self.shared_assets)),
+            **self._merged("inputs"),
             "translation": _jsonable(dataclasses.asdict(self.translation)),
             "server": _jsonable(dataclasses.asdict(self.server)),
             "jobs": self.jobs,
@@ -870,7 +787,6 @@ class MultiLanguageBuildConfig:
         return cls.from_inputs(
             data["project_root"],
             languages=inputs.pop("languages"),
-            shared_assets=SharedAssetsConfig(**_tuplify(inputs.pop("shared_assets"), "subdirs")),
             translation=TranslationOptions(**inputs.pop("translation")),
             server=ServerConfig(**_tuplify(inputs.pop("server"), "extra_serve_opts")),
             _available_languages=available,
@@ -888,8 +804,7 @@ class MultiLanguageBuildConfig:
             f"  live: {'yes' if self.live else 'no'}   "
             f"intersphinx: {'cached-only (local)' if self.no_intersphinx else 'online'}   "
             f"jobs: {self.jobs}",
-            f"  check_repeatable: {'yes' if self.check_repeatable else 'no'}   "
-            f"pilling_repeatable: {'yes' if self.pilling_repeatable else 'no'}",
+            *(f"  {line}" for line in (section.describe() for section in self.features) if line),
             "",
         ]
         for record in self.languages:
@@ -1024,7 +939,7 @@ def requested_language(environ: Mapping[str, str]) -> str:
     English. The one sanctioned reader of that boundary variable besides the
     ``conf.py`` entry point below; other tools call this instead of the
     environment."""
-    return _text(environ, ENV_LANGUAGE, "") or DEFAULT_LANGUAGE
+    return text(environ, ENV_LANGUAGE, "") or DEFAULT_LANGUAGE
 
 
 def sphinx_config_for_this_process(
@@ -1037,7 +952,7 @@ def sphinx_config_for_this_process(
     ``sphinx-build`` with no launcher falls back to the same resolver over the
     environment, so there is one interpretation of the inputs either way.
     """
-    snapshot = _text(environ, ENV_BUILD_CONFIG, "")
+    snapshot = text(environ, ENV_BUILD_CONFIG, "")
     if snapshot:
         config = MultiLanguageBuildConfig.from_json(snapshot)
     else:
