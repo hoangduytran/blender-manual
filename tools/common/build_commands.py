@@ -54,8 +54,13 @@ def child_environment(config: MultiLanguageBuildConfig, code: str,
 
 
 # ---------------------------------------------------------------------------
-# Translation compilation
+# Translation compilation (Incremental LiveHTML's shard compiler)
 # ---------------------------------------------------------------------------
+
+def incremental_available(config: MultiLanguageBuildConfig) -> bool:
+    """Whether Incremental LiveHTML's shard compiler is installed in this checkout."""
+    return (config.project_root / SMART_MO_SCRIPT).is_file()
+
 
 def smart_mo_argv(config: MultiLanguageBuildConfig, code: str) -> list[str]:
     """``smart_mo_compile`` for one language, driven by the snapshot."""
@@ -118,15 +123,23 @@ def autobuild_argv(
     *,
     port: int,
     open_browser: bool,
+    incremental: bool = True,
 ) -> list[str]:
-    """``sphinx-autobuild`` for one language (live rebuild + its own server)."""
+    """``sphinx-autobuild`` for one language (live rebuild + its own server).
+
+    The shard compiler runs as ``--pre-build`` whenever Incremental LiveHTML is
+    installed (the runtime catalogues are its shards). *incremental* False
+    (``--no-incremental``) stops watching the language's PO, so a PO edit no
+    longer rebuilds pages; an RST edit still does, and picks the PO up.
+    """
     record = config.for_language(code)
     runtime = config.runtime_projection()
-    argv = [
-        find_executable(SPHINX_AUTOBUILD, config.project_root),
-        "--pre-build", shlex.join(smart_mo_argv(config, code)),
-    ]
+    argv = [find_executable(SPHINX_AUTOBUILD, config.project_root)]
+    if incremental_available(config):
+        argv += ["--pre-build", shlex.join(smart_mo_argv(config, code))]
     for watch in config.watch_dirs(code):
+        if not incremental and record.is_translated and watch == record.po_dir:
+            continue
         argv += ["--watch", str(watch)]
     for extra in runtime["extra_watch_dirs"]:
         argv += ["--watch", str(config.project_root / extra)]
@@ -188,12 +201,14 @@ def serve_argv(
     no_search_html_rebuild: bool = False,
     live: bool = False,
     find: bool = True,
+    incremental: bool = True,
     port: int | None = None,
     quiet: bool = False,
 ) -> list[str]:
     """``serve_docs.py`` driven by the snapshot. *action* is one of
     ``""`` (serve), ``"restart"``, ``"kill"``. *live* enables in-place server
-    reload (``--live``); *find* False serves without Find (``--no-find``)."""
+    reload (``--live``); *find* False serves without Find (``--no-find``);
+    *incremental* False without Incremental LiveHTML (``--no-incremental``)."""
     argv = [
         sys.executable,
         str(config.project_root / SERVE_DOCS_SCRIPT),
@@ -212,6 +227,8 @@ def serve_argv(
         argv.append("--no-search-html-rebuild")
     if not find and action != "kill":
         argv.append("--no-find")
+    if not incremental and action != "kill":
+        argv.append("--no-incremental")
     if quiet:
         argv.append("--quiet")
     argv.extend(config.server.extra_serve_opts)
@@ -232,6 +249,7 @@ __all__ = [
     "describe_argv",
     "find_executable",
     "index_builder_argv",
+    "incremental_available",
     "index_builder_available",
     "serve_argv",
     "smart_mo_argv",

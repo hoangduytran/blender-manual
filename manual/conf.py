@@ -118,6 +118,14 @@ extensions = [
 if not os.path.isfile(os.path.join("..", "tools", "search", "index_builder.py")):
     extensions.remove("search_index_builder")
 
+# Incremental LiveHTML is optional. Without tools/incremental there is no shard
+# compiler: its outdated-shard check is left out and the catalogue settings
+# below fall back to Sphinx's own monolithic catalogue (as upstream). Switched
+# off with --no-incremental it stays: that only stops live page rebuilds.
+_incremental_installed = os.path.isfile(os.path.join("..", "tools", "incremental", "outdated.py"))
+if not _incremental_installed:
+    extensions.remove("i18n_shards")
+
 # Provides copy button next to code-blocks (nice to have but not essential).
 if has_module("sphinx_copybutton"):
     extensions.append("sphinx_copybutton")
@@ -192,8 +200,9 @@ language = _sv["language"]
 # pass `-t legacy_gettext` explicitly. The repo's `make gettext` target
 # and tools/translations/update_po.py both forward this tag; ad-hoc
 # `sphinx-build -b gettext` invocations need to add it manually.
-if tags.has("legacy_gettext"):  # noqa: F821 (`tags` is injected by Sphinx)
-    # Translator workflow: emit a monolithic blender_manual.pot.
+if tags.has("legacy_gettext") or not _incremental_installed:  # noqa: F821 (`tags` is injected by Sphinx)
+    # Translator workflow (emit a monolithic blender_manual.pot), or no
+    # Incremental LiveHTML: one catalogue per language, as upstream.
     locale_dirs = ["../locale/"]
     gettext_compact = "blender_manual"
 else:
@@ -211,8 +220,9 @@ else:
     gettext_compact = _sv["gettext_compact"]
 
 # Disable Sphinx's built-in .mo writer so `tools/incremental/smart_mo_compile.py`
-# is the single writer of blender_manual.mo.
-gettext_auto_build = False
+# is the single writer of the runtime catalogues. Without Incremental LiveHTML
+# Sphinx compiles locale/<lang>/LC_MESSAGES/blender_manual.mo itself.
+gettext_auto_build = not _incremental_installed
 
 # Strict policy: fuzzy translations are NOT installed.
 gettext_allow_fuzzy_translations = False

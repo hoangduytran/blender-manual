@@ -32,10 +32,18 @@ What each option controls (one responsibility each):
                             a PO change does not compile MO shards or rebuild
                             HTML (liveall: sphinx-autobuild already does)
     --no-find               no Find: no search overlay, no search-index refresh
+    --no-incremental        no Incremental LiveHTML: a PO change rebuilds no
+                            pages (the search index is still refreshed)
 
 PO changes are detected only when something consumes them: the search-index
-refresh (Find on) or the MO + targeted HTML rebuild (--no-search-html-rebuild
-absent).
+refresh (Find on) or the MO + page rebuild (Incremental LiveHTML on, without
+--no-search-html-rebuild). Find and Incremental LiveHTML are independent:
+
+    Find  Incremental   a PO change ...
+    on    on            refreshes the search index and rebuilds the pages
+    on    off           refreshes the search index only
+    off   on            rebuilds the pages only
+    off   off           is not watched
 
 Compatibility: --no-search-html-rebuild given without --live/--no-live still
 turns in-place reload on, as it did when the two were one switch, so existing
@@ -73,7 +81,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
 from common.po_changes import PoChangeListener, start_watcher  # type: ignore[import-not-found]  # noqa: E402
-from incremental.html_rebuild import PoHtmlRebuilder  # type: ignore[import-not-found]  # noqa: E402
+from common.incremental_hook import Incremental, load_incremental  # type: ignore[import-not-found]  # noqa: E402
 from common.search_hook import DisabledSearch, Search, load_search  # type: ignore[import-not-found]  # noqa: E402
 from serve_repeatable import make_repeatable_pills  # noqa: E402
 
@@ -646,6 +654,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-find", action="store_true",
                     help=("Serve without the Find feature: no search overlay, no search-index "
                           "refresh; Sphinx's own search page stays in use."))
+    ap.add_argument("--no-incremental", action="store_true",
+                    help=("Serve without Incremental LiveHTML: a PO change compiles no MO "
+                          "shards and rebuilds no pages."))
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--kill", action="store_true",
                        help="Kill process(es) listening on host:port and exit")
@@ -673,14 +684,16 @@ def select_search(no_find: bool, build_dir: Path) -> Search:
     return DisabledSearch() if no_find else load_search(build_dir)
 
 
-def po_listeners(search: Search, project_root: Path, rebuild_html: bool) -> list[PoChangeListener]:
+def po_listeners(search: Search, incremental: Incremental, project_root: Path,
+                 rebuild_html: bool) -> list[PoChangeListener]:
     """Consumers of PO changes, in call order: Find's index refresh, then MO + HTML."""
     listeners: list[PoChangeListener] = []
     index = search.po_listener(project_root)
     if index is not None:
         listeners.append(index)
-    if rebuild_html:
-        listeners.append(PoHtmlRebuilder())
+    pages = incremental.po_listener() if rebuild_html else None
+    if pages is not None:
+        listeners.append(pages)
     return listeners
 
 
@@ -833,13 +846,14 @@ def main() -> None:
         pass  # non-fatal; restart will fall back to Makefile defaults
 
     # Find pre-warms its indexes. One PO watcher feeds every consumer of PO
-    # changes: Find's index refresh and, unless --no-search-html-rebuild, the
-    # MO + targeted HTML rebuild. No consumer, no watcher.
+    # changes: Find's index refresh and, unless --no-incremental or
+    # --no-search-html-rebuild, Incremental LiveHTML's MO + page rebuild.
+    # No consumer, no watcher.
     DocsHandler.search = select_search(args.no_find, Path(args.build_dir))
     DocsHandler.search.start(available)
     start_watcher(Path(project_root),
-                  po_listeners(DocsHandler.search, Path(project_root),
-                               rebuild_html=not args.no_search_html_rebuild),
+                  po_listeners(DocsHandler.search, load_incremental(args.no_incremental),
+                               Path(project_root), rebuild_html=not args.no_search_html_rebuild),
                   build_config)
 
     base_url = f"http://{args.host}:{args.port}"

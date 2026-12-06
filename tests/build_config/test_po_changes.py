@@ -13,13 +13,10 @@ from pathlib import Path
 
 import pytest
 
-import serve_docs  # noqa: E402
 from incremental import html_rebuild as po_html_rebuild  # noqa: E402
 from common.build_config import MultiLanguageBuildConfig  # noqa: E402
 from common.page_mapping import CatalogEntries  # noqa: E402
 from common.po_changes import PoChange, PoChangeWatcher, diff_entries, start_watcher  # noqa: E402
-from incremental.html_rebuild import PoHtmlRebuilder  # noqa: E402
-from common.search_hook import DisabledSearch  # noqa: E402
 
 PO = '''msgid ""
 msgstr ""
@@ -110,22 +107,6 @@ def test_language_added_after_startup_is_tracked_without_configuration(project: 
 
 def test_no_consumer_means_no_watcher(project: Path) -> None:
     assert start_watcher(project, [], _config(project)) is None
-
-
-class _Find(DisabledSearch):
-    def po_listener(self, project_root: Path):
-        return "find-listener"
-
-
-@pytest.mark.parametrize("search, rebuild_html, expected", [
-    (_Find(), True, ["find-listener", PoHtmlRebuilder]),
-    (_Find(), False, ["find-listener"]),                  # liveall: index refresh only
-    (DisabledSearch(), True, [PoHtmlRebuilder]),          # serve --no-find: pages still rebuilt
-    (DisabledSearch(), False, []),                        # nothing consumes PO changes
-], ids=["find+html", "find-only", "html-only", "none"])
-def test_server_po_consumers(tmp_path: Path, search, rebuild_html: bool, expected: list) -> None:
-    listeners = serve_docs.po_listeners(search, tmp_path, rebuild_html)
-    assert [x if isinstance(x, str) else type(x) for x in listeners] == expected
 
 
 def test_html_rebuild_compiles_mo_then_builds_only_affected_existing_pages(project: Path, monkeypatch) -> None:

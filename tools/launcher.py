@@ -26,6 +26,14 @@ Find (PO search) is optional. Its search-index stage runs after ``build`` and
 before ``liveall`` starts, and the server shows its overlay, only when Find is
 installed (``tools/search``) and not switched off with ``--no-find``
 (``make <target> NO_FIND=1``). Every other stage runs the same either way.
+
+Incremental LiveHTML is optional too. When installed (``tools/incremental``) its
+shard compiler runs before every translated Sphinx build (the runtime
+catalogues are its per-document shards). ``--no-incremental``
+(``make <target> NO_INCREMENTAL=1``) switches off its live part: the server
+rebuilds no pages after a PO change and the live rebuilders stop watching the
+PO; builds are unchanged. Without ``tools/incremental`` no shard stage runs
+and manual/conf.py lets Sphinx compile the monolithic catalogue itself.
     ensure        build any configured language with no output yet
     snapshot      print the resolved configuration and the diff, build nothing
 """
@@ -88,6 +96,8 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     ap.add_argument("--quiet", action="store_true", help="less child output")
     ap.add_argument("--no-find", action="store_true",
                     help="without Find: no search-index stage, server without the search overlay")
+    ap.add_argument("--no-incremental", action="store_true",
+                    help="without Incremental LiveHTML's live part: no page rebuild on PO changes")
     return ap.parse_args(argv)
 
 
@@ -128,6 +138,17 @@ def find_enabled(args: argparse.Namespace, config: MultiLanguageBuildConfig) -> 
         return False
     if not commands.index_builder_available(config):
         print("Find is not installed (tools/search); search-index stage skipped.")
+        return False
+    return True
+
+
+def incremental_enabled(args: argparse.Namespace, config: MultiLanguageBuildConfig) -> bool:
+    """Whether Incremental LiveHTML's live part runs: installed and not switched off."""
+    if args.no_incremental:
+        return False
+    if not commands.incremental_available(config):
+        print("Incremental LiveHTML is not installed (tools/incremental); "
+              "no live page rebuild on PO changes.")
         return False
     return True
 
@@ -211,7 +232,7 @@ def build_language(config: MultiLanguageBuildConfig, code: str, *, quiet: bool =
     record = config.for_language(code)
     env = commands.child_environment(config, code)
     print(f"=== Building: {code} ===", flush=True)
-    if record.is_translated:
+    if record.is_translated and commands.incremental_available(config):
         run(commands.smart_mo_argv(config, code), env)
     run(commands.sphinx_build_argv(config, code, quiet=quiet), env)
 
@@ -283,15 +304,16 @@ def cmd_stop(config: MultiLanguageBuildConfig) -> None:
     print("Stopped.")
 
 
-def cmd_livehtml(config: MultiLanguageBuildConfig, code: str) -> None:
+def cmd_livehtml(config: MultiLanguageBuildConfig, code: str, incremental: bool) -> None:
     env = commands.child_environment(config, code)
     argv = commands.autobuild_argv(
-        config, code, port=config.server.port, open_browser=config.server.open_browser
+        config, code, port=config.server.port, open_browser=config.server.open_browser,
+        incremental=incremental,
     )
     raise SystemExit(run(argv, env, check=False))
 
 
-def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> None:
+def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool, find: bool, incremental: bool) -> None:
     cmd_ensure(config, quiet)
     if find:
         print("Building search indexes (so search is live from the start)...")
@@ -305,7 +327,8 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> No
             port = commands.autobuild_port(config, code)
             print(f"  [{code}] → {config.for_language(code).output_dir} (autobuild on port {port})")
             children.append(spawn(
-                commands.autobuild_argv(config, code, port=port, open_browser=False),
+                commands.autobuild_argv(config, code, port=port, open_browser=False,
+                                        incremental=incremental),
                 commands.child_environment(config, code),
             ))
         print()
@@ -314,7 +337,7 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> No
         print("Live-reload is on: edited pages refresh automatically once a rebuild finishes.")
         print("Press Ctrl-C to stop.")
         run(commands.serve_argv(config, action="restart", live=True,
-                                    no_search_html_rebuild=True, find=find),
+                                no_search_html_rebuild=True, find=find, incremental=incremental),
             dict(os.environ), check=False)
     except KeyboardInterrupt:
         pass
@@ -323,9 +346,10 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> No
         print("Stopped.")
 
 
-def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool, find: bool) -> None:
+def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool, find: bool, incremental: bool) -> None:
     cmd_ensure(config, quiet)
-    raise SystemExit(run(commands.serve_argv(config, find=find), dict(os.environ), check=False))
+    raise SystemExit(run(commands.serve_argv(config, find=find, incremental=incremental),
+                         dict(os.environ), check=False))
 
 
 # ---------------------------------------------------------------------------
@@ -366,11 +390,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         cmd_search_index(config)
     elif args.command == "livehtml":
-        cmd_livehtml(config, single_language(args, config))
+        cmd_livehtml(config, single_language(args, config), incremental_enabled(args, config))
     elif args.command == "liveall":
-        cmd_liveall(config, args.quiet, find_enabled(args, config))
+        cmd_liveall(config, args.quiet, find_enabled(args, config), incremental_enabled(args, config))
     elif args.command == "serve":
-        cmd_serve(config, args.quiet, find_enabled(args, config))
+        cmd_serve(config, args.quiet, find_enabled(args, config), incremental_enabled(args, config))
     elif args.command == "stop":
         cmd_stop(config)
     return 0

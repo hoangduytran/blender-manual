@@ -1,4 +1,4 @@
-"""Launcher stages with Find (PO search) installed, switched off, or missing.
+"""Launcher stages with Find and Incremental LiveHTML installed, switched off, or missing.
 
 Runs ``launcher.main`` over a small fake project; ``run``/``spawn`` record the
 child commands instead of starting them, so no build, server or rebuilder runs.
@@ -17,6 +17,7 @@ import launcher  # noqa: E402
 from common import build_commands  # noqa: E402
 
 INDEX_BUILDER = build_commands.INDEX_BUILDER_SCRIPT
+SHARD_COMPILER = build_commands.SMART_MO_SCRIPT
 
 
 class _Child:
@@ -26,7 +27,7 @@ class _Child:
 
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """en + vi + ru with existing output and Find installed."""
+    """en + vi + ru with existing output, Find and Incremental LiveHTML installed."""
     root = tmp_path / "proj"
     for lang in ("vi", "ru"):
         po = root / "locale" / lang / "LC_MESSAGES" / "blender_manual.po"
@@ -36,8 +37,9 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for lang in ("en", "vi", "ru"):
         (root / "build" / lang).mkdir(parents=True)
         (root / "build" / lang / "index.html").write_text("x", encoding="utf-8")
-    (root / INDEX_BUILDER).parent.mkdir(parents=True)
-    (root / INDEX_BUILDER).write_text("", encoding="utf-8")
+    for script in (INDEX_BUILDER, SHARD_COMPILER):
+        (root / script).parent.mkdir(parents=True)
+        (root / script).write_text("", encoding="utf-8")
     monkeypatch.setattr(launcher, "PROJECT_ROOT", root)
     for name in [k for k in os.environ if k.startswith("BF_")]:
         monkeypatch.delenv(name)
@@ -132,3 +134,45 @@ def test_liveall_server_gets_explicit_live_and_serve_does_not(project, monkeypat
     serve = _serve(launch(monkeypatch, "serve")[1])
     assert "--live" in liveall and "--no-search-html-rebuild" in liveall
     assert "--live" not in serve and "--no-search-html-rebuild" not in serve
+
+
+def _autobuild(calls, lang: str) -> list[str]:
+    return next(argv for kind, argv in calls if kind == "autobuild" and f"language={lang}" in argv)
+
+
+def test_liveall_without_incremental_stops_watching_the_po_but_keeps_the_shard_compiler(project, monkeypatch) -> None:
+    code, calls = launch(monkeypatch, "liveall", "--no-incremental")
+    vi = _autobuild(calls, "vi")
+    assert code == 0 and "--pre-build" in vi
+    assert str(project / "locale" / "vi" / "LC_MESSAGES") not in vi
+    assert "--no-incremental" in _serve(calls) and "--no-find" not in _serve(calls)
+    assert str(project / "locale" / "vi" / "LC_MESSAGES") in _autobuild(launch(monkeypatch, "liveall")[1], "vi")
+
+
+def test_serve_passes_no_incremental_to_the_server(project, monkeypatch) -> None:
+    assert "--no-incremental" not in _serve(launch(monkeypatch, "serve")[1])
+    assert "--no-incremental" in _serve(launch(monkeypatch, "serve", "--no-incremental")[1])
+
+
+def test_build_is_the_same_with_incremental_switched_off(project, monkeypatch) -> None:
+    assert launch(monkeypatch, "build")[1] == launch(monkeypatch, "build", "--no-incremental")[1]
+
+
+def test_without_the_feature_no_shard_stage_runs(project, monkeypatch) -> None:
+    (project / SHARD_COMPILER).unlink()
+    code, calls = launch(monkeypatch, "build")
+    assert code == 0 and [k for k, _ in calls] == ["sphinx", "sphinx", "sphinx", "index", "index"]
+    code, calls = launch(monkeypatch, "livehtml", "--lang", "vi")
+    assert "--pre-build" not in calls[0][1]
+    assert "--no-incremental" in _serve(launch(monkeypatch, "serve")[1])
+
+
+@pytest.mark.parametrize("find, incremental", [(True, True), (True, False), (False, True), (False, False)])
+def test_find_and_incremental_switch_independently(project, monkeypatch, find: bool, incremental: bool) -> None:
+    flags = [*([] if find else ["--no-find"]), *([] if incremental else ["--no-incremental"])]
+    code, calls = launch(monkeypatch, "liveall", *flags)
+    kinds = [k for k, _ in calls]
+    assert code == 0 and kinds.count("autobuild") == 3
+    assert ("index" in kinds) is find
+    assert ("--no-find" not in _serve(calls)) is find
+    assert ("--no-incremental" not in _serve(calls)) is incremental
