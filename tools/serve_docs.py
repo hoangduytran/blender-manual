@@ -813,7 +813,8 @@ class DocsHandler(BaseHTTPRequestHandler):
         snippet += _make_livereload_js(f"{token:.6f}")
         if lang != self.default_language:
             lang_dir = self.lang_dirs.get(lang) or os.path.join(self.build_dir, lang)
-            snippet += make_repeatable_pills(Path(lang_dir) / REPEATABLE_PO_FILENAME, text)
+            page_url = "/" + lang + "/" + Path(os.path.relpath(fs_path, lang_dir)).as_posix()
+            snippet += make_repeatable_pills(Path(lang_dir) / REPEATABLE_PO_FILENAME, text, page_url)
 
         idx = text.lower().rfind("</body>")
         if idx >= 0:

@@ -1,7 +1,9 @@
 (() => {
     const data = document.getElementById("repeatable-pills-data");
-    const hints = JSON.parse(data.textContent);
-    const scope = "h1, h2, h3, h4, h5, h6, article p, " +
+    const { hints, links } = JSON.parse(data.textContent);
+    const normalized = text => text.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+    const scope = "h1, h2, h3, h4, h5, h6, article p, article dt, th.field-name, " +
+        ".caption-text, " +
         ".toc-tree a, .sidebar-tree a, .toctree-wrapper a";
     for (const element of document.querySelectorAll(scope)) {
         for (const node of Array.from(element.childNodes)) {
@@ -31,6 +33,29 @@
             }
             fragment.append(text.slice(cursor));
             node.replaceWith(fragment);
+        }
+    }
+    // Link labels "vi [en]" / "vi (en)": pill the trailing English only when the server
+    // proved, from the link's target, that it is a REPEAT occurrence (repeatable_links.py).
+    const label = /^(.*\S)\s*(?:\[([^\[\]]+)\]|\(([^()]+)\))\s*$/s;
+    for (const link of document.querySelectorAll("a.reference.internal")) {
+        const targetSources = links[link.getAttribute("href")];
+        if (!targetSources || link.querySelector(".i18n-en-hint")) continue;
+        const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        for (const node of nodes) {
+            const match = label.exec(node.textContent);
+            if (!match) continue;
+            const english = (match[2] || match[3]).trim();
+            if (!targetSources.includes(normalized(english))) continue;
+            if (normalized(match[1]) === normalized(english)) continue;
+            const pill = document.createElement("span");
+            pill.className = "i18n-en-hint";
+            pill.dataset.msgid = english;
+            pill.dataset.repeatable = "true";
+            pill.textContent = english;
+            node.replaceWith(match[1] + " ", pill);
         }
     }
 })();

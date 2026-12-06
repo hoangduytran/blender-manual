@@ -224,6 +224,9 @@ REPEATABLE_PO_FILENAME: str = "repeatable.po"
 REPEATABLE_PO_DOMAIN: str = "repeatable"          # Babel Catalog domain
 REPEATABLE_SCHEMA_VERSION: int = 2                # pickle envelope schema (2: +is_glossary)
 REPEATABLE_NODE_COMMENT_PREFIX: str = "repeatable-node: "  # PO auto comment
+REPEATABLE_RECORD_MODULE: str = "repeatable_record"  # module name the pickle refers to
+REPEATABLE_RECORD_PATH: str = "build_files/extensions/repeatable_record.py"  # relative to the project root
+SPHINX_OBJECTS_INV_FILENAME: str = "objects.inv"  # per-language Sphinx inventory (:ref: label -> URI)
 PO_WIDTH_UNWRAPPED: int = 4096                     # dump_po width: no wrapping
 PO_LOCATION_UP_PREFIX: str = "../../"             # locale/<lang>/LC_MESSAGES → repo root
 
