@@ -1,0 +1,169 @@
+"""Focused integration: structural changes leave no stale navigation or removed pages (real Sphinx).
+
+A small Vietnamese fixture Manual (two toctree sections, the ``i18n_shards``
+extension, per-page MO shards) is built, changed, built again incrementally,
+and compared file by file with a clean build of the same final state.
+
+Without the navigation rule an incremental build re-reads only the changed
+documents and writes only those: every other page keeps its old sidebar,
+prev/next links and titles, and a deleted document's HTML stays in the output.
+
+Run: python3 -m pytest tests/incremental/test_navigation_sphinx.py -q   (about 15 s)
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from incremental_fixture import REPO_ROOT, Project, entry  # noqa: E402
+
+CONF = """
+import sys
+sys.path[:0] = [{tools!r}, {extensions!r}, {here!r}]
+extensions = ['i18n_shards', 'crash_on_write']
+locale_dirs = [{shards!r}]
+gettext_compact = False
+gettext_auto_build = False
+language = 'vi'
+html_theme = 'alabaster'
+"""
+PAGES = {
+    "index.rst": "Index\n=====\n\n.. toctree::\n   :caption: First\n\n   a\n   b\n\n"
+                 ".. toctree::\n   :caption: Second\n\n   sub/c\n",
+    "a.rst": "Page A\n======\n\nText a. See :doc:`b`.\n\nSection A1\n----------\n\nMore a.\n",
+    "b.rst": "Page B\n======\n\nText b.\n",
+    "sub/c.rst": "Page C\n======\n\nText c.\n",
+    "crash_on_write.py": "import os\n\n\ndef _crash(app, pagename, *args):\n"
+                         "    if pagename == os.environ.get('CRASH_WRITING'):\n"
+                         "        raise RuntimeError('interrupted while writing ' + pagename)\n\n\n"
+                         "def setup(app):\n    app.connect('html-page-context', _crash)\n",
+}
+PO = (entry("Page A", "Trang A", locs=("a.rst",)), entry("Text a. See :doc:`b`.", "Chữ a. Xem :doc:`b`.", locs=("a.rst",)),
+      entry("Page B", "Trang B", locs=("b.rst",)), entry("Text b.", "Chữ b.", locs=("b.rst",)))
+
+
+def _sphinx(project: Project, out: Path, doctrees: Path, crash_on: str = "") -> str:
+    r = subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", "-d", str(doctrees),
+                        str(project.root / "manual"), str(out)], capture_output=True, text=True,
+                       env={**os.environ, "CRASH_WRITING": crash_on})
+    assert (r.returncode != 0) == bool(crash_on), r.stderr
+    return r.stdout
+
+
+def _html(out: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(out)): p.read_bytes() for p in sorted(out.rglob("*.html"))}
+
+
+def _mtimes(out: Path) -> dict[str, int]:
+    return {str(p.relative_to(out)): p.stat().st_mtime_ns for p in out.rglob("*.html")}
+
+
+@pytest.fixture
+def manual(project: Project) -> Project:
+    src = project.root / "manual"
+    for rel, text in PAGES.items():
+        (src / rel).write_text(text, encoding="utf-8")
+    (src / "conf.py").write_text(CONF.format(tools=str(REPO_ROOT / "tools"),
+                                             extensions=str(REPO_ROOT / "build_files" / "extensions"),
+                                             shards=str(project.record.translation_shard_root),
+                                             here=str(src)), encoding="utf-8")
+    project.write_po(*PO)
+    project.compile()
+    return project
+
+
+def _edit(project: Project, rel: str, old: str, new: str) -> None:
+    path = project.root / "manual" / rel
+    text = path.read_text(encoding="utf-8")
+    assert old in text, (rel, old)
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def remove_from_toctree(p: Project) -> None:
+    _edit(p, "index.rst", "   b\n", "")
+    (p.root / "manual" / "b.rst").write_text(":orphan:\n\n" + PAGES["b.rst"], encoding="utf-8")
+
+
+def delete_source(p: Project) -> None:
+    _edit(p, "index.rst", "   b\n", "")
+    _edit(p, "a.rst", " See :doc:`b`.", "")
+    (p.root / "manual" / "b.rst").unlink()
+
+
+def rename(p: Project) -> None:
+    (p.root / "manual" / "b.rst").rename(p.root / "manual" / "b2.rst")
+    _edit(p, "index.rst", "   b\n", "   b2\n")
+    _edit(p, "a.rst", ":doc:`b`", ":doc:`b2`")
+
+
+def add(p: Project) -> None:
+    (p.root / "manual" / "d.rst").write_text("Page D\n======\n\nText d.\n", encoding="utf-8")
+    _edit(p, "index.rst", "   sub/c\n", "   sub/c\n   d\n")
+
+
+def move_between_sections(p: Project) -> None:
+    _edit(p, "index.rst", "   b\n", "")
+    _edit(p, "index.rst", "   sub/c\n", "   sub/c\n   b\n")
+
+
+def english_title(p: Project) -> None:
+    _edit(p, "b.rst", "Page B\n======", "Page Bee\n========")
+
+
+def translated_title(p: Project) -> None:
+    p.write_po(PO[0], PO[1], entry("Page B", "Trang Bê", locs=("b.rst",)), PO[3])
+    p.compile()
+
+
+def translated_section_title(p: Project) -> None:
+    p.write_po(*PO, entry("Section A1", "Mục A1", locs=("a.rst",)))
+    p.compile()
+
+
+@pytest.mark.parametrize("change", [remove_from_toctree, delete_source, rename, add, move_between_sections,
+                                    english_title, translated_title, translated_section_title],
+                         ids=lambda f: f.__name__)
+def test_incremental_build_after_a_structural_change_equals_a_clean_build(manual: Project, change) -> None:
+    out, doctrees = manual.root / "build" / "inc", manual.root / "build" / "inc.doctrees"
+    _sphinx(manual, out, doctrees)
+    change(manual)
+    _sphinx(manual, out, doctrees)
+    clean = manual.root / "build" / "clean"
+    _sphinx(manual, clean, manual.root / "build" / "clean.doctrees")
+    incremental, reference = _html(out), _html(clean)
+    assert sorted(incremental) == sorted(reference), "stale or missing pages"
+    stale = [name for name in reference if incremental[name] != reference[name]]
+    assert stale == [], f"pages differ from a clean build: {stale}"
+
+
+@pytest.mark.parametrize("change", [delete_source, rename], ids=lambda f: f.__name__)
+def test_a_build_interrupted_while_writing_is_completed_by_the_next_build(manual: Project, change) -> None:
+    out, doctrees = manual.root / "build" / "inc", manual.root / "build" / "inc.doctrees"
+    _sphinx(manual, out, doctrees)
+    change(manual)
+    _sphinx(manual, out, doctrees, crash_on="sub/c")      # environment saved, pages half written
+    _sphinx(manual, out, doctrees)                        # nothing new to read: must still finish the job
+    clean = manual.root / "build" / "clean"
+    _sphinx(manual, clean, manual.root / "build" / "clean.doctrees")
+    incremental, reference = _html(out), _html(clean)
+    assert sorted(incremental) == sorted(reference), "stale or missing pages"
+    assert [name for name in reference if incremental[name] != reference[name]] == []
+    assert not (doctrees / "incremental_navigation_pending.json").exists()
+
+
+def test_a_body_translation_edit_still_rewrites_only_its_page(manual: Project) -> None:
+    out, doctrees = manual.root / "build" / "inc", manual.root / "build" / "inc.doctrees"
+    _sphinx(manual, out, doctrees)
+    before = _mtimes(out)
+    manual.write_po(PO[0], PO[1], PO[2], entry("Text b.", "Chữ bê.", locs=("b.rst",)))
+    manual.compile()
+    log = _sphinx(manual, out, doctrees)
+    written = sorted(name for name, mtime in _mtimes(out).items() if before.get(name) != mtime)
+    # Sphinx's own rule: genindex/search always, index because its toctree names b.
+    assert written == ["b.html", "genindex.html", "index.html", "search.html"], written
+    assert "navigation changed" not in log
