@@ -12,6 +12,7 @@ process runs.
 
 from __future__ import annotations
 
+import dataclasses
 import sys
 from pathlib import Path
 
@@ -22,17 +23,19 @@ sys.path.insert(0, str(TOOLS))
 
 import launcher  # noqa: E402
 from common import shared_resources  # noqa: E402
-from common.build_config import MultiLanguageBuildConfig, SharedAssetsConfig  # noqa: E402
+from common.build_config import MultiLanguageBuildConfig  # noqa: E402
 from common.constants import SHARED_ASSETS_OWNER_LANGUAGE, SHARED_ASSETS_READY_STAMP  # noqa: E402
 
 OWNER = SHARED_ASSETS_OWNER_LANGUAGE
 
 
 def make_config(tmp_path: Path, languages: list[str], *, enabled: bool = True) -> MultiLanguageBuildConfig:
-    return MultiLanguageBuildConfig.from_inputs(
+    config = MultiLanguageBuildConfig.from_inputs(
         tmp_path, languages=languages, build_root=tmp_path / "build",
-        _available_languages=("en", "ru", "vi", "zh-hans"), _po_stats={},
-        shared_assets=SharedAssetsConfig(enabled=enabled))
+        _available_languages=("en", "ru", "vi", "zh-hans"), _po_stats={})
+    # dataclasses.replace, not SharedAssetsConfig(...): the class lives in common.build_config
+    # here and in common.feature_settings after the common-infrastructure packet.
+    return dataclasses.replace(config, shared_assets=dataclasses.replace(config.shared_assets, enabled=enabled))
 
 
 def publish_english(config: MultiLanguageBuildConfig) -> None:
