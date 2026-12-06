@@ -8,23 +8,38 @@ disk *and* build time.
 This extension centralises every shared asset under ``build/shared/`` and lets a
 language reference it instead of re-copying:
 
-``_images`` (the expensive, fully-shared tree)
-    Handled at ``builder-inited`` for a **build-time** win:
-    ``build/<lang>/_images`` is a real directory, and each image inside it is a
-    per-file link to ``build/shared/_images``. Sphinx's image-copy step is patched
-    to write only the files that are not already in the shared tree. The English
-    build seeds and refreshes the shared tree; every other language copies only
-    what the shared tree lacks, and only into its own ``_images``.
+English is the producer of ``build/shared`` and every other language a consumer,
+so the two get different layouts. English needs none of the consumers' override
+machinery: no per-file links of its own.
 
-``_static`` (mostly shared, a few genuinely per-language JS files)
-    Handled per file. Immediately before Sphinx's ``copy_static_files`` (wrapped
-    at ``builder-inited``) every link in ``build/<lang>/_static`` is removed, so
+``_images`` (the expensive, fully-shared tree, ~3,250 files)
+    English: ``build/en/_images`` is ONE relative directory link to
+    ``../shared/_images``. Sphinx's image-copy step is patched to write a changed
+    or missing image straight into the shared tree (atomically); nothing is
+    linked. The HTML keeps its ``../_images/x.png`` paths. English falls back to
+    the per-file layout below only when it has its own ``locale/en/_images``
+    overrides, or when directory symlinks are not used (link mode ``copy`` /
+    ``hardlink``, or a platform without them). A per-file English tree from the
+    older layout is migrated at the next English build.
+    Consumers: ``build/<lang>/_images`` is a real directory with a per-file link
+    to each shared image holding the source's bytes, so a ``locale/<lang>``
+    override or addition replaces one file without touching the shared tree.
+    An image the shared tree lacks (or holds stale) is copied language-locally.
+
+``_static`` (~45 files, a few genuinely per-language)
+    English: real files, written natively by Sphinx. At ``build-finished`` every
+    English file that is not language-owned and differs from (or is missing in)
+    ``build/shared/_static`` is published there atomically: theme edits and
+    Sphinx's own files (``doctools.js`` after an upgrade) alike.
+    Consumers: immediately before Sphinx's ``copy_static_files`` (wrapped at
+    ``builder-inited``) every link in ``build/<lang>/_static`` is removed, so
     Sphinx writes real files instead of writing through a link into the shared
-    tree; until then the links keep serving. At ``build-finished`` a file identical to the shared
-    copy becomes a link to it; a file with different bytes stays real. Sphinx's
-    language-specific generated files (``SHARED_ASSETS_LANGUAGE_STATIC_FILES``:
-    ``documentation_options.js``, ``language_data.js``, ``translations.js``) are
-    always kept real per language and never enter the shared tree.
+    tree; until then the links keep serving. At ``build-finished`` a file
+    identical to the shared copy becomes a link to it; any other stays real.
+    Sphinx's language-specific generated files
+    (``SHARED_ASSETS_LANGUAGE_STATIC_FILES``: ``documentation_options.js``,
+    ``language_data.js``, ``translations.js``) are always real per language, for
+    English too, and never enter the shared tree.
 
 Per-language overrides
     A language may override or add an asset by dropping a file under
@@ -35,8 +50,8 @@ Per-language overrides
     counterpart is copied in as a new asset when ``shared_assets_copy_new`` is set.
     Override and added paths are language-owned: they are never seeded into the
     shared tree, whatever the build order, so they cannot reach another language.
-    English is treated the same as every other language: ``locale/en/_images`` may
-    override a shared image when needed.
+    ``locale/en/_images`` may override a shared image for English too; English
+    then uses the per-file ``_images`` layout so its override stays its own.
 
 No ``foo.<lang>.png`` convention
     ``manual/conf.py`` pins ``figure_language_filename`` to ``"{root}{ext}"`` for
@@ -85,7 +100,7 @@ from . import images, static  # noqa: E402
 from .overrides import apply_overrides, language_owned_paths  # noqa: E402
 from .paths import current_lang, is_active, override_root, owns_shared, shared_root  # noqa: E402
 from .progress import logger, on_env_before_read_docs, on_env_check_consistency, on_env_updated  # noqa: E402
-from .static import dedup_subdir, sync_shared_theme_static  # noqa: E402
+from .static import dedup_subdir, publish_subdir  # noqa: E402
 
 _GENERATED_LANGUAGE_FILES = {"_static": frozenset(Path(name) for name in SHARED_ASSETS_LANGUAGE_STATIC_FILES)}
 
@@ -113,24 +128,19 @@ def on_build_finished(app, exception) -> None:
         "shared_assets: build-finished reconciliation starting for %s",
         ", ".join(app.config.shared_assets_subdirs),
     )
-    # Keep shared _static theme assets in sync with their html_static_path source,
-    # so a live theme edit (CSS/JS/fonts) reaches every language through its link.
     owner = owns_shared(app)
-    if owner and "_static" in app.config.shared_assets_subdirs:
-        refreshed = sync_shared_theme_static(app, shared_base / "_static")
-        if refreshed:
-            logger.info(
-                "shared_assets: _static refreshed %d theme asset(s) from source",
-                refreshed,
-            )
     for subdir in app.config.shared_assets_subdirs:
         out_dir = out_root / subdir
         shared_dir = shared_base / subdir
-        # _images and _static are real per-language dirs with per-file shared
-        # links, so each configured subdir is reconciled here.
         language_owned = language_owned_paths(override_base / subdir, out_dir) | _GENERATED_LANGUAGE_FILES.get(
             subdir, frozenset())
-        dedup_subdir(out_dir, shared_dir, mode, owner=owner, language_owned=language_owned)
+        if owner:
+            # English produces the shared tree: its real output files are published there
+            # (only what changed); English itself keeps real files and links nothing.
+            publish_subdir(out_dir, shared_dir, language_owned=language_owned)
+        else:
+            # A consumer links each file identical to the shared copy; the rest stay real.
+            dedup_subdir(out_dir, shared_dir, mode, language_owned=language_owned)
         apply_overrides(
             override_base / subdir,
             out_dir,

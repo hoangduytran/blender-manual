@@ -31,6 +31,20 @@ def link_or_copy(src: Path, dst: Path, mode: str = "auto") -> str:
     return "copy"
 
 
+def link_whole_dir(target_dir: Path, link: Path, mode: str = "auto") -> bool:
+    """Make *link* one relative directory symlink to *target_dir*; False when the mode or the
+    platform does not allow a directory symlink (the caller then keeps a real directory)."""
+    if mode not in ("auto", "symlink"):
+        return False
+    try:
+        os.symlink(os.path.relpath(target_dir, link.parent), link, target_is_directory=True)
+        return True
+    except (OSError, NotImplementedError):
+        if mode == "symlink":
+            raise
+        return False
+
+
 def remove(path: Path) -> None:
     """Remove *path* whether it is a symlink, file or directory."""
     if path.is_symlink() or path.is_file():

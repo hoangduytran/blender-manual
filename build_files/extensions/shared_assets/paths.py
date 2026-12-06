@@ -7,7 +7,6 @@ from pathlib import Path
 from common.constants import SHARED_ASSETS_OWNER_LANGUAGE  # type: ignore[import-not-found]
 from common.shared_resources import resolve_shared_root  # type: ignore[import-not-found]
 
-from .linking import iter_files
 
 _HTML_BUILDERS = frozenset({"html", "dirhtml", "singlehtml"})
 
@@ -42,23 +41,6 @@ def owns_shared(app) -> bool:
     (owner decision 2026-12-06, exclusive English ownership).
     """
     return current_lang(app) == SHARED_ASSETS_OWNER_LANGUAGE
-
-
-def html_static_sources(app):
-    """Yield ``(absolute_source_file, relative_path)`` for every html_static_path file.
-
-    These theme/_static assets (CSS/JS/fonts/logo from ``build_files/theme``) are
-    language-independent — the same bytes for every language — so the shared copy
-    can be refreshed straight from the source.
-    """
-    for entry in getattr(app.config, "html_static_path", None) or []:
-        root = Path(entry)
-        if not root.is_absolute():
-            root = (Path(app.confdir) / root).resolve()
-        if root.is_dir():
-            yield from iter_files(root)
-        elif root.is_file():
-            yield root, Path(root.name)
 
 
 def is_active(app) -> bool:
