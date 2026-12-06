@@ -102,15 +102,18 @@ def test_images_shared_overridden_added_and_missing(built: Path) -> None:
 
 
 def test_static_shared_overridden_added_and_fallback(built: Path) -> None:
+    # English produces build/shared: its own _static stays real, and shared holds its bytes.
     assert fx.read(built, "en/_static/theme.js") == fx.THEME_JS
-    assert _in_shared(built, "en/_static/theme.js")
+    assert not _in_shared(built, "en/_static/theme.js")
+    assert fx.read(built, "shared/_static/theme.js") == fx.THEME_JS
     assert fx.read(built, "vi/_static/theme.js") == fx.VI_THEME_JS
     assert not _in_shared(built, "vi/_static/theme.js")
     assert fx.read(built, "vi/_static/vi_only.js") == fx.VI_ONLY_JS
     assert not (built / "build" / "en" / "_static" / "vi_only.js").exists()
     for lang in fx.LANGS:  # language-independent Sphinx files: shared copy, else the language's own
         assert fx.read(built, f"{lang}/_static/doctools.js")
-        assert _in_shared(built, f"{lang}/_static/doctools.js") is (lang in _linked_languages(built))
+        assert _in_shared(built, f"{lang}/_static/doctools.js") is (
+            lang != "en" and lang in _linked_languages(built))
 
 
 class _Refs(HTMLParser):

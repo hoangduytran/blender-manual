@@ -192,84 +192,47 @@ def test_image_unchanged_reuses_shared(tmp_path, monkeypatch):
 # _dedup_subdir (the _static case)
 # ---------------------------------------------------------------------------
 
-def test_dedup_links_identical_and_keeps_divergent(tmp_path):
+def test_english_publishes_static_without_links(tmp_path):
+    """English produces the shared tree: its files stay real and are copied into shared."""
     shared = tmp_path / "shared" / "_static"
     out = tmp_path / "en" / "_static"
-
     same = _write(out / "theme.css", b"body{}")
     nested = _write(out / "css" / "extra.css", b"a{}")
     perlang = _write(out / "documentation_options.js", b"EN-OPTS")
 
-    static.dedup_subdir(out, shared, "auto", owner=True)
+    published = static.publish_subdir(out, shared, language_owned=frozenset({Path("documentation_options.js")}))
 
-    # identical files become symlinks pointing into the shared tree
-    assert same.is_symlink()
-    assert nested.is_symlink()
-    assert os.path.realpath(same) == os.path.realpath(shared / "theme.css")
-    # English (the owner) seeded the shared tree
+    assert published == 2
+    assert not same.is_symlink() and not nested.is_symlink() and not perlang.is_symlink()
     assert (shared / "theme.css").read_bytes() == b"body{}"
     assert (shared / "css" / "extra.css").read_bytes() == b"a{}"
-    # English's own copy still serves the right bytes
-    assert perlang.read_bytes() == b"EN-OPTS"
+    assert not (shared / "documentation_options.js").exists()      # language-owned: never shared
+    assert static.publish_subdir(out, shared, language_owned=frozenset({Path("documentation_options.js")})) == 0
 
 
-def _theme_app(tmp_path, static_path="../build_files/theme"):
-    (tmp_path / "manual").mkdir(parents=True, exist_ok=True)
-    return SimpleNamespace(
-        confdir=str(tmp_path / "manual"),
-        config=SimpleNamespace(html_static_path=[static_path]),
-    )
-
-
-def test_sync_shared_theme_static_refreshes_changed_source(tmp_path):
-    """An edited theme source refreshes the shared copy (the live-edit path)."""
-    _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"NEW")
-    shared = tmp_path / "shared" / "_static"
-    _write(shared / "css" / "theme.css", b"OLD")  # stale shared copy
-
-    refreshed = static.sync_shared_theme_static(_theme_app(tmp_path), shared)
-
-    assert refreshed == 1
-    assert (shared / "css" / "theme.css").read_bytes() == b"NEW"
-
-
-def test_sync_shared_theme_static_skips_unchanged(tmp_path):
-    _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"SAME")
-    shared = tmp_path / "shared" / "_static"
-    _write(shared / "css" / "theme.css", b"SAME")
-
-    refreshed = static.sync_shared_theme_static(_theme_app(tmp_path), shared)
-
-    assert refreshed == 0
-
-
-def test_sync_refresh_reaches_all_languages_via_symlink(tmp_path):
-    """Refreshing shared updates every language that links to it (the goal)."""
-    _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"NEW")
+def test_english_publish_refreshes_a_stale_shared_file_for_every_consumer(tmp_path):
+    """A theme edit or a Sphinx upgrade: English's new bytes replace the stale shared copy,
+    and a consumer linked to it serves them at once."""
     shared = tmp_path / "shared" / "_static"
     _write(shared / "css" / "theme.css", b"OLD")
-    # en and vi both link the (old) shared theme file
-    for lang in ("en", "vi"):
-        out = tmp_path / lang / "_static" / "css"
-        out.mkdir(parents=True)
-        linking.link_or_copy(shared / "css" / "theme.css", out / "theme.css", "auto")
+    _write(tmp_path / "en" / "_static" / "css" / "theme.css", b"NEW")
+    vi = tmp_path / "vi" / "_static" / "css"
+    vi.mkdir(parents=True)
+    linking.link_or_copy(shared / "css" / "theme.css", vi / "theme.css", "auto")
 
-    static.sync_shared_theme_static(_theme_app(tmp_path), shared)
+    assert static.publish_subdir(tmp_path / "en" / "_static", shared) == 1
 
-    # both languages now resolve to the refreshed bytes through their links
-    assert (tmp_path / "en" / "_static" / "css" / "theme.css").read_bytes() == b"NEW"
-    assert (tmp_path / "vi" / "_static" / "css" / "theme.css").read_bytes() == b"NEW"
+    assert (shared / "css" / "theme.css").read_bytes() == b"NEW"
+    assert (vi / "theme.css").read_bytes() == b"NEW"
 
 
-def test_sync_does_not_touch_non_theme_static(tmp_path):
-    """Per-language generated files are not under html_static_path -> untouched."""
-    _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"x")
-    shared = tmp_path / "shared" / "_static"
-    _write(shared / "documentation_options.js", b"EN-OPTS")  # not a theme source
-
-    static.sync_shared_theme_static(_theme_app(tmp_path), shared)
-
-    assert (shared / "documentation_options.js").read_bytes() == b"EN-OPTS"
+def test_publish_skips_a_directory_link(tmp_path):
+    shared = tmp_path / "shared" / "_images"
+    _write(shared / "a.png", b"A")
+    out = tmp_path / "en" / "_images"
+    out.parent.mkdir(parents=True)
+    out.symlink_to(shared, target_is_directory=True)
+    assert static.publish_subdir(out, shared) == 0
 
 
 def test_static_second_language_keeps_divergent_file_real(tmp_path):
@@ -282,7 +245,7 @@ def test_static_second_language_keeps_divergent_file_real(tmp_path):
     perlang = _write(out / "custom.js", b"VI")  # differs
     theme = _write(out / "theme.css", b"body{}")  # identical
 
-    static.dedup_subdir(out, shared, "auto", owner=False)   # vi: a consumer
+    static.dedup_subdir(out, shared, "auto")   # vi: a consumer
 
     assert theme.is_symlink()
     assert not perlang.is_symlink()
@@ -299,7 +262,7 @@ def test_static_language_owned_files_are_never_seeded_or_linked(tmp_path):
     added = _write(out / "vi_only.js", b"VI")
     same = _write(out / "theme.css", b"body{}")  # identical, but language-owned
 
-    static.dedup_subdir(out, shared, "auto", owner=False, language_owned=frozenset(
+    static.dedup_subdir(out, shared, "auto", language_owned=frozenset(
         {Path("documentation_options.js"), Path("vi_only.js"), Path("theme.css")}))
 
     assert not owned.is_symlink() and not added.is_symlink() and not same.is_symlink()
@@ -327,27 +290,21 @@ def test_static_builder_inited_detaches_links_so_sphinx_cannot_write_through(tmp
     assert real.read_bytes() == b"LOCAL" and not real.is_symlink()
 
 
-def test_dedup_info_logs_shared_copy_reuse_and_links(tmp_path, monkeypatch):
+def test_dedup_info_logs_shared_reuse_local_keep_and_links(tmp_path, monkeypatch):
     shared = tmp_path / "shared" / "_static"
     _write(shared / "theme.css", b"body{}")
 
-    out = tmp_path / "en" / "_static"
+    out = tmp_path / "vi" / "_static"
     _write(out / "theme.css", b"body{}")
     _write(out / "new.js", b"NEW")
 
     monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
-    static.dedup_subdir(out, shared, "auto", owner=True)
+    static.dedup_subdir(out, shared, "auto")
 
-    assert any(
-        "_static shared-reuse [" in line and "theme.css" in line
-        for line in info_logs
-    )
-    assert any(
-        "_static shared-copy [" in line and "new.js" in line
-        for line in info_logs
-    )
-    assert sum("_static build-link [" in line for line in info_logs) == 2
+    assert any("_static shared-reuse [" in line and "theme.css" in line for line in info_logs)
+    assert any("_static local-keep [" in line and "new.js" in line for line in info_logs)
+    assert sum("_static build-link [" in line for line in info_logs) == 1
     step_logs = [line for line in info_logs if " [" in line]
     assert all("/2 " in line for line in step_logs)
 
@@ -359,12 +316,13 @@ def test_dedup_info_logs_shared_copy_reuse_and_links(tmp_path, monkeypatch):
 def test_per_file_logs_suppressed_by_default(tmp_path, monkeypatch):
     """Default (non-verbose) builds emit only summary counts, no per-file lines."""
     shared = tmp_path / "shared" / "_static"
-    out = tmp_path / "en" / "_static"
+    _write(shared / "theme.css", b"body{}")
+    out = tmp_path / "vi" / "_static"
     _write(out / "theme.css", b"body{}")
 
     monkeypatch.setattr(progress, "_per_file_verbosity", 0)
     info_logs = _capture_info_logs(monkeypatch)
-    static.dedup_subdir(out, shared, "auto", owner=True)
+    static.dedup_subdir(out, shared, "auto")
 
     # no per-file step lines...
     assert not any(" [" in line and "_static " in line for line in info_logs)
@@ -374,12 +332,13 @@ def test_per_file_logs_suppressed_by_default(tmp_path, monkeypatch):
 
 def test_per_file_logs_enabled_when_verbose(tmp_path, monkeypatch):
     shared = tmp_path / "shared" / "_static"
-    out = tmp_path / "en" / "_static"
+    _write(shared / "theme.css", b"body{}")
+    out = tmp_path / "vi" / "_static"
     _write(out / "theme.css", b"body{}")
 
     monkeypatch.setattr(progress, "_per_file_verbosity", 2)
     info_logs = _capture_info_logs(monkeypatch)
-    static.dedup_subdir(out, shared, "auto", owner=True)
+    static.dedup_subdir(out, shared, "auto")
 
     assert any("_static build-link [" in line for line in info_logs)
 
@@ -708,3 +667,21 @@ def _ensure(path: Path) -> Path:
 
 if __name__ == "__main__":  # pragma: no cover
     sys.exit(pytest.main([__file__, "-v"]))
+
+
+@pytest.mark.parametrize("mode, expect_dir_link", [("auto", True), ("symlink", True), ("copy", False), ("hardlink", False)])
+def test_english_images_directory_link_only_where_directory_symlinks_are_used(tmp_path, mode, expect_dir_link):
+    shared = tmp_path / "build" / "shared" / "_images"
+    _write(shared / "a.png", b"A")
+    out = tmp_path / "build" / "en" / "_images"
+    _write(out / "a.png", b"A")                       # a per-file tree from an older layout
+    _write(out / "only_here.png", b"B")               # an English image shared does not have yet
+
+    adopted = images.adopt_shared_images_dir(out, shared, mode)
+
+    assert adopted is expect_dir_link and out.is_symlink() is expect_dir_link
+    if adopted:
+        assert (shared / "only_here.png").read_bytes() == b"B"     # migrated, not lost
+        assert (out / "only_here.png").read_bytes() == b"B"
+    else:
+        assert (out / "only_here.png").read_bytes() == b"B"        # untouched per-file tree

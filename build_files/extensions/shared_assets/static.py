@@ -10,34 +10,35 @@ from sphinx.util.osutil import ensuredir
 from common.shared_resources import atomic_copy  # type: ignore[import-not-found]
 
 from .linking import iter_files, link_or_copy
-from .paths import html_static_sources, is_active
+from .paths import is_active
 from .progress import log_asset_step, logger
 
 
-def sync_shared_theme_static(app, shared_static: Path) -> int:
-    """Refresh shared ``_static`` theme assets from the html_static_path source.
+def publish_subdir(out_dir: Path, shared_dir: Path, *, language_owned: frozenset[Path] = frozenset()) -> int:
+    """English (the producer) publishes its output into the shared tree; it never links.
 
-    Makes live theme edits deterministic and language-agnostic: when a source
-    asset (e.g. ``build_files/theme/css/theme_overrides.css``) changes, the shared
-    copy is updated directly from source. Every language links to the shared tree,
-    so the edit reaches them all without relying on Sphinx writing a changed file
-    through a per-language symlink. Returns the number of files refreshed.
-
-    Only language-independent html_static_path assets are touched. Generated,
-    per-language ``_static`` files (``documentation_options.js`` etc.) are not
-    under html_static_path; ``dedup_subdir`` keeps them real per language.
+    English's own output files stay real (Sphinx writes them natively); every file that is not
+    language-owned and is missing from, or different in, *shared_dir* is copied there atomically.
+    This also refreshes Sphinx's own static files (``doctools.js``, ``pygments.css``) after a
+    Sphinx or style change, and theme files after an edit. A directory link (English ``_images``)
+    and link entries are skipped: nothing to publish. Returns the number of files published.
     """
-    refreshed = 0
-    for src_abs, rel in html_static_sources(app):
-        shared_file = shared_static / rel
-        if shared_file.exists() and filecmp.cmp(src_abs, shared_file, shallow=False):
+    if not out_dir.is_dir() or out_dir.is_symlink():
+        return 0
+    published = 0
+    files = [(f, rel) for f, rel in iter_files(out_dir) if not f.is_symlink() and rel not in language_owned]
+    total = len(files)
+    for index, (out_file, rel) in enumerate(files, 1):
+        shared_file = shared_dir / rel
+        if shared_file.is_file() and not shared_file.is_symlink() and filecmp.cmp(out_file, shared_file, shallow=False):
             continue
         ensuredir(shared_file.parent)
-        if shared_file.is_symlink():
-            shared_file.unlink()
-        atomic_copy(src_abs, shared_file)
-        refreshed += 1
-    return refreshed
+        atomic_copy(out_file, shared_file)
+        published += 1
+        log_asset_step(out_dir.name, "shared-publish", index, total, rel, src=out_file, dst=shared_file)
+    logger.info("shared_assets: %s published %d file(s) to the shared tree (of %d, language-owned %d)",
+                out_dir.name, published, total, len(language_owned))
+    return published
 
 
 def seed_or_link(
@@ -45,83 +46,27 @@ def seed_or_link(
     shared_file: Path,
     mode: str,
     *,
-    owner: bool,
     subdir: str = "",
     rel: Path | str | None = None,
     index: int = 0,
     total: int = 0,
 ) -> str | None:
-    """Reconcile a single real output file against the shared tree.
+    """A non-English language reconciles one real output file against the shared tree.
 
-    - shared copy missing  -> English (*owner*): copy out_file into shared, then link
-                              out_file to it; any other language: keep out_file real
-    - shared copy identical -> replace out_file with a link to shared
-    - shared copy differs   -> English (*owner*): the shared copy is stale (e.g. a Sphinx
-                              upgrade changed doctools.js); refresh it from out_file, then
-                              link; any other language: keep out_file real
+    - shared copy identical          -> replace out_file with a link to shared
+    - shared copy missing or differs -> keep out_file real (never written into shared:
+                                        build/shared is English's)
     """
     display_rel = rel if rel is not None else out_file.name
-    missing = not shared_file.exists()
-    if missing or (owner and not filecmp.cmp(out_file, shared_file, shallow=False)):
-        if not owner:
-            log_asset_step(subdir, "local-keep", index, total, display_rel, src=out_file)
-            return None  # build/shared is English's: never seeded by another language
-        ensuredir(shared_file.parent)
-        atomic_copy(out_file, shared_file)
-        log_asset_step(
-            subdir,
-            "shared-copy" if missing else "shared-refresh",
-            index,
-            total,
-            display_rel,
-            src=out_file,
-            dst=shared_file,
-        )
+    if shared_file.exists() and filecmp.cmp(out_file, shared_file, shallow=False):
+        log_asset_step(subdir, "shared-reuse", index, total, display_rel, src=shared_file, dst=out_file)
         out_file.unlink()
         method = link_or_copy(shared_file, out_file, mode)
-        log_asset_step(
-            subdir,
-            "build-link",
-            index,
-            total,
-            display_rel,
-            src=shared_file,
-            dst=out_file,
-            method=method,
-        )
+        log_asset_step(subdir, "build-link", index, total, display_rel, src=shared_file, dst=out_file,
+                       method=method)
         return method
-    if filecmp.cmp(out_file, shared_file, shallow=False):
-        log_asset_step(
-            subdir,
-            "shared-reuse",
-            index,
-            total,
-            display_rel,
-            src=shared_file,
-            dst=out_file,
-        )
-        out_file.unlink()
-        method = link_or_copy(shared_file, out_file, mode)
-        log_asset_step(
-            subdir,
-            "build-link",
-            index,
-            total,
-            display_rel,
-            src=shared_file,
-            dst=out_file,
-            method=method,
-        )
-        return method
-    log_asset_step(
-        subdir,
-        "local-keep",
-        index,
-        total,
-        display_rel,
-        src=out_file,
-    )
-    return None  # genuinely per-language, keep as-is
+    log_asset_step(subdir, "local-keep", index, total, display_rel, src=out_file)
+    return None  # this language's own bytes, or a shared copy English has not published
 
 
 def dedup_subdir(
@@ -129,7 +74,6 @@ def dedup_subdir(
     shared_dir: Path,
     mode: str,
     *,
-    owner: bool,
     language_owned: frozenset[Path] = frozenset(),
 ) -> None:
     """Per-file sharing of *out_dir* against *shared_dir* (e.g. ``_static``).
@@ -153,7 +97,6 @@ def dedup_subdir(
             out_file,
             shared_dir / rel,
             mode,
-            owner=owner,
             subdir=out_dir.name,
             rel=rel,
             index=index,

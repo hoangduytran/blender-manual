@@ -188,7 +188,7 @@ def test_english_refreshes_a_stale_sphinx_static_file_in_shared(tmp_path: Path) 
     (root / "build/shared/_static/doctools.js").write_bytes(b"/* old sphinx */\n")
     fx.build(root, "en")
     assert fx.read(root, "shared/_static/doctools.js") == fresh
-    assert (root / "build/en/_static/doctools.js").is_symlink()
+    assert not (root / "build/en/_static/doctools.js").is_symlink()   # English keeps real files
     build_reader(root, "vi")
     assert (root / "build/vi/_static/doctools.js").is_symlink()
 
@@ -209,3 +209,52 @@ def test_failed_english_build_withdraws_readiness(tmp_path: Path) -> None:
     failing.communicate(timeout=120)
     assert failing.returncode != 0
     assert shared_resources.readiness_problems(shared) != []
+
+
+def links_under(path: Path) -> int:
+    return sum(1 for p in path.rglob("*") if p.is_symlink())
+
+
+def test_english_images_are_one_directory_link_and_static_has_no_links(tmp_path: Path) -> None:
+    """English produces build/shared: no per-file links for it, only _images -> ../shared/_images."""
+    root = fx.make_project(tmp_path)
+    fx.build(root, "en")
+    fx.build(root, "en")                                      # incremental: layout kept
+    images, static_dir = root / "build/en/_images", root / "build/en/_static"
+    assert images.is_symlink() and os.readlink(images) == "../shared/_images"
+    assert links_under(static_dir) == 0
+    assert fx.read(root, "en/_images/shared.png") == fx.SHARED_PNG
+    build_reader(root, "vi")
+    assert (root / "build/vi/_images/shared.png").is_symlink()    # consumers: per-file links
+
+
+def test_english_with_its_own_image_overrides_keeps_the_per_file_layout(tmp_path: Path) -> None:
+    root = fx.make_project(tmp_path)
+    en_override = root / "locale/en/_images/overridden.png"
+    en_override.parent.mkdir(parents=True)
+    en_override.write_bytes(fx.PNG + b"en-own")
+    fx.build(root, "en")
+    images = root / "build/en/_images"
+    assert not images.is_symlink()
+    assert fx.read(root, "en/_images/overridden.png") == fx.PNG + b"en-own"
+    assert not (images / "overridden.png").is_symlink()
+    assert (images / "shared.png").is_symlink()
+    assert fx.read(root, "shared/_images/overridden.png") == fx.EN_OVERRIDDEN_PNG   # source, not the override
+
+
+def test_per_file_english_images_migrate_to_the_directory_link(tmp_path: Path) -> None:
+    """An English tree from the per-file layout becomes one link; no image is lost."""
+    root = fx.make_project(tmp_path)
+    en_override = root / "locale/en/_images/overridden.png"
+    en_override.parent.mkdir(parents=True)
+    en_override.write_bytes(fx.PNG + b"en-own")
+    fx.build(root, "en")
+    assert not (root / "build/en/_images").is_symlink()
+    en_override.unlink()
+    en_override.parent.rmdir()
+    (root / "manual/images/shared.png").write_bytes(fx.PNG + b"edited")
+    fx.build(root, "en")
+    assert (root / "build/en/_images").is_symlink()
+    assert fx.read(root, "en/_images/shared.png") == fx.PNG + b"edited"
+    assert fx.read(root, "en/_images/overridden.png") == fx.EN_OVERRIDDEN_PNG
+    assert shared_resources.readiness_problems(root / "build" / "shared") == []
