@@ -152,6 +152,22 @@ def readiness_problems(shared_dir: Path) -> list[str]:
     return []
 
 
+def ensure_published(shared_dir: Path, build_owner: Callable[[list[str]], bool]) -> list[str]:
+    """The consumers' gate, shared by every orchestrator (launcher, server-side rebuilds).
+
+    Returns [] when *shared_dir* is published and complete. Otherwise it calls
+    ``build_owner(problems)``: the orchestrator's own way to build English, which reports the
+    dependency and returns False when English failed or must not be built again. Afterwards it
+    checks once more. A non-empty result means: start no consumer.
+    """
+    problems = readiness_problems(shared_dir)
+    if not problems:
+        return []
+    if not build_owner(problems):
+        return problems
+    return readiness_problems(shared_dir)
+
+
 def wait_for_publication(
     shared_dir: Path,
     since_ns: int,
