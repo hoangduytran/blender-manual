@@ -164,6 +164,15 @@ giữa các ngôn ngữ, điều đó lãng phí cả dung lượng đĩa lẫn 
   song. Mỗi thư mục ngôn ngữ chỉ có một tiến trình dựng tại một thời điểm. Chi tiết:
   `tests/20260623_001912_shared-static-images-per-language-override-design.md`
   (cập nhật 2026-12-06).
+- **Hai cách bố trí.** Tiếng Anh là bên tạo tài nguyên nên không cần cơ chế ghi
+  đè: `build/en/_images` là một liên kết thư mục tương đối tới
+  `../shared/_images` (ảnh được ghi thẳng vào cây dùng chung), còn
+  `build/en/_static` chứa tệp thật và được công bố sang `build/shared/_static`.
+  Các ngôn ngữ khác vẫn liên kết từng tệp, nên có thể ghi đè riêng từng tệp. Tiếng
+  Anh chỉ quay về liên kết từng tệp khi có ghi đè riêng trong `locale/en/_images`
+  hoặc không dùng được liên kết thư mục. HTML giống nhau ở cả hai cách. Bước đối
+  chiếu chạy sau các lần ghi của giao diện ở `build-finished` (tệp
+  `pygments.css` của Furo), nên nội dung được công bố hay liên kết là nội dung cuối cùng.
 
 ### 6. Giao diện và trải nghiệm đọc
 

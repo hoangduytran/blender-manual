@@ -159,6 +159,15 @@ languages, that wastes disk and build time.
   language directory at a time. Details:
   `tests/20260623_001912_shared-static-images-per-language-override-design.md`
   (update 2026-12-06).
+- **Two layouts.** English, the producer, needs no override machinery:
+  `build/en/_images` is one relative directory link to `../shared/_images`
+  (images are written straight into the shared tree), and `build/en/_static`
+  holds real files that are published to `build/shared/_static`. Other
+  languages keep per-file links, so any single file can be overridden. English
+  falls back to per-file links only when it has its own `locale/en/_images`
+  overrides or directory links are unavailable. The HTML is the same either way.
+  The reconciliation runs after the theme's own `build-finished` writes
+  (Furo's `pygments.css`), so the final bytes are what gets published or linked.
 
 ### 6. Theme / reading UX
 
