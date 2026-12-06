@@ -18,6 +18,7 @@ from pathlib import Path
 from sphinx.util.logging import getLogger
 
 from common import build_commands  # type: ignore[import-not-found]
+from common.page_mapping import doc_source  # type: ignore[import-not-found]
 from common.po_changes import PoChange  # type: ignore[import-not-found]
 
 _logger = getLogger(__name__)
@@ -26,8 +27,8 @@ _logger = getLogger(__name__)
 def rebuild_html(change: PoChange) -> None:
     """Recompile MO shards, then run a targeted (or full incremental) Sphinx build.
 
-    Targeted to ``change.affected_sources`` that exist; none known means a full
-    incremental build. Skipped when the PO is gone or the language is not part
+    Targeted to the ``change.affected_documents`` whose RST exists; none known
+    means a full incremental build. Skipped when the PO is gone or the language is not part
     of the build configuration.
     """
     if not change.po_path.exists():
@@ -41,8 +42,9 @@ def rebuild_html(change: PoChange) -> None:
     env = build_commands.child_environment(cfg, lang)
     subprocess.run(build_commands.smart_mo_argv(cfg, lang), check=False,
                    cwd=str(cfg.project_root), env=env)
-    resolved = [str(cfg.project_root / rel) for rel in sorted(change.affected_sources)
-                if (cfg.project_root / rel).exists()]
+    resolved = [str(path) for path in (doc_source(cfg.source_dir, slug)
+                                       for slug in sorted(change.affected_documents))
+                if path.is_file()]
     if resolved:
         _logger.debug("[po_html] targeted HTML rebuild: %s", ", ".join(Path(p).name for p in resolved))
     subprocess.run(build_commands.sphinx_build_argv(cfg, lang, quiet=True, filenames=resolved),

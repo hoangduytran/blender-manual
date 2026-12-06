@@ -16,7 +16,8 @@ import pytest
 import serve_docs  # noqa: E402
 from incremental import html_rebuild as po_html_rebuild  # noqa: E402
 from common.build_config import MultiLanguageBuildConfig  # noqa: E402
-from common.po_changes import PoChange, PoChangeWatcher, diff_snapshots, start_watcher  # noqa: E402
+from common.page_mapping import CatalogEntries  # noqa: E402
+from common.po_changes import PoChange, PoChangeWatcher, diff_entries, start_watcher  # noqa: E402
 from incremental.html_rebuild import PoHtmlRebuilder  # noqa: E402
 from common.search_hook import DisabledSearch  # noqa: E402
 
@@ -57,6 +58,8 @@ def _write_po(root: Path, lang: str, hello: str, mtime: int) -> Path:
 def project(tmp_path: Path) -> Path:
     _write_po(tmp_path, "vi", "Xin chào", 100)
     (tmp_path / "manual").mkdir()
+    for page in ("a.rst", "b.rst"):
+        (tmp_path / "manual" / page).write_text("x", encoding="utf-8")
     return tmp_path
 
 
@@ -64,12 +67,12 @@ def _config(root: Path) -> MultiLanguageBuildConfig:
     return MultiLanguageBuildConfig.from_inputs(root, languages=["vi"], _available_languages=("en", "vi"))
 
 
-def test_diff_reports_changed_added_and_removed_msgids_with_their_pages() -> None:
-    old = {"Hello": ("A", ["manual/a.rst"]), "Gone": ("G", ["manual/g.rst"]), "Same": ("S", ["manual/s.rst"])}
-    new = {"Hello": ("B", ["manual/a.rst"]), "New": ("N", ["manual/n.rst"]), "Same": ("S", ["manual/s.rst"])}
-    assert diff_snapshots(old, new) == (frozenset({"Hello", "Gone", "New"}),
-                                        frozenset({"manual/a.rst", "manual/g.rst", "manual/n.rst"}))
-    assert diff_snapshots({}, new) == (frozenset(), frozenset())   # no baseline: unknown, full rebuild
+def test_diff_reports_changed_added_and_removed_entries_with_their_pages() -> None:
+    docs = {"Hello": frozenset({"a"}), "Gone": frozenset({"g"}), "New": frozenset({"n"}), "Same": frozenset({"s"})}
+    old = CatalogEntries({"Hello": "A", "Gone": "G", "Same": "S"}, docs)
+    new = CatalogEntries({"Hello": "B", "New": "N", "Same": "S"}, docs)
+    assert diff_entries(old, new) == (frozenset({"Hello", "Gone", "New"}), frozenset({"a", "g", "n"}))
+    assert diff_entries(None, new) == (frozenset(), frozenset())   # no baseline: unknown, full rebuild
 
 
 def test_an_edit_reaches_every_listener_in_order_with_the_affected_pages(project: Path) -> None:
@@ -82,8 +85,8 @@ def test_an_edit_reaches_every_listener_in_order_with_the_affected_pages(project
     assert [name for name, _ in log] == ["find", "html"]
     change = log[0][1]
     assert log[1][1] is change
-    assert (change.language, change.changed_msgids, change.affected_sources, change.initial) == (
-        "vi", frozenset({"Hello"}), frozenset({"manual/a.rst"}), False)
+    assert (change.language, change.changed_entries, change.affected_documents, change.initial) == (
+        "vi", frozenset({"Hello"}), frozenset({"a"}), False)
     assert change.build_config is not None and change.build_config.language_codes == ("en", "vi")
 
 
@@ -92,7 +95,7 @@ def test_startup_refresh_when_any_listener_is_stale_notifies_all(project: Path) 
     watcher = PoChangeWatcher(project, [Recorder("find", log, stale=True), Recorder("html", log)], _config(project))
     watcher.poll()
     assert [name for name, _ in log] == ["find", "html"]
-    assert log[0][1].initial and log[0][1].affected_sources == frozenset()   # full rebuild
+    assert log[0][1].initial and log[0][1].affected_documents == frozenset()   # full rebuild
 
 
 def test_language_added_after_startup_is_tracked_without_configuration(project: Path) -> None:
@@ -130,7 +133,7 @@ def test_html_rebuild_compiles_mo_then_builds_only_affected_existing_pages(proje
     monkeypatch.setattr(po_html_rebuild.subprocess, "run", lambda argv, **kw: runs.append(list(map(str, argv))))
     (project / "manual" / "a.rst").write_text("x", encoding="utf-8")
     po = project / "locale" / "vi" / "LC_MESSAGES" / "blender_manual.po"
-    change = PoChange("vi", po, frozenset({"Hello"}), frozenset({"manual/a.rst", "manual/gone.rst"}), _config(project))
+    change = PoChange("vi", po, frozenset({"Hello"}), frozenset({"a", "gone"}), _config(project))
     po_html_rebuild.rebuild_html(change)
     assert "smart_mo_compile.py" in runs[0][1]
     assert runs[1][-1] == str(project / "manual" / "a.rst") and "gone.rst" not in " ".join(runs[1])

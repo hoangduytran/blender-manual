@@ -21,6 +21,7 @@ from babel.messages.mofile import write_mo
 
 from common.page_mapping import (  # type: ignore[import-not-found]
     doc_slug,
+    doc_source,
     documents_to_entries,
     entry_documents,
     entry_key,
@@ -330,10 +331,7 @@ def build_doc_hashes(shards: dict[str, object]) -> dict[str, str]:
 
 def rst_path_for_slug(config_record: ShardRunConfig, slug: str) -> Path:
     """Return the RST path for a Sphinx doc slug."""
-    return (
-        config_record.srcdir
-        / Path(*PurePosixPath(slug).parts).with_suffix(".rst")
-    )
+    return doc_source(config_record.srcdir, slug)
 
 
 def build_doc_shard(catalog, doc_msgids: set[str], msg_by_id: dict[str, object]):

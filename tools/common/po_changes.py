@@ -13,11 +13,10 @@ once, works out what changed, and hands a :class:`PoChange` to each
 A listener decides what to do with a change and must return quickly: long
 work runs on its own thread. Listeners are called in the order given.
 
-The changed-msgid and affected-page computation here is the watcher's own,
-unchanged from the former ``search.po_watcher``. It duplicates, less exactly,
-smart_mo_compile's msgid→document mapping (``_changed_msgids_from_maps``,
-``_msgid_to_locations``, ``_resolve_location``); Incremental LiveHTML is to
-provide one mapping for both.
+Which entries changed and which pages they are on come from
+:mod:`common.page_mapping`, the same rules the shard compiler uses (fuzzy and
+empty translations are not installed, so removing ``fuzzy`` is a change and
+editing a fuzzy entry is not).
 """
 
 from __future__ import annotations
@@ -32,14 +31,18 @@ from typing import Any, Protocol
 
 from sphinx.util.logging import getLogger
 
+from sphinx_intl.catalog import load_po
+
 from common.build_config import BuildConfigError, MultiLanguageBuildConfig  # type: ignore[import-not-found]
-from common.constants import LC_MESSAGES, LOCALE_DIR, PO_FILENAME  # type: ignore[import-not-found]
-from common.po_reader import read_po_file  # type: ignore[import-not-found]
+from common.constants import LC_MESSAGES, LOCALE_DIR, PO_FILENAME, RST_SOURCE_DIR  # type: ignore[import-not-found]
+from common.page_mapping import (  # type: ignore[import-not-found]
+    CatalogEntries,
+    affected_documents,
+    catalog_entries,
+    changed_entries,
+)
 
 _logger = getLogger(__name__)
-
-# {msgid: (msgstr, [rst_rel_path, ...])}
-PoSnapshot = dict[str, tuple[str, list[str]]]
 
 
 @dataclass(frozen=True)
@@ -48,8 +51,8 @@ class PoChange:
 
     language: str
     po_path: Path
-    changed_msgids: frozenset[str]     # empty: no baseline (first change since startup)
-    affected_sources: frozenset[str]   # RST paths as in the PO (``manual/...rst``); empty: unknown
+    changed_entries: frozenset[str]      # entry keys (common.page_mapping); empty: no baseline
+    affected_documents: frozenset[str]   # Sphinx docnames, before or after the change; empty: unknown
     build_config: MultiLanguageBuildConfig | None   # None: language not in the configuration
     initial: bool = False              # startup catch-up rather than an edit
 
@@ -66,31 +69,22 @@ class PoChangeListener(Protocol):
         ...
 
 
-def load_po_snapshot(po_path: Path) -> PoSnapshot:
-    """Parse *po_path* into ``{msgid: (msgstr, [rst_rel_path, ...])}``; {} on failure."""
+def load_po_entries(po_path: Path, srcdir: Path) -> CatalogEntries | None:
+    """Read *po_path*; None when it cannot be parsed (a half-written PO must not stop the watcher)."""
     try:
-        return {e.msgid: (e.msgstr, [loc[0] for loc in e.locations]) for e in read_po_file(po_path)}
-    except Exception as exc:  # a half-written PO must not stop the watcher
-        _logger.debug("[po_changes] snapshot load failed for %s: %s", po_path.name, exc)
-        return {}
+        return catalog_entries(load_po(str(po_path)), srcdir, po_path.parent)
+    except Exception as exc:
+        _logger.debug("[po_changes] PO load failed for %s: %s", po_path.name, exc)
+        return None
 
 
-def diff_snapshots(old: PoSnapshot, new: PoSnapshot) -> tuple[frozenset[str], frozenset[str]]:
-    """Changed msgids and the RST paths they appear in; both empty without a baseline."""
-    if not old:
+def diff_entries(old: CatalogEntries | None,
+                 new: CatalogEntries | None) -> tuple[frozenset[str], frozenset[str]]:
+    """Changed entries and the docnames they affect; both empty without two readable versions."""
+    if old is None or new is None:
         return frozenset(), frozenset()
-    msgids: set[str] = set()
-    sources: set[str] = set()
-    for msgid, (new_msgstr, rst_paths) in new.items():
-        old_msgstr, _ = old.get(msgid, ("__MISSING__", []))
-        if new_msgstr != old_msgstr:
-            msgids.add(msgid)
-            sources.update(rst_paths)
-    for msgid, (_, rst_paths) in old.items():
-        if msgid not in new:
-            msgids.add(msgid)
-            sources.update(rst_paths)
-    return frozenset(msgids), frozenset(sources)
+    keys = changed_entries(old, new)
+    return keys, affected_documents(keys, old, new)
 
 
 _RESOLVED: dict[Path, MultiLanguageBuildConfig] = {}
@@ -122,12 +116,12 @@ def config_for(project_root: Path, language: str,
 
 
 class _LangState:
-    __slots__ = ("po_path", "last_mtime", "snapshot")
+    __slots__ = ("po_path", "last_mtime", "entries")
 
-    def __init__(self, po_path: Path, last_mtime: float, snapshot: PoSnapshot) -> None:
+    def __init__(self, po_path: Path, last_mtime: float, entries: CatalogEntries | None) -> None:
         self.po_path = po_path
         self.last_mtime = last_mtime
-        self.snapshot = snapshot
+        self.entries = entries
 
 
 class PoChangeWatcher(threading.Thread):
@@ -147,6 +141,8 @@ class PoChangeWatcher(threading.Thread):
         self.listeners = tuple(listeners)
         self.build_config = build_config
         self.interval = interval
+        self.source_dir = (build_config.source_dir if build_config is not None
+                           else project_root / RST_SOURCE_DIR).resolve()
         self._langs: dict[str, _LangState] = {}
         self._sync_langs()
 
@@ -171,10 +167,10 @@ class PoChangeWatcher(threading.Thread):
                 po_mtime = 0.0
             stale = any(listener.needs_initial_refresh(lang, po_path) for listener in self.listeners)
             # last_mtime 0.0 makes the first poll fire at once; with no baseline
-            # snapshot that first change is a full (untargeted) rebuild.
+            # that first change is a full (untargeted) rebuild.
             last_mtime = 0.0 if stale else po_mtime
-            snapshot = {} if stale else load_po_snapshot(po_path)
-            self._langs[lang] = _LangState(po_path, last_mtime, snapshot)
+            entries = None if stale else load_po_entries(po_path, self.source_dir)
+            self._langs[lang] = _LangState(po_path, last_mtime, entries)
             _logger.debug("[po_changes] tracking %s%s", lang, " (refresh queued)" if stale else "")
 
     def run(self) -> None:
@@ -197,15 +193,15 @@ class PoChangeWatcher(threading.Thread):
     def _on_change(self, lang: str, state: _LangState, new_mtime: float) -> None:
         initial = state.last_mtime == 0.0
         state.last_mtime = new_mtime
-        new_snapshot = load_po_snapshot(state.po_path)
-        msgids, sources = diff_snapshots(state.snapshot, new_snapshot)
-        state.snapshot = new_snapshot
-        change = PoChange(language=lang, po_path=state.po_path, changed_msgids=msgids,
-                          affected_sources=sources,
+        new_entries = load_po_entries(state.po_path, self.source_dir)
+        keys, documents = diff_entries(state.entries, new_entries)
+        state.entries = new_entries
+        change = PoChange(language=lang, po_path=state.po_path, changed_entries=keys,
+                          affected_documents=documents,
                           build_config=config_for(self.project_root, lang, self.build_config),
                           initial=initial)
-        _logger.debug("[po_changes] %s: %d msgid(s), %d page source(s) changed",
-                      lang, len(msgids), len(sources))
+        _logger.debug("[po_changes] %s: %d entr(y/ies), %d page(s) changed",
+                      lang, len(keys), len(documents))
         for listener in self.listeners:
             listener.on_po_change(change)
 

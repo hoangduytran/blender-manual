@@ -6,7 +6,22 @@ through this module, so there is one definition of an entry's identity, of an
 effective translation, and of the page a ``#:`` source reference names.
 
 Entry identity
-    ``entry_key(message)``: the msgid, plural forms joined with ``\\x01``.
+    ``entry_key(message)``: the msgid, plural forms joined with ``\\x01``,
+    prefixed by ``msgctxt\\x04`` when the entry has a context (the MO key
+    convention). An entry without context keys as its bare msgid, so caches
+    written before contexts were distinguished stay valid.
+
+Change
+    :func:`changed_entries`: the effective translation was added, changed or
+    removed (removing ``fuzzy`` adds it; clearing it or adding ``fuzzy``
+    removes it), or an effective translation moved to other pages. Editing a
+    fuzzy or empty entry, or adding an untranslated one, is no change: the
+    rendered pages are the same.
+
+Affected pages
+    :func:`affected_documents`: every page a changed entry appears on, before
+    or after the change (a moved translation leaves one page and reaches
+    another).
 
 Effective translation
     What a compiled MO installs, matching Babel ``write_mo(use_fuzzy=False)``
@@ -24,7 +39,10 @@ Pages
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+
+RST_SUFFIX = ".rst"
 
 
 def msgstr_text(message) -> str:
@@ -36,9 +54,10 @@ def msgstr_text(message) -> str:
 
 
 def entry_key(message) -> str:
-    """The identity of *message*: its msgid, plural forms joined with ``\\x01``."""
+    """The identity of *message*: ``[msgctxt\\x04]msgid``, plural forms joined with ``\\x01``."""
     i = message.id
-    return i if isinstance(i, str) else "\x01".join(i)
+    msgid = i if isinstance(i, str) else "\x01".join(i)
+    return msgid if message.context is None else f"{message.context}\x04{msgid}"
 
 
 def is_effective_translation(message) -> bool:
@@ -52,7 +71,10 @@ def is_effective_translation(message) -> bool:
         return False
     if "fuzzy" in (message.flags or set()):
         return False
-    return bool(msgstr_text(message))
+    s = message.string
+    if isinstance(s, (tuple, list)):
+        return any(s)          # a plural entry with every form empty is untranslated
+    return bool(s)
 
 
 def effective_translations(catalog) -> dict[str, str]:
@@ -124,6 +146,11 @@ def resolve_location(filename: str, srcdir: Path, po_dir: Path) -> Path | None:
     return None
 
 
+def doc_source(srcdir: Path, slug: str) -> Path:
+    """The RST of docname *slug* (inverse of :func:`doc_slug`; dots in the name are kept)."""
+    return srcdir.joinpath(*f"{slug}{RST_SUFFIX}".split("/"))
+
+
 def doc_slug(resolved_rst: Path, srcdir: Path) -> str | None:
     """The Sphinx docname of a resolved RST under a resolved *srcdir*, or None outside it.
 
@@ -183,3 +210,36 @@ def documents_to_entries(entry_docs: Mapping[str, Iterable[str]]) -> dict[str, s
         for slug in slugs:
             out.setdefault(slug, set()).add(key)
     return out
+
+
+@dataclass(frozen=True)
+class CatalogEntries:
+    """What a PO says about its pages: effective translations and where every entry appears."""
+
+    translations: Mapping[str, str] = field(default_factory=dict)        # effective entries only
+    documents: Mapping[str, frozenset[str]] = field(default_factory=dict)  # every located entry
+
+
+def catalog_entries(catalog, srcdir: Path, po_dir: Path) -> CatalogEntries:
+    """Read *catalog* into :class:`CatalogEntries`."""
+    return CatalogEntries(
+        translations=effective_translations(catalog),
+        documents={key: frozenset(slugs) for key, slugs in entry_documents(catalog, srcdir, po_dir).items()},
+    )
+
+
+def changed_entries(old: CatalogEntries, new: CatalogEntries) -> frozenset[str]:
+    """Entries whose rendered effect changed: translation added/changed/removed, or moved."""
+    changed = translation_changes(dict(new.translations), dict(old.translations))
+    changed.update(key for key in new.translations.keys() & old.translations.keys()
+                   if new.documents.get(key, frozenset()) != old.documents.get(key, frozenset()))
+    return frozenset(changed)
+
+
+def affected_documents(keys: Iterable[str], old: CatalogEntries, new: CatalogEntries) -> frozenset[str]:
+    """Every docname the entries *keys* appear on, before or after the change."""
+    docs: set[str] = set()
+    for key in keys:
+        docs.update(old.documents.get(key, ()))
+        docs.update(new.documents.get(key, ()))
+    return frozenset(docs)
