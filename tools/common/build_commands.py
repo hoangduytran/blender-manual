@@ -1,7 +1,7 @@
 """The single spelling of every child command the build launches.
 
 Before this module the ``smart_mo_compile`` invocation existed in five
-places (four in the Makefile, one in ``po_watcher``) and the ``sphinx-build``
+places (four in the Makefile, one in the PO watcher) and the ``sphinx-build``
 invocation in three, each with slightly different flags. Every command line is
 now derived here from the resolved :class:`MultiLanguageBuildConfig`, so the
 launcher, the live server's PO watcher and anything else that spawns a build

@@ -36,14 +36,14 @@ def debug_log(message: str, *args: object, **_kw: object) -> None:
 # standalone script (__package__ is None) we fall back to absolute imports
 # after adding tools/ to sys.path.
 if __package__:
-    from .po_parser import POEntry, read_po_file
+    from common.po_reader import POEntry, read_po_file  # type: ignore[import-not-found]
     from .searchable_record import SearchableRecord
     from .section_map import SectionMap, build_section_map, resolve_section_key
 else:
     _TOOLS = Path(__file__).resolve().parent.parent
     if str(_TOOLS) not in sys.path:
         sys.path.insert(0, str(_TOOLS))
-    from search.po_parser import POEntry, read_po_file  # type: ignore[import]
+    from common.po_reader import POEntry, read_po_file  # type: ignore[import-not-found]
     from search.searchable_record import SearchableRecord  # type: ignore[import]
     from search.section_map import SectionMap, build_section_map, resolve_section_key  # type: ignore[import]
 

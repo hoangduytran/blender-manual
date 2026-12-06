@@ -1,5 +1,7 @@
 """PO file reader backed by sphinx_intl.catalog.load_po.
 
+Shared by Find's index builder and the PO change watcher (common.po_changes).
+
 sphinx_intl's load_po pre-reads the file to detect the charset from the
 Catalog's ``Content-Type`` header entry, then re-reads with that charset —
 identical to how sphinx-intl itself handles PO files during doc builds.

@@ -9,6 +9,7 @@ Run: python3 -m pytest tests/search/test_find_feature.py -q
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import urllib.error
@@ -24,7 +25,8 @@ if str(_TOOLS) not in sys.path:
 
 import serve_docs  # noqa: E402
 from common.constants import SEARCH_API_PATH, SEARCH_INDEX_FILENAME  # noqa: E402
-from search import endpoint, index_loader, po_watcher  # noqa: E402
+from common.po_changes import PoChange  # noqa: E402
+from search import endpoint, index_loader, index_refresh  # noqa: E402
 from search.feature import SearchFeature  # noqa: E402
 from search.index_builder import _strip_tones, write_index  # noqa: E402
 from search.index_searcher import search_batch  # noqa: E402
@@ -118,20 +120,26 @@ def test_invalidated_cache_reloads_the_index(build_dir: Path) -> None:
     assert _msgstrs(build_dir, "lang=vi&q=Glossary") == ["Bảng Thuật Ngữ [Glossary]"]
 
 
-@pytest.mark.parametrize("rebuild_html", [False, True])
-def test_po_change_refreshes_index_and_html_only_when_enabled(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rebuild_html: bool) -> None:
-    calls: list[str] = []
-    html_started = threading.Event()
-    monkeypatch.setattr(po_watcher, "_load_po_snapshot", lambda _path: {})
-    monkeypatch.setattr(po_watcher, "_config_for", lambda *_args: None)
-    monkeypatch.setattr(po_watcher, "_rebuild_index", lambda *_args: calls.append("index"))
-    monkeypatch.setattr(po_watcher, "_rebuild_html", lambda *_args: html_started.set())
-    watcher = po_watcher.MultiPOWatcher(project_root=tmp_path, build_dir=tmp_path / "build",
-                                        invalidate=calls.append, rebuild_html=rebuild_html)
-    watcher._on_change("vi", po_watcher._LangState(tmp_path / "vi.po", 0.0, {}), 1.0)
-    assert calls == ["index", "vi"]
-    assert html_started.wait(timeout=5) if rebuild_html else not html_started.is_set()
+def test_po_change_refreshes_and_hot_swaps_the_index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple] = []
+    monkeypatch.setattr(index_refresh, "_rebuild_index", lambda *args: calls.append(("index", args[3])))
+    refresher = SearchFeature(tmp_path / "build").po_listener(tmp_path)
+    refresher.invalidate = lambda lang: calls.append(("invalidate", lang))
+    refresher.on_po_change(PoChange("vi", tmp_path / "vi.po", frozenset({"a"}), frozenset(), None))
+    assert calls == [("index", "vi"), ("invalidate", "vi")]
+
+
+def test_index_older_than_po_needs_initial_refresh(build_dir: Path, tmp_path: Path) -> None:
+    refresher = SearchFeature(build_dir).po_listener(tmp_path)
+    po = tmp_path / "vi.po"
+    po.write_text("", encoding="utf-8")
+    index = build_dir / "vi" / SEARCH_INDEX_FILENAME
+    os.utime(po, (100, 100))
+    os.utime(index, (200, 200))
+    assert not refresher.needs_initial_refresh("vi", po)
+    os.utime(po, (300, 300))
+    assert refresher.needs_initial_refresh("vi", po)
+    assert refresher.needs_initial_refresh("ru", po)  # no index yet
 
 
 @pytest.fixture

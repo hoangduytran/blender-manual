@@ -15,13 +15,16 @@ from typing import Protocol
 
 from sphinx.util.logging import getLogger
 
+from common.po_changes import PoChangeListener  # type: ignore[import-not-found]
+
 _logger = getLogger(__name__)
 
 
 class Search(Protocol):
     """What the docs server needs from the Find feature."""
 
-    def start(self, langs: list[str], project_root: Path, build_config: object, rebuild_html: bool) -> None: ...
+    def start(self, langs: list[str]) -> None: ...
+    def po_listener(self, project_root: Path) -> PoChangeListener | None: ...
     def overlay(self, lang: str) -> str: ...
     def redirect(self, lang: str, path: str, query_string: str) -> str | None: ...
     def serve(self, handler: BaseHTTPRequestHandler, query_string: str) -> None: ...
@@ -31,8 +34,11 @@ class Search(Protocol):
 class DisabledSearch:
     """No search engine: no overlay, no redirect, and the endpoint answers 503."""
 
-    def start(self, langs: list[str], project_root: Path, build_config: object, rebuild_html: bool) -> None:
+    def start(self, langs: list[str]) -> None:
         pass
+
+    def po_listener(self, project_root: Path) -> PoChangeListener | None:
+        return None
 
     def overlay(self, lang: str) -> str:
         return ""

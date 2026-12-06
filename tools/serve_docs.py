@@ -72,6 +72,8 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
+from common.po_changes import PoChangeListener, start_watcher  # type: ignore[import-not-found]  # noqa: E402
+from common.po_html_rebuild import PoHtmlRebuilder  # type: ignore[import-not-found]  # noqa: E402
 from common.search_hook import DisabledSearch, Search, load_search  # type: ignore[import-not-found]  # noqa: E402
 from serve_repeatable import make_repeatable_pills  # noqa: E402
 
@@ -671,6 +673,17 @@ def select_search(no_find: bool, build_dir: Path) -> Search:
     return DisabledSearch() if no_find else load_search(build_dir)
 
 
+def po_listeners(search: Search, project_root: Path, rebuild_html: bool) -> list[PoChangeListener]:
+    """Consumers of PO changes, in call order: Find's index refresh, then MO + HTML."""
+    listeners: list[PoChangeListener] = []
+    index = search.po_listener(project_root)
+    if index is not None:
+        listeners.append(index)
+    if rebuild_html:
+        listeners.append(PoHtmlRebuilder())
+    return listeners
+
+
 def main() -> None:
     # Resolve project root (two levels up from this script: tools/ → project/)
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -819,11 +832,15 @@ def main() -> None:
     except OSError:
         pass  # non-fatal; restart will fall back to Makefile defaults
 
-    # Find: pre-warm the search indexes and watch the PO files; with
-    # --no-search-html-rebuild a PO change refreshes only the search index.
+    # Find pre-warms its indexes. One PO watcher feeds every consumer of PO
+    # changes: Find's index refresh and, unless --no-search-html-rebuild, the
+    # MO + targeted HTML rebuild. No consumer, no watcher.
     DocsHandler.search = select_search(args.no_find, Path(args.build_dir))
-    DocsHandler.search.start(available, Path(project_root), build_config,
-                             rebuild_html=not args.no_search_html_rebuild)
+    DocsHandler.search.start(available)
+    start_watcher(Path(project_root),
+                  po_listeners(DocsHandler.search, Path(project_root),
+                               rebuild_html=not args.no_search_html_rebuild),
+                  build_config)
 
     base_url = f"http://{args.host}:{args.port}"
     debug_log("\nServing Blender manual at %s", base_url)

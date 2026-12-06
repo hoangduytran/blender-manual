@@ -11,8 +11,8 @@ from common.constants import QS_QUERY, SEARCH_API_PATH, SEARCH_OVERLAY_PARAM, SP
 
 from .endpoint import search_events, stream_events
 from .index_loader import invalidate_cache, prewarm
+from .index_refresh import SearchIndexRefresher
 from .index_searcher import shutdown_pool
-from .po_watcher import MultiPOWatcher
 from .ui import overlay_snippet
 
 _logger = getLogger(__name__)
@@ -24,18 +24,16 @@ class SearchFeature:
     def __init__(self, build_dir: Path) -> None:
         self.build_dir = build_dir
 
-    def start(self, langs: list[str], project_root: Path, build_config: object, rebuild_html: bool) -> None:
-        """Pre-warm each language's index and watch the PO files.
-
-        With *rebuild_html* False a PO change refreshes only the search index.
-        """
+    def start(self, langs: list[str]) -> None:
+        """Pre-warm each language's index in the background."""
         for lang in langs:
             threading.Thread(target=prewarm, args=(self.build_dir, lang),
                              name=f"search-prewarm-{lang}", daemon=True).start()
-        MultiPOWatcher(project_root=project_root, build_dir=self.build_dir, invalidate=invalidate_cache,
-                       rebuild_html=rebuild_html, build_config=build_config).start()
-        _logger.debug("MultiPOWatcher started (watching all languages, rebuild_html=%s)", rebuild_html)
         _logger.debug("  Search: %s?q=…&lang=vi&mode=regex", SEARCH_API_PATH)
+
+    def po_listener(self, project_root: Path) -> SearchIndexRefresher:
+        """Refreshes a language's index when its PO changes (server's PO watcher)."""
+        return SearchIndexRefresher(project_root, self.build_dir, invalidate_cache)
 
     def overlay(self, lang: str) -> str:
         return overlay_snippet(lang)
