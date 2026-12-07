@@ -116,9 +116,9 @@ BSDF
    :type distribution: string
    :arg distribution: Light scattering distribution on the rough surface.
 
-      - ``multi_ggx``:
+      - ``ggx`` or ``multi_ggx``:
         GGX microfacet distribution, takes multiple scattering events between microfacets into account, gives energy conserving results.
-      - ``ggx``:
+      - ``single_ggx``:
         GGX microfacet distribution without energy conservation, can look excessively dark at higher roughness.
       - ``beckmann``:
         Beckmann microfacet distribution.
