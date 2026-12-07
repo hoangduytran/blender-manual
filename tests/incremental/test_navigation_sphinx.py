@@ -203,9 +203,11 @@ def test_fragment_translation_and_source_edits_rebuild_includers(manual: Project
     src = manual.root / "manual"
     fragment = src / "masking.rst.frag"
     fragment.write_text("Shared mask description.\n", encoding="utf-8")
-    for name in ("a.rst", "b.rst"):
+    wrapper = src / "wrapper.rst.frag"
+    wrapper.write_text(".. include:: masking.rst.frag\n", encoding="utf-8")
+    for name, included in (("a.rst", fragment), ("b.rst", wrapper)):
         with (src / name).open("a", encoding="utf-8") as f:
-            f.write("\n.. include:: masking.rst.frag\n")
+            f.write(f"\n.. include:: {included.name}\n")
     manual.write_po(*PO, entry("Shared mask description.", "Mo ta mat na.", locs=(fragment.name,)))
     manual.compile()
     shards = manual.record.shard_lc_dir
@@ -233,6 +235,21 @@ def test_fragment_translation_and_source_edits_rebuild_includers(manual: Project
     manual.compile()
     _sphinx(manual, out, doctrees)
     assert b"Ban dich moi." in _html(out)["sub/c.html"]
+    renamed = fragment.with_name("renamed.rst.frag")
+    fragment.rename(renamed)
+    for name in ("a.rst", "sub/c.rst", "wrapper.rst.frag"):
+        _edit(manual, name, fragment.name, renamed.name)
+    manual.write_po(*PO, entry("Shared mask description.", "Ban dich moi.", locs=(renamed.name,)))
+    manual.compile()
+    _sphinx(manual, out, doctrees)
+    assert all(b"Ban dich moi." in _html(out)[name] for name in ("a.html", "b.html", "sub/c.html"))
+
+    _edit(manual, "sub/c.rst", f".. include:: ../{renamed.name}", "")
+    (shards / "a.mo").unlink()
+    manual.compile()
+    assert manual.shard("a").gettext("Shared mask description.") == "Ban dich moi."
+    assert manual.shard("sub/c").gettext("Shared mask description.") == "Shared mask description."
+    _sphinx(manual, out, doctrees)
     clean = manual.root / "build" / "clean"
     _sphinx(manual, clean, manual.root / "build" / "clean.doctrees")
     assert _html(out) == _html(clean)
