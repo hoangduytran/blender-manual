@@ -433,7 +433,7 @@ Color
 .. _bpy.types.ShaderNodeOpenPBR.ThinFilm:
 
 Thin Film :guilabel:`Cycles Only`
---------------------------------
+---------------------------------
 Simulates the effect of rainbow-like color fringes due to interference of a thin film
 sitting on top of the material.
 

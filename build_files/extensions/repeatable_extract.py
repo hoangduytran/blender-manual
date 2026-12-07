@@ -122,7 +122,10 @@ def matches_msgid(part: str, msgid: str) -> bool:
     Roughness`` vs the source ``Metallic and Roughness``) still matches; the
     pill text itself is rendered as the translator wrote it.
     """
-    return normalized(part).casefold() == normalized(msgid).casefold()
+    # Docutils renders escaped ellipses as plain dots in node.astext().
+    return normalized(part).casefold() == normalized(
+        msgid.replace(r"\.\.\.", "...")
+    ).casefold()
 
 
 def similarity(part: str, msgid: str) -> float:
@@ -546,11 +549,13 @@ def _toctree_entry_drafts(
     toctree: addnodes.toctree, context: ExtractionContext
 ) -> Iterator[RepeatableRecord]:
     raw_entries = toctree.get("rawentries") or []
-    entries = toctree.get("entries") or []
-    for index, raw_title in enumerate(raw_entries):
+    # Sphinx preserves raw titles only for explicitly titled entries.
+    titles = [title for title, _target in toctree.get("entries", []) if title]
+    if len(raw_entries) != len(titles):
+        return
+    for raw_title, translated_title in zip(raw_entries, titles, strict=True):
         if not (raw_title and raw_title.strip()) or is_sentence_like(raw_title):
             continue
-        translated_title = _entry_title_at(entries, index)
         is_translated = bool(translated_title) and normalized(
             translated_title
         ) != normalized(raw_title)
@@ -558,15 +563,6 @@ def _toctree_entry_drafts(
         yield _make_record(
             toctree, raw_title, msgstr, RepeatableTag.TOCTREE.value, context
         )
-
-
-def _entry_title_at(entries: list, index: int) -> str:
-    """Return the title of toctree *entries[index]*, or ``""`` if absent."""
-    is_in_range = 0 <= index < len(entries)
-    if not is_in_range:
-        return EMPTY_STRING
-    title = entries[index][0]
-    return title or EMPTY_STRING
 
 
 def extract_repeatable_records(
