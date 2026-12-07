@@ -45,6 +45,48 @@ def _translated(project: Project, slug: str, msgid: str) -> str:
     return project.shard(slug).gettext(msgid)
 
 
+@pytest.mark.parametrize("partial", [False, True])
+@pytest.mark.parametrize("change", ["add", "remove", "nested", "rename"])
+def test_include_edit_during_compile_is_revalidated(project, capsys, monkeypatch, partial, change):
+    src = project.root / "manual"
+    fragment = src / "note.rst.frag"
+    fragment.write_text("Shared sentence.\n", encoding="utf-8")
+    wrapper = src / "wrapper.rst.frag"
+    wrapper.write_text(".. include:: note.rst.frag\n", encoding="utf-8")
+    (src / "a.rst").write_text(".. include:: wrapper.rst.frag\n", encoding="utf-8")
+    (src / "b.rst").write_text(
+        ".. include:: note.rst.frag\n" if change == "remove" else "Page b.\n", encoding="utf-8")
+    renamed = src / "renamed.rst.frag"
+    locations = (fragment.name, renamed.name) if change == "rename" else (fragment.name,)
+    translation = entry("Shared sentence.", "Translated.", locs=locations)
+    if partial:
+        project.write_po(translation, *PO)
+        assert "tier 4" in _tier(project, capsys)
+    project.write_po(translation, entry("A", "edited", locs=("a.rst",)), *PO[1:])
+    original = compiler.write_po_snapshot
+
+    def edit_before_cache(*args):
+        original(*args)
+        if change == "add":
+            (src / "b.rst").write_text(".. include:: note.rst.frag\n", encoding="utf-8")
+        elif change == "remove":
+            (src / "b.rst").write_text("Page b.\n", encoding="utf-8")
+        elif change == "nested":
+            wrapper.write_text("No include now.\n", encoding="utf-8")
+        else:
+            fragment.rename(renamed)
+            wrapper.write_text(".. include:: renamed.rst.frag\n", encoding="utf-8")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(compiler, "write_po_snapshot", edit_before_cache)
+        assert ("partial" in _tier(project, capsys)) == partial
+    assert "tier 1" not in _tier(project, capsys)
+    msgid = "Shared sentence."
+    assert _translated(project, "a", msgid) == (msgid if change == "nested" else "Translated.")
+    assert _translated(project, "b", msgid) == ("Translated." if change == "add" else msgid)
+    assert "tier 1" in _tier(project, capsys)
+
+
 # --- tiers: nothing written when nothing changed --------------------------------
 
 def test_an_unchanged_po_is_recognised_at_each_tier_and_no_shard_is_rewritten(built: Project, capsys) -> None:

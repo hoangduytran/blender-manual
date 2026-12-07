@@ -222,7 +222,7 @@ def log_shard_tier4_partial(
 def shard_tier4_partial_run(
     config_record: ShardRunConfig, *, catalog, cache: dict | None,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
-    layout_hash: str, current_docs: dict[str, set[str]],
+    layout_hash: str, current_docs: dict[str, set[str]], include_stamp: str | None,
 ) -> bool:
     """Try the cache-guided partial tier-4 path.
 
@@ -327,7 +327,7 @@ def shard_tier4_partial_run(
         doc_to_msgids=new_doc_to_msgids,
         doc_hashes=new_doc_hashes,
     )
-    payload[CacheKey.INCLUDE_SOURCE_STAMP] = include_source_stamp(config_record.srcdir)
+    payload[CacheKey.INCLUDE_SOURCE_STAMP] = _validated_include_stamp(config_record, include_stamp)
     write_cache(config_record.cache_path, payload)
     log_shard_tier4_partial(
         config_record,
@@ -342,10 +342,19 @@ def shard_tier4_partial_run(
     return True
 
 
+def _validated_include_stamp(config_record: ShardRunConfig, before: str | None) -> str | None:
+    """Never mark routing current if its inputs changed before publication."""
+    if include_source_stamp(config_record.srcdir) != before:
+        if not config_record.quiet:
+            print("smart_mo_compile: include inputs changed; revalidate routing on next run")
+        return "unverified"  # Neither a valid SHA-256 stamp nor the no-fragments value.
+    return before
+
+
 def shard_tier4_run(
     config_record: ShardRunConfig, *, cache: dict | None, catalog,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
-    layout_hash: str, current_docs: dict[str, set[str]],
+    layout_hash: str, current_docs: dict[str, set[str]], include_stamp: str | None,
 ) -> int:
     """Tier 4 of the shard path: load PO, split into shards, write/skip/delete.
 
@@ -363,7 +372,8 @@ def shard_tier4_run(
     if (not config_record.force_rebuild and shard_tier4_partial_run(
             config_record, catalog=catalog, cache=cache,
             current_map=current_map, raw_hash=raw_hash,
-            semantic_hash=semantic_hash, layout_hash=layout_hash, current_docs=current_docs)):
+            semantic_hash=semantic_hash, layout_hash=layout_hash, current_docs=current_docs,
+            include_stamp=include_stamp)):
         return 0
     if config_record.force_rebuild:
         reason = "explicit --force-rebuild"
@@ -416,7 +426,7 @@ def shard_tier4_run(
         doc_to_msgids=doc_to_msgids,
         doc_hashes=doc_hashes,
     )
-    payload[CacheKey.INCLUDE_SOURCE_STAMP] = include_source_stamp(config_record.srcdir)
+    payload[CacheKey.INCLUDE_SOURCE_STAMP] = _validated_include_stamp(config_record, include_stamp)
     write_cache(config_record.cache_path, payload)
     log_shard_tier4(config_record, written, skipped, deleted, orphan_count,
                      time.monotonic() - start)
@@ -507,7 +517,7 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
         refreshed = refresh_cache_stats(cache, po_mtime_ns, po_size)
         refreshed[CacheKey.RAW_HASH] = raw_hash
         refreshed[CacheKey.LAYOUT_HASH] = layout_hash
-        refreshed[CacheKey.INCLUDE_SOURCE_STAMP] = include_stamp
+        refreshed[CacheKey.INCLUDE_SOURCE_STAMP] = _validated_include_stamp(config_record, include_stamp)
         write_cache(config_record.cache_path, refreshed)
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard)")
@@ -517,5 +527,6 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
         config_record, cache=cache, catalog=catalog,
         current_map=current_map, raw_hash=raw_hash,
         semantic_hash=semantic_hash, layout_hash=layout_hash, current_docs=current_docs,
+        include_stamp=include_stamp,
     )
 
