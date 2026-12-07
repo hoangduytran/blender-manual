@@ -60,6 +60,8 @@ from incremental.touch import (
     touch_rsts_for_snapshot_diff,
 )
 
+UNVERIFIED_INCLUDE_STAMP = "unverified"
+
 
 def parse_args(argv: list[str] | None = None) -> ShardRunConfig:
     """Parse CLI arguments and return this run's view of the build config.
@@ -185,6 +187,8 @@ def shard_tier3_hit(
     """True iff semantic/layout hashes match the cache and its outputs are intact."""
     if cache is None:
         return False
+    if cache.get(CacheKey.INCLUDE_SOURCE_STAMP) == UNVERIFIED_INCLUDE_STAMP:
+        return False
     if cache.get(CacheKey.SEMANTIC_HASH) != semantic_hash:
         return False
     if cache.get(CacheKey.LAYOUT_HASH) != layout_hash:
@@ -242,6 +246,7 @@ def shard_tier4_partial_run(
     """
     cache_inputs = partial_cache_inputs(cache)
     if (cache is None or cache_inputs is None
+            or cache.get(CacheKey.INCLUDE_SOURCE_STAMP) == UNVERIFIED_INCLUDE_STAMP
             or cache.get(CacheKey.LAYOUT_HASH) != layout_hash
             or not config_record.shard_lc_dir.is_dir()):
         return False
@@ -347,7 +352,7 @@ def _validated_include_stamp(config_record: ShardRunConfig, before: str | None) 
     if include_source_stamp(config_record.srcdir) != before:
         if not config_record.quiet:
             print("smart_mo_compile: include inputs changed; revalidate routing on next run")
-        return "unverified"  # Neither a valid SHA-256 stamp nor the no-fragments value.
+        return UNVERIFIED_INCLUDE_STAMP
     return before
 
 
