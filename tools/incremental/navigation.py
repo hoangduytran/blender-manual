@@ -90,15 +90,22 @@ def pages_to_rewrite(app, env) -> list[str]:
         return []
     pending = _read_pending(app)
     removed = sorted(set(state["removed"]) | set(pending or ()))
-    structural = state["added"] or bool(state["removed"]) or navigation_signature(env) != state["before"]
+    current = navigation_signature(env)
+    before = state["before"]
+    changed = sorted(doc for doc in before.keys() & current.keys() if before[doc] != current[doc])
+    structural = state["added"] or bool(state["removed"]) or current != before
     if not structural and pending is None:
         return []
     state["removed"] = removed
     path = _pending_path(app)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"removed": removed}), encoding="utf-8")
-    logger.info("incremental: navigation changed; rewriting all %d pages from their doctrees",
-                len(env.found_docs))
+    reason = "navigation changed" if structural else "pending navigation recovery"
+    logger.info("incremental: %s; rewriting all %d pages from their doctrees",
+                reason, len(env.found_docs))
+    if structural:
+        logger.info("incremental: navigation details: added=%s removed=%s changed signatures=%s",
+                    sorted(current.keys() - before.keys()), state["removed"], changed)
     return sorted(env.found_docs)
 
 

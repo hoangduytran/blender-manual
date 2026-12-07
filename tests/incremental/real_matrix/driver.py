@@ -87,7 +87,10 @@ def sphinx_counts(stdout: str) -> dict:
     if targets:
         out["sphinx_html_targets"] = int(targets[-1])
     out["sphinx_config_changed"] = "[config changed" in stdout
-    out["navigation_rewrite_all"] = "navigation changed; rewriting all" in stdout
+    out["navigation_rewrite_all"] = any(
+        f"{reason}; rewriting all" in stdout
+        for reason in ("navigation changed", "pending navigation recovery")
+    )
     out["deleted_pages_removed"] = re.findall(r"incremental: removed (\S+)", stdout)
     return out
 

@@ -147,13 +147,24 @@ def test_a_build_interrupted_while_writing_is_completed_by_the_next_build(manual
     _sphinx(manual, out, doctrees)
     change(manual)
     _sphinx(manual, out, doctrees, crash_on="sub/c")      # environment saved, pages half written
-    _sphinx(manual, out, doctrees)                        # nothing new to read: must still finish the job
+    _sphinx(manual, out, doctrees)                        # must still finish the job
     clean = manual.root / "build" / "clean"
     _sphinx(manual, clean, manual.root / "build" / "clean.doctrees")
     incremental, reference = _html(out), _html(clean)
     assert sorted(incremental) == sorted(reference), "stale or missing pages"
     assert [name for name in reference if incremental[name] != reference[name]] == []
     assert not (doctrees / "incremental_navigation_pending.json").exists()
+
+
+def test_pending_marker_without_signature_change_is_logged_as_recovery(manual: Project) -> None:
+    out, doctrees = manual.root / "build" / "inc", manual.root / "build" / "inc.doctrees"
+    _sphinx(manual, out, doctrees)
+    marker = doctrees / "incremental_navigation_pending.json"
+    marker.write_text('{"removed": []}', encoding="utf-8")
+    log = _sphinx(manual, out, doctrees)
+    assert "pending navigation recovery; rewriting all" in log
+    assert "navigation changed; rewriting all" not in log
+    assert not marker.exists()
 
 
 def test_a_body_translation_edit_still_rewrites_only_its_page(manual: Project) -> None:
