@@ -24,6 +24,7 @@ from sphinx_intl.catalog import load_po
 
 from common.build_config import BuildConfigError, MultiLanguageBuildConfig  # type: ignore[import-not-found]
 from common.page_mapping import effective_translations, entry_documents, translation_changes  # type: ignore[import-not-found]
+from common.page_mapping import include_source_stamp
 from incremental.run_config import ShardRunConfig
 from incremental.shards import (
     ORPHAN_SLUG,
@@ -326,6 +327,7 @@ def shard_tier4_partial_run(
         doc_to_msgids=new_doc_to_msgids,
         doc_hashes=new_doc_hashes,
     )
+    payload[CacheKey.INCLUDE_SOURCE_STAMP] = include_source_stamp(config_record.srcdir)
     write_cache(config_record.cache_path, payload)
     log_shard_tier4_partial(
         config_record,
@@ -414,6 +416,7 @@ def shard_tier4_run(
         doc_to_msgids=doc_to_msgids,
         doc_hashes=doc_hashes,
     )
+    payload[CacheKey.INCLUDE_SOURCE_STAMP] = include_source_stamp(config_record.srcdir)
     write_cache(config_record.cache_path, payload)
     log_shard_tier4(config_record, written, skipped, deleted, orphan_count,
                      time.monotonic() - start)
@@ -460,6 +463,8 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
     po_mtime_ns = po_stat.st_mtime_ns
     po_size = po_stat.st_size
     cache = read_cache(config_record.cache_path)
+    include_stamp = include_source_stamp(config_record.srcdir)
+    routing_unchanged = cache is not None and cache.get(CacheKey.INCLUDE_SOURCE_STAMP) == include_stamp
     first_shard_run = cache is None
     if first_shard_run:
         purge_stale_environment_pickle(
@@ -469,7 +474,7 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
             config_record.po_path, quiet=config_record.quiet,
         )
 
-    if (not config_record.force_rebuild
+    if (not config_record.force_rebuild and routing_unchanged
             and shard_tier1_hit(
                 config_record, cache, po_mtime_ns, po_size,
             )):
@@ -478,7 +483,7 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
         return 0
 
     raw_hash = sha256_file(config_record.po_path)
-    if (not config_record.force_rebuild
+    if (not config_record.force_rebuild and routing_unchanged
             and shard_tier2_hit(config_record, cache, raw_hash)):
         assert cache is not None  # narrowed by shard_tier2_hit
         write_cache(
@@ -502,6 +507,7 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
         refreshed = refresh_cache_stats(cache, po_mtime_ns, po_size)
         refreshed[CacheKey.RAW_HASH] = raw_hash
         refreshed[CacheKey.LAYOUT_HASH] = layout_hash
+        refreshed[CacheKey.INCLUDE_SOURCE_STAMP] = include_stamp
         write_cache(config_record.cache_path, refreshed)
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard)")

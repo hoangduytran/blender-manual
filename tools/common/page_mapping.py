@@ -40,9 +40,59 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
+import hashlib
+import re
 from pathlib import Path, PurePosixPath
 
 RST_SUFFIX = ".rst"
+FRAGMENT_SUFFIX = ".rst.frag"
+INCLUDE_PATTERN = re.compile(r"^[ \t]*\.\. +include::[ \t]+(?P<target>[^\r\n]+)", re.MULTILINE)
+
+
+def include_source_stamp(srcdir: Path) -> str | None:
+    """Invalidate cached routing when a possible include source changes."""
+    fragments = list(srcdir.rglob(f"*{FRAGMENT_SUFFIX}"))
+    if not fragments:
+        return None
+    digest = hashlib.sha256()
+    for path in sorted([*srcdir.rglob("*.rst"), *fragments]):
+        if path.is_file():
+            stat = path.stat()
+            digest.update(f"{path.relative_to(srcdir)}\0{stat.st_size}\0{stat.st_mtime_ns}\0"
+                          f"{stat.st_ctime_ns}\0".encode("utf-8"))
+    return digest.hexdigest()
+
+
+def _fragment_parents(srcdir: Path) -> dict[Path, set[Path]]:
+    parents: dict[Path, set[Path]] = {}
+    for path in (*srcdir.rglob("*.rst"), *srcdir.rglob(f"*{FRAGMENT_SUFFIX}")):
+        if not path.is_file():
+            continue
+        for match in INCLUDE_PATTERN.finditer(path.read_text(encoding="utf-8")):
+            name = match.group("target").strip()
+            if not name.endswith(FRAGMENT_SUFFIX):
+                continue
+            target = (srcdir / name.lstrip("/") if name.startswith("/") else path.parent / name).resolve()
+            if target.is_relative_to(srcdir):
+                parents.setdefault(target, set()).add(path.resolve())
+    return parents
+
+
+def _including_documents(fragment: Path, parents: Mapping[Path, set[Path]]) -> set[Path]:
+    pending = [fragment]
+    seen: set[Path] = set()
+    documents: set[Path] = set()
+    while pending:
+        path = pending.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        for parent in parents.get(path, ()):
+            if parent.name.endswith(FRAGMENT_SUFFIX):
+                pending.append(parent)
+            else:
+                documents.add(parent)
+    return documents
 
 
 def msgstr_text(message) -> str:
@@ -196,8 +246,17 @@ def entry_documents(catalog, srcdir: Path, po_dir: Path,
                     only: Collection[str] | None = None) -> dict[str, set[str]]:
     """``{entry key: {docname, ...}}``: :func:`entry_sources` named by docname."""
     out: dict[str, set[str]] = {}
+    parents = None
     for key, paths in entry_sources(catalog, srcdir, po_dir, only).items():
-        slugs = {s for s in (doc_slug(p, srcdir) for p in paths) if s is not None}
+        documents = set()
+        for path in paths:
+            if path.name.endswith(FRAGMENT_SUFFIX):
+                if parents is None:
+                    parents = _fragment_parents(srcdir)
+                documents.update(_including_documents(path, parents))
+            else:
+                documents.add(path)
+        slugs = {s for s in (doc_slug(p, srcdir) for p in documents) if s is not None}
         if slugs:
             out[key] = slugs
     return out
