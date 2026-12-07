@@ -8,7 +8,7 @@ This page explains general and mode specific settings that are used across vario
 
 Changes to the settings of a brush asset are temporary and will be discarded when Blender is closed. To preserve
 settings, save them to the currently active brush asset using *Save Changes to Asset*, or create a new brush asset
-using *Duplicate Asset*, see :ref:`Asset Operators <brush-management-utility-operators>`. Loading a different file
+using *Duplicate Asset*, see :ref:`brush-management-utility-operators`. Loading a different file
 while Blender remains open does not discard the settings.
 
 
@@ -17,8 +17,8 @@ Unified Settings
 
 Some settings (e.g. size, strength, color), indicated with :bl-icon:`brushes_all`,
 allow for using a per-mode setting instead of the individual brush setting.
-These settings are shared across all brushes of a given mode (e.g. Sculpt Mode)
-but do not overwrite the individual brush value.
+These settings are shared across all brushes of a given mode (e.g. Sculpt Mode) but do not overwrite the individual
+brush value. Whether a brush uses the shared value or its own individual value is controlled per brush.
 
 
 .. _sculpt-tool-settings-brush-settings-general:
@@ -27,6 +27,7 @@ General
 =======
 
 .. _bpy.types.Brush.size:
+.. _bpy.types.UnifiedPaintSettings.size:
 
 Size
    This option controls the size of the brush, measured in pixels.
@@ -40,7 +41,7 @@ Size
    :bl-icon:`stylus_pressure` (Size Pressure)
       Adjusts the size based on the stylus pressure when using a :ref:`Graphics Tablet <hardware-tablet>`.
    :bl-icon:`brushes_all` (Use Unified Size)
-      Use the same brush *Size* across all brushes.
+      Use the shared brush *Size* value for this brush.
    :bl-icon:`rightarrow` / :bl-icon:`downarrow_hlt` (Expand/Collapse)
       Show or hide the customizable pressure curve.
 
@@ -50,7 +51,9 @@ Size
 
          For the curve controls see: :ref:`Curve widget <ui-curve-widget>`.
 
-Size Unit :guilabel:`Sculpt Mode`
+.. _bpy.types.Brush.use_locked_size:
+
+Size Unit :guilabel:`Sculpt Mode` :guilabel:`Grease Pencil Draw Mode`
    Controls how the brush *Size* is measured.
 
    :View:
@@ -78,7 +81,7 @@ Strength
    :bl-icon:`stylus_pressure` (Strength Pressure)
       Adjusts the strength based on the stylus pressure when using a :ref:`Graphics Tablet <hardware-tablet>`.
    :bl-icon:`brushes_all` (Use Unified Strength)
-      Use the same brush *Strength* across all brushes.
+      Use the shared brush *Strength* value for this brush.
    :bl-icon:`rightarrow` / :bl-icon:`downarrow_hlt` (Expand/Collapse)
       Show or hide the customizable pressure curve.
 
@@ -91,21 +94,49 @@ Strength
 .. _bpy.types.Brush.blend:
 
 Blend
-   Set the way the color or value is applied over the targeted Color Attribute, Vertex Group or Image Texture.
+   Defines how the brush value or color is combined with the existing data.
+
+   Depending on the painting mode, this can affect an Image Texture, Color Attribute,
+   Vertex Group weight, or other paintable data.
+
    See :term:`Color Blend Modes`.
 
-   - Add Alpha: makes the image more opaque where painted.
-   - Erase Alpha: makes the image transparent where painted,
-     allowing background colors and lower-level textures to show through.
-     As you "paint", the false checkerboard background will be revealed.
-     Using a tablet pen's eraser end will toggle on this mode.
+   :Mix:
+      Blends the brush value or color with the existing value.
+      Strength controls how quickly repeated strokes approach the brush value.
+   :Add:
+      Adds the brush value or color to the existing value.
+      Strength controls the amount added by each stroke.
+   :Subtract:
+      Subtracts the brush value or color from the existing value.
+      Strength controls the amount removed by each stroke.
+   :Lighten:
+      Applies the brush only where it produces a lighter or greater value than
+      the existing value.
+   :Darken:
+      Applies the brush only where it produces a darker or lower value than
+      the existing value.
+   :Multiply:
+      Multiplies the existing value or color by the brush value or color.
+   :Blur:
+      Smooths neighboring values or colors to reduce local variation.
+      The brush value or color is ignored, while Strength controls the amount
+      of smoothing.
+   :Add Alpha:
+      Increases the alpha of the painted image, making painted areas more opaque.
+   :Erase Alpha:
+      Decreases the alpha of the painted image, making painted areas more transparent
+      and revealing content underneath.
 
-   .. tip::
+      Using the eraser end of a tablet pen can activate this blend mode.
 
-      In order to see the effects of the Erase and Add Alpha mix modes in the Image Editor,
-      the :ref:`Display Channels <bpy.types.SpaceImageEditor.display_channels>`
-      must be set to *Color & Alpha* or *Alpha*.
-      Transparent (no alpha) areas will then show a checkered background.
+      .. tip::
+
+         To see the effect of the *Add Alpha* and *Erase Alpha* blend modes in the Image Editor,
+         :ref:`bpy.types.SpaceImageEditor.display_channels` must be set to
+         *Color & Alpha* or *Alpha*. Transparent areas are displayed with a checkered background.
+
+.. _bpy.types.Brush.weight:
 
 Weight :guilabel:`Weight Paint`
    The weight value that is applied to the vertex group.
@@ -141,32 +172,34 @@ Tilt Strength :guilabel:`Sculpt Mode`
    Determines how much the tilt of the user's tablet pen affects the brush normal.
    Negative values correspond to inverting the direction of the tilt.
 
-.. _bpy.types.Brush.hardness:
-
-Hardness :guilabel:`Sculpt Mode`
-   How close the brush falloff starts from the edge of the brush.
-
-.. _bpy.types.Brush.tip_roundness:
-
-Tip Roundness
-   The factor to control how round the brush is. A value of zero will make the brush square.
-   Note, the :doc:`Brush Falloff </sculpt_paint/brush/falloff>`
-   is only applied to the rounded portions of the brush.
-
 .. _bpy.types.Brush.auto_smooth_factor:
 
 Auto-smooth :guilabel:`Sculpt Mode`
    Sets the amount of smoothing to be applied to each stroke.
 
+   .. _bpy.types.Brush.use_smooth_pressure:
+
+   :bl-icon:`stylus_pressure` (Smooth Pressure)
+      Adjusts the auto-smooth factor based on the stylus pressure when using
+      a :ref:`Graphics Tablet <hardware-tablet>`.
+   :bl-icon:`rightarrow` / :bl-icon:`downarrow_hlt` (Expand/Collapse)
+      Show or hide the customizable pressure curve.
+
+      Custom Curve
+         By default this is a straight line with negative slope such that
+         lighter pressure results in more smoothing being applied.
+
+         For the curve controls see: :ref:`Curve widget <ui-curve-widget>`.
+
 .. _bpy.types.Brush.topology_rake_factor:
 
 Topology Rake :guilabel:`Sculpt Mode`
-    The higher this setting is set, the more :doc:`Dyntopo </sculpt_paint/sculpting/tool_settings/dyntopo>`
-    aligns mesh edges to the brush direction while tessellating the surface.
-    This generates cleaner edge flow to help define sharp features.
-    *Topology Rake* can have a severe performance impact so it works best on low-poly meshes.
+   The higher this setting is set, the more :doc:`Dyntopo </sculpt_paint/sculpting/tool_settings/dyntopo>`
+   aligns mesh edges to the brush direction while tessellating the surface.
+   This generates cleaner edge flow to help define sharp features.
+   *Topology Rake* can have a severe performance impact so it works best on low-poly meshes.
 
-    .. figure:: /images/sculpt-paint_sculpting_tool-settings_dyntopo_topology-rake.jpg
+   .. figure:: /images/sculpt-paint_sculpting_tool-settings_dyntopo_topology-rake.jpg
 
 Normal Weight :kbd:`Ctrl` :guilabel:`Sculpt Mode`
    Constrains brush movement along the surface normal.
@@ -221,7 +254,7 @@ Brush Type
 
    - :doc:`Sculpt </sculpt_paint/sculpting/brushes/brushes>`
    - :doc:`Vertex Paint </sculpt_paint/vertex_paint/brushes>`
-   - :doc:`Weight Paint </sculpt_paint/weight_paint/brushes>`
+   - :ref:`Weight Paint <bpy.types.Brush.weight_brush_type>`
    - :doc:`Texture Paint </sculpt_paint/texture_paint/brushes>`
 
 Affect Alpha :guilabel:`2D Painting Only`
@@ -263,15 +296,6 @@ Original -- Plane :guilabel:`Sculpt Mode`
    When locked keep using the plane origin of surface where stroke was initiated,
    instead of the surface plane currently under the cursor.
 
-
-.. _bpy.types.Brush.use_automasking_topology:
-.. _bpy.types.Brush.use_automasking_boundary_face_sets:
-.. _bpy.types.Brush.use_automasking_boundary_edges:
-.. _bpy.types.Brush.use_automasking_cavity:
-.. _bpy.types.Brush.use_automasking_cavity_inverted:
-.. _bpy.types.Brush.use_automasking_view_normal:
-.. _bpy.types.Brush.use_automasking_start_normal:
-.. _bpy.types.Brush.automasking:
 
 Auto-Masking
 ------------
@@ -320,10 +344,10 @@ painting. The two colors can also be swapped at any time using
 :bl-icon:`file_refresh` (Swap Colors) :kbd:`X`
    Swaps the primary and secondary colors.
 
-.. _bpy.types.UnifiedPaintSettings.use_unified_color:
+.. _bpy.types.Brush.use_unified_color:
 
 :bl-icon:`brushes_all` (Use Unified Color)
-   Use the same brush color across all brushes.
+   Use the shared brush color value for this brush.
 
 .. note::
 

@@ -24,7 +24,7 @@ General
    * - :kbd:`RMB`
      - Context menu
    * - :kbd:`Tab`
-     - :ref:`Menu Search <bpy.ops.wm.search_menu>`
+     - :ref:`bpy.ops.wm.search_menu`
    * - :kbd:`Shift-Tab`
      - Quick access (favorites)
    * - :kbd:`Return`

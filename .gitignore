@@ -1,12 +1,19 @@
 # generic files to ignore
 .*
 
+# Fork CI: the broad `.*` above hides .github; re-include the workflows.
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+
 # Editors
 .vscode/*
+.claude/*
 
 # Python virtual environment
 .venv/
 .python-version
+
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -21,11 +28,11 @@ __pycache__/
 # Sphinx documentation
 build/
 
+# Project files
+project_files/
+
 # Translation repository
 locale/
 
 # Patchs
 *.orig
-*.rej
-*.diff
-*.patch

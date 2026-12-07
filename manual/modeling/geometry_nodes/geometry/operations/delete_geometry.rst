@@ -10,7 +10,7 @@ Delete Geometry Node
    :alt: Delete Geometry node.
 
 The *Delete Geometry* node removes the selected part of a geometry.
-It behaves similarly to the :ref:`Delete <bpy.ops.mesh.delete>` tool in Edit Mode.
+It behaves similarly to the :ref:`bpy.ops.mesh.delete` tool in Edit Mode.
 The type of elements to be deleted can be specified with the domain and mode properties.
 
 

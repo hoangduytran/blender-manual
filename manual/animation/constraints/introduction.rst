@@ -16,7 +16,7 @@ a sword to a knight's hand, or make a tennis player's eyes
    :doc:`Bone Constraints </animation/armatures/posing/bone_constraints/introduction>`
 
 Each object or bone can have a *stack* of constraints that's evaluated from top to bottom.
-In addition, each constraint has an :ref:`Influence <bpy.types.constraint.influence>` factor
+In addition, each constraint has an :ref:`bpy.types.constraint.influence` factor
 for weakening it or mixing it with other constraints. What's more, this Influence can be
 keyframed, which makes it possible to turn constraints on and off over the course of an animation.
 

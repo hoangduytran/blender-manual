@@ -26,7 +26,7 @@ To make particles point in the direction of the curve, you need to set their *Or
 to *Velocity / Hair*, enable *Dynamic*, and set their *Angular Velocity Axis* to *Velocity*,
 all in the :doc:`/physics/particles/emitter/rotation` settings of the particle system.
 The :doc:`/animation/constraints/relationship/follow_path` and the curve's legacy
-:ref:`Follow <bpy.types.Curve.use_path_follow>` option won't work for this.
+:ref:`bpy.types.Curve.use_path_follow` option won't work for this.
 
 A *Curve Guide* force affects all particles on the same layer, independently from their distance to the curve.
 If you have several guides in a layer,
@@ -105,18 +105,18 @@ Type
 
    :None:
 
-    .. todo:: Add this information.
+      .. todo:: Add this information.
 
    :Braid:
 
-    .. todo:: Add this information.
+      .. todo:: Add this information.
 
    :Curl: The radius of the influence depends on the distance of the curve to the emitter.
    :Radial: A three-dimensional, standing wave.
    :Roll: A one-dimensional, standing wave.
    :Rotation:
 
-    .. todo:: Add this information.
+      .. todo:: Add this information.
 
    :Wave: A two-dimensional, standing wave.
 

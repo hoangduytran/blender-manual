@@ -1,5 +1,6 @@
 .. index:: Geometry Nodes; Hash Value
 .. _bpy.types.FunctionNodeHashValue:
+.. --- copy below this line ---
 
 ***************
 Hash Value Node
@@ -28,7 +29,7 @@ Value
    Value input determined by *Data Type* property.
 
 Seed
-   Integer input used to generate different Hashes	.
+   Integer input used to generate different Hashes.
 
 
 Properties

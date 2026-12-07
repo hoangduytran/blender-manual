@@ -56,7 +56,7 @@ Node Groups that are non-assets or that do not belong to a category will be avai
 
 .. note::
 
-   Geometry Node Groups must have the :ref:`Modifier <bpy.types.GeometryNodeTree.is_modifier>`
+   Geometry Node Groups must have the :ref:`bpy.types.GeometryNodeTree.is_modifier`
    property enabled for the node group to show up in the Add Modifier menu.
 
 
@@ -149,7 +149,7 @@ Extras
       the object must first be made a :ref:`Single User <data-system-datablock-make-single-user>`
       which can be performed by confirming the pop-up message.
 
-      Note, modifiers cannot be applied to :doc:`Empty </modeling/empties.rst>` object types,
+      Note, modifiers cannot be applied to :doc:`Empty </modeling/empties>` object types,
       use :ref:`objects-apply-visual_geometry_as_mesh` instead.
 
       .. warning::
@@ -210,7 +210,7 @@ Delete :kbd:`X`, :kbd:`Delete`
    Move the modifier up/down in the :ref:`stack <modifier-stack>`,
    changing the evaluation order of the modifiers.
 
-   A modifier is not movable if :ref:`Pin to Last <bpy.types.Modifier.use_pin_to_last>` is enabled.
+   A modifier is not movable if :ref:`bpy.types.Modifier.use_pin_to_last` is enabled.
 
 Below this header, all of the options unique to each modifier will be displayed.
 

@@ -67,7 +67,7 @@ Include
       The four components consist of 2D vectors giving the screen-space motion
       based on the next and previous frames.
 
-      This pass is disabled when :ref:`Motion Blur <bpy.types.RenderSettings.use_motion_blur>` is enabled.
+      This pass is disabled when :ref:`bpy.types.RenderSettings.use_motion_blur` is enabled.
 
    .. _bpy.types.ViewLayer.use_pass_uv:
 
@@ -95,8 +95,9 @@ Include
          In these cases, compositing the *Grease Pencil* pass separately can produce different results.
 
    .. _bpy.types.CyclesRenderLayerSettings.denoising_store_passes:
+   .. _bpy.types.ViewLayerEEVEE.denoising_store_passes:
 
-   Denoising Data :guilabel:`Cycles`
+   Denoising Data :guilabel:`Cycles`, :guilabel:`EEVEE`
       Includes auxiliary passes used for denoising, along with the combined image before denoising.
       These passes can be used with the :doc:`/compositing/types/filter/denoise`
       as an alternative to :ref:`automatic denoising <render-cycles-settings-viewport-denoising>`.
@@ -150,6 +151,7 @@ Alpha Threshold :guilabel:`Cycles`
    regardless of opacity. With higher values, surfaces that are mostly transparent will be skipped until
    an opaque surface is encountered.
 
+.. _render_layers_passes_light:
 
 Light
 =====
@@ -234,6 +236,8 @@ Other
       Can be multiplied with existing footage to (for example) have a rendered object cast a shadow
       on recorded ground.
 
+
+.. _render_layers_passes_light_eevee:
 
 EEVEE
 -----
@@ -323,7 +327,7 @@ Asset
    Render cryptomatte passes for isolating groups of objects with
    the same :doc:`parent </scene_layout/object/editing/parent>`.
    This option is not related to Blender's
-   :doc:`asset </files/asset_libraries/introduction>` feature.
+   :ref:`asset <asset_libraries-introduction>` feature.
 
 .. _bpy.types.ViewLayer.pass_cryptomatte_depth:
 

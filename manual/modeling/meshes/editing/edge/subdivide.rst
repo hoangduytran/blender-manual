@@ -40,7 +40,7 @@ This process follows a few rules depending on the situation:
 Options
 =======
 
-These options are available in the :ref:`Adjust Last Operation <bpy.ops.screen.redo_last>` panel after
+These options are available in the :ref:`bpy.ops.screen.redo_last` panel after
 running the operator:
 
 Number of Cuts

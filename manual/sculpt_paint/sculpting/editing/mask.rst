@@ -73,7 +73,7 @@ Box Mask
    :Menu:      :menuselection:`Mask --> Box Mask`
    :Shortcut:  :kbd:`B`
 
-Works like the :ref:`Box Mask <tool-box-mask>` tool, it creates a rectangular mask region.
+Works like the :ref:`tool-box-mask` tool, it creates a rectangular mask region.
 Hold :kbd:`Shift` or press :kbd:`MMB` to clear the mask of the selected region.
 
 
@@ -88,7 +88,7 @@ Lasso Mask
    :Menu:      :menuselection:`Mask --> Lasso Mask`
    :Shortcut:  :kbd:`Ctrl-RMB`
 
-Can be used to create a free-form mask, similar to the :ref:`Lasso Mask <tool-lasso-mask>` tool.
+Can be used to create a free-form mask, similar to the :ref:`tool-lasso-mask` tool.
 This is very commonly used.
 
 .. tip::
@@ -121,7 +121,7 @@ Type
    Increase/Decrease Contrast
       Changes the contrast of the mask.
 
-In the :ref:`Adjust Last Operation <bpy.ops.screen.redo_last>` panel there are further options
+In the :ref:`bpy.ops.screen.redo_last` panel there are further options
 to add iterations for a stronger effect.
 
 Iterations
@@ -133,7 +133,7 @@ Auto Iteration Count
 
 .. tip::
 
-   An alternative to Iterations is to use :ref:`Repeat Last <bpy.ops.screen.repeat_last>`
+   An alternative to Iterations is to use :ref:`bpy.ops.screen.repeat_last`
    via the shortcut :kbd:`Shift-R`.
 
 

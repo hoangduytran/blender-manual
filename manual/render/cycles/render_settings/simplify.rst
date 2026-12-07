@@ -21,20 +21,21 @@ Max Subdivision
 Child Particles
    Show only a subset of all child hairs and particles.
 
-.. _bpy.types.CyclesRenderSettings.texture_limit:
-	
-Texture Limit
-   Automatically scales textures down so that they are no larger than the values chosen.
-   This can help reduce computer memory resources when rendering large scenes with huge textures.
-
 .. _bpy.types.CyclesRenderSettings.texture_resolution:
 
 Texture Resolution
    Scale down image textures to reduce memory usage.
 
-   With the :ref:`Texture Cache <bpy.types.RenderSettings.use_texture_cache>`
+   With the :ref:`bpy.types.RenderSettings.use_texture_cache`
    and viewport rendering of complex scenes, a lower resolution can help ensure
    all textures fit in memory for interactive updates.
+
+.. _bpy.types.CyclesRenderSettings.texture_limit:
+
+Texture Size Limit
+   Automatically scales textures down so that they are no larger than the values chosen.
+   This can help reduce computer memory resources when rendering large scenes with huge textures.
+
 
 Viewport
 ========
@@ -111,4 +112,4 @@ Layer Tinting
 
 Anti-Aliasing
    Use :term:`Anti-Aliasing` to smooth stroke edges. The amount of anti-aliasing can be adjusted by
-   the :ref:`SMAA Threshold <bpy.types.SceneGpencil.antialias_threshold>`.
+   the :ref:`bpy.types.SceneGpencil.antialias_threshold`.

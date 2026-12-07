@@ -8,8 +8,9 @@ different versions that are available for Blender (if you have not done so yet).
 
 .. important::
 
-   Blender supports both Intel and Apple Silicon architectures on macOS. Make sure to download a variant that is
-   compatible with your CPU's architecture.
+   Blender 5.0 and later only supports Macs with Apple silicon.
+   For more information, see `Deprecation and removal of macOS Intel builds in Blender 5.0
+   <https://devtalk.blender.org/t/deprecation-and-removal-of-macos-intel-builds-in-blender-5-0/>`__.
 
 
 Install from a DMG
@@ -22,7 +23,7 @@ Depending on the Security and Privacy preferences of your Mac, macOS will reques
 for the first time.
 
 To make the installation and configuration fully self-contained, set up a
-:ref:`Portable Installation <portable-installation>`.
+:ref:`portable-installation`.
 
 
 Updating on macOS

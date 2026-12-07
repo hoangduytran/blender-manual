@@ -21,9 +21,6 @@ a new blank keyframe will be added on the next frame.
 All Layers
    When enabled, Blank keyframe will be created on all layers, not only the active one.
 
-Duration
-   The number of blank frames to insert.
-
 
 Insert Blank Keyframe (All Layers)
 ==================================
@@ -115,7 +112,7 @@ A breakdown keyframe will be added on every frame between the previous and next 
 Step
    Number of frames between generated interpolated frames.
 Layer
-    Layers included in the interpolation.
+   Layers included in the interpolation.
 Exclude Break Downs
    Exclude existing Breakdowns keyframes as interpolation extremes.
 Flip Mode

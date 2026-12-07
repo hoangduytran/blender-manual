@@ -15,7 +15,7 @@ Click and drag away from the object for a positive effect and towards for a nega
 .. tip::
 
    Vertices can be "pinned" by :doc:`masking </sculpt_paint/sculpting/brushes/mask>` vertices
-   that should remain stationary, or by using :ref:`Face Sets <sculpting-editing-facesets>`.
+   that should remain stationary, or by using :ref:`sculpting-editing-facesets`.
 
 
 Tool Settings

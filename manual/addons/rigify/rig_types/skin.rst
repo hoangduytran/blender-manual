@@ -52,7 +52,7 @@ Custom Rigging
    via two extra rig components.
 
    The `skin.anchor`_ rig generates a single control with inherited constraints etc., similar to
-   :ref:`basic.super_copy <rigify.rigs.basic.super_copy>`. However, it also integrates into the skin system
+   :ref:`rigify.rigs.basic.super_copy`. However, it also integrates into the skin system
    as a zero length chain with highest priority. This allows overriding the normal behavior by providing
    a control point under full control of the user, which other chains would automatically attach to.
 
@@ -160,7 +160,7 @@ Suppress Control
 Widget Type
    Selects which widget to generate for the control.
 Relink Constraints
-   Operates the same as in :ref:`basic.raw_copy <rigify.rigs.basic.raw_copy>`,
+   Operates the same as in :ref:`rigify.rigs.basic.raw_copy`,
    except all constraints are moved from ORG to the control bone.
 Orientation
    Specifies the bone used to orient the control, like for other chains.
@@ -196,7 +196,7 @@ Glue Mode
       This is convenient when a pair of controls need to be bridged both with glue and a deform bone.
 
 Relink Constraints
-   Operates the same as in :ref:`basic.raw_copy <rigify.rigs.basic.raw_copy>`,
+   Operates the same as in :ref:`rigify.rigs.basic.raw_copy`,
    except all constraints are moved from ORG to the control bone.
 Use Tail Target
    Relinks ``TARGET`` or any constraints with an empty target bone and no relink specification

@@ -1,4 +1,4 @@
-.. index:: Compositing Nodes; Rotation
-.. DO NOT EDIT FILE. This is simply a stub which copies everything from the link below.
+.. index:: Compositor Nodes; Rotation
+.. This is a stub which copies everything from the file below, edit the included file instead.
 .. include:: /modeling/geometry_nodes/input/constant/rotation.rst
    :start-after: .. --- copy below this line ---

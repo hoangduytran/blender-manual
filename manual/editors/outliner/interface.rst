@@ -77,10 +77,18 @@ Depending on the *Display Mode*, some options are not available.
 Restriction Toggles
    Set which `Restriction Toggles`_ should be visible.
 
-.. _bpy.types.SpaceOutliner.use_sort_alpha:
+.. _bpy.types.SpaceOutliner.sort_method:
 
-Sort Alphabetically
-   Sort the entries alphabetically.
+Sort
+   Select how the entries in the Outliner are ordered:
+
+   :Alphabetical:
+      Sort the entries alphabetically.
+   :Custom:
+      Order the entries manually by dragging them to a new position.
+      Objects and collections can be interleaved in the custom order.
+   :No Sorting:
+      Show the entries in the order in which they are stored internally.
 
 .. _bpy.types.SpaceOutliner.use_sync_select:
 
@@ -89,10 +97,28 @@ Sync Selection
    :doc:`3D Viewport </editors/3dview/index>` and
    :doc:`Video Sequencer </video_editing/index>` editors.
 
+.. _bpy.types.SpaceOutliner.scroll_to_active:
+
+Scroll to Active
+   Scroll the active item into view when it changes outside of the outliner.
+
+.. _bpy.types.SpaceOutliner.expand_on_focus:
+
+Expand on Focus
+   Uncollapse the active item when scrolling it into view.
+
 .. _bpy.types.SpaceOutliner.show_mode_column:
 
 Show Mode Column
    Show the column for toggling the :doc:`object interaction mode </editors/3dview/modes>`.
+
+.. _bpy.types.SpaceOutliner.use_filter_lib_override_system:
+
+System Overrides
+   Shows the data-block properties that are defined/controlled automatically
+   (e.g. to make data-blocks point to overridden data instead of the original).
+
+  Only available in the *Library Overrides* `Display Mode`_.
 
 
 Search
@@ -153,10 +179,15 @@ Object State
       Only show the objects that can be selected in the 3D Viewport;
       see :ref:`editors-outliner-interface-restriction_columns`.
 
-.. _bpy.types.SpaceOutliner.use_filter_object_content:
+.. _bpy.types.SpaceOutliner.use_filter_object_mesh:
+.. _bpy.types.SpaceOutliner.use_filter_object_light:
+.. _bpy.types.SpaceOutliner.use_filter_object_camera:
+.. _bpy.types.SpaceOutliner.use_filter_object_grease_pencil:
+.. _bpy.types.SpaceOutliner.use_filter_object_empty:
+.. _bpy.types.SpaceOutliner.use_filter_object_others:
 
-Object Contents
-   List relevant materials, modifiers, mesh data and so on as children of each object.
+Meshes, Lights, Cameras, Grease Pencil, Empties, Others
+  Filter objects by type. Only types present in the Blend-file are listed.
 
 .. _bpy.types.SpaceOutliner.use_filter_children:
 
@@ -165,22 +196,36 @@ Object Children
    When disabled, child objects are shown as sibling nodes instead (unless they're in a different collection
    than their parent, in which case they're not shown in the parent's collection at all).
 
-.. _bpy.types.SpaceOutliner.use_filter_object_mesh:
-.. _bpy.types.SpaceOutliner.use_filter_object_light:
-.. _bpy.types.SpaceOutliner.use_filter_object_camera:
-.. _bpy.types.SpaceOutliner.use_filter_object_grease_pencil:
-.. _bpy.types.SpaceOutliner.use_filter_object_empty:
-.. _bpy.types.SpaceOutliner.use_filter_object_others:
 
-Meshes/Lights/...
-   Lets you filter out objects by type.
+.. _bpy.types.SpaceOutliner.use_filter_object_content:
+.. _bpy.types.SpaceOutliner.use_filter_object_data:
+.. _bpy.types.SpaceOutliner.use_filter_object_vertex_groups:
+.. _bpy.types.SpaceOutliner.use_filter_object_shape_keys:
+.. _bpy.types.SpaceOutliner.use_filter_object_animation:
+.. _bpy.types.SpaceOutliner.use_filter_object_constraints:
+.. _bpy.types.SpaceOutliner.use_filter_object_modifiers:
+.. _bpy.types.SpaceOutliner.use_filter_bone_collections:
+.. _bpy.types.SpaceOutliner.use_filter_grease_pencil_effects:
+.. _bpy.types.SpaceOutliner.use_filter_pose_bones:
+.. _bpy.types.SpaceOutliner.use_filter_object_materials:
 
-.. _bpy.types.SpaceOutliner.use_filter_lib_override_system:
+Object Contents
+"""""""""""""""
 
-System Overrides
-   Shows the data-block properties that are defined/controlled automatically (e.g. to make data-blocks
-   point to overridden data instead of the original). Only available in the *Library Overrides*
-   `Display Mode`_.
+List relevant data-blocks and other contents as children of each object.
+When enabled, the following options can be used to control which contents are shown:
+
+- **Object Data** -- Show the data-block associated with the object, such as a mesh, light, camera,
+  or Grease Pencil data-block.
+- **Vertex Groups** -- Show the object's vertex groups.
+- **Shape Keys** -- Show the object's shape keys.
+- **Animation Data** -- Show the object's animation data.
+- **Constraints** -- Show the object's constraints.
+- **Modifiers** -- Show the object's modifiers.
+- **Bone Collections** -- Show the armature's bone collections.
+- **Grease Pencil Effects** -- Show the object's Grease Pencil effects.
+- **Pose Bones** -- Show the armature's pose bones.
+- **Materials** -- Show the object's materials.
 
 
 Miscellaneous
@@ -278,6 +323,7 @@ parent/child collections) and disables it for all others. Clicking again enables
    - :ref:`Collections <bpy.types.Collection.hide_select>`
    - :ref:`Objects <bpy.types.Object.hide_select>`
 
+.. _bpy.ops.outliner.hide:
 .. _bpy.types.ObjectBase.hide_viewport:
 .. _bpy.types.LayerCollection.hide_viewport:
 
@@ -286,7 +332,8 @@ parent/child collections) and disables it for all others. Clicking again enables
    The render is not affected.
 
    As an alternative to clicking this icon, you can press :kbd:`H` while hovering over the
-   3D Viewport to hide the selected objects, or :kbd:`Alt-H` to unhide all objects.
+   3D Viewport to hide the selected objects or :kbd:`Shift-H` to hide all unselected objects;
+   use :kbd:`Alt-H` to unhide all objects.
 
    This setting only applies within the current blend-file: when you
    :doc:`Link or Append </files/linked_libraries/link_append>` it to another
@@ -323,7 +370,7 @@ parent/child collections) and disables it for all others. Clicking again enables
    yet don't belong in the final image.
 
 :bl-icon:`holdout_off` Holdout :guilabel:`Collections`
-   Toggles the collection's :ref:`Holdout <bpy.types.LayerCollection.holdout>` property,
+   Toggles the collection's :ref:`bpy.types.LayerCollection.holdout` property,
    which makes the objects in the collection cut a fully transparent hole into the render output of the view layer.
 
 :bl-icon:`indirect_only_off` Indirect Only :guilabel:`Collections` :guilabel:`Cycles`

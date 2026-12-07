@@ -28,7 +28,7 @@ so that unreferenced Weights are shown in Black.
 
 Subset
    Restrict the tool to a subset.
-   See above :ref:`The Subset Option <sculpt-paint_weight-paint_editing_subset>` for how subsets are defined.
+   See above :ref:`sculpt-paint_weight-paint_editing_subset` for how subsets are defined.
 Limit
    This is the minimum weight value that will be kept in the group.
    Weights below this value will be removed from the group.
@@ -55,7 +55,7 @@ The tool removes lowest weights first until the limit is reached.
 
 Subset
    Restrict the tool to a subset.
-   See above :ref:`The Subset Option <sculpt-paint_weight-paint_editing_subset>` for how subsets are defined.
+   See above :ref:`sculpt-paint_weight-paint_editing_subset` for how subsets are defined.
 Limit
    Maximum number of weights allowed on each vertex.
 

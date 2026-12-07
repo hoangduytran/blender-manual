@@ -35,7 +35,7 @@ World Override
 
 Samples
    Allows the view layer to use a different number of samples than the main scene.
-   This is controlled by the :ref:`Layer Samples <bpy.types.CyclesRenderSettings.use_layer_samples>`
+   This is controlled by the :ref:`bpy.types.CyclesRenderSettings.use_layer_samples`
    when using the Cycles renderer. When using EEVEE, the *Samples* override is always used.
 
    Lowering the number of samples for background or utility passes can speed up render times,

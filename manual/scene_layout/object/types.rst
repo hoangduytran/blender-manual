@@ -50,7 +50,7 @@ New objects can be created with the *Add* menu in the 3D Viewport's header.
 :doc:`Empty </modeling/empties>`
    Null objects that are simple visual transform nodes that do not render.
    They are useful for controlling the position or movement of other objects.
-:ref:`Image <bpy.types.Object.empty_image>`
+:ref:`bpy.types.Object.empty_image`
    Empty objects that display images in the 3D Viewport.
    These images can be used to aid artists in modeling or animating.
 

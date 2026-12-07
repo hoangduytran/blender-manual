@@ -73,10 +73,10 @@ which are the building blocks for animations.
 Default Key Channels
    Which channels to insert keys at when no keying set is active.
 
-   :Location: Insert keyframes for an object's :ref:`Location <bpy.types.Object.location>`.
-   :Rotation: Insert keyframes for an object's :ref:`Rotation <bpy.types.Object.rotation>`.
-   :Scale: Insert keyframes for an object's :ref:`Scale <bpy.types.Object.scale>`.
-   :Rotation Mode: Insert keyframes for an object's :ref:`Rotation Mode <bpy.types.Object.rotation_mode>`.
+   :Location: Insert keyframes for an object's :ref:`bpy.types.Object.location`.
+   :Rotation: Insert keyframes for an object's :ref:`bpy.types.Object.rotation`.
+   :Scale: Insert keyframes for an object's :ref:`bpy.types.Object.scale`.
+   :Rotation Mode: Insert keyframes for an object's :ref:`bpy.types.Object.rotation_mode`.
    :Custom Properties: Insert keyframes for :doc:`/files/custom_properties`.
 
 .. _bpy.types.PreferencesEdit.use_keyframe_insert_needed:
@@ -137,7 +137,7 @@ Default Smoothing Mode
 .. _bpy.types.PreferencesEdit.keyframe_new_interpolation_type:
 
 Default Interpolation
-   Controls the default :ref:`Interpolation <editors-graph-fcurves-settings-interpolation>`
+   Controls the default :ref:`editors-graph-fcurves-settings-interpolation`
    for newly created keyframes.
 
 .. _bpy.types.PreferencesEdit.keyframe_new_handle_type:

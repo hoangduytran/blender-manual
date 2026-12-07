@@ -24,7 +24,7 @@ Options
    Camera Solver constraint.
 
 Active Clip
-   Whether to follow the physical camera of the scene's :ref:`Active Clip <bpy.types.Scene.active_clip>`.
+   Whether to follow the physical camera of the scene's :ref:`bpy.types.Scene.active_clip`.
    If unchecked, a selector appears for choosing another clip.
 
 Constraint to F-Curve

@@ -12,7 +12,7 @@ The Density brush is specifically meant for use with
 :doc:`/sculpt_paint/sculpting/tool_settings/dyntopo`
 to remove/add detail in the mesh.
 
-Even when the :ref:`Refine Method <bpy.types.Sculpt.detail_refine_method>`
+Even when the :ref:`bpy.types.Sculpt.detail_refine_method`
 is set to *Subdivide Edges*, this brush is always able to collapse edges.
 This ensures that while focusing on adding detail to your sculpt, the *Density* brush
 can always be used to simplify and polish surfaces.

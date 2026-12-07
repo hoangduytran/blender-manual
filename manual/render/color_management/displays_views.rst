@@ -83,7 +83,7 @@ HDR colors on supported systems.
 Display Emulation
 -----------------
 
-See :ref:`Display Emulation <bpy.types.ColorManagedDisplaySettings.emulation>` for
+See :ref:`bpy.types.ColorManagedDisplaySettings.emulation` for
 details on how Blender interacts with operating systems color management.
 
 .. _bpy.types.ColorManagedViewSettings.view_transform:

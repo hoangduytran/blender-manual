@@ -21,7 +21,7 @@ Geometry
    Standard geometry input.
 
 Selection
-   Boolean field that is true for parts of the geometry to be deleted.
+   Boolean field that is true for parts of the geometry to be duplicated.
 
 Amount
    Field indicating how many times each input element should be duplicated.

@@ -283,4 +283,4 @@ Extract Palette
    :Mode:      All Modes
    :Menu:      :menuselection:`Image --> Extract Palette`
 
-Extract a :ref:`Color Palette <bpy.types.PaletteColor>` from the image for use by painting tools.
+Extract a :ref:`bpy.types.PaletteColor` from the image for use by painting tools.

@@ -44,7 +44,7 @@ Aspect X, Y
 
 Render Region
    Renders just a portion of the view instead of the entire frame.
-   See the :ref:`Render Region <editors-3dview-navigate-render-region>`
+   See the :ref:`editors-3dview-navigate-render-region`
    documentation to see how to define the size of the render region.
 
 .. _bpy.types.RenderSettings.use_crop_to_border:
@@ -71,4 +71,4 @@ Frame Rate
 
    .. seealso::
 
-      :ref:`Viewport Playback Frame Rate Limited <troubleshooting-fps_limit>`
+      :ref:`troubleshooting-fps_limit`

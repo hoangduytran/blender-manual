@@ -20,7 +20,7 @@ For the appropriate system, run the command in a terminal:
 
 Debian/Ubuntu::
 
-   sudo apt-get install python3 python3-pip git git-lfs
+   sudo apt-get install python3 python3-pip python3-venv git git-lfs
    git lfs install --skip-repo
 
 Redhat/Fedora::
@@ -59,14 +59,15 @@ Setting up the Build Environment
 
 .. note::
 
-   Every now and then you need to re-run this command, to make sure dependencies are up to date.
+   Run ``make setup`` again when Python dependencies change.
 
 .. tip::
 
-   ``make setup`` automatically creates a virtual environment using these commands::
+   ``make setup`` creates a virtual environment and installs the dependencies::
 
       python3 -m venv .venv
-      .venv/bin/pip install -r requirements.txt
+      .venv/bin/python3 -m pip install --upgrade pip
+      .venv/bin/python3 -m pip install --upgrade -r requirements.txt
 
    This avoids interfering with the system Python installation, following `PEP 668
    <https://peps.python.org/pep-0668/>`__

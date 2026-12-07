@@ -50,7 +50,7 @@ Catmull-Clark
 Simple
    Only subdivides the surfaces, this often does not provide any smoothing
    unless the surface is :term:`non-coplanar <Coplanar>`
-   (the same as the :ref:`Subdivide <bpy.ops.mesh.subdivide>` operator, in Edit Mode).
+   (the same as the :ref:`bpy.ops.mesh.subdivide` operator, in Edit Mode).
    To work around this behavior for non-coplanar geometry,
    :doc:`triangulate </modeling/modifiers/generate/triangulate>` to ensure all geometry is coplanar.
 
@@ -205,7 +205,7 @@ Edge Loops
 
 The *Subdivision Surface* modifier demonstrates why good, clean topology is so important.
 As you can see in the figure, it has a drastic effect on a default cube.
-Until you add in additional loops (with e.g. :ref:`Loop Cut and Slide <bpy.ops.mesh.loopcut_slide>`),
+Until you add in additional loops (with e.g. :ref:`bpy.ops.mesh.loopcut_slide`),
 the shape is almost unrecognizable as a cube.
 
 A mesh with deliberate topology has good placement of edge loops, which allow the placement of more loops

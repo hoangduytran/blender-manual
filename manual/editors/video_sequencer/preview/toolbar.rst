@@ -4,15 +4,15 @@
 ###########
 
 Selection tools
-   :ref:`Tweak <tool-select-tweak>`
+   :ref:`tool-select-tweak`
       Select or move.
-   :ref:`Select Box <tool-select-box>`
+   :ref:`tool-select-box`
       Select images by dragging a box.
       All images that intersect the box will be selected.
-   :ref:`Select Circle <tool-select-circle>`
+   :ref:`tool-select-circle`
       Select images by dragging a circle. All images that intersect the path of
       the circle will be selected.
-   :ref:`Select Lasso <tool-select-lasso>`
+   :ref:`tool-select-lasso`
       Select images by drawing a lasso.
 
 Cursor
@@ -40,7 +40,7 @@ Move :kbd:`G`
    Alternatively, you can press :kbd:`G`, move the mouse, and finally click :kbd:`LMB` to confirm
    (or :kbd:`RMB` to cancel).
 
-   If the :ref:`Active Tools <bpy.types.SpaceSequenceEditor.show_gizmo_tool>`
+   If the :ref:`bpy.types.SpaceSequenceEditor.show_gizmo_tool`
    gizmo is enabled, you can drag one of the colored arrows to only move along that one axis.
    You can also press :kbd:`X` or :kbd:`Y` while moving: press once to constrain to the
    corresponding global axis, a second time to constrain to the local axis,
@@ -63,7 +63,7 @@ Rotate :kbd:`R`
    Alternatively, you can press :kbd:`R`, move the mouse, and finally click :kbd:`LMB` to confirm
    (or :kbd:`RMB` to cancel).
 
-   Images are rotated around the :ref:`Pivot Point <bpy.types.SequencerToolSettings.pivot_point>`,
+   Images are rotated around the :ref:`bpy.types.SequencerToolSettings.pivot_point`,
    so if it's off-center, the images will not just rotate but also move around it.
 
    If you need more precision, you can do one of the following while rotating:
@@ -75,7 +75,7 @@ Rotate :kbd:`R`
 
    The header shows how much the image has rotated.
 
-   Instead of using this tool, you can also adjust the :ref:`Rotation <bpy.types.StripTransform.rotation>`
+   Instead of using this tool, you can also adjust the :ref:`bpy.types.StripTransform.rotation`
    in the Sidebar's *Strip* tab (only available in the *Sequencer* and *Sequencer & Preview* modes).
 
 Scale :kbd:`S`
@@ -83,14 +83,14 @@ Scale :kbd:`S`
    Alternatively, you can press :kbd:`S`, move the mouse, and finally click :kbd:`LMB` to confirm
    (or :kbd:`RMB` to cancel).
 
-   If the :ref:`Active Tools <bpy.types.SpaceSequenceEditor.show_gizmo_tool>`
+   If the :ref:`bpy.types.SpaceSequenceEditor.show_gizmo_tool`
    gizmo is enabled, you can drag one of the colored lines to only scale along that one axis.
    You can also press :kbd:`X` or :kbd:`Y` while scaling: press once to constrain to the
    corresponding global axis, a second time to constrain to the local axis,
    and a third time to remove the constraint again. Yet another way is to hold
    :kbd:`MMB` and move the mouse horizontally or vertically.
 
-   Images are scaled around the :ref:`Pivot Point <bpy.types.SequencerToolSettings.pivot_point>`,
+   Images are scaled around the :ref:`bpy.types.SequencerToolSettings.pivot_point`,
    so if it's off-center and you scale down, the images will not just become smaller
    but also move towards it.
 
@@ -133,12 +133,12 @@ Sample
 
       Sample tool example.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotations.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw a straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previously drawn annotations.

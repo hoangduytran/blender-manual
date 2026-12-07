@@ -8,7 +8,7 @@ Particles
    Enabling a secondary particle type will also create a particle system for that type of particle.
    Disabling a particle type will delete this particle system including its settings.
    These particle systems are not part of the mesh generation.
-   They will need to have geometry assigned in order to be rendered.  
+   They will need to have geometry assigned in order to be rendered.
 
 .. _bpy.types.FluidDomainSettings.use_spray_particles:
 
@@ -39,7 +39,7 @@ Combined Export
 
 Upres Factor
    Factor by which to enhance the resolution of the particle simulation. The scaling factor is coupled
-   to the :ref:`Resolution Divisions <bpy.types.FluidDomainSettings.resolution_max>` (i.e. the particle
+   to the :ref:`bpy.types.FluidDomainSettings.resolution_max` (i.e. the particle
    simulation is this times bigger than the base simulation).
 
 .. _bpy.types.FluidDomainSettings.sndparticle_potential_max_wavecrest:

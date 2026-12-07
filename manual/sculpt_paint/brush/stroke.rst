@@ -38,6 +38,14 @@ Stroke Method :kbd:`Alt-E`
          :bl-icon:`stylus_pressure` (Spacing Pressure)
             Brush *Spacing* can be affected by enabling the pressure sensitivity icon,
             if you are using a :ref:`Graphics Tablet <hardware-tablet>`.
+         :bl-icon:`rightarrow` / :bl-icon:`downarrow_hlt` (Expand/Collapse)
+            Show or hide the customizable pressure curve.
+
+            Custom Curve
+               By default this is a straight line with positive slope such that
+               increased pressure results in a larger brush spacing.
+
+               For the curve controls see: :ref:`Curve widget <ui-curve-widget>`.
 
    :Airbrush:
       Flow of the brush continues as long as the mouse click is held (spray),
@@ -166,10 +174,10 @@ Jitter Unit
 Input Samples
    Recent mouse locations (input samples) are averaged together to smooth brush strokes.
 
-   .. _bpy.types.UnifiedPaintSettings.use_unified_input_samples:
+   .. _bpy.types.Brush.use_unified_input_samples:
 
    :bl-icon:`brushes_all` Use Unified Input Samples
-      Use the same brush *Input Samples* across all brushes.
+      Use the shared brush *Input Samples* value for this brush.
 
 
 .. _bpy.types.Brush.use_smooth_stroke:

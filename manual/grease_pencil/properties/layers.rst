@@ -36,7 +36,7 @@ See :ref:`bpy.types.GreasePencilTreeNode.use_masks` for more information.
 .. tip::
 
    Sometimes the layers you are not working on can be a distraction in the 3D Viewport.
-   Activate the :ref:`Fade Inactive Layers <bpy.types.View3DOverlay.use_gpencil_fade_layers>`
+   Activate the :ref:`bpy.types.View3DOverlay.use_gpencil_fade_layers`
    overlay to control the opacity of the non-active layers.
 
 Layer Tree
@@ -45,7 +45,7 @@ Layer Tree
    Next to the layer name there are four icons buttons that control common properties of the layer:
 
    :bl-icon:`clipuv_hlt` / :bl-icon:`clipuv_dehlt` Use Mask
-      Toggle the affect of :ref:`Masks <bpy.types.GreasePencilTreeNode.use_masks>` on the layer.
+      Toggle the affect of :ref:`bpy.types.GreasePencilTreeNode.use_masks` on the layer.
 
    .. _bpy.types.GreasePencilTreeNode.use_onion_skinning:
 

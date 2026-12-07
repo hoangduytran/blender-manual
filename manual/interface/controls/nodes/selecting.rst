@@ -60,7 +60,7 @@ Box Select
    :Shortcut:  :kbd:`B`
 
 Click and drag to select nodes within a rectangular region.
-See :ref:`Box Select <bpy.ops.*.select_box>` for more details.
+See :ref:`bpy.ops.*.select_box` for more details.
 
 
 Circle Select
@@ -72,7 +72,7 @@ Circle Select
    :Shortcut:  :kbd:`C`
 
 Click and drag with a circular brush to select nodes.
-See :ref:`Circle Select <bpy.ops.*.select_circle>`.
+See :ref:`bpy.ops.*.select_circle`.
 
 
 Lasso Select
@@ -83,7 +83,7 @@ Lasso Select
    :Menu:      :menuselection:`Select --> Lasso Select`
 
 Draw a freeform lasso to select nodes within the region.
-See :ref:`Lasso Select <bpy.ops.*.select_lasso>`.
+See :ref:`bpy.ops.*.select_lasso`.
 
 
 .. _bpy.ops.node.select_linked_from:

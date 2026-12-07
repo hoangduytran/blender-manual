@@ -19,16 +19,11 @@ Information on brush settings for every mode can be found in these pages:
 :doc:`Stroke </sculpt_paint/brush/stroke>`
    Stroke methods and settings.
 
+:doc:`Shape </sculpt_paint/brush/shape>`
+   Brush shape settings.
+
 :doc:`Falloff </sculpt_paint/brush/falloff>`
    Falloff curves and settings.
 
 :doc:`Cursor </sculpt_paint/brush/cursor>`
    Cursor and appearance settings.
-
-.. toctree::
-   :hidden:
-
-   Texture </sculpt_paint/brush/texture.rst>
-   Stroke </sculpt_paint/brush/stroke.rst>
-   Falloff </sculpt_paint/brush/falloff.rst>
-   Cursor </sculpt_paint/brush/cursor.rst>

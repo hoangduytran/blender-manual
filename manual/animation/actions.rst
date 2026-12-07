@@ -29,10 +29,16 @@ exported as a distinct animation.
 Action Slots
 ============
 
-The animation data inside an action is further organized into *Slots*. Each
-action has a set of slots and different animation data for each of those slots.
+The animation data inside an action is further organized into *Slots*. The slot
+describes *what the animation is for*. For example, you're animating a sphere that
+orbits a cube, standing in for a moon orbiting a (cubic) planet. These can be
+animated with one Action using two Slots, one named "Planet" and the other "Moon".
+
+**In short: The Action name describes the animation, the Slot names describe the subjects of that animation.**
+
+Each action has a set of slots, and different animation data for each of those slots.
 An animated data-block then specifies both an action and a slot within that
-action, and that determines which animation data the data-block is animated by.
+action, determining which animation data the data-block is animated by.
 
 .. figure:: /images/animation_actions_slots_ui.png
 
@@ -243,11 +249,11 @@ For this there are two options.
 
 Replace Action
    Looks at the action of the active object and swaps it on any object
-   that is directly animated by it. This excludes usage in NLA strips 
+   that is directly animated by it. This excludes usage in NLA strips
    and action constraints. It can be found in the :ref:`Action Editor <bpy.ops.anim.replace_action>`.
 
 Remap Users
-   Right click the action in the outliner and choose :ref:`Remap Users <bpy.ops.outliner.id_operation>`. 
+   Right click the action in the outliner and choose :ref:`Remap Users <bpy.ops.outliner.id_operation>`.
    This will replace the usage on *all* users, including NLA strips and action constraints. Use with caution.
 
 
@@ -320,4 +326,4 @@ Custom Properties
 -----------------
 
 Create and manage your own properties to store data in the action's data block.
-See the :ref:`Custom Properties <files-data_blocks-custom-properties>` page for more information.
+See the :ref:`files-data_blocks-custom-properties` page for more information.

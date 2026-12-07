@@ -78,15 +78,15 @@ The header contains several menus and options for working with UVs.
 
 Sync Selection
    Synchronizes the selection between the UV Editor and the 3D Viewport.
-   See :ref:`Sync Selection <bpy.types.ToolSettings.use_uv_select_sync>` for more details.
+   See :ref:`bpy.types.ToolSettings.use_uv_select_sync` for more details.
 
 Selection Mode
    The UV element type to select.
-   See :ref:`Selection Mode <bpy.types.ToolSettings.uv_select_mode>` for more details.
+   See :ref:`bpy.types.ToolSettings.uv_select_mode` for more details.
 
 Sticky Selection Mode
    Which other vertices to select automatically.
-   See :ref:`Sticky Selection Mode <bpy.types.ToolSettings.uv_sticky_select_mode>` for more details.
+   See :ref:`bpy.types.ToolSettings.uv_sticky_select_mode` for more details.
 
 View
    Tools for controlling how the content is displayed in the editor.

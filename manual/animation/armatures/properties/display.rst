@@ -132,6 +132,6 @@ Axis
 .. _bpy.types.Armature.relation_line_position:
 
 Relations
-   Whether the :ref:`Relationship Lines <bpy.types.View3DOverlay.show_relationship_lines>`
+   Whether the :ref:`bpy.types.View3DOverlay.show_relationship_lines`
    overlay should be drawn from each parent's tail or head.
    The lines are always drawn towards the children's heads.

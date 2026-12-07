@@ -79,7 +79,7 @@ Now you're ready to run the operator: open the *Edge* menu (by clicking it in th
 header or pressing :kbd:`Ctrl-E`) and click *Screw*.
 
 You can change the number of steps and turns in the
-:ref:`Adjust Last Operation <bpy.ops.screen.redo_last>` panel.
+:ref:`bpy.ops.screen.redo_last` panel.
 
 If you only created an open profile to guide the extrusion (not because you wanted its geometry),
 you can select its extruded faces by hovering over one and pressing :kbd:`L`,

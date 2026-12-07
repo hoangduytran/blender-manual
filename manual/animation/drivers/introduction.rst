@@ -82,7 +82,7 @@ the fully featured Python interpreter if it is simple enough.
 This means that drivers are fast to evaluate with simple divisions, additions and other "simple" expressions.
 The built-in functions are always evaluated natively.
 
-See :ref:`Simple Expressions <drivers-simple-expressions>`
+See :ref:`drivers-simple-expressions`
 for a comprehensive list of expressions that can be evaluated natively.
 
 When the expression is not simple, it will be evaluated using Python.

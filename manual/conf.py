@@ -17,6 +17,27 @@ import sys
 from sphinx import version_info as sphinx_version
 
 sys.path.insert(0, os.path.abspath(os.path.join("..", "build_files", "extensions")))
+sys.path.insert(0, os.path.abspath(os.path.join("..", "tools")))
+
+# -- Canonical build configuration -------------------------------------------
+#
+# Every build-affecting input (which languages, build root, intersphinx policy,
+# repeatable QA switches, shared-asset options, ...) is resolved ONCE, outside
+# Sphinx, into an immutable record: tools/common/build_config.py. The launcher
+# (tools/build/launcher.py, behind every `make` build target) writes that
+# record to a snapshot and starts each per-language Sphinx process with exactly
+# two environment variables: the snapshot path and the language to build. This
+# file reads nothing else from the environment; the handful of Sphinx settings
+# that come from external inputs are taken from `_sv` below, already classified
+# by the effect they have on Sphinx's caches (env / html / post-build).
+#
+# A bare `sphinx-build` with no launcher still works: the same resolver falls
+# back to the environment, so there is one interpretation of the inputs.
+from common.build_config import sphinx_config_for_this_process  # noqa: E402
+
+_build_config, _language_config, _sv = sphinx_config_for_this_process(
+    os.environ, os.path.abspath("..")
+)
 
 # Sphinx errors out on single threaded builds see T86621
 sys.setrecursionlimit(2000)
@@ -38,10 +59,10 @@ def has_module(module_name):
 # Not used directly by Sphinx, but used by this file and the buildbot.
 
 # Version number. Used to build paths and links.
-blender_version = "5.3"
+blender_version = "5.4"
 # Version label. Used only for display.
 # Usually the same as blender_version, except for LTS.
-blender_version_label = "5.3"
+blender_version_label = "5.4"
 
 # -- Project information -----------------------------------------------------
 
@@ -64,11 +85,46 @@ release = blender_version
 extensions = [
     "404",
     "icons",
+    "i18n_shards",
     "peertube",
     "reference",
+    # Builds build/en/searchindex.pkl.gz from the doctree so the search overlay
+    # works on the English (source) build, which has no .po file. No-op for
+    # translated builds (they index from their PO via the watcher).
+    "search_index_builder",
+    # Translated-language counterpart of search_index_builder: extracts
+    # allowlisted translated nodes as RepeatableRecord values, writes
+    # build/<lang>/repeatable.{pkl.gz,po}, and renders the terminal English
+    # reading-hint as an .i18n-en-hint pill. No-op for the English/source build.
+    "repeatable_builder",
+    # Centralises _static/_images under build/shared and references them per
+    # language via symlink, so the ~250 MB image set is copied once instead of
+    # per language. A language may override an asset by dropping a file under
+    # locale/<lang>/_images or locale/<lang>/_static. See build_files/extensions/shared_assets/.
+    "shared_assets",
+    # Fixes Sphinx's over-eager :kbd: splitting for translated text. Sphinx
+    # splits on spaces, '-', '+', '^', which breaks Vietnamese key names like
+    # 'Dấu Cộng (+) Bàn Số (NumpadPlus)' into per-word blocks. This extension
+    # re-merges and re-splits at doctree-resolved using a smarter algorithm
+    # that only breaks on top-level separators (not inside parentheses).
+    "kbd_fix",
     "sphinx.ext.mathjax",
     "sphinx.ext.todo",
 ]
+
+# Find (PO search) is optional. Without tools/search the English index builder
+# cannot import, so it is left out. Find switched off with --no-find keeps it:
+# toggling an extension discards the whole environment (see intersphinx below).
+if not os.path.isfile(os.path.join("..", "tools", "search", "index_builder.py")):
+    extensions.remove("search_index_builder")
+
+# Incremental LiveHTML is optional. Without tools/incremental there is no shard
+# compiler: its outdated-shard check is left out and the catalogue settings
+# below fall back to Sphinx's own monolithic catalogue (as upstream). Switched
+# off with --no-incremental it stays: that only stops live page rebuilds.
+_incremental_installed = os.path.isfile(os.path.join("..", "tools", "incremental", "outdated.py"))
+if not _incremental_installed:
+    extensions.remove("i18n_shards")
 
 # Provides copy button next to code-blocks (nice to have but not essential).
 if has_module("sphinx_copybutton"):
@@ -77,9 +133,15 @@ if has_module("sphinx_copybutton"):
     # Exclude line numbers, prompts, and console text.
     copybutton_exclude = ".linenos, .gp, .go"
 
-# This sometimes raises exceptions & performs online-access, make optional.
-if not os.environ.get("NO_INTERSPHINX", "").strip("0"):
-    extensions.append("sphinx.ext.intersphinx")
+# Always enabled. Toggling an extension in and out of this list is what Sphinx
+# calls CONFIG_EXTENSIONS_CHANGED: it discards the whole environment and
+# re-reads every document, so the old `NO_INTERSPHINX` on/off flip cost a full
+# rebuild each way. The offline policy (`make ... local`) is now expressed
+# through `intersphinx_cache_limit` further down: a Sphinx option with rebuild
+# scope "" that only decides whether the cached objects.inv may be refreshed
+# over the network. An empty cache with no network produces a warning, not a
+# failed build.
+extensions.append("sphinx.ext.intersphinx")
 
 # Is there a better way to check for PDF building?
 if "latex" in sys.argv:
@@ -123,17 +185,88 @@ numfig_secnum_depth = 0
 
 # -- Options for Internationalization ----------------------------------------
 
-# The code for the language the docs are written in.
-# Any text automatically generated by Sphinx will be in that language.
-language = "en"
+# The code for the language this process builds. The source language is
+# English; a translated build gets its code from the launcher (BF_LANG, mirrored
+# by -D language on the command line), never from anything this file reads.
+language = _sv["language"]
 
 # Directories in which to search for additional message catalogs,
 # relative to the source directory.
-locale_dirs = ["../locale/"]
-gettext_compact = "blender_manual"
+#
+# Sphinx evaluates conf.py BEFORE instantiating the builder, so the
+# automatically-added `format_<name>` / `builder_<name>` tags are NOT yet
+# in `tags` when this code runs. Any translator workflow that needs the
+# monolithic blender_manual.pot (sphinx-intl / Weblate) must therefore
+# pass `-t legacy_gettext` explicitly. The repo's `make gettext` target
+# and tools/translations/update_po.py both forward this tag; ad-hoc
+# `sphinx-build -b gettext` invocations need to add it manually.
+if tags.has("legacy_gettext") or not _incremental_installed:  # noqa: F821 (`tags` is injected by Sphinx)
+    # Translator workflow (emit a monolithic blender_manual.pot), or no
+    # Incremental LiveHTML: one catalogue per language, as upstream.
+    locale_dirs = ["../locale/"]
+    gettext_compact = "blender_manual"
+else:
+    # Runtime build: shards win, canonical locale/ is a fallback.
+    # With gettext_compact = False, Sphinx's `docname_to_domain()` returns
+    # the doc slug verbatim, so each found doc depends only on its own
+    # shard .mo -- killing the global-.mo fan-out that the legacy
+    # `gettext_compact = "blender_manual"` setting caused.
+    #
+    # Both values come from the resolved build configuration so the shard
+    # root follows the build root (`BUILDDIR`) that smart_mo_compile writes
+    # to; the previous literal "../build/..." silently ignored any other root.
+    # For the default root the value is byte-identical to that literal.
+    locale_dirs = _sv["locale_dirs"]
+    gettext_compact = _sv["gettext_compact"]
 
-# If true, "fuzzy" messages in the message catalogs are used for translation.
+# Disable Sphinx's built-in .mo writer so `tools/incremental/smart_mo_compile.py`
+# is the single writer of the runtime catalogues. Without Incremental LiveHTML
+# Sphinx compiles locale/<lang>/LC_MESSAGES/blender_manual.mo itself.
+gettext_auto_build = not _incremental_installed
+
+# Strict policy: fuzzy translations are NOT installed.
 gettext_allow_fuzzy_translations = False
+
+# -- Search-tool constants ---------------------------------------------------
+# These settings are read by tools/search/ (index_builder.py, index_loader.py)
+# via ConfigRecord._read_conf_py() so that no path strings are hard-coded in
+# the Python tools.  They also serve as explicit documentation of the project's
+# file-naming conventions.
+
+# RST source file suffix — mirrors Sphinx's built-in default and is used by
+# index_builder.py to strip the suffix when mapping RST paths to HTML URLs.
+source_suffix = [".rst"]
+
+# HTML output page suffix — used by index_builder.py to produce the correct
+# URL extension when converting RST locations to browsable HTML links.
+html_page_suffix = ".html"
+
+# Search index pickle filename — written by index_builder.py and read by
+# index_loader.py.  Change here to rename the file in both places at once.
+search_index_filename = "searchindex.pkl.gz"
+
+# Sphinx HTML builder name — determines the output subdirectory for 'make html'
+# (as opposed to 'make html-direct BF_LANG=<lang>').  Used by index_loader.py
+# as a fallback location when looking for the English search index.
+html_builder_name = "html"
+
+# Command that tools/translations/update_po.py invokes to merge the generated
+# .pot into each locale's .po.  Declared here so the tool name lives in one
+# place: if sphinx-intl is ever renamed, or you prefer the interpreter-pinned
+# module form, change it here (e.g. "python -m sphinx_intl") and update_po.py
+# follows.  The value is parsed with shlex, so multi-word commands work.
+sphinx_intl_command = "sphinx-intl"
+
+# Repeatable-record extension output filenames (build_files/extensions/
+# repeatable_builder.py).  The extension registers these as config values so
+# they are overridable here in one place; change a name and both the pickle
+# inventory and the PO catalogue follow.  Written to build/<lang>/.
+repeatable_pickle_filename = "repeatable.pkl.gz"
+repeatable_po_filename = "repeatable.po"
+# Plain-text report of misaligned reading-hints: bracketed hints close to, but
+# not exactly matching, their English source.  They are pilled "as written" and
+# listed here (with build warnings) so the translator can fix the source.
+repeatable_mismatch_filename = "repeatable_mismatch.txt"
 
 
 # -- Options for HTML output -------------------------------------------------
@@ -204,12 +337,48 @@ if html_theme == "furo":
     ]
     html_js_files = [
         "js/version_switch.js",
+        "js/sidebar_splitter.js",
+        "js/image_viewer.js",
+        "js/sidebar_scroll.js",
     ]
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["../build_files/theme"]
+
+# Shared-assets policy: image localization is handled by same-path files under
+# locale/<lang>/_images, not by Sphinx's foo.<lang>.png convention. This keeps
+# every language, including English, on the shared/_images link path unless an
+# explicit locale/<lang>/_images override materializes that one file locally.
+figure_language_filename = "{root}{ext}"
+
+# repeatable_builder/repeatable_extract/repeatable_html extension (translated-
+# language reading-hint QA pills + repeatable.{po,pkl.gz} inventory).
+#
+# is_check_repeatable (BF_CHECK_REPEATABLE, default on) gates only the
+# post-build inventory write; record extraction always runs on translated
+# builds so the persisted inventory never has gaps. Registered with rebuild
+# scope "" -- toggling it must never re-read or re-render a page.
+#
+# is_pilling_repeatable (IS_PILLING_REPEATABLE, default OFF while the pill
+# component is reimplemented) renders the visible English hints into translated
+# titles/terms and navigation. It changes page HTML, so it is "html"-scoped:
+# toggling it re-renders pages without re-reading sources.
+is_check_repeatable = _sv["is_check_repeatable"]
+is_pilling_repeatable = _sv["is_pilling_repeatable"]
+
+# shared_assets extension: centralise _static/_images under <build root>/shared
+# and reference them per language via symlink (the ~250 MB image set is copied
+# once, not per language). All six act at build-finished only (scope "");
+# override per build with the BF_SHARED_* variables, resolved by the launcher.
+shared_assets_enabled = _sv["shared_assets_enabled"]
+shared_assets_subdirs = _sv["shared_assets_subdirs"]
+shared_assets_link_mode = _sv["shared_assets_link_mode"]
+shared_assets_copy_new = _sv["shared_assets_copy_new"]
+# Empty -> extension derives <build root>/shared (sibling of outdir) and ../locale.
+shared_assets_root = _sv["shared_assets_root"]
+shared_assets_override_root = _sv["shared_assets_override_root"]
 
 # If this is not None, a "Last updated on:" timestamp is inserted at
 # every page bottom, using the given strftime() format.
@@ -233,7 +402,15 @@ html_show_sourcelink = False
 # If nonempty, an OpenSearch description file will be output,
 # and all pages will contain a <link> tag referring to it.
 # Ed. Note: URL has to be adapted, when versioning is set up.
-html_use_opensearch = "https://docs.blender.org/manual/{:s}/latest".format(language)
+html_use_opensearch = _sv["html_use_opensearch"]
+
+# No html_context entries are set here on purpose. The former
+# `available_langs` / `current_lang` keys were read by no template or theme
+# file -- only tools/serve_docs.py, which injects the language switcher at
+# serve time and now takes the list from the resolved build configuration.
+# As html_context is hashed into .buildinfo, keeping a disk-scanned language
+# list there made checking out one more locale rewrite every page of every
+# language for no visible change.
 
 # If true, "(C) Copyright …" is shown in the HTML footer.
 html_show_copyright = True
@@ -479,6 +656,11 @@ linkcheck_allowed_redirects = {
 
 
 # -- Extension configuration -------------------------------------------------
+
+# Offline policy (see the extensions list above): -1 keeps the cached
+# objects.inv forever so no network request is made; the Sphinx default (5
+# days) refreshes it when stale. Rebuild scope "" -- never build identity.
+intersphinx_cache_limit = _sv["intersphinx_cache_limit"]
 
 intersphinx_mapping = {
     "blender_api": (

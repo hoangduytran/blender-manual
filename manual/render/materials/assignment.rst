@@ -31,7 +31,7 @@ If different parts of the mesh need different materials, multiple material slots
 Slot List
 ---------
 
-The object's material slots and active material displayed in a :ref:`List View <ui-list-view>`.
+The object's material slots and active material displayed in a :ref:`ui-list-view`.
 
 .. _bpy.ops.object.material_slot_add:
 
@@ -73,7 +73,7 @@ Data-Block
 .. _bpy.ops.material.new:
 
 Material
-   The Material :ref:`Data-Block Menu <ui-data-block>` for the selected material slot.
+   The Material :ref:`ui-data-block` for the selected material slot.
    Here new materials can be created, or existing materials can to the material slot.
 
 .. _bpy.types.MaterialSlot.link:

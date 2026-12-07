@@ -59,7 +59,7 @@ Saving -- Cache Result
       The image is stored in the *Render Cache* folder as specified in the
       :doc:`File Paths Preferences </editors/preferences/file_paths>`.
       You can also load it back into the Image Editor's Render Result, even after closing
-      and reopening Blender; see :ref:`Open Cached Render <bpy.ops.image.read_viewlayers>`.
+      and reopening Blender; see :ref:`bpy.ops.image.read_viewlayers`.
 
 .. _bpy.types.ImageFormatSettings.media_type:
 

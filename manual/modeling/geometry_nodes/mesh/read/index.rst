@@ -6,6 +6,7 @@
 .. toctree::
    :maxdepth: 1
 
+   cluster_by_connected.rst
    edge_angle.rst
    edge_neighbors.rst
    edge_vertices.rst
@@ -14,8 +15,8 @@
    face_group_boundaries.rst
    face_neighbors.rst
    face_set.rst
-   face_is_planar.rst
    is_edge_smooth.rst
+   face_is_planar.rst
    is_face_smooth.rst
    mesh_island.rst
    shortest_edge_paths.rst

@@ -33,7 +33,7 @@ Frames
    (unless *Cyclic* is enabled).
 
    If you want to play the whole video, you can click
-   :ref:`Match Movie Length <bpy.ops.image.match_movie_length>` in the Image Editor's Sidebar,
+   :ref:`bpy.ops.image.match_movie_length` in the Image Editor's Sidebar,
    then copy the *Frames* from there to the node.
 
 Start Frame

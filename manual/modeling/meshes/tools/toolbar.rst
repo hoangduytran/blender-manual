@@ -9,11 +9,11 @@ Mesh Edit Mode tools:
 :ref:`Select <tool-select-tweak>`
    Select or move.
 
-   :ref:`Select Box <tool-select-box>`
+   :ref:`tool-select-box`
       Select geometry by dragging a box.
-   :ref:`Select Circle <tool-select-circle>`
+   :ref:`tool-select-circle`
       Select geometry by dragging a circle.
-   :ref:`Select Lasso <tool-select-lasso>`
+   :ref:`tool-select-lasso`
       Select geometry by drawing a lasso.
 
 Cursor
@@ -28,38 +28,40 @@ Rotate
 Scale
    Scale tool.
 
-   :ref:`Scale Cage <tool-scale-cage>`
+   :ref:`tool-scale-cage`
       Change the scale of an object by controlling its cage.
 
 Transform
    Tool to adjust the objects translation, rotations and scale.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotation.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previous drawn annotations.
 
-:ref:`Measure <tool-measure>`
+:ref:`tool-measure`
    Measure distances in the scene.
 
-:ref:`Add Cube <tool-add-cube>`
+:ref:`tool-add-cube`
    Interactively add a cube mesh object.
 
-   :ref:`Add Cone <tool-add-cone>`
+   :ref:`tool-add-cone`
       Interactively add a cone mesh object.
-   :ref:`Add Cylinder <tool-add-cylinder>`
+   :ref:`tool-add-cylinder`
       Interactively add a cylinder mesh object.
-   :ref:`Add UV Sphere <tool-add-uvsphere>`
+   :ref:`tool-add-quadsphere`
+      Interactively add a quad sphere mesh object.
+   :ref:`tool-add-uvsphere`
       Interactively add a UV sphere mesh object.
-   :ref:`Add Icosphere <tool-add-icosphere>`
+   :ref:`tool-add-icosphere`
       Interactively add an icosphere mesh object.
 
-:ref:`Extrude Region <tool-mesh-extrude_region>`
+:ref:`tool-mesh-extrude_region`
    Extrude the selected region together freely or along an axis.
 
    :doc:`Extrude Manifold </modeling/meshes/tools/extrude_manifold>`
@@ -71,11 +73,11 @@ Transform
    :ref:`Extrude To Cursor <tool-mesh-extrude_cursor>`
       Extrude selected vertices, edges or faces towards the mouse cursor.
 
-:ref:`Inset Faces <tool-mesh-inset_faces>`
+:ref:`tool-mesh-inset_faces`
    Inset selected faces.
 :ref:`Bevel <tool-mesh-bevel>`
    Create a bevel from the selected elements.
-:ref:`Loop Cut <tool-mesh-loop_cut>`
+:ref:`tool-mesh-loop_cut`
    Create a loop cut along the mesh.
 
    :ref:`Offset Edge Loop Cut <bpy.ops.mesh.offset_edge_loops_slide>`
@@ -84,37 +86,37 @@ Transform
 :ref:`Knife <tool-mesh-knife>`
    Create a knife cut in the mesh. Press enter to confirm the cut.
 
-   :ref:`Bisect <tool-mesh-bisect>`
+   :ref:`tool-mesh-bisect`
       Bisect the mesh.
 
-:ref:`Poly Build <tool-mesh-poly-build>`
+:ref:`tool-mesh-poly-build`
    Create geometry by adding vertices one by one.
 
-:ref:`Spin <tool-mesh-spin>`
+:ref:`tool-mesh-spin`
    Create new geometry by extruding and rotating.
 
 :ref:`Smooth <tool-mesh-smooth>`
    Flatten angles of selected vertices.
 
-   :ref:`Randomize <bpy.ops.transform.vertex_random>`
+   :ref:`bpy.ops.transform.vertex_random`
       Randomize selected vertices.
 
-:ref:`Edge Slide <tool-mesh-edge_slide>`
+:ref:`tool-mesh-edge_slide`
    Slide edge along a face.
 
    :ref:`Vertex Slide <tool-mesh-vertex-slide>`
       Slide vertex along an edge.
 
-:ref:`Shrink/Fatten <tool-mesh-shrink-fatten>`
+:ref:`tool-mesh-shrink-fatten`
    Move the selected vertices along their normals.
 
-   :ref:`Push/Pull <tool-transform-push_pull>`
+   :ref:`tool-transform-push_pull`
       Move the selected elements away from/towards the pivot point.
 
-:ref:`Shear <tool-transform-shear>`
+:ref:`tool-transform-shear`
    Shear selected elements.
 
-   :ref:`To Sphere <tool-transform-to_sphere>`
+   :ref:`tool-transform-to_sphere`
       Move vertices outwards in a spherical shape around object center.
 
 :ref:`Rip Region <tool-mesh-rip_region>`

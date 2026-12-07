@@ -108,7 +108,7 @@ Annotations
 
 Camera Guides
    Show camera guides
-   (:ref:`Safe Areas <bpy.types.DisplaySafeAreas>` & :ref:`Composition Guides <bpy.types.Camera.show_composition>`).
+   (:ref:`bpy.types.DisplaySafeAreas` & :ref:`bpy.types.Camera.show_composition`).
    Only available in :ref:`camera view <bpy.ops.view3d.view_camera>`.
 
 .. _bpy.types.View3DOverlay.show_look_dev:
@@ -130,7 +130,7 @@ Extras
    This also influences the display of:
 
    - Rigid Body :ref:`Collision Shape <bpy.types.RigidBodyObject.collision_shape>`
-   - Object :ref:`Texture Space <bpy.types.Object.show_texture_space>`
+   - Object :ref:`bpy.types.Object.show_texture_space`
 
 .. _bpy.types.View3DOverlay.show_light_colors:
 
@@ -445,7 +445,7 @@ Mask
 .. _bpy.types.View3DOverlay.sculpt_mode_face_sets_opacity:
 
 Face Sets
-   Show :ref:`Face Sets <sculpting-editing-facesets>` as overlays on an object.
+   Show :ref:`sculpting-editing-facesets` as overlays on an object.
    The opacity of the overlay can be adjusted.
 
 

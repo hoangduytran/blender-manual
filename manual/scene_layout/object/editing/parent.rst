@@ -85,7 +85,7 @@ which sits between the :term:`transform <Transform>` of the parent and the child
 
 When objects are parented with :kbd:`Ctrl-P`, Parent Inverse matrix is updated.
 Depending on the choice in the Set Parent menu, the object's local location,
-rotation, and scale are also updated. For more details, see :ref:`Object Parent <object-parenting>`.
+rotation, and scale are also updated. For more details, see :ref:`object-parenting`.
 
 The Parent Inverse matrix can be cleared by using :ref:`Clear Parent Inverse <bpy.ops.object.parent_clear>`.
 
@@ -264,7 +264,7 @@ In *Object Mode*, select the child/children and then the parent object.
 that defines a single point, or select three vertices that define an area
 (the three vertices do not have to form a complete face;
 they can be any three vertices of the parent object),
-and then press :kbd:`Ctrl-P` and confirm.
+and then press :kbd:`Ctrl-P` to set the vertex parent.
 
 At this point, if a single vertex was selected,
 a relationship/parenting line will be drawn from the vertex to the child/children. If three

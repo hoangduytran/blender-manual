@@ -7,7 +7,7 @@ These panels can be found in the *Data* tab of the :doc:`/editors/properties_edi
 editor after selecting a mesh object.
 
 Mesh data-block
-   The :ref:`Data-Block Menu <ui-data-block>` at the top can be used to make the object point
+   The :ref:`ui-data-block` at the top can be used to make the object point
    to different mesh :doc:`object data </scene_layout/object/introduction>`.
 
 

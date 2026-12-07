@@ -49,7 +49,7 @@ Below the Image Editor is the Compositor editor, where node trees are created
 and edited.
 See :doc:`Compositor </compositing/index>` for an introduction to node-based compositing.
 
-The Compositor includes an :ref:`Asset Shelf <ui-region-asset_shelf>`,
+The Compositor includes an :ref:`ui-region-asset_shelf`,
 which allows compositing node group assets to be quickly dragged and dropped
 into the node tree.
 This makes it easy to reuse common effects, utilities, and production-ready node groups.

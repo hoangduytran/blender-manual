@@ -106,7 +106,7 @@ Bounces
 
 In reality light will bounce a huge number of times due to the speed of light being very high.
 In practice more bounces will introduce more noise, and it might be good to use something like
-the Limited Global Illumination preset in the :ref:`Light Paths <render-cycles-integrator-light-paths>`
+the Limited Global Illumination preset in the :ref:`render-cycles-integrator-light-paths`
 Section that uses *fewer* bounces for different shader types.
 Diffuse surfaces typically can get away with fewer bounces,
 while glossy surfaces need a few more,
@@ -167,7 +167,7 @@ Many renderers will typically disable caustics by default.
 
 However, using *No Caustics* will result in missing light,
 and it still does not cover the case where a sharp glossy reflection is viewed through a soft glossy reflection.
-There is a :ref:`Filter Glossy <bpy.types.CyclesRenderSettings.blur_glossy>` option
+There is a :ref:`bpy.types.CyclesRenderSettings.blur_glossy` option
 to reduce the noise from such cases at the cost of accuracy.
 This will blur the sharp glossy reflection to make it easier to find, by increasing the shader Roughness.
 
@@ -290,7 +290,7 @@ Denoising
 Even with all the settings described above there will always end
 up being some render noise no matter how many samples you use.
 To fix this there is a post-processing technique to cleanup the final bit of noise.
-To use this enable :ref:`Denoising <render-cycles-settings-viewport-denoising>`
+To use this enable :ref:`render-cycles-settings-viewport-denoising`
 in the *Render* tab of the Properties.
 
 Below is an example render by

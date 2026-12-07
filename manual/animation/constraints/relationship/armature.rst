@@ -64,7 +64,7 @@ Bones
 
 The list of target bones used to transform the owner.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The armature object containing the bone. Unlike the modifier, the constraint can use bones
    from different armatures.
 

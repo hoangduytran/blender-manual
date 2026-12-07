@@ -29,7 +29,7 @@ Name
    Enable or disable the constraint. Disabling a constraint turns off its effects while keeping
    its settings around for the future.
 
-   Another way of disabling a constraint is to set its :ref:`Influence <bpy.types.constraint.influence>`
+   Another way of disabling a constraint is to set its :ref:`bpy.types.constraint.influence`
    to zero. Unlike the *Enabled* setting, this can be animated.
 
 :bl-icon:`downarrow_hlt` Extras

@@ -138,7 +138,7 @@ and press :kbd:`Alt-Q`.
 
 .. seealso::
 
-   :ref:`Lock Object Modes <bpy.types.ToolSettings.lock_object_mode>` for
+   :ref:`bpy.types.ToolSettings.lock_object_mode` for
    preventing *accidental* mode changes.
 
 

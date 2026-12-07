@@ -16,7 +16,7 @@ Options
 
    Copy Transforms constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The object or bone whose transforms to copy.
 
 Remove Target Shear

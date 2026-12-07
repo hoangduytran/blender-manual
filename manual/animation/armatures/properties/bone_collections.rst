@@ -19,7 +19,8 @@ Bone Collections
 
    The Bone Collections panel in the Armature properties.
 
-This panel contains a :ref:`ui-tree-view` to manage :doc:`Bone Collection </animation/armatures/bones/bone_collections>`
+This panel contains a :ref:`ui-tree-view` to manage
+:doc:`Bone Collection </animation/armatures/bones/bone_collections>`
 From this panel, Bone Collections can be created, deleted, re-arranged, and more.
 
 Collections can be renamed by double clicking on the name, or right clicking and selecting *Rename*.
@@ -146,4 +147,4 @@ Custom Properties
 =================
 
 Create and manage your own properties to store data in the Bone Collection's data-block.
-See the :ref:`Custom Properties <files-data_blocks-custom-properties>` page for more information.
+See the :ref:`files-data_blocks-custom-properties` page for more information.

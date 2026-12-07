@@ -15,7 +15,7 @@ Action Strips
 
 An action strip plays the keyframes inside an :doc:`action </animation/actions>`.
 You can create one using :menuselection:`Add --> Action`. Another way is to click
-:ref:`Push Down Action <bpy.ops.nla.action_pushdown>` in the NLA's Action Track --
+:ref:`bpy.ops.nla.action_pushdown` in the NLA's Action Track --
 this will create a strip based on the object's active action.
 
 Multiple strips can reference the same action, so that you can potentially change

@@ -138,7 +138,7 @@ Variable Type
       .. tip::
 
          The easiest way to create a variable of this type is to use
-         the :ref:`Copy As New Driver <bpy.ops.ui.copy_as_driver_button>`
+         the :ref:`bpy.ops.ui.copy_as_driver_button`
          context menu option of the input property, and paste the result
          into the driver via :ref:`Paste Driver Variables <drivers-variables>`.
 
@@ -300,6 +300,10 @@ Expression
    The expression has access to a set of standard constants and math functions from ``math``,
    ``bl_math`` and other modules, provided in the *Driver Namespace*. For an example of adding
    a custom function to the namespace, see the :ref:`driver namespace example <driver-namespace>`.
+
+   The built-in ``depsgraph`` variable refers to the dependency graph currently evaluating the driver.
+   It can be used directly or passed to a custom driver function when evaluation context is required.
+   See the :ref:`dependency graph example <driver-dependency-graph>`.
 
    For performance reasons it is best to use the `Simple Expressions`_ subset as much as possible.
 

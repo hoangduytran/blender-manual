@@ -7,7 +7,7 @@ Subdivision
 
    :Panel:     :menuselection:`Render --> Subdivision`
 
-These settings are used to control :ref:`Adaptive Subdivision <modifiers-generate-subsurf-adaptive-subdivision>`.
+These settings are used to control :ref:`modifiers-generate-subsurf-adaptive-subdivision`.
 
 .. _bpy.types.CyclesRenderSettings.preview_dicing_rate:
 .. _bpy.types.CyclesRenderSettings.dicing_rate:

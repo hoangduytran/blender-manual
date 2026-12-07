@@ -43,8 +43,8 @@ View Menu
 Toolbar :kbd:`T`
    Show or hide the tab panel on the left for creating and manipulating markers and masks.
 Sidebar :kbd:`N`
-   Show or hide the :ref:`Sidebar <ui-region-sidebar>`.
-:ref:`Adjust Last Operation <bpy.ops.screen.redo_last>`
+   Show or hide the :ref:`ui-region-sidebar`.
+:ref:`bpy.ops.screen.redo_last`
    Display a pop-up panel to alter the properties of the last
    completed operation.
 
@@ -60,7 +60,7 @@ Frame All :kbd:`Home`
 Frame Selected :kbd:`NumpadPeriod`
    Zooms and pans the view to focus on the selected items.
 Center View to Cursor :guilabel:`Mask Mode`
-   Pans the view so that the :ref:`2D Cursor <editors-clip-2d_cursor>` is in the center.
+   Pans the view so that the :ref:`editors-clip-2d_cursor` is in the center.
 Zoom
    Menu with convenient zoom levels and operations.
    The zoom levels are calculated based on the images resolution compared to the screen resolution.

@@ -26,7 +26,7 @@ Options
 
    Spline IK constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The Curve whose shape to match.
 
 :ref:`bpy.types.constraint.influence`

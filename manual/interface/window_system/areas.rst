@@ -35,7 +35,7 @@ which are geared towards particular tasks (modeling, animating and so on).
 .. tip::
 
    - The size of the border around areas can be adjusted in the
-     user preferences with :ref:`Border Width <bpy.types.PreferencesView.border_width>`.
+     user preferences with :ref:`bpy.types.PreferencesView.border_width`.
    - Handles can be enabled to always remain visible, which can help with area management on touch-enabled
      devices. See :ref:`bpy.types.PreferencesView.show_area_handle`.
 
@@ -61,8 +61,8 @@ a double-headed arrow, then click and drag.
 Docking
 =======
 
-Docking describes several ways an area a user can interactively manipulate
-the size and location of areas along with splitting an area into new areas.
+Docking describes several ways a user can interactively manipulate the
+size and location of areas along with splitting an area into new areas.
 
 To start the interactive process, placing the mouse cursor
 in an area corner will change the cursor to a cross (+).
@@ -85,7 +85,6 @@ Joining
 
 Dragging from an area corner into the space of a second area will *join* two areas.
 The areas that will be joined will be displayed brighter.
-
 
 
 .. _bpy.ops.screen.area_split:
@@ -144,15 +143,12 @@ Maximize Area
    :Menu:      :menuselection:`View --> Area --> Toggle Maximize Area`
    :Shortcut:  :kbd:`Ctrl-Spacebar`
 
-Expands the editor area so it fills the whole window, while keeping the Topbar and Status Bar visible.
+Expands the editor area so it fills the whole window, keeping only the editor's menu bar and status bar visible.
 This is useful for focusing on a single editor (e.g. 3D Viewport, Shader Editor) without changing your workspace
 layout.
 
-In the 3D Viewport, maximizing the area temporarily hides:
-
-- :ref:`Navigation Gizmos <navigation-gizmo>`
-- :ref:`bpy.types.View3DOverlay.show_text` overlay
-- :ref:`bpy.types.View3DOverlay.show_stats` overlay
+Unlike :ref:`focus-mode`, the editor's menu bar and
+status bar remain visible.
 
 To return to normal size, use the shortcut again or click the *Back to Previous* button in the Topbar.
 
@@ -169,6 +165,8 @@ Restore Area
 
 Returns the maximized area back to its original size and restores the previous screen layout.
 
+
+.. _focus-mode:
 
 Focus Mode
 ==========

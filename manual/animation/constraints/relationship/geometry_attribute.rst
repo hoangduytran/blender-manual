@@ -17,7 +17,7 @@ Options
 
    Geometry Attribute constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The target object to retrieve geometry from.
    The supported geometry types are Mesh, Curve, Point Cloud, and Instance.
 
@@ -29,7 +29,7 @@ Attribute Name
    The default attribute name is position.
 
 Data Type
-   Data type of the sampled attribute. 
+   Data type of the sampled attribute.
    The type will determine which components will be used for transforming the constraint object.
 
    :Vector:
@@ -57,7 +57,7 @@ Domain
       Instance domain from an Instance.
 
 Sample Index
-   Index of the geometry element to sample the attribute. 
+   Index of the geometry element to sample the attribute.
    Index values are clamped to what is present on the target geometry.
 
 Mix Mode

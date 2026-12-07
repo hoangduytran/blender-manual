@@ -25,7 +25,7 @@ Vertex Selection Mode:
    Amount of Connecting Edges
       Compare the number of neighboring edges.
    Vertex Crease
-      Compare the :ref:`Crease <modeling-vertex-crease-subdivision>` value.
+      Compare the :ref:`modeling-vertex-crease-subdivision` value.
 
 Edge Selection Mode:
    Length
@@ -37,9 +37,9 @@ Edge Selection Mode:
    Face Angles
       Compare the angle between the two neighboring faces.
    Crease
-      Compare the :ref:`Crease <modeling-edges-crease-subdivision>` value.
+      Compare the :ref:`modeling-edges-crease-subdivision` value.
    Bevel
-      Compare the :ref:`Bevel Weight <modeling-edges-bevel-weight>`.
+      Compare the :ref:`modeling-edges-bevel-weight`.
    Seam
       Compare the :doc:`UV Seam </modeling/meshes/uv/unwrapping/seams>` mark.
    Sharpness

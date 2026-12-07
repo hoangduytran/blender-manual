@@ -6,15 +6,8 @@ Editing Tools
 .. figure:: /images/grease-pencil_modes_edit_tools_toolbar.png
    :align: right
 
-:ref:`Select <tool-select-tweak>`
-   Select or moved.
-
-   :ref:`Select Box <tool-select-box>`
-      Select geometry by dragging a box.
-   :ref:`Select Circle <tool-select-circle>`
-      Select geometry by painting on it.
-   :ref:`Select Lasso <tool-select-lasso>`
-      Select geometry by drawing a lasso.
+:doc:`Selection Tools </grease_pencil/modes/selection>`
+   Select points, strokes, or segments with the selection tools.
 
 Cursor
    Change the location of the 3D Cursor.
@@ -28,13 +21,13 @@ Rotate
 Scale
    Scale tool.
 
-   :ref:`Scale Cage <tool-scale-cage>`
+   :ref:`tool-scale-cage`
       Change the scale of an object by controlling its cage.
 
 Transform
    Tool to adjust the objects translation, rotations and scale.
 
-:ref:`Pen <tool-grease-pencil-edit-pen>`
+:ref:`tool-grease-pencil-edit-pen`
    Tool for creating and modifying :ref:`Bézier <curve-spline-types>` strokes.
 
 Radius :kbd:`Alt-S`
@@ -49,18 +42,18 @@ Shear :kbd:`Shift-Ctrl-Alt-S`
    To Sphere :kbd:`Shift-Alt-S`
       Move selected points outward in a spherical shape around the selected strokes' center.
 
-:ref:`Interpolate <tool-grease-pencil-draw-interpolate>` :kbd:`Ctrl-E`
+:ref:`tool-grease-pencil-draw-interpolate` :kbd:`Ctrl-E`
    Automatically create a breakdown keyframe between two normal keyframes.
 
 Gradient
    Draw a line to set the fill material gradient for the selected strokes.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotation.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previous drawn annotations.

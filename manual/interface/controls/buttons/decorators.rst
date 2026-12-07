@@ -25,4 +25,4 @@ Decorators make it quick and easy to glance over properties and see their state.
 
 .. seealso::
 
-   :ref:`State Colors <animation-state-colors>`
+   :ref:`animation-state-colors`

@@ -105,7 +105,7 @@ Show Missing Media
 
 The 2D Cursor is the white-red circle with a crosshair that is shown in the preview region
 (provided that the :ref:`2D Cursor overlay <bpy.types.SequencerPreviewOverlay.show_cursor>`
-is enabled). It can be used as a :ref:`Pivot Point <bpy.types.SequencerToolSettings.pivot_point>`
+is enabled). It can be used as a :ref:`bpy.types.SequencerToolSettings.pivot_point`
 for rotating and scaling images.
 
 .. _bpy.types.SpaceSequenceEditor.cursor_location:
@@ -179,6 +179,40 @@ Shows guides indicating the video area where content can be seen across all scre
    :ref:`Camera Safe Areas <bpy.types.DisplaySafeAreas>`.
 
 
+.. _sequencer-preview-compositions_guides:
+
+Composition Guides
+------------------
+
+*Composition Guides* enable overlays onto the preview display that can help when framing a shot.
+
+Thirds
+   Adds lines dividing the frame in thirds vertically and horizontally.
+
+Center -- Center
+      Adds lines dividing the frame in half vertically and horizontally.
+Center -- Diagonal
+      Adds lines connecting opposite corners.
+
+Golden -- Ratio
+   Divides the width and height into golden proportions (about 0.618 of the size from all sides of the frame).
+Golden -- Triangle A
+   Displays a diagonal line from the lower left to upper right corners,
+   then adds perpendicular lines that pass through the top left and bottom right corners.
+Golden -- Triangle B
+   Same as A, but with the opposite corners.
+
+Harmony -- Triangle A
+   Displays a diagonal line from the lower left to upper right corners,
+   then lines from the top left and bottom right corners to 0.618 the lengths of the opposite side.
+Harmony -- Triangle B
+   Same as A, but with the opposite corners.
+
+Color
+   Sets the display color and opacity (alpha) used for all composition guide overlays.
+   Useful for adjusting visibility depending on the brightness or contrast of the underlying shot.
+
+
 Scene Strip Display
 -------------------
 
@@ -194,7 +228,7 @@ are displayed in the preview.
 .. _bpy.types.RenderSettings.sequencer_gl_preview:
 
 Shading
-   The :ref:`shading mode <view3d-viewport-shading>` to use.
+   The :ref:`shading mode <bpy.types.View3DShading>` to use.
 
 .. _bpy.types.RenderSettings.use_sequencer_override_scene_strip:
 

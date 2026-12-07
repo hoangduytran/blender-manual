@@ -32,7 +32,7 @@ To use Open Shading Language (OSL) in Blender, follow these steps:
 #. **Enable OSL Rendering**
 
    In the :menuselection:`Render Properties` enable
-   :ref:`Open Shading Language <bpy.types.CyclesRenderSettings.shading_system>`.
+   :ref:`bpy.types.CyclesRenderSettings.shading_system`.
 
 #. **Add a Script Node**
 
@@ -96,40 +96,61 @@ see the :doc:`shader nodes manual </render/shader_nodes/shader/index>`.
 BSDF
 ----
 
-- ``diffuse(N)``
-- ``oren_nayar(N, roughness)``
-- ``diffuse_ramp(N, colors[8])``
-- ``phong_ramp(N, exponent, colors[8])``
-- ``diffuse_toon(N, size, smooth)``
-- ``glossy_toon(N, size, smooth)``
-- ``translucent(N)``
-- ``reflection(N)``
-- ``refraction(N, ior)``
-- ``transparent()``
-- ``microfacet_ggx(N, roughness)``
-- ``microfacet_ggx_aniso(N, T, ax, ay)``
-- ``microfacet_ggx_refraction(N, roughness, ior)``
-- ``microfacet_beckmann(N, roughness)``
-- ``microfacet_beckmann_aniso(N, T, ax, ay)``
-- ``microfacet_beckmann_refraction(N, roughness, ior)``
-- ``ashikhmin_shirley(N, T, ax, ay)``
-- ``ashikhmin_velvet(N, roughness)``
+.. function:: diffuse(normal N)
+.. function:: oren_nayar(normal N, float roughness)
+.. function:: diffuse_ramp(normal N, color colors[8])
+.. function:: phong_ramp(normal N, float exponent, color colors[8])
+.. function:: diffuse_toon(normal N, float size, float smooth)
+.. function:: glossy_toon(normal N, float size, float smooth)
+.. function:: translucent(normal N)
+.. function:: reflection(normal N)
+.. function:: refraction(normal N, float ior)
+.. function:: transparent()
+.. function:: ashikhmin_velvet(normal N, float sigma)
+.. function:: microfacet_multi_ggx_aniso(normal N, vector T, float ax, float ay, color C)
+.. function:: microfacet_multi_ggx_glass(normal N, float alpha, float eta, color C)
+.. function:: microfacet_f82_tint(distribution, N, T, alpha_x, alpha_y, f0, f82)
+
+   Artistic-friendly conductor BSDF with normal and edge tint, to simulate materials with complex IOR. Based on the `Adobe F82-Tint model <https://helpx.adobe.com/content/dam/substance-3d/general-knowledge/asm/Adobe%20Standard%20Material%20-%20Technical%20Documentation%20-%20May2023.pdf>`__.
+
+   :type distribution: string
+   :arg distribution: Light scattering distribution on the rough surface.
+
+      - ``multi_ggx``:
+        GGX microfacet distribution, takes multiple scattering events between microfacets into account, gives energy conserving results.
+      - ``ggx``:
+        GGX microfacet distribution without energy conservation, can look excessively dark at higher roughness.
+      - ``beckmann``:
+        Beckmann microfacet distribution.
+   :type N: vector
+   :arg N: Normal vector at the shading point.
+   :type T: vector
+   :arg T: Tangent vector at the shading point.
+   :type alpha_x: float
+   :arg alpha_x: Surface roughness in the U direction with a perceptually linear response over its range.
+   :type alpha_y: float
+   :arg alpha_y: Surface roughness in the V direction with a perceptually linear response over its range.
+   :type f0: color
+   :arg f0: Color of the material when viewed straight on.
+   :type f82: color
+   :arg f82: Edge tint, color of the material when viewed at a 82° angle.
 
 
 Hair
 ----
 
-- ``hair_reflection(N, roughnessu, roughnessv, T, offset)``
-- ``hair_transmission(N, roughnessu, roughnessv, T, offset)``
-- ``principled_hair(N, absorption, roughness, radial_roughness, coat, offset, IOR)``
+.. function:: hair_reflection(normal N, float roughness_u, float roughness_v, vector T, float offset)
+.. function:: hair_transmission(normal N, float roughness_u, float roughness_v, vector T, float offset)
+.. function:: hair_chiang(normal N, color sigma, float roughness_u, float roughness_v, float coat, float alpha, float eta)
+.. function:: hair_huang(normal N, color sigma, float roughness, float tilt, float eta, float aspect_ratio, float r_lobe, float tt_lobe, float trt_lobe)
 
 
 BSSRDF
 ------
 
-Used to simulate subsurface scattering.
-
 .. function:: bssrdf(method, N, radius, albedo)
+
+   Used to simulate subsurface scattering.
 
    :type method: string
    :arg method:
@@ -166,17 +187,20 @@ Used to simulate subsurface scattering.
 Volume
 ------
 
-- ``henyey_greenstein(g)``
-- ``absorption()``
+.. function:: henyey_greenstein(float g)
+.. function:: fournier_forand(float B, float IOR)
+.. function:: draine(float g, float alpha)
+.. function:: rayleigh()
+.. function:: absorption()
 
 
 Other
 -----
 
-- ``emission()``
-- ``ambient_occlusion()``
-- ``holdout()``
-- ``background()``
+.. function:: emission()
+.. function:: ray_portal_bsdf(vector position, vector direction)
+.. function:: holdout()
+.. function:: background()
 
 
 Attributes
@@ -283,33 +307,8 @@ The following metadata entries are supported:
 ``[[ string widget = "null" ]]``
    Hides the parameter from the user interface.
 
-``[[ string widget = "boolean" ]]`` or ``[[ string widget = "checkbox" ]]``
+``[[ string widget = "boolean" ]]`` or ``[[ string widget = "checkBox" ]]``
    Displays an integer parameter as a boolean checkbox.
-
-``[[ string widget = "filename" ]]``
-   Displays the parameter as a file path selector.
-
-``[[ string widget = "mapper", string options = "left:0|right:1" ]]``
-   Displays an integer parameter as an enumerated menu.
-   The *options* string defines a list of label-value pairs separated by ``|``.
-
-``[[ string vecsemantics = "POINT" ]]``
-   Marks a vector parameter as a translation input (position vector).
-
-``[[ string vecsemantics = "NORMAL" ]]``
-   Marks a vector parameter as a normal input (direction vector).
-
-``[[ string unit = "radians" ]]``
-   Marks a float parameter as an angle input, displayed in radians.
-
-``[[ string unit = "m" ]]``
-   Marks a float parameter as a distance input, displayed in meters.
-
-``[[ string unit = "mm" ]]``
-   Marks a float parameter as a distance input, displayed in millimeters.
-
-``[[ string unit = "s" ]]`` or ``[[ string unit = "sec" ]]``
-   Marks a float parameter as a time input, displayed in seconds.
 
 
 Limitations

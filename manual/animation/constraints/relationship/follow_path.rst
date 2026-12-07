@@ -69,7 +69,7 @@ Options
 
    Follow Path constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The Curve object to follow.
 
 Offset :guilabel:`Fixed Position disabled`

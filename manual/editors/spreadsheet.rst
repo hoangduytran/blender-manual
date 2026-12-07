@@ -42,7 +42,7 @@ Toolbar :kbd:`T`
 .. _bpy.types.SpaceSpreadsheet.show_region_ui:
 
 Sidebar :kbd:`N`
-   Show or hide the :ref:`Sidebar <ui-region-sidebar>`.
+   Show or hide the :ref:`ui-region-sidebar`.
 
 ----------
 
@@ -56,7 +56,6 @@ Internal Attributes
 Area
    Area controls. See the :doc:`user interface </interface/window_system/areas>`
    documentation for more information.
-
 
 
 Main Region

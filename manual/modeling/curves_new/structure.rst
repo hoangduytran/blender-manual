@@ -78,16 +78,16 @@ Bézier curves support four handle types, which can be changed with :kbd:`V`:
 
 :Automatic:
    Automatically adjusts handle length and direction for the smoothest curve.
-   Displayed as yellow handles. Converts to *Aligned* when moved.
+   Displayed as red handles. Converts to *Aligned* when moved.
 :Vector:
    Handles point directly toward adjacent control points, enabling straight lines or sharp corners.
-   Displayed as green handles. Converts to *Free* when moved.
+   Displayed as blue handles. Converts to *Free* when moved.
 :Aligned:
    Handles remain on a straight line, ensuring smooth, continuous curves.
-   Displayed as purple handles.
+   Displayed as green handles.
 :Free:
    Handles move independently, allowing for asymmetric curves.
-   Displayed as black handles.
+   Displayed as yellow handles.
 
 .. note::
 
@@ -121,14 +121,14 @@ For more information, refer to the `Wikipedia page <https://en.wikipedia.org/wik
    If all control points have the same weight, their influences cancel out.
    Differences in weight cause the curve to move toward or away from specific control points.
 
-.. _curves-catmullrom
+
+.. _curves-catmullrom:
 
 Catmull Rom
 -----------
 
-Catmull Rom splines are a spline type which generates a smooth curve which passes through all control points. The advantage
-over Bézier curves is that the direction in each control point is derived from the previous and next point. This makes them
-less flexible, but since they don't need to store extra data for the handles Catmull Rom splines are more lightweight. This
-makes them a good choice for hair curves or generated vegetation.
-
-
+Catmull Rom splines are a spline type which generates a smooth curve which passes through all control points.
+The advantage over Bézier curves is that the direction in each control point
+is derived from the previous and next point. This makes them less flexible,
+but since they don't need to store extra data for the handles Catmull Rom splines are more lightweight.
+This makes them a good choice for hair curves or generated vegetation.

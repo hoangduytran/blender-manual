@@ -1,3 +1,4 @@
+.. _asset_libraries-index:
 
 ###################
   Asset Libraries
@@ -8,3 +9,4 @@
 
    introduction.rst
    catalogs.rst
+   remote_asset_libraries.rst

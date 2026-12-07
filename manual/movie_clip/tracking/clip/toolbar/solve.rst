@@ -50,12 +50,12 @@ Refine
    .. _bpy.types.MovieTrackingSettings.refine_intrinsics_focal_length:
 
    Focal Length
-      Refine the camera's :ref:`Focal Length <bpy.types.MovieTrackingCamera.focal_length>`.
+      Refine the camera's :ref:`bpy.types.MovieTrackingCamera.focal_length`.
 
    .. _bpy.types.MovieTrackingSettings.refine_intrinsics_principal_point:
 
    Optical Center
-      Refine the camera's :ref:`Optical Center <bpy.types.MovieTrackingCamera.principal_point>`.
+      Refine the camera's :ref:`bpy.types.MovieTrackingCamera.principal_point`.
 
    .. _bpy.types.MovieTrackingSettings.refine_intrinsics_radial_distortion:
 

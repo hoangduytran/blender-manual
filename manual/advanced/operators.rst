@@ -11,7 +11,7 @@ Operator Cheat Sheet
 .. reference::
 
    :Menu:      :menuselection:`Help --> Operator Cheat Sheet`
-   :Context:   Enable :ref:`Developer Extras <bpy.types.PreferencesView.show_developer_ui>`
+   :Context:   Enable :ref:`bpy.types.PreferencesView.show_developer_ui`
 
 Creates a text file in the Text Editor that gives a list of all operators
 and their default values in Python syntax, along with the generated docs.
@@ -50,7 +50,7 @@ Memory Statistics
    :Menu:      :menuselection:`Topbar --> Blender --> System --> Memory Statistics`
 
 This operator which can be found by searching "Memory Statistics"
-with the :ref:`Operator Search <bpy.ops.wm.search_operator>`
+with the :ref:`bpy.ops.wm.search_operator`
 will print useful information about memory objects, their size and user count.
 
 .. important::

@@ -38,7 +38,7 @@ h3 {
 h4,
 h5,
 h6,
-.rubric {
+p.rubric {
 	margin-top: 1.25rem;
 	margin-bottom: 0.75rem;
 	font-size: 1.125em;
@@ -88,7 +88,7 @@ dl dt {
 /* Fixes to field list, see #104636 */
 dl.field-list {
 	display: grid;
-	grid-template-columns: auto minmax(80%, 95%);
+	grid-template-columns: max-content minmax(0, 1fr);
 	row-gap: 0.125em;
 }
 
@@ -107,7 +107,7 @@ dl.field-list > dd > p:last-child {
 /* Revert back to normal definitions for field lists on mobile
    inside a definition (gives more room for definition text). */
 @media (max-width: calc(67em / 2)) {
-	dd > dl.field-list  {
+	dl.field-list  {
 		grid-template-columns: unset;
     }
 }
@@ -412,3 +412,595 @@ a.external:not(figure > a.external) {
 }
 
 /* End footer contribute link */
+
+/* Start English reading-hint pill.
+   The bracketed English hint inside translated text (e.g. "[Add-ons]") is
+   wrapped in <span class="i18n-en-hint"> by repeatable_builder before each HTML
+   page is written. Direct nodes and generated navigation share this one class;
+   no browser-time JavaScript mutation is required. The wrapper drops the
+   delimiters; this rule renders the hint smaller and muted so it stays present
+   but unobtrusive. */
+/* .i18n-en-hint      -> English reading-hint in brackets (body content).
+   .i18n-native-hint  -> native-translation reading-hint in brackets (glossary
+                     terms, which keep the English term first). Language-neutral:
+                     the bracket holds whatever the target language is (vi, ru,
+                     ...). Same pill look; separate classes so the two reading
+                     directions can be styled or toggled independently.
+
+   Every pill value is exposed as a `--i18n-hint-*` custom property on :root so
+   the look can be adjusted *at run time* -- from devtools, a user stylesheet,
+   or a small JS toggle -- without rebuilding the docs. Restyle every pill at
+   once by overriding a variable on :root, e.g.:
+       document.documentElement.style.setProperty('--i18n-hint-font-size', '0.6em');
+   The context rules below (links, sidebar, card, print) only re-point the few
+   variables that differ in that context. */
+:root {
+	/* Shared pill appearance. */
+	--i18n-hint-font-size: 0.72em;
+	--i18n-hint-font-weight: 400;
+	--i18n-hint-line-height: 1;
+	--i18n-hint-vertical-align: 0.12em;   /* nudge up to sit mid-cap-height */
+	--i18n-hint-margin-start: 0.35em;
+	--i18n-hint-padding: 0.15em 0.5em;
+	--i18n-hint-radius: 999px;            /* pill */
+	--i18n-hint-border-width: 1px;
+	/* The colour tokens (--i18n-hint-color/-bg/-border-color) are intentionally
+	   NOT declared here. They would resolve to Furo's --color-* theme variables,
+	   which Furo declares on <body> (and body[data-theme=dark]), not on :root —
+	   so a `var(--color-background-secondary)` evaluated at :root computes to the
+	   guaranteed-invalid value and the pill loses its background/border. The pill
+	   rule below instead reads the Furo variables directly (resolved in <body>
+	   scope, so light/dark both work) via a var() fallback, while still letting
+	   you override a colour at runtime by setting --i18n-hint-bg etc. on :root. */
+
+	/* Sidebar context: already-small font, tighter gap, no border. */
+	--i18n-hint-sidebar-font-size: 0.85em;
+	--i18n-hint-sidebar-padding: 0 0.35em;
+	--i18n-hint-sidebar-margin-start: 0.25em;
+
+	/* Homepage card context: the card title forces 1.3em bold on its spans, so
+	   pull the pill back to ~half that size and the canonical (non-bold) weight. */
+	--i18n-hint-card-font-size: 0.65em;
+	--i18n-hint-card-font-weight: 400;
+
+	/* Print context: drop the pill chrome and restore literal brackets. */
+	--i18n-hint-print-font-size: 0.85em;
+}
+
+.i18n-en-hint,
+.i18n-native-hint {
+	display: inline-block;
+	font-size: var(--i18n-hint-font-size);
+	font-weight: var(--i18n-hint-font-weight);
+	line-height: var(--i18n-hint-line-height);
+	vertical-align: var(--i18n-hint-vertical-align);
+	margin-inline-start: var(--i18n-hint-margin-start);
+	padding: var(--i18n-hint-padding);
+	border-radius: var(--i18n-hint-radius);
+	/* Fallback resolves the Furo theme variable in <body> scope (see :root note);
+	   set --i18n-hint-* on :root to override at runtime. */
+	color: var(--i18n-hint-color, var(--color-foreground-secondary));
+	background-color: var(--i18n-hint-bg, var(--color-background-secondary));
+	border: var(--i18n-hint-border-width) solid
+		var(--i18n-hint-border-color, var(--color-background-border));
+	white-space: nowrap;
+}
+
+/* Inside links, don't inherit the link underline/weight; keep it neutral. */
+a .i18n-en-hint,
+a .i18n-native-hint {
+	text-decoration: none;
+	font-weight: var(--i18n-hint-font-weight);
+}
+
+/* In the sidebar the font is already small -- shrink the gap, drop the border
+   so it doesn't crowd the narrow column. */
+.sidebar-tree .i18n-en-hint,
+.sidebar-tree .i18n-native-hint {
+	font-size: var(--i18n-hint-sidebar-font-size);
+	padding: var(--i18n-hint-sidebar-padding);
+	margin-inline-start: var(--i18n-hint-sidebar-margin-start);
+	border: none;
+}
+
+/* Homepage section cards force their title-link spans to 1.3em bold (see
+   `.card dl dt a span`), which also inflated the pill. This more-specific rule
+   pulls it back to a subtle hint via the card variables above. */
+.card .i18n-en-hint,
+.card .i18n-native-hint {
+	font-size: var(--i18n-hint-card-font-size);
+	font-weight: var(--i18n-hint-card-font-weight);
+}
+
+@media print {
+	/* In print, a pill reads oddly -- fall back to plain bracketed text. */
+	.i18n-en-hint,
+	.i18n-native-hint {
+		background: none;
+		border: none;
+		padding: 0;
+		font-size: var(--i18n-hint-print-font-size);
+	}
+	.i18n-en-hint::before,
+	.i18n-native-hint::before { content: "["; }
+	.i18n-en-hint::after,
+	.i18n-native-hint::after  { content: "]"; }
+}
+
+/* End English reading-hint pill. */
+
+/* ===================================================================
+   Draggable sidebar splitters
+   Two handles injected by sidebar_splitter.js:
+     .sidebar-splitter--left   between .sidebar-drawer and .main
+     .sidebar-splitter--right  between .content and .toc-drawer (inside .main)
+   =================================================================== */
+
+.sidebar-splitter {
+  align-self: stretch;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 7px;
+  cursor: col-resize;
+  position: relative;
+  z-index: 10;
+  touch-action: none;
+  /* 3D raised ridge: bright left edge, dark right edge, raised center */
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.12)  0%,
+    var(--color-background-secondary, #e8e8e8)  20%,
+    var(--color-background-primary,   #f8f8f8)  50%,
+    var(--color-background-secondary, #e8e8e8)  80%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+  box-shadow:
+    inset  1px 0 0 rgba(255, 255, 255, 0.55),  /* bright left bevel  */
+    inset -1px 0 0 rgba(0,   0,   0,   0.18),  /* dark  right bevel  */
+             1px 0 4px rgba(0,   0,   0,   0.08); /* soft cast shadow */
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+  /* Keep the handle out of the tab order */
+  user-select: none;
+}
+
+.sidebar-splitter[hidden] {
+  display: none !important;
+}
+
+.sidebar-splitter:hover {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.18) 0%,
+    var(--color-brand-primary, #f08030)  30%,
+    var(--color-brand-content, #e07020)  50%,
+    var(--color-brand-primary, #f08030)  70%,
+    rgba(0, 0, 0, 0.18) 100%
+  );
+  box-shadow:
+    inset  1px 0 0 rgba(255, 255, 255, 0.4),
+    inset -1px 0 0 rgba(0,   0,   0,   0.25),
+             2px 0 6px rgba(0,   0,   0,   0.15);
+}
+
+.sidebar-splitter.is-dragging {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.22) 0%,
+    var(--color-brand-content, #e07020)  30%,
+    var(--color-brand-primary, #f08030)  50%,
+    var(--color-brand-content, #e07020)  70%,
+    rgba(0, 0, 0, 0.22) 100%
+  );
+  box-shadow:
+    inset  1px 0 0 rgba(255, 255, 255, 0.3),
+    inset -1px 0 0 rgba(0,   0,   0,   0.3),
+             3px 0 8px rgba(0,   0,   0,   0.2);
+}
+
+/* Grip dots centred on the bar */
+.sidebar-splitter__grip {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 3px;
+  height: 40px;
+  pointer-events: none;
+  /* Dotted column: repeating radial gradient */
+  background-image: radial-gradient(
+    circle,
+    var(--color-foreground-muted, rgba(0, 0, 0, 0.28)) 1px,
+    transparent 1px
+  );
+  background-size: 3px 7px;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, background-image 0.15s ease;
+}
+
+.sidebar-splitter:hover .sidebar-splitter__grip,
+.sidebar-splitter.is-dragging .sidebar-splitter__grip {
+  opacity: 1;
+  background-image: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.95) 1px,
+    transparent 1px
+  );
+}
+
+/* Dark theme: invert the bevel direction subtly */
+body[data-theme="dark"] .sidebar-splitter {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.35)  0%,
+    var(--color-background-secondary, #2a2a2a)  20%,
+    var(--color-background-primary,   #1a1a1a)  50%,
+    var(--color-background-secondary, #2a2a2a)  80%,
+    rgba(0, 0, 0, 0.35) 100%
+  );
+  box-shadow:
+    inset  1px 0 0 rgba(255, 255, 255, 0.08),
+    inset -1px 0 0 rgba(0,   0,   0,   0.45),
+             1px 0 4px rgba(0,   0,   0,   0.35);
+}
+
+/* Auto dark (system) */
+@media (prefers-color-scheme: dark) {
+  body[data-theme="auto"] .sidebar-splitter {
+    background: linear-gradient(
+      to right,
+      rgba(0, 0, 0, 0.35)  0%,
+      var(--color-background-secondary, #2a2a2a)  20%,
+      var(--color-background-primary,   #1a1a1a)  50%,
+      var(--color-background-secondary, #2a2a2a)  80%,
+      rgba(0, 0, 0, 0.35) 100%
+    );
+    box-shadow:
+      inset  1px 0 0 rgba(255, 255, 255, 0.08),
+      inset -1px 0 0 rgba(0,   0,   0,   0.45),
+               1px 0 4px rgba(0,   0,   0,   0.35);
+  }
+}
+
+/* Hide left splitter when sidebar is a slide-in drawer (≤ 63em) */
+@media (max-width: 63em) {
+  .sidebar-splitter--left {
+    display: none !important;
+  }
+}
+
+/* Hide right splitter when toc is a slide-in drawer (≤ 82em) */
+@media (max-width: 82em) {
+  .sidebar-splitter--right {
+    display: none !important;
+  }
+}
+
+/* In print, splitters are meaningless */
+@media print {
+  .sidebar-splitter {
+    display: none !important;
+  }
+}
+
+/* End draggable sidebar splitters. */
+
+/* ===================================================================
+   Zoomable manual image viewer
+   =================================================================== */
+
+.manual-image-viewer-figure {
+  position: relative;
+}
+
+article[role="main"] .manual-image-viewer-figure:not(.align-left):not(.align-right) {
+  width: fit-content;
+  max-width: 92vw;
+  margin-left: 50%;
+  margin-right: 0;
+  transform: translateX(-50%);
+}
+
+.manual-image-viewer-source {
+  cursor: zoom-in;
+}
+
+.manual-image-viewer-source--natural,
+.manual-image-viewer-source--balanced {
+  display: block;
+}
+
+.manual-image-viewer-source--natural {
+  max-height: 82vh;
+}
+
+.manual-image-viewer-source--balanced {
+  object-fit: contain;
+}
+
+.manual-image-viewer-trigger {
+  position: absolute;
+  top: 0.5rem;
+  box-sizing: border-box;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 4px;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.24),
+      rgba(255, 255, 255, 0.06)
+    ),
+    rgba(18, 20, 24, 0.76);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0.25rem 0.75rem rgba(0, 0, 0, 0.2);
+  color: #fff;
+  cursor: zoom-in;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+  transform: translateY(-0.2rem);
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease;
+  z-index: 2;
+}
+
+.manual-image-viewer-trigger--zoom {
+  right: 0.5rem;
+}
+
+.manual-image-viewer-trigger--full {
+  right: 2.85rem;
+  min-width: 3.2rem;
+  padding: 0 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.manual-image-viewer-figure:hover .manual-image-viewer-trigger,
+.manual-image-viewer-trigger:focus {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.manual-image-viewer-trigger:hover,
+.manual-image-viewer-trigger:focus {
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.34),
+      rgba(255, 255, 255, 0.08)
+    ),
+    var(--color-brand-primary, #265787);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 0.3rem 0.9rem rgba(0, 0, 0, 0.26);
+  outline: none;
+}
+
+.manual-image-viewer[hidden] {
+  display: none !important;
+}
+
+.manual-image-viewer {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+}
+
+.manual-image-viewer.is-full-page {
+  padding: 0;
+}
+
+.manual-image-viewer__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.78);
+  cursor: zoom-out;
+}
+
+.manual-image-viewer__back {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.7rem;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.46);
+  border-radius: 4px;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.28),
+      rgba(255, 255, 255, 0.08)
+    ),
+    rgba(18, 20, 24, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0.25rem 0.9rem rgba(0, 0, 0, 0.32);
+  color: #fff;
+  cursor: pointer;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  z-index: 2;
+}
+
+.manual-image-viewer.is-full-page .manual-image-viewer__back {
+  display: flex;
+}
+
+.manual-image-viewer__back:hover,
+.manual-image-viewer__back:focus {
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.36),
+      rgba(255, 255, 255, 0.1)
+    ),
+    var(--color-brand-primary, #265787);
+  outline: none;
+}
+
+.manual-image-viewer__frame {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(96vw, 96rem);
+  height: min(94vh, 64rem);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: var(--color-background-primary, #fff);
+  box-shadow:
+    0 1.5rem 4rem rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(0, 0, 0, 0.26);
+  color: var(--color-foreground-primary, #111);
+}
+
+.manual-image-viewer.is-full-page .manual-image-viewer__frame {
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+}
+
+.manual-image-viewer__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.45rem;
+  border-bottom: 1px solid var(--color-background-border, #d8d8d8);
+  background: var(--color-background-secondary, #f7f7f7);
+}
+
+.manual-image-viewer__path {
+  box-sizing: border-box;
+  flex: 1 0 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0 0.2rem 0.25rem;
+  color: var(--color-foreground-secondary, #555);
+  font-family: var(--font-stack--monospace);
+  font-size: var(--font-size--small--2, 0.8125rem);
+  line-height: 1.3;
+  scrollbar-width: thin;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.manual-image-viewer.is-full-page .manual-image-viewer__path {
+  padding-left: 3.5rem;
+}
+
+.manual-image-viewer__tool {
+  box-sizing: border-box;
+  min-width: 2.25rem;
+  height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--color-background-border, #cfcfcf);
+  border-radius: 4px;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.45),
+      rgba(255, 255, 255, 0)
+    ),
+    var(--color-background-primary, #fff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 1px 2px rgba(0, 0, 0, 0.08);
+  color: var(--color-foreground-primary, #111);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.manual-image-viewer__tool:hover,
+.manual-image-viewer__tool:focus {
+  border-color: var(--color-brand-primary, #265787);
+  color: var(--color-brand-content, #265787);
+  outline: none;
+}
+
+.manual-image-viewer__viewport {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background:
+    linear-gradient(45deg, rgba(0, 0, 0, 0.04) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(0, 0, 0, 0.04) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.04) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.04) 75%);
+  background-color: var(--color-background-primary, #fff);
+  background-position: 0 0, 0 0.5rem, 0.5rem -0.5rem, -0.5rem 0;
+  background-size: 1rem 1rem;
+}
+
+.manual-image-viewer__viewport.is-panning {
+  cursor: grabbing;
+}
+
+.manual-image-viewer__image {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  max-height: none;
+  transform-origin: center center;
+  user-select: none;
+  will-change: transform;
+}
+
+.manual-image-viewer__caption {
+  padding: 0.55rem 0.8rem;
+  border-top: 1px solid var(--color-background-border, #d8d8d8);
+  background: var(--color-background-secondary, #f7f7f7);
+  color: var(--color-foreground-secondary, #555);
+  font-size: var(--font-size--small, 0.875rem);
+  line-height: 1.4;
+}
+
+.manual-image-viewer-open {
+  overflow: hidden;
+}
+
+body[data-theme="dark"] .manual-image-viewer__backdrop {
+  background: rgba(0, 0, 0, 0.84);
+}
+
+@media (prefers-color-scheme: dark) {
+  body[data-theme="auto"] .manual-image-viewer__backdrop {
+    background: rgba(0, 0, 0, 0.84);
+  }
+}
+
+@media print {
+  .manual-image-viewer,
+  .manual-image-viewer-trigger {
+    display: none !important;
+  }
+}
+
+/* End zoomable manual image viewer. */

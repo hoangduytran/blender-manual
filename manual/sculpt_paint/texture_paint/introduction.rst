@@ -161,7 +161,7 @@ Perspective View & Low Poly
 
 When painting onto a face in perspective mode onto a low-poly object with
 normals pointing away from the view, painting may fail; to workaround disable
-the :ref:`Normal Falloff <bpy.types.ImagePaint.use_normal_falloff>` option in the stroke settings.
+the :ref:`bpy.types.ImagePaint.use_normal_falloff` option in the stroke settings.
 
 Typically this happens when painting onto the side of a cube
 (see `Blender bug #34665 <https://projects.blender.org/blender/blender/issues/34665>`__).

@@ -92,6 +92,8 @@ Data Previews
 
 -----
 
+Project
+   Create and manage Blender :doc:`/projects/index`.
 Import
    Blender can use information stored in a variety of other format files which are created by
    other graphics programs. See :doc:`Import/Export </files/import_export/index>`.
@@ -100,10 +102,10 @@ Export
    but you can export some or all of your work to a format that can be processed by other graphics programs.
    See :doc:`Import/Export </files/import_export/index>`.
 
-.. _bpy.ops.wm.collection_export_all:
+   .. _bpy.ops.wm.collection_export_all:
 
-Export All Collections
-   Invokes all :ref:`configured exporters <collections-exporters>` for all collection.
+   Export All Collections
+      Invokes all :ref:`configured exporters <collections-exporters>` for all collection.
 
 -----
 
@@ -214,7 +216,7 @@ Adjust Last Operation, Repeat Last, Repeat History
 Menu Search
    Find a menu based on its name.
 Operator Search
-   Execute an operator based on its name (:ref:`Developer Extras <bpy.types.PreferencesView.show_developer_ui>` only).
+   Execute an operator based on its name (:ref:`bpy.types.PreferencesView.show_developer_ui` only).
 Rename Active Item
    Rename the active object or node;
    see :ref:`Rename tool <tools_rename-active>` for more information.
@@ -256,14 +258,14 @@ Render Animation :kbd:`Ctrl-F12`
       - :doc:`Rendering Animations </render/output/animation>` for details.
 Render Sequencer Image :kbd:`Alt-F12`
    If a :doc:`Sequencer Scene </video_editing/sequencer_scene>` exists that differs from the active scene, render that
-   scene instead. 
+   scene instead.
 Render Sequencer Animation :kbd:`Ctrl-Alt-F12`
    Render the animation of the :doc:`Sequencer Scene </video_editing/sequencer_scene>`.
 
-   .. note:: 
-      Both of the sequencer render options automatically set the 
-      :ref:`Show Sequencer Scene <bpy.types.SpaceImageEditor.show_sequencer_scene>` toggle in the image editor Render 
-      Result after rendering.  
+   .. note::
+      Both of the sequencer render options automatically set the
+      :ref:`bpy.types.SpaceImageEditor.show_sequencer_scene` toggle in the image editor Render
+      Result after rendering.
 
 Render Audio
    Mix the scene's audio to a sound file.

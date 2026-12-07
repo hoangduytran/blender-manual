@@ -93,11 +93,43 @@ and then added to the ``bpy.app.driver_namespace``.
 
 There are more custom function examples available in Blender's Text Editor
 :menuselection:`Templates --> Python --> Driver Functions`.
-Since :ref:`Simple Expressions <drivers-simple-expressions>` cannot access
+Since :ref:`drivers-simple-expressions` cannot access
 custom functions, using them only makes sense for complex computations.
 
 .. warning::
    Trying to replace built-in entries of the driver namespace may result in undefined behavior.
+
+
+.. _driver-dependency-graph:
+
+Dependency Graph Context
+========================
+
+Scripted driver expressions have access to a built-in ``depsgraph`` variable containing the dependency graph
+that is currently evaluating the driver. This provides the correct scene and view layer when multiple contexts
+are evaluated at the same time, such as a render running while another view layer is displayed in a viewport.
+
+Avoid using ``bpy.context`` in driver expressions and custom driver functions. It represents the interface context
+and may not match the context evaluating the driver. Pass ``depsgraph`` to a custom function instead.
+
+For example, the following function returns whether the driver is being evaluated for a view layer named
+``View Layer 1``:
+
+.. code-block:: python
+
+   import bpy
+
+   def is_view_layer_1(depsgraph):
+       return depsgraph.view_layer.name == "View Layer 1"
+
+   bpy.app.driver_namespace["is_view_layer_1"] = is_view_layer_1
+
+After running the script, use ``is_view_layer_1(depsgraph)`` as the driver expression. The Boolean result is
+converted to ``1.0`` when true and ``0.0`` when false.
+
+Expressions using ``depsgraph`` require Python evaluation and are not part of the
+:ref:`drivers-simple-expressions` subset.
+
 
 .. _driver-attribute-node-emulation:
 
@@ -116,7 +148,7 @@ differently for one :doc:`View Layer </render/layers/introduction>`.
 
 Context Properties of drivers don't implement this behavior, so if necessary it has to be manually
 emulated via fallback values and a conditional expression (conditions are
-:ref:`Simple Expressions <drivers-simple-expressions>`).
+:ref:`drivers-simple-expressions`).
 
 For an attribute named ``attr``, the node tries the following six RNA path lookups in order:
 

@@ -1,4 +1,3 @@
-
 ************
 Introduction
 ************
@@ -179,11 +178,11 @@ More/Less
    Selects geometry that meets certain undesirable conditions.
 
 Select Linked
-   :ref:`Linked <bpy.ops.mesh.select_linked>`
+   :ref:`bpy.ops.mesh.select_linked`
       Selects all elements that are connected directly or indirectly to the current selection.
    :reF:`Shortest Path <bpy.ops.mesh.shortest_path_select>`
       Selects the elements that lie on the shortest path between the two most recently selected ones.
-   :ref:`Linked Flat Faces <bpy.ops.mesh.faces_select_linked_flat>`
+   :ref:`bpy.ops.mesh.faces_select_linked_flat`
       Grows the selection to include the faces that are (approximately) coplanar with the currently
       selected ones.
 
@@ -192,9 +191,9 @@ Select Loops
       Selects the edges that lie in the same *edge loop* as the currently selected ones.
    :ref:`Edge Rings <bpy.ops.mesh.select_edge_ring_multi>`
       Selects the edges that lie in the same *edge ring* as the currently selected ones.
-   :ref:`Select Loop Inner-Region <bpy.ops.mesh.loop_to_region>`
+   :ref:`Loop Inner-Region <bpy.ops.mesh.loop_to_region>`
       Selects the faces that are enclosed by the currently selected boundary edges.
-   :ref:`Select Boundary Loop <bpy.ops.mesh.region_to_loop>`
+   :ref:`Boundary of Selected <bpy.ops.mesh.region_to_loop>`
       Replaces the current face selection by an edge selection of its boundaries.
 
 :doc:`Sharp Edges </modeling/meshes/selecting/sharp_edges>`

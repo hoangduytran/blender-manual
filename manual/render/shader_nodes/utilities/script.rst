@@ -24,7 +24,7 @@ who need fine-grained control over shading behavior beyond what the standard sha
 .. note::
 
    The Script node is only evaluated if
-   :ref:`Open Shading Language <bpy.types.CyclesRenderSettings.shading_system>` is enabled.
+   :ref:`bpy.types.CyclesRenderSettings.shading_system` is enabled.
 
 .. tip::
 

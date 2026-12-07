@@ -77,6 +77,14 @@ Volume Scatter
 Shadow
    Enables the object to cast shadows.
 
+Raycast
+   Controls whether the object can be intersected by ray cast rays during rendering.
+
+   Disabling this option excludes the object from features that rely on ray
+   casting, such as the :doc:`Raycast </render/shader_nodes/input/raycast>` shader node.
+
+   Objects using *Blended* materials are always excluded from ray cast visibility.
+
 
 Culling
 -------
@@ -206,7 +214,7 @@ to selectively speed up caustic rendering of objects in your scene.
      caustics caused by rough or curved surfaces.
    - In complex materials with multiple refractive BSDFs, MNEE will only generate caustics for one of
      the BSDFs.
-   - :ref:`Filter Glossy <bpy.types.CyclesRenderSettings.blur_glossy>` settings are ignored when using
+   - :ref:`bpy.types.CyclesRenderSettings.blur_glossy` settings are ignored when using
      MNEE for refractive caustics.
    - MNEE Caustic rays can pass through up to 6 Caustic Caster surfaces between a Caustic Receiver and a
      Shadow Caustic light before the ray is terminated and caustics are ignored.
@@ -260,7 +268,7 @@ Light Linking
 
 .. _render-cycles-object-light-linking-settings:
 
-Limit light influence to specified objects, with :ref:`Light Linking <bpy.types.Object.light_linking>`.
+Limit light influence to specified objects, with :ref:`bpy.types.Object.light_linking`.
 
 Receiver Collection
    Collection of objects that will receive light emitted from the object.
@@ -269,7 +277,7 @@ Receiver Collection
 Shadow Linking
 --------------
 
-Limit shadows to specified objects, with :ref:`Light Linking <bpy.types.Object.light_linking>`.
+Limit shadows to specified objects, with :ref:`bpy.types.Object.light_linking`.
 
 Shadow Blocker Collection
    Collection of objects that will act as shadow blockers for light emitted from the object.

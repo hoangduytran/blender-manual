@@ -1,3 +1,4 @@
+.. _editors-asset_browser:
 .. index:: Editors; Asset Browser
 
 *************
@@ -11,10 +12,10 @@ click the *Editor Type* button in its top left corner, and choose
 
 .. seealso::
 
-   :doc:`/files/asset_libraries/index`
+   :ref:`asset_libraries-index`
       For general information on Blender's asset library system, including how to
       :ref:`create <asset-create>` and :ref:`edit <asset-edit>` assets, and design choices.
-   :doc:`/files/asset_libraries/catalogs`
+   :ref:`asset_libraries-catalogs`
       For organizing assets.
    :doc:`/animation/armatures/posing/editing/pose_library`
       Built on top of the Asset Browser.
@@ -34,6 +35,20 @@ Interface
 Header
 ------
 
+Asset
+    This menu is always available in the Asset Browser header.
+    It contains the following operations:
+
+    Clear Asset
+       See :ref:`bpy.ops.asset.clear`.
+    Clear Asset (Set Fake User)
+       See :ref:`assets-clear-set-fake-user`.
+    Open Blend File
+       Opens the blend-file that contains the asset in a new Blender instance.
+    Open File Location
+       Browses to the blend-file that contains the asset.
+
+
 Import Settings
 ^^^^^^^^^^^^^^^
 
@@ -44,7 +59,7 @@ Import Method
    This option can be found in the center of the Asset Browser header
    (when an asset library other than *Current File* or *Essentials* is selected):
 
-   :Follow Preferences:
+   :Follow Asset or Preferences:
       Use the import method set in the :ref:`File Path Preferences <bpy.types.UserAssetLibrary.import_method>`.
    :Link:
       The asset will be :ref:`linked <bpy.ops.wm.link>` to the current blend-file, and thus be read-only.
@@ -113,6 +128,29 @@ Sort By
       The catalogs are in order of the flattened catalog hierarchy.
 
 
+.. _bpy.types.FileAssetSelectIDFilter:
+
+Filter
+^^^^^^
+
+Controls which asset types are displayed when browsing an asset library.
+
+.. _bpy.types.FileAssetSelectParams.asset_access:
+
+Access
+   Filters assets based on whether they are available locally or must be
+   downloaded from an online asset library.
+
+   :Online and Offline:
+      Shows both downloaded assets and assets that are available online.
+   :Online Only:
+      Shows only assets that are available online and have not yet been
+      downloaded.
+   :Offline Only:
+      Shows only assets that are already available locally, either from
+      local asset libraries or previously downloaded online assets.
+
+
 Main Region
 -----------
 
@@ -126,12 +164,21 @@ The region has a context menu with the following operations:
 
 Refresh Asset Library :kbd:`R`
    Refreshes the list.
+
+.. _bpy.ops.asset.library_reload_listing:
+
+Refresh Remote Listing
+   Re-downloads the listing of a remote asset library, so changes made on the server show up.
 Clear Asset
    See :ref:`bpy.ops.asset.clear`.
 Clear Asset (Set Fake User)
    See :ref:`assets-clear-set-fake-user`.
 Open Blend File
    Opens the blend-file containing the asset.
+View Extension
+   Shows the extension the asset came from in :menuselection:`Get Extensions`.
+
+   Only available for assets from :ref:`extension asset libraries <prefs-asset_libraries-extensions>`.
 Display Size
    Changes the size of the preview thumbnails.
 
@@ -145,7 +192,7 @@ You can show/hide this region by pressing :kbd:`T`.
 .. _bpy.types.FileAssetSelectParams.asset_library_reference:
 
 Asset Library
-   The :doc:`asset library </files/asset_libraries/introduction>` whose catalogs to show.
+   The :ref:`asset library <asset_libraries-introduction>` whose catalogs to show.
 
    :All Libraries: Show catalogs from all available libraries.
    :Current File:
@@ -153,7 +200,7 @@ Asset Library
       an asset library). See :ref:`asset-library-current-file` for more information.
    :Essentials: Show the catalogs that come bundled with Blender.
 
-   Any libraries that you added in the :ref:`File Path Preferences <bpy.types.UserAssetLibrary>`
+   Any libraries that you added in the :ref:`File Path Preferences <prefs-asset-libraries>`
    are listed here too.
 
 .. _bpy.ops.asset.bundle_install:
@@ -167,7 +214,7 @@ Copy Bundle to Asset Library
    become available as part of the library.
 
 Catalogs
-   :ref:`ui-tree-view` that shows the :doc:`catalogs </files/asset_libraries/catalogs>` of the selected
+   :ref:`ui-tree-view` that shows the :ref:`catalogs <asset_libraries-catalogs>` of the selected
    asset library. A catalog is a group of assets; when you select one, only the assets in that
    catalog and its child catalogs will be listed.
 
@@ -280,6 +327,21 @@ the search term will also be shown.
    For example, see :doc:`/animation/armatures/posing/editing/pose_library`.
 
 
+Import
+^^^^^^
+
+.. _bpy.types.AssetMetaData.use_preferred_import_method:
+
+Preferred Method
+   Uses the asset's preferred import method when
+   :ref:`Follow Asset or Preferences <bpy.types.FileAssetSelectParams.import_method>`
+   is selected in the Asset Browser.
+
+   This allows assets to specify the import method that best suits their
+   intended use. For example, a base mesh for sculpting can specify that it
+   should always be appended so it is immediately editable after import.
+
+
 .. _assets-using:
 
 Using Assets
@@ -301,7 +363,7 @@ and can't be edited. You can change this in the following ways:
   :ref:`bpy.types.SpaceOutliner.display_mode`, and click :menuselection:`Link to Scene` in its context menu.
 
 There are several things that can happen when an asset is used,
-depending on the :ref:`Import Method <bpy.types.FileAssetSelectParams.import_method>`.
+depending on the :ref:`bpy.types.FileAssetSelectParams.import_method`.
 
 Note that all regular Blender operations are available after the asset has been added to the current file.
 For example, you could choose to link an object to the scene; this will also link its mesh and its materials.
@@ -373,7 +435,7 @@ Asset bundles can be copied to an asset library via the :ref:`Asset Browser <bpy
 - Choose the asset library to copy it to.
 - A File Browser will open at the root folder of the selected asset library.
   Choose the desired location of the blend-file, and click the *Copy to Asset Library* button.
-- The blend-file will be saved at the chosen location, and any :doc:`catalogs </files/asset_libraries/catalogs>` of
+- The blend-file will be saved at the chosen location, and any :ref:`catalogs <asset_libraries-catalogs>` of
   the asset bundle will be merged into the target asset library.
 
 .. note::

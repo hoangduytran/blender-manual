@@ -104,36 +104,70 @@ To further control how they are presented, the following OSL metadata can be use
 
 ``[[ string help = "This is a parameter" ]]``
   Description of the parameter, shown in the tooltip.
+
 ``[[ float sensitivity = 0.25 ]]``
   How far to increment/decrement the parameter when dragging/clicking.
+
 ``[[ int digits = 2 ]]``
   How many digits are displayed for numerical parameters.
+
 ``[[ float min = -5, float max = 5 ]]``
   What range the property can take on.
+
 ``[[ int slider = 1, float slidermin = -4, float slidermax = 4 ]]``
   Display the property as a slider with the given range.
+
 ``[[ string widget = "boolean" ]]``
   Display the ```int``` property as a checkbox, resulting in values 0 or 1.
+
+``[[ string widget = "filename" ]]``
+   Displays the parameter as a file path selector.
+
+``[[ string widget = "mapper", string options = "left:0|right:1" ]]``
+   Displays an integer parameter as an enumerated menu.
+
+   The *options* string defines a list of label-value pairs separated by ``|``.
+
+``[[ string vecsemantics = "POINT" ]]``
+   Marks a vector parameter as a translation input (position vector).
+
+``[[ string vecsemantics = "NORMAL" ]]``
+   Marks a vector parameter as a normal input (direction vector).
+
+``[[ string units = "radians" ]]``
+   Marks a float parameter as an angle input, displayed in radians.
+
+``[[ string units = "m" ]]``
+   Marks a float parameter as a distance input, displayed in meters.
+
+``[[ string units = "mm" ]]``
+   Marks a float parameter as a distance input, displayed in millimeters.
+
+``[[ string units = "s" ]]`` or ``[[ string units = "sec" ]]``
+   Marks a float parameter as a time input, displayed in seconds.
 
 An Example
 ----------
 
 This is a very basic shader implementing a perspective camera:
 
+.. NOTE: ``:force:`` is needed as OSL has no Pygments lexer and ``c`` fails on ``[[ ... ]]`` meta-data.
+
 .. code-block:: c
+   :force:
 
-  shader perspective_camera(
-      float focal_length = 90.0 [[ float sensitivity = 0.2, float min = 0 ]],
-      output point position = 0.0,
-      output vector direction = 0.0,
-      output color throughput = 1.0) {
-    vector sensor_size;
-    getattribute("cam:sensor_size", sensor_size);
+   shader perspective_camera(
+       float focal_length = 90.0 [[ float sensitivity = 0.2, float min = 0 ]],
+       output point position = 0.0,
+       output vector direction = 0.0,
+       output color throughput = 1.0) {
+     vector sensor_size;
+     getattribute("cam:sensor_size", sensor_size);
 
-    point Pcam = camera_shader_raster_position() - point(0.5);
-    Pcam *= sensor_size / focal_length;
-    direction = normalize(vector(Pcam.x, Pcam.y, 1.0));
-  }
+     point Pcam = camera_shader_raster_position() - point(0.5);
+     Pcam *= sensor_size / focal_length;
+     direction = normalize(vector(Pcam.x, Pcam.y, 1.0));
+   }
 
 More examples can be found in :menuselection:`Text Editor --> Templates --> Open Shading Language`.
 

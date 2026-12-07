@@ -12,6 +12,8 @@ Nodes to manipulate strings.
    join_strings.rst
    match_string.rst
    replace_string.rst
+   reverse_string.rst
+   set_string_case.rst
    slice_string.rst
    split_string.rst
    trim_string.rst
@@ -33,3 +35,4 @@ Nodes to manipulate strings.
    :maxdepth: 1
 
    special_characters.rst
+   tag_filter.rst

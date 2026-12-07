@@ -17,7 +17,7 @@ Options
 
    Pivot constraint.
 
-:ref:`Target <rigging-constraints-interface-common-target>`
+:ref:`rigging-constraints-interface-common-target`
    The object or bone to use as the pivot point. Can be left empty,
    in which case the pivot point is either relative to the constraint owner itself
    or not relative to anything (fixed in space).

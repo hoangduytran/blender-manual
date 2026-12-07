@@ -326,7 +326,7 @@ Bake Keyframes
 Creates a keyframe at every frame.
 
 .. seealso::
-   :ref:`Bake Channels <bpy.ops.graph.channels_bake>`, which offers options on
+   :ref:`bpy.ops.graph.channels_bake`, which offers options on
    what range to bake and how.
 
 .. list-table::

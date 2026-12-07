@@ -4,7 +4,6 @@
 import re
 from docutils import nodes
 from docutils.parsers.rst import directives, Directive
-from sphinx.environment import BuildEnvironment
 from sphinx.locale import __
 from sphinx.util import logging
 
@@ -14,7 +13,7 @@ logger = logging.getLogger(__name__)
 def get_size(d, key):
     if key not in d:
         return None
-    m = re.match(r"(\d+)(|%|px)$", d[key])
+    m = re.fullmatch(r"(\d+)(%|px)?", d[key])
     if not m:
         raise ValueError("invalid size %r" % d[key])
     return int(m.group(1)), m.group(2) or "px"
@@ -29,22 +28,20 @@ class peertube(nodes.General, nodes.Element):
 
 
 def visit_peertube_node(self, node):
-    instance = node["instance"]
+    instance = node["instance"] or self.config.peertube_instance
     aspect = node["aspect"]
     width = node["width"]
     height = node["height"]
 
-    if not (self.config.peertube_instance or instance):
+    if not instance:
         logger.warning(__("No peertube instance defined"))
-        return
+        raise nodes.SkipNode()
 
-    if instance is None:
-        instance = self.config.peertube_instance
+    instance = instance.rstrip('/') + '/'
 
     if aspect is None:
         aspect = 16, 9
 
-    div_style = {}
     style = {}
 
     if (height is None) and (width is None):
@@ -71,11 +68,11 @@ def visit_peertube_node(self, node):
     attrs["allowfullscreen"] = "true"
     div_attrs = {
         "CLASS": "peertube_wrapper",
-        "style": css(div_style),
     }
     self.body.append(self.starttag(node, "div", **div_attrs))
     self.body.append(self.starttag(node, "iframe", **attrs))
     self.body.append("</iframe></div>")
+    raise nodes.SkipNode()
 
 
 def depart_peertube_node(self, node):
@@ -83,20 +80,20 @@ def depart_peertube_node(self, node):
 
 
 def visit_peertube_node_latex(self, node):
-    instance = node["instance"]
+    instance = node["instance"] or self.config.peertube_instance
 
-    if not (self.config.peertube_instance or instance):
+    if not instance:
         logger.warning(__("No peertube instance defined"))
-        return
+        raise nodes.SkipNode()
 
-    if instance is None:
-        instance = self.config.peertube_instance
+    instance = instance.rstrip('/') + '/'
 
     self.body.append(
         r'\begin{quote}\begin{center}\fbox{\url{' +
         instance +
         r'videos/watch/%s}}\end{center}\end{quote}' %
         node['id'])
+    raise nodes.SkipNode()
 
 
 class PeerTube(Directive):
@@ -115,7 +112,7 @@ class PeerTube(Directive):
         instance = self.options.get("instance")
         if "aspect" in self.options:
             aspect = self.options.get("aspect")
-            m = re.match(r"(\d+):(\d+)", aspect)
+            m = re.fullmatch(r"(\d+):(\d+)", aspect)
             if m is None:
                 raise ValueError("invalid aspect ratio %r" % aspect)
             aspect = tuple(int(x) for x in m.groups())
@@ -127,7 +124,7 @@ class PeerTube(Directive):
 
 
 def unsupported_visit_peertube(self, node):
-    self.builder.warn('PeerTube: unsupported output format (node skipped)')
+    logger.warning(__("PeerTube: unsupported output format (node skipped)"))
     raise nodes.SkipNode
 
 
@@ -143,7 +140,7 @@ _NODE_VISITORS = {
 def setup(app):
     app.add_node(peertube, **_NODE_VISITORS)
     app.add_directive("peertube", PeerTube)
-    app.add_config_value('peertube_instance', "", True, [str])
+    app.add_config_value('peertube_instance', "", 'html', [str])
     return {
         'parallel_read_safe': True,
         'parallel_write_safe': True,

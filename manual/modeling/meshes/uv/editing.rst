@@ -1,4 +1,3 @@
-
 ***********
 Editing UVs
 ***********
@@ -147,7 +146,7 @@ Copy Mirrored UV Coordinates
 
    :Editor:    UV Editor
    :Mode:      Edit Mode
-   :Menu:      :menuselection:`UV --> Copy Mirrored UV Coordinates`
+   :Menu:      :menuselection:`UV --> Mirror --> Copy Mirrored UV Coordinates`
 
 Copies UV coordinates from one side of a symmetrical mesh to the mirrored side.
 
@@ -274,17 +273,17 @@ Selection :kbd:`Y`
 
 .. _bpy.ops.uv.rip_move:
 
-Rip Move UV
-===========
+Rip Move UVs
+============
 
 .. reference::
 
    :Editor:    UV Editor
    :Mode:      Edit Mode
-   :Menu:      :menuselection:`UV --> Rip Move UV`
+   :Menu:      :menuselection:`UV --> Rip Move UVs`
    :Shortcut:  :kbd:`V`
 
-The *Rip Move UV* operator separates selected UV elements (vertices, edges, or faces) from connected components,
+The *Rip Move UVs* operator separates selected UV elements (vertices, edges, or faces) from connected components,
 creating a "rip" in the UV map. After the separation, the selection enters move mode,
 allowing precise control over where and how the UV elements are pulled apart.
 
@@ -304,7 +303,7 @@ without affecting surrounding geometry.
 .. note::
 
    The *Rip Move UV* operator is not compatible with
-   :ref:`Sync Selection <bpy.types.ToolSettings.use_uv_select_sync>`.
+   :ref:`bpy.types.ToolSettings.use_uv_select_sync`.
    To use this tool, make sure Sync Selection is disabled in the UV Editor.
 
 .. seealso::
@@ -587,7 +586,7 @@ Set User Region
    :Menu:      :menuselection:`UV --> Set User Region`
    :Shortcut:  :kbd:`Ctrl-B`
 
-Defines a rectangular region in the UV Editor to be used as a *Custom Region*
+Defines a rectangular region in the UV Editor to be used as a *Custom Region*.
 
 Once defined, this region can be selected as the *Pack To* target in the *Pack Islands* operator
 by choosing **Custom Region** and enabling :ref:`bpy.types.ToolSettings.use_uv_custom_region`.
@@ -606,7 +605,7 @@ Custom Region
    :Shortcut:  :kbd:`Ctrl-Alt-B`
 
 Enables or disables the use of a *Custom Region* for UV operations such as
-:ref:`Pack Islands <bpy.ops.uv.pack_islands>`.
+:ref:`bpy.ops.uv.pack_islands`.
 
 When enabled, the previously defined user region (created using
 :ref:`bpy.ops.uv.custom_region_set`) becomes active and visible in the UV Editor.
@@ -777,7 +776,6 @@ Distance
    The distance to move the UVs, measured in the selected unit type.
 
 
-
 .. _bpy.ops.uv.copy:
 
 Copy UVs
@@ -940,7 +938,7 @@ UV Options
 
 Live Unwrap
    Continuously unwraps the selected UV islands while transforming pinned vertices.
-   Note, this is different than the :ref:`Live Unwrap <bpy.types.ToolSettings.use_edge_path_live_unwrap>`
+   Note, this is different than the :ref:`bpy.types.ToolSettings.use_edge_path_live_unwrap`
    option in the 3D Viewport.
 
 .. _bpy.types.SpaceUVEditor.pixel_round_mode:

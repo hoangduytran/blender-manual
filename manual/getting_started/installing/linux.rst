@@ -20,8 +20,8 @@ When using this method of installation, it is possible to have multiple versions
 For ease of access, you may wish to add a menu entry and create blend-file associations for the file-browser. This can
 be done by :ref:`Registering Blender <bpy.ops.preferences.associate_blend>`.
 
-To make the installation and configuration fully self-contained, set up a :ref:`Portable Installation
-<portable-installation>`.
+To make the installation and configuration fully self-contained,
+set up a :ref:`portable-installation`.
 
 
 Install from a Package Manager
@@ -70,7 +70,7 @@ Some window managers default to :kbd:`Alt-LMB` and :kbd:`Alt-RMB` for moving and
 
 Blender uses these for various operations, notably:
 
-- :ref:`Emulate 3 Button Mouse <bpy.types.PreferencesInput.use_mouse_emulate_3_button>`.
+- :ref:`bpy.types.PreferencesInput.use_mouse_emulate_3_button`.
 - :ref:`bpy.ops.mesh.loop_multi_select`.
 - :ref:`Changing multiple properties at once <keymap-common-properties>`.
 

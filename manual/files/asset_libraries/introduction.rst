@@ -1,19 +1,22 @@
+.. _asset_libraries-introduction:
+
 ************
 Introduction
 ************
 
-This section describes Blender's asset library system. It was introduced in Blender 3.0,
-and will be improved and expanded over multiple upcoming releases.
+This section describes Blender's asset library system.
 
 .. seealso::
 
-   :doc:`/editors/asset_browser`
+   :ref:`editors-asset_browser`
       The main interface for organizing and using assets.
-   :doc:`/files/asset_libraries/catalogs`
+   :ref:`asset_libraries-catalogs`
       For organizing assets.
    :doc:`/animation/armatures/posing/editing/pose_library`
       Built on top of the Asset Browser.
 
+
+.. _what-is-asset:
 
 What is an Asset?
 =================
@@ -37,9 +40,13 @@ etc. When planning to re-use or share these, the data needs a meaning. What is t
 What is an Asset Library?
 =========================
 
-An asset library is a directory on your drive that is registered in the Preferences as an asset library.
-Registering it means that you give the library a name (like "Sprite Fright")
-and the location on drive (like ``/home/sybren/projects/sprite-fright/assets``).
+An asset library is a collection of Blender assets that is registered in the Preferences as an asset library.
+
+Asset libraries may be stored locally as directories containing blend-files
+or hosted online and downloaded on demand.
+
+Registering it means that you give the library a name (like "Dinosaurs")
+and the location on drive (like ``/home/user/asset_libs/dinosaurs``).
 
 .. figure:: /images/asset_browser-asset_library_preferences.png
 
@@ -58,7 +65,60 @@ and all those assets will be shown in the Asset Browser.
 The blend-files can be directly in the top-level directory of the asset library, or in any subdirectory.
 The on-drive organization of asset libraries is all up to you. Regardless of which blend-file contains the assets,
 each asset can be assigned a **catalog**. For more info about how to organize your assets
-this way, see :doc:`/files/asset_libraries/catalogs`.
+this way, see :ref:`asset_libraries-catalogs`.
+
+Asset libraries can be registered either in Blender's :ref:`preferences
+<prefs-asset-libraries>` or (when in a Blender Project) in :ref:`project
+settings <projects-asset_libraries>`. Asset libraries registered in Blender's
+preferences will be available at all times. Asset libraries registered in
+project settings will only be available when working inside that project.
+
+Online Asset Libraries
+======================
+
+In addition to directories stored on a local drive, Blender also supports
+online asset libraries.
+
+Online asset libraries provide assets that are downloaded on demand and
+cached locally. Once downloaded, assets behave the same as assets from a
+local library, subject to the selected :ref:`bpy.types.UserAssetLibrary.import_method`.
+
+Unlike local asset libraries, online libraries are identified by a URL
+instead of a directory path and do not require manually managing asset files on disk.
+
+.. note::
+
+   Downloading assets from online libraries requires
+   :ref:`Online Access <bpy.types.PreferencesSystem.use_online_access>`
+   to be enabled in the Preferences.
+
+
+Caching
+-------
+
+Downloaded assets are stored in Blender's local cache so they only need
+to be downloaded once.
+
+If an asset has already been downloaded, Blender will reuse the cached
+copy instead of downloading it again.
+
+See :ref:`local-cache-dir` for more information about the cache location.
+
+.. tip::
+
+   Downloading can be canceled by clicking the *Downloading Asset(s)*
+   button in the :doc:`/interface/window_system/status_bar`.
+
+
+Limitations
+-----------
+
+Online asset libraries have a few differences compared to local libraries:
+
+- Assets cannot be :ref:`linked <bpy.ops.wm.link>` directly and must instead
+  be appended or packed.
+- The library contents depend on the availability of the remote server.
+- An internet connection is required to download assets that are not already cached locally.
 
 
 .. _asset-types:
@@ -85,7 +145,6 @@ see :ref:`asset-libraries-future-development` for more info.
 
 Supported Assets
 ----------------
-
 
 .. list-table::
    :header-rows: 1
@@ -220,7 +279,7 @@ This could be implemented as an add-on.
 Using Assets
 ------------
 
-Assets can be used from the :doc:`/editors/asset_browser`.
+Assets can be used from the :ref:`editors-asset_browser`.
 
 The pose library extends this, and adds an Asset View to the 3D Viewport.
 See :ref:`pose-library-from-viewport`.
@@ -287,7 +346,7 @@ It is still possible to save a normal file with the `.asset.blend` extension. Th
 be treated as an asset system file, Blender knows the difference.
 
 Asset system files have one more special characteristic: You can open, but not save them. The
-:ref:`Save As <bpy.ops.wm.save_as_mainfile>` operator can still be used to create a new file from
+:ref:`bpy.ops.wm.save_as_mainfile` operator can still be used to create a new file from
 them, which will then be just a normal blend-file. Thus contained assets cannot be edited without
 opening the file itself. Blender shows some clear warnings to communicate that asset system files
 cannot be changed and saved the normal way.

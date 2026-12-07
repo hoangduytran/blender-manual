@@ -17,7 +17,7 @@ Edge Bevel Weight
    :Mode:      Edit Mode
    :Menu:      :menuselection:`Edge --> Edge Bevel Weight`
 
-Interactively changes the :ref:`Bevel Weight <modeling-edges-bevel-weight>` of the selected edges.
+Interactively changes the :ref:`modeling-edges-bevel-weight` of the selected edges.
 After clicking the menu item, move the mouse to change the weight or type a (positive or negative)
 number to add to the existing weight. (The value is shown at the top of the 3D Viewport.)
 Then press :kbd:`LMB` or :kbd:`Return` to confirm, or :kbd:`RMB` or :kbd:`Esc` to cancel.
@@ -45,7 +45,6 @@ or :kbd:`RMB` or :kbd:`Esc` to cancel.
 
 The Crease value can also be seen and changed in the
 :ref:`Sidebar <modeling-mesh-transform-panel>`.
-
 
 
 .. _bpy.ops.mesh.mark_seam:

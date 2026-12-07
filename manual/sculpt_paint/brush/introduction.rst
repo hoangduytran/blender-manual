@@ -23,7 +23,7 @@ preview image and a name that indicate the effect they create.
 Accessing Brushes
 =================
 
-In modes that use painting or sculpting functionality, the :ref:`Asset Shelf <ui-region-asset_shelf>` of the 3D
+In modes that use painting or sculpting functionality, the :ref:`ui-region-asset_shelf` of the 3D
 Viewport and Image Editor displays brush assets that can be used in that mode. Clicking a brush asset will activate
 the Brush Tool if necessary, with the clicked brush set.
 
@@ -32,8 +32,8 @@ the Brush Tool if necessary, with the clicked brush set.
 
    The Asset Shelf of the 3D Viewport, providing access to brush assets.
 
-This asset shelf is also available as popup in the :ref:`Tool Settings <ui-region-tool-settings>`, the
-:ref:`Sidebar<ui-region-sidebar>`, :doc:`Properties </editors/properties_editor>` and using a shortcut.
+This asset shelf is also available as popup in the :ref:`ui-region-tool-settings`, the
+:ref:`ui-region-sidebar`, :doc:`Properties </editors/properties_editor>` and using a shortcut.
 
 .. reference::
 
@@ -72,9 +72,9 @@ select *Assign Shortcut*. To modify or remove an existing shortcut, select *Chan
 Brush Assets
 ============
 
-Brushes are used as assets, and stored in :doc:`asset libraries </files/asset_libraries/introduction>`. This makes the
+Brushes are used as assets, and stored in :ref:`asset libraries <asset_libraries-introduction>`. This makes the
 brushes shared across project files. All available brush assets can be displayed in the
-:doc:`Asset Browser </editors/asset_browser>`, which also provides ways to organize them.
+:ref:`editors-asset_browser`, which also provides ways to organize them.
 
 Blender comes bundled with a number of brushes in the `Essentials` asset library. These can be customized into all
 kinds of custom brushes by duplicating them (see :doc:`Brush Editing<brush_management>`).

@@ -14,20 +14,28 @@ View Menu
 =========
 
 Toolbar :kbd:`T`
-   Show or hide the :ref:`Toolbar <ui-region-toolbar>`.
+   Show or hide the :ref:`ui-region-toolbar`.
 Sidebar :kbd:`N`
-   Show or hide the :ref:`Sidebar <ui-region-sidebar>`.
+   Show or hide the :ref:`ui-region-sidebar`.
 Tool Settings
    Show or hide the settings for the currently selected tool.
 Footer
    Show or hide the :ref:`Sidebar <ui-region-footer>`.
+Scrubbing Region
+   Show a dedicated region below the preview for scrubbing through the
+   entire playback range without changing the current timeline zoom level.
+
+   Like other editor regions, the Scrubbing Region can be hidden by dragging
+   its boundary toward the edge of the editor.
 
 ----------
 
 .. _bpy.types.SpaceSequenceEditor.show_transform_preview:
 
-Preview During Transform
-   Show a preview of the start or end frame of a strip while transforming its respective handle.
+Preview Edit Point
+   Shows the affected frame instead of the current frame while editing in the timeline.
+   This includes the cut frame under the :ref:`Blade tool <tool-blade>`
+   and the start or end frame of a strip while moving its respective handle.
 
 ----------
 
@@ -73,6 +81,11 @@ Auto Zoom
 
 Proxy
    See :doc:`/editors/video_sequencer/sequencer/sidebar/proxy`.
+
+----------
+
+Use Timecode :kbd:`Ctrl-T`
+   Shows seconds instead of frames on the time axis.
 
 ----------
 
@@ -153,19 +166,19 @@ Paste :kbd:`Ctrl-V`
 
 Animation
    Insert Keyframe :kbd:`I`
-      See :ref:`Insert Keyframe <bpy.ops.anim.keyframe_insert>`.
+      See :ref:`bpy.ops.anim.keyframe_insert`.
 
    Insert Keyframe with Keying Set :kbd:`K`
-      See :ref:`Insert Keyframe with Keying Set <bpy.ops.anim.keyframe_insert_menu>`.
+      See :ref:`bpy.ops.anim.keyframe_insert_menu`.
 
    Change Keying Set :kbd:`Shift-K`
-      See :ref:`Set Active Keying Set <bpy.ops.anim.keying_set_active_set>`.
+      See :ref:`bpy.ops.anim.keying_set_active_set`.
 
    Delete Keyframes :kbd:`Alt-I`
-      See :ref:`Delete Keyframes <bpy.ops.anim.keyframe_delete>`.
+      See :ref:`bpy.ops.anim.keyframe_delete`.
 
    Clear Keyframes :kbd:`Shift-Alt-I`
-      See :ref:`Clear Keyframes <bpy.ops.anim.keyframe_clear>`.
+      See :ref:`bpy.ops.anim.keyframe_clear`.
 
 .. seealso::
    :doc:`Editing Keyframes </animation/keyframes/editing>`

@@ -30,7 +30,7 @@ see the following descriptions of the `Import Options`_.
 .. note::
 
    When importing a `USDZ archive <https://openusd.org/release/spec_usdz.html>`__, it is
-   important to carefully consider the :ref:`Import Textures <usd-import-textures>` option to determine
+   important to carefully consider the :ref:`usd-import-textures` option to determine
    whether and how to copy texture files from the zip archive.
 
 
@@ -82,7 +82,7 @@ Materials
 If a USD mesh or geometry subset has a bound material, the importer will assign to
 the Blender object a material with the same name as the USD material.
 If a Blender material with the same name already exists in the scene, the existing material may be used,
-depending on the :ref:`Material Name Collision <usd-material-name-collision>` option.
+depending on the :ref:`usd-material-name-collision` option.
 Otherwise, a new material will be created.
 
 If the USD material has
@@ -140,7 +140,7 @@ Light Intensity Scale
    Scale for the intensity of imported lights.
 
 Custom Properties
-   Behavior when importing USD attributes as :ref:`Custom Properties <files-data_blocks-custom-properties>`.
+   Behavior when importing USD attributes as :ref:`files-data_blocks-custom-properties`.
 
    :None: Does not import USD custom attributes.
    :User:
@@ -365,9 +365,14 @@ Include
       When checked, the entire scene frame range is exported.
       When unchecked, only the current scene frame is exported.
 
+Incremental Save :guilabel:`Animation`
+   Incrementally save after the specified number of frames to reduce peak memory usage.
+   Incremental saves can result in longer export times and potential issues with some
+   file synchronization services. Zero disables incremental save.
+
 Blender Data
    Custom Properties
-      Exports :ref:`Custom Properties <files-data_blocks-custom-properties>` as USD attributes.
+      Exports :ref:`files-data_blocks-custom-properties` as USD attributes.
       The *Namespace* property is used to determine the namespace that the attributes are written to.
    Namespace
       If set, add the given namespace as a prefix to exported custom property names.
@@ -583,7 +588,7 @@ Label
 Description
    The accessibility description to use for the exported stage's default prim.
 
-See :ref:`USD UI Accessibility <usd-accessibility>` for further details.
+See :ref:`usd-accessibility` for further details.
 
 
 Experimental

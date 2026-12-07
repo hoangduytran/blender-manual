@@ -24,7 +24,7 @@ Adjust Last Operation
 Channels
    Shows or hides the Channels region (the list of animated property names on the left).
 Playback Controls
-   Show or hide the :ref:`Playback Controls <animation-editors-footer>`.
+   Show or hide the :ref:`animation-editors-footer`.
 
 ----------
 
@@ -109,7 +109,7 @@ Set Preview Range :kbd:`P`
    having to manually rewind each time.
 
    You can change the start or end frame using the corresponding button in the
-   Timeline editor's :ref:`Playback <animation-editors-playback>` popover.
+   Timeline editor's :ref:`animation-editors-playback` popover.
    Alternatively, you can simply run *Set Preview Range* again.
 Clear Preview Range :kbd:`Alt-P`
    Clears the preview range.
@@ -126,7 +126,7 @@ Toggle Graph Editor :kbd:`Ctrl-Tab`
 .. _bpy.types.SpaceDopeSheetEditor.show_cache:
 
 Cache
-   Which simulation caches to show on the timeline.
+   Which caches to show on the timeline.
 
    Baked simulations will be shown as fully opaque, cached simulations will be slightly transparent,
    and invalid caches will be slightly transparent with dark diagonal stripes.
@@ -205,4 +205,4 @@ These settings allow you to:
 .. seealso::
 
    For a detailed description of all properties and controls commonly found in the footer,
-   see the :ref:`Playback Controls <animation-editors-footer>` documentation.
+   see the :ref:`animation-editors-footer` documentation.

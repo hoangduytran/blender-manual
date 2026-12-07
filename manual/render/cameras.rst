@@ -91,9 +91,12 @@ Orthographic
          :align: center
          :width: 50%
 
-Panoramic :guilabel:`Cycles Only`
+Panoramic
    This type covers a variety of panoramic projections.
-   See the Cycles :ref:`panoramic camera <bpy.types.Camera.panorama_type>` settings for more information.
+   See the :ref:`panoramic camera <bpy.types.Camera.panorama_type>` settings for more information.
+
+   Supported by Cycles and by EEVEE.
+   See the EEVEE :ref:`Panoramic Camera limitations <eevee-limitations-panoramic>` for details.
 
 Custom :guilabel:`Cycles Only`
    Custom cameras enable user-defined behavior through the use of OSL code.
@@ -172,7 +175,7 @@ Focus Object
 Focus Distance
    Sets the distance to the focal point when no *Focus Object* is specified.
    This distance can be visualized in the 3D Viewport by enabling :ref:`bpy.types.Camera.show_limits`
-   in the :ref:`Viewport Display <bpy.types.Camera.show>` panel.
+   in the :ref:`bpy.types.Camera.show` panel.
 
    .. hint::
 
@@ -204,7 +207,7 @@ Camera
 ------
 
 These settings adjusts properties that relate to a physical camera body.
-Several :ref:`Presets <ui-presets>` can be chosen to match real-world cameras.
+Several :ref:`ui-presets` can be chosen to match real-world cameras.
 
 .. _bpy.types.Camera.sensor_fit:
 
@@ -314,7 +317,7 @@ Background Source
       Use one of the Movie Clip data-blocks.
 
       Active Clip
-         Display a Movie Clip from the scene's :ref:`Active Clip <bpy.types.Scene.active_clip>`.
+         Display a Movie Clip from the scene's :ref:`bpy.types.Scene.active_clip`.
       Render Undistorted
          Display the background image using undistorted proxies when available.
       Proxy Render Size

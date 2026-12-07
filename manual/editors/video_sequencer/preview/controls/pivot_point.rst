@@ -21,7 +21,7 @@ Bounding Box Center (:bl-icon:`pivot_boundbox`)
 Median Point (:bl-icon:`pivot_median`)
    Use the averaged-out position of the selected images' origin points.
 2D Cursor (:bl-icon:`pivot_cursor`)
-   Use the location of the :ref:`2D Cursor <editors_sequencer_preview_2d-cursor>`,
+   Use the location of the :ref:`editors_sequencer_preview_2d-cursor`,
    for when you want to specify the pivot point by hand.
 Individual Origins (:bl-icon:`pivot_individual`)
    Rotate/scale each image around its own origin, rather than rotating/scaling

@@ -11,12 +11,49 @@ Controls
 Overlap Mode
 ------------
 
-Overlap Mode defines the result of transforming a strip so that it overlaps another strip.
+Overlap Mode defines how overlaps caused by moving, adding, or pasting strips are resolved.
 
-:Expand:
-   All strips on the right side of (each) transformed will be shifted forward to accommodate the overlapping strip.
-:Overwrite: The overlapped strip will be overwritten, trimmed or split by the overlapping strip.
-:Shuffle: The overlapping strip will be moved to the nearest free space so that it does not overlap.
+:Ripple:
+   Pushes strips that are in the way later in the timeline while preserving the spacing between them.
+:Overwrite:
+   Replaces the covered parts of strips that are in the way by trimming or splitting them.
+:Shuffle:
+   Moves the transformed strips to the nearest free space while leaving the other strips in place.
+
+While moving strips, press :kbd:`R`, :kbd:`V`, or :kbd:`S` to switch to *Ripple*, *Overwrite*, or *Shuffle*,
+respectively. When *Ripple* is active, press :kbd:`I` to toggle :ref:`Insert <sequencer-ripple-settings>`.
+Holding :kbd:`Shift` while dropping files onto the Sequencer temporarily uses *Ripple*.
+
+
+.. _sequencer-ripple-settings:
+
+Ripple Settings
+---------------
+
+The popover next to the Overlap Mode buttons configures ripple operations. These settings initialize
+the corresponding properties of operators such as Move, Ripple Trim, and Ripple Delete. They can be overridden
+for the most recent operation in the :ref:`bpy.ops.screen.redo_last` panel.
+
+.. _bpy.types.SequencerToolSettings.ripple_all_channels:
+.. _bpy.types.SequencerToolSettings.ripple_markers:
+
+Edit -- All Channels
+   Ripples strips on all channels. When disabled, only the channels containing edited strips are affected.
+Edit -- Markers
+   Moves timeline :doc:`/animation/markers` together with rippled strips.
+
+.. _bpy.types.SequencerToolSettings.ripple_insert:
+
+Add -- Insert
+   Splits strips at the start of the edited range and pushes the later parts aside. When disabled,
+   strips are rippled only as far as necessary to resolve overlaps.
+
+.. _bpy.types.SequencerToolSettings.ripple_clear_ranges:
+
+Delete -- Clear Ranges
+   Deletes or trims other strip content within removed ranges on the rippled channels, allowing later strips
+   to close the entire range. When disabled, only empty parts of each range are closed, which preserves other
+   strip content but can limit how far later strips move.
 
 
 .. _bpy.types.ToolSettings.use_snap_sequencer:
@@ -83,6 +120,10 @@ Move vertically (up/down) to change channels.
 Holding down :kbd:`Ctrl` while dragging enables or disables snapping.
 
 You can also lock the direction to time with :kbd:`X` or to change the strip's channel with :kbd:`Y`.
+
+Press :kbd:`R`, :kbd:`V`, or :kbd:`S` during the move to change the
+:ref:`bpy.types.SequencerToolSettings.overlap_mode`.
+In *Ripple* mode, :kbd:`I` toggles the *Insert* setting.
 
 It is possible to move strips using mouse by dragging them while holding :kbd:`LMB`.
 Currently it is possible to move only one strip by dragging.
@@ -186,7 +227,11 @@ Additional options are available during the operation:
 - **Cancel**: :kbd:`Esc`, :kbd:`RMB`
 - **Precision Mode**: Hold :kbd:`Shift` to enable subframe slipping which slips the audio.
   The subframe amount is shown in the header as *Sound Offset*.
-- **Clamp**: Press :kbd:`C` to clamp the slip range to the strip's start and end bounds.
+- **Clamp**: Press :kbd:`C` to toggle the clamping of the slip range to the strip's start and end bounds.
+
+.. tip::
+
+   Use :ref:`bpy.types.PreferencesEdit.clamp_strips_by_default` to toggle the clamping default.
 
 
 .. _bpy.ops.sequencer.snap:
@@ -312,7 +357,7 @@ individual strips, after which keys can be selected and moved.
 .. rubric:: Selecting Retiming Keys
 
 Retiming keys are always shown on strip as inactive by default.
-In order to select retiming keys, :ref:`Show Retiming Keys <bpy.types.Strip.show_retiming_keys>` must be enabled.
+In order to select retiming keys, :ref:`bpy.types.Strip.show_retiming_keys` must be enabled.
 This property can also be enabled using :ref:`bpy.ops.sequencer.retiming_show`.
 
 Multiple keys can be selected at once with box selection. Box select will select keys, only if a key is already
@@ -432,7 +477,7 @@ Speed
    The rate compared to the original time.
 Preserve Current retiming
    Keeps the speed of the other retiming segments unchanged by adjusting the
-   :ref:`Duration <bpy.types.Strip.frame_final_duration>` of the strip instead.
+   :ref:`bpy.types.Strip.frame_final_duration` of the strip instead.
 
 
 .. _bpy.ops.sequencer.retiming_show:
@@ -446,7 +491,7 @@ Toggle Retiming Keys
    :Menu:      :menuselection:`Strip --> Retiming --> Toggle Retiming Keys`
    :Shortcut:  :kbd:`Ctrl-R`
 
-Enables the :ref:`Show Retiming Keys <bpy.types.Strip.show_retiming_keys>` strip property.
+Enables the :ref:`bpy.types.Strip.show_retiming_keys` strip property.
 This allows retiming keys to be shown for the first time and enables interacting with them.
 
 
@@ -469,12 +514,12 @@ This will result in two strips which use the same source, fitting the original s
    adjusting the start/end frames to form two non-overlapping strips showing the same content as before.
 
 
-Hold Split
+Hard Split
 ==========
 
 .. reference::
 
-   :Menu:      :menuselection:`Strip --> Hold Split`
+   :Menu:      :menuselection:`Strip --> Hard Split`
    :Shortcut:  :kbd:`Shift-K`
 
 Like *Split*, it splits a strip in two distinct strips;
@@ -487,6 +532,29 @@ number fields in the *Strip Info* panel.
 
    This can be thought of as a way to simulate splitting the video file in two parts at the cut-point,
    replacing the current strip with each.
+
+
+.. _bpy.ops.sequencer.ripple_trim:
+
+Ripple Trim
+===========
+
+.. reference::
+
+   :Menu:      :menuselection:`Strip --> Transform --> Ripple Trim Start/End`
+   :Shortcut:  :kbd:`Shift-Q`, :kbd:`Shift-W`
+
+Trims the selected strips at the current frame and closes the resulting gap. If no strips are selected,
+the active strip is trimmed. Locked strips and effect strips with inputs are not affected.
+
+Ripple Trim Start :kbd:`Shift-Q`
+   Removes the portions before the current frame.
+Ripple Trim End :kbd:`Shift-W`
+   Removes the portions after the current frame.
+
+The *All Channels* and *Markers* :ref:`sequencer-ripple-settings` determine which other items
+move when the gap is closed. The current frame also moves when affected by the closed gap.
+These options can be overridden in the Adjust Last Operation panel.
 
 
 .. _bpy.ops.sequencer.duplicate_move:
@@ -521,6 +589,39 @@ drag it to a time and channel, and drop it by :kbd:`LMB` click.
 For strips that reference an ID, for example scene strips, this will
 use the same scene in the duplicated strip.
 
+.. _bpy.ops.sequencer.ripple_delete:
+
+Ripple Delete
+=============
+
+.. reference::
+
+   :Menu:      :menuselection:`Strip --> Ripple Delete`
+   :Shortcut:  :kbd:`Shift-Delete`, :kbd:`Shift-X`
+
+Deletes the selected strips and closes the resulting gaps by moving later strips earlier in the timeline.
+The current frame also moves when it is within or after a closed gap.
+
+The initial values of the following options come from the :ref:`sequencer-ripple-settings`
+popover and can be overridden in the Adjust Last Operation panel.
+
+All Channels
+   Also shifts strips on channels other than those containing the deleted strips.
+
+   When disabled, only strips on the same channels as the deleted strips are shifted.
+
+Markers
+   Shifts timeline :doc:`/animation/markers` together with the affected strips,
+   keeping their positions relative to the sequence.
+
+Clear Ranges
+   Deletes or trims other strip content within the ranges occupied by the deleted strips, allowing later strips
+   to close the full duration of each range.
+
+   When disabled, only gaps within each range are closed. This preserves other strip content, but the amount
+   that later strips move may be limited.
+
+
 .. _bpy.ops.sequencer.delete:
 
 Delete
@@ -531,7 +632,10 @@ Delete
    :Menu:      :menuselection:`Strip --> Delete`
    :Shortcut:  :kbd:`Delete`, :kbd:`X`
 
-Delete the selected strip(s).
+Deletes the selected strips from the sequence.
+
+The remaining strips keep their current positions in the timeline, which can leave gaps where the deleted strips
+were located. To automatically close these gaps, use :ref:`bpy.ops.sequencer.ripple_delete`.
 
 
 .. _bpy.ops.sequencer.scene_frame_range_update:
@@ -565,13 +669,10 @@ Length
    You have to specify the duration you want the resulting strips will be.
 
 
-Movie Strip
-===========
-
 .. _bpy.ops.sequencer.rendersize:
 
 Set Render Size
----------------
+===============
 
 .. reference::
 
@@ -579,6 +680,9 @@ Set Render Size
 
 Sets the render resolution and aspect to match the strip's resolution.
 
+
+Movie Strip
+===========
 
 .. _bpy.ops.sequencer.deinterlace_selected_movies:
 

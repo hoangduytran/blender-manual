@@ -24,22 +24,25 @@ Add Object Tools
 .. figure:: /images/sculpt-paint_sculpting_toolbar_primitives.png
    :align: right
 
-General interactive tools to contruct primitive geometry directly in Sculpt Mode. 
+General interactive tools to construct primitive geometry directly in Sculpt Mode.
 
 .. warning::
 
-   It's worth noting these tools do not work when Dynatopo is enabled or in the presence of an active Multires modifier.
+   It's worth noting these tools do not work when Dynatopo is enabled or
+   in the presence of an active Multires modifier.
 
-:ref:`Add Cube <tool-add-cube>`
+:ref:`tool-add-cube`
    Interactively add a cube mesh object.
 
-   :ref:`Add Cone <tool-add-cone>`
+   :ref:`tool-add-cone`
       Interactively add a cone mesh object.
-   :ref:`Add Cylinder <tool-add-cylinder>`
+   :ref:`tool-add-cylinder`
       Interactively add a cylinder mesh object.
-   :ref:`Add UV Sphere <tool-add-uvsphere>`
+   :ref:`tool-add-quadsphere`
+      Interactively add a quad sphere mesh object.
+   :ref:`tool-add-uvsphere`
       Interactively add a UV sphere mesh object.
-   :ref:`Add Icosphere <tool-add-icosphere>`
+   :ref:`tool-add-icosphere`
       Interactively add an icosphere mesh object.
 
 
@@ -121,12 +124,12 @@ General transform and annotate tools like in other modes.
 :doc:`Transform </sculpt_paint/sculpting/tools/transforms>`
    Adjust the objects translation, rotations and scale.
 
-:ref:`Annotate <tool-annotate-freehand>`
+:ref:`tool-annotate-freehand`
    Draw free-hand annotation.
 
-   :ref:`Annotate Line <tool-annotate-line>`
+   :ref:`tool-annotate-line`
       Draw straight line annotation.
-   :ref:`Annotate Polygon <tool-annotate-polygon>`
+   :ref:`tool-annotate-polygon`
       Draw a polygon annotation.
-   :ref:`Annotate Eraser <tool-annotate-eraser>`
+   :ref:`tool-annotate-eraser`
       Erase previous drawn annotations.
