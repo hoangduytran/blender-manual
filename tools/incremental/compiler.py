@@ -521,6 +521,10 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
             and shard_tier1_hit(
                 config_record, cache, generation,
             )):
+        if not _same_po_generation(config_record.po_path, generation):
+            print("smart_mo_compile: PO changed while validating cached outputs; retry compilation",
+                  file=sys.stderr)
+            return 1
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)")
         return 0
@@ -531,6 +535,10 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
         return 1
     if (not config_record.force_rebuild and routing_unchanged
             and shard_tier2_hit(config_record, cache, raw_hash)):
+        if not _same_po_generation(config_record.po_path, generation):
+            print("smart_mo_compile: PO changed while validating cached outputs; retry compilation",
+                  file=sys.stderr)
+            return 1
         assert cache is not None  # narrowed by shard_tier2_hit
         refreshed = refresh_cache_stats(cache, po_mtime_ns, po_size)
         refreshed[CacheKey.PO_GENERATION] = generation
@@ -558,6 +566,10 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
         refreshed[CacheKey.PO_GENERATION] = generation
         refreshed[CacheKey.LAYOUT_HASH] = layout_hash
         refreshed[CacheKey.INCLUDE_SOURCE_STAMP] = _validated_include_stamp(config_record, include_stamp)
+        if not _same_po_generation(config_record.po_path, generation):
+            print("smart_mo_compile: PO changed while validating cached outputs; retry compilation",
+                  file=sys.stderr)
+            return 1
         write_cache(config_record.cache_path, refreshed)
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard)")

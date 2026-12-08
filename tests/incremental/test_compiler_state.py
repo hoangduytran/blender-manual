@@ -98,6 +98,29 @@ def test_save_during_input_capture_leaves_old_shards_and_cache(built, capsys, mo
     assert _translated(built, "a", "A") == "version B"
 
 
+@pytest.mark.parametrize("tier", [1, 2, 3])
+def test_save_during_cached_output_validation(built, capsys, monkeypatch, tier):
+    if tier == 2:
+        os.utime(built.po)
+    elif tier == 3:
+        built.po.write_bytes(built.po.read_bytes() + b"\n")
+    old_cache = built.record.cache_path.read_bytes()
+    original = compiler.cached_outputs_intact
+
+    def edit(*args):
+        intact = original(*args)
+        built.write_po(entry("A", "latest", locs=("a.rst",)), *PO[1:])
+        return intact
+
+    with monkeypatch.context() as patch:
+        patch.setattr(compiler, "cached_outputs_intact", edit)
+        assert built.compile() == 1
+    assert "PO changed while validating cached outputs" in capsys.readouterr().err
+    assert built.record.cache_path.read_bytes() == old_cache
+    assert "selected PARTIAL" in _tier(built, capsys)
+    assert _translated(built, "a", "A") == "latest"
+
+
 @pytest.mark.parametrize("partial", [False, True])
 @pytest.mark.parametrize("change", ["add", "remove", "nested", "rename"])
 def test_include_edit_during_compile_is_revalidated(project, capsys, monkeypatch, partial, change):
