@@ -14,7 +14,7 @@ the HTML files):
 - **REPEAT pills**: `make_repeatable_pills()` (`tools/serve_repeatable.py`) injects the pill payload
   (`#repeatable-pills-data`, built from `build/<lang>/repeatable.po`) and `serve_repeatable.js`
   before `</body>`, for every language except English. The script renders `.i18n-en-hint` pills.
-- the local language and version switcher (`version_switch.js` is deliberately answered 404);
+- the local language and version switcher (the upstream `version_switch.js` request returns 204);
 - the Find overlay (when Find is on) and live reload.
 
 Automated coverage of the tier-2 contract (no browser): `tests/repeatable/test_serve_docs_pills.py`
@@ -42,7 +42,8 @@ image) its source under `manual/`.
 
 Both tiers, both languages:
 - `imagesNotDecoded` and `imagesWithoutBox` empty; image bytes as above;
-- `unreadableSheets` 0; `non200` empty, except `version_switch.js 404` in tier 2 (by design);
+- `unreadableSheets` 0; `non200` empty except for the expected `version_switch.js 204`
+  in tier 2;
 - `language` equals the page's language;
 - on the code page `darkHighlight.differs` is true;
 - `imageViewerTriggers` > 0 on pages with figures;

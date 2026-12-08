@@ -19,6 +19,7 @@ import re
 import shutil
 import sys
 import threading
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -84,3 +85,24 @@ def test_english_page_gets_no_pills(server) -> None:
     served = _get(f"{base}/en/index.html")
     assert PILL_DATA not in served
     assert "i18n-en-hint" not in served
+
+
+@pytest.mark.parametrize("lang", ["en", "vi"])
+def test_local_switcher_replaces_only_the_upstream_asset(server, lang) -> None:
+    base, build = server
+    scripts = build / lang / "_static" / "js"
+    scripts.mkdir(parents=True)
+    (scripts / "version_switch.js").write_text("upstream();", encoding="utf-8")
+    (scripts / "other_version_switch.js").write_text("other();", encoding="utf-8")
+
+    with urllib.request.urlopen(
+        f"{base}/{lang}/_static/js/version_switch.js?v=build-hash", timeout=5
+    ) as response:
+        assert response.status == 204
+        assert response.read() == b""
+
+    assert _get(f"{base}/{lang}/_static/js/other_version_switch.js") == "other();"
+    assert "local-dev-switcher injected" in _get(f"{base}/{lang}/index.html")
+    with pytest.raises(urllib.error.HTTPError) as missing:
+        _get(f"{base}/{lang}/missing.js")
+    assert missing.value.code == 404

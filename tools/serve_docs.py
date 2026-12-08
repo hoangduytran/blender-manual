@@ -7,11 +7,10 @@ After 'make build' builds each language into build/<lang>/, this server:
   - Routes  /<lang>/…  → serves build/<lang>/… as static files
   - Injects a small JS snippet into every HTML page that populates the
     built-in sidebar language-switcher (#version-langlist) with local links
-    and re-runs via MutationObserver if version_switch.js overwrites the list
   - Injects a search overlay panel (keyboard shortcut: /) into every HTML page
     that queries the PO-based search index via /api/search (SSE streaming)
-  - Returns 404 for version_switch.js requests so the remote versions.json
-    fetch is suppressed (avoids CORS noise in local development)
+  - Answers the upstream switcher script request with 204 so the browser
+    does not fetch remote versions.json in local development
   - Serves /api/search as an SSE endpoint powered by tools/search/
 
 Usage:
@@ -128,7 +127,7 @@ LANG_NAMES: dict[str, str] = {
 def _make_lang_switcher_js(current_lang: str, available: list[str]) -> str:
     """Return the JS snippet injected just before </body>.
 
-    version_switch.js is blocked (404) to suppress remote network fetches.
+    The server skips version_switch.js to suppress remote network fetches.
     This snippet provides a complete replacement: popover toggle for both
     buttons, a 'Local build' placeholder for the version list, and local
     /<lang>/same-path links for the language list.
@@ -367,9 +366,11 @@ class DocsHandler(BaseHTTPRequestHandler):
             self._send_404()
             return
 
-        # Block version_switch.js so the remote versions.json fetch is skipped
-        if path.endswith("version_switch.js"):
-            self._send_404()
+        # The injected local switcher replaces the upstream script.
+        if path == f"/{lang}/_static/js/version_switch.js":
+            self.send_response(204)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
             return
 
         # Sphinx search.html?q=… → the Find overlay
