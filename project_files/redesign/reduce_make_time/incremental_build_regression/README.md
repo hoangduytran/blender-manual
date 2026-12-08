@@ -1,5 +1,8 @@
 # Incremental Manual reread investigation
 
+See [Release-critical verification](RELEASE_CRITICAL_VERIFICATION.md) for the
+full-size Vietnamese check and isolated watcher replay.
+
 See [Sphinx handoff decision](SPHINX_HANDOFF.md) for the gettext and warm
 doctree observations and the proposed no-extra-parse handoff.
 

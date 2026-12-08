@@ -1,5 +1,10 @@
 # Decision
 
+Release verification now includes a production-sized Vietnamese masking edit
+with a byte-identical clean reference, and automatic C delivery from the
+isolated watcher after an in-flight stale compiler exit. These do not close
+the live GUI Selection/Page/All and no-op gates. Hold deployment.
+
 The include audit confirms over-routing in the real clipped Sepia example
 and an excluded-domain mismatch in a synthetic fixture. Do not use PO
 line numbers as clipping offsets or deploy before the remaining release gates.
