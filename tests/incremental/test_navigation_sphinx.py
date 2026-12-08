@@ -204,7 +204,7 @@ def test_fragment_translation_and_source_edits_rebuild_includers(manual: Project
     fragment = src / "masking.rst.frag"
     fragment.write_text("Shared mask description.\n", encoding="utf-8")
     wrapper = src / "wrapper.rst.frag"
-    wrapper.write_text(".. include:: masking.rst.frag\n", encoding="utf-8")
+    wrapper.write_text(".. include:: /masking.rst.frag\n", encoding="utf-8")
     for name, included in (("a.rst", fragment), ("b.rst", wrapper)):
         with (src / name).open("a", encoding="utf-8") as f:
             f.write(f"\n.. include:: {included.name}\n")
