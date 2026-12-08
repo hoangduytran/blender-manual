@@ -110,6 +110,7 @@ AUTOBUILD_IGNORE_PATTERNS: tuple[str, ...] = (               # relative to proje
     "*/LC_MESSAGES/*.mo",
     "*/LC_MESSAGES/*.hash",
     "*/LC_MESSAGES/*.lock",
+    "*/LC_MESSAGES/.*.po.*.tmp",
 )
 # Intersphinx is always enabled. "local"/no_intersphinx only changes the cache
 # expiry: a negative limit means the on-disk objects.inv cache never expires,
