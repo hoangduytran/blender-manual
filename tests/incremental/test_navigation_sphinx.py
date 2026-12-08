@@ -194,3 +194,6 @@ def test_full_compile_after_po_header_edit_rereads_only_changed_page(manual: Pro
     assert "navigation changed" not in log
     assert {name for name, stamp in manual.shard_mtimes().items() if stamp != shard_times[name]} == {"b.mo"}
     assert b"Updated paragraph." in (out / "b.html").read_bytes()
+    clean = manual.root / "build" / "clean"
+    _sphinx(manual, clean, manual.root / "build" / "clean.doctrees")
+    assert _html(out) == _html(clean)

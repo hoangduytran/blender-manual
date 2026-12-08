@@ -60,7 +60,8 @@ def test_an_unchanged_po_is_recognised_at_each_tier_and_no_shard_is_rewritten(bu
 def test_one_edit_rewrites_only_its_page_shard(built: Project, capsys) -> None:
     before = built.shard_mtimes()
     built.write_po(entry("A", "x2", locs=("a.rst",)), *PO[1:])
-    assert "partial" in _tier(built, capsys)
+    log = _tier(built, capsys)
+    assert "partial" in log and "selected PARTIAL: effective changes=1 referenced document domains=1" in log
     after = built.shard_mtimes()
     assert [name for name in SHARDS if after[name] != before[name]] == ["a.mo"]
     assert _translated(built, "a", "A") == "x2"
@@ -76,7 +77,7 @@ def test_fuzzy_and_cleared_transitions_reach_the_page(project: Project, capsys, 
     _tier(project, capsys)
     before = project.shard_mtimes()
     project.write_po(entry("A", **{"msgstr": "x", "locs": ("a.rst",), **new}), *PO[1:])
-    _tier(project, capsys)
+    assert "selected FULL: routing fingerprint changed" in _tier(project, capsys)
     assert _translated(project, "a", "A") == installed
     assert project.shard_mtimes()["b.mo"] == before["b.mo"]
 
@@ -133,7 +134,9 @@ def test_lost_shards_are_rebuilt_even_when_the_po_is_unchanged(built: Project, c
         shutil.rmtree(built.record.shard_lc_dir)
     else:
         (built.record.shard_lc_dir / "a.mo").unlink()
-    assert "tier 4" in _tier(built, capsys)
+    out = _tier(built, capsys)
+    reason = "shard directory missing" if lost == "shard-directory" else "missing MO shard for a"
+    assert "tier 4" in out and reason in out
     assert list(built.shard_mtimes()) == SHARDS and _translated(built, "a", "A") == "x"
 
 

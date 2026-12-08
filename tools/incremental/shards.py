@@ -67,7 +67,9 @@ def hash_catalog(catalog) -> str:
     return h.hexdigest()
 
 
-def hash_shard_layout(catalog, config_record: ShardRunConfig) -> str:
+def hash_shard_layout(
+    catalog, config_record: ShardRunConfig, *, msgid_to_docs: dict[str, set[str]] | None = None,
+) -> str:
     """Hash the effective msgid -> document-slug mapping for shard placement.
 
     In the monolithic PO, `#:` location comments look like translator metadata,
@@ -76,7 +78,8 @@ def hash_shard_layout(catalog, config_record: ShardRunConfig) -> str:
     still collapse away, but moving an effective translation to another RST
     invalidates the hash and forces a full shard layout refresh.
     """
-    msgid_to_docs = entry_documents(catalog, config_record.srcdir, config_record.po_dir)
+    if msgid_to_docs is None:
+        msgid_to_docs = entry_documents(catalog, config_record.srcdir, config_record.po_dir)
     h = hashlib.blake2b(digest_size=32)
     rows: list[tuple[str, tuple[str, ...]]] = []
     for message in catalog:
@@ -192,7 +195,7 @@ def add_orphan_shard(
 
 
 def catalog_to_shards(
-    catalog, config_record: ShardRunConfig,
+    catalog, config_record: ShardRunConfig, *, msgid_to_docs: dict[str, set[str]] | None = None,
 ) -> tuple[dict[str, object], dict[str, set[str]], dict[str, set[str]], int]:
     """Split `catalog` into one sub-Catalog per doc slug.
 
@@ -201,7 +204,8 @@ def catalog_to_shards(
     Every RST under `srcdir` gets a shard (empty if untranslated). msgids
     with no resolvable `#:` location land in the `__orphan__` shard.
     """
-    msgid_to_docs = entry_documents(catalog, config_record.srcdir, config_record.po_dir)
+    if msgid_to_docs is None:
+        msgid_to_docs = entry_documents(catalog, config_record.srcdir, config_record.po_dir)
     doc_to_msgids = documents_to_entries(msgid_to_docs)
     msg_by_id = index_messages_by_id(catalog)
 

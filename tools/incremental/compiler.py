@@ -138,14 +138,21 @@ def cached_outputs_intact(config_record: ShardRunConfig, cache: dict) -> bool:
     rewrites the missing shard or removes the dead one, even when the PO is
     unchanged. One stat per page.
     """
+    return _cached_output_problem(config_record, cache) is None
+
+
+def _cached_output_problem(config_record: ShardRunConfig, cache: dict) -> str | None:
     if not config_record.shard_lc_dir.is_dir():
-        return False
+        return "shard directory missing"
     slugs = cache.get(CacheKey.DOC_HASHES)
     if not isinstance(slugs, dict):
-        return False
-    return all(shard_target_path(config_record, slug).is_file()
-               and (slug == ORPHAN_SLUG or rst_path_for_slug(config_record, slug).is_file())
-               for slug in slugs)
+        return "shard index unavailable"
+    for slug in slugs:
+        if not shard_target_path(config_record, slug).is_file():
+            return f"missing MO shard for {slug}"
+        if slug != ORPHAN_SLUG and not rst_path_for_slug(config_record, slug).is_file():
+            return f"missing source document for cached domain {slug}"
+    return None
 
 
 def shard_tier1_hit(
@@ -214,7 +221,7 @@ def log_shard_tier4_partial(
 def shard_tier4_partial_run(
     config_record: ShardRunConfig, *, catalog, cache: dict | None,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
-    layout_hash: str,
+    layout_hash: str, current_docs: dict[str, set[str]],
 ) -> bool:
     """Try the cache-guided partial tier-4 path.
 
@@ -244,9 +251,7 @@ def shard_tier4_partial_run(
         return False
 
     start = time.monotonic()
-    current_changed_docs = entry_documents(
-        catalog, config_record.srcdir, config_record.po_dir, only=changed_msgids,
-    )
+    current_changed_docs = {mid: current_docs[mid] for mid in changed_msgids if mid in current_docs}
     new_msgid_to_docs = copy_doc_index(old_msgid_to_docs)
     new_doc_to_msgids = copy_doc_index(old_doc_to_msgids)
     new_doc_hashes = dict(old_doc_hashes)
@@ -338,7 +343,7 @@ def shard_tier4_partial_run(
 def shard_tier4_run(
     config_record: ShardRunConfig, *, cache: dict | None, catalog,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
-    layout_hash: str,
+    layout_hash: str, current_docs: dict[str, set[str]],
 ) -> int:
     """Tier 4 of the shard path: load PO, split into shards, write/skip/delete.
 
@@ -356,7 +361,7 @@ def shard_tier4_run(
     if (not config_record.force_rebuild and shard_tier4_partial_run(
             config_record, catalog=catalog, cache=cache,
             current_map=current_map, raw_hash=raw_hash,
-            semantic_hash=semantic_hash, layout_hash=layout_hash)):
+            semantic_hash=semantic_hash, layout_hash=layout_hash, current_docs=current_docs)):
         return 0
     if config_record.force_rebuild:
         reason = "explicit --force-rebuild"
@@ -369,12 +374,15 @@ def shard_tier4_run(
     elif not config_record.shard_lc_dir.is_dir():
         reason = "shard directory missing"
     else:
-        reason = "no effective message delta and earlier cache validation missed"
+        problem = _cached_output_problem(config_record, cache)
+        reason = "no effective message delta"
+        if problem is not None:
+            reason += f"; {problem}"
     if not config_record.quiet:
         print(f"smart_mo_compile: selected FULL: {reason}")
 
     shards, msgid_to_docs, doc_to_msgids, orphan_count = catalog_to_shards(
-        catalog, config_record,
+        catalog, config_record, msgid_to_docs=current_docs,
     )
     doc_hashes = build_doc_hashes(shards)
 
@@ -484,7 +492,8 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
     catalog = load_po(str(config_record.po_path))
     current_map = effective_translations(catalog)
     semantic_hash = hash_catalog(catalog)
-    layout_hash = hash_shard_layout(catalog, config_record)
+    current_docs = entry_documents(catalog, config_record.srcdir, config_record.po_dir)
+    layout_hash = hash_shard_layout(catalog, config_record, msgid_to_docs=current_docs)
     if (not config_record.force_rebuild
             and shard_tier3_hit(
                 config_record, cache, semantic_hash, layout_hash,
@@ -501,6 +510,6 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
     return shard_tier4_run(
         config_record, cache=cache, catalog=catalog,
         current_map=current_map, raw_hash=raw_hash,
-        semantic_hash=semantic_hash, layout_hash=layout_hash,
+        semantic_hash=semantic_hash, layout_hash=layout_hash, current_docs=current_docs,
     )
 

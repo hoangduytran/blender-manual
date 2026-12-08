@@ -47,10 +47,11 @@ logger = logging.getLogger(__name__)
 
 PENDING_NAME = "incremental_navigation_pending.json"
 _STATE_ATTR = "_incremental_navigation"
+_SIGNATURE_COMPONENTS = ("title", "toc", "toctree includes")
 
 
-def navigation_signature(env) -> dict[str, str]:
-    """``{docname: digest}`` of what other pages show of each document."""
+def navigation_signature(env) -> dict[str, tuple[str, ...]]:
+    """Record separate component digests so a rewrite can explain its cause."""
     signature = {}
     for docname in env.all_docs:
         title = env.titles.get(docname)
@@ -58,7 +59,7 @@ def navigation_signature(env) -> dict[str, str]:
         parts = (title.astext() if title is not None else "",
                  toc.pformat() if toc is not None else "",
                  "\n".join(env.toctree_includes.get(docname, ())))
-        signature[docname] = hashlib.sha1("\0".join(parts).encode("utf-8")).hexdigest()
+        signature[docname] = tuple(hashlib.sha1(part.encode("utf-8")).hexdigest() for part in parts)
     return signature
 
 
@@ -95,6 +96,7 @@ def pages_to_rewrite(app, env) -> list[str]:
     changed = sorted(doc for doc in before.keys() & current.keys() if before[doc] != current[doc])
     structural = state["added"] or bool(state["removed"]) or current != before
     if not structural and pending is None:
+        logger.info("incremental: navigation unchanged; no global rewrite scheduled")
         return []
     state["removed"] = removed
     path = _pending_path(app)
@@ -104,8 +106,12 @@ def pages_to_rewrite(app, env) -> list[str]:
     logger.info("incremental: %s; rewriting all %d pages from their doctrees",
                 reason, len(env.found_docs))
     if structural:
-        logger.info("incremental: navigation details: added=%s removed=%s changed signatures=%s",
-                    sorted(current.keys() - before.keys()), state["removed"], changed)
+        components = {doc: [name for name, old, new in zip(_SIGNATURE_COMPONENTS, before[doc], current[doc])
+                            if old != new] for doc in changed}
+        logger.info("incremental: navigation details: added=%s removed=%s changed components=%s",
+                    sorted(current.keys() - before.keys()), state["removed"], components)
+    if pending is not None:
+        logger.info("incremental: navigation recovery marker: %s", path)
     return sorted(env.found_docs)
 
 
