@@ -1,5 +1,8 @@
 # Incremental Manual reread investigation
 
+See [Sphinx handoff decision](SPHINX_HANDOFF.md) for the gettext and warm
+doctree observations and the proposed no-extra-parse handoff.
+
 See [Include routing audit](INCLUDE_ROUTING_AUDIT.md) for the current Sphinx
 evidence checkpoint. No compiler behavior changed in that audit.
 
