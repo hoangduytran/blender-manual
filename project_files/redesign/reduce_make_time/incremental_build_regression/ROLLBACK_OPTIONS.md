@@ -1,0 +1,12 @@
+# Rollback options
+
+Do not revert the navigation hook: it is not the source of mass rereads and
+is necessary for structural correctness and recovery. Do not revert shared
+assets merely because its inventory appears in the same log.
+
+Restoring the compiler from the historical warm matrix would restore the same
+implementation and retain this defect. Instead, review the narrow candidate
+and retest before deployment. If later deployed, roll back matching code,
+configuration and build generation together. Preserve live PO edits separately;
+never roll those back as part of a code revert. Do not delete recovery markers
+or caches to manufacture a passing warm run.

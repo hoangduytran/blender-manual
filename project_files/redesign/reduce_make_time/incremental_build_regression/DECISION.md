@@ -1,0 +1,12 @@
+# Decision
+
+Review the experimental shard-writer fix; do not deploy it yet. The matched
+replay eliminates 2,451 unnecessary shard writes without filtering any
+outdated-page results. It does not establish the precise trigger for the
+original compiler fallback or the original navigation delta.
+
+Keep navigation recovery, true navigation invalidation and asset isolation.
+No Git revert is justified by the current evidence. The separate candidate
+branch's previously tested asset work remains separate. The next benchmark
+should compare identical warmed source/PO states across full builds, including
+the actual frontend save path and both body-only and structural edits.

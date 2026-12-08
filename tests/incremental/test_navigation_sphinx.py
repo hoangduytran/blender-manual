@@ -167,3 +167,19 @@ def test_a_body_translation_edit_still_rewrites_only_its_page(manual: Project) -
     # Sphinx's own rule: genindex/search always, index because its toctree names b.
     assert written == ["b.html", "genindex.html", "index.html", "search.html"], written
     assert "navigation changed" not in log
+
+
+def test_full_compile_after_po_header_edit_rereads_only_changed_page(manual: Project) -> None:
+    out, doctrees = manual.root / "build" / "inc", manual.root / "build" / "inc.doctrees"
+    _sphinx(manual, out, doctrees)
+    shard_times = manual.shard_mtimes()
+    manual.write_po(PO[0], PO[1], PO[2], entry("Text b.", "Updated paragraph.", locs=("b.rst",)))
+    text = manual.po.read_text(encoding="utf-8")
+    manual.po.write_text(text.replace('"Language: vi', '"PO-Revision-Date: 2026-12-08 03:07+0000\\n"\n"Language: vi'),
+                         encoding="utf-8")
+    assert manual.compile("--force-rebuild") == 0
+    log = _sphinx(manual, out, doctrees)
+    assert "0 added, 1 changed, 0 removed" in log
+    assert "navigation changed" not in log
+    assert {name for name, stamp in manual.shard_mtimes().items() if stamp != shard_times[name]} == {"b.mo"}
+    assert b"Updated paragraph." in (out / "b.html").read_bytes()

@@ -1,0 +1,11 @@
+# Git history
+
+| Revision | Evidence |
+|---|---|
+| `13f132c47` | Introduced sharded live builds, inherited catalog headers, byte-only shard comparison, and deliberate local version-switch interception. |
+| `b0860a6bf` | Extracted the shard implementation to `tools/incremental`; did not introduce the byte-only comparison. |
+| `bfb2eb6f2` | Added structural navigation invalidation and interruption recovery. It queues HTML writes, not document rereads. |
+| `5cd702b45` | Historical warm matrix. The compiler, shards, outdated hook and navigation files are identical to their deployed versions. |
+| `a6c2c2b34` | Bumped Repeatable environment version, which can cause one-time rereads of old environments. Not established as the incident trigger. |
+| `384545e59` | Deployed four-feature merge and reproduction baseline A. |
+| `d3c0bdad8` | Separate asset-idempotency line, not the served revision. Do not conflate its fixes or timings with deployment. |

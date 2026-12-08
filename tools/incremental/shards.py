@@ -5,13 +5,15 @@ Shards live under ``<shard_root>/<lang>/LC_MESSAGES/<docname>.mo``. With
 translations from its own shard, so rewriting one shard invalidates only the
 documents that use its entries. Every RST gets a shard (header-only when
 untranslated); effective entries with no resolvable page go to
-``__orphan__.mo``. A shard is rewritten only when its bytes change.
+``__orphan__.mo``. A shard is rewritten only when its runtime contents change.
 """
 
 from __future__ import annotations
 
+import gettext
 import hashlib
 import io
+import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -34,6 +36,7 @@ from incremental.state import atomic_write_bytes, unlink_quiet
 # Special slug for msgids with no resolvable `#:` location -- their shard is
 # loaded by Sphinx but referenced by no doc, so its mtime invalidates nothing.
 ORPHAN_SLUG = "__orphan__"
+_NON_RUNTIME_MO_HEADERS = {"last-translator", "language-team", "po-revision-date", "pot-creation-date"}
 
 
 def hash_catalog(catalog) -> str:
@@ -231,11 +234,19 @@ def existing_shard_slugs(lc_dir: Path) -> set[str]:
     return out
 
 
-def write_shard_if_changed(target: Path, new_bytes: bytes) -> bool:
-    """Atomic-replace `target` with `new_bytes` iff its contents differ.
+def _runtime_catalog(data: bytes) -> tuple[dict, dict]:
+    catalog = gettext.GNUTranslations(io.BytesIO(data))
+    # GNU gettext's decoded keys preserve both context and plural indices.
+    messages = {key: value for key, value in catalog._catalog.items() if key != ""}
+    headers = {key: value for key, value in catalog.info().items() if key not in _NON_RUNTIME_MO_HEADERS}
+    return messages, headers
 
-    Returns True when a write occurred, False when the file was already
-    byte-identical (the "Never Rewrite Identical Files" rule).
+
+def write_shard_if_changed(target: Path, new_bytes: bytes) -> bool:
+    """Replace a shard unless its messages and runtime headers are unchanged.
+
+    Keep the byte-equality fast path. On a mismatch, ignore only translator
+    and timestamp metadata; never ignore plural rules or encoding changes.
     """
     if target.is_file():
         try:
@@ -244,6 +255,12 @@ def write_shard_if_changed(target: Path, new_bytes: bytes) -> bool:
             existing = None
         if existing == new_bytes:
             return False
+        if existing is not None:
+            try:
+                if _runtime_catalog(existing) == _runtime_catalog(new_bytes):
+                    return False
+            except (OSError, ValueError, LookupError, struct.error):
+                pass  # Replace an unreadable existing shard.
     target.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_bytes(target, new_bytes)
     return True
