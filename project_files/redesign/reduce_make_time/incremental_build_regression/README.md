@@ -1,5 +1,8 @@
 # Incremental Manual reread investigation
 
+See [Include routing audit](INCLUDE_ROUTING_AUDIT.md) for the current Sphinx
+evidence checkpoint. No compiler behavior changed in that audit.
+
 Phase 5 continuation fixes both include-routing reproductions. See `REGRESSION_TESTS.md` for rendered assertions and `DECISION.md` for remaining limitations and release gates.
 
 Phase 5 is a partial correctness checkpoint, not accepted Variant G. See `DECISION.md` for open gates and `REGRESSION_TESTS.md` for reproductions.
