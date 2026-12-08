@@ -101,3 +101,19 @@ These differences are seen during Sphinx's early comparison. In the recorded
 edit they did not invalidate the environment or add rereads. Repeat still
 groups and fingerprints all stored records at build finish, but measurement
 was roughly 0.053 s and existing artifacts were kept.
+
+## Phase 4 review findings
+
+- Runtime header bypass reproduced: E hits tier 3 on plural-rule-only
+  edits and writes only one shard when combined with a string edit.
+- Concurrent save reproduced in partial and full paths: E stamps newer
+  file stats on older compiled data and subsequently returns tier 1.
+  The GUI writer path does not take the compiler lock.
+- E's stamp performs two tree walks and two stats per source. F combines
+  them. Fragment parent discovery still opens candidate RST files.
+- A source audit found 16 fragment and 274 ordinary RST include directives.
+  Direct and nested .rst.frag, relative and source-root paths are covered.
+  Ordinary .rst includer routing and literal/excluded contexts remain
+  limitations of the textual scanner, not additional proven correctness.
+- Previously unverified include routing now has a distinct full-fallback
+  diagnostic. The original production trigger remains unknown.

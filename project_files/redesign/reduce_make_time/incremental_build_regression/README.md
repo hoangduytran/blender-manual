@@ -17,6 +17,11 @@ slug in the surviving cache explains a separate repeatable warm-tier miss.
 
 ## Reviewer packages
 
+Phase 4 compares F against E (`648cd0ee0`). Both correctness findings
+reproduced: runtime plural-rule changes bypassed shard emission, and an
+independent PO save could make tier 1 trust stale shards. F repairs both
+without changing the launcher or production.
+
 For every new candidate, generate the archive with `package_review.py`.
 Provide the original deployment baseline, the previous reviewed commit, the
 new candidate, and a curated evidence directory containing `benchmarks/`,

@@ -207,7 +207,7 @@ def test_a_bad_cache_falls_back_to_a_correct_full_run(built: Project, capsys, ho
 
 
 def test_cache_written_before_the_extraction_is_verified_once(built: Project, capsys) -> None:
-    """Upgrading must not force a full re-split (nor purge Sphinx's environment.pickle).
+    """A full metadata verification must not replace shards or purge the environment.
 
     The shards on disk are those the old compiler wrote (the extraction left
     shard bytes unchanged); only the cache is the old file.

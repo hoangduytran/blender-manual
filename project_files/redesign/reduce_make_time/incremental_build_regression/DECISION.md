@@ -28,3 +28,9 @@ Do not remove static detachment without protecting every downstream writer.
 The faster warm no-op is measured; a faster ordinary edit, zero asset churn,
 complete live GUI scope/watcher tests, and full A/B/C/D/E clean comparison
 are not demonstrated.
+
+Phase 4: retain the confirmed correctness fixes separately from performance
+work. Do not skip general builds on a PO-only tier hit. A GUI no-op path
+needs to compare effective changes before saving, honor explicitly requested
+header edits, and leave independent source/asset/recovery work eligible.
+No GUI, launcher, Sphinx scheduling or shared-asset safeguards changed in F.

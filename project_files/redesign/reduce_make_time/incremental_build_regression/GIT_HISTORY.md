@@ -18,3 +18,7 @@ as a targeted integration, not assumed to be on production.
 Phase 3 integrates those corrections as `17fb75e49`, `4381f90fb` and
 `49f1c2da3`, plus nested/rename tests as `d0bdef8f6`, into the investigation
 branch only. `b5614a548` clarifies the inventory banner.
+
+Phase 4: `34cec5d9d` corrects the PO cache defects, `b4f09ba9c` reduces
+duplicate include stamp work, and `aff04ad3b` exercises nested root-relative
+fragment includes.

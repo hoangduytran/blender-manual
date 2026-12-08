@@ -24,6 +24,13 @@ regressions (metadata churn and include-fragment routing) reproduced failure
 when overlaid onto the clean deployed baseline. Candidate logs, baseline RED
 logs and commands are packaged with the source files.
 
+Phase 4 adds plural-rule-only and plural-plus-message changes and checks
+gettext behavior across two shards. Controlled saves after hashing, after
+parsing, and during full and partial publication check that the old state
+is preserved or the next invocation compiles the newest version. Two rapid
+saves are included. The include-race test checks the fallback diagnostic.
+No xfails or skip exceptions were added.
+
 Run with the production interpreter and Sphinx on PATH:
 
 ```sh

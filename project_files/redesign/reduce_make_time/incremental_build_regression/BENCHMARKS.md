@@ -98,3 +98,28 @@ written and detailed startup/serialization timings were not measured.
 
 Raw evidence: phase3-migration.log, phase3 warm and edit logs, phase3-html-*,
 phase3-profile.log and the probe in the reviewer bundle.
+
+## Phase 4: matched E/F
+
+Restored the same warm build and master PO before F, at the same absolute
+path. Each sample used the actual offline Make command; the edit was the
+headless GUI merge-helper replay. The one-time E-to-F verification took
+10.21 s, checked 2,451 shards, wrote zero, and reread zero documents. No
+global rewrite was scheduled. This is separate from E's original fragment
+migration from deployment.
+
+| Case | E samples; median / worst | F samples; median / worst |
+|---|---|---|
+| Unchanged | 4.55, 3.91, 4.33; 4.33 / 4.55 s | 3.90, 4.04, 4.42; 4.04 / 4.42 s |
+| Paragraph | 10.21, 10.49, 10.34; 10.34 / 10.49 s | 9.85, 10.38, 10.57; 10.38 / 10.57 s |
+
+All unchanged builds took tier 1. All edits compiled one shard and reread
+one document. The small timing differences do not establish a speedup or
+slowdown. In the additional instrumented edit, two source-stamp calls walked
+the tree 4 times and made 9,812 stat calls in E (0.201 s); F walked twice
+and made 4,906 calls (0.178 s). Both variants still opened 2,452 sources
+for parent discovery, about 5.98 MB of UTF-8 payload (E 0.682 s, F 0.711 s).
+Reference resolution excluding nested parent discovery took 2.290/2.347 s;
+PO parsing took 0.290/0.329 s. These are single instrumented samples,
+not additive full-build timings. A parsed-tier validity check still needs
+trusted routing; the Sphinx environment cannot be assumed current.

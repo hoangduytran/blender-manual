@@ -55,3 +55,24 @@ unverified stamp blocks warm cache shortcuts until routing is recomputed.
 The missing-source check is unchanged. The migration reassigns one bogus
 fragment domain to real includers; runtime-equivalent catalog bytes still
 retain their existing MO files.
+
+Phase 4 replaces publication-time PO stat sampling with the initial
+generation (mtime, size, ctime, device, inode). The generation must match
+after raw hashing and again after parsing. Changes detected before emission
+return an error without publishing; later saves leave the cache bound to
+the previous generation. This is POSIX generation revalidation, not an
+immutable file copy or a cross-process GUI lock.
+
+```python
+generation = _po_generation(config_record.po_path)
+raw_hash = sha256_file(config_record.po_path)
+# Validate the same generation after hashing and after load_po().
+runtime_metadata = runtime_metadata_fingerprint(catalog)
+# Tier 3 and partial require the same runtime metadata.
+# Cache publication uses generation, never fresh path stats.
+```
+
+Runtime metadata and runtime-equivalence now both use _runtime_headers()
+over GNU gettext metadata from emitted MO bytes. The additional key in the
+existing v3 cache means old records receive one verified full pass without
+discarding doctrees or rewriting equivalent MO shards.

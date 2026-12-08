@@ -20,3 +20,7 @@ For E, keep a coherent pre-migration generation: code, PO state, shards,
 compiler cache, doctrees, HTML and shared output. Restoring code alone against
 the migrated layout is not the rollback plan. The rehearsal used a disposable
 scratch copy and did not exercise production cutover.
+
+Keep E at 648cd0ee0 for comparison, not as an approved rollback target.
+Its cache shortcuts have both reproduced correctness defects. Restore
+matching code and output generation together; never roll back user PO edits.
