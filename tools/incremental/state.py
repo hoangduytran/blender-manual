@@ -49,7 +49,7 @@ class CacheKey(str, enum.Enum):
     RAW_HASH = "raw_hash"          # tier 2: sha256 of raw PO bytes
     SEMANTIC_HASH = "semantic_hash"  # tier 3: blake2b of effective msgid/msgstr pairs
     LAYOUT_HASH = "layout_hash"    # tier 3: blake2b of msgid -> document routing (v3+)
-    INCLUDE_SOURCE_STAMP = "include_source_stamp"  # fragment routing inputs
+    INCLUDE_SOURCE_STAMP = "include_source_stamp"  # RST routing inputs
     PO_GENERATION = "po_generation"  # stat identity of the compiled input
     RUNTIME_METADATA = "runtime_metadata"  # gettext-visible shard metadata
     OLD_MAP = "old_map"            # effective translation baseline for the next diff

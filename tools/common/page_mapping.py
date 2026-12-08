@@ -47,16 +47,19 @@ from pathlib import Path, PurePosixPath
 
 RST_SUFFIX = ".rst"
 FRAGMENT_SUFFIX = ".rst.frag"
-INCLUDE_PATTERN = re.compile(r"^[ \t]*\.\. +include::[ \t]+(?P<target>[^\r\n]+)", re.MULTILINE)
+INCLUDE_PATTERN = re.compile(r"\.\. +include::[ \t]+(?P<target>.+)")
+LITERAL_DIRECTIVE_PATTERN = re.compile(
+    r"\.\. +(?P<directive>code|code-block|sourcecode|parsed-literal|literalinclude|raw)::"
+)
+INCLUDE_OPTION_PATTERN = re.compile(r":(?P<option>[\w-]+):")
+NON_TRANSLATABLE_INCLUDE_OPTIONS = frozenset({"literal", "code"})
 
 
-def include_source_stamp(srcdir: Path) -> str | None:
+def include_source_stamp(srcdir: Path) -> str:
     """Invalidate cached routing when a possible include source changes."""
     paths = [path for path in srcdir.rglob("*.rst*")
              if path.name.endswith((RST_SUFFIX, FRAGMENT_SUFFIX))]
-    if not any(path.name.endswith(FRAGMENT_SUFFIX) for path in paths):
-        return None
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(b"rst-includes-v2\0")
     for path in sorted(paths):
         try:
             info = path.stat()
@@ -68,14 +71,45 @@ def include_source_stamp(srcdir: Path) -> str | None:
     return digest.hexdigest()
 
 
-def _fragment_parents(srcdir: Path) -> dict[Path, set[Path]]:
+def _include_targets(text: str) -> Iterable[str]:
+    """Find text includes, ignoring indented literal bodies and code includes."""
+    lines = text.expandtabs().splitlines()
+    literal_indent = None
+    for index, line in enumerate(lines):
+        content = line.lstrip()
+        if not content:
+            continue
+        indent = len(line) - len(content)
+        if literal_indent is not None:
+            if indent > literal_indent:
+                continue
+            literal_indent = None
+        match = INCLUDE_PATTERN.fullmatch(content)
+        if match:
+            rendered = True
+            for option_index in range(index + 1, len(lines)):
+                option_line = lines[option_index]
+                stripped = option_line.lstrip()
+                if not stripped or len(option_line) - len(stripped) <= indent:
+                    break
+                option = INCLUDE_OPTION_PATTERN.match(stripped)
+                if option and option.group("option") in NON_TRANSLATABLE_INCLUDE_OPTIONS:
+                    rendered = False
+                    break
+            if rendered:
+                yield match.group("target").strip()
+        elif (LITERAL_DIRECTIVE_PATTERN.match(content)
+              or (content.rstrip().endswith("::") and not content.startswith(".. "))):
+            literal_indent = indent
+
+
+def _include_parents(srcdir: Path) -> dict[Path, set[Path]]:
     parents: dict[Path, set[Path]] = {}
     for path in (*srcdir.rglob("*.rst"), *srcdir.rglob(f"*{FRAGMENT_SUFFIX}")):
         if not path.is_file():
             continue
-        for match in INCLUDE_PATTERN.finditer(path.read_text(encoding="utf-8")):
-            name = match.group("target").strip()
-            if not name.endswith(FRAGMENT_SUFFIX):
+        for name in _include_targets(path.read_text(encoding="utf-8")):
+            if not name.endswith((RST_SUFFIX, FRAGMENT_SUFFIX)):
                 continue
             target = (srcdir / name.lstrip("/") if name.startswith("/") else path.parent / name).resolve()
             if target.is_relative_to(srcdir):
@@ -83,8 +117,8 @@ def _fragment_parents(srcdir: Path) -> dict[Path, set[Path]]:
     return parents
 
 
-def _including_documents(fragment: Path, parents: Mapping[Path, set[Path]]) -> set[Path]:
-    pending = [fragment]
+def _including_documents(source: Path, parents: Mapping[Path, set[Path]]) -> set[Path]:
+    pending = [source]
     seen: set[Path] = set()
     documents: set[Path] = set()
     while pending:
@@ -92,11 +126,9 @@ def _including_documents(fragment: Path, parents: Mapping[Path, set[Path]]) -> s
         if path in seen:
             continue
         seen.add(path)
-        for parent in parents.get(path, ()):
-            if parent.name.endswith(FRAGMENT_SUFFIX):
-                pending.append(parent)
-            else:
-                documents.add(parent)
+        if path.name.endswith(RST_SUFFIX):
+            documents.add(path)
+        pending.extend(parents.get(path, ()))
     return documents
 
 
@@ -251,17 +283,17 @@ def entry_documents(catalog, srcdir: Path, po_dir: Path,
                     only: Collection[str] | None = None) -> dict[str, set[str]]:
     """``{entry key: {docname, ...}}``: :func:`entry_sources` named by docname."""
     out: dict[str, set[str]] = {}
-    parents = None
+    parents = _include_parents(srcdir)
+    slugs_by_path: dict[Path, set[str]] = {}
     for key, paths in entry_sources(catalog, srcdir, po_dir, only).items():
-        documents = set()
+        slugs: set[str] = set()
         for path in paths:
-            if path.name.endswith(FRAGMENT_SUFFIX):
-                if parents is None:
-                    parents = _fragment_parents(srcdir)
-                documents.update(_including_documents(path, parents))
-            else:
-                documents.add(path)
-        slugs = {s for s in (doc_slug(p, srcdir) for p in documents) if s is not None}
+            if path not in slugs_by_path:
+                slugs_by_path[path] = {
+                    slug for doc in _including_documents(path, parents)
+                    if (slug := doc_slug(doc, srcdir)) is not None
+                }
+            slugs.update(slugs_by_path[path])
         if slugs:
             out[key] = slugs
     return out

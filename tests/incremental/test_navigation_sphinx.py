@@ -256,18 +256,7 @@ def test_fragment_translation_and_source_edits_rebuild_includers(manual: Project
     assert _html(out) == _html(clean)
 
 
-class MissingIncludeTranslation(AssertionError):
-    pass
-
-
-@pytest.mark.parametrize("nested", [
-    pytest.param(False, marks=pytest.mark.xfail(
-        strict=True, raises=MissingIncludeTranslation, reason="ordinary include does not route to its parents",
-    ), id="ordinary"),
-    pytest.param(True, marks=pytest.mark.xfail(
-        strict=True, raises=MissingIncludeTranslation, reason="fragment routing stops at the intermediate document",
-    ), id="nested"),
-])
+@pytest.mark.parametrize("nested", [False, True], ids=["ordinary", "nested"])
 def test_gettext_routes_shared_text_to_each_rendered_domain(manual: Project, nested: bool) -> None:
     src = manual.root / "manual"
     shared = "shared.rst.frag" if nested else "shared.rst"
@@ -297,16 +286,82 @@ def test_gettext_routes_shared_text_to_each_rendered_domain(manual: Project, nes
         references.update(filename for filename, _ in message.locations)
 
     out, doctrees = manual.root / "build" / "inc", manual.root / "build" / "inc.doctrees"
+    expected = ("a", "b", "intermediate") if nested else ("a", "b", "shared")
+    previous = None
     for translation in ("Ban dich dau.", "Ban dich moi."):
+        before_shards = manual.shard_mtimes()
+        before_html = _mtimes(out)
         manual.write_po(*PO, entry("Shared include paragraph.", translation,
                                    locs=tuple(sorted(references))))
         assert manual.compile() == 0
-        _sphinx(manual, out, doctrees)
+        build_log = _sphinx(manual, out, doctrees)
+        html = _html(out)
+        for name in expected:
+            rendered = html[f"{name}.html"]
+            assert translation.encode() in rendered, name
+            assert b"Shared include paragraph." not in rendered, name
+            if previous:
+                assert previous.encode() not in rendered, name
+            assert manual.shard(name).gettext("Shared include paragraph.") == translation
+        assert translation.encode() not in html["sub/c.html"]
+        if previous:
+            assert f"0 added, {len(expected)} changed, 0 removed" in build_log
+            after_shards = manual.shard_mtimes()
+            assert {name for name, time in after_shards.items() if before_shards.get(name) != time} == {
+                f"{name}.mo" for name in expected
+            }
+            assert _mtimes(out)["sub/c.html"] == before_html["sub/c.html"]
+        previous = translation
     clean = manual.root / "build" / "clean"
     _sphinx(manual, clean, manual.root / "build" / "clean.doctrees")
-    html = _html(out)
-    assert html == _html(clean)
-    expected = ("a", "b", "intermediate") if nested else ("a", "b", "shared")
-    missing = [name for name in expected if b"Ban dich moi." not in html[f"{name}.html"]]
-    if missing:
-        raise MissingIncludeTranslation(f"Untranslated include in: {', '.join(missing)}")
+    assert _html(out) == _html(clean)
+
+
+@pytest.mark.parametrize(("source", "includers", "msgid", "translation"), [
+    ("compositing/types/groups.rst",
+     ("editors/texture_node/types/groups.rst", "render/shader_nodes/groups.rst"),
+     "Group nodes can simplify a node tree by hiding away complexity and reusing functionality.",
+     "Các nút nhóm giúp đơn giản hóa cây nút."),
+    ("video_editing/edit/montage/modifiers/_common/masking.rst.frag",
+     ("video_editing/edit/montage/modifiers/white_balance.rst",
+      "video_editing/edit/montage/modifiers/creative/sepia.rst"),
+     "Type of input data used for the mask.", "Loại dữ liệu đầu vào cho màn chắn."),
+])
+def test_real_manual_shared_sources(manual, source, includers, msgid, translation):
+    src = manual.root / "manual"
+    for name in (source, *includers):
+        dest = src / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes((REPO_ROOT / "manual" / name).read_bytes())
+    manual.write_po(*PO, entry(msgid, translation, locs=(source,)))
+    assert manual.compile() == 0
+    out = manual.root / "build" / "real"
+    _sphinx(manual, out, manual.root / "build" / "real.doctrees")
+    for name in includers:
+        domain = str(Path(name).with_suffix(""))
+        html = (out / f"{domain}.html").read_text(encoding="utf-8")
+        assert translation in html and msgid not in html
+        assert manual.shard(domain).gettext(msgid) == translation
+    if source.endswith(".frag"):
+        assert not (manual.record.shard_lc_dir / Path(source).with_suffix(".mo")).exists()
+
+
+def test_ordinary_include_edges_change_without_po_edit(manual):
+    src = manual.root / "manual"
+    (src / "shared.rst").write_text("Shared include paragraph.\n", encoding="utf-8")
+    manual.write_po(*PO, entry("Shared include paragraph.", "Ban dich.", locs=("shared.rst",)))
+    assert manual.compile() == 0
+    original = (src / "a.rst").read_text(encoding="utf-8")
+    for content, expected in (
+        (".. include:: shared.rst", "Ban dich."),
+        ("Example::\n\n   .. include:: shared.rst", "Shared include paragraph."),
+        (".. include:: shared.rst\n   :literal:", "Shared include paragraph."),
+        (".. include:: shared.rst", "Ban dich."),
+        (".. include:: renamed.rst", "Shared include paragraph."),
+    ):
+        if "renamed.rst" in content:
+            (src / "shared.rst").rename(src / "renamed.rst")
+        (src / "a.rst").write_text(f"{original}\n{content}\n", encoding="utf-8")
+        assert manual.compile() == 0
+        assert manual.shard("a").gettext("Shared include paragraph.") == expected
+    assert not (manual.record.shard_lc_dir / "shared.mo").exists()
