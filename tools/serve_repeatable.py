@@ -19,6 +19,7 @@ _TOKENS = (re.compile(r"\[[^\[\]]+\]"), re.compile(r"\([^()]+\)"))
 _SCRIPT = Path(__file__).with_suffix(".js")
 _SHORTCUT_TERM = re.compile(r"^([^:`]+?)\s+:kbd:`[^`]+`(?:,\s*:kbd:`[^`]+`)*$")
 _SHORTCUT_BULLET = re.compile(r"^([^:`]+):\s+:kbd:`[^`]+`(?:,\s*:kbd:`[^`]+`)*$")
+_MENU_ROLE = re.compile(r"^:menuselection:`([^`]+)`$")
 
 Phrases = dict[str, dict[str, tuple[str, str, str]]]
 
@@ -51,13 +52,22 @@ def _inventory(path: Path, modified_ns: int, size: int) -> Phrases:
 
 
 @lru_cache(maxsize=32)
-def _shortcut_bullets(path: Path, modified_ns: int, size: int) -> list[tuple[str, str, str, str]]:
-    """Find shortcut list labels in the page's compiled translation catalogue."""
+def _page_hints(path: Path, modified_ns: int, size: int) -> list[tuple[str, str, str, str]]:
+    """Find shortcut and menu labels in the page's compiled translation catalogue."""
     with path.open("rb") as stream:
         catalogue = GNUTranslations(stream)
     hints = []
     for source, phrase in catalogue._catalog.items():
-        match = _SHORTCUT_BULLET.fullmatch(source) if isinstance(source, str) else None
+        if not isinstance(source, str) or not isinstance(phrase, str):
+            continue
+        menu = _MENU_ROLE.fullmatch(source)
+        if menu and (translated := _MENU_ROLE.fullmatch(phrase)):
+            for english, label in zip(menu[1].split(" --> "), translated[1].split(" --> "), strict=False):
+                bracket = repeat_bracket(label, english)
+                if bracket and bracket[0].startswith("["):
+                    hints.append((label, bracket[0], english, "article .menuselection"))
+            continue
+        match = _SHORTCUT_BULLET.fullmatch(source)
         if match and (bracket := repeat_bracket(phrase, match[1])):
             if phrase[bracket.end():].startswith(": :kbd:`"):
                 hints.append((phrase[:bracket.end() + 1], bracket[0], match[1], "article li > p"))
@@ -80,7 +90,7 @@ def make_repeatable_pills(
     if page_mo is not None:
         try:
             mo_stat = page_mo.stat()
-            hints.extend(hint for hint in _shortcut_bullets(page_mo, mo_stat.st_mtime_ns, mo_stat.st_size)
+            hints.extend(hint for hint in _page_hints(page_mo, mo_stat.st_mtime_ns, mo_stat.st_size)
                          if hint[0] in decoded)
         except OSError:
             pass  # Some builds do not have per-page translation shards.

@@ -4,15 +4,19 @@
     const normalized = text => text.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
     const scope = "h1, h2, h3, h4, h5, h6, article p, article dt, th.field-name, " +
         ".caption-text, " +
-        ".toc-tree a, .sidebar-tree a, .toctree-wrapper a";
+        ".toc-tree a, .sidebar-tree a, .toctree-wrapper a, article .menuselection, " +
+        "article a.reference.internal .std-ref, .related-pages .title";
     for (const element of document.querySelectorAll(scope)) {
         for (const node of Array.from(element.childNodes)) {
             if (node.nodeType !== Node.TEXT_NODE) continue;
             const text = node.textContent;
             const ranges = new Map();
             for (const [phrase, bracket, source, selector] of hints) {
-                if (selector && (!element.matches(selector) ||
-                    !node.nextSibling?.matches?.("kbd") || text.trim() !== phrase)) continue;
+                if (selector && !element.matches(selector)) continue;
+                if (selector && !element.matches(".menuselection") &&
+                    (!node.nextSibling?.matches?.("kbd") || text.trim() !== phrase)) continue;
+                if (element.matches(".std-ref, .related-pages .title") &&
+                    text.trim() !== phrase) continue;
                 for (let start = text.indexOf(phrase); start !== -1;
                     start = text.indexOf(phrase, start + phrase.length)) {
                     const offset = start + phrase.indexOf(bracket);
