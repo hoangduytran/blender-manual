@@ -1,5 +1,8 @@
 # Incremental Manual reread investigation
 
+See [Phase 6 GUI merge checkpoint](PHASE6_GUI_MERGE.md) for the separate
+Translation Tools branch, native panel evidence, and remaining GUI gates.
+
 See [Release-critical verification](RELEASE_CRITICAL_VERIFICATION.md) for the
 full-size Vietnamese check and isolated watcher replay.
 
