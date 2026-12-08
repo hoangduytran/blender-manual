@@ -42,6 +42,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 import hashlib
 import re
+import stat
 from pathlib import Path, PurePosixPath
 
 RST_SUFFIX = ".rst"
@@ -51,15 +52,19 @@ INCLUDE_PATTERN = re.compile(r"^[ \t]*\.\. +include::[ \t]+(?P<target>[^\r\n]+)"
 
 def include_source_stamp(srcdir: Path) -> str | None:
     """Invalidate cached routing when a possible include source changes."""
-    fragments = list(srcdir.rglob(f"*{FRAGMENT_SUFFIX}"))
-    if not fragments:
+    paths = [path for path in srcdir.rglob("*.rst*")
+             if path.name.endswith((RST_SUFFIX, FRAGMENT_SUFFIX))]
+    if not any(path.name.endswith(FRAGMENT_SUFFIX) for path in paths):
         return None
     digest = hashlib.sha256()
-    for path in sorted([*srcdir.rglob("*.rst"), *fragments]):
-        if path.is_file():
-            stat = path.stat()
-            digest.update(f"{path.relative_to(srcdir)}\0{stat.st_size}\0{stat.st_mtime_ns}\0"
-                          f"{stat.st_ctime_ns}\0".encode("utf-8"))
+    for path in sorted(paths):
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(info.st_mode):
+            digest.update(f"{path.relative_to(srcdir)}\0{info.st_size}\0{info.st_mtime_ns}\0"
+                          f"{info.st_ctime_ns}\0".encode("utf-8"))
     return digest.hexdigest()
 
 
