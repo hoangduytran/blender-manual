@@ -27,3 +27,23 @@ translator, team and creation/revision date fields. Encoding and plural
 rules still participate. No new cache, manifest, configuration or launcher
 path is introduced. Existing readable shards with equivalent payload keep
 their bytes and mtimes; provenance-only header metadata may remain old.
+
+Phase 2 uses `current_docs = entry_documents(catalog, srcdir, po_dir)` in
+`shard_locked_body()`. Previously `hash_shard_layout()` resolved all references
+and discarded the map; partial resolved changed references again and full
+resolved all references again. Now pass the same mapping into layout hashing
+and tier 4, with partial taking only changed message keys. All catalog rows
+are still read on a parsed-tier miss to validate routing; only selected
+domains are compiled on partial. No state schema changed.
+
+```python
+current_docs = entry_documents(catalog, config_record.srcdir, config_record.po_dir)
+layout_hash = hash_shard_layout(catalog, config_record, msgid_to_docs=current_docs)
+# Partial writer uses only changed entries:
+current_changed_docs = {mid: current_docs[mid] for mid in changed_msgids if mid in current_docs}
+```
+
+`shard_tier4_run()` reports its specific full gate; partial reports effective
+entry and domain counts. The navigation hook keeps the same three signature
+inputs but records per-component digests, with distinct recovery, structural,
+and unchanged logs; it does not change its page-selection policy.

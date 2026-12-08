@@ -9,3 +9,8 @@
 | `a6c2c2b34` | Bumped Repeatable environment version, which can cause one-time rereads of old environments. Not established as the incident trigger. |
 | `384545e59` | Deployed four-feature merge and reproduction baseline A. |
 | `d3c0bdad8` | Separate asset-idempotency line, not the served revision. Do not conflate its fixes or timings with deployment. |
+
+Phase 2: GUI checkout `df2110a01` contains the PO Editor/HTML Visualisation
+handoff. The separate Manual branch already has the `masking.rst.frag` routing
+corrections (`5b107c6d6`, `5bf3b93b1`, `12eabcc79`). They should be evaluated
+as a targeted integration, not assumed to be on production.

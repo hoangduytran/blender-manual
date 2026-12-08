@@ -10,6 +10,11 @@ translator metadata changes. The minimal candidate stops these replacements
 without changing Sphinx invalidation, navigation, or shared-asset ownership.
 See [ROOT_CAUSE](ROOT_CAUSE.md) and [BENCHMARKS](BENCHMARKS.md).
 
+Phase 2 confirmed that ordinary msgstr changes already take the partial path
+when the effective routing fingerprint and cache indexes are usable. The
+initial incident's full-path trigger remains unproven. A specific bad fragment
+slug in the surviving cache explains a separate repeatable warm-tier miss.
+
 ```mermaid
 flowchart LR
   H[Historical narrow run] --> P[Partial shard emission] --> R[Read affected pages]

@@ -10,3 +10,8 @@ and retest before deployment. If later deployed, roll back matching code,
 configuration and build generation together. Preserve live PO edits separately;
 never roll those back as part of a code revert. Do not delete recovery markers
 or caches to manufacture a passing warm run.
+
+Phase 2 still does not justify a subsystem rollback. Reusing the existing
+routing map removes redundant resolution without touching navigation policy.
+Prefer integrating the previously tested fragment routing correction to
+loosening the missing-source integrity check or ignoring legitimate layouts.

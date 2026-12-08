@@ -10,6 +10,15 @@ global navigation rewrite is announced.
 
 The incremental suite passed: 72 tests.
 
+Phase 2 adds runtime equivalence tests for all four ignored headers, context
+and plural values, locale/plural rules, charset, additions, removals and corrupt
+MO bytes; it also extends the warm full-path fixture to compare against clean
+HTML. Fuzzy and cleared transitions assert the explicit routing-fingerprint
+fallback, and missing-shard tests assert the reported validation reason.
+The expanded incremental suite passed: 84 tests. Production-sized Make output
+was checked for the new VR translation; clean byte comparison was at fixture
+scale only.
+
 Run with the production interpreter and Sphinx on PATH:
 
 ```sh

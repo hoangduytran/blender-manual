@@ -29,3 +29,51 @@
    did not own HTML dispatch. Parallel external triggers cannot be ruled in or
    out. The version_switch.js 404 is emitted before lookup to suppress the
    remote version request; the local server injects its own language switcher.
+
+## Phase 2: compiler gates
+
+`shard_locked_body()` reads `build/.translation_cache/vi.pkl` under the per-
+language lock. The cache stores PO stat/raw/effective hashes, the effective
+routing hash, old effective messages, both message-to-page indexes and shard
+hashes. The PO snapshot accompanies it. Tiers 1/2/3 test stat, raw bytes, then
+effective messages plus resolved routing, respectively, and require cached
+outputs and their sources to exist. A timestamp or provenance-only edit is not
+intrinsically a full trigger: unchanged content can hit tiers 2/3.
+
+When those tiers miss, partial compilation needs valid indexes, the same
+effective routing hash, the shard directory, and a nonempty effective delta.
+It uses old and current references to select domains (a set), and handles
+orphan entries separately. A fuzzy/add/remove change can alter the hash even
+if the text's source references stay put: the hash includes **only effective
+entries**. Missing or incompatible state, changed effective routing, missing
+output directory, no effective delta after a validation miss, and explicit
+`--force-rebuild` can take the full path. No gates were removed in Phase 2.
+
+The surviving deployed cache names
+`video_editing/edit/montage/modifiers/_common/masking.rst`. Its catalog exists
+but validation looks for `masking.rst.rst`. A normal warm Make invocation
+reproduced the full compiler fallback with zero effective changes for this
+reason. That is distinct from the original incident: the old and new surviving
+checkpoints have different layout hashes but are not adjacent. Partial can
+still succeed despite the bad slug, as the ordinary paragraph replay proves.
+
+## Phase 2: GUI and HTML state
+
+In the GUI's `html_visualisation/panel.py`, `_build_and_open_worker()` calls
+`merge_current_po_to_locale_po()` or `merge_table_content_to_locale_po()`.
+They update existing entries by identity and keep locale references. The
+file variant skips fuzzy/empty input and clears fuzzy on installed rows; table
+rows can explicitly clear translations. `write_po_file()` applies optional
+header policy at save time, including automatic revision date, even when the
+effective translations are unchanged. Merge scope selects inputs, not compiler
+flags. Offline it invokes `make -e BF_LANG=vi html` in the Manual checkout.
+Online it touches unique references of the currently viewed message and
+relies on the existing live build. The separate server-start command is
+`make -e BF_LANG=vi O=<host/port options> livehtml`. Duplicate watchers and
+historical GUI working-directory/environment were not observed directly.
+
+The compiler cache records **compiled** state, not published HTML. Sphinx
+compares MO timestamps with last reads. A failed Sphinx build may discard its
+environment; navigation's pending marker survives an interrupted structural
+write and clears on success. Do not tie compiler cache reuse to serving success
+by discarding compiler state after every HTML error.

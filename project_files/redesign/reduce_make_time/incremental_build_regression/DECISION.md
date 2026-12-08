@@ -10,3 +10,12 @@ No Git revert is justified by the current evidence. The separate candidate
 branch's previously tested asset work remains separate. The next benchmark
 should compare identical warmed source/PO states across full builds, including
 the actual frontend save path and both body-only and structural edits.
+
+Phase 2 recommendation: retain the shard-writer defense, the narrower duplicate
+resolution removal, and the diagnostics. Do not claim a restored production
+latency or the exact historical fallback cause. The confirmed invalid
+fragment-slug gate is a strong reason to test integrating the existing
+fragment fix rather than disabling integrity checks. The matched A/C/D warm
+Make replay confirms the partial path but no speedup over A in that case.
+The historical B rerun, live GUI watcher replay, broader matrix and
+production-sized clean-build comparison remain release gates.
