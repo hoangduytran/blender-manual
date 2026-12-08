@@ -1,5 +1,39 @@
 # Phase 6 GUI merge checkpoint
 
+## Real GUI continuation
+
+GUI candidate: `717972b3c`, including overlap guard `f70bdb396`;
+Manual runtime unchanged. Local Git history found all-table merge at
+`3c14d38d5`, but not the requested merge scope UI. Table mode now offers
+Selection, Page and All in the PO Editor host. File mode retains its prior
+whole-file behavior and the scope selector is disabled. The editor resolves
+selected row indices, filtered page rows or the full current file using
+its existing model; the consumer checks request ID, owner, reason and scope.
+
+The scratch harness launched FindReplaceApp with a real PO Editor, real
+Translation Tools widgets and pub/sub, and an isolated Sphinx Autobuild
+watcher using the real compiler. Only input events and a hash timing gate
+were injected. It exercised one-row and multi-row selection, empty
+selection, second-page and whole-file merges, and repeated unchanged
+merges for every scope. A changed Selection, Page and All caused 1, 2 and
+4 page rereads respectively. The three no-ops preserved checksum, size,
+mtime and inode and did not start another compiler during the observation
+window. Twelve focused tests passed.
+
+In the gated replay the user-side controls merged A, B and C. The compiler
+returned 1 for A after its hash became stale; another automatic watcher
+build rendered C. A headless Chromium instance loaded the served page
+and verified that only C was visible. A preliminary HTTP poll hit an
+incomplete response during an in-progress write; the probe now retries
+such reads and checks final output. GUI and watcher were stopped afterward.
+
+Fixture samples were roughly one second from post-merge polling to the
+expected HTTP text. These are not matched end-to-end or production-scale
+benchmark results. Hold deployment: cross-panel and explicit-build
+scheduling, pending interrupted-build recovery through the GUI, scope
+transitions with filters/source switches, and a repeatable timing matrix
+remain open. The old controlled-responder checkpoint is retained below.
+
 Hold deployment. Manual runtime unchanged from `3858450e4`.
 Translation Tools: `codex/gui-merge-noop`, base `df2110a01`,
 candidate `15893d2ea`. Both production checkouts were left unchanged.
