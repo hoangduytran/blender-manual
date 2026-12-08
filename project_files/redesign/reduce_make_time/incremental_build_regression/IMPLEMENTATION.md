@@ -47,3 +47,11 @@ current_changed_docs = {mid: current_docs[mid] for mid in changed_msgids if mid 
 entry and domain counts. The navigation hook keeps the same three signature
 inputs but records per-component digests, with distinct recovery, structural,
 and unchanged logs; it does not change its page-selection policy.
+
+Phase 3 reuses the fragment fix: `entry_documents()` resolves fragment parents
+and traverses nested includes before computing the page shards. The compiler
+captures a stamp before resolution and checks it before persisting. An
+unverified stamp blocks warm cache shortcuts until routing is recomputed.
+The missing-source check is unchanged. The migration reassigns one bogus
+fragment domain to real includers; runtime-equivalent catalog bytes still
+retain their existing MO files.

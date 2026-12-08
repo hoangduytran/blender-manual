@@ -68,3 +68,33 @@ only) were **8.13, 7.34, 7.34, 7.46 s** respectively. Each reported the invalid
 fragment domain as the reason for full compilation, compared 2,452 shards,
 wrote zero, and reread zero documents. Raw logs: `D/phase2-control-*.log`.
 The write defense succeeds here, but it does not achieve the no-work target.
+
+## Phase 3 E: migrated warm production-sized scratch
+
+Used a copy of D's existing PO, shards, translation cache, HTML and saved
+doctrees at the same scratch path. Kept the old generation. A normal Make
+invocation migrated the cache: 16 MO writes, 2,435 unchanged shards, one bogus
+fragment shard removed, 16 documents reread, and a legitimate full navigation
+rewrite. The migration took 272.23 s and is excluded below.
+
+| Case | E complete Make wall | Compiler |
+|---|---|---|
+| Unchanged | 6.18, 4.34, 4.39 s (median 4.39, worst 6.18) | tier 1 |
+| Identical content saved | 4.51 s | tier 2 |
+| Revision date only | 6.93 s | tier 3 |
+| Translator only | 6.18 s | tier 3 |
+| VR paragraph edit | 9.05, 9.68, 9.67 s (median 9.67, worst 9.68) | partial, one MO |
+
+All no-effective-change cases wrote no MO and reread no sources. Every edit
+reread one document and did not request a global rewrite. Only the VR page's
+bytes changed among the five tracked HTML outputs; the parent index and the
+three auxiliary pages were byte-identical. The one profiled edit took 9.96 s.
+Selected nested function timings: read stage 1.670 s, document writing 1.060 s,
+auxiliary pages 0.903 s, genindex 0.682 s, search index 0.502 s, inventory
+0.050 s, static Sphinx generation 0.048 s, static detachment 0.003 s,
+deduplication 0.084 s, image pass 0.005 s, and Repeat grouping plus fingerprint
+0.053 s. These are inclusive, not exhaustive or additive. Physical bytes
+written and detailed startup/serialization timings were not measured.
+
+Raw evidence: phase3-migration.log, phase3 warm and edit logs, phase3-html-*,
+phase3-profile.log and the probe in the reviewer bundle.

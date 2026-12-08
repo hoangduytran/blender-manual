@@ -15,6 +15,26 @@ when the effective routing fingerprint and cache indexes are usable. The
 initial incident's full-path trigger remains unproven. A specific bad fragment
 slug in the surviving cache explains a separate repeatable warm-tier miss.
 
+## Reviewer packages
+
+For every new candidate, generate the archive with `package_review.py`.
+Provide the original deployment baseline, the previous reviewed commit, the
+new candidate, and a curated evidence directory containing `benchmarks/`,
+`tests/`, and `environment/`. Do not include live PO data, secrets, or build
+caches. The packager verifies ancestry and applies the cumulative patch in
+a disposable baseline worktree, then checks that the resulting Git tree is
+identical to the candidate.
+
+```sh
+python project_files/redesign/reduce_make_time/incremental_build_regression/package_review.py \
+  --baseline 384545e59 --previous 64234f63c --candidate HEAD \
+  --evidence /path/to/curated-evidence --output /path/to/review.zip
+```
+
+The archive includes complete before/after source files, cumulative,
+incremental and per-commit patches, raw evidence and SHA-256 checksums. Treat
+the benchmark scripts as scratch harnesses, not production commands.
+
 ```mermaid
 flowchart LR
   H[Historical narrow run] --> P[Partial shard emission] --> R[Read affected pages]

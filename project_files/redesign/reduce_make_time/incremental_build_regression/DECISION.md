@@ -19,3 +19,12 @@ fragment fix rather than disabling integrity checks. The matched A/C/D warm
 Make replay confirms the partial path but no speedup over A in that case.
 The historical B rerun, live GUI watcher replay, broader matrix and
 production-sized clean-build comparison remain release gates.
+
+Phase 3 recommendation: retain E for review. It removes the confirmed bad
+fragment fallback, but not the original incident's still-unconfirmed trigger.
+Do not adopt a launcher skip based only on PO tier hits; independent source,
+asset, shared publication, recovery, and output availability affect safety.
+Do not remove static detachment without protecting every downstream writer.
+The faster warm no-op is measured; a faster ordinary edit, zero asset churn,
+complete live GUI scope/watcher tests, and full A/B/C/D/E clean comparison
+are not demonstrated.

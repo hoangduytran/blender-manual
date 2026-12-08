@@ -77,3 +77,27 @@ compares MO timestamps with last reads. A failed Sphinx build may discard its
 environment; navigation's pending marker survives an interrupted structural
 write and clears on success. Do not tie compiler cache reuse to serving success
 by discarding compiler state after every HTML error.
+
+## Phase 3: filename and assets
+
+The served checkout has a regular file named `blender_manual.po`, and no
+`blender-manual.po` at that location. GUI HTML Visualisation's destination
+documentation and the Manual's `PO_FILENAME` constant both use the underscore.
+No alias or conversion was found in that path.
+
+The old writing banner read `env.all_docs` and `env.images` at consistency
+checking, before scheduling is finalized. E labels those as inventory and
+leaves the actual image-loop counters in place. The separate asset-idempotency
+branch retains matching image symlinks after checking content, but does not
+eliminate normal Sphinx static detachment. The deployed wrapper detaches both
+hardlinks and symlinks because native Sphinx and the Furo finalizer can write
+through them. Removing it without controlling both writers risks shared-tree
+corruption. No static bypass or launcher cache was added in E.
+
+The config probe observed saved CSS and JS entries with priority 800 compared
+with freshly loaded default attributes, a copybutton-added static path absent
+from the initial configuration, and a Furo dark-style value registered later.
+These differences are seen during Sphinx's early comparison. In the recorded
+edit they did not invalidate the environment or add rereads. Repeat still
+groups and fingerprints all stored records at build finish, but measurement
+was roughly 0.053 s and existing artifacts were kept.

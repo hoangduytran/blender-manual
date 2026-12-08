@@ -15,3 +15,8 @@ Phase 2 still does not justify a subsystem rollback. Reusing the existing
 routing map removes redundant resolution without touching navigation policy.
 Prefer integrating the previously tested fragment routing correction to
 loosening the missing-source integrity check or ignoring legitimate layouts.
+
+For E, keep a coherent pre-migration generation: code, PO state, shards,
+compiler cache, doctrees, HTML and shared output. Restoring code alone against
+the migrated layout is not the rollback plan. The rehearsal used a disposable
+scratch copy and did not exercise production cutover.

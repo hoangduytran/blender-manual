@@ -19,6 +19,11 @@ The expanded incremental suite passed: 84 tests. Production-sized Make output
 was checked for the new VR translation; clean byte comparison was at fixture
 scale only.
 
+Phase 3: 190 incremental and asset tests passed. Two candidate Sphinx
+regressions (metadata churn and include-fragment routing) reproduced failure
+when overlaid onto the clean deployed baseline. Candidate logs, baseline RED
+logs and commands are packaged with the source files.
+
 Run with the production interpreter and Sphinx on PATH:
 
 ```sh

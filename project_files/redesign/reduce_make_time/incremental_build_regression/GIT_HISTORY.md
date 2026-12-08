@@ -14,3 +14,7 @@ Phase 2: GUI checkout `df2110a01` contains the PO Editor/HTML Visualisation
 handoff. The separate Manual branch already has the `masking.rst.frag` routing
 corrections (`5b107c6d6`, `5bf3b93b1`, `12eabcc79`). They should be evaluated
 as a targeted integration, not assumed to be on production.
+
+Phase 3 integrates those corrections as `17fb75e49`, `4381f90fb` and
+`49f1c2da3`, plus nested/rename tests as `d0bdef8f6`, into the investigation
+branch only. `b5614a548` clarifies the inventory banner.
