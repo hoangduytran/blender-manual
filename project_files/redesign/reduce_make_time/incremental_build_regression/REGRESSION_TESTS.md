@@ -1,5 +1,7 @@
 # Regression tests
 
+Phase 5: three deterministic races (tiers 1, 2 and 3) fail on F and pass with the generation recheck. Two real-Sphinx fixture cases extract references from per-domain POT files, use those references for sequential Vietnamese PO edits, and compare incremental HTML to a clean build. They remain strict expected failures for missing translated text only: ordinary `shared.rst` misses both includers; a fragment reached through `intermediate.rst` misses the outer includer. Run with `--runxfail` for the explicit failures. Byte equality alone is not a correctness oracle when both builds have the same routing defect.
+
 `tests/incremental/test_navigation_sphinx.py`:
 `test_full_compile_after_po_header_edit_rereads_only_changed_page` primes a
 Vietnamese doctree cache, edits one paragraph and the PO revision date, and

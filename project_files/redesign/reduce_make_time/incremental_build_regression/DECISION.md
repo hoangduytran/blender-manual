@@ -1,5 +1,7 @@
 # Decision
 
+**Phase 5: hold deployment.** Accept the fast-path compiler fix for review only. Still open: correct ordinary and nested include routing (including real Manual examples, exclusion and literal behavior); matched five-run A/B/E/F/G benchmarks and profiling; isolated live GUI/watcher replay and Selection/Page/All checks; GUI no-op and latest-save scheduling; production-sized clean HTML comparison; migration restart and interrupted-build matrix; independent review. The original incident's exact trigger remains unverified.
+
 Review the experimental shard-writer fix; do not deploy it yet. The matched
 replay eliminates 2,451 unnecessary shard writes without filtering any
 outdated-page results. It does not establish the precise trigger for the

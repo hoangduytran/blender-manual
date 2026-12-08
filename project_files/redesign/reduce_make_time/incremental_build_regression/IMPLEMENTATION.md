@@ -1,5 +1,7 @@
 # Minimal candidate
 
+Phase 5 adds a final PO-generation stat after cache-hit validation in tiers 1 through 3. An observed mismatch returns nonzero without replacing cache state; there is no internal retry or launcher change. No reference-routing optimization was merged. To reuse the existing indexes safely, first distinguish effective message membership and raw filenames from the resolved layout. The partial writer drops cleared entries from the indexes, so it cannot reuse the indexes as a complete reference map after new translations become effective. A source stamp must also track additions, removals, aliases, include edits and configuration relevant to routing; the current fragment stamp alone is not sufficient proof.
+
 Only the shard writer and regression tests are changed. The writer preserves
 the raw byte fast path and only parses catalogs after bytes differ.
 

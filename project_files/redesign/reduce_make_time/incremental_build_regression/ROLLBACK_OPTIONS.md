@@ -1,5 +1,7 @@
 # Rollback options
 
+The Phase 5 race fix changes no persistent schema. It can be reverted independently of the tests and reports, but doing so restores stale-success behavior during cache validation. Nothing from Phase 5 has been deployed.
+
 Do not revert the navigation hook: it is not the source of mass rereads and
 is necessary for structural correctness and recovery. Do not revert shared
 assets merely because its inventory appears in the same log.

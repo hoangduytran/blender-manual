@@ -1,5 +1,7 @@
 # Benchmarks
 
+Phase 5 did not complete a fresh matched timing matrix or a GUI-to-HTML measurement. Phase 4 observations below are historical, not Phase 5 results. The cache-hit guard adds one PO stat; no latency claim is made. The routing profile motivates validation of raw reference membership and source state before reusing the existing relationships, rather than re-resolving every filename before deciding on a partial compile.
+
 Python 3.12, Sphinx 9.1.0, original production Python environment. Read-only
 preserved incident shard tree and PO snapshot, cloned into separate A and C
 trees. Change one ordinary translated paragraph and the translator header;

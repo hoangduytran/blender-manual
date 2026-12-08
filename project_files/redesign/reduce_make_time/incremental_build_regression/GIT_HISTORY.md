@@ -1,5 +1,7 @@
 # Git history
 
+Phase 5 starts at `db8bf208a` and separates the fast-path correctness fix, Sphinx include reproductions, and status documentation. Historical B `5cd702b45` has not been freshly benchmarked for Phase 5.
+
 | Revision | Evidence |
 |---|---|
 | `13f132c47` | Introduced sharded live builds, inherited catalog headers, byte-only shard comparison, and deliberate local version-switch interception. |

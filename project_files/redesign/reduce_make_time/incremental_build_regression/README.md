@@ -1,5 +1,7 @@
 # Incremental Manual reread investigation
 
+Phase 5 is a partial correctness checkpoint, not accepted Variant G. See `DECISION.md` for open gates and `REGRESSION_TESTS.md` for reproductions.
+
 The investigated server was running from the en-manual checkout at
 `384545e59`, not the newer asset-idempotency branch. No live files were modified.
 The outer worktree had untracked tools/tests; the nested locale worktree had

@@ -1,5 +1,7 @@
 # Root cause and evidence limits
 
+Phase 5 reproduced stale success at tiers 1, 2 and 3 when a newer save landed during cached-output validation. The cached generation itself was not advanced incorrectly. Separately, Sphinx emits the shared source location in each includer's POT, not the includer path; flattening catalogs loses the domain information. Existing routing omits ordinary includers and stops at the first ordinary document in a fragment chain.
+
 1. On December 8 at 03:07, all 2,452 Vietnamese MO files were written. No manual
    RST had a December 8 mtime. Against the older preserved deployment backup,
    1,714 catalogs had the same translated entries but different metadata and
