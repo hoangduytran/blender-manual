@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from babel.messages.pofile import read_po
 
 from incremental_fixture import REPO_ROOT, Project, entry  # noqa: E402
 
@@ -253,3 +254,59 @@ def test_fragment_translation_and_source_edits_rebuild_includers(manual: Project
     clean = manual.root / "build" / "clean"
     _sphinx(manual, clean, manual.root / "build" / "clean.doctrees")
     assert _html(out) == _html(clean)
+
+
+class MissingIncludeTranslation(AssertionError):
+    pass
+
+
+@pytest.mark.parametrize("nested", [
+    pytest.param(False, marks=pytest.mark.xfail(
+        strict=True, raises=MissingIncludeTranslation, reason="ordinary include does not route to its parents",
+    ), id="ordinary"),
+    pytest.param(True, marks=pytest.mark.xfail(
+        strict=True, raises=MissingIncludeTranslation, reason="fragment routing stops at the intermediate document",
+    ), id="nested"),
+])
+def test_gettext_routes_shared_text_to_each_rendered_domain(manual: Project, nested: bool) -> None:
+    src = manual.root / "manual"
+    shared = "shared.rst.frag" if nested else "shared.rst"
+    (src / shared).write_text("Shared include paragraph.\n", encoding="utf-8")
+    if nested:
+        (src / "intermediate.rst").write_text(
+            f":orphan:\n\nIntermediate\n============\n\n.. include:: {shared}\n",
+            encoding="utf-8",
+        )
+    for name, target in (("a", shared), ("b", "intermediate.rst" if nested else shared)):
+        page = src / f"{name}.rst"
+        page.write_text(page.read_text(encoding="utf-8") + f"\n.. include:: {target}\n",
+                        encoding="utf-8")
+
+    pots = manual.root / "build" / "gettext"
+    result = subprocess.run(
+        [sys.executable, "-m", "sphinx", "-b", "gettext", "-D", "language=en",
+         str(src), str(pots)], capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    references = set()
+    for name in ("a", "b"):
+        with (pots / f"{name}.pot").open("rb") as pot:
+            message = read_po(pot).get("Shared include paragraph.")
+        assert message is not None
+        assert {Path(filename).name for filename, _ in message.locations} == {shared}
+        references.update(filename for filename, _ in message.locations)
+
+    out, doctrees = manual.root / "build" / "inc", manual.root / "build" / "inc.doctrees"
+    for translation in ("Ban dich dau.", "Ban dich moi."):
+        manual.write_po(*PO, entry("Shared include paragraph.", translation,
+                                   locs=tuple(sorted(references))))
+        assert manual.compile() == 0
+        _sphinx(manual, out, doctrees)
+    clean = manual.root / "build" / "clean"
+    _sphinx(manual, clean, manual.root / "build" / "clean.doctrees")
+    html = _html(out)
+    assert html == _html(clean)
+    expected = ("a", "b", "intermediate") if nested else ("a", "b", "shared")
+    missing = [name for name in expected if b"Ban dich moi." not in html[f"{name}.html"]]
+    if missing:
+        raise MissingIncludeTranslation(f"Untranslated include in: {', '.join(missing)}")
