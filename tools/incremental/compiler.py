@@ -233,11 +233,9 @@ def shard_tier4_partial_run(
     Returning False occurs before shard or cache mutation.
     """
     cache_inputs = partial_cache_inputs(cache)
-    if cache is None or cache_inputs is None:
-        return False
-    if cache.get(CacheKey.LAYOUT_HASH) != layout_hash:
-        return False
-    if not config_record.shard_lc_dir.is_dir():
+    if (cache is None or cache_inputs is None
+            or cache.get(CacheKey.LAYOUT_HASH) != layout_hash
+            or not config_record.shard_lc_dir.is_dir()):
         return False
 
     old_map, old_msgid_to_docs, old_doc_to_msgids, old_doc_hashes = cache_inputs
@@ -260,6 +258,9 @@ def shard_tier4_partial_run(
         new_msgid_to_docs=new_msgid_to_docs,
         new_doc_to_msgids=new_doc_to_msgids,
     )
+    if not config_record.quiet:
+        print(f"smart_mo_compile: selected PARTIAL: effective changes={len(changed_msgids)} "
+              f"referenced document domains={len(affected_docs)} orphan={orphan_changed}")
 
     touched = 0
     if not config_record.no_touch_rst:
@@ -357,6 +358,20 @@ def shard_tier4_run(
             current_map=current_map, raw_hash=raw_hash,
             semantic_hash=semantic_hash, layout_hash=layout_hash)):
         return 0
+    if config_record.force_rebuild:
+        reason = "explicit --force-rebuild"
+    elif cache is None:
+        reason = "missing, unreadable, or incompatible cache"
+    elif partial_cache_inputs(cache) is None:
+        reason = "cached translation or document indexes unavailable"
+    elif cache.get(CacheKey.LAYOUT_HASH) != layout_hash:
+        reason = f"routing fingerprint changed ({cache.get(CacheKey.LAYOUT_HASH)} -> {layout_hash})"
+    elif not config_record.shard_lc_dir.is_dir():
+        reason = "shard directory missing"
+    else:
+        reason = "no effective message delta and earlier cache validation missed"
+    if not config_record.quiet:
+        print(f"smart_mo_compile: selected FULL: {reason}")
 
     shards, msgid_to_docs, doc_to_msgids, orphan_count = catalog_to_shards(
         catalog, config_record,
