@@ -33,6 +33,7 @@ SERVE_DOCS_SCRIPT = Path("tools") / "serve_docs.py"
 
 SPHINX_BUILD = "sphinx-build"
 SPHINX_AUTOBUILD = "sphinx-autobuild"
+PO_WRITE_TEMP_PATTERN = "*/LC_MESSAGES/.*.po.*.tmp"
 
 
 def find_executable(name: str, project_root: Path) -> str:
@@ -145,6 +146,8 @@ def autobuild_argv(
         argv += ["--watch", str(config.project_root / extra)]
     for pattern in runtime["ignore_patterns"]:
         argv += ["--ignore", pattern]
+    # Only the final PO rename is input; keep this live-only rule out of snapshots.
+    argv += ["--ignore", PO_WRITE_TEMP_PATTERN]
     argv += [
         "--host", config.server.host,
         "--port", str(port),
