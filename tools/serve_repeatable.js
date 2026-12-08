@@ -10,8 +10,8 @@
             if (node.nodeType !== Node.TEXT_NODE) continue;
             const text = node.textContent;
             const ranges = new Map();
-            for (const [phrase, bracket, source, shortcutTerm] of hints) {
-                if (shortcutTerm && (!element.matches("article dt") ||
+            for (const [phrase, bracket, source, selector] of hints) {
+                if (selector && (!element.matches(selector) ||
                     !node.nextSibling?.matches?.("kbd") || text.trim() !== phrase)) continue;
                 for (let start = text.indexOf(phrase); start !== -1;
                     start = text.indexOf(phrase, start + phrase.length)) {

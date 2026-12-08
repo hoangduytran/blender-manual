@@ -70,6 +70,7 @@ if _TOOLS_DIR not in sys.path:
 from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     DEFAULT_LANGUAGE,
     HTML_BUILDER_NAME,
+    I18N_SHARDS_DIRNAME,
     LC_MESSAGES,
     LOCALE_DIR,
     PO_FILENAME,
@@ -473,8 +474,13 @@ class DocsHandler(BaseHTTPRequestHandler):
         snippet += _make_livereload_js(f"{token:.6f}")
         if lang != self.default_language:
             lang_dir = self.lang_dirs.get(lang) or os.path.join(self.build_dir, lang)
-            page_url = "/" + lang + "/" + Path(os.path.relpath(fs_path, lang_dir)).as_posix()
-            snippet += make_repeatable_pills(Path(lang_dir) / REPEATABLE_PO_FILENAME, text, page_url)
+            page_path = Path(os.path.relpath(fs_path, lang_dir))
+            page_url = "/" + lang + "/" + page_path.as_posix()
+            page_mo = (Path(self.build_dir) / I18N_SHARDS_DIRNAME / "locale" /
+                       lang / LC_MESSAGES / page_path.with_suffix(".mo"))
+            snippet += make_repeatable_pills(
+                Path(lang_dir) / REPEATABLE_PO_FILENAME, text, page_url, page_mo
+            )
 
         idx = text.lower().rfind("</body>")
         if idx >= 0:
