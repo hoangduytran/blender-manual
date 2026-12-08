@@ -1,5 +1,9 @@
 # Incremental Manual reread investigation
 
+See [Phase 7 integration verification](PHASE7_INTEGRATION.md) for standalone
+watcher plus unified-browser reload verification, the historical benchmark,
+and the rejected routing prototype.
+
 See [Phase 6 GUI merge checkpoint](PHASE6_GUI_MERGE.md) for the separate
 Translation Tools branch, native panel evidence, and remaining GUI gates.
 

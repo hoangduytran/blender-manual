@@ -1,5 +1,10 @@
 # Decision
 
+Phase 7 maintains the deployment hold. Existing-tab reload, GUI quiescent
+no-ops, and a fresh historical-B comparison passed their targeted checks.
+The routing-reuse prototype failed a deterministic alias-retargeting
+regression and was not adopted. See `PHASE7_INTEGRATION.md` for pending gates.
+
 Release verification now includes a production-sized Vietnamese masking edit
 with a byte-identical clean reference, and automatic C delivery from the
 isolated watcher after an in-flight stale compiler exit. These do not close
