@@ -50,6 +50,8 @@ class CacheKey(str, enum.Enum):
     SEMANTIC_HASH = "semantic_hash"  # tier 3: blake2b of effective msgid/msgstr pairs
     LAYOUT_HASH = "layout_hash"    # tier 3: blake2b of msgid -> document routing (v3+)
     INCLUDE_SOURCE_STAMP = "include_source_stamp"  # fragment routing inputs
+    PO_GENERATION = "po_generation"  # stat identity of the compiled input
+    RUNTIME_METADATA = "runtime_metadata"  # gettext-visible shard metadata
     OLD_MAP = "old_map"            # effective translation baseline for the next diff
     MSGID_TO_DOCS = "msgid_to_docs"  # index: msgid -> document slugs
     DOC_TO_MSGIDS = "doc_to_msgids"  # index: document slug -> msgids
@@ -246,8 +248,8 @@ def build_shard_cache_payload(
     `old_map` is the effective translation baseline for the next PO diff;
     `layout_hash` tracks PO `#:` placement data that affects shard routing;
     the two relationship indexes drive partial shard selection; `doc_hashes`
-    records the resulting shard state. Callers collect fresh PO stat fields
-    after writing the snapshot so tier 1 represents the completed run.
+    records the resulting shard state. PO stat fields describe the input
+    generation used to produce the shards, not a later save.
     """
     return {
         CacheKey.VERSION: CACHE_VERSION,

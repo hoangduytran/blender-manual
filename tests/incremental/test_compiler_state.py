@@ -45,6 +45,59 @@ def _translated(project: Project, slug: str, msgid: str) -> str:
     return project.shard(slug).gettext(msgid)
 
 
+@pytest.mark.parametrize("msgstr_edit", [False, True])
+def test_runtime_plural_change_reaches_all_shards(built, capsys, msgstr_edit):
+    if msgstr_edit:
+        built.write_po(entry("A", "x2", locs=("a.rst",)), *PO[1:])
+    text = built.po.read_text(encoding="utf-8")
+    assert "plural=(n != 1)" in text
+    built.po.write_text(text.replace("plural=(n != 1)", "plural=(n > 1)"), encoding="utf-8")
+    assert "selected FULL:" in _tier(built, capsys)
+    assert built.shard("a").plural(0) == built.shard("b").plural(0) == 0
+    assert _translated(built, "a", "A") == ("x2" if msgstr_edit else "x")
+    assert "tier 1" in _tier(built, capsys)
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_save_during_compile_cannot_be_claimed_as_compiled(built, capsys, monkeypatch, force):
+    built.write_po(entry("A", "version A", locs=("a.rst",)), *PO[1:])
+    save = compiler.write_po_snapshot
+
+    def edit(*args):
+        save(*args)
+        built.write_po(entry("A", "version B", locs=("a.rst",)), *PO[1:])
+        built.write_po(entry("A", "version C", locs=("a.rst",)), *PO[1:])
+
+    with monkeypatch.context() as patch:
+        patch.setattr(compiler, "write_po_snapshot", edit)
+        assert built.compile(*(["--force-rebuild"] if force else [])) == 0
+    assert _translated(built, "a", "A") == "version A"
+    assert "tier 1" not in _tier(built, capsys)
+    assert _translated(built, "a", "A") == "version C"
+
+
+@pytest.mark.parametrize("stage", ["sha256_file", "load_po"])
+def test_save_during_input_capture_leaves_old_shards_and_cache(built, capsys, monkeypatch, stage):
+    old_cache = built.record.cache_path.read_bytes()
+    old_times = built.shard_mtimes()
+    built.write_po(entry("A", "version A", locs=("a.rst",)), *PO[1:])
+    original = getattr(compiler, stage)
+
+    def edit(*args):
+        result = original(*args)
+        built.write_po(entry("A", "version B", locs=("a.rst",)), *PO[1:])
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(compiler, stage, edit)
+        assert built.compile() == 1
+    assert "PO changed while" in capsys.readouterr().err
+    assert built.record.cache_path.read_bytes() == old_cache
+    assert built.shard_mtimes() == old_times
+    assert "selected PARTIAL" in _tier(built, capsys)
+    assert _translated(built, "a", "A") == "version B"
+
+
 @pytest.mark.parametrize("partial", [False, True])
 @pytest.mark.parametrize("change", ["add", "remove", "nested", "rename"])
 def test_include_edit_during_compile_is_revalidated(project, capsys, monkeypatch, partial, change):
@@ -80,7 +133,7 @@ def test_include_edit_during_compile_is_revalidated(project, capsys, monkeypatch
     with monkeypatch.context() as patch:
         patch.setattr(compiler, "write_po_snapshot", edit_before_cache)
         assert ("partial" in _tier(project, capsys)) == partial
-    assert "tier 1" not in _tier(project, capsys)
+    assert "selected FULL: include routing previously unverified" in _tier(project, capsys)
     msgid = "Shared sentence."
     assert _translated(project, "a", msgid) == (msgid if change == "nested" else "Translated.")
     assert _translated(project, "b", msgid) == ("Translated." if change == "add" else msgid)
@@ -153,7 +206,7 @@ def test_a_bad_cache_falls_back_to_a_correct_full_run(built: Project, capsys, ho
     assert "tier 1" in _tier(built, capsys)          # and the cache is whole again
 
 
-def test_cache_written_before_the_extraction_is_still_a_hit(built: Project, capsys) -> None:
+def test_cache_written_before_the_extraction_is_verified_once(built: Project, capsys) -> None:
     """Upgrading must not force a full re-split (nor purge Sphinx's environment.pickle).
 
     The shards on disk are those the old compiler wrote (the extraction left
@@ -165,9 +218,10 @@ def test_cache_written_before_the_extraction_is_still_a_hit(built: Project, caps
     env_pickle.write_bytes(b"env")
     before = built.shard_mtimes()
     os.utime(built.po, ns=(built._clock + 10**9, built._clock + 10**9))
-    assert "tier 2" in _tier(built, capsys)          # same PO bytes, other mtime
+    assert "cache lacks runtime MO metadata (one-time verification)" in _tier(built, capsys)
     assert env_pickle.exists() and built.shard_mtimes() == before
     assert b"__main__" not in built.record.cache_path.read_bytes()     # rewritten with plain keys
+    assert "tier 1" in _tier(built, capsys)
 
 
 @pytest.mark.parametrize("lost", ["shard-directory", "one-shard"])

@@ -37,6 +37,7 @@ from incremental.shards import (
     hash_catalog,
     hash_shard_layout,
     index_messages_by_id,
+    runtime_metadata_fingerprint,
     rst_path_for_slug,
     shard_target_path,
     write_or_delete_doc_shard,
@@ -158,22 +159,41 @@ def _cached_output_problem(config_record: ShardRunConfig, cache: dict) -> str | 
     return None
 
 
-def shard_tier1_hit(
-    config_record: ShardRunConfig, cache: dict | None, mtime_ns: int, size: int,
-) -> bool:
-    """True iff the cached stat() pair matches the current PO and its outputs are intact."""
-    if cache is None:
+PoGeneration = tuple[int, int, int, int, int]
+
+
+def _po_generation(path: Path) -> PoGeneration:
+    info = path.stat()
+    return info.st_mtime_ns, info.st_size, info.st_ctime_ns, info.st_dev, info.st_ino
+
+
+def _same_po_generation(path: Path, before: PoGeneration) -> bool:
+    try:
+        return _po_generation(path) == before
+    except FileNotFoundError:
         return False
-    if cache.get(CacheKey.PO_MTIME_NS) != mtime_ns or cache.get(CacheKey.PO_SIZE) != size:
-        return False
-    return cached_outputs_intact(config_record, cache)
+
+
+def _publish_compiled_cache(config_record, payload, generation, runtime_metadata):
+    payload[CacheKey.PO_GENERATION] = generation
+    payload[CacheKey.RUNTIME_METADATA] = runtime_metadata
+    if not _same_po_generation(config_record.po_path, generation) and not config_record.quiet:
+        print("smart_mo_compile: PO changed during compilation; newer generation not marked compiled")
+    write_cache(config_record.cache_path, payload)
+
+
+def shard_tier1_hit(config_record: ShardRunConfig, cache: dict | None, generation: PoGeneration) -> bool:
+    """Match the same input generation and require written shard metadata."""
+    return (cache is not None and CacheKey.RUNTIME_METADATA in cache
+            and cache.get(CacheKey.PO_GENERATION) == generation
+            and cached_outputs_intact(config_record, cache))
 
 
 def shard_tier2_hit(
     config_record: ShardRunConfig, cache: dict | None, raw_hash: str,
 ) -> bool:
     """True iff the raw bytes hash matches the cache and its outputs are intact."""
-    if cache is None:
+    if cache is None or CacheKey.RUNTIME_METADATA not in cache:
         return False
     if cache.get(CacheKey.RAW_HASH) != raw_hash:
         return False
@@ -182,7 +202,7 @@ def shard_tier2_hit(
 
 def shard_tier3_hit(
     config_record: ShardRunConfig, cache: dict | None,
-    semantic_hash: str, layout_hash: str,
+    semantic_hash: str, layout_hash: str, runtime_metadata,
 ) -> bool:
     """True iff semantic/layout hashes match the cache and its outputs are intact."""
     if cache is None:
@@ -190,6 +210,8 @@ def shard_tier3_hit(
     if cache.get(CacheKey.INCLUDE_SOURCE_STAMP) == UNVERIFIED_INCLUDE_STAMP:
         return False
     if cache.get(CacheKey.SEMANTIC_HASH) != semantic_hash:
+        return False
+    if cache.get(CacheKey.RUNTIME_METADATA) != runtime_metadata:
         return False
     if cache.get(CacheKey.LAYOUT_HASH) != layout_hash:
         return False
@@ -227,6 +249,7 @@ def shard_tier4_partial_run(
     config_record: ShardRunConfig, *, catalog, cache: dict | None,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
     layout_hash: str, current_docs: dict[str, set[str]], include_stamp: str | None,
+    generation: PoGeneration, runtime_metadata,
 ) -> bool:
     """Try the cache-guided partial tier-4 path.
 
@@ -246,6 +269,7 @@ def shard_tier4_partial_run(
     """
     cache_inputs = partial_cache_inputs(cache)
     if (cache is None or cache_inputs is None
+            or cache.get(CacheKey.RUNTIME_METADATA) != runtime_metadata
             or cache.get(CacheKey.INCLUDE_SOURCE_STAMP) == UNVERIFIED_INCLUDE_STAMP
             or cache.get(CacheKey.LAYOUT_HASH) != layout_hash
             or not config_record.shard_lc_dir.is_dir()):
@@ -320,10 +344,9 @@ def shard_tier4_partial_run(
     delete_stale_global_mo(config_record.legacy_mo_path)
     write_po_snapshot(catalog, config_record.snapshot_path)
 
-    po_stat_after = config_record.po_path.stat()
     payload = build_shard_cache_payload(
-        po_mtime_ns=po_stat_after.st_mtime_ns,
-        po_size=po_stat_after.st_size,
+        po_mtime_ns=generation[0],
+        po_size=generation[1],
         raw_hash=raw_hash,
         semantic_hash=semantic_hash,
         layout_hash=layout_hash,
@@ -333,7 +356,7 @@ def shard_tier4_partial_run(
         doc_hashes=new_doc_hashes,
     )
     payload[CacheKey.INCLUDE_SOURCE_STAMP] = _validated_include_stamp(config_record, include_stamp)
-    write_cache(config_record.cache_path, payload)
+    _publish_compiled_cache(config_record, payload, generation, runtime_metadata)
     log_shard_tier4_partial(
         config_record,
         written=written,
@@ -360,6 +383,7 @@ def shard_tier4_run(
     config_record: ShardRunConfig, *, cache: dict | None, catalog,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
     layout_hash: str, current_docs: dict[str, set[str]], include_stamp: str | None,
+    generation: PoGeneration, runtime_metadata,
 ) -> int:
     """Tier 4 of the shard path: load PO, split into shards, write/skip/delete.
 
@@ -378,7 +402,7 @@ def shard_tier4_run(
             config_record, catalog=catalog, cache=cache,
             current_map=current_map, raw_hash=raw_hash,
             semantic_hash=semantic_hash, layout_hash=layout_hash, current_docs=current_docs,
-            include_stamp=include_stamp)):
+            include_stamp=include_stamp, generation=generation, runtime_metadata=runtime_metadata)):
         return 0
     if config_record.force_rebuild:
         reason = "explicit --force-rebuild"
@@ -386,6 +410,12 @@ def shard_tier4_run(
         reason = "missing, unreadable, or incompatible cache"
     elif partial_cache_inputs(cache) is None:
         reason = "cached translation or document indexes unavailable"
+    elif cache.get(CacheKey.INCLUDE_SOURCE_STAMP) == UNVERIFIED_INCLUDE_STAMP:
+        reason = "include routing previously unverified"
+    elif CacheKey.RUNTIME_METADATA not in cache:
+        reason = "cache lacks runtime MO metadata (one-time verification)"
+    elif cache.get(CacheKey.RUNTIME_METADATA) != runtime_metadata:
+        reason = "runtime MO metadata changed"
     elif cache.get(CacheKey.LAYOUT_HASH) != layout_hash:
         reason = f"routing fingerprint changed ({cache.get(CacheKey.LAYOUT_HASH)} -> {layout_hash})"
     elif not config_record.shard_lc_dir.is_dir():
@@ -419,10 +449,9 @@ def shard_tier4_run(
 
     write_po_snapshot(catalog, config_record.snapshot_path)
 
-    po_stat_after = config_record.po_path.stat()
     payload = build_shard_cache_payload(
-        po_mtime_ns=po_stat_after.st_mtime_ns,
-        po_size=po_stat_after.st_size,
+        po_mtime_ns=generation[0],
+        po_size=generation[1],
         raw_hash=raw_hash,
         semantic_hash=semantic_hash,
         layout_hash=layout_hash,
@@ -432,7 +461,7 @@ def shard_tier4_run(
         doc_hashes=doc_hashes,
     )
     payload[CacheKey.INCLUDE_SOURCE_STAMP] = _validated_include_stamp(config_record, include_stamp)
-    write_cache(config_record.cache_path, payload)
+    _publish_compiled_cache(config_record, payload, generation, runtime_metadata)
     log_shard_tier4(config_record, written, skipped, deleted, orphan_count,
                      time.monotonic() - start)
     return 0
@@ -474,9 +503,8 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
     On the first v3-cache run, stale global-MO doctree state and legacy PO
     sidecars are removed before tier evaluation.
     """
-    po_stat = config_record.po_path.stat()
-    po_mtime_ns = po_stat.st_mtime_ns
-    po_size = po_stat.st_size
+    generation = _po_generation(config_record.po_path)
+    po_mtime_ns, po_size = generation[:2]
     cache = read_cache(config_record.cache_path)
     include_stamp = include_source_stamp(config_record.srcdir)
     routing_unchanged = cache is not None and cache.get(CacheKey.INCLUDE_SOURCE_STAMP) == include_stamp
@@ -491,36 +519,43 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
 
     if (not config_record.force_rebuild and routing_unchanged
             and shard_tier1_hit(
-                config_record, cache, po_mtime_ns, po_size,
+                config_record, cache, generation,
             )):
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)")
         return 0
 
     raw_hash = sha256_file(config_record.po_path)
+    if not _same_po_generation(config_record.po_path, generation):
+        print("smart_mo_compile: PO changed while hashing; retry compilation", file=sys.stderr)
+        return 1
     if (not config_record.force_rebuild and routing_unchanged
             and shard_tier2_hit(config_record, cache, raw_hash)):
         assert cache is not None  # narrowed by shard_tier2_hit
-        write_cache(
-            config_record.cache_path,
-            refresh_cache_stats(cache, po_mtime_ns, po_size),
-        )
+        refreshed = refresh_cache_stats(cache, po_mtime_ns, po_size)
+        refreshed[CacheKey.PO_GENERATION] = generation
+        write_cache(config_record.cache_path, refreshed)
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 2: raw hash, shard)")
         return 0
 
     catalog = load_po(str(config_record.po_path))
+    if not _same_po_generation(config_record.po_path, generation):
+        print("smart_mo_compile: PO changed while loading; retry compilation", file=sys.stderr)
+        return 1
+    runtime_metadata = runtime_metadata_fingerprint(catalog)
     current_map = effective_translations(catalog)
     semantic_hash = hash_catalog(catalog)
     current_docs = entry_documents(catalog, config_record.srcdir, config_record.po_dir)
     layout_hash = hash_shard_layout(catalog, config_record, msgid_to_docs=current_docs)
     if (not config_record.force_rebuild
             and shard_tier3_hit(
-                config_record, cache, semantic_hash, layout_hash,
+                config_record, cache, semantic_hash, layout_hash, runtime_metadata,
             )):
         assert cache is not None  # narrowed by shard_tier3_hit
         refreshed = refresh_cache_stats(cache, po_mtime_ns, po_size)
         refreshed[CacheKey.RAW_HASH] = raw_hash
+        refreshed[CacheKey.PO_GENERATION] = generation
         refreshed[CacheKey.LAYOUT_HASH] = layout_hash
         refreshed[CacheKey.INCLUDE_SOURCE_STAMP] = _validated_include_stamp(config_record, include_stamp)
         write_cache(config_record.cache_path, refreshed)
@@ -532,6 +567,6 @@ def shard_locked_body(config_record: ShardRunConfig) -> int:
         config_record, cache=cache, catalog=catalog,
         current_map=current_map, raw_hash=raw_hash,
         semantic_hash=semantic_hash, layout_hash=layout_hash, current_docs=current_docs,
-        include_stamp=include_stamp,
+        include_stamp=include_stamp, generation=generation, runtime_metadata=runtime_metadata,
     )
 

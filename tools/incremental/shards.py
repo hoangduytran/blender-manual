@@ -242,8 +242,18 @@ def _runtime_catalog(data: bytes) -> tuple[dict, dict]:
     catalog = gettext.GNUTranslations(io.BytesIO(data))
     # GNU gettext's decoded keys preserve both context and plural indices.
     messages = {key: value for key, value in catalog._catalog.items() if key != ""}
-    headers = {key: value for key, value in catalog.info().items() if key not in _NON_RUNTIME_MO_HEADERS}
+    headers = _runtime_headers(catalog)
     return messages, headers
+
+
+def _runtime_headers(catalog: gettext.GNUTranslations) -> dict[str, str]:
+    return {key: value for key, value in catalog.info().items() if key not in _NON_RUNTIME_MO_HEADERS}
+
+
+def runtime_metadata_fingerprint(catalog) -> tuple[tuple[str, str], ...]:
+    """Use the same metadata gettext actually reads from an emitted shard."""
+    header_only = serialize_catalog_to_bytes(new_sub_catalog(catalog))
+    return tuple(sorted(_runtime_headers(gettext.GNUTranslations(io.BytesIO(header_only))).items()))
 
 
 def write_shard_if_changed(target: Path, new_bytes: bytes) -> bool:
