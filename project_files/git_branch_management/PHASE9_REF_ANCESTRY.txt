@@ -1,0 +1,68 @@
+
+Manual
+backup/pre-upstream-merge 87b9200d33537878ebfca67259a035b7503c0346 build: resolve build configuration once via tools/launcher.py
+codex/incremental-asset-idempotency d3c0bdad8ddf49c7a6d39566ca8e627c9998f9a2 Fix: Record override ownership before replacing local assets
+codex/incremental-reread-regression d476c093173322161e910fe184f65d7ce14c56b4 Record Phase 8 release readiness, benchmarks and verified recovery
+codex/phase7-routing-reuse-exp-3426caf 3426caf63ad169d7efe9d9233c7ea652350b6a83 Record real GUI scope and watcher integration results
+experiment/repeatable-make-flag fc9addcce64c348a49a253b185db6b7c9ff8ed76 WIP: snapshot experiment/repeatable-make-flag before rebasing investigation onto latest upstream
+feature/incremental-livehtml 5cd702b450fe0010cff82f872cea7755993d8c25 test(incremental): real A3 matrix tool and its 2026-12-06 results
+feature/manual-common-infrastructure e993be0cdff34fdb03e755e55795107b47831921 docs(fork): optional Find, --live, PO change seam
+feature/multilingual-shared-resources 1c9f481fe61bad576a0c1ca931905593e65067e0 Fix: Record override ownership before replacing local assets
+feature/new_make_for_foreign_languages a6c2c2b342fc0465e4a2d423fe48e27f6a219611 Fix repeatable inventory title matching and OpenPBR heading
+feature/po-search-find d9e32419eb0656fa470343a193e3c10f0907d1a9 refactor(find): move the PO-based Find out of serve_docs.py into tools/search/
+feature/repeat-pills-inventory 5a81553fbd7602b955054c78c5d0cff609d99a48 feat(preview): target-aware REPEAT pills for link labels from the repeatable inventory
+fix/watcher-startup-generation-sync 0c102c2863314c9b9ff41e977fbae7b97aa2bcea Record Phase 7 live reload and matched warm Manual verification
+integration/manual-four-features 181d714d1d3dad9cc7b93541fa317bc1d6178612 test(acceptance): REPEAT pills are a Manual-server feature; two-tier rendering acceptance (owner 2026-12-07)
+integration/repeat-pills-po-search 0f4b1645b9b9e2d09c7c5e8a296cf026c17bcba1 Merge commit 'd9e32419e' into integration/repeat-pills-po-search
+main 384545e59cbf1c33e268af764374b737d42365b3 Merge integration/manual-four-features: Find, Repeat Pills, Shared Resources, Incremental LiveHTML (owner-approved deployment 2026-12-07)
+release/incremental-build-20261208 0c102c2863314c9b9ff41e977fbae7b97aa2bcea Record Phase 7 live reload and matched warm Manual verification
+backup/pre-upstream-merge: merge-base 87b9200d33537878ebfca67259a035b7503c0346; main/branch unique 518	0
+codex/incremental-asset-idempotency: merge-base 384545e59cbf1c33e268af764374b737d42365b3; main/branch unique 0	12
+codex/incremental-reread-regression: merge-base 384545e59cbf1c33e268af764374b737d42365b3; main/branch unique 0	28
+codex/phase7-routing-reuse-exp-3426caf: merge-base 384545e59cbf1c33e268af764374b737d42365b3; main/branch unique 0	25
+experiment/repeatable-make-flag: merge-base 3108a728aadf99b377f3c648555e29db75618faf; main/branch unique 521	2
+feature/incremental-livehtml: merge-base 5cd702b450fe0010cff82f872cea7755993d8c25; main/branch unique 23	0
+feature/manual-common-infrastructure: merge-base e993be0cdff34fdb03e755e55795107b47831921; main/branch unique 36	0
+feature/multilingual-shared-resources: merge-base 2aa4cbb671d77a32ba35fd651272a79baaf5d6a7; main/branch unique 35	2
+feature/new_make_for_foreign_languages: merge-base a6c2c2b342fc0465e4a2d423fe48e27f6a219611; main/branch unique 44	0
+feature/po-search-find: merge-base d9e32419eb0656fa470343a193e3c10f0907d1a9; main/branch unique 44	0
+feature/repeat-pills-inventory: merge-base 5a81553fbd7602b955054c78c5d0cff609d99a48; main/branch unique 44	0
+fix/watcher-startup-generation-sync: merge-base 384545e59cbf1c33e268af764374b737d42365b3; main/branch unique 0	26
+integration/manual-four-features: merge-base 181d714d1d3dad9cc7b93541fa317bc1d6178612; main/branch unique 3	0
+integration/repeat-pills-po-search: merge-base 0f4b1645b9b9e2d09c7c5e8a296cf026c17bcba1; main/branch unique 41	0
+main: merge-base 384545e59cbf1c33e268af764374b737d42365b3; main/branch unique 0	0
+release/incremental-build-20261208: merge-base 384545e59cbf1c33e268af764374b737d42365b3; main/branch unique 0	26
+
+GUI
+codex/gui-merge-noop 717972b3cbae8b987bc2d6d8a32f12cc1f2d0553 Scope Manual table merges to PO Editor Selection, Page or All
+combined/chunk039-final 8190e908bb105ddcc74bddd2629a7fc6043823bb fix(rst): double-backtick underscore names translate as one spaced phrase
+feature/gui-redesign-m0-characterisation 1ba8a933141ac096d88a9fab591270a51f4d2a91 fix(po_editor): scope extra_list sessions and table-mode restore per PO file
+feature/one-driver-translate-20261124 e70b2e7409b053415e3ad7d417fed44f60321cb4 docs(project_files): translation-architecture owner rulings register and no-nested-drivers design; batch PAUSED
+feature/table-row-gutter 0a72ce12e9380655ea7e3e56539d2614830b933e docs(final-validation): final validation report and run-state close
+fix/gui-master-po-transaction 673853d082a8eb6e6007b956834517c98b6f3de6 Fix: Serialize GUI master PO merge transactions
+lane/sam-p6 ec873c95bb7509ff3fbd5e097e3d175b822dc400 fix(gui): the suggestion row menu's Edit and Delete answer to canonical ActionIds
+lane/sam-repair c81f6ff4ae6e397f25bb2c354cd3c70f5c4fc47d feat(gui): the forward repeat conversion gets its own menu item, and it is proven to execute
+main df2110a011719d49e7199f411ca02c94677fa310 docs(project_files): table_trace investigation (restored 3c19fba4); Packet C propagation-safety design rev 3.1
+mcp/phase0-split db8bc7e96fb9a5325667aa9f599f5b60aa1a045a feat(translation): add durable batch recovery and grouped PO output
+post-cfg-mcp-translation 73d3983ae6afcd219e06dc007cdc0d9da639d0b2 feat(find): edit audit JSON through shared source documents
+release/gui-incremental-build-20261208 717972b3cbae8b987bc2d6d8a32f12cc1f2d0553 Scope Manual table merges to PO Editor Selection, Page or All
+snapshot/is-ui-handlers-20261124 598d952f8c016d2143e81eca34a00f6398e4e1f8 SNAPSHOT (not for merge): full working tree of find-replace-wt-is-ui-handlers before the 2026-11-24 batch/generic separation
+snapshot/main-checkout-20261124 b4b9542f8944a9d04dec4a5965e4d1d39664fee6 SNAPSHOT (not for merge): full working tree of find-replace before the 2026-11-24 batch/generic separation
+wip/batch-translation-20261124 2ebcf78e65381bee941aafb9d0d8f1fe56fa9e50 wip(batch): PAUSED checkpoint 2026-11-24 — UNFINISHED, NOT APPROVED FOR PRODUCTION
+worktree-agent-a9a420ee995531580 096012db985d275ed60afcfce2a39d30ec1c0f69 docs(conductor): Owner ruling P6 — mint both suggestion ids; and the standing merge rule
+codex/gui-merge-noop: merge-base 717972b3cbae8b987bc2d6d8a32f12cc1f2d0553; release/gui-incremental-build-20261208/branch unique 0	0
+combined/chunk039-final: merge-base 8190e908bb105ddcc74bddd2629a7fc6043823bb; release/gui-incremental-build-20261208/branch unique 81	0
+feature/gui-redesign-m0-characterisation: merge-base c5016ce4c7370713ef23ec48028701d9738e3ba7; release/gui-incremental-build-20261208/branch unique 1502	2717
+feature/one-driver-translate-20261124: merge-base f97202aa7b78fc6283481f57f28cf9561645d2be; release/gui-incremental-build-20261208/branch unique 12	3
+feature/table-row-gutter: merge-base 0a72ce12e9380655ea7e3e56539d2614830b933e; release/gui-incremental-build-20261208/branch unique 672	0
+fix/gui-master-po-transaction: merge-base 717972b3cbae8b987bc2d6d8a32f12cc1f2d0553; release/gui-incremental-build-20261208/branch unique 0	1
+lane/sam-p6: merge-base c5016ce4c7370713ef23ec48028701d9738e3ba7; release/gui-incremental-build-20261208/branch unique 1502	2702
+lane/sam-repair: merge-base c5016ce4c7370713ef23ec48028701d9738e3ba7; release/gui-incremental-build-20261208/branch unique 1502	2694
+main: merge-base df2110a011719d49e7199f411ca02c94677fa310; release/gui-incremental-build-20261208/branch unique 4	0
+mcp/phase0-split: merge-base db8bc7e96fb9a5325667aa9f599f5b60aa1a045a; release/gui-incremental-build-20261208/branch unique 94	0
+post-cfg-mcp-translation: merge-base 73d3983ae6afcd219e06dc007cdc0d9da639d0b2; release/gui-incremental-build-20261208/branch unique 691	0
+release/gui-incremental-build-20261208: merge-base 717972b3cbae8b987bc2d6d8a32f12cc1f2d0553; release/gui-incremental-build-20261208/branch unique 0	0
+snapshot/is-ui-handlers-20261124: merge-base f97202aa7b78fc6283481f57f28cf9561645d2be; release/gui-incremental-build-20261208/branch unique 12	1
+snapshot/main-checkout-20261124: merge-base f97202aa7b78fc6283481f57f28cf9561645d2be; release/gui-incremental-build-20261208/branch unique 12	1
+wip/batch-translation-20261124: merge-base f97202aa7b78fc6283481f57f28cf9561645d2be; release/gui-incremental-build-20261208/branch unique 12	4
+worktree-agent-a9a420ee995531580: merge-base c5016ce4c7370713ef23ec48028701d9738e3ba7; release/gui-incremental-build-20261208/branch unique 1502	2702

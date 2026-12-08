@@ -1,0 +1,71 @@
+--- a/sphinx_autobuild/__main__.py
++++ b/sphinx_autobuild/__main__.py
+@@ -80,12 +80,11 @@
+     ]
+     ignore_dirs = list(filter(None, ignore_dirs))
+     ignore_handler = IgnoreFilter(ignore_dirs, args.re_ignore)
+-    app = _create_app(watch_dirs, ignore_handler, builder, serve_dir, url_host)
++    app = _create_app(
++        watch_dirs, ignore_handler, builder, serve_dir, url_host,
++        initial_build=not args.no_initial_build,
++    )
+ 
+-    if not args.no_initial_build:
+-        show_message("Starting initial build")
+-        builder(changed_paths=())
+-
+     if args.open_browser:
+         open_browser(url_host, args.delay)
+ 
+@@ -96,8 +95,10 @@
+         show_message("Server ceasing operations. Cheerio!")
+ 
+ 
+-def _create_app(watch_dirs, ignore_handler, builder, out_dir, url_host):
+-    watcher = RebuildServer(watch_dirs, ignore_handler, change_callback=builder)
++def _create_app(watch_dirs, ignore_handler, builder, out_dir, url_host, *, initial_build):
++    watcher = RebuildServer(
++        watch_dirs, ignore_handler, change_callback=builder, initial_build=initial_build
++    )
+ 
+     return Starlette(
+         routes=[
+--- a/sphinx_autobuild/server.py
++++ b/sphinx_autobuild/server.py
+@@ -24,10 +24,13 @@
+         paths: list[os.PathLike[str]],
+         ignore_filter: IgnoreFilter,
+         change_callback: Callable[[Sequence[Path]], None],
++        *,
++        initial_build: bool = False,
+     ) -> None:
+         self.paths = [Path(path).resolve(strict=True) for path in paths]
+         self.ignore = ignore_filter
+         self.change_callback = change_callback
++        self.initial_build = initial_build
+         self.flag = asyncio.Event()
+         self.should_exit = asyncio.Event()
+ 
+@@ -49,11 +52,21 @@
+         [task.result() for task in done]
+ 
+     async def watch(self) -> None:
++        initial_build = self.initial_build
+         async for changes in watchfiles.awatch(
+             *self.paths,
+             watch_filter=lambda _, path: not self.ignore(path),
++            yield_on_timeout=initial_build,
++            rust_timeout=500 if initial_build else None,
+         ):
+-            changed_paths = [Path(path).resolve() for (_, path) in changes]
++            if initial_build:
++                # A yield proves observation is active. This build covers the first batch.
++                initial_build = False
++                changed_paths = ()
++            elif changes:
++                changed_paths = tuple(Path(path).resolve() for (_, path) in changes)
++            else:
++                continue
+             with ProcessPoolExecutor() as pool:
+                 fut = pool.submit(self.change_callback, changed_paths=changed_paths)
+                 await asyncio.wrap_future(fut)
