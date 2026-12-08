@@ -1,5 +1,7 @@
 # Incremental Manual reread investigation
 
+Phase 5 continuation fixes both include-routing reproductions. See `REGRESSION_TESTS.md` for rendered assertions and `DECISION.md` for remaining limitations and release gates.
+
 Phase 5 is a partial correctness checkpoint, not accepted Variant G. See `DECISION.md` for open gates and `REGRESSION_TESTS.md` for reproductions.
 
 The investigated server was running from the en-manual checkout at

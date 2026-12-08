@@ -1,5 +1,7 @@
 # Rollback options
 
+Reverting the include-routing commit restores the two known untranslated cases. Cache schema is unchanged; the versioned source stamp triggers revalidation when switching revisions. A release rollback rehearsal is still outstanding.
+
 The Phase 5 race fix changes no persistent schema. It can be reverted independently of the tests and reports, but doing so restores stale-success behavior during cache validation. Nothing from Phase 5 has been deployed.
 
 Do not revert the navigation hook: it is not the source of mass rereads and

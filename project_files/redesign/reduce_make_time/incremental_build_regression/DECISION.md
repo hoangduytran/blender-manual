@@ -1,5 +1,7 @@
 # Decision
 
+**Hold deployment.** Both confirmed include failures now pass, including real Manual examples. Exact graph behavior for excluded sources, clipped section membership, and custom RST directives remains open. Cross-build reuse and other performance work remain deferred. No fresh historical-B, isolated live GUI, or production-sized release matrix was run.
+
 **Phase 5: hold deployment.** Accept the fast-path compiler fix for review only. Still open: correct ordinary and nested include routing (including real Manual examples, exclusion and literal behavior); matched five-run A/B/E/F/G benchmarks and profiling; isolated live GUI/watcher replay and Selection/Page/All checks; GUI no-op and latest-save scheduling; production-sized clean HTML comparison; migration restart and interrupted-build matrix; independent review. The original incident's exact trigger remains unverified.
 
 Review the experimental shard-writer fix; do not deploy it yet. The matched

@@ -1,5 +1,7 @@
 # Regression tests
 
+The continuation converts both Phase 5 expected failures to normal tests. They verify actual POT source references, first and edited Vietnamese HTML, absence of the English and stale Vietnamese strings, matching MO entries, unchanged unrelated HTML, and final clean-build equality. Added exact-source fixture cases for Manual node groups and masking, and ordinary include edge updates without a PO edit (including literal/code-route suppression and source rename). The archive preserves Phase 5 Variant F RED output and new GREEN output plus rendered HTML excerpts.
+
 Phase 5: three deterministic races (tiers 1, 2 and 3) fail on F and pass with the generation recheck. Two real-Sphinx fixture cases extract references from per-domain POT files, use those references for sequential Vietnamese PO edits, and compare incremental HTML to a clean build. They remain strict expected failures for missing translated text only: ordinary `shared.rst` misses both includers; a fragment reached through `intermediate.rst` misses the outer includer. Run with `--runxfail` for the explicit failures. Byte equality alone is not a correctness oracle when both builds have the same routing defect.
 
 `tests/incremental/test_navigation_sphinx.py`:

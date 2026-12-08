@@ -1,5 +1,7 @@
 # Benchmarks
 
+In each synthetic warm edit: one changed PO message, one source reference, three shards written and three documents reread. Direct ordinary case: shared source and two direct includers. Nested case: fragment routes to the two direct document includers and one transitive document; no fragment shard. The unrelated HTML timestamp is unchanged. These are fixture work counts, not a full-scale timing or complete HTML-write count.
+
 Phase 5 did not complete a fresh matched timing matrix or a GUI-to-HTML measurement. Phase 4 observations below are historical, not Phase 5 results. The cache-hit guard adds one PO stat; no latency claim is made. The routing profile motivates validation of raw reference membership and source state before reusing the existing relationships, rather than re-resolving every filename before deciding on a partial compile.
 
 Python 3.12, Sphinx 9.1.0, original production Python environment. Read-only

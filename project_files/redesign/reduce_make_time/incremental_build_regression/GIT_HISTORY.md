@@ -1,5 +1,7 @@
 # Git history
 
+The include correction builds on Phase 5 checkpoint `b127eb2a0`. It retains `ec6775050` and replaces `f1d98b080`'s expected failures with passing rendered-output assertions.
+
 Phase 5 starts at `db8bf208a` and separates the fast-path correctness fix, Sphinx include reproductions, and status documentation. Historical B `5cd702b45` has not been freshly benchmarked for Phase 5.
 
 | Revision | Evidence |
