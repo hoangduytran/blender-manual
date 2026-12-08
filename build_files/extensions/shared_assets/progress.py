@@ -134,8 +134,8 @@ def on_env_check_consistency(app, env) -> None:
     # the set of distinct referenced images collected during reading.
     n_images = len(getattr(env, "images", {}) or {})
     logger.info(
-        "shared_assets: WRITING phase — %d output documents to write, then "
-        "%d images to copy/link into the shared tree; +%s since start",
+        "shared_assets: inventory: %d documents, %d referenced images "
+        "(write and image workload not yet known); +%s since start",
         n_docs,
         n_images,
         elapsed_since_start(app),
