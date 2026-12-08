@@ -16,8 +16,9 @@ _TAGS = {"title", "toctree", "rubric", "caption", "term", "field_name"}
 # Page tokens are collected per bracket kind, so a "[x]" nested in "(...)" is still found.
 _TOKENS = (re.compile(r"\[[^\[\]]+\]"), re.compile(r"\([^()]+\)"))
 _SCRIPT = Path(__file__).with_suffix(".js")
+_SHORTCUT_TERM = re.compile(r"^([^:`]+?)\s+:kbd:`[^`]+`(?:,\s*:kbd:`[^`]+`)*$")
 
-Phrases = dict[str, dict[str, tuple[str, str]]]
+Phrases = dict[str, dict[str, tuple[str, str, bool]]]
 
 
 @lru_cache(maxsize=8)
@@ -32,9 +33,18 @@ def _inventory(path: Path, modified_ns: int, size: int) -> Phrases:
             for tag in _TAGS
         ):
             continue
-        bracket = repeat_bracket(message.string, message.id)
+        phrase, source = message.string, message.id
+        shortcut_term = False
+        if f"{REPEATABLE_NODE_COMMENT_PREFIX}term" in message.auto_comments:
+            match = _SHORTCUT_TERM.fullmatch(source)
+            if match:
+                source = match[1]
+                shortcut_term = True
+        bracket = repeat_bracket(phrase, source)
         if bracket:
-            phrases.setdefault(bracket[0], {})[message.string] = (bracket[0], message.id)
+            if shortcut_term:
+                phrase = phrase[:bracket.end()]
+            phrases.setdefault(bracket[0], {})[phrase] = (bracket[0], source, shortcut_term)
     return phrases
 
 
