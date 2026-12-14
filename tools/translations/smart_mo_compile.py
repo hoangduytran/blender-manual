@@ -302,6 +302,7 @@ from common.semantic_identity import (  # noqa: E402
     effective_translation, message_key, message_value, mo_context,
     runtime_metadata, semantic_digest, snapshot_contexts,
 )
+from translations import compiler_receipt as _receipt  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
     LanguageBuildConfig,
@@ -589,12 +590,17 @@ def _msgid_to_locations(
             continue
         msgid = _msgid_of(message)
         paths: set[Path] = set()
+        receipt = _receipt.active()
+        if receipt is not None and _is_effective_translation(message) and not message.locations:
+            receipt.unresolved(msgid, "")
         for filename, _lineno in message.locations or ():        # `_lineno` not needed; mtime touch is per-file.
             if filename not in resolved_by_filename:
                 resolved_by_filename[filename] = _resolve_location(filename, config_record)
             resolved = resolved_by_filename[filename]
             if resolved is not None:
                 paths.add(resolved)
+            elif receipt is not None and _is_effective_translation(message):
+                receipt.unresolved(msgid, filename)
         if paths:
             out[msgid] = paths
     return out
@@ -863,9 +869,16 @@ def _write_cache(cache_path: Path, payload: dict) -> None:
     next invocation take the full tier-4 path.
     """
     try:
+        receipt = _receipt.active()
+        if receipt is not None and cache_path == receipt.cfg.cache_path:
+            payload = receipt.before_cache(payload)
         data = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
         _atomic_write_bytes(cache_path, data)
+        if receipt is not None and cache_path == receipt.cfg.cache_path:
+            receipt.committed = payload
     except Exception as exc:
+        if _receipt.active() is not None:
+            raise
         sys.stderr.write(f"smart_mo_compile: could not write cache {cache_path}: {exc}\n")
 
 
@@ -1099,12 +1112,15 @@ def _write_shard_if_changed(target: Path, new_bytes: bytes) -> bool:
         if existing == new_bytes:
             return False
     target.parent.mkdir(parents=True, exist_ok=True)
+    existed = target.is_file()
+    slug = _receipt.before_mutation(target)
     _atomic_write_bytes(target, new_bytes)
+    _receipt.record_mutation("modified" if existed else "created", slug)
     return True
 
 
 def _unlink_stale_shards(
-    lc_dir: Path, desired_slugs: set[str],
+    lc_dir: Path, desired_slugs: set[str], *, existing_slugs: set[str] | None = None,
 ) -> int:
     """Remove on-disk shards whose slug is not in `desired_slugs`.
 
@@ -1114,12 +1130,17 @@ def _unlink_stale_shards(
     if not lc_dir.is_dir():
         return 0
     deleted = 0
-    for slug in _existing_shard_slugs(lc_dir) - desired_slugs:
+    existing = _existing_shard_slugs(lc_dir) if existing_slugs is None else existing_slugs
+    for slug in existing - desired_slugs:
         path = lc_dir / f"{slug}.mo"
         try:
+            slug = _receipt.before_mutation(path)
             path.unlink()
+            _receipt.record_mutation("removed", slug)
             deleted += 1
         except OSError as exc:
+            if _receipt.active() is not None:
+                raise
             sys.stderr.write(
                 f"smart_mo_compile: could not unlink stale shard {path}: {exc}\n"
             )
@@ -1127,7 +1148,7 @@ def _unlink_stale_shards(
 
 
 def _emit_shards(
-    shards: dict[str, object], config_record: ShardRunConfig,
+    shards: dict[str, object], config_record: ShardRunConfig, *, existing_slugs: set[str] | None = None,
 ) -> tuple[int, int, int]:
     """Write/skip every shard and remove stale ones.
 
@@ -1148,7 +1169,7 @@ def _emit_shards(
             skipped += 1
 
     deleted = _unlink_stale_shards(
-        config_record.shard_lc_dir, set(shards.keys()),
+        config_record.shard_lc_dir, set(shards.keys()), existing_slugs=existing_slugs,
     )
     return written, skipped, deleted
 
@@ -1174,9 +1195,13 @@ def _unlink_quiet(path: Path) -> bool:
     if not path.is_file():
         return False
     try:
+        slug = _receipt.before_mutation(path)
         path.unlink()
+        _receipt.record_mutation("removed", slug)
         return True
     except OSError as exc:
+        if _receipt.active() is not None and slug is not None:
+            raise
         sys.stderr.write(
             f"smart_mo_compile: could not unlink {path}: {exc}\n"
         )
@@ -1660,6 +1685,8 @@ def _shard_tier1_hit(
     """
     if cache is None:
         return False
+    if not _receipt.cache_ready(cache, exact=True):
+        return False
     if cache.get(CacheKey.PO_MTIME_NS) != mtime_ns or cache.get(CacheKey.PO_SIZE) != size:
         return False
     return config_record.shard_lc_dir.is_dir()
@@ -1670,6 +1697,8 @@ def _shard_tier2_hit(
 ) -> bool:
     """True iff the raw bytes hash matches the cache *and* shards exist."""
     if cache is None:
+        return False
+    if not _receipt.cache_ready(cache):
         return False
     if cache.get(CacheKey.RAW_HASH) != raw_hash:
         return False
@@ -1682,6 +1711,8 @@ def _shard_tier3_hit(
 ) -> bool:
     """True iff semantic/layout hashes match the cache *and* shards exist."""
     if cache is None:
+        return False
+    if _receipt.force_reconcile():
         return False
     if cache.get(CacheKey.SEMANTIC_HASH) != semantic_hash:
         return False
@@ -1775,6 +1806,8 @@ def _shard_tier4_partial_run(
 
     Returning False occurs before shard or cache mutation.
     """
+    if _receipt.force_reconcile():
+        return False
     cache_inputs = _partial_cache_inputs(cache)
     if cache_inputs is None:
         return False
@@ -1806,6 +1839,8 @@ def _shard_tier4_partial_run(
         new_doc_to_msgids=new_doc_to_msgids,
     )
 
+    _receipt.prepare(affected_docs | ({_ORPHAN_SLUG} if orphan_changed else set()),
+                     "partial", raw_hash)
     touched = 0
     if not config_record.no_touch_rst:
         touched = _touch_rsts_for_doc_slugs(
@@ -1908,6 +1943,9 @@ def _shard_tier4_run(
         catalog, config_record,
     )
     doc_hashes = _build_doc_hashes(shards)
+    existing_slugs = _existing_shard_slugs(config_record.shard_lc_dir)
+    planned = set(shards) | existing_slugs
+    _receipt.prepare(planned, "full", raw_hash)
 
     if not config_record.no_touch_rst:
         # Sphinx only discovers catalog dependencies from .po files, while our
@@ -1920,7 +1958,7 @@ def _shard_tier4_run(
         if touched is None:
             _touch_rsts_for_snapshot_diff(catalog, config_record)
 
-    written, skipped, deleted = _emit_shards(shards, config_record)
+    written, skipped, deleted = _emit_shards(shards, config_record, existing_slugs=existing_slugs)
     _delete_stale_global_mo(config_record.legacy_mo_path)
 
     _write_po_snapshot(catalog, config_record.snapshot_path)
@@ -1969,6 +2007,22 @@ def _main_shard(config_record: ShardRunConfig) -> int:
 
 
 def _shard_locked_body(config_record: ShardRunConfig) -> int:
+    """Run and publish a compiler receipt while the existing lock is held."""
+    cache = _read_cache(config_record.cache_path, allow_legacy=True)
+    # Reject malformed historical maps as a semantic baseline even when the
+    # outer cache schema appears valid.
+    if cache is not None and cache.get(CacheKey.VERSION) == _CACHE_VERSION:
+        if _partial_cache_inputs(cache) is None:
+            cache = None
+    baseline = cache if cache is not None and cache.get(CacheKey.VERSION) == _CACHE_VERSION else None
+    with _receipt.transaction(config_record, baseline) as receipt:
+        status = _shard_locked_body_impl(config_record, cache)
+        if status == 0:
+            receipt.finish(receipt.committed if receipt.committed is not None else baseline)
+        return status
+
+
+def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -> int:
     """Evaluate cache tiers in cost order while holding the language lock.
 
     Tier 1 compares stat metadata; tier 2 hashes raw PO bytes; tier 3 parses
@@ -1983,7 +2037,6 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
     po_stat = config_record.po_path.stat()
     po_mtime_ns = po_stat.st_mtime_ns
     po_size = po_stat.st_size
-    cache = _read_cache(config_record.cache_path, allow_legacy=True)
     migrating_identity = cache is not None and cache.get(CacheKey.VERSION) != _CACHE_VERSION
     if migrating_identity:
         # Legacy maps omitted msgctxt. Never trust any tier or partial index.
@@ -2023,7 +2076,12 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
     catalog = load_po(str(config_record.po_path))
     current_map = _msgid_to_translation(catalog)
     semantic_hash = _hash_catalog(catalog)
-    layout_hash = _hash_shard_layout(catalog, config_record)
+    receipt = _receipt.active()
+    if receipt is not None: receipt.start_references()
+    try:
+        layout_hash = _hash_shard_layout(catalog, config_record)
+    finally:
+        if receipt is not None: receipt.end_references()
     if (not config_record.force_rebuild
             and _shard_tier3_hit(
                 config_record, cache, semantic_hash, layout_hash,

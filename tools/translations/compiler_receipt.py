@@ -1,0 +1,255 @@
+"""7B-02: compiler-side receipt and write-ahead intent, not a render acknowledgement.
+
+Uses the existing semantic cache as the only translation baseline. The caller
+holds the existing per-language compiler lock for the whole transaction.
+A prepared record is durable before any shard write/delete; a failed run
+leaves that record available for conservative reconciliation on restart.
+"""
+from __future__ import annotations
+from contextlib import contextmanager
+from contextvars import ContextVar
+import errno
+import json
+import os
+from pathlib import Path, PurePosixPath
+import tempfile
+
+SCHEMA = 1
+INPUT = 'receipt_input_signature'
+UNRESOLVED = 'receipt_unresolved_references'
+ORPHAN = '__orphan__'
+_ACTIVE = ContextVar('compiler_receipt', default=None)
+
+
+def input_signature(path):
+    st = path.stat()
+    return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+
+
+def receipt_path(cfg):
+    return cfg.cache_dir / f'{cfg.language}.compile-receipt.json'
+
+
+def safe_slug(slug):
+    p = PurePosixPath(slug)
+    return bool(slug and not p.is_absolute() and all(x not in ('', '.', '..') for x in slug.split('/')) and '\\' not in slug and '\x00' not in slug)
+
+
+def durable_json(path, value):
+    """Atomic replace with file fsync; directory fsync where supported."""
+    data = (json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(',', ':'))+'\n').encode()
+    if path.is_symlink():
+        raise RuntimeError(f'Linked compiler receipt refused: {path}')
+    if path.is_file() and path.read_bytes() == data:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=path.name+'.', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(data); f.flush(); os.fsync(f.fileno())
+        os.replace(name, path)
+        dfd = os.open(path.parent, os.O_RDONLY)
+        try:
+            try: os.fsync(dfd)
+            except OSError as exc:
+                if exc.errno not in (errno.EINVAL, errno.ENOTSUP): raise
+                # Some filesystems do not support directory fsync. Atomic
+                # replacement still protects against process termination.
+        finally: os.close(dfd)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def read_previous(path, language):
+    if path.is_symlink(): raise RuntimeError(f'Linked compiler receipt refused: {path}')
+    if not path.exists(): return None, False
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if data.get('schema') != SCHEMA or data.get('language') != language:
+            raise ValueError('receipt schema/language')
+        if data.get('status') not in ('prepared', 'compiled'):
+            raise ValueError('receipt status')
+        for field in ('planned_shards', 'recovery_documents', 'unconsumed_intent_documents'):
+            if not isinstance(data.get(field), list) or not all(isinstance(s,str) and safe_slug(s) for s in data[field]):
+                raise ValueError(field)
+        return data, False
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None, True
+
+
+def cache_map(cache, key):
+    return (cache or {}).get(key, {})
+
+
+def delta(old, new):
+    if old is new: return []
+    return sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
+
+
+def document_delta(old, new):
+    """Only effective document translations, not header-only MO creation."""
+    candidates = set(delta(cache_map(old,'doc_hashes'), cache_map(new,'doc_hashes'))) - {ORPHAN}
+    before, after = cache_map(old,'old_map'), cache_map(new,'old_map')
+    old_docs, new_docs = cache_map(old,'doc_to_msgids'), cache_map(new,'doc_to_msgids')
+    metadata_changed = old.get('runtime_metadata') != new.get('runtime_metadata')
+    result = set()
+    for doc in candidates:
+        a = {k:before[k] for k in old_docs.get(doc, ()) if k in before}
+        b = {k:after[k] for k in new_docs.get(doc, ()) if k in after}
+        if a != b or (metadata_changed and (a or b)):
+            result.add(doc)
+    return result
+
+
+class Receipt:
+    def __init__(self, cfg, old):
+        self.cfg, self.old = cfg, old
+        self.path = receipt_path(cfg)
+        self.signature = input_signature(cfg.po_path)
+        previous, corrupt = read_previous(self.path, cfg.language)
+        self.recovery = set((previous or {}).get('recovery_documents', []))
+        # Checkpoint 02 has no render acknowledgement API. Preserve earlier
+        # intent across later cache hits or compilations until 03 consumes it.
+        self.unconsumed = set((previous or {}).get('unconsumed_intent_documents', []))
+        self.interrupted = corrupt or (previous or {}).get('status') == 'prepared'
+        if self.interrupted:
+            self.recovery.update((previous or {}).get('planned_shards', []))
+        self.recovery.discard(ORPHAN)
+        self.unconsumed.discard(ORPHAN)
+        self.corrupt = corrupt
+        self.planned = None
+        self.mode = None
+        self.mutations = {'created': set(), 'modified': set(), 'removed': set()}
+        self.references = None
+        self.collecting = False
+        self.committed = None
+
+    def check_input(self):
+        if input_signature(self.cfg.po_path) != self.signature:
+            raise RuntimeError('PO changed during compilation; retry without acknowledging the newer input')
+
+    def start_references(self):
+        self.references = set(); self.collecting = True
+
+    def end_references(self):
+        self.collecting = False
+
+    def unresolved(self, identity, filename):
+        if self.collecting:
+            self.references.add((identity, filename))
+
+    def unresolved_rows(self):
+        if self.references is None:
+            return (self.old or {}).get(UNRESOLVED, [])
+        return [{'identity': k, 'reference': p} for k,p in sorted(self.references)]
+
+    def base(self):
+        return dict(schema=SCHEMA, language=self.cfg.language,
+                    input_signature=self.signature, render_status='not_tracked',
+                    planned_shards=sorted(self.planned or ()),
+                    recovery_documents=sorted(self.recovery),
+                    unconsumed_intent_documents=sorted(self.unconsumed))
+
+    def prepare(self, slugs, mode, raw_hash):
+        self.check_input()
+        if self.planned is not None: raise RuntimeError('Duplicate compiler write plan')
+        self.planned = set(slugs)
+        if not all(safe_slug(s) for s in self.planned): raise ValueError('Unsafe shard slug in receipt')
+        self.mode = mode
+        # If earlier cache state was lost, every candidate is conservative
+        # recovery work, not a claim of actual semantic change.
+        if self.corrupt:
+            self.recovery.update(self.planned - {ORPHAN})
+        durable_json(self.path, dict(self.base(), status='prepared',
+                         compilation_mode=mode, input_fingerprint=raw_hash,
+                         affected_documents=sorted(self.planned - {ORPHAN}),
+                         unconsumed_intent_documents=sorted(self.unconsumed | (self.planned - {ORPHAN})),
+                         reconciliation_required=True))
+
+    def slug(self, target):
+        try: rel = target.relative_to(self.cfg.shard_lc_dir)
+        except ValueError: return None
+        if rel.suffix != '.mo': return None
+        slug = rel.with_suffix('').as_posix()
+        if self.planned is None or slug not in self.planned:
+            raise RuntimeError(f'MO mutation without durable intent: {slug}')
+        return slug
+
+    def record(self, kind, slug):
+        if slug is not None: self.mutations[kind].add(slug)
+
+    def before_cache(self, payload):
+        self.check_input()
+        return {**{getattr(k, "value", k): v for k,v in payload.items()},
+                INPUT: self.signature, UNRESOLVED: self.unresolved_rows()}
+
+    def finish(self, cache):
+        self.check_input()
+        if not isinstance(cache,dict) or not cache.get('raw_hash') or cache.get('version') != 4:
+            raise RuntimeError('Compiler cache unavailable after successful compilation')
+        if cache.get(INPUT) != self.signature:
+            raise RuntimeError('Compiler cache does not acknowledge the observed PO input')
+        old, new = cache_map(self.old,'old_map'), cache_map(cache,'old_map')
+        changed = ([{'identity': k, 'before': old.get(k), 'after': new.get(k)}
+                    for k in delta(old,new)] if self.old is not None else None)
+        docs = document_delta(self.old, cache) if self.old is not None else None
+        physical = set.union(*self.mutations.values()) - {ORPHAN}
+        affected = (docs or set()) | physical | self.recovery
+        if self.old is None and self.planned is not None:
+            affected.update(self.planned - {ORPHAN})
+        rec = dict(self.base(), status='compiled', input_fingerprint=cache['raw_hash'],
+                   semantic_fingerprint=cache['semantic_hash'], layout_fingerprint=cache['layout_hash'],
+                   compilation_mode=self.mode or 'cache_hit',
+                   semantic_baseline_known=self.old is not None,
+                   changed_effective_translations=changed,
+                   changed_effective_translation_count=None if changed is None else len(changed),
+                   semantic_changed_documents=None if docs is None else sorted(docs),
+                   effective_document_translations_changed=None if docs is None else bool(docs),
+                   affected_documents=sorted(affected),
+                   unconsumed_intent_documents=sorted(self.unconsumed | affected),
+                   mo_shards={k:sorted(v) for k,v in self.mutations.items()},
+                   unresolved_source_references=cache.get(UNRESOLVED,[]),
+                   recovery_status='reconciled_interruption' if self.interrupted else ('baseline_unknown' if self.old is None else 'normal'),
+                   reconciliation_required=bool(self.recovery or self.old is None))
+        durable_json(self.path, rec)
+        print('COMPILER_RECEIPT '+json.dumps({'path':str(self.path), 'language':self.cfg.language,
+            'status':'compiled','input_fingerprint':rec['input_fingerprint'],
+            'affected_document_count':len(affected), 'mutations':{k:len(v) for k,v in self.mutations.items()},
+            'render_status':'not_tracked'}, sort_keys=True), flush=True)
+        return rec
+
+
+@contextmanager
+def transaction(cfg, old):
+    r = Receipt(cfg, old)
+    token = _ACTIVE.set(r)
+    try: yield r
+    finally: _ACTIVE.reset(token)
+
+
+def active(): return _ACTIVE.get()
+
+
+def cache_ready(cache, *, exact=False):
+    r = active()
+    if r is None: return True
+    if r.interrupted or cache is None or UNRESOLVED not in cache or INPUT not in cache: return False
+    return not exact or cache[INPUT] == r.signature
+
+
+def force_reconcile():
+    r = active(); return r is not None and r.interrupted
+
+
+def prepare(slugs, mode, raw_hash):
+    r = active()
+    if r is not None: r.prepare(slugs, mode, raw_hash)
+
+
+def before_mutation(target):
+    r = active(); return r.slug(target) if r is not None else None
+
+
+def record_mutation(kind, slug):
+    r = active()
+    if r is not None: r.record(kind, slug)
