@@ -33,7 +33,7 @@ class Stage6Tests(unittest.TestCase):
         self.a=self.images/'a.svg'; self.a.write_text(svg()); (self.images/'b.svg').write_text(svg())
         for n in ('theme.css','script.js','font.woff2','icon.svg'): (self.theme/n).write_text('one')
         self.rst=self.repo/'manual/index.rst'; self.rst.write_text('Fixture')
-        self.reports=[]; self.builds=[]; self.reloads=[]
+        self.reports=[]; self.builds=[]; self.reloads=[]; self.source_builds=[]
         self.router=Routing(self.repo,['en','vi'],[])
         self.prepare()
         for c in ['en','vi']:
@@ -45,7 +45,9 @@ class Stage6Tests(unittest.TestCase):
         self.reports.clear()
     def prepare(self):
         r=prepare(self.repo,['vi','en'],roots=[]);r['sphinx_build_calls']=0;self.reports.append(r);return r
-    def build(self,code,docs,po): self.builds.append((code,docs,po))
+    def build(self,code,docs,po,sources):
+        self.builds.append((code,docs,po))
+        self.source_builds.append((code,list(sources)))
     def event(self,*paths):
         with contextlib.redirect_stdout(io.StringIO()): self.assertTrue(self.c.process(set(paths)))
     def test_shared_modify_same_geometry_and_static(self):
@@ -86,13 +88,16 @@ class Stage6Tests(unittest.TestCase):
     def test_simultaneous_and_po_only(self):
         self.a.write_text(svg(color='green')); self.event(self.a,self.rst,self.po)
         self.assertEqual(len(self.reports),1);self.assertEqual(self.builds,[('en',None,False),('vi',None,True)])
+        self.assertEqual(self.source_builds,[('en',['index.rst']),('vi',['index.rst'])])
         self.builds.clear();self.event(self.po)
         self.assertEqual(self.builds,[('vi',[],True)]);self.assertEqual(len(self.reports),1)
+        self.assertEqual(self.source_builds[-1],('vi',[]))
     def test_failure_recovery_without_idle_retry(self):
         old=self.c.prepare; self.c.prepare=Mock(side_effect=RuntimeError('fixture failure'))
         self.event(self.a,self.rst);self.assertFalse(self.builds);self.assertEqual(self.c.counters['failed_batches'],1)
         self.c.prepare=old;self.event(self.a)
         self.assertEqual(self.builds,[('en',None,False),('vi',None,False)])
+        self.assertEqual(self.source_builds,[('en',['index.rst']),('vi',['index.rst'])])
         self.assertFalse(self.c.pending)
     def test_actual_native_events_idle_burst_feedback_restart(self):
         # Real watchfiles backend, not a mock. No polling fallback requested.

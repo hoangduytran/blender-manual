@@ -10,6 +10,7 @@ the last time Sphinx read that document.
 
 from __future__ import annotations
 
+import json
 import os
 from contextlib import ExitStack
 from pathlib import Path
@@ -87,6 +88,25 @@ def _env_get_outdated(app, env, added, changed, removed):
     return outdated
 
 
+def _source_event_outdated(app, env, added, changed, removed):
+    """Augment Sphinx discovery with actual watched source/dependency paths."""
+    from common.build_commands import ENV_SOURCE_EVENTS
+
+    if not (raw := os.environ.get(ENV_SOURCE_EVENTS)):
+        return []
+    srcdir = Path(app.srcdir)
+    paths = {os.path.normpath(srcdir / name) for name in json.loads(raw)}
+    found = env.found_docs - set(removed)
+    docs = {env.path2doc(Path(path)) for path in paths}
+    already = set(added) | set(changed)
+    for doc, dependencies in env.dependencies.items():
+        if doc in found and doc not in already and any(
+            os.path.normpath(srcdir / dependency) in paths for dependency in dependencies
+        ):
+            docs.add(doc)
+    return sorted((docs & found) - already)
+
+
 def _output_version(path):
     try:
         stat = path.stat()
@@ -160,6 +180,7 @@ def _finish_render(app, exception):
 def setup(app):
     app.connect("builder-inited", _start_render)
     app.connect("env-get-outdated", _env_get_outdated)
+    app.connect("env-get-outdated", _source_event_outdated)
     app.connect("build-finished", _finish_render, priority=999)
     return {
         "version": "1.0",

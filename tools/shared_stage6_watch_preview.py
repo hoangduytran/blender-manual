@@ -68,6 +68,7 @@ def session(repo):
 class Batch:
     resources: set[Path] = field(default_factory=set)
     documents: set[str] = field(default_factory=set)
+    sources: set[str] = field(default_factory=set)
     po: set[str] = field(default_factory=set)
     configuration: bool = False
     stop: bool = False
@@ -119,7 +120,7 @@ class Routing:
             if parts and parts[0]=='locale' and len(parts)>=3 and parts[1] in self.codes and p.suffix=='.po':
                 b.po.add(parts[1]); continue
             if parts and parts[0]=='manual' and p.suffix in {'.rst','.txt','.inc'}:
-                b.documents.update(self.codes); continue
+                b.sources.add(Path(*parts[1:]).as_posix()); continue
             if parts and parts[0] in {'manual','tools','build_files'} and p.suffix in {'.py','.jinja','.html','.xml','.rst','.txt','.inc'}:
                 b.configuration=True; b.resources.add(p); b.documents.update(self.codes)
         return b
@@ -287,12 +288,14 @@ class Coordinator:
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
         self.reload=reload or (lambda: (self.root/RELOAD).touch())
         self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
+        self.pending_sources = {c: set() for c in router.codes}
         self.counters=dict(batches=0,resource_calls=0,document_calls=0,failed_batches=0)
     def process(self, paths):
         self.pending.update(paths)
         b=self.router.route(self.pending)
         if b.stop: return False
-        if not (b.resources or b.documents or b.po or b.configuration or self.pending_full or any(self.pending_documents.values()) or self.pending_po):
+        if not (b.resources or b.documents or b.sources or b.po or b.configuration or self.pending_full
+                or any(self.pending_documents.values()) or any(self.pending_sources.values()) or self.pending_po):
             self.pending.clear(); return True
         self.counters['batches']+=1
         try:
@@ -311,14 +314,20 @@ class Coordinator:
                 self.reload()
             self.pending_full.update(b.documents)
             self.pending_po.update(b.po)
+            for c in self.router.codes:
+                self.pending_sources[c].update(b.sources)
             self.pending.clear()
             for c in self.router.codes:
-                if c not in self.pending_full and c not in self.pending_po and not self.pending_documents[c]: continue
+                sources = sorted(self.pending_sources[c])
+                if c not in self.pending_full and c not in self.pending_po and not self.pending_documents[c] and not sources: continue
                 self.counters['document_calls']+=1
                 doc_changes = sorted(self.pending_documents[c])
-                files = None if c in self.pending_full or (c in self.pending_po and doc_changes) else doc_changes
-                self.build(c, files, c in self.pending_po)
+                files = None if sources or c in self.pending_full or (c in self.pending_po and doc_changes) else doc_changes
+                if files is None:
+                    sources = sorted(set(sources) | {f"{doc}.rst" for doc in doc_changes})
+                self.build(c, files, c in self.pending_po, sources)
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
+                self.pending_sources[c].clear()
             return True
         except Exception as exc:
             self.counters['failed_batches']+=1
@@ -374,11 +383,11 @@ def run_live(args,config,launcher):
         routing=Routing(repo,codes,roots)
         def prepare():
             return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes})
-        def build(code,docs=None,po=False):
+        def build(code,docs=None,po=False,sources=()):
             from translations.pending_invalidations import ticket
             from translations.smart_mo_compile import ShardRunConfig
 
-            env=launcher.commands.child_environment(config,code)
+            env=launcher.commands.child_environment(config,code,source_events=sources)
             record=config.for_language(code)
             po_only = record.is_translated and record.po_path.is_file() and po and docs == []
             filenames=[]
@@ -394,7 +403,17 @@ def run_live(args,config,launcher):
             # retries. No resource publication happens during rendering.
             with lock(root/'.lock',shared=True):
                 if record.is_translated:
-                    if launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False): raise RuntimeError(f'MO compilation failed: {code}')
+                    shard_config = ShardRunConfig.from_build_config(config, code)
+                    source_only = bool(sources) and not po and all(
+                        (config.source_dir / name).is_file() for name in sources
+                    )
+                    if source_only:
+                        try:
+                            ticket(shard_config)
+                        except RuntimeError:
+                            source_only = False  # Missing or damaged receipt needs reconciliation.
+                    if not source_only and launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False):
+                        raise RuntimeError(f'MO compilation failed: {code}')
                 if not po_only or ticket(ShardRunConfig.from_build_config(config,code)).documents:
                     argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
                     status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)

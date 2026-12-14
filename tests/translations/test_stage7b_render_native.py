@@ -1,5 +1,6 @@
 """Stage 7B-04: compile and render real documents in isolated subprocesses."""
 import json
+import os
 import subprocess
 import sys
 import time
@@ -19,7 +20,7 @@ class NativeRenderTests(unittest.TestCase):
     mo = base.NativeIdentityTests.mo
     mo_state = base.NativeIdentityTests.mo_state
 
-    def render(self, mode="normal", after_child=None, during_child=None):
+    def render(self, mode="normal", after_child=None, during_child=None, source_events=()):
         self.config.write_snapshots()
         settings = (
             "import os, sys\n"
@@ -59,7 +60,7 @@ class NativeRenderTests(unittest.TestCase):
         conf = self.src / "conf.py"
         if not conf.exists():
             conf.write_text(settings, encoding="utf-8")
-        env = self.config.child_environment("vi")
+        env = build_commands.child_environment(self.config, "vi", source_events=source_events)
         env["FIXTURE_RENDER_MODE"] = mode
         read_log = self.root / "source-reads.log"
         read_log.unlink(missing_ok=True)
@@ -276,3 +277,32 @@ class NativeRenderTests(unittest.TestCase):
                 if proc.poll() is None:
                     proc.kill()
                 proc.wait(timeout=5)
+
+    def test_exact_watcher_paths_rebuild_includes_with_preserved_timestamps(self):
+        source = self.src / "x.rst"
+        include = self.src / "details.inc"
+        with source.open("a", encoding="utf-8") as stream:
+            stream.write("\n.. include:: details.inc\n")
+        include.write_text("Original include text.\n", encoding="utf-8")
+        self.source_before = {p.name: base.fingerprint(p) for p in self.src.glob("*.rst")}
+        self.compile()
+        self.assertEqual(self.render(), 0)
+        untouched = base.fingerprint(self.html("y"))
+        mo = self.mo_state()
+        original = include.stat()
+        include.write_text("Revised include text.\n", encoding="utf-8")
+        os.utime(include, ns=(original.st_atime_ns, original.st_mtime_ns))
+        self.assertEqual(self.render(source_events=("details.inc",)), 0)
+        self.assertEqual(self.last_reads, ["x"])
+        self.assertEqual(self.last_doctrees, ["x.doctree"])
+        self.assertIn("Revised include text.", self.html().read_text())
+        self.assertEqual(base.fingerprint(self.html("y")), untouched)
+        self.assertEqual(self.mo_state(), mo)
+
+        original = source.stat()
+        source.write_text(source.read_text().replace("Plain text.", "Edited root text."), encoding="utf-8")
+        os.utime(source, ns=(original.st_atime_ns, original.st_mtime_ns))
+        self.assertEqual(self.render(source_events=("x.rst",)), 0)
+        self.assertEqual(self.last_reads, ["x"])
+        self.assertIn("Edited root text.", self.html().read_text())
+        self.assertEqual(base.fingerprint(self.html("y")), untouched)

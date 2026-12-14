@@ -15,6 +15,7 @@ record or its fingerprints.
 from __future__ import annotations
 
 import shlex
+import json
 import shutil
 import sys
 from collections.abc import Mapping, Sequence
@@ -33,6 +34,7 @@ SERVE_DOCS_SCRIPT = Path("tools") / "serve_docs.py"
 
 SPHINX_BUILD = "sphinx-build"
 SPHINX_AUTOBUILD = "sphinx-autobuild"
+ENV_SOURCE_EVENTS = "BF_SPHINX_SOURCE_EVENTS"
 
 
 def find_executable(name: str, project_root: Path) -> str:
@@ -47,10 +49,16 @@ def find_executable(name: str, project_root: Path) -> str:
 
 
 def child_environment(config: MultiLanguageBuildConfig, code: str,
-                      base: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Environment for a child that builds *code*: only the two boundary
-    variables are added (snapshot path + language)."""
-    return config.child_environment(code, base)
+                      base: Mapping[str, str] | None = None, *,
+                      source_events: Sequence[str] = ()) -> dict[str, str]:
+    """Carry exact watcher paths alongside the resolved build snapshot."""
+    env = config.child_environment(code, base)
+    env.pop(ENV_SOURCE_EVENTS, None)
+    if source_events:
+        payload = json.dumps(sorted(set(source_events)))
+        if len(payload) < 32_768:  # A bulk switch falls back to Sphinx discovery.
+            env[ENV_SOURCE_EVENTS] = payload
+    return env
 
 
 # ---------------------------------------------------------------------------
