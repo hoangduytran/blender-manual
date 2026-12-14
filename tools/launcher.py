@@ -54,7 +54,7 @@ from common.constants import FILE_ENCODING  # noqa: E402
 
 PROJECT_ROOT = _TOOLS.parent
 
-SINGLE_LANGUAGE_COMMANDS = frozenset({"html", "livehtml"})
+SINGLE_LANGUAGE_COMMANDS = frozenset({"html", "livehtml", "resources"})
 LIVE_COMMANDS = frozenset({"livehtml", "liveall"})
 NO_SNAPSHOT_COMMANDS = frozenset({"stop"})
 
@@ -68,7 +68,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     ap.add_argument(
         "command",
         choices=["html", "build", "livehtml", "liveall", "serve", "restart-server", "stop",
-                 "search-index", "ensure", "snapshot"],
+                 "search-index", "ensure", "snapshot", "resources-preview", "resources"],
     )
     ap.add_argument("--lang", help="single language for html/livehtml (default: en)")
     ap.add_argument("--langs", help="space/comma separated languages (default: all with a PO)")
@@ -314,11 +314,33 @@ def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
+    from launcher_stage5d_preview import select, run_stage
+    try:
+        stage5d = select(args, PROJECT_ROOT, os.environ.get("BF_SHARED_STAGE5D") == "1")
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"stage5d: {exc}", file=sys.stderr)
+        return 2
     try:
         config = resolve(args)
     except BuildConfigError as exc:
         print(f"launcher: {exc}", file=sys.stderr)
         return 2
+
+    if stage5d:
+        try:
+            return run_stage(args, config, sys.modules[__name__])
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"stage5d: {exc}", file=sys.stderr)
+            return 1
+
+    if args.command == "resources-preview":
+        from launcher_resources_preview import run_preview
+        try:
+            print(json.dumps(run_preview(config, PROJECT_ROOT), indent=2))
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"resources-preview: {exc}", file=sys.stderr)
+            return 1
+        return 0
 
     if args.command == "restart-server":
         return run([

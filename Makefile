@@ -22,6 +22,7 @@ Convenience targets provided for building docs.
 - stop                 to stop a running 'liveall'/'serve' (server + rebuilders).
 - snapshot             to print the resolved build configuration and what
                        changed since the previous build (no build).
+- resources-preview    to prepare English-first resources in an isolated preview.
 
 The default target is livehtml when sphinx-autobuild is available, otherwise html.
 - epubpdf              to convert an epub file to PDF.
@@ -215,6 +216,14 @@ stop:
 # Print the resolved configuration and what changed since the last build.
 snapshot:
 	@$(LAUNCHER) snapshot $(LAUNCHER_ARGS)
+
+.PHONY: resources-preview
+resources-preview:
+	@$(LAUNCHER) resources-preview $(LAUNCHER_ARGS)
+
+.PHONY: resources
+resources:
+	@$(LAUNCHER) resources --lang "$(BF_LANG)" $(LAUNCHER_ARGS)
 
 
 # --- Translator workflow: monolithic blender_manual.pot --------------------

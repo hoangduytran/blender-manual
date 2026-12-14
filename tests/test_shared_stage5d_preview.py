@@ -1,0 +1,89 @@
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest.mock import Mock
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
+from launcher_stage5d_preview import select,run_stage
+from shared_stage5d_guard_preview import install,finish,prepared
+from shared_resource_only_preview import ROOT,MARKER
+from shared_resources_preview import BRANCH,signature
+
+class IntegrationTests(unittest.TestCase):
+    def fixture(self, repo):
+        root=repo/ROOT; root.mkdir(); (root/MARKER).touch()
+        (repo/'manual').mkdir()
+        for kind,name in [('_images','p.svg'),('_static','theme.css')]:
+            shared=root/'shared'/kind/name; shared.parent.mkdir(parents=True); shared.write_text('asset')
+            (root/('.'+kind[1:]+'.json')).write_text(json.dumps({name:[signature(shared),signature(shared)]}))
+        for code in ('en','vi'):
+            out=root/code; (out/'_images').mkdir(parents=True); (out/'_static').mkdir()
+            direct=['_images/p.svg','_static/theme.css'] if code=='en' else []
+            (out/'.direct-common.json').write_text(json.dumps(direct))
+            if code=='vi':
+                for name in ['_images/p.svg','_static/theme.css']:
+                    (out/name).symlink_to(root/'shared'/name)
+            names=['documentation_options.js','pygments.css','opensearch.xml']
+            for n in names: (out/'_static'/n).write_text(code)
+            (out/'.actual-static.json').write_text(json.dumps({'names':names,'files':{n:signature(out/'_static'/n) for n in names}}))
+        return root
+    def app(self,repo,root,code='en'):
+        builder=NS(outdir=root/code,name='html',images={'p':'p.svg'},handle_page=Mock())
+        return NS(builder=builder,srcdir=repo/'manual',config=NS(language=code,html_theme='basic',shared_assets_enabled=False))
+    def test_scope_and_guard(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo=Path(t).resolve(); root=self.fixture(repo)
+            for code in ('en','vi'):
+                app=self.app(repo,root,code); install(app)
+                app.builder.copy_static_files(); app.builder.copy_image_files()
+                original=app.builder.handle_page
+                original('opensearch',{},'opensearch.xml',outfilename=root/code/'_static/opensearch.xml')
+                finish(app,None)
+                app.config.shared_assets_enabled=True
+                with self.assertRaises(RuntimeError): prepared(app)
+    def test_late_write_and_missing_image_detected(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo=Path(t).resolve(); root=self.fixture(repo); app=self.app(repo,root); install(app)
+            app.builder.images={'x':'unknown.svg'}
+            with self.assertRaises(RuntimeError): app.builder.copy_image_files()
+            (root/'en/_static/pygments.css').write_text('modified')
+            with self.assertRaises(RuntimeError): finish(app,None)
+    def test_override_link(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo=Path(t).resolve(); root=self.fixture(repo); app=self.app(repo,root,'vi')
+            p=repo/'locale/vi/_images/p.svg'; p.parent.mkdir(parents=True); p.write_text('override')
+            with self.assertRaises(RuntimeError): prepared(app)
+            link=root/'vi/_images/p.svg'; link.unlink(); link.symlink_to(p)
+            self.assertEqual(prepared(app)['_images/p.svg'],link)
+    def test_opt_in_scope(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo=Path(t).resolve(); a=NS(command='html',build_root='build')
+            self.assertFalse(select(a,repo,False)); self.assertEqual(a.build_root,'build')
+            self.assertTrue(select(a,repo,True)); self.assertEqual(a.build_root,str(repo/ROOT))
+            self.assertFalse((repo/'build').exists())
+            with self.assertRaises(ValueError): select(NS(command='liveall',build_root=None),repo,True)
+            with self.assertRaises(ValueError): select(NS(command='resources',build_root='custom'),repo,False)
+            (repo/ROOT).mkdir()
+            with self.assertRaises(ValueError): select(a,repo,True)
+    def test_dispatch_order_and_no_document_resources(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo=Path(t).resolve(); root=repo/ROOT; events=[]
+            config=NS(build_root=root,builder='html',language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},for_language=lambda c:NS(is_translated=c!='en',output_dir=root/c))
+            commands=NS(child_environment=lambda cfg,c:{'code':c},smart_mo_argv=lambda cfg,c:['mo',c],sphinx_build_argv=lambda cfg,c,**kw:['html',c,*kw['tags']])
+            launcher=NS(PROJECT_ROOT=repo,commands=commands,single_language=lambda a,c:'vi',announce=Mock(),run=lambda argv,env:events.append(argv),cmd_search_index=Mock())
+            def prepare(repo,codes,**kw):
+                events.append(['resources',*codes]); return {'producer':'en','languages':codes,'sphinx_build_calls':0}
+            for cmd in ('resources','html','build'):
+                events.clear(); args=NS(command=cmd,quiet=False)
+                with contextlib.redirect_stdout(io.StringIO()): run_stage(args,config,launcher,prepare_fn=prepare,branch_reader=lambda:BRANCH)
+                self.assertEqual(events[0],['resources','en','vi'])
+                if cmd=='resources': self.assertEqual(len(events),1)
+                else: self.assertEqual([e[:2] for e in events[1:]],[['html','en'],['mo','vi'],['html','vi']])
+            events.clear()
+            def failure(*a,**k): raise RuntimeError('English failed')
+            with self.assertRaises(RuntimeError): run_stage(NS(command='html',quiet=False),config,launcher,prepare_fn=failure,branch_reader=lambda:BRANCH)
+            self.assertEqual(events,[])

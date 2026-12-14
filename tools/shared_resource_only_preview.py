@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Independent physical resource preparation; no Sphinx document build.
+
+Dedicated marked preview, never writes existing HTML or doctree trees.
+Generated assets are deliberately not claimed ready for production here.
+"""
+from __future__ import annotations
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+from time import perf_counter
+from shared_resources_preview import BRANCH, inventory
+from shared_generated_preview import language_codes, GENERATED
+from shared_static_preview import collect, package_roots, validate_names, real_dir, reconcile, link_tree
+from shared_unified_preview import sync_shared, load_manifest, save_manifest, image_links
+
+ROOT = 'build-resource-preview-independent'
+MARKER = '.resource-only-v1'
+ACTUAL_MANIFEST = '.actual-static.json'
+ACTUAL_GENERATED = GENERATED | {'pygments_dark.css', '_stemmer.js'}
+
+
+def owned_generated(out):
+    record = load_manifest(out/ACTUAL_MANIFEST)
+    names = record.get('names', [])
+    if not isinstance(names, list) or not all(isinstance(n, str) and n in ACTUAL_GENERATED for n in names):
+        raise ValueError(f'Invalid generated ownership: {out}')
+    for name in names:
+        p = out/'_static'/name
+        if p.is_symlink() or (p.exists() and not p.is_file()):
+            raise ValueError(f'Unsafe generated asset: {p}')
+    return set(names)
+
+
+def prepare(repo, languages, *, roots=None, after_language=None):
+    started = perf_counter()
+    repo = Path(repo).resolve()
+    root = repo / ROOT
+    codes = language_codes(languages)
+    marker = root / MARKER
+    if root.is_symlink() or (root.exists() and (not root.is_dir() or not marker.is_file() or marker.is_symlink())):
+        raise ValueError(f'Refusing unmarked or linked resource root: {root}')
+    for source in (repo/'manual', repo/'manual/images', repo/'build_files', repo/'build_files/theme'):
+        if source.is_symlink():
+            raise ValueError(f'Linked project source root: {source}')
+    images = inventory(repo/'manual/images', flatten=True)
+    if not images:
+        raise ValueError('No source images')
+    static = collect([*(package_roots() if roots is None else roots), repo/'build_files/theme'])
+    if any(n.split('/')[0].casefold() in {g.casefold() for g in ACTUAL_GENERATED} for n in static):
+        raise ValueError('Physical static source conflicts with generated ownership')
+    sources = {'_images':images, '_static':static}
+    overrides = {}
+    # Validate ALL inventories before publishing; do not follow locale-root links.
+    for code in codes:
+        overrides[code] = {}
+        for kind, common in sources.items():
+            src = repo/'locale'/code/kind
+            if any(p.is_symlink() for p in (src, src.parent, src.parent.parent)):
+                raise ValueError(f'Linked override root: {src}')
+            own = inventory(src, flatten=False)
+            if kind=='_images' and any('/' in n for n in own):
+                raise ValueError('Nested image override requires explicit mapping')
+            if kind=='_static' and any(n.split('/')[0].casefold() in {g.casefold() for g in ACTUAL_GENERATED} or n.endswith(('.jinja','_t')) for n in own):
+                raise ValueError('Generated/template override is not supported')
+            validate_names({**common, **own})
+            overrides[code][kind] = own
+    if not root.exists():
+        root.mkdir(); marker.touch()
+    fd = os.open(root/'.lock', os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd,'a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if root.is_symlink() or not marker.is_file() or marker.is_symlink():
+            raise ValueError('Resource marker changed')
+        report = dict(languages=codes, producer='en', shared={}, per_language={},
+                      manual_rst_read=0, manual_html_written=0, sphinx_invocations=0,
+                      generated_static='deferred; actual-config generation not enabled')
+        real_dir(root/'shared')
+        # English alone updates both canonical trees. Foreign consumers start afterwards.
+        for kind, common in sources.items():
+            manifest = root/('.'+kind[1:]+'.json')
+            old = load_manifest(manifest)
+            new, stats = sync_shared(root/'shared'/kind, common, old)
+            save_manifest(manifest,old,new)
+            report['shared'][kind] = stats
+        for code in codes:
+            out = root/code
+            real_dir(out)
+            links = 0
+            direct = []
+            owned = owned_generated(out)
+            for kind, common in sources.items():
+                own = overrides[code][kind]
+                dst = out/kind
+                shared = root/'shared'/kind
+                if code=='en':
+                    # Common resources are addressed directly. Explicit EN overrides
+                    # remain local links to the source, never links to shared.
+                    real_dir(dst)
+                    links += reconcile(dst, link_tree(shared, {}, own), preserve=owned if kind=='_static' else ())
+                    direct.extend(kind+'/'+n for n in common if n not in own)
+                elif kind=='_images':
+                    links += image_links(dst,shared,common,own)
+                else:
+                    real_dir(dst)
+                    links += reconcile(dst, link_tree(shared,common,own), preserve=owned)
+            path = out/'.direct-common.json'
+            previous = load_manifest(path)
+            save_manifest(path,previous,sorted(direct))
+            report['per_language'][code] = dict(links_changed=links, shared_copies=0,
+                direct_common=len(direct), overrides=sum(map(len,overrides[code].values())))
+            if after_language is not None:
+                if not isinstance(report['generated_static'], dict):
+                    report['generated_static'] = {}
+                report['generated_static'][code] = after_language(repo, root, code, static)
+                report['sphinx_invocations'] += report['generated_static'][code]['initializations']
+        report['seconds'] = round(perf_counter()-started,3)
+        return report
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--languages',default='en,vi')
+    args=parser.parse_args()
+    repo=Path(__file__).resolve().parents[1]
+    branch=subprocess.check_output(['git','-C',str(repo),'branch','--show-current'],text=True).strip()
+    if branch!=BRANCH: parser.error(f'Expected {BRANCH}, found {branch}')
+    print(json.dumps(prepare(repo,args.languages.replace(',',' ').split()),indent=2))
+
+if __name__=='__main__': main()
