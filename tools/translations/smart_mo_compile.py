@@ -1943,7 +1943,10 @@ def _shard_tier4_run(
         catalog, config_record,
     )
     doc_hashes = _build_doc_hashes(shards)
-    existing_slugs = _existing_shard_slugs(config_record.shard_lc_dir)
+    receipt = _receipt.active()
+    existing_slugs = receipt.existing_slugs if receipt is not None else None
+    if existing_slugs is None:
+        existing_slugs = _existing_shard_slugs(config_record.shard_lc_dir)
     planned = set(shards) | existing_slugs
     _receipt.prepare(planned, "full", raw_hash)
 
@@ -2016,6 +2019,18 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
             cache = None
     baseline = cache if cache is not None and cache.get(CacheKey.VERSION) == _CACHE_VERSION else None
     with _receipt.transaction(config_record, baseline) as receipt:
+        # A missing individual shard must not take the unchanged-PO fast path.
+        # Inventory once per compiler invocation, never on watcher idle ticks.
+        if baseline is not None:
+            if not receipt.path.exists():
+                receipt.corrupt = receipt.interrupted = True
+            receipt.existing_slugs = _existing_shard_slugs(config_record.shard_lc_dir)
+            expected = set(baseline[CacheKey.DOC_HASHES])
+            mismatch = expected ^ receipt.existing_slugs
+            if mismatch:
+                receipt.interrupted = True
+                receipt.recovery.update(mismatch - {_ORPHAN_SLUG})
+                print(f"smart_mo_compile: reconciling {len(mismatch)} missing/stale shard(s)")
         status = _shard_locked_body_impl(config_record, cache)
         if status == 0:
             receipt.finish(receipt.committed if receipt.committed is not None else baseline)

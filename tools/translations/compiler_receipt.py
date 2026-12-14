@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import tempfile
+from translations import pending_invalidations as pending
 
 SCHEMA = 1
 INPUT = 'receipt_input_signature'
@@ -116,7 +117,19 @@ class Receipt:
             self.recovery.update((previous or {}).get('planned_shards', []))
         self.recovery.discard(ORPHAN)
         self.unconsumed.discard(ORPHAN)
+        self.state, damaged = pending.load(previous, cache_map(old, 'doc_hashes'))
+        if damaged or (previous is None and old is not None and INPUT in old):
+            self.interrupted = True
+            corrupt = True
+            self.recovery.update(self.unconsumed)
+        self.unconsumed = set(self.state['pending']) | self.unconsumed
+        # Completed recovery is historical; pending state, not this report,
+        # carries forward unfinished rendering.
+        if previous is not None and previous['status'] == 'compiled' and not corrupt:
+            self.recovery.clear()
         self.corrupt = corrupt
+        self.prepared_state = None
+        self.existing_slugs = None
         self.planned = None
         self.mode = None
         self.mutations = {'created': set(), 'modified': set(), 'removed': set()}
@@ -160,10 +173,13 @@ class Receipt:
         # recovery work, not a claim of actual semantic change.
         if self.corrupt:
             self.recovery.update(self.planned - {ORPHAN})
+        self.prepared_state = pending.prepare(self.state, raw_hash,
+            self.planned | self.recovery)
         durable_json(self.path, dict(self.base(), status='prepared',
+                         **{pending.FIELD: self.prepared_state},
                          compilation_mode=mode, input_fingerprint=raw_hash,
                          affected_documents=sorted(self.planned - {ORPHAN}),
-                         unconsumed_intent_documents=sorted(self.unconsumed | (self.planned - {ORPHAN})),
+                         unconsumed_intent_documents=sorted(self.prepared_state['pending']),
                          reconciliation_required=True))
 
     def slug(self, target):
@@ -197,7 +213,10 @@ class Receipt:
         affected = (docs or set()) | physical | self.recovery
         if self.old is None and self.planned is not None:
             affected.update(self.planned - {ORPHAN})
+        state = pending.complete(self.state, cache['raw_hash'], affected,
+                                 prepared=self.prepared_state)
         rec = dict(self.base(), status='compiled', input_fingerprint=cache['raw_hash'],
+                   **{pending.FIELD: state},
                    semantic_fingerprint=cache['semantic_hash'], layout_fingerprint=cache['layout_hash'],
                    compilation_mode=self.mode or 'cache_hit',
                    semantic_baseline_known=self.old is not None,
@@ -206,7 +225,7 @@ class Receipt:
                    semantic_changed_documents=None if docs is None else sorted(docs),
                    effective_document_translations_changed=None if docs is None else bool(docs),
                    affected_documents=sorted(affected),
-                   unconsumed_intent_documents=sorted(self.unconsumed | affected),
+                   unconsumed_intent_documents=sorted(state['pending']),
                    mo_shards={k:sorted(v) for k,v in self.mutations.items()},
                    unresolved_source_references=cache.get(UNRESOLVED,[]),
                    recovery_status='reconciled_interruption' if self.interrupted else ('baseline_unknown' if self.old is None else 'normal'),
