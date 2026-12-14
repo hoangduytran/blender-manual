@@ -419,8 +419,12 @@ def run_live(args,config,launcher):
                     status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                 index=record.output_dir/'searchindex.pkl.gz'
-                if record.is_translated and (po or not index.is_file() or (record.po_path.is_file() and record.po_path.stat().st_mtime_ns>index.stat().st_mtime_ns)):
-                    if launcher.run(launcher.commands.index_builder_argv(config,code),env,check=False): raise RuntimeError(f'Search index failed: {code}')
+                startup = docs is None and not sources and not po
+                if record.is_translated and record.po_path.is_file() and (po or sources or startup or not index.is_file()):
+                    index_argv = [*launcher.commands.index_builder_argv(config,code), "--compiled"]
+                    if startup or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
+                        index_argv.append("--reconcile-headings")
+                    if launcher.run(index_argv,env,check=False): raise RuntimeError(f'Search index failed: {code}')
         server=None
         try:
             # Watch before initial work to avoid missing edits during startup.

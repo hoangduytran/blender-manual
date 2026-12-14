@@ -2092,7 +2092,10 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
     current_map = _msgid_to_translation(catalog)
     semantic_hash = _hash_catalog(catalog)
     receipt = _receipt.active()
-    if receipt is not None: receipt.start_references()
+    if receipt is not None:
+        from search.po_parser import entries_from_catalog
+        receipt.search_entries = entries_from_catalog(catalog)
+        receipt.start_references()
     try:
         layout_hash = _hash_shard_layout(catalog, config_record)
     finally:

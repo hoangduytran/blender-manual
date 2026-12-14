@@ -39,8 +39,11 @@ def read_po_file(po_path: Path) -> list[POEntry]:
     Location paths have their leading ``../../`` prefix stripped (present in
     locale PO files where the path is relative to the repo root).
     """
-    catalog = load_po(str(po_path))
+    return entries_from_catalog(load_po(str(po_path)))
 
+
+def entries_from_catalog(catalog) -> list[POEntry]:
+    """Project an already-parsed catalogue into search records."""
     entries: list[POEntry] = []
     for msg in catalog:
         if not msg.id:
@@ -64,7 +67,7 @@ def read_po_file(po_path: Path) -> list[POEntry]:
             msgid=msgid,
             msgstr=msgstr,
             locations=locations,
-            flags=list(msg.flags),
+            flags=sorted(msg.flags),
             msgctxt=msg.context,
             msgid_plural=str(mid[1]) if isinstance(mid, (list, tuple)) and len(mid) > 1 else None,
             msgstr_plural=tuple(str(v or '') for v in ms) if isinstance(ms, (list, tuple)) else (),

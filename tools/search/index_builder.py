@@ -217,16 +217,19 @@ def build_index(
     *,
     rst_suffix: str = RST_SUFFIX,
     html_suffix: str = HTML_SUFFIX,
+    entries: list[POEntry] | None = None,
+    sections: SectionMap | None = None,
 ) -> list[SearchableRecord]:
     """Full pipeline: parse PO → scan RST → build records → write pickle."""
     rst_prefix = rst_root.name + "/"
 
-    debug_log("Reading PO: %s", po_path)
-    entries = read_po_file(po_path)
+    if entries is None:
+        debug_log("Reading PO: %s", po_path)
+        entries = read_po_file(po_path)
     debug_log("  %d PO entries read", len(entries))
 
     debug_log("Scanning RST headings: %s", rst_root)
-    section_map = build_section_map(rst_root)
+    section_map = build_section_map(rst_root) if sections is None else sections
     debug_log("  %d RST files mapped", len(section_map))
 
     debug_log("Building records …")
@@ -239,6 +242,49 @@ def build_index(
     debug_log("Done.")
 
     return records
+
+
+def build_compiled_index(config, language, out_path, *, source_events=None):
+    """Index the accepted compiler input and acknowledge independently of HTML."""
+    from shared_stage7_section_cache_preview import build_live_sections
+    from translations import compiler_receipt as receipt
+    from translations.pending_invalidations import render_lock
+    from translations.smart_mo_compile import ShardRunConfig, _read_cache
+
+    cfg = ShardRunConfig.from_build_config(config, language)
+    expected = cfg.record.output_dir / SEARCH_INDEX_FILENAME
+    if out_path.resolve() != expected.resolve() or out_path.is_symlink():
+        raise ValueError("Search index destination does not match the build configuration")
+    with render_lock(cfg):
+        path = receipt.receipt_path(cfg)
+        state, corrupt = receipt.read_previous(path, language)
+        if corrupt or not state or state["status"] != "compiled":
+            raise RuntimeError("Search requires a completed compiler receipt")
+        signature = receipt.input_signature(cfg.po_path)
+        if signature != state["input_signature"]:
+            raise RuntimeError("PO changed before search indexing; recompile before retrying")
+        fingerprint = state.get(receipt.SEARCH_FINGERPRINT, state["input_fingerprint"])
+        if source_events == [] and out_path.is_file() and state.get(receipt.SEARCH_ACK) == fingerprint:
+            print("SEARCH unchanged; index not written", flush=True)
+            return
+        cache = _read_cache(cfg.cache_path)
+        entries = None if cache is None else cache.get(receipt.SEARCH_ENTRIES)
+        if (cache is None or cache.get(receipt.INPUT) != signature
+                or cache.get("raw_hash") != state["input_fingerprint"]
+                or not isinstance(entries, list) or not all(isinstance(entry, POEntry) for entry in entries)):
+            entries = read_po_file(cfg.po_path)
+            print("SEARCH inputs parsed from PO (compiler projection unavailable)", flush=True)
+        else:
+            print("SEARCH inputs reused from compiler", flush=True)
+        dirty = None if source_events is None else [name for name in source_events if name.endswith(".rst")]
+        sections = build_live_sections(cfg.srcdir, out_path, dirty=dirty)
+        if receipt.input_signature(cfg.po_path) != signature:
+            raise RuntimeError("PO changed during search preparation; recompile before retrying")
+        build_index(cfg.po_path, cfg.srcdir, out_path, language, entries=entries, sections=sections)
+        if receipt.input_signature(cfg.po_path) != signature:
+            raise RuntimeError("PO changed during index publication; recompile before retrying")
+        state[receipt.SEARCH_ACK] = fingerprint
+        receipt.durable_json(path, state)
 
 
 # ---------------------------------------------------------------------------
@@ -263,6 +309,8 @@ def _main() -> None:
                     help="HTML output page extension (default: .html)")
     ap.add_argument("--index-filename", default=SEARCH_INDEX_FILENAME,
                     help="Search index output filename (default: searchindex.pkl.gz)")
+    ap.add_argument("--compiled", action="store_true", help="Use the accepted compiler input")
+    ap.add_argument("--reconcile-headings", action="store_true", help="Check all heading metadata on startup")
     args = ap.parse_args()
 
     po_path = Path(args.po)
@@ -275,6 +323,21 @@ def _main() -> None:
     if not rst_root.is_dir():
         debug_log("RST root not found: %s", rst_root)
         sys.exit(1)
+
+    if args.compiled:
+        import json
+        import os
+        from common.build_commands import ENV_SOURCE_EVENTS
+        from common.build_config import MultiLanguageBuildConfig
+        from common.constants import ENV_BUILD_CONFIG
+        config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
+        source_events = None if args.reconcile_headings else json.loads(os.environ.get(ENV_SOURCE_EVENTS, "[]"))
+        if source_events is not None and not (
+            isinstance(source_events, list) and all(isinstance(name, str) for name in source_events)
+        ):
+            raise ValueError("Invalid search source event list")
+        build_compiled_index(config, args.lang, out_path, source_events=source_events)
+        return
 
     build_index(
         po_path, rst_root, out_path, args.lang,

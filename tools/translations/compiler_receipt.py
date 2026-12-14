@@ -9,6 +9,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
 import errno
+import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -18,6 +19,9 @@ from translations import pending_invalidations as pending
 SCHEMA = 1
 INPUT = 'receipt_input_signature'
 UNRESOLVED = 'receipt_unresolved_references'
+SEARCH_ENTRIES = 'search_entries'
+SEARCH_FINGERPRINT = 'search_fingerprint'
+SEARCH_ACK = 'search_index_acknowledgement'
 ORPHAN = '__orphan__'
 _ACTIVE = ContextVar('compiler_receipt', default=None)
 
@@ -108,6 +112,8 @@ class Receipt:
         self.path = receipt_path(cfg)
         self.signature = input_signature(cfg.po_path)
         previous, corrupt = read_previous(self.path, cfg.language)
+        self.search_ack = (previous or {}).get(SEARCH_ACK)
+        self.search_entries = None
         self.recovery = set((previous or {}).get('recovery_documents', []))
         # Checkpoint 02 has no render acknowledgement API. Preserve earlier
         # intent across later cache hits or compilations until 03 consumes it.
@@ -158,6 +164,7 @@ class Receipt:
 
     def base(self):
         return dict(schema=SCHEMA, language=self.cfg.language,
+                    **{SEARCH_ACK: self.search_ack},
                     input_signature=self.signature, render_status='not_tracked',
                     planned_shards=sorted(self.planned or ()),
                     recovery_documents=sorted(self.recovery),
@@ -196,8 +203,15 @@ class Receipt:
 
     def before_cache(self, payload):
         self.check_input()
-        return {**{getattr(k, "value", k): v for k,v in payload.items()},
-                INPUT: self.signature, UNRESOLVED: self.unresolved_rows()}
+        result = {**{getattr(k, "value", k): v for k,v in payload.items()},
+                  INPUT: self.signature, UNRESOLVED: self.unresolved_rows()}
+        if self.search_entries is not None:
+            result[SEARCH_ENTRIES] = self.search_entries
+            fingerprint = hashlib.sha256()
+            for entry in self.search_entries:
+                fingerprint.update(json.dumps(vars(entry), ensure_ascii=True, separators=(",", ":")).encode())
+            result[SEARCH_FINGERPRINT] = fingerprint.hexdigest()
+        return result
 
     def finish(self, cache):
         self.check_input()
@@ -217,6 +231,7 @@ class Receipt:
                                  prepared=self.prepared_state)
         rec = dict(self.base(), status='compiled', input_fingerprint=cache['raw_hash'],
                    **{pending.FIELD: state},
+                   **{SEARCH_FINGERPRINT: cache.get(SEARCH_FINGERPRINT, cache['raw_hash'])},
                    semantic_fingerprint=cache['semantic_hash'], layout_fingerprint=cache['layout_hash'],
                    compilation_mode=self.mode or 'cache_hit',
                    semantic_baseline_known=self.old is not None,
