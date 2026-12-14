@@ -6,6 +6,7 @@ from shared_resource_only_preview import ROOT, MARKER
 from shared_resources_preview import BRANCH
 from shared_generated_preview import language_codes
 from shared_actual_static_preview import prepare_actual
+from translations.render_acknowledgement import run_sphinx
 
 COMMANDS = {'resources','html','build','ensure','serve','search-index','snapshot'}
 
@@ -57,7 +58,9 @@ def run_stage(args, config, launcher, *, prepare_fn=prepare_actual, branch_reade
             if record.is_translated:
                 launcher.run(launcher.commands.smart_mo_argv(config,code),env)
             argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,tags=('shared_stage5d',))
-            launcher.run([*argv,'-D','shared_assets_enabled=0'],env)
+            status = run_sphinx(config, code, [*argv, '-D', 'shared_assets_enabled=0'], env, launcher.run)
+            if status:
+                raise SystemExit(status)
     if args.command=='build': launcher.cmd_search_index(config)
     if args.command=='serve':
         import os

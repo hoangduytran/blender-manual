@@ -306,3 +306,23 @@ class NativeRenderTests(unittest.TestCase):
         self.assertEqual(self.last_reads, ["x"])
         self.assertIn("Edited root text.", self.html().read_text())
         self.assertEqual(base.fingerprint(self.html("y")), untouched)
+
+    def test_restart_recovers_missing_html_and_same_stat_po(self):
+        self.compile()
+        self.assertEqual(self.render(), 0)
+        old_y = base.fingerprint(self.html("y"))
+        self.html("x").unlink()
+        self.assertEqual(self.render(), 0)
+        self.assertIn("Nội dung thử.", self.html().read_text())
+        self.assertEqual(base.fingerprint(self.html("y")), old_y)
+
+        state = self.po.stat()
+        self.catalog.get("Plain text.").string = "Nội dung mới."
+        self.write()
+        self.assertEqual(self.po.stat().st_size, state.st_size)
+        os.utime(self.po, ns=(state.st_atime_ns, state.st_mtime_ns))
+        self.compile()
+        self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x",))
+        self.assertEqual(self.render(), 0)
+        self.assertIn("Nội dung mới.", self.html().read_text())
+        self.assertEqual(base.fingerprint(self.html("y")), old_y)

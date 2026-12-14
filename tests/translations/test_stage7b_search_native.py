@@ -57,7 +57,7 @@ class NativeSearchTests(unittest.TestCase):
         with gzip.open(output, "rb") as stream:
             records = pickle.load(stream)
         self.assertIn("brush revised", [record.msgstr for record in records if record.msgctxt == "Brush"])
-        self.assertEqual(self.state()[receipt.SEARCH_ACK], self.state()[receipt.SEARCH_FINGERPRINT])
+        self.assertEqual(self.state()[receipt.SEARCH_ACK]["fingerprint"], self.state()[receipt.SEARCH_FINGERPRINT])
         self.assertFalse(self.state()[pending_invalidations.FIELD]["rendered_generation"])
         self.catalog.get("Add", context="Brush").user_comments.append("translator-only edit")
         self.write()
@@ -70,3 +70,35 @@ class NativeSearchTests(unittest.TestCase):
             with patch.object(section_map, "_scan_rst", wraps=scanner) as scan:
                 index_builder.build_compiled_index(self.config, "vi", output, source_events=["y.rst"])
                 self.assertEqual([call.args[0].name for call in scan.call_args_list], ["y.rst"])
+
+    def test_damaged_index_and_newer_po_do_not_get_acknowledged(self):
+        output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
+        self.compile()
+        index_builder.build_compiled_index(self.config, "vi", output)
+        output.write_bytes(b"truncated")
+        index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
+        with gzip.open(output, "rb") as stream:
+            self.assertTrue(pickle.load(stream))
+        accepted_output = base.fingerprint(output)
+        accepted_ack = self.state()[receipt.SEARCH_ACK]
+
+        self.catalog.get("Add", context="Brush").string = "brush B"
+        self.write()
+        self.compile()
+        serializer = index_builder.pickle.dump
+
+        def edit_during_write(records, stream, **kwargs):
+            serializer(records, stream, **kwargs)
+            self.catalog.get("Add", context="Brush").string = "brush C"
+            self.write()
+
+        with patch.object(index_builder.pickle, "dump", side_effect=edit_during_write):
+            with self.assertRaisesRegex(RuntimeError, "PO changed"):
+                index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
+        self.assertEqual(base.fingerprint(output), accepted_output)
+        self.assertEqual(self.state()[receipt.SEARCH_ACK], accepted_ack)
+        self.assertFalse(list(output.parent.glob(f".{output.name}.*")))
+        self.compile()
+        index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
+        with gzip.open(output, "rb") as stream:
+            self.assertIn("brush C", [record.msgstr for record in pickle.load(stream)])

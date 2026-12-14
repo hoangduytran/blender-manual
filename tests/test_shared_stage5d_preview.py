@@ -72,9 +72,9 @@ class IntegrationTests(unittest.TestCase):
     def test_dispatch_order_and_no_document_resources(self):
         with tempfile.TemporaryDirectory() as t:
             repo=Path(t).resolve(); root=repo/ROOT; events=[]
-            config=NS(build_root=root,builder='html',language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},for_language=lambda c:NS(is_translated=c!='en',output_dir=root/c))
+            config=NS(build_root=root,builder='html',language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},for_language=lambda c:NS(is_translated=c!='en',output_dir=root/c,po_path=repo/'locale'/c/'LC_MESSAGES'/'blender_manual.po'))
             commands=NS(child_environment=lambda cfg,c:{'code':c},smart_mo_argv=lambda cfg,c:['mo',c],sphinx_build_argv=lambda cfg,c,**kw:['html',c,*kw['tags']])
-            launcher=NS(PROJECT_ROOT=repo,commands=commands,single_language=lambda a,c:'vi',announce=Mock(),run=lambda argv,env:events.append(argv),cmd_search_index=Mock())
+            launcher=NS(PROJECT_ROOT=repo,commands=commands,single_language=lambda a,c:'vi',announce=Mock(),run=lambda argv,env,**kwargs:events.append(argv),cmd_search_index=Mock())
             def prepare(repo,codes,**kw):
                 events.append(['resources',*codes]); return {'producer':'en','languages':codes,'sphinx_build_calls':0}
             for cmd in ('resources','html','build'):

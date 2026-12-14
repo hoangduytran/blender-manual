@@ -22,6 +22,7 @@ import pickle
 import sys
 import unicodedata
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
@@ -53,7 +54,6 @@ from common.constants import (  # type: ignore[import-not-found]
     HTML_SUFFIX,
     RST_SUFFIX,
     SEARCH_INDEX_FILENAME,
-    TEMP_SUFFIX,
     UnicodeNormForm,
 )
 
@@ -196,17 +196,22 @@ def deduplicate_by_msgid(records: list[SearchableRecord]) -> list[SearchableReco
     return list(seen.values())
 
 
-def write_index(records: list[SearchableRecord], out_path: Path) -> None:
+def write_index(records: list[SearchableRecord], out_path: Path, *, before_publish=None) -> None:
     """Serialize records as a gzip-compressed pickle (atomic write)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out_path.parent / (out_path.name + TEMP_SUFFIX)
+    stream = NamedTemporaryFile(dir=out_path.parent, prefix=f".{out_path.name}.", delete=False)
+    tmp = Path(stream.name)
     try:
-        with gzip.open(tmp, "wb", compresslevel=6) as fh:
-            pickle.dump(records, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        with stream:
+            with gzip.GzipFile(filename="", fileobj=stream, mode="wb", compresslevel=6) as fh:
+                pickle.dump(records, fh, protocol=pickle.HIGHEST_PROTOCOL)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if before_publish is not None:
+            before_publish()
         os.replace(tmp, out_path)
-    except Exception:
+    finally:
         tmp.unlink(missing_ok=True)
-        raise
 
 
 def build_index(
@@ -219,6 +224,7 @@ def build_index(
     html_suffix: str = HTML_SUFFIX,
     entries: list[POEntry] | None = None,
     sections: SectionMap | None = None,
+    before_publish=None,
 ) -> list[SearchableRecord]:
     """Full pipeline: parse PO → scan RST → build records → write pickle."""
     rst_prefix = rst_root.name + "/"
@@ -238,7 +244,7 @@ def build_index(
     debug_log("  %d unique msgids", len(records))
 
     debug_log("Writing index: %s", out_path)
-    write_index(records, out_path)
+    write_index(records, out_path, before_publish=before_publish)
     debug_log("Done.")
 
     return records
@@ -264,9 +270,11 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         if signature != state["input_signature"]:
             raise RuntimeError("PO changed before search indexing; recompile before retrying")
         fingerprint = state.get(receipt.SEARCH_FINGERPRINT, state["input_fingerprint"])
-        if source_events == [] and out_path.is_file() and state.get(receipt.SEARCH_ACK) == fingerprint:
-            print("SEARCH unchanged; index not written", flush=True)
-            return
+        if source_events == [] and out_path.is_file():
+            artifact = {"fingerprint": fingerprint, "output_signature": receipt.input_signature(out_path)}
+            if state.get(receipt.SEARCH_ACK) == artifact:
+                print("SEARCH unchanged; index not written", flush=True)
+                return
         cache = _read_cache(cfg.cache_path)
         entries = None if cache is None else cache.get(receipt.SEARCH_ENTRIES)
         if (cache is None or cache.get(receipt.INPUT) != signature
@@ -278,12 +286,19 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             print("SEARCH inputs reused from compiler", flush=True)
         dirty = None if source_events is None else [name for name in source_events if name.endswith(".rst")]
         sections = build_live_sections(cfg.srcdir, out_path, dirty=dirty)
-        if receipt.input_signature(cfg.po_path) != signature:
-            raise RuntimeError("PO changed during search preparation; recompile before retrying")
-        build_index(cfg.po_path, cfg.srcdir, out_path, language, entries=entries, sections=sections)
+        def check_input():
+            if receipt.input_signature(cfg.po_path) != signature:
+                raise RuntimeError("PO changed during search preparation; recompile before retrying")
+
+        check_input()
+        build_index(cfg.po_path, cfg.srcdir, out_path, language, entries=entries, sections=sections,
+                    before_publish=check_input)
         if receipt.input_signature(cfg.po_path) != signature:
             raise RuntimeError("PO changed during index publication; recompile before retrying")
-        state[receipt.SEARCH_ACK] = fingerprint
+        state[receipt.SEARCH_ACK] = {
+            "fingerprint": fingerprint,
+            "output_signature": receipt.input_signature(out_path),
+        }
         receipt.durable_json(path, state)
 
 
