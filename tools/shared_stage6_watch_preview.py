@@ -315,7 +315,9 @@ class Coordinator:
             for c in self.router.codes:
                 if c not in self.pending_full and c not in self.pending_po and not self.pending_documents[c]: continue
                 self.counters['document_calls']+=1
-                self.build(c, None if c in self.pending_full or c in self.pending_po else sorted(self.pending_documents[c]), c in self.pending_po)
+                doc_changes = sorted(self.pending_documents[c])
+                files = None if c in self.pending_full or (c in self.pending_po and doc_changes) else doc_changes
+                self.build(c, files, c in self.pending_po)
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
             return True
         except Exception as exc:
@@ -373,15 +375,19 @@ def run_live(args,config,launcher):
         def prepare():
             return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes})
         def build(code,docs=None,po=False):
+            from translations.pending_invalidations import ticket
+            from translations.smart_mo_compile import ShardRunConfig
+
             env=launcher.commands.child_environment(config,code)
             record=config.for_language(code)
+            po_only = record.is_translated and record.po_path.is_file() and po and docs == []
             filenames=[]
             for name in docs or []:
                 p=Path(name)
                 if p.is_absolute() or '..' in p.parts: raise ValueError('Unsafe document name')
                 target=config.source_dir/(name+'.rst')
                 if target.is_file(): filenames.append(str(target))
-            if docs is not None and not filenames: return
+            if docs is not None and not filenames and not po_only: return
             # Same lock as Stage 5C manager, held across the Sphinx child.
             # External editors can still change direct override sources; the
             # Stage 5D fingerprint guard detects that race and the next batch
@@ -389,9 +395,10 @@ def run_live(args,config,launcher):
             with lock(root/'.lock',shared=True):
                 if record.is_translated:
                     if launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False): raise RuntimeError(f'MO compilation failed: {code}')
-                argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
-                status=launcher.run([*argv,'-D','shared_assets_enabled=0'],env,check=False)
-                if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+                if not po_only or ticket(ShardRunConfig.from_build_config(config,code)).documents:
+                    argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
+                    status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)
+                    if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                 index=record.output_dir/'searchindex.pkl.gz'
                 if record.is_translated and (po or not index.is_file() or (record.po_path.is_file() and record.po_path.stat().st_mtime_ns>index.stat().st_mtime_ns)):
                     if launcher.run(launcher.commands.index_builder_argv(config,code),env,check=False): raise RuntimeError(f'Search index failed: {code}')

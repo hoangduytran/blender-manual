@@ -1,0 +1,278 @@
+"""Stage 7B-04: compile and render real documents in isolated subprocesses."""
+import json
+import subprocess
+import sys
+import time
+import unittest
+
+import test_stage7b_identity_native as base
+from common import build_commands
+from translations import compiler_receipt, pending_invalidations
+from translations.render_acknowledgement import run_sphinx
+
+
+class NativeRenderTests(unittest.TestCase):
+    setUp = base.NativeIdentityTests.setUp
+    make_catalog = base.NativeIdentityTests.make_catalog
+    write = base.NativeIdentityTests.write
+    compile = base.NativeIdentityTests.compile
+    mo = base.NativeIdentityTests.mo
+    mo_state = base.NativeIdentityTests.mo_state
+
+    def render(self, mode="normal", after_child=None, during_child=None):
+        self.config.write_snapshots()
+        settings = (
+            "import os, sys\n"
+            f"sys.path[:0] = {[str(base.REPO / 'tools'), str(base.REPO / 'build_files/extensions')]!r}\n"
+            "extensions = ['i18n_shards']\n"
+            "master_doc = 'x'\n"
+            "gettext_compact = False\n"
+            f"locale_dirs = {[str(self.cfg.shard_root)]!r}\n"
+            "def interrupt(app, page, template, context, tree):\n"
+            "    if page != 'x': return\n"
+            "    mode = os.getenv('FIXTURE_RENDER_MODE')\n"
+            "    if mode == 'fail': raise RuntimeError('injected render failure')\n"
+            "    if mode == 'die': os._exit(79)\n"
+            "    if mode == 'hold':\n"
+            "        import time\n"
+            "        from pathlib import Path\n"
+            "        gate = Path(os.environ['FIXTURE_READ_LOG']).parent\n"
+            "        (gate / 'render-ready').touch()\n"
+            "        deadline = time.monotonic() + 10\n"
+            "        while not (gate / 'render-release').exists():\n"
+            "            if time.monotonic() > deadline: raise TimeoutError('render gate')\n"
+            "            time.sleep(0.01)\n"
+            "    if mode == 'partial':\n"
+            "        from pathlib import Path\n"
+            "        old_write = Path.write_text\n"
+            "        def write(path, *args, **kwargs):\n"
+            "            if path == app.builder.get_output_path('x'): raise OSError('injected write failure')\n"
+            "            return old_write(path, *args, **kwargs)\n"
+            "        Path.write_text = write\n"
+            "def record_read(app, docname, source):\n"
+            "    with open(os.environ['FIXTURE_READ_LOG'], 'a') as stream:\n"
+            "        stream.write(docname + '\\n')\n"
+            "def setup(app):\n"
+            "    app.connect('html-page-context', interrupt)\n"
+            "    app.connect('source-read', record_read)\n"
+        )
+        conf = self.src / "conf.py"
+        if not conf.exists():
+            conf.write_text(settings, encoding="utf-8")
+        env = self.config.child_environment("vi")
+        env["FIXTURE_RENDER_MODE"] = mode
+        read_log = self.root / "source-reads.log"
+        read_log.unlink(missing_ok=True)
+        env["FIXTURE_READ_LOG"] = str(read_log)
+        argv = build_commands.sphinx_build_argv(self.config, "vi")
+        argv[:1] = [sys.executable, "-m", "sphinx"]
+        paths = self.config.for_language("vi")
+
+        def metadata(folder, suffix):
+            return {path.relative_to(folder).as_posix(): path.stat().st_mtime_ns
+                    for path in folder.rglob(f"*{suffix}")}
+
+        def run(argv, env, *, check=False):
+            before_html = metadata(paths.output_dir, ".html")
+            before_doctrees = metadata(paths.doctree_dir, ".doctree")
+            started = time.monotonic()
+            if during_child is None:
+                proc = subprocess.run(argv, env=env, capture_output=True, text=True)
+            else:
+                with subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      text=True) as child:
+                    try:
+                        during_child()
+                        stdout, stderr = child.communicate(timeout=15)
+                    finally:
+                        if child.poll() is None:
+                            child.kill()
+                    proc = subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
+            elapsed = time.monotonic() - started
+            self.last_reads = read_log.read_text().splitlines() if read_log.exists() else []
+            self.last_html = sorted(name for name, stamp in metadata(paths.output_dir, ".html").items()
+                                    if before_html.get(name) != stamp)
+            self.last_doctrees = sorted(name for name, stamp in metadata(paths.doctree_dir, ".doctree").items()
+                                        if before_doctrees.get(name) != stamp)
+            print(f"RENDER mode={mode} status={proc.returncode} seconds={elapsed:.3f} "
+                  f"source_reads={self.last_reads} html_writes={self.last_html} doctree_writes={self.last_doctrees}")
+            if mode in {"normal", "partial", "hold"}:
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            if after_child:
+                after_child()
+            return proc.returncode
+
+        return run_sphinx(self.config, "vi", argv, env, run)
+
+    def html(self, page="x"):
+        return self.config.for_language("vi").output_dir / f"{page}.html"
+
+    def state(self):
+        return json.loads(compiler_receipt.receipt_path(self.cfg).read_text())[pending_invalidations.FIELD]
+
+    def test_failed_and_interrupted_render_recover_unchanged_po(self):
+        self.compile()
+        self.assertEqual(self.render(), 0)
+        self.assertIn("Nội dung thử.", self.html().read_text())
+        a = self.state()["rendered_generation"]
+        self.assertFalse(self.state()["pending"])
+
+        self.catalog.get("Plain text.").string = "Nội dung mới B."
+        self.write()
+        self.compile()
+        b = pending_invalidations.ticket(self.cfg)
+        self.assertGreater(b.generation, a)
+        self.assertEqual(b.documents, ("x",))
+        self.assertNotEqual(self.render("fail"), 0)
+        self.assertEqual(self.render("die"), 79)
+        self.assertEqual(pending_invalidations.ticket(self.cfg), b)
+        self.assertEqual(self.state()["rendered_generation"], a)
+        mo = self.mo_state()
+        self.assertIn("tier 1", self.compile())
+        self.assertEqual(self.mo_state(), mo)
+        self.assertEqual(self.render(), 0)
+        self.assertIn("Nội dung mới B.", self.html().read_text())
+        self.assertFalse(self.state()["pending"])
+        self.assertEqual(self.state()["rendered_generation"], b.generation)
+
+    def test_missing_shard_recovery_and_warm_html(self):
+        self.compile()
+        self.assertEqual(self.render(), 0)
+        before = base.fingerprint(self.html())
+        self.assertEqual(self.render(), 0)
+        self.assertEqual(base.fingerprint(self.html()), before)
+        self.assertEqual(self.last_reads, [])
+        self.assertEqual(self.last_doctrees, [])
+        # Sphinx refreshes its generated special pages on an explicit warm run.
+        self.assertLessEqual(set(self.last_html), {"genindex.html", "search.html"})
+        self.mo("x").unlink()
+        self.compile()
+        self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x",))
+        self.assertEqual(self.render(), 0)
+        self.assertIn("Nội dung thử.", self.html().read_text())
+        self.assertFalse(self.state()["pending"])
+
+    def test_partial_html_write_leaves_only_failed_document_pending(self):
+        self.catalog.get("Plain text.").locations.append(("manual/y.rst", 4))
+        self.write()
+        self.compile()
+        self.assertEqual(self.render(), 0)
+        a = self.state()["rendered_generation"]
+        self.catalog.get("Plain text.").string = "Nội dung mới B."
+        self.write()
+        self.compile()
+        self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x", "y"))
+        self.assertEqual(self.render("partial"), 0)
+        self.assertIn("Nội dung thử.", self.html().read_text())
+        self.assertIn("Nội dung mới B.", self.html("y").read_text())
+        self.assertEqual(self.state()["rendered_generation"], a)
+        self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x",))
+        self.assertEqual(self.render(), 0)
+        self.assertIn("Nội dung mới B.", self.html().read_text())
+        self.assertFalse(self.state()["pending"])
+
+    def test_new_compilation_between_html_and_ack_is_preserved(self):
+        self.compile()
+        self.assertEqual(self.render(), 0)
+        self.catalog.get("Plain text.").string = "Nội dung mới B."
+        self.write()
+        self.compile()
+        b = pending_invalidations.ticket(self.cfg)
+
+        def compile_c():
+            self.catalog.get("Plain text.").string = "Nội dung mới C."
+            self.write()
+            self.compile()
+
+        self.assertEqual(self.render(after_child=compile_c), 0)
+        self.assertIn("Nội dung mới B.", self.html().read_text())
+        c = pending_invalidations.ticket(self.cfg)
+        self.assertGreater(c.generation, b.generation)
+        self.assertEqual(c.documents, ("x",))
+        self.assertEqual(self.render(), 0)
+        self.assertIn("Nội dung mới C.", self.html().read_text())
+        self.assertFalse(self.state()["pending"])
+
+    def test_corrupt_receipt_requires_reconciliation_before_render(self):
+        self.compile()
+        self.assertEqual(self.render(), 0)
+        path = compiler_receipt.receipt_path(self.cfg)
+        receipt = json.loads(path.read_text())
+        receipt[pending_invalidations.FIELD]["pending"] = {"x": -1}
+        path.write_text(json.dumps(receipt))
+        self.assertNotEqual(self.render("corrupt"), 0)
+        self.assertEqual(json.loads(path.read_text()), receipt)
+        self.compile()
+        self.assertEqual(set(pending_invalidations.ticket(self.cfg).documents), {"x", "y", "z"})
+        self.assertEqual(self.render(), 0)
+        self.assertFalse(self.state()["pending"])
+
+    def test_interrupted_ack_and_idempotent_retry(self):
+        self.compile()
+        initial = pending_invalidations.ticket(self.cfg)
+
+        def interrupt():
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.render(after_child=interrupt)
+        self.assertTrue(self.html().is_file())
+        self.assertEqual(pending_invalidations.ticket(self.cfg), initial)
+        self.assertEqual(self.render(), 0)
+        state = self.state()
+        self.assertFalse(state["pending"])
+        self.assertTrue(pending_invalidations.acknowledge(
+            self.cfg, initial, initial.documents, success=True,
+        ))
+        self.assertEqual(self.state(), state)
+
+    def test_compiler_waits_while_sphinx_holds_generation(self):
+        self.compile()
+        self.assertEqual(self.render(), 0)
+        self.catalog.get("Plain text.").string = "Nội dung mới B."
+        self.write()
+        self.compile()
+        b = pending_invalidations.ticket(self.cfg)
+        compiler_children = []
+        marker = self.root / "compiler-attempt"
+        script = (
+            "import pathlib,sys; sys.path.insert(0,sys.argv[1]); "
+            "from common.build_config import MultiLanguageBuildConfig; "
+            "from translations.smart_mo_compile import ShardRunConfig,_main_shard; "
+            "cfg=ShardRunConfig.from_build_config(MultiLanguageBuildConfig.from_json(sys.argv[2]),'vi'); "
+            "pathlib.Path(sys.argv[3]).touch(); sys.exit(_main_shard(cfg))"
+        )
+
+        def reached(path):
+            until = time.monotonic() + 5
+            while not path.exists() and time.monotonic() < until:
+                time.sleep(0.01)
+            self.assertTrue(path.exists(), path)
+
+        def during():
+            reached(self.root / "render-ready")
+            self.catalog.get("Plain text.").string = "Nội dung mới C."
+            self.write()
+            proc = subprocess.Popen([sys.executable, "-c", script, str(base.REPO / "tools"),
+                                     str(self.config.invocation_snapshot_path), str(marker)],
+                                    stdout=subprocess.DEVNULL)
+            compiler_children.append(proc)
+            reached(marker)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                proc.wait(timeout=0.15)
+            self.assertEqual(self.state()["compiled_generation"], b.generation)
+            (self.root / "render-release").touch()
+
+        try:
+            self.assertEqual(self.render("hold", after_child=lambda: compiler_children[0].wait(timeout=5),
+                                         during_child=during), 0)
+            self.assertEqual(compiler_children[0].returncode, 0)
+            self.assertIn("Nội dung mới B.", self.html().read_text())
+            self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x",))
+            self.assertEqual(self.render(), 0)
+            self.assertIn("Nội dung mới C.", self.html().read_text())
+        finally:
+            for proc in compiler_children:
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait(timeout=5)

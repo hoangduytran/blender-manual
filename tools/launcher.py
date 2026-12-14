@@ -51,6 +51,7 @@ from common.build_config import (  # noqa: E402
     format_diff,
 )
 from common.constants import FILE_ENCODING  # noqa: E402
+from translations.render_acknowledgement import run_sphinx  # noqa: E402
 
 PROJECT_ROOT = _TOOLS.parent
 
@@ -196,7 +197,9 @@ def build_language(config: MultiLanguageBuildConfig, code: str, *, quiet: bool =
     print(f"=== Building: {code} ===", flush=True)
     if record.is_translated:
         run(commands.smart_mo_argv(config, code), env)
-    run(commands.sphinx_build_argv(config, code, quiet=quiet), env)
+    status = run_sphinx(config, code, commands.sphinx_build_argv(config, code, quiet=quiet), env, run)
+    if status:
+        raise SystemExit(status)
 
 
 def cmd_html(config: MultiLanguageBuildConfig, code: str, quiet: bool) -> None:

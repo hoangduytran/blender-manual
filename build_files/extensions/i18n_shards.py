@@ -11,6 +11,7 @@ the last time Sphinx read that document.
 from __future__ import annotations
 
 import os
+from contextlib import ExitStack
 from pathlib import Path
 
 from sphinx.util import logging
@@ -61,6 +62,10 @@ def _env_get_outdated(app, env, added, changed, removed):
     if not app.config.language or app.config.language == "en":
         return []
 
+    pending = getattr(app, "_translation_render_documents", None)
+    if pending is not None:
+        return sorted((set(pending) & env.found_docs) - set(removed))
+
     already_outdated = set(added) | set(changed) | set(removed)
     outdated = []
     for docname in sorted(env.found_docs - already_outdated):
@@ -82,8 +87,80 @@ def _env_get_outdated(app, env, added, changed, removed):
     return outdated
 
 
+def _output_version(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
+
+
+def _record_page_writes(builder, directory, documents):
+    """Record a page only when Sphinx wrote the complete HTML it rendered."""
+    original = builder.handle_page
+    positions = {doc: index for index, doc in enumerate(documents)}
+
+    def handle_page(pagename, addctx, templatename="page.html", *, outfilename=None, event_arg=None):
+        if pagename not in positions or event_arg is None:
+            return original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
+
+        path = Path(outfilename) if outfilename else builder.get_output_path(pagename)
+        before = _output_version(path)
+        render = builder.templates.render
+        expected = None
+
+        def capture(template, context):
+            nonlocal expected
+            html = render(template, context)
+            expected = html.encode(context["encoding"], errors="xmlcharrefreplace")
+            return html
+
+        builder.templates.render = capture
+        try:
+            original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
+        finally:
+            builder.templates.render = render
+        if expected is not None and _output_version(path) != before and path.read_bytes() == expected:
+            (directory / str(positions[pagename])).touch()
+
+    builder.handle_page = handle_page
+
+
+def _start_render(app):
+    from common.build_config import MultiLanguageBuildConfig
+    from common.constants import ENV_BUILD_CONFIG
+    from translations.pending_invalidations import render_lock, ticket_locked
+    from translations.render_acknowledgement import RENDER_PROOF_ENV, write_ticket
+    from translations.smart_mo_compile import ShardRunConfig
+
+    if not (directory := os.environ.get(RENDER_PROOF_ENV)):
+        return
+    config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
+    code = app.config.language
+    if app.builder.name != "html" or not code or code == "en":
+        raise RuntimeError("Render acknowledgement requires a translated HTML builder")
+    cfg = ShardRunConfig.from_build_config(config, code)
+    with ExitStack() as stack:
+        stack.enter_context(render_lock(cfg))
+        ticket = ticket_locked(cfg)
+        directory = Path(directory)
+        write_ticket(directory, ticket)
+        app._translation_render_documents = ticket.documents
+        if ticket.documents:
+            _record_page_writes(app.builder, directory, ticket.documents)
+        app._translation_render_lock = stack.pop_all()
+
+
+def _finish_render(app, exception):
+    stack = getattr(app, "_translation_render_lock", None)
+    if stack is not None:
+        stack.close()
+
+
 def setup(app):
+    app.connect("builder-inited", _start_render)
     app.connect("env-get-outdated", _env_get_outdated)
+    app.connect("build-finished", _finish_render, priority=999)
     return {
         "version": "1.0",
         "parallel_read_safe": True,

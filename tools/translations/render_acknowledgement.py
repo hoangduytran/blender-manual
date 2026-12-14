@@ -1,0 +1,37 @@
+"""A transient Sphinx write receipt, consumed only after a successful exit."""
+
+from dataclasses import asdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
+
+from translations.pending_invalidations import RenderTicket, acknowledge
+
+
+RENDER_PROOF_ENV = "BF_RENDER_PROOF_DIR"
+
+
+def run_sphinx(config, code, argv, env, run):
+    record = config.for_language(code)
+    if not record.is_translated or config.builder != "html" or not record.po_path.is_file():
+        return run(argv, env, check=False)
+
+    with TemporaryDirectory(prefix="manual-render-proof-") as temporary:
+        directory = Path(temporary)
+        status = run(argv, {**env, RENDER_PROOF_ENV: temporary}, check=False)
+        if status:
+            return status
+        receipt = directory / "ticket.json"
+        if not receipt.is_file():
+            raise RuntimeError("Translated Sphinx build returned without a render ticket")
+        ticket = RenderTicket(**json.loads(receipt.read_text(encoding="utf-8")))
+        rendered = [doc for index, doc in enumerate(ticket.documents)
+                    if (directory / str(index)).is_file()]
+        if rendered:
+            from translations.smart_mo_compile import ShardRunConfig
+            acknowledge(ShardRunConfig.from_build_config(config, code), ticket, rendered, success=True)
+        return 0
+
+
+def write_ticket(directory, ticket):
+    (directory / "ticket.json").write_text(json.dumps(asdict(ticket)), encoding="utf-8")

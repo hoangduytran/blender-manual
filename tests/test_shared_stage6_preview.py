@@ -87,7 +87,7 @@ class Stage6Tests(unittest.TestCase):
         self.a.write_text(svg(color='green')); self.event(self.a,self.rst,self.po)
         self.assertEqual(len(self.reports),1);self.assertEqual(self.builds,[('en',None,False),('vi',None,True)])
         self.builds.clear();self.event(self.po)
-        self.assertEqual(self.builds,[('vi',None,True)]);self.assertEqual(len(self.reports),1)
+        self.assertEqual(self.builds,[('vi',[],True)]);self.assertEqual(len(self.reports),1)
     def test_failure_recovery_without_idle_retry(self):
         old=self.c.prepare; self.c.prepare=Mock(side_effect=RuntimeError('fixture failure'))
         self.event(self.a,self.rst);self.assertFalse(self.builds);self.assertEqual(self.c.counters['failed_batches'],1)
