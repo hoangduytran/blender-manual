@@ -1,6 +1,6 @@
 """HTML-only consumer of the marked Stage 5C resource tree (Stage 5D)."""
 from pathlib import Path, PurePosixPath
-from shared_resource_only_preview import ROOT, MARKER, owned_generated
+from shared_resource_only_preview import ROOT, MARKER, owned_generated, override_inventory
 from shared_unified_preview import load_manifest
 from shared_resources_preview import signature, inventory
 from shared_direct_urls_preview import page_context
@@ -29,10 +29,7 @@ def prepared(app):
         common = load_manifest(root/('.'+kind[1:]+'.json'))
         if not isinstance(common, dict) or not common:
             raise RuntimeError(f'Missing resource manifest: {kind}')
-        src = root.parent/'locale'/code/kind
-        if any(p.is_symlink() for p in (src,src.parent,src.parent.parent)):
-            raise RuntimeError('Linked locale source root')
-        overrides = inventory(src, flatten=False)
+        overrides = override_inventory(root.parent,code,kind)
         for name in common.keys() | overrides.keys():
             rel = PurePosixPath(name)
             if rel.is_absolute() or '..' in rel.parts or not rel.parts:

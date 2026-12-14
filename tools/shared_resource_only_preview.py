@@ -35,6 +35,20 @@ def owned_generated(out):
     return set(names)
 
 
+def override_inventory(repo, code, kind):
+    """Support both historical locale image directory spellings, never merge collisions."""
+    sources = {}
+    for name in (('_images','images') if kind=='_images' else (kind,)):
+        src = repo/'locale'/code/name
+        if any(p.is_symlink() for p in (src,src.parent,src.parent.parent)):
+            raise ValueError(f'Linked override root: {src}')
+        incoming = inventory(src, flatten=False)
+        if {n.casefold() for n in sources} & {n.casefold() for n in incoming}:
+            raise ValueError(f'Conflicting override aliases: {src}')
+        sources.update(incoming)
+    return sources
+
+
 def prepare(repo, languages, *, roots=None, after_language=None):
     started = perf_counter()
     repo = Path(repo).resolve()
@@ -58,10 +72,7 @@ def prepare(repo, languages, *, roots=None, after_language=None):
     for code in codes:
         overrides[code] = {}
         for kind, common in sources.items():
-            src = repo/'locale'/code/kind
-            if any(p.is_symlink() for p in (src, src.parent, src.parent.parent)):
-                raise ValueError(f'Linked override root: {src}')
-            own = inventory(src, flatten=False)
+            own = override_inventory(repo,code,kind)
             if kind=='_images' and any('/' in n for n in own):
                 raise ValueError('Nested image override requires explicit mapping')
             if kind=='_static' and any(n.split('/')[0].casefold() in {g.casefold() for g in ACTUAL_GENERATED} or n.endswith(('.jinja','_t')) for n in own):
@@ -103,10 +114,30 @@ def prepare(repo, languages, *, roots=None, after_language=None):
                     links += reconcile(dst, link_tree(shared, {}, own), preserve=owned if kind=='_static' else ())
                     direct.extend(kind+'/'+n for n in common if n not in own)
                 elif kind=='_images':
-                    links += image_links(dst,shared,common,own)
+                    # Stage 6 chooses persistent per-file links once, so adding
+                    # the first override does not replace thousands of links.
+                    stable = root/'.stable-image-links-v1'
+                    if stable.is_symlink(): raise ValueError('Linked image layout marker')
+                    if stable.is_file():
+                        if dst.is_symlink(): dst.unlink(); links += 1
+                        real_dir(dst)
+                        links += reconcile(dst, {**{n:shared/n for n in common},**own})
+                    else:
+                        links += image_links(dst,shared,common,own)
                 else:
                     real_dir(dst)
-                    links += reconcile(dst, link_tree(shared,common,own), preserve=owned)
+                    # Keep foreign static links stable too, including nested
+                    # CSS/JS/font paths, after the Stage 6 one-time migration.
+                    if (root/'.stable-image-links-v1').is_file():
+                        tree={}
+                        for name,source in {**{n:shared/n for n in common},**own}.items():
+                            here=tree
+                            parts=Path(name).parts
+                            for part in parts[:-1]: here=here.setdefault(part,{})
+                            here[parts[-1]]=source
+                    else:
+                        tree=link_tree(shared,common,own)
+                    links += reconcile(dst, tree, preserve=owned)
             path = out/'.direct-common.json'
             previous = load_manifest(path)
             save_manifest(path,previous,sorted(direct))

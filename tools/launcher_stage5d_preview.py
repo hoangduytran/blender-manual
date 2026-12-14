@@ -50,10 +50,14 @@ def run_stage(args, config, launcher, *, prepare_fn=prepare_actual, branch_reade
         if args.command in {'ensure','serve'} and (record.output_dir/'index.html').is_file() and (record.output_dir/'.buildinfo').is_file():
             continue
         env=launcher.commands.child_environment(config,code)
-        if record.is_translated:
-            launcher.run(launcher.commands.smart_mo_argv(config,code),env)
-        argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,tags=('shared_stage5d',))
-        launcher.run([*argv,'-D','shared_assets_enabled=0'],env)
+        # Stage 6 adds the shared publication lock to one-shot document builds.
+        from contextlib import nullcontext
+        from shared_stage6_watch_preview import lock
+        with lock(root/'.lock',shared=True) if root.is_dir() else nullcontext():
+            if record.is_translated:
+                launcher.run(launcher.commands.smart_mo_argv(config,code),env)
+            argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,tags=('shared_stage5d',))
+            launcher.run([*argv,'-D','shared_assets_enabled=0'],env)
     if args.command=='build': launcher.cmd_search_index(config)
     if args.command=='serve':
         import os

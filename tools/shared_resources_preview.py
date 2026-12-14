@@ -81,9 +81,18 @@ def link_matches(dst: Path, src: Path) -> bool:
 def set_link(dst: Path, src: Path) -> int:
     if link_matches(dst, src):
         return 0
-    remove_owned(dst)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.symlink_to(os.path.relpath(src, dst.parent), target_is_directory=src.is_dir())
+    # A replacement link is published atomically (no unlink/create gap for
+    # the HTTP server). Never write through an existing symlink.
+    if dst.is_symlink():
+        with tempfile.TemporaryDirectory(prefix='.link-', dir=dst.parent) as tmp:
+            # Link text is relative to the FINAL directory, not staging.
+            link = Path(tmp) / 'link'
+            link.symlink_to(os.path.relpath(src, dst.parent), target_is_directory=src.is_dir())
+            os.replace(link, dst)
+    else:
+        remove_owned(dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.symlink_to(os.path.relpath(src, dst.parent), target_is_directory=src.is_dir())
     return 1
 
 

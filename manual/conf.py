@@ -696,3 +696,7 @@ if tags.has("shared_stage5"):
 if tags.has("shared_stage5d"):
     shared_assets_enabled = False
     extensions.append("shared_stage5d_guard_preview")
+if tags.has("shared_stage6"):
+    if not tags.has("shared_stage5d"):
+        raise RuntimeError("Stage 6 requires the Stage 5D resource guard")
+    extensions.append("shared_stage6_document_preview")

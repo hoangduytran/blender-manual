@@ -221,6 +221,8 @@ snapshot:
 resources-preview:
 	@$(LAUNCHER) resources-preview $(LAUNCHER_ARGS)
 
+# BF_SHARED_STAGE6=1 enables the independent live coordinator for
+# livehtml/liveall/stop. Without it, existing targets behave as before.
 .PHONY: resources
 resources:
 	@$(LAUNCHER) resources --lang "$(BF_LANG)" $(LAUNCHER_ARGS)

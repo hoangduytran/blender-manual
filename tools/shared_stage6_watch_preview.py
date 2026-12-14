@@ -1,0 +1,430 @@
+"""Event-driven live coordinator for the existing Stage 5C/5D resource tree.
+
+One native OS event stream, two separately dispatched work queues, one HTTP
+server. A single coordinator serializes publication and incremental Sphinx
+commands. No idle scans, checksums or resource-manager invocations.
+"""
+from __future__ import annotations
+import contextlib
+import copy
+import importlib.util
+import fcntl
+import json
+import os
+import queue
+import subprocess
+import threading
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from dataclasses import dataclass, field
+from shared_resource_only_preview import ROOT, MARKER, override_inventory
+from shared_resources_preview import BRANCH, inventory, signature
+from shared_generated_preview import language_codes
+from shared_static_preview import package_roots
+from shared_unified_preview import load_manifest, save_manifest
+from shared_actual_static_preview import prepare_actual
+from shared_stage6_document_preview import REFS
+
+LIVE = {'livehtml','liveall','stop'}
+CONTROL = '.stage6-control'
+RELOAD = '.stage6-resource-reload'
+STABLE = '.stable-image-links-v1'
+GEOMETRY = '.stage6-image-geometry.json'
+IMAGES = {'.png','.jpg','.jpeg','.gif','.svg','.svgz','.webp','.avif','.bmp','.tif','.tiff','.ico'}
+
+
+def below(path, parent):
+    try: return path.relative_to(parent)
+    except ValueError: return None
+
+
+def marked_root(repo):
+    root = repo/ROOT
+    if root.is_symlink() or (root.exists() and (not root.is_dir() or not (root/MARKER).is_file() or (root/MARKER).is_symlink())):
+        raise ValueError('Stage 6 refuses unmarked or linked output')
+    if not root.exists():
+        root.mkdir(); (root/MARKER).touch()
+    return root
+
+
+@contextlib.contextmanager
+def lock(path, *, shared=False, nonblocking=False):
+    fd = os.open(path, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd,'a') as file:
+        try: fcntl.flock(file, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (fcntl.LOCK_NB if nonblocking else 0))
+        except BlockingIOError as exc: raise RuntimeError('Another integrated build/live session is active') from exc
+        yield
+
+
+@contextlib.contextmanager
+def session(repo):
+    root = marked_root(repo)
+    with lock(root/'.stage6-session.lock', nonblocking=True):
+        yield root
+
+
+@dataclass
+class Batch:
+    resources: set[Path] = field(default_factory=set)
+    documents: set[str] = field(default_factory=set)
+    po: set[str] = field(default_factory=set)
+    configuration: bool = False
+    stop: bool = False
+
+
+class Routing:
+    def __init__(self, repo, codes, roots):
+        self.repo, self.codes, self.roots = repo, codes, tuple(roots)
+        self.image_roots = {repo/'manual/images':None}
+        self.static_roots = [repo/'build_files/theme', *roots]
+        self.config_roots = [p.parent for p in roots]
+        spec = importlib.util.find_spec('sphinx')
+        if spec and spec.origin: self.config_roots.append(Path(spec.origin).resolve().parent/'locale')
+        for c in codes:
+            self.image_roots.update({repo/'locale'/c/'images':c, repo/'locale'/c/'_images':c})
+            self.static_roots.append(repo/'locale'/c/'_static')
+        self.control = repo/ROOT/CONTROL
+        candidates = {p for p in (repo/'manual',repo/'locale',repo/'build_files',repo/'tools',self.control,*self.config_roots,*roots) if p.is_dir()}
+        self.watch_roots = sorted(p for p in candidates if not any(q!=p and below(p,q) is not None for q in candidates))
+
+    def route(self, paths):
+        b = Batch()
+        for p in paths:
+            p = Path(p)
+            if p == self.control/'stop':
+                if p.exists(): b.stop = True
+                continue
+            if any(x.startswith('.') or x=='__pycache__' for x in p.parts):
+                # Absolute paths may include a hidden ancestor; source relative
+                # names are checked separately by the OS filter.
+                rel=below(p,self.repo)
+                if rel is not None and any(x.startswith('.') or x=='__pycache__' for x in rel.parts): continue
+            if any(below(p,r) is not None or (not p.suffix and below(r,p) is not None) for r in self.image_roots):
+                b.resources.add(p); continue
+            if any(below(p,r) is not None or (not p.suffix and below(r,p) is not None) for r in self.static_roots):
+                b.resources.add(p)
+                if p.suffix in {'.py','.html','.xml','.jinja'} or p.name.endswith('_t'):
+                    b.configuration=True
+                    if p.suffix in {'.py','.html'}: b.documents.update(self.codes)
+                continue
+            if any(below(p,r) is not None for r in self.config_roots):
+                if p.suffix in {'.py','.html','.xml','.jinja','.js','.mo'} or p.name.endswith('_t'):
+                    b.configuration=True; b.resources.add(p)
+                    if p.suffix in {'.py','.html'}: b.documents.update(self.codes)
+                continue
+            rel = below(p,self.repo)
+            if rel is None: continue
+            parts=rel.parts
+            if parts and parts[0]=='locale' and len(parts)>=3 and parts[1] in self.codes and p.suffix=='.po':
+                b.po.add(parts[1]); continue
+            if parts and parts[0]=='manual' and p.suffix in {'.rst','.txt','.inc'}:
+                b.documents.update(self.codes); continue
+            if parts and parts[0] in {'manual','tools','build_files'} and p.suffix in {'.py','.jinja','.html','.xml','.rst','.txt','.inc'}:
+                b.configuration=True; b.resources.add(p); b.documents.update(self.codes)
+        return b
+
+
+def image_size(path):
+    """Dimension-affecting metadata; unknown formats conservatively invalidate."""
+    if not path.is_file(): return ('missing',)
+    try:
+        if path.suffix.lower() in {'.svg','.svgz'}:
+            import gzip
+            with (gzip.open(path,'rb') if path.suffix.lower()=='.svgz' else path.open('rb')) as f:
+                root = next(ET.iterparse(f,events=('start',)))[1]
+            return ('svg', *(root.attrib.get(k) for k in ('width','height','viewBox','preserveAspectRatio')))
+        from PIL import Image
+        with Image.open(path) as im:
+            return ('raster', im.size, im.info.get('dpi'), im.getexif().get(274))
+    except (OSError, ValueError, SyntaxError, StopIteration, ImportError, ET.ParseError):
+        return None
+
+
+def freeze(value):
+    return tuple(freeze(x) for x in value) if isinstance(value,list) else value
+
+
+def geometry_paths(repo, root, codes):
+    result={(None,n):root/'shared/_images'/n for n in load_manifest(root/'.images.json')}
+    for code in codes:
+        result.update({(code,n):p for n,p in override_inventory(repo,code,'_images').items()})
+    return result
+
+
+def geometry_key(owner,name):
+    return (owner or '')+'/'+name
+
+
+def decode_geometry(record):
+    return {(owner or None,n):freeze(v['geometry']) for k,v in record.items() for owner,n in [k.split('/',1)]}
+
+
+def image_state(repo, root, codes, *, persist=False):
+    """Reuse saved headers by stat identity; no byte reads on warm startup."""
+    old=load_manifest(root/GEOMETRY); new={}
+    for (owner,name),path in geometry_paths(repo,root,codes).items():
+        key=geometry_key(owner,name); sig=signature(path)
+        new[key]=old[key] if old.get(key,{}).get('signature')==sig else {'signature':sig,'geometry':image_size(path)}
+    if persist: save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
+    return decode_geometry(new)
+
+
+def save_geometry_changes(root,router,paths,images):
+    # Image-event-only, not CSS/PO/RST or idle. Stat the affected names;
+    # for directory events the existing manager has already reconciled layout.
+    old=load_manifest(root/GEOMETRY); new=dict(old)
+    wanted=set()
+    for p in paths:
+        for src,code in router.image_roots.items():
+            if below(p,src) is None and (p.suffix or below(src,p) is None): continue
+            if p.is_dir() or p.suffix.lower() not in IMAGES:
+                wanted.update((c,n) for c,n in images if c==code)
+            else: wanted.add((code,p.name))
+    if not wanted: return
+    for owner,name in wanted:
+        key=geometry_key(owner,name)
+        if owner is None: path=root/'shared/_images'/name
+        else: path=next((router.repo/'locale'/owner/k/name for k in ('_images','images') if (router.repo/'locale'/owner/k/name).is_file()),None)
+        if path is None or not path.is_file(): new.pop(key,None)
+        else:
+            geom=images.get((owner,name))
+            # Unknown metadata is not treated as equivalent.
+            new[key]={'signature':signature(path),'geometry':geom}
+    save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
+
+
+def image_delta(router, paths, previous):
+    """Read changed image headers only; expand directory events conservatively."""
+    changes={}; removed=set()
+    for src,code in router.image_roots.items():
+        relevant=[p for p in paths if below(p,src) is not None or (not p.suffix and below(src,p) is not None)]
+        if not relevant: continue
+        if any(p.is_dir() or p.suffix.lower() not in IMAGES for p in relevant):
+            current=inventory(src,flatten=code is None)
+            names=set(current)|{n for c,n in previous if c==code}
+        else:
+            current={p.name:p for p in relevant if p.is_file()}; names={p.name for p in relevant}
+        for n in names:
+            if code is not None:
+                # Respect both accepted alias directories on removal/rename.
+                candidates=[router.repo/'locale'/code/k/n for k in ('_images','images')]
+                p=next((p for p in candidates if p.is_file()),None)
+            else: p=current.get(n)
+            before=previous.get((code,n),('missing',)); after=image_size(p) if p is not None else ('missing',)
+            if before!=after or after is None:
+                changes[(code,n)]=after
+            if after==('missing',): removed.add((code,n))
+    return changes,removed
+
+
+def affected_documents(root, codes, changes, removed, previous=None):
+    previous = previous or {}
+    current = {**previous, **changes}
+    missing = ('missing',)
+    def effective(state, code, name):
+        own = state.get((code,name), missing)
+        return state.get((None,name),missing) if own == missing else own
+    result={c:set() for c in codes}
+    for code in codes:
+        refs=load_manifest(root/code/REFS)
+        for name in {n for _,n in changes}:
+            old,new = effective(previous,code,name),effective(current,code,name)
+            if new==missing:
+                if refs.get(name): print(f'STAGE6 unresolved image {code}/{name}: {refs[name]}',flush=True)
+                continue
+            if old!=new or new is None:
+                result[code].update(refs.get(name,()))
+    return result
+
+
+class EventStream:
+    """watchfiles is already used by sphinx-autobuild. Native OS backend only."""
+    def __init__(self, router, *, debounce=300, step=50):
+        self.router=router; self.debounce=debounce; self.step=step
+        self.queue=queue.Queue(); self.stop=threading.Event(); self.ready=threading.Event()
+        self.thread=threading.Thread(target=self._run,name='stage6-os-events',daemon=True)
+    def _run(self):
+        try:
+            from watchfiles import watch, DefaultFilter
+            filt=DefaultFilter()
+            def accept(change,path):
+                p=Path(path)
+                return p==self.router.control/'stop' or (filt(change,path) and not any(x.startswith('.actual-static-') for x in p.parts))
+            for events in watch(*self.router.watch_roots, watch_filter=accept,
+                    debounce=self.debounce,step=self.step,stop_event=self.stop,
+                    rust_timeout=1000,yield_on_timeout=True,force_polling=False,raise_interrupt=False):
+                self.ready.set()
+                if events: self.queue.put({Path(p) for _,p in events})
+        except BaseException as exc:
+            self.queue.put(exc); self.ready.set()
+        finally:
+            self.queue.put(None)
+    def __enter__(self):
+        self.thread.start()
+        if not self.ready.wait(10):
+            self.stop.set(); self.thread.join(3); raise RuntimeError('Native watcher startup timed out')
+        return self
+    def __exit__(self,*args):
+        self.stop.set(); self.thread.join(5)
+        if self.thread.is_alive(): raise RuntimeError('Watcher failed to stop')
+    def get(self, timeout=None):
+        item=self.queue.get(timeout=timeout)
+        if isinstance(item,BaseException): raise RuntimeError('Native watcher failed') from item
+        if item is None: raise RuntimeError('Native watcher exited')
+        while True:
+            try: more=self.queue.get_nowait()
+            except queue.Empty: break
+            if isinstance(more,BaseException) or more is None:
+                self.queue.put(more); break
+            item.update(more)
+        return item
+
+
+class Coordinator:
+    def __init__(self,router,prepare,build, *, initial_images=None, reload=None):
+        self.router=router; self.root=router.repo/ROOT; self.prepare=prepare; self.build=build
+        self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
+        self.reload=reload or (lambda: (self.root/RELOAD).touch())
+        self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
+        self.counters=dict(batches=0,resource_calls=0,document_calls=0,failed_batches=0)
+    def process(self, paths):
+        self.pending.update(paths)
+        b=self.router.route(self.pending)
+        if b.stop: return False
+        if not (b.resources or b.documents or b.po or b.configuration or self.pending_full or any(self.pending_documents.values()) or self.pending_po):
+            self.pending.clear(); return True
+        self.counters['batches']+=1
+        try:
+            if b.resources:
+                delta,removed=image_delta(self.router,b.resources,self.images)
+                self.counters['resource_calls']+=1
+                report=self.prepare()
+                if report['producer']!='en' or report['sphinx_build_calls']!=0 or report['languages']!=list(self.router.codes):
+                    raise RuntimeError('Invalid resource preparation receipt')
+                print('STAGE6 resources '+json.dumps(report,sort_keys=True),flush=True)
+                docs=affected_documents(self.root,self.router.codes,delta,removed,self.images)
+                for c in self.router.codes: self.pending_documents[c].update(docs[c])
+                self.images.update(delta)
+                save_geometry_changes(self.root,self.router,b.resources,self.images)
+                # Override removal restores the shared resource; retain missing state.
+                self.reload()
+            self.pending_full.update(b.documents)
+            self.pending_po.update(b.po)
+            self.pending.clear()
+            for c in self.router.codes:
+                if c not in self.pending_full and c not in self.pending_po and not self.pending_documents[c]: continue
+                self.counters['document_calls']+=1
+                self.build(c, None if c in self.pending_full or c in self.pending_po else sorted(self.pending_documents[c]), c in self.pending_po)
+                self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
+            return True
+        except Exception as exc:
+            self.counters['failed_batches']+=1
+            print(f'STAGE6 failed batch; retained for next source event: {exc}',flush=True)
+            return True
+
+
+def request_stop(repo):
+    root=repo/ROOT
+    if not root.exists(): return 0
+    if root.is_symlink() or not (root/MARKER).is_file(): raise ValueError('Unmarked live root')
+    try:
+        with session(repo):
+            print('No Stage 6 live session running'); return 0
+    except RuntimeError:
+        control=root/CONTROL
+        if not control.is_dir() or control.is_symlink(): raise RuntimeError('Active session is not a Stage 6 watcher')
+        # No kill-by-port or PID reuse; the active owner observes this event.
+        if (control/'stop').is_symlink(): raise ValueError('Linked stop request')
+        (control/'stop').touch()
+        print('Stage 6 stop requested; active build will finish before shutdown',flush=True)
+        return 0
+
+
+def select_live(args,repo):
+    from launcher_stage5d_preview import select
+    probe=copy.copy(args);probe.command='resources'
+    select(probe,repo,True);args.build_root=probe.build_root
+    return True
+
+
+def run_live(args,config,launcher):
+    repo=launcher.PROJECT_ROOT.resolve()
+    if args.command=='stop': return request_stop(repo)
+    if subprocess.check_output(['git','-C',str(repo),'branch','--show-current'],text=True).strip()!=BRANCH:
+        raise ValueError('Stage 6 requires the feature branch')
+    codes=language_codes([launcher.single_language(args,config)] if args.command=='livehtml' else config.language_codes)
+    if config.build_root!=repo/ROOT or config.builder!='html': raise ValueError('Unexpected Stage 6 output root or builder')
+    if not config.translation.no_touch_rst:
+        raise ValueError('Stage 6 requires no_touch_rst (i18n shard invalidation), to avoid translation feedback events')
+    # Do not accept extra server flags that could kill unrelated listeners.
+    if any(x in {'--kill','--restart','--resume','--reload'} for x in config.server.extra_serve_opts):
+        raise ValueError('Destructive server options not allowed in live coordinator')
+    with session(repo) as root:
+        control=root/CONTROL
+        if control.is_symlink(): raise ValueError('Linked control directory')
+        control.mkdir(exist_ok=True)
+        stop=control/'stop'; stop.unlink(missing_ok=True)
+        stable=root/STABLE
+        if stable.is_symlink(): raise ValueError('Linked stable layout marker')
+        if not stable.exists(): stable.touch()
+        roots=package_roots()
+        routing=Routing(repo,codes,roots)
+        def prepare():
+            return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes})
+        def build(code,docs=None,po=False):
+            env=launcher.commands.child_environment(config,code)
+            record=config.for_language(code)
+            filenames=[]
+            for name in docs or []:
+                p=Path(name)
+                if p.is_absolute() or '..' in p.parts: raise ValueError('Unsafe document name')
+                target=config.source_dir/(name+'.rst')
+                if target.is_file(): filenames.append(str(target))
+            if docs is not None and not filenames: return
+            # Same lock as Stage 5C manager, held across the Sphinx child.
+            # External editors can still change direct override sources; the
+            # Stage 5D fingerprint guard detects that race and the next batch
+            # retries. No resource publication happens during rendering.
+            with lock(root/'.lock',shared=True):
+                if record.is_translated:
+                    if launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False): raise RuntimeError(f'MO compilation failed: {code}')
+                argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
+                status=launcher.run([*argv,'-D','shared_assets_enabled=0'],env,check=False)
+                if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+                index=record.output_dir/'searchindex.pkl.gz'
+                if record.is_translated and (po or not index.is_file() or (record.po_path.is_file() and record.po_path.stat().st_mtime_ns>index.stat().st_mtime_ns)):
+                    if launcher.run(launcher.commands.index_builder_argv(config,code),env,check=False): raise RuntimeError(f'Search index failed: {code}')
+        server=None
+        try:
+            # Watch before initial work to avoid missing edits during startup.
+            with EventStream(routing) as events:
+                report=prepare()
+                if report['producer']!='en' or report['languages']!=codes or report['sphinx_build_calls']!=0: raise RuntimeError('Invalid startup resource receipt')
+                print('STAGE6 startup resources '+json.dumps(report,sort_keys=True),flush=True)
+                launcher.announce(config,write=True)
+                # Native incremental freshness check, no -E or -a. The first
+                # build may be cold if this opt-in tree has no documents yet.
+                previous=decode_geometry(load_manifest(root/GEOMETRY))
+                current=image_state(repo,root,codes,persist=True)
+                changes={k:current.get(k,('missing',)) for k in previous.keys()|current.keys() if previous.get(k,('missing',))!=current.get(k,('missing',))}
+                docs=affected_documents(root,codes,changes,{k for k,v in changes.items() if v==('missing',)},previous)
+                for code in codes: build(code,sorted(docs[code]) or None,po=False)
+                coordinator=Coordinator(routing,prepare,build,initial_images=current)
+                # Existing HTTP implementation, without its competing PO watcher.
+                argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
+                server=launcher.spawn([*argv,'--stage6-external-watch'],dict(os.environ))
+                while True:
+                    if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
+                    try: batch=events.get(timeout=1)
+                    except queue.Empty: continue  # process-health check, no filesystem I/O
+                    if not coordinator.process(batch): break
+                print('STAGE6 counters '+json.dumps(coordinator.counters),flush=True)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            if server is not None: launcher.terminate_all([server])
+            stop.unlink(missing_ok=True)
+            try: control.rmdir()
+            except OSError: pass
+        return 0

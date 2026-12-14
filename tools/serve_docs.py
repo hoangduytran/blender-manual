@@ -580,6 +580,15 @@ class DocsHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        if getattr(self, "stage6_external_watch", False) and path.startswith("/shared/"):
+            from shared_stage6_http_preview import shared_path
+            asset = shared_path(self.build_dir, path)
+            if asset is None:
+                self._send_404()
+                return
+            ctype, _ = mimetypes.guess_type(str(asset))
+            self._serve_static(str(asset), ctype or "application/octet-stream")
+            return
 
         # Redirect root to default language
         if path in ("", "/"):
@@ -665,6 +674,9 @@ class DocsHandler(BaseHTTPRequestHandler):
                 except OSError:
                     mtime = 0.0
 
+        if mtime and getattr(self, "stage6_external_watch", False):
+            from shared_stage6_http_preview import resource_token
+            mtime = max(mtime, resource_token(self.build_dir))
         body = f"{mtime:.6f}".encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -810,6 +822,9 @@ class DocsHandler(BaseHTTPRequestHandler):
         snippet = _make_lang_switcher_js(lang, self.available_langs)
         if _SEARCH_AVAILABLE:
             snippet += _make_search_ui_snippet(lang)
+        if getattr(self, "stage6_external_watch", False):
+            from shared_stage6_http_preview import resource_token
+            token = max(token, resource_token(self.build_dir))
         snippet += _make_livereload_js(f"{token:.6f}")
         if lang != self.default_language:
             lang_dir = self.lang_dirs.get(lang) or os.path.join(self.build_dir, lang)
@@ -990,6 +1005,8 @@ def main() -> None:
                         "not HTML. Use under 'make liveall', where sphinx-autobuild "
                         "already rebuilds HTML — this avoids a double build."
                     ))
+    ap.add_argument("--stage6-external-watch", action="store_true",
+                    help="Stage 6 owns resource and PO events; no duplicate PO watcher")
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--kill", action="store_true",
                        help="Kill process(es) listening on host:port and exit")
@@ -1123,6 +1140,7 @@ def main() -> None:
     DocsHandler.default_lang = default_lang
     DocsHandler.available_langs = available
     DocsHandler.quiet = args.quiet
+    DocsHandler.stage6_external_watch = args.stage6_external_watch
 
     workers = max(2, (os.cpu_count() or 4) - 2)
     try:
@@ -1178,15 +1196,18 @@ def main() -> None:
         # MultiPOWatcher: single thread watching ALL locale/<lang>/blender_manual.po
         # rebuild_html=False under 'make liveall' — sphinx-autobuild already
         # rebuilds HTML there, so the watcher only refreshes the search index.
-        MultiPOWatcher(
-            project_root=Path(project_root),
-            build_dir=build_dir_path,
-            invalidate=invalidate_cache,
-            rebuild_html=not args.no_search_html_rebuild,
-            build_config=build_config,
-        ).start()
-        debug_log("MultiPOWatcher started (watching all languages, rebuild_html=%s)",
-                  not args.no_search_html_rebuild)
+        if not args.stage6_external_watch:
+            MultiPOWatcher(
+                project_root=Path(project_root),
+                build_dir=build_dir_path,
+                invalidate=invalidate_cache,
+                rebuild_html=not args.no_search_html_rebuild,
+                build_config=build_config,
+            ).start()
+            debug_log("MultiPOWatcher started (watching all languages, rebuild_html=%s)",
+                      not args.no_search_html_rebuild)
+        else:
+            debug_log("Stage 6: PO watcher disabled; live coordinator owns events")
 
     base_url = f"http://{args.host}:{args.port}"
     debug_log("\nServing Blender manual at %s", base_url)

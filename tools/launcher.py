@@ -315,8 +315,13 @@ def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
     from launcher_stage5d_preview import select, run_stage
+    from shared_stage6_watch_preview import LIVE, select_live, run_live, session
     try:
-        stage5d = select(args, PROJECT_ROOT, os.environ.get("BF_SHARED_STAGE5D") == "1")
+        stage6_enabled = os.environ.get("BF_SHARED_STAGE6") == "1"
+        stage6 = stage6_enabled and args.command in LIVE
+        stage5d = False if stage6 else select(args, PROJECT_ROOT, stage6_enabled or os.environ.get("BF_SHARED_STAGE5D") == "1")
+        if stage6:
+            select_live(args, PROJECT_ROOT)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"stage5d: {exc}", file=sys.stderr)
         return 2
@@ -326,8 +331,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"launcher: {exc}", file=sys.stderr)
         return 2
 
+    if stage6:
+        try:
+            return run_live(args, config, sys.modules[__name__])
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"stage6: {exc}", file=sys.stderr)
+            return 1
+
     if stage5d:
         try:
+            if args.command in {"resources", "html", "build", "ensure", "serve"}:
+                with session(PROJECT_ROOT.resolve()):
+                    return run_stage(args, config, sys.modules[__name__])
             return run_stage(args, config, sys.modules[__name__])
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"stage5d: {exc}", file=sys.stderr)
