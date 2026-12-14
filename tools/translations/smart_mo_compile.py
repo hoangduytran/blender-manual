@@ -260,8 +260,9 @@ from pathlib import Path, PurePosixPath  # PurePosixPath for shard slug normalis
 # runtime-significant in shard mode: they decide which document owns a msgid.
 # v2 caches are still accepted and upgraded lazily; rejecting them would force
 # a full Sphinx environment reread on the next live build.
-_CACHE_VERSION = 3
-_CACHE_COMPAT_VERSIONS = {_CACHE_VERSION, 2}
+_CACHE_VERSION = 4
+_CACHE_COMPAT_VERSIONS = {_CACHE_VERSION}
+_LEGACY_CACHE_VERSIONS = {2, 3}
 
 # Special slug for msgids with no resolvable `#:` location -- their shard is
 # loaded by Sphinx but referenced by no doc, so its mtime invalidates nothing.
@@ -289,6 +290,7 @@ class CacheKey(str, enum.Enum):
     MSGID_TO_DOCS = "msgid_to_docs"  # index: msgid -> document slugs
     DOC_TO_MSGIDS = "doc_to_msgids"  # index: document slug -> msgids
     DOC_HASHES = "doc_hashes"      # per-document emitted shard hashes
+    RUNTIME_META = "runtime_metadata"  # gettext charset, locale and plural rule
 
 
 # tools/ on sys.path so the canonical build configuration is importable when
@@ -296,6 +298,10 @@ class CacheKey(str, enum.Enum):
 _TOOLS_DIR = Path(__file__).resolve().parents[1]
 if str(_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_TOOLS_DIR))
+from common.semantic_identity import (  # noqa: E402
+    effective_translation, message_key, message_value, mo_context,
+    runtime_metadata, semantic_digest, snapshot_contexts,
+)
 from common.build_config import (  # noqa: E402
     BuildConfigError,
     LanguageBuildConfig,
@@ -433,88 +439,26 @@ except ImportError as exc:
 # ---------------------------------------------------------------------------
 
 def _msgstr_of(message) -> str:
-    """Return a single string for `message.string`, even for plural forms.
-
-    Babel exposes `Message.string` as either:
-      - a str for singular entries, OR
-      - a tuple[str, ...] for plural entries (one msgstr per plural form).
-      - None for messages with no translation slot at all.
-
-    We collapse plurals into a single string with `\\x01` separators so two
-    plural-form messages can be compared / hashed uniformly with singular ones.
-    `\\x01` is chosen because it cannot appear in a valid PO msgstr.
-    """
-    s = message.string
-    if s is None:                # No msgstr field at all -> treat as empty.
-        return ""
-    # str: return as-is; tuple/list: join with the sentinel separator.
-    return s if isinstance(s, str) else "\x01".join(s)
-
+    """Canonical translation value, including every plural slot."""
+    return message_value(message.string)
 
 def _msgid_of(message) -> str:
-    """Return a single string for `message.id`, even for plural forms.
-
-    `Message.id` is str for singular msgids and a tuple `(singular, plural)`
-    for plural-form msgids. Same collapse rule as `_msgstr_of`.
-    """
-    i = message.id
-    return i if isinstance(i, str) else "\x01".join(i)
-
+    """Canonical gettext identity, including context and all source forms."""
+    return message_key(message.id, message.context)
 
 def _is_effective_translation(message) -> bool:
-    """True iff this message contributes a translation to a compiled .mo.
-
-    Mirrors Babel's `write_mo(use_fuzzy=False)` default and Sphinx's
-    `gettext_allow_fuzzy_translations = False` setting (manual/conf.py:142).
-    Both strip the same set of entries when producing the runtime catalog:
-
-      - PO header (msgid == ""): metadata only, never translates anything.
-      - Empty msgstr: the source string is used verbatim -- nothing to install.
-      - Fuzzy-flagged entries: the translation is unconfirmed; Sphinx is
-        configured to refuse them.
-
-    Filtering identically here is what makes the .po <-> .mo diff converge.
-    Without this filter, the on-disk fuzzy-stripped .mo "loses" thousands of
-    entries that the .po still has, so every run reports them all as changed.
-    """
-    if not message.id:                              # Skip the PO header.
-        return False
-    if "fuzzy" in (message.flags or set()):         # Match Sphinx's strict policy.
-        return False
-    return bool(_msgstr_of(message))                # Non-empty msgstr only.
-
+    """Ignore headers, fuzzy entries and wholly empty translations."""
+    return effective_translation(message)
 
 # ---------------------------------------------------------------------------
 # Hashing the catalog content and building msgid->msgstr maps.
 # ---------------------------------------------------------------------------
 
 def _hash_catalog(catalog) -> str:
-    """blake2b over sorted (msgid, msgstr) pairs of effective translations only.
-
-    Stability properties this gives us:
-      - PO header churn (e.g. POT-Creation-Date bumps) does NOT change the hash.
-      - Toggling `fuzzy` on/off for an unaffected msgid does NOT change it.
-      - The hash matches what is in the compiled .mo, so a PO -> MO -> PO
-        round trip is stable.
-
-    blake2b is used (not sha256) for speed on the 15 MB Vietnamese catalog and
-    because we only need collision resistance for cache invalidation, not for
-    cryptographic security.
-    """
-    h = hashlib.blake2b(digest_size=32)
-    pairs = []
-    for message in catalog:                                  # Babel iteration already skips obsolete entries.
-        if not _is_effective_translation(message):
-            continue
-        pairs.append((_msgid_of(message), _msgstr_of(message)))
-    pairs.sort()                                             # Deterministic order across runs / Babel versions.
-    for msgid, msgstr in pairs:
-        h.update(msgid.encode("utf-8"))
-        h.update(b"\x00")                                    # NUL separator (cannot appear inside the strings).
-        h.update(msgstr.encode("utf-8"))
-        h.update(b"\x00")
-    return h.hexdigest()
-
+    """Hash effective identities, translations and runtime gettext metadata."""
+    pairs = [(_msgid_of(m), _msgstr_of(m)) for m in catalog
+             if _is_effective_translation(m)]
+    return semantic_digest(pairs, metadata=runtime_metadata(catalog))
 
 def _hash_shard_layout(catalog, config_record: ShardRunConfig) -> str:
     """Hash the effective msgid -> document-slug mapping for shard placement.
@@ -526,22 +470,13 @@ def _hash_shard_layout(catalog, config_record: ShardRunConfig) -> str:
     invalidates the hash and forces a full shard layout refresh.
     """
     msgid_to_docs = _build_msgid_to_docs(catalog, config_record)
-    h = hashlib.blake2b(digest_size=32)
     rows: list[tuple[str, tuple[str, ...]]] = []
     for message in catalog:
         if not _is_effective_translation(message):
             continue
         msgid = _msgid_of(message)
         rows.append((msgid, tuple(sorted(msgid_to_docs.get(msgid, ())))))
-    rows.sort()
-    for msgid, slugs in rows:
-        h.update(msgid.encode("utf-8"))
-        h.update(b"\x00")
-        for slug in slugs:
-            h.update(slug.encode("utf-8"))
-            h.update(b"\x00")
-        h.update(b"\x00")
-    return h.hexdigest()
+    return semantic_digest(rows)
 
 
 def _msgid_to_translation(catalog) -> dict[str, str]:
@@ -652,8 +587,7 @@ def _msgid_to_locations(
     for message in catalog:
         if not message.id:                                       # Skip header.
             continue
-        # Same plural-collapse rule as elsewhere so msgid keys are consistent.
-        msgid = message.id if isinstance(message.id, str) else "\x01".join(message.id)
+        msgid = _msgid_of(message)
         paths: set[Path] = set()
         for filename, _lineno in message.locations or ():        # `_lineno` not needed; mtime touch is per-file.
             if filename not in resolved_by_filename:
@@ -699,7 +633,7 @@ def _write_po_snapshot(catalog, snapshot_path: Path) -> None:
     )
     os.close(fd)
     try:
-        dump_po(tmp, catalog, width=4096)
+        dump_po(tmp, snapshot_contexts(catalog), width=4096)
         os.replace(tmp, snapshot_path)
     except Exception:
         try:
@@ -710,26 +644,9 @@ def _write_po_snapshot(catalog, snapshot_path: Path) -> None:
 
 
 def _changed_msgids_vs_snapshot(current_catalog, snapshot_catalog) -> set[str]:
-    """Return msgids whose effective translation differs vs the snapshot.
-
-    Captured cases:
-      - msgid present in both but msgstr changed
-      - msgid added since the snapshot
-      - effective state flipped (fuzzy removed, msgstr cleared, etc.)
-
-    msgids that vanished entirely from the current catalog are NOT
-    returned: the caller cannot resolve their RST location without an
-    entry in the current catalog, and a vanished string normally means
-    the source RST changed too (Sphinx will catch that on its own).
-    """
-    current_map = _msgid_to_translation(current_catalog)
-    snapshot_map = _msgid_to_translation(snapshot_catalog)
-    out: set[str] = set()
-    for msgid, msgstr in current_map.items():
-        if snapshot_map.get(msgid) != msgstr:
-            out.add(msgid)
-    return out
-
+    """Compare effective identities in both directions, including removals."""
+    return _changed_msgids_from_maps(
+        _msgid_to_translation(current_catalog), _msgid_to_translation(snapshot_catalog))
 
 def _touch_rst_paths(paths: set[Path]) -> None:
     """Bump mtime on each RST path in `paths`."""
@@ -819,6 +736,11 @@ def _touch_rsts_for_snapshot_diff(
         )
         return 0
     changed = _changed_msgids_vs_snapshot(catalog, snapshot_catalog)
+    current_locations = _msgid_to_locations(catalog, config_record)
+    previous_locations = _msgid_to_locations(snapshot_catalog, config_record)
+    effective_keys = set(_msgid_to_translation(catalog)) | set(_msgid_to_translation(snapshot_catalog))
+    changed.update(mid for mid in effective_keys
+                   if current_locations.get(mid, set()) != previous_locations.get(mid, set()))
     if not changed:
         if not config_record.quiet:
             print(
@@ -826,7 +748,15 @@ def _touch_rsts_for_snapshot_diff(
                 "(no msgstrs changed vs snapshot)"
             )
         return 0
-    paths, missing = _touch_rsts_for_msgids(catalog, changed, config_record)
+    paths = set()
+    missing = 0
+    for mid in changed:
+        refs = current_locations.get(mid, set()) | previous_locations.get(mid, set())
+        if refs:
+            paths.update(refs)
+        else:
+            missing += 1
+    _touch_rst_paths(paths)
     _log_rst_touch(paths, len(changed), missing, config_record)
     return len(paths)
 
@@ -878,7 +808,7 @@ def _sha256_file(path: Path, chunk_size: int = 8192) -> str:
     return h.hexdigest()
 
 
-def _read_cache(cache_path: Path) -> dict | None:
+def _read_cache(cache_path: Path, *, allow_legacy: bool = False) -> dict | None:
     """Load and validate the pickled tier cache, or return None.
 
     Returns None (silent fall-through) on any of:
@@ -900,7 +830,7 @@ def _read_cache(cache_path: Path) -> dict | None:
     if not isinstance(data, dict):
         return None
     version = data.get(CacheKey.VERSION)
-    if version not in _CACHE_COMPAT_VERSIONS:
+    if not isinstance(version, int) or (version not in _CACHE_COMPAT_VERSIONS and not (allow_legacy and version in _LEGACY_CACHE_VERSIONS)):
         # Schema mismatch (older or future version) -- treat as no cache.
         return None
     required = [
@@ -915,9 +845,13 @@ def _read_cache(cache_path: Path) -> dict | None:
     ]
     if version >= 3:
         required.append(CacheKey.LAYOUT_HASH)
+    if version >= 4:
+        required.append(CacheKey.RUNTIME_META)
     if not all(k in data for k in required):
         return None
-    if not isinstance(data[CacheKey.OLD_MAP], dict):
+    if any(not isinstance(data[key], dict) for key in (CacheKey.OLD_MAP, CacheKey.MSGID_TO_DOCS, CacheKey.DOC_TO_MSGIDS, CacheKey.DOC_HASHES)):
+        return None
+    if version >= 4 and not isinstance(data[CacheKey.RUNTIME_META], str):
         return None
     return data
 
@@ -1030,7 +964,7 @@ def _copy_message_into(sub_catalog, message) -> None:
         flags=set(message.flags or ()),
         auto_comments=list(message.auto_comments or ()),
         user_comments=list(message.user_comments or ()),
-        context=message.context,
+        context=mo_context(message.context),
     )
 
 
@@ -1768,9 +1702,9 @@ def _build_shard_cache_payload(
     *, po_mtime_ns: int, po_size: int, raw_hash: str, semantic_hash: str,
     layout_hash: str, new_map: dict[str, str],
     msgid_to_docs: dict[str, set[str]], doc_to_msgids: dict[str, set[str]],
-    doc_hashes: dict[str, str],
+    doc_hashes: dict[str, str], runtime_metadata_value: str,
 ) -> dict:
-    """Assemble the complete v3 cache committed after a successful tier 4.
+    """Assemble the complete v4 cache committed after a successful tier 4.
 
     `old_map` is the effective translation baseline for the next PO diff;
     `layout_hash` tracks PO `#:` placement data that affects shard routing;
@@ -1789,6 +1723,7 @@ def _build_shard_cache_payload(
         CacheKey.MSGID_TO_DOCS: msgid_to_docs,
         CacheKey.DOC_TO_MSGIDS: doc_to_msgids,
         CacheKey.DOC_HASHES: doc_hashes,
+        CacheKey.RUNTIME_META: runtime_metadata_value,
     }
 
 
@@ -1844,6 +1779,8 @@ def _shard_tier4_partial_run(
     if cache_inputs is None:
         return False
     if cache.get(CacheKey.LAYOUT_HASH) != layout_hash:
+        return False
+    if cache.get(CacheKey.RUNTIME_META) != runtime_metadata(catalog):
         return False
     if not config_record.shard_lc_dir.is_dir():
         return False
@@ -1927,6 +1864,7 @@ def _shard_tier4_partial_run(
         msgid_to_docs=new_msgid_to_docs,
         doc_to_msgids=new_doc_to_msgids,
         doc_hashes=new_doc_hashes,
+        runtime_metadata_value=runtime_metadata(catalog),
     )
     _write_cache(config_record.cache_path, payload)
     _log_shard_tier4_partial(
@@ -1998,6 +1936,7 @@ def _shard_tier4_run(
         msgid_to_docs=msgid_to_docs,
         doc_to_msgids=doc_to_msgids,
         doc_hashes=doc_hashes,
+        runtime_metadata_value=runtime_metadata(catalog),
     )
     _write_cache(config_record.cache_path, payload)
     _log_shard_tier4(config_record, written, skipped, deleted, orphan_count,
@@ -2044,9 +1983,16 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
     po_stat = config_record.po_path.stat()
     po_mtime_ns = po_stat.st_mtime_ns
     po_size = po_stat.st_size
-    cache = _read_cache(config_record.cache_path)
+    cache = _read_cache(config_record.cache_path, allow_legacy=True)
+    migrating_identity = cache is not None and cache.get(CacheKey.VERSION) != _CACHE_VERSION
+    if migrating_identity:
+        # Legacy maps omitted msgctxt. Never trust any tier or partial index.
+        # Reconcile shard bytes without deleting the Sphinx environment.
+        cache = None
+        if not config_record.quiet:
+            print("smart_mo_compile: semantic identity migration; reconciling all shards")
     first_shard_run = cache is None
-    if first_shard_run:
+    if first_shard_run and not migrating_identity:
         _purge_stale_environment_pickle(
             config_record.doctree_dir, quiet=config_record.quiet,
         )

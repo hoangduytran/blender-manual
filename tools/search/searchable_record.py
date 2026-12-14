@@ -139,9 +139,11 @@ class SearchableRecord:
     html_pages: list[str]             # derived from locations
     section_keys: list[str]           # HTML anchor slug per location
     flags: list[str] = field(default_factory=list)   # e.g. ["fuzzy"]
-    msgctxt: str = ""   # gettext message context (msgctxt); "" when none.
-                        # PO-derived records leave this empty (the corpus uses
-                        # no msgctxt); the doctree extractor sets it if present.
+    msgctxt: str | None = ""  # preserve absent vs explicitly empty PO context
+    semantic_key: str = ""   # canonical complete gettext identity (PO records)
+    plural_index: int | None = None
+    msgid_plural: str | None = None
+    msgstr_plural: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

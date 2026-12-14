@@ -24,6 +24,9 @@ class POEntry:
     msgstr: str
     locations: list[tuple[str, int]] = field(default_factory=list)  # (rst_rel_path, line_no)
     flags: list[str] = field(default_factory=list)
+    msgctxt: str | None = None
+    msgid_plural: str | None = None
+    msgstr_plural: tuple[str, ...] = ()
 
 
 def read_po_file(po_path: Path) -> list[POEntry]:
@@ -62,6 +65,9 @@ def read_po_file(po_path: Path) -> list[POEntry]:
             msgstr=msgstr,
             locations=locations,
             flags=list(msg.flags),
+            msgctxt=msg.context,
+            msgid_plural=str(mid[1]) if isinstance(mid, (list, tuple)) and len(mid) > 1 else None,
+            msgstr_plural=tuple(str(v or '') for v in ms) if isinstance(ms, (list, tuple)) else (),
         ))
 
     return entries

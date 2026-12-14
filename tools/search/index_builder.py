@@ -47,6 +47,7 @@ else:
     from search.searchable_record import SearchableRecord  # type: ignore[import]
     from search.section_map import SectionMap, build_section_map, resolve_section_key  # type: ignore[import]
 
+from common.semantic_identity import message_key, search_forms
 from common.constants import (  # type: ignore[import-not-found]
     EMPTY_STRING,
     HTML_SUFFIX,
@@ -133,16 +134,28 @@ def build_records(
                 resolve_section_key(section_map, rst_rel_path, line_no)
             )
 
-        records.append(SearchableRecord(
-            msgid=entry.msgid,
-            msgstr=entry.msgstr,
-            msgid_stripped=_strip_tones(entry.msgid),
-            msgstr_stripped=_strip_tones(entry.msgstr),
-            locations=list(entry.locations),
-            html_pages=html_pages,
-            section_keys=section_keys,
-            flags=list(entry.flags),
-        ))
+        identity = message_key(
+            (entry.msgid, entry.msgid_plural) if entry.msgid_plural is not None else entry.msgid,
+            entry.msgctxt,
+        )
+        for msgid, msgstr, plural_index in search_forms(
+            entry.msgid, entry.msgstr, entry.msgid_plural, entry.msgstr_plural
+        ):
+            records.append(SearchableRecord(
+                msgid=msgid,
+                msgstr=msgstr,
+                msgid_stripped=_strip_tones(msgid),
+                msgstr_stripped=_strip_tones(msgstr),
+                locations=list(entry.locations),
+                html_pages=list(html_pages),
+                section_keys=list(section_keys),
+                flags=list(entry.flags),
+                msgctxt=entry.msgctxt,
+                semantic_key=identity,
+                plural_index=plural_index,
+                msgid_plural=entry.msgid_plural,
+                msgstr_plural=entry.msgstr_plural,
+            ))
 
     return records
 
@@ -155,10 +168,12 @@ def deduplicate_by_msgid(records: list[SearchableRecord]) -> list[SearchableReco
     we merge so each unique msgid becomes exactly one SearchableRecord with
     all locations concatenated.
     """
-    seen: dict[str, SearchableRecord] = {}
+    seen: dict[tuple, SearchableRecord] = {}
     for rec in records:
-        if rec.msgid not in seen:
-            seen[rec.msgid] = SearchableRecord(
+        identity = rec.semantic_key or message_key(rec.msgid, rec.msgctxt)
+        key = (identity, rec.plural_index, rec.msgid, rec.msgstr, tuple(sorted(rec.flags)))
+        if key not in seen:
+            seen[key] = SearchableRecord(
                 msgid=rec.msgid,
                 msgstr=rec.msgstr,
                 msgid_stripped=rec.msgid_stripped,
@@ -167,9 +182,14 @@ def deduplicate_by_msgid(records: list[SearchableRecord]) -> list[SearchableReco
                 html_pages=list(rec.html_pages),
                 section_keys=list(rec.section_keys),
                 flags=list(rec.flags),
+                msgctxt=rec.msgctxt,
+                semantic_key=identity,
+                plural_index=rec.plural_index,
+                msgid_plural=rec.msgid_plural,
+                msgstr_plural=rec.msgstr_plural,
             )
         else:
-            existing = seen[rec.msgid]
+            existing = seen[key]
             existing.locations.extend(rec.locations)
             existing.html_pages.extend(rec.html_pages)
             existing.section_keys.extend(rec.section_keys)
