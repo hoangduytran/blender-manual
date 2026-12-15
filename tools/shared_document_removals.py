@@ -64,13 +64,23 @@ def unlink_artifact(root, relative):
         os.close(fd)
 
 
+def source_path(app, env, doc):
+    return Path(app.srcdir) / env.doc2path(doc, base=False)
+
+
 def collect(app, env, added, changed, removed):
     """Save a retry record before Sphinx forgets its former owners."""
-    pending = read(app)
-    if removed:
-        for doc in removed:
-            safe_parts(doc)
+    previous = read(app)
+    pending = dict(previous)
+    for doc in previous.keys() | removed:
+        safe_parts(doc)
+        source = source_path(app, env, doc)
+        if source.exists() or source.is_symlink():
+            # A restored or newly excluded source no longer authorizes retirement.
+            pending.pop(doc, None)
+        elif doc in removed:
             pending[doc] = sorted(env.files_to_rebuild.get(doc, set()) | set(pending.get(doc, ())))
+    if previous != pending:
         durable_json(Path(app.doctreedir) / JOURNAL, pending)
     app._managed_document_removals = pending
     reread = {parent for doc, parents in pending.items() if doc not in env.found_docs
@@ -95,7 +105,7 @@ def finish(app, exception):
         raise ValueError(f"Unsafe managed doctree directory: {doctrees}")
     retired = []
     for doc in sorted(pending.keys() - app.env.found_docs):
-        source = Path(app.srcdir) / app.env.doc2path(doc, base=False)
+        source = source_path(app, app.env, doc)
         if source.exists() or source.is_symlink():
             raise RuntimeError(f"Document changed during removal; retry the build: {doc}")
         if doc not in StandardDomain._virtual_doc_names and doc not in app.config.html_additional_pages:
