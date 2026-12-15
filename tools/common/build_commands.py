@@ -85,10 +85,10 @@ def smart_mo_argv(config: MultiLanguageBuildConfig, code: str) -> list[str]:
 # Sphinx
 # ---------------------------------------------------------------------------
 
-def _sphinx_common_tail(config: MultiLanguageBuildConfig, code: str) -> list[str]:
+def _sphinx_common_tail(config: MultiLanguageBuildConfig, code: str, jobs: str | None = None) -> list[str]:
     record = config.for_language(code)
     return [
-        "-j", config.jobs,
+        "-j", config.jobs if jobs is None else jobs,
         "-D", f"language={record.language}",
         "-d", str(record.doctree_dir),
     ]
@@ -101,6 +101,7 @@ def sphinx_build_argv(
     quiet: bool = False,
     filenames: Sequence[str] = (),
     tags: Sequence[str] = (),
+    jobs: str | None = None,
 ) -> list[str]:
     """One-shot ``sphinx-build`` for one language."""
     record = config.for_language(code)
@@ -109,7 +110,7 @@ def sphinx_build_argv(
         "-b", config.builder,
         str(config.source_dir),
         str(record.output_dir),
-        *_sphinx_common_tail(config, code),
+        *_sphinx_common_tail(config, code, jobs),
     ]
     if quiet:
         argv.append("-q")

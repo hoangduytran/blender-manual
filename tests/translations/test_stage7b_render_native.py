@@ -9,7 +9,7 @@ import unittest
 import test_stage7b_identity_native as base
 from common import build_commands
 from translations import compiler_receipt, pending_invalidations
-from translations.render_acknowledgement import run_sphinx
+from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE, run_sphinx
 
 
 class NativeRenderTests(unittest.TestCase):
@@ -38,7 +38,8 @@ class NativeRenderTests(unittest.TestCase):
         time.sleep(0.7)
         self.assertFalse(proof.exists())
 
-    def render(self, mode="normal", after_child=None, during_child=None, source_events=()):
+    def render(self, mode="normal", after_child=None, during_child=None, source_events=(),
+               prioritize=False):
         self.config.write_snapshots()
         settings = (
             "import os, sys\n"
@@ -71,8 +72,13 @@ class NativeRenderTests(unittest.TestCase):
             "def record_read(app, docname, source):\n"
             "    with open(os.environ['FIXTURE_READ_LOG'], 'a') as stream:\n"
             "        stream.write(docname + '\\n')\n"
+            "def record_write(app, page, template, context, tree):\n"
+            "    if tree is not None:\n"
+            "        with open(os.environ['FIXTURE_WRITE_LOG'], 'a') as stream:\n"
+            "            stream.write(page + '\\n')\n"
             "def setup(app):\n"
             "    app.connect('html-page-context', interrupt)\n"
+            "    app.connect('html-page-context', record_write)\n"
             "    app.connect('source-read', record_read)\n"
         )
         conf = self.src / "conf.py"
@@ -80,10 +86,15 @@ class NativeRenderTests(unittest.TestCase):
             conf.write_text(settings, encoding="utf-8")
         env = build_commands.child_environment(self.config, "vi", source_events=source_events)
         env["FIXTURE_RENDER_MODE"] = mode
+        if prioritize:
+            env[PRIORITIZE_TRANSLATED_PAGE] = '1'
         read_log = self.root / "source-reads.log"
         read_log.unlink(missing_ok=True)
         env["FIXTURE_READ_LOG"] = str(read_log)
-        argv = build_commands.sphinx_build_argv(self.config, "vi")
+        write_log = self.root / "page-writes.log"
+        write_log.unlink(missing_ok=True)
+        env["FIXTURE_WRITE_LOG"] = str(write_log)
+        argv = build_commands.sphinx_build_argv(self.config, "vi", jobs='1' if prioritize else None)
         argv[:1] = [sys.executable, "-m", "sphinx"]
         paths = self.config.for_language("vi")
 
@@ -109,6 +120,7 @@ class NativeRenderTests(unittest.TestCase):
                     proc = subprocess.CompletedProcess(argv, child.returncode, stdout, stderr)
             elapsed = time.monotonic() - started
             self.last_reads = read_log.read_text().splitlines() if read_log.exists() else []
+            self.page_order = write_log.read_text().splitlines() if write_log.exists() else []
             self.last_html = sorted(name for name, stamp in metadata(paths.output_dir, ".html").items()
                                     if before_html.get(name) != stamp)
             self.last_doctrees = sorted(name for name, stamp in metadata(paths.doctree_dir, ".doctree").items()
@@ -128,6 +140,25 @@ class NativeRenderTests(unittest.TestCase):
 
     def state(self):
         return json.loads(compiler_receipt.receipt_path(self.cfg).read_text())[pending_invalidations.FIELD]
+
+    def test_edited_translation_renders_before_its_toctree_parent(self):
+        with (self.src / 'x.rst').open('a', encoding='utf-8') as stream:
+            stream.write('\n.. toctree::\n\n   y\n')
+        self.source_before = {path.name: base.fingerprint(path) for path in self.src.glob('*.rst')}
+        self.catalog.add('Y', 'Tiêu đề cũ', locations=[('manual/y.rst', 1)])
+        self.write()
+        self.compile()
+        self.render()
+        self.catalog.get('Y').string = 'Tiêu đề mới'
+        self.write()
+        self.compile()
+        self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ('y',))
+        self.render(prioritize=True)
+        self.assertEqual(self.page_order, ['y', 'x'])
+        self.assertEqual(self.last_reads, ['y'])
+        self.assertIn('Tiêu đề mới', self.html('y').read_text())
+        self.assertIn('Tiêu đề mới', self.html('x').read_text())
+        self.assertFalse(self.state()['pending'])
 
     def test_failed_and_interrupted_render_recover_unchanged_po(self):
         self.compile()

@@ -607,11 +607,20 @@ def run_live(args,config,launcher):
                     if not source_only and launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False):
                         raise RuntimeError(f'MO compilation failed: {code}')
                     compiled_includes[code] = includes
-                if not po_only or ticket(ShardRunConfig.from_build_config(config,code)).documents:
+                pending = ticket(shard_config).documents if po_only else ()
+                if not po_only or pending:
                     if po_only or (sources and launcher.commands.ENV_SOURCE_EVENTS in env):
                         from shared_stage5d_guard_preview import TARGETED_RESOURCES
                         env[TARGETED_RESOURCES] = '1'
-                    argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
+                    jobs = None
+                    if len(pending) == 1:
+                        from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
+                        env[PRIORITIZE_TRANSLATED_PAGE] = '1'
+                        # A parallel one-document read serializes the whole Sphinx
+                        # environment between the worker and its parent.
+                        jobs = '1'
+                    argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,
+                        filenames=filenames,tags=('shared_stage5d','shared_stage6'),jobs=jobs)
                     status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                 index = record.output_dir / 'searchindex.pkl.gz'

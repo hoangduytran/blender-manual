@@ -146,11 +146,26 @@ def _record_page_writes(builder, directory, documents):
     builder.handle_page = handle_page
 
 
+def _write_translation_first(builder, document):
+    """Let the edited page precede dependent output selected by Sphinx."""
+    write = builder.write_documents
+
+    def write_documents(documents):
+        if document in documents and len(documents) > 1:
+            write({document})
+            write(documents - {document})
+        else:
+            write(documents)
+
+    builder.write_documents = write_documents
+
+
 def _start_render(app):
     from common.build_config import MultiLanguageBuildConfig
     from common.constants import ENV_BUILD_CONFIG
     from translations.pending_invalidations import render_lock, ticket_locked
-    from translations.render_acknowledgement import RENDER_PROOF_ENV, write_ticket
+    from translations.render_acknowledgement import (PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
+                                                    write_ticket)
     from translations.smart_mo_compile import ShardRunConfig
 
     if not (directory := os.environ.get(RENDER_PROOF_ENV)):
@@ -168,6 +183,8 @@ def _start_render(app):
         app._translation_render_documents = ticket.documents
         if ticket.documents:
             _record_page_writes(app.builder, directory, ticket.documents)
+        if os.environ.get(PRIORITIZE_TRANSLATED_PAGE) == '1' and len(ticket.documents) == 1:
+            _write_translation_first(app.builder, ticket.documents[0])
         app._translation_render_lock = stack.pop_all()
 
 

@@ -9,6 +9,7 @@ from translations.pending_invalidations import RenderTicket, acknowledge
 
 
 RENDER_PROOF_ENV = "BF_RENDER_PROOF_DIR"
+PRIORITIZE_TRANSLATED_PAGE = "BF_PRIORITIZE_TRANSLATED_PAGE"
 
 
 def run_sphinx(config, code, argv, env, run):
