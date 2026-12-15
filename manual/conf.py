@@ -689,6 +689,10 @@ monkey_patch_babl_locale_dash()
 # Stage 5A actual-Manual comparison only; normal builds remain unchanged.
 if tags.has("shared_stage5") or tags.has("shared_stage5_native"):
     shared_assets_enabled = False
+if tags.has("shared_stage5d") or tags.has("shared_stage5_native"):
+    from translations.sphinx_ui import install as install_sphinx_ui
+
+    install_sphinx_ui()
 if tags.has("shared_stage5"):
     extensions.append("shared_manual_guard_preview")
 
@@ -705,7 +709,11 @@ def setup(app):
     from pathlib import Path
     from shared_resource_only_preview import MARKER
 
-    if not tags.has("shared_stage5d"):
+    if tags.has("shared_stage5d"):
+        app.add_config_value(
+            "managed_ui_fingerprint", getattr(app, "managed_ui_fingerprint", ""), "html", [str]
+        )
+    else:
         out = Path(app.outdir).resolve()
         for root in (out, out.parent):
             marker = root / MARKER

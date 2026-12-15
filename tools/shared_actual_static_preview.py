@@ -21,7 +21,7 @@ from unittest.mock import patch
 from shared_generated_preview import language_codes, validate_language
 from shared_resources_preview import atomic_copy, signature
 from shared_resource_only_preview import (ACTUAL_MANIFEST, ACTUAL_GENERATED,
-    owned_generated, prepare, managed_root)
+    generated_names, native_stemmers, owned_generated, prepare, managed_root)
 from shared_static_preview import package_roots
 from shared_unified_preview import load_manifest, save_manifest
 
@@ -44,10 +44,11 @@ def configure(repo, root, codes):
 
 
 def input_key(repo, values, roots):
-    # No RST or PO content is opened. Stat template and configuration inputs,
+    # No RST or PO content is opened while checking the preparation key. Stat template and configuration inputs,
     # and include installed distribution versions. A package modified in place
     # outside these roots requires --refresh-generated.
-    inputs = [Path(__file__), repo/'manual/conf.py']
+    inputs = [Path(__file__), repo/'manual/conf.py', repo/'tools/translations/sphinx_ui.py',
+              repo/'locale'/values['language']/'LC_MESSAGES/sphinx.po', *native_stemmers()]
     for base in [repo/'build_files/extensions', repo/'build_files/templates',
                  repo/'manual/_templates', repo/'build_files/theme',
                  repo/'tools/common', *roots, *(p.parent for p in roots if p.parent != repo)]:
@@ -84,13 +85,18 @@ def required_names(code, values):
     result = set(REQUIRED)
     if values.get('html_use_opensearch'):
         result.add('opensearch.xml')
-    if code == 'vi':
+    spec = importlib.util.find_spec('sphinx')
+    packaged = (Path(spec.origin).parent/'locale'/code/'LC_MESSAGES'/'sphinx.js'
+                if spec and spec.origin else None)
+    installed = Path(sys.prefix)/'share'/'sphinx'/'locale'/code/'sphinx.js'
+    if (packaged and packaged.is_file()) or installed.is_file():
         result.add('translations.js')
     return result
 
 
 def generated_inventory(static, physical, required, code):
     result = {}
+    allowed = generated_names()
     for p in static.rglob('*'):
         if p.is_symlink():
             raise ValueError(f'Native static symlink: {p}')
@@ -99,7 +105,7 @@ def generated_inventory(static, physical, required, code):
         name = p.relative_to(static).as_posix()
         if name in physical:
             raise RuntimeError(f'Unexpected native physical copy: {name}')
-        if name not in ACTUAL_GENERATED:
+        if name not in allowed:
             raise RuntimeError(f'Unclassified native static resource: {name}')
         result[name] = p
     if not required <= result.keys():

@@ -7,6 +7,8 @@ Generated assets are deliberately not claimed ready for production here.
 from __future__ import annotations
 import argparse
 import fcntl
+from functools import cache
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -21,6 +23,20 @@ ROOT = 'build-resource-preview-independent'
 MARKER = '.resource-only-v1'
 ACTUAL_MANIFEST = '.actual-static.json'
 ACTUAL_GENERATED = GENERATED | {'pygments_dark.css', '_stemmer.js'}
+
+
+@cache
+def native_stemmers():
+    """Only treat stemmers shipped by this Sphinx installation as generated."""
+    spec = importlib.util.find_spec('sphinx.search')
+    if spec is None or spec.origin is None:
+        return ()
+    search_dir = Path(spec.origin).parent
+    return tuple(sorted((search_dir / 'non-minified-js').glob('*-stemmer.js')))
+
+
+def generated_names():
+    return ACTUAL_GENERATED | {path.name for path in native_stemmers()}
 STABLE_LAYOUT = '.stable-image-links-v1'
 
 
@@ -40,7 +56,8 @@ def managed_root(repo, requested=None):
 def owned_generated(out):
     record = load_manifest(out/ACTUAL_MANIFEST)
     names = record.get('names', [])
-    if not isinstance(names, list) or not all(isinstance(n, str) and n in ACTUAL_GENERATED for n in names):
+    allowed = generated_names()
+    if not isinstance(names, list) or not all(isinstance(n, str) and n in allowed for n in names):
         raise ValueError(f'Invalid generated ownership: {out}')
     for name in names:
         p = out/'_static'/name
@@ -151,8 +168,8 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
     marker = root / MARKER
     if root.is_symlink() or (root.exists() and (not root.is_dir() or not marker.is_file() or marker.is_symlink())):
         raise ValueError(f'Refusing unmarked or linked resource root: {root}')
-    if shared_readonly and not (root/'en/index.html').is_file():
-        raise ValueError('Build English first to prepare the shared resources')
+    if shared_readonly and not marker.is_file():
+        raise ValueError('Prepare the shared resources before rendering a translated language')
     for source in (repo/'manual', repo/'manual/images', repo/'build_files', repo/'build_files/theme'):
         if source.is_symlink():
             raise ValueError(f'Linked project source root: {source}')
@@ -160,7 +177,8 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
     if not images:
         raise ValueError('No source images')
     static = collect([*(package_roots() if roots is None else roots), repo/'build_files/theme'])
-    if any(n.split('/')[0].casefold() in {g.casefold() for g in ACTUAL_GENERATED} for n in static):
+    generated = {name.casefold() for name in generated_names()}
+    if any(n.split('/')[0].casefold() in generated for n in static):
         raise ValueError('Physical static source conflicts with generated ownership')
     sources = {'_images':images, '_static':static}
     overrides = {}
@@ -171,7 +189,7 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
             own = override_inventory(repo,code,kind)
             if kind=='_images' and any('/' in n for n in own):
                 raise ValueError('Nested image override requires explicit mapping')
-            if kind=='_static' and any(n.split('/')[0].casefold() in {g.casefold() for g in ACTUAL_GENERATED} or n.endswith(('.jinja','_t')) for n in own):
+            if kind=='_static' and any(n.split('/')[0].casefold() in generated or n.endswith(('.jinja','_t')) for n in own):
                 raise ValueError('Generated/template override is not supported')
             validate_names({**common, **own})
             overrides[code][kind] = own

@@ -118,7 +118,12 @@ class Routing:
             if rel is None: continue
             parts=rel.parts
             if parts and parts[0]=='locale' and len(parts)>=3 and parts[1] in self.codes and p.suffix=='.po':
-                b.po.add(parts[1]); continue
+                if parts[2:] == ('LC_MESSAGES', 'sphinx.po'):
+                    b.resources.add(p)
+                    b.documents.add(parts[1])
+                else:
+                    b.po.add(parts[1])
+                continue
             if parts and parts[0]=='manual' and p.suffix in {'.rst','.txt','.inc','.frag'}:
                 b.sources.add(Path(*parts[1:]).as_posix()); continue
             if len(parts) > 1 and parts[0] == 'manual' and p not in modifications and (

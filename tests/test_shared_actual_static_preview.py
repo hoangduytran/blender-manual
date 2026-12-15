@@ -77,10 +77,10 @@ class ActualStaticTests(unittest.TestCase):
         self.assertEqual(link.resolve(), self.repo / ROOT / 'shared/_images/a.svg')
 
     def test_foreign_build_validates_english_preparation_without_publishing(self):
-        with self.assertRaisesRegex(ValueError, 'Build English first'):
+        with self.assertRaisesRegex(ValueError, 'Prepare the shared resources'):
             self.go(shared_readonly=True)
         self.go()
-        (self.repo / ROOT / 'en/index.html').touch()
+        self.assertFalse((self.repo / ROOT / 'en/index.html').exists())
         result = self.go(shared_readonly=True)
         self.assertEqual(set(result['per_language']), {'vi'})
         self.assertEqual(result['shared']['_images']['copied'], 0)
