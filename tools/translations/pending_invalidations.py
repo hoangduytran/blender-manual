@@ -14,6 +14,7 @@ import re
 import uuid
 
 FIELD = 'invalidation_state'
+FRAGMENT_BASE = 'mihr_fragment_base'
 VERSION = 1
 
 
@@ -188,7 +189,7 @@ def ticket(cfg, *, require_persisted_cache=False):
         return ticket_locked(cfg, require_persisted_cache=require_persisted_cache)
 
 
-def acknowledge_locked(cfg, token, documents, *, success):
+def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None):
     """A failed render acknowledges nothing; never erase newer generations.
 
     Caller must provide the exact successfully rendered ticket documents.
@@ -219,6 +220,10 @@ def acknowledge_locked(cfg, token, documents, *, success):
     validate(state, 'compiled')
     previous[FIELD] = state
     previous['unconsumed_intent_documents'] = sorted(state['pending'])
+    if fragment_base is not None and not state['pending']:
+        previous[FRAGMENT_BASE] = fragment_base
+    else:
+        previous.pop(FRAGMENT_BASE, None)
     durable_json(receipt_path(cfg), previous)
     return True
 

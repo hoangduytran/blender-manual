@@ -817,24 +817,23 @@ class DocsHandler(BaseHTTPRequestHandler):
             pass
 
     def _serve_html(self, fs_path: str, lang: str, ctype: str) -> None:
+        resource_version = None
+        if getattr(self, "stage6_external_watch", False):
+            from shared_stage6_http_preview import resource_token
+            resource_version = resource_token(self.build_dir, lang)
         with open(fs_path, "rb") as fh:
+            # Atomic publication can replace the path while this response is
+            # in flight. The reload token must describe the bytes we opened.
+            token = os.fstat(fh.fileno()).st_mtime
             raw = fh.read()
         text = _UPSTREAM_SWITCH_SCRIPT.sub("", raw.decode("utf-8", errors="replace"))
-
-        # Baseline mtime baked into the live-reload snippet: the page reloads
-        # once the server reports a newer mtime for this same file.
-        try:
-            token = os.path.getmtime(fs_path)
-        except OSError:
-            token = 0.0
 
         # Inject lang-switcher + search UI + live-reload before </body>
         snippet = _make_lang_switcher_js(lang, self.available_langs)
         if _SEARCH_AVAILABLE:
             snippet += _make_search_ui_snippet(lang)
-        if getattr(self, "stage6_external_watch", False):
-            from shared_stage6_http_preview import resource_token
-            token = max(token, resource_token(self.build_dir, lang))
+        if resource_version is not None:
+            token = max(token, resource_version)
         snippet += _make_livereload_js(f"{token:.6f}")
         idx = text.lower().rfind("</body>")
         if idx >= 0:

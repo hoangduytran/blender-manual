@@ -30,6 +30,8 @@ from uuid import uuid4
 from manual_acceptance_metrics import output_changes, snapshot
 
 VELOCITY = 'physics/particles/emitter/velocity'
+MIHR_PAGE = 'scene_layout/object/editing/transform/align_objects'
+MIHR_PARAGRAPH = 'The Align tool is used to align multiple selected objects so they line up on a specified axis.'
 ORIGINAL = 'Căn Chỉnh Đối Tượng [Object Align]'
 SUFFIX = ' Editing Some Text'
 REFERENCE = b'#: ../../manual/physics/particles/emitter/velocity.rst:21'
@@ -53,7 +55,7 @@ class VerifiedPage:
     received_at: float
 
 
-def translation_sample(data, original=None, *, msgid='Object Align', reference=REFERENCE):
+def translation_sample(data, original=None, *, msgid='Object Align', reference=REFERENCE, replacement=None):
     """Edit a literal translation matching an exact source reference."""
     source = f'msgid "{msgid}"'.encode()
     entries = re.split(rb'(\r?\n[ \t]*\r?\n)', data)
@@ -78,7 +80,8 @@ def translation_sample(data, original=None, *, msgid='Object Align', reference=R
         raise Conflict(f'{msgid} entry does not match the required singular translation')
     # Preserve the exact existing quoting and escape sequences.
     old = translations[0]
-    new = old[:-1] + SUFFIX.encode() + b'"'
+    new = (old[:-1] + SUFFIX.encode() + b'"' if replacement is None else
+           b'msgstr ' + json.dumps(replacement(current), ensure_ascii=False).encode())
     if new in data:
         raise Conflict('The benchmark translation is already present')
     entries[index] = re.sub(rb'(?m)^' + re.escape(old) + rb'(?=\r?$)', lambda _: new, block)
@@ -600,6 +603,11 @@ class Benchmark:
                 validate(counters)
             except Conflict as exc:
                 failure = ' '.join(filter(None, (failure, str(exc))))
+        if workload == 'mihr-paragraph':
+            counters.update(fragment_publications=log.count('MIHR fragment published '),
+                            fragment_matches=log.count('MIHR native page matches published fragment'),
+                            final_html_sha256={key: sha256(path.read_bytes()).hexdigest()
+                                                for key, path in http_files.items()})
         self.add({'case': case, 'trial': trial, 'workload': workload, 'saved_at': saved, 'started_monotonic': start,
                   'ended_monotonic': end, 'http_s': http, 'search_http_s': search,
                   'refresh_http_s': refresh, 'batch_s': batch,
@@ -751,6 +759,26 @@ class Benchmark:
 
         if self.args.removals_only:
             run_removal_matrix(self, po, IMAGE, Conflict)
+            return
+        if getattr(self.args, 'mihr_paragraph', False):
+            def revised(text):
+                return text.removesuffix('.') + ' trong bản xem thử.'
+
+            reference = f'#: ../../manual/{MIHR_PAGE}.rst:12'.encode()
+            original, changed = translation_sample(po.original, msgid=MIHR_PARAGRAPH, reference=reference,
+                                                   replacement=revised)
+            page = f'/vi/{MIHR_PAGE}.html'
+            path = self.root / page.lstrip('/')
+            parent = self.publication_scope('vi')
+            for trial in range(1, self.args.repeats + 1):
+                for label, data, present, absent in (
+                        ('MIHR paragraph edit', changed, revised(original), None),
+                        ('MIHR paragraph restoration', po.original, original, revised(original))):
+                    self.measure(label, trial, po, data, {'vi': lambda: self.translation_page(page, present, absent=absent)},
+                                 validate=lambda row: po_scope(row, 'vi', (MIHR_PAGE,), parent),
+                                 reload_paths={'vi': page}, http_files={'vi': path}, grace=8,
+                                 search_checks={'vi': lambda: page in self.search_pages('vi', present)},
+                                 workload='mihr-paragraph')
             return
         samples = {}
         for lang in self.languages:
@@ -1349,6 +1377,8 @@ def main():
     focused.add_argument('--po-only', action='store_true', help='Run only the Object Align edit and restoration')
     focused.add_argument('--po-supplemental', action='store_true',
                          help='Time an independent page and one translation referenced by two pages')
+    focused.add_argument('--mihr-paragraph', action='store_true',
+                         help='Time an existing Vietnamese plain-text Manual paragraph against native rendering')
     focused.add_argument('--po-burst', action='store_true',
                          help='Restore each edited translation as soon as its HTTP page is available')
     focused.add_argument('--source-only', action='store_true', help='Run only the shared RST edit and restoration')

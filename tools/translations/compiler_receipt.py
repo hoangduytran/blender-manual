@@ -121,6 +121,7 @@ class Receipt:
         previous, corrupt = read_previous(self.path, cfg.language)
         self.previous_compilation = previous is not None and previous['status'] == 'compiled'
         self.search_ack = (previous or {}).get(SEARCH_ACK)
+        self.fragment_base = (previous or {}).get(pending.FRAGMENT_BASE)
         self.search_entries = None
         self.recovery = set((previous or {}).get('recovery_documents', []))
         # Checkpoint 02 has no render acknowledgement API. Preserve earlier
@@ -281,6 +282,8 @@ class Receipt:
                    unresolved_source_references=cache.get(UNRESOLVED,[]),
                    recovery_status='reconciled_interruption' if self.interrupted else ('baseline_unknown' if self.old is None else 'normal'),
                    reconciliation_required=bool(self.recovery or self.old is None))
+        if self.track_pending_mo and self.fragment_base is not None and not self.interrupted:
+            rec[pending.FRAGMENT_BASE] = self.fragment_base
         if self.track_pending_mo and len(state['pending']) == 1:
             document, = state['pending']
             signature = self.pending_mo(document)

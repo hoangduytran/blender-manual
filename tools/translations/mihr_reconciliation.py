@@ -166,7 +166,9 @@ class ReconciliationProof:
         parents.update((self.cfg.record.output_dir / doc).parent for doc in dependent_html)
         for parent in parents:
             fsync_directory(parent)
+        fragment = getattr(app, '_mihr_fragment', None)
         self.file.write_text(json.dumps({
+            'fragment_base': fragment.seed(after) if fragment is not None else None,
             'ticket': asdict(self.ticket), 'inputs': self.inputs, 'sources': self.sources,
             'outputs': after, 'dependent_html': dependent_html,
         }), encoding='utf-8')
@@ -193,7 +195,8 @@ def acknowledge_reconciled(cfg, directory, ticket, completed):
                     or state['sources'] != _source_versions(cfg.srcdir, state['sources'])
                     or state['inputs'] != _inputs(cfg, ticket)):
                 raise RuntimeError('MIHR inputs or durable outputs changed before acknowledgement')
-            acknowledge_locked(cfg, ticket, completed, success=True)
+            acknowledge_locked(cfg, ticket, completed, success=True,
+                               fragment_base=state.get('fragment_base'))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise ReconciliationError('Missing or invalid durable MIHR document state proof') from exc
     except RuntimeError as exc:

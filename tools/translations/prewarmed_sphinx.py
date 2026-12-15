@@ -295,7 +295,7 @@ def _environment_snapshot(app, stage):
             native.open = open_file
 
 
-def _atomic_target_page(builder, document, proof, published):
+def _atomic_target_page(builder, document, proof, published, fragment=None):
     write = builder.handle_page
 
     def handle_page(pagename, addctx, templatename='page.html', *, outfilename=None, event_arg=None):
@@ -312,10 +312,15 @@ def _atomic_target_page(builder, document, proof, published):
             # The native proof hook compared the rendered bytes against this file.
             if not (proof/'0').is_file():
                 raise RuntimeError('Sphinx did not finish writing the translated page')
-            staged.chmod(target.stat().st_mode & 0o777 if target.exists() else 0o644)
-            with staged.open('rb') as stream:
-                os.fsync(stream.fileno())
-            os.replace(staged, target)
+            if fragment is not None and fragment.reuse_page(target):
+                print('MIHR native page matches published fragment', flush=True)
+            else:
+                staged.chmod(target.stat().st_mode & 0o777 if target.exists() else 0o644)
+                with staged.open('rb') as stream:
+                    os.fsync(stream.fileno())
+                os.replace(staged, target)
+                if fragment is not None and fragment.published is not None:
+                    print('MIHR replaced early HTML with the native page', flush=True)
             published()
             return result
         finally:
@@ -354,8 +359,16 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile):
             raise RuntimeError('Prewarmed Sphinx requires one pending translated document')
         if sidebar is not None:
             sidebar.install()
+        fragment = getattr(app, '_mihr_fragment', None)
+        if fragment is not None and getattr(app, '_tracked_documents_installed', False):
+            try:
+                if fragment.publish():
+                    print(f'MIHR fragment published {cfg.language} generation {fragment.proof.ticket.generation}',
+                          flush=True)
+            except Exception as exc:
+                print(f'MIHR using native page: {exc}', flush=True)
         with _environment_snapshot(app, Path(stage)) as published:
-            _atomic_target_page(app.builder, app._translation_render_documents[0], proof, published)
+            _atomic_target_page(app.builder, app._translation_render_documents[0], proof, published, fragment)
             app.build()
             if app.statuscode:
                 raise RuntimeError(f'Prewarmed Sphinx failed with status {app.statuscode}')

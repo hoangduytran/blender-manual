@@ -156,3 +156,31 @@ HTTP, acknowledgement and search separately. This checkpoint uses native
 full-document rendering and the browser's existing JavaScript REPEAT pills.
 Fragment and subtree rendering, occurrence selection, and DOM patches are
 subsequent integration checkpoints.
+
+## Compare a safe MIHR paragraph with native rendering
+
+Run this from a disposable full Manual checkout with a warm `author-preview`
+root. Keep the normal durable gate enabled in both runs. The fragment option
+adds early publication for one plain-text paragraph. Its first eligible
+native render records the paragraph and page versions so the next save can
+use them. Later saves fall back to native rendering if the identity, source,
+cached outputs, or compiler generation differs.
+
+```bash
+export BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1
+for fragment in 0 1; do
+    python3 -B tools/launcher.py build --build-root author-preview \
+        --langs en,vi,fr --jobs auto --local || break
+    BF_LIVEHTML_MIHR_FRAGMENT="$fragment" python3 -B tests/manual_warm_benchmark.py \
+        --build-root author-preview --langs en,vi,fr --fast-livehtml \
+        --mihr-paragraph --repeats 5 --poll-ms 10 || break
+done
+```
+
+Compare the same edit and exact restoration from trial 2 onward. Check the
+watcher log for `MIHR fragment published` and
+`MIHR native page matches published fragment`. The JSON results contain
+those counts, the final page SHA-256, HTTP time, reload signal time, durable
+render acknowledgement, and search time. The native page bytes must match
+across modes. This workload measures a single Vietnamese paragraph on Align
+Objects. It qualifies only that safe class of edit.

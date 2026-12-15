@@ -115,7 +115,7 @@ def _output_version(path):
     return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
 
 
-def _record_page_writes(builder, directory, documents, reconciliation=None):
+def _record_page_writes(builder, directory, documents, reconciliation=None, fragment=None):
     """Record a page only when Sphinx wrote the complete HTML it rendered."""
     original = builder.handle_page
     positions = {doc: index for index, doc in enumerate(documents)}
@@ -145,6 +145,11 @@ def _record_page_writes(builder, directory, documents, reconciliation=None):
             if reconciliation is not None:
                 reconciliation.record_html(pagename, builder.get_output_path(pagename), expected)
             if pagename in positions:
+                if fragment is not None:
+                    try:
+                        fragment.confirm_native_paragraph(event_arg, addctx.get('body'), expected)
+                    except Exception as exc:
+                        logger.info('MIHR native paragraph proof unavailable: %s', exc)
                 (directory / str(positions[pagename])).touch()
 
     builder.handle_page = handle_page
@@ -168,7 +173,7 @@ def _write_translation_first(builder, document, reconciliation=None):
 
 def _start_render(app):
     from common.build_config import MultiLanguageBuildConfig
-    from common.constants import ENV_BUILD_CONFIG
+    from common.constants import ENV_BUILD_CONFIG, ENV_MIHR_FRAGMENT
     from translations.pending_invalidations import render_lock, ticket_locked
     from translations.render_acknowledgement import (
         MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, write_ticket,
@@ -196,12 +201,17 @@ def _start_render(app):
         write_ticket(directory, ticket)
         app._translation_render_documents = ticket.documents
         reconciliation = None
+        fragment = None
         if os.environ.get(MIHR_DURABLE_RENDER) == '1':
             from translations.mihr_reconciliation import ReconciliationProof
             reconciliation = ReconciliationProof(app, cfg, directory, ticket)
             app._mihr_reconciliation = reconciliation
+            if os.environ.get(ENV_MIHR_FRAGMENT) == '1':
+                from translations.mihr_fragment import FragmentRender
+                fragment = FragmentRender(app, reconciliation)
+                app._mihr_fragment = fragment
         if ticket.documents:
-            _record_page_writes(app.builder, directory, ticket.documents, reconciliation)
+            _record_page_writes(app.builder, directory, ticket.documents, reconciliation, fragment)
         if len(ticket.documents) == 1 and (
                 reconciliation is not None or os.environ.get(PRIORITIZE_TRANSLATED_PAGE) == '1'):
             _write_translation_first(app.builder, ticket.documents[0], reconciliation)
@@ -240,6 +250,9 @@ def _finish_render(app, exception):
 
 
 def setup(app):
+    from translations.mihr_fragment import CaptureFragmentSource
+
+    app.add_transform(CaptureFragmentSource)
     app.connect("builder-inited", _start_render)
     app.connect("env-get-outdated", _env_get_outdated)
     app.connect("env-get-outdated", _source_event_outdated)

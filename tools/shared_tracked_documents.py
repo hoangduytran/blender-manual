@@ -79,6 +79,7 @@ def install(app):
             del env.find_files
             del env.get_outdated_files
 
+    app._tracked_documents_installed = True
     builder.read = tracked_read
     builder.get_outdated_docs = lambda: iter(documents)
     print(f'STAGE6 reused Sphinx inventory for {len(documents)} document(s)', flush=True)
