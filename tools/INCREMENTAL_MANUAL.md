@@ -51,9 +51,32 @@ native tests.
 
 ```bash
 cd "$BLENDER_DOC_EN" || exit 1
+BF_SHARED_STAGE5D=1 python tools/launcher.py resources --lang vi --local
+BF_SHARED_STAGE5D=1 python tools/launcher.py build --langs en,vi --local
+BF_SHARED_STAGE6=1 python tools/launcher.py livehtml --lang vi --local
 BF_SHARED_STAGE6=1 python tools/launcher.py liveall --langs en,vi --local
 BF_SHARED_STAGE6=1 python tools/launcher.py stop
 ```
+
+Use `build` for one-shot HTML and search output, `livehtml` for one language,
+and `liveall` for the selected languages. Start one live command per checkout.
+`--port` selects the local HTTP port, `--no-open` suppresses browser launch and
+`--jobs` sets Sphinx parallelism. `--local` disables online intersphinx refresh
+and enables verified warm startup. The managed layout requires its dedicated
+output root and the feature branch. Live mode requires `BF_NO_TOUCH_RST=1`,
+which is the default.
+
+Place language overrides in `locale/<lang>/_images/` (or the historical
+`images/` spelling) and `locale/<lang>/_static/`. Use one image spelling per
+relative name and keep image overrides flat. Removing an override restores
+the shared link. Generated assets such as `documentation_options.js` and
+`pygments.css` stay in the owning language's output.
+
+The managed root contains `shared/_images`, `shared/_static` and one HTML
+directory per language. Under that same root, `.doctrees/<lang>` holds Sphinx
+state, `.i18n_shards/locale/<lang>/LC_MESSAGES` holds document MO shards, and
+`.translation_cache` holds compiler state and pending generations. Resource
+manifests and warm-start receipts are stored beside those directories.
 
 Restart the same command after an interruption to reconcile pending work.
 Preserve the resource directory and its receipt files for diagnosis. Use the
@@ -137,6 +160,20 @@ The process log records resource directory enumeration, metadata checks,
 content opens and hashing, geometry calls, and PO and RST parsing. Pair
 the process rows with the monotonic timestamps from the scenario log. The
 scenario log also records symlink replacements and other output changes.
+Run the `resources` suite with `BF_READ_AUDIT_BATCHES=1` to get per-event
+watcher records. Rows with scope `watcher_batch` are subsets of the watcher's
+process totals.
+
+### Remaining measured I/O
+
+Same-geometry resource edits can publish a replacement without invoking
+Sphinx, but resource events still run broad directory reconciliation. A
+future fast path can consume exact watcher paths while keeping full
+reconciliation for startup, incomplete event information and recovery.
+Genuine document renders still read static assets for templates and URL
+checksums. A formatting-only catalog edit still parses the catalog once.
+Verified startup scans metadata, and a return to one-shot mode after live
+edits can run native freshness checks and refresh auxiliary outputs.
 
 Translated renders run in their own process group. The launcher stops that
 group after a render error so worker processes cannot keep writing HTML,

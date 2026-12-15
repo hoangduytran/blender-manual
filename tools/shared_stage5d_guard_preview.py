@@ -4,7 +4,7 @@ from pathlib import Path, PurePosixPath
 from shared_resource_only_preview import ROOT, MARKER, owned_generated, override_inventory
 from shared_unified_preview import load_manifest
 from shared_resources_preview import signature
-from shared_direct_urls_preview import page_context
+from shared_resource_urls import page_context
 
 
 def scope(app):

@@ -18,6 +18,8 @@ if log:
     original_readlink = os.readlink
     original_exit = os._exit
     started = time.monotonic()
+    batch = None
+    batch_audit = os.environ.get("BF_READ_AUDIT_BATCHES") == "1"
     assets = ("/manual/images", "/build_files/theme", "/_images", "/_static", "/locale/vi/images")
 
     def path_string(path):
@@ -56,11 +58,23 @@ if log:
                 metrics["catalog_read_opens"] += 1
 
     def profile(frame, event, arg):
-        if event != "call":
-            return
+        global batch
         code = frame.f_code
         function = code.co_name
         filename = code.co_filename
+        if (batch_audit and code.co_qualname == "Coordinator.process"
+                and filename.endswith("/tools/shared_stage6_watch_preview.py")):
+            if event == "call":
+                batch = (time.monotonic(), metrics.copy(), asset_reads.copy(), asset_scans.copy())
+            elif event == "return" and batch is not None:
+                begin, counts, reads, scans = batch
+                batch = None
+                delta = metrics - counts
+                if delta:
+                    emit(begin, delta, asset_reads - reads, asset_scans - scans, "watcher_batch")
+            return
+        if event != "call":
+            return
         if function == "load_po" and filename.endswith("/sphinx_intl/catalog.py"):
             metrics["catalog_parses"] += 1
         elif function == "read_doc" and filename.endswith("/sphinx/builders/__init__.py"):
@@ -87,24 +101,27 @@ if log:
                 except OSError:
                     pass
 
-    def flush():
-        sys.setprofile(None)
-        if not metrics:
-            return
-        data = json.dumps({"pid": os.getpid(), "command": sys.argv[0], "started": started,
-                           "ended": time.monotonic(), "counts": dict(metrics),
-                           "asset_reads": dict(asset_reads), "asset_scans": dict(asset_scans)}) + "\n"
+    def emit(begin, counts, reads, scans, scope):
+        data = json.dumps({"pid": os.getpid(), "command": sys.argv[0], "started": begin,
+                           "ended": time.monotonic(), "scope": scope, "counts": dict(counts),
+                           "asset_reads": dict(reads), "asset_scans": dict(scans)}) + "\n"
         fd = os.open(log, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
         try:
             os.write(fd, data.encode())
         finally:
             os.close(fd)
+
+    def flush():
+        sys.setprofile(None)
+        if metrics:
+            emit(started, metrics, asset_reads, asset_scans, "process")
         metrics.clear()
         asset_reads.clear()
         asset_scans.clear()
 
     def after_fork():
-        global started
+        global started, batch
+        batch = None
         metrics.clear()
         asset_reads.clear()
         asset_scans.clear()
