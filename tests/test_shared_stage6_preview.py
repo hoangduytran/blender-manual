@@ -179,6 +179,22 @@ class Stage6Tests(unittest.TestCase):
         self.assertEqual(published, [('index.rst',), ('another.rst', 'index.rst')])
         self.assertFalse(self.c.pending_search)
 
+    def test_watcher_coalesces_edits_without_losing_structural_events(self):
+        stream = EventStream(self.router)
+        for _ in range(200):
+            stream._record([(True, self.rst)])
+        stream._record([(False, self.rst), (True, self.po)])
+        stream._record([(True, self.rst)])
+        self.assertEqual(stream.available.qsize(), 1)
+        self.assertEqual(stream.get(timeout=0), {self.rst, self.po})
+        self.assertEqual(stream.modifications, {self.po})
+        with self.assertRaises(queue.Empty):
+            stream.get(timeout=0)
+        stream.MAX_PENDING_PATHS = 1
+        with self.assertRaisesRegex(RuntimeError, 'restart to reconcile'):
+            stream._record([(True, self.rst), (True, self.po)])
+        self.assertFalse(stream.pending)
+
     def test_actual_native_events_idle_burst_feedback_restart(self):
         # Real watchfiles backend, not a mock. No polling fallback requested.
         for run in range(2):

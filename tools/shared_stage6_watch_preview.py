@@ -306,49 +306,95 @@ def affected_documents(root, codes, changes, removed, previous=None):
 
 
 class EventStream:
-    """watchfiles is already used by sphinx-autobuild. Native OS backend only."""
+    """Coalesce native watcher events while a build owns the coordinator."""
+    MAX_PENDING_PATHS = 32_768
+
     def __init__(self, router, *, debounce=300, step=50):
-        self.router=router; self.debounce=debounce; self.step=step
-        self.queue=queue.Queue(); self.stop=threading.Event(); self.ready=threading.Event()
-        self.thread=threading.Thread(target=self._run,name='stage6-os-events',daemon=True)
+        self.router = router
+        self.debounce = debounce
+        self.step = step
+        self.available = queue.Queue(maxsize=1)
+        self.lock = threading.Lock()
+        self.pending = {}
+        self.failure = None
+        self.closed = False
+        self.stop = threading.Event()
+        self.ready = threading.Event()
+        self.thread = threading.Thread(target=self._run, name='stage6-os-events', daemon=True)
+
+    def _notify(self):
+        try:
+            self.available.put_nowait(None)
+        except queue.Full:
+            pass
+
+    def _record(self, events):
+        with self.lock:
+            for modified, path in events:
+                # Once a structural event is observed, an in-place edit cannot mask it.
+                self.pending[path] = self.pending.get(path, True) and modified
+                if len(self.pending) > self.MAX_PENDING_PATHS:
+                    self.pending.clear()
+                    raise RuntimeError('Too many source changes arrived during a build; restart to reconcile')
+            self._notify()
+
     def _run(self):
         try:
             from watchfiles import watch, Change, DefaultFilter
-            filt=DefaultFilter()
-            def accept(change,path):
-                p=Path(path)
-                return p==self.router.control/'stop' or (filt(change,path) and not any(x.startswith('.actual-static-') for x in p.parts))
+            filt = DefaultFilter()
+
+            def accept(change, path):
+                p = Path(path)
+                return p == self.router.control/'stop' or (
+                    filt(change, path) and not any(x.startswith('.actual-static-') for x in p.parts)
+                )
+
             for events in watch(*self.router.watch_roots, watch_filter=accept,
-                    debounce=self.debounce,step=self.step,stop_event=self.stop,
-                    rust_timeout=1000,yield_on_timeout=True,force_polling=False,raise_interrupt=False):
+                                debounce=self.debounce, step=self.step, stop_event=self.stop,
+                                rust_timeout=1000, yield_on_timeout=True, force_polling=False,
+                                raise_interrupt=False):
                 self.ready.set()
                 if events:
-                    self.queue.put({(change == Change.modified, Path(path)) for change, path in events})
-        except BaseException as exc:
-            self.queue.put(exc); self.ready.set()
+                    self._record((change == Change.modified, Path(path)) for change, path in events)
+        except Exception as exc:
+            with self.lock:
+                self.failure = exc
+            self.ready.set()
         finally:
-            self.queue.put(None)
+            with self.lock:
+                self.closed = True
+                self._notify()
+
     def __enter__(self):
         self.thread.start()
         if not self.ready.wait(10):
-            self.stop.set(); self.thread.join(3); raise RuntimeError('Native watcher startup timed out')
+            self.stop.set()
+            self.thread.join(3)
+            raise RuntimeError('Native watcher startup timed out')
         return self
-    def __exit__(self,*args):
-        self.stop.set(); self.thread.join(5)
-        if self.thread.is_alive(): raise RuntimeError('Watcher failed to stop')
+
+    def __exit__(self, *args):
+        self.stop.set()
+        self.thread.join(5)
+        if self.thread.is_alive():
+            raise RuntimeError('Watcher failed to stop')
+
     def get(self, timeout=None):
-        item=self.queue.get(timeout=timeout)
-        if isinstance(item,BaseException): raise RuntimeError('Native watcher failed') from item
-        if item is None: raise RuntimeError('Native watcher exited')
+        deadline = None if timeout is None else time.monotonic() + timeout
         while True:
-            try: more=self.queue.get_nowait()
-            except queue.Empty: break
-            if isinstance(more,BaseException) or more is None:
-                self.queue.put(more); break
-            item.update(more)
-        paths = {path for _, path in item}
-        self.modifications = paths - {path for modified, path in item if not modified}
-        return paths
+            remaining = None if deadline is None else max(0, deadline - time.monotonic())
+            self.available.get(timeout=remaining)
+            with self.lock:
+                if self.failure is not None:
+                    raise RuntimeError(f'Native watcher failed: {self.failure}') from self.failure
+                if self.pending:
+                    events, self.pending = self.pending, {}
+                    self.modifications = {path for path, modified in events.items() if modified}
+                    if self.closed:
+                        self._notify()
+                    return set(events)
+                if self.closed:
+                    raise RuntimeError('Native watcher exited')
 
 
 @dataclass(frozen=True)
