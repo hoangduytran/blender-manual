@@ -103,12 +103,11 @@ def load_index(pkl_path: Path, lang: str) -> LoadedIndex:
     blocks until the first load completes, then reads from cache.
     Pre-partitions batches at load time so no slicing is needed at query time.
 
-    The cache is mtime-aware: if *pkl_path* has been rewritten since it was
-    cached (e.g. by the doctree extension for English, or a manual rebuild)
-    the index is reloaded automatically — no explicit invalidate or server
-    restart needed. The PO watcher's invalidate_cache() still works and is
-    complementary.
+    A cache hit requires the same index path and modification time. A request
+    for a different build root or a rewritten index reloads the records.
+    The PO watcher can still invalidate the cache explicitly.
     """
+    pkl_path = pkl_path.absolute()
     try:
         mtime = pkl_path.stat().st_mtime
     except OSError:
@@ -116,7 +115,7 @@ def load_index(pkl_path: Path, lang: str) -> LoadedIndex:
 
     def is_cache_fresh(entry: LoadedIndex | None) -> TypeGuard[LoadedIndex]:
         """True when *entry* is cached and matches the pickle on disk."""
-        return entry is not None and entry.mtime == mtime
+        return entry is not None and entry.pkl_path == pkl_path and entry.mtime == mtime
 
     # Fast path: serve from cache without locking when it is already fresh.
     cached = _cache.get(lang)
@@ -130,14 +129,15 @@ def load_index(pkl_path: Path, lang: str) -> LoadedIndex:
         if not is_cache_fresh(cached):
             with gzip.open(pkl_path, "rb") as fh:
                 records: list[SearchableRecord] = pickle.load(fh)
-            _cache[lang] = LoadedIndex(
+            cached = LoadedIndex(
                 records=records,
                 batches=_make_batches(records, _n_workers()),
                 lang=lang,
                 pkl_path=pkl_path,
                 mtime=mtime,
             )
-    return _cache[lang]
+            _cache[lang] = cached
+        return cached
 
 
 def load_index_for(
