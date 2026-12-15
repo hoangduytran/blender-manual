@@ -121,6 +121,8 @@ def build_records(
     rst_prefix: str,
     rst_suffix: str,
     html_suffix: str,
+    *,
+    check_source_ownership: bool = False,
 ) -> list[SearchableRecord]:
     """Convert PO entries to SearchableRecord objects with pre-stripped fields."""
     records: list[SearchableRecord] = []
@@ -128,7 +130,15 @@ def build_records(
         html_pages: list[str] = []
         section_keys: list[str] = []
 
-        for rst_rel_path, line_no in entry.locations:
+        locations = entry.locations
+        if check_source_ownership:
+            locations = [(path, line) for path, line in locations
+                         if not (path.startswith(rst_prefix) and path.endswith(rst_suffix))
+                         or path in section_map]
+            if entry.locations and not locations:
+                continue
+
+        for rst_rel_path, line_no in locations:
             html_pages.append(rst_to_html_page(rst_rel_path, lang, rst_prefix, rst_suffix, html_suffix))
             section_keys.append(
                 resolve_section_key(section_map, rst_rel_path, line_no)
@@ -146,7 +156,7 @@ def build_records(
                 msgstr=msgstr,
                 msgid_stripped=_strip_tones(msgid),
                 msgstr_stripped=_strip_tones(msgstr),
-                locations=list(entry.locations),
+                locations=list(locations),
                 html_pages=list(html_pages),
                 section_keys=list(section_keys),
                 flags=list(entry.flags),
@@ -224,6 +234,7 @@ def build_index(
     html_suffix: str = HTML_SUFFIX,
     entries: list[POEntry] | None = None,
     sections: SectionMap | None = None,
+    check_source_ownership: bool = False,
     before_publish=None,
 ) -> list[SearchableRecord]:
     """Full pipeline: parse PO → scan RST → build records → write pickle."""
@@ -239,7 +250,8 @@ def build_index(
     debug_log("  %d RST files mapped", len(section_map))
 
     debug_log("Building records …")
-    records = build_records(entries, section_map, lang, rst_prefix, rst_suffix, html_suffix)
+    records = build_records(entries, section_map, lang, rst_prefix, rst_suffix, html_suffix,
+                            check_source_ownership=check_source_ownership)
     records = deduplicate_by_msgid(records)
     debug_log("  %d unique msgids", len(records))
 
@@ -253,14 +265,19 @@ def build_index(
 def build_compiled_index(config, language, out_path, *, source_events=None):
     """Index the accepted compiler input and acknowledge independently of HTML."""
     from shared_stage7_section_cache_preview import build_live_sections
+    from shared_resource_only_preview import managed_root
     from translations import compiler_receipt as receipt
     from translations.pending_invalidations import render_lock
     from translations.smart_mo_compile import ShardRunConfig, _read_cache
 
     cfg = ShardRunConfig.from_build_config(config, language)
     expected = cfg.record.output_dir / SEARCH_INDEX_FILENAME
-    if out_path.resolve() != expected.resolve() or out_path.is_symlink():
+    out_path = out_path.absolute()
+    if out_path != expected or out_path.resolve() != out_path or out_path.is_symlink():
         raise ValueError("Search index destination does not match the build configuration")
+    if any(os.environ.get(flag) == "1" for flag in
+           ("BF_MANAGED_BUILD", "BF_SHARED_STAGE5D", "BF_SHARED_STAGE6")):
+        managed_root(config.project_root, config.build_root)
     with render_lock(cfg):
         path = receipt.receipt_path(cfg)
         state, corrupt = receipt.read_previous(path, language)
@@ -283,12 +300,12 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             if receipt.input_signature(cfg.po_path) != signature:
                 raise RuntimeError("PO changed during search preparation; recompile before retrying")
 
-        dirty = None if source_events is None else [name for name in source_events if name.endswith(".rst")]
-        sections = build_live_sections(cfg.srcdir, out_path, dirty=dirty)
+        dirty = None if source_events is None else [name for name in source_events if name.endswith((".rst", "/"))]
+        sections, check_source_ownership = build_live_sections(config, out_path, dirty=dirty)
         section_fingerprint = semantic_digest(
             (name, [(section.start_line, section.end_line, section.anchor, section.title)
                     for section in ranges])
-            for name, ranges in sections.items()
+            for name, ranges in sections.items() if ranges or check_source_ownership
         )
         check_input()
         if accepted and acknowledgement.get("section_fingerprint") == section_fingerprint:
@@ -306,7 +323,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             print("SEARCH inputs reused from compiler", flush=True)
         check_input()
         build_index(cfg.po_path, cfg.srcdir, out_path, language, entries=entries, sections=sections,
-                    before_publish=check_input)
+                    check_source_ownership=check_source_ownership, before_publish=check_input)
         if receipt.input_signature(cfg.po_path) != signature:
             raise RuntimeError("PO changed during index publication; recompile before retrying")
         state[receipt.SEARCH_ACK] = {

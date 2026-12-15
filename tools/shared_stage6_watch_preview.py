@@ -88,7 +88,7 @@ class Routing:
         candidates = {p for p in (repo/'manual',repo/'locale',repo/'build_files',repo/'tools',self.control,*self.config_roots,*roots) if p.is_dir()}
         self.watch_roots = sorted(p for p in candidates if not any(q!=p and below(p,q) is not None for q in candidates))
 
-    def route(self, paths):
+    def route(self, paths, *, modifications=()):
         b = Batch()
         for p in paths:
             p = Path(p)
@@ -120,6 +120,11 @@ class Routing:
                 b.po.add(parts[1]); continue
             if parts and parts[0]=='manual' and p.suffix in {'.rst','.txt','.inc','.frag'}:
                 b.sources.add(Path(*parts[1:]).as_posix()); continue
+            if len(parts) > 1 and parts[0] == 'manual' and p not in modifications and (
+                p.is_dir() or (not p.suffix and not p.exists())
+            ):
+                b.sources.add(Path(*parts[1:]).as_posix() + '/')
+                continue
             if parts and parts[0] in {'manual','tools','build_files'} and p.suffix in {'.py','.jinja','.html','.xml','.rst','.txt','.inc'}:
                 b.configuration=True; b.resources.add(p); b.documents.update(self.codes)
         return b
@@ -352,7 +357,7 @@ class Coordinator:
     def process(self, paths, *, modifications=()):
         retrying = bool(self.pending)
         self.pending.update(paths)
-        b=self.router.route(self.pending)
+        b=self.router.route(self.pending, modifications=modifications)
         if b.stop: return False
         if not (b.resources or b.documents or b.sources or b.po or b.configuration or self.pending_full
                 or any(self.pending_documents.values()) or any(self.pending_sources.values())
@@ -485,6 +490,9 @@ def run_live(args,config,launcher):
             env=launcher.commands.child_environment(config,code,source_events=sources)
             record=config.for_language(code)
             po_only = record.is_translated and record.po_path.is_file() and po and docs == []
+            startup = docs is None and not sources and not po
+            if startup or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
+                env['BF_RECONCILE_SHARD_SOURCES'] = '1'
             filenames=[]
             for name in docs or []:
                 p=Path(name)
@@ -502,6 +510,10 @@ def run_live(args,config,launcher):
                     includes = read_includes(config.for_language('en').doctree_dir)
                     source_only = bool(sources) and not po and all(
                         (config.source_dir / name).is_file() for name in sources
+                    ) and all(
+                        (record.doctree_dir / (name[:-4] + '.doctree')).is_file()
+                        and (shard_config.shard_lc_dir / (name[:-4] + '.mo')).is_file()
+                        for name in sources if name.endswith('.rst')
                     ) and compiled_includes.get(code) == includes
                     if source_only:
                         try:
@@ -512,14 +524,13 @@ def run_live(args,config,launcher):
                         raise RuntimeError(f'MO compilation failed: {code}')
                     compiled_includes[code] = includes
                 if not po_only or ticket(ShardRunConfig.from_build_config(config,code)).documents:
-                    if po_only:
+                    if po_only or (sources and launcher.commands.ENV_SOURCE_EVENTS in env):
                         from shared_stage5d_guard_preview import TARGETED_RESOURCES
                         env[TARGETED_RESOURCES] = '1'
                     argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
                     status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                 index=record.output_dir/'searchindex.pkl.gz'
-                startup = docs is None and not sources and not po
                 if record.is_translated and record.po_path.is_file() and (po or sources or startup or not index.is_file()):
                     index_argv = [*launcher.commands.index_builder_argv(config,code), "--compiled"]
                     if startup or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):

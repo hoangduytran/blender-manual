@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import patch
 
 import test_stage7b_identity_native as base
-from shared_resource_only_preview import MARKER, ROOT
+from shared_resource_only_preview import MARKER
+from common.build_commands import ENV_SOURCE_EVENTS
 from search import index_builder, section_map
 from translations import compiler_receipt as receipt
 from translations import pending_invalidations, smart_mo_compile
@@ -25,7 +26,7 @@ class NativeSearchTests(unittest.TestCase):
 
     def test_search_reuses_catalog_and_headings_and_acknowledges_separately(self):
         self.config = base.MultiLanguageBuildConfig.from_inputs(
-            self.root, languages=["vi"], build_root=ROOT, no_intersphinx=True,
+            self.root, languages=["vi"], build_root=str(self.root / "owned-output"), no_intersphinx=True,
         )
         self.cfg = smart_mo_compile.ShardRunConfig.from_build_config(self.config, "vi")
         self.config.build_root.mkdir()
@@ -43,7 +44,9 @@ class NativeSearchTests(unittest.TestCase):
             self.write()
             self.compile()
             self.assertEqual(self.state()[receipt.SEARCH_ACK], old_ack)
-            with patch.object(section_map, "_scan_rst", side_effect=AssertionError("redundant RST scan")):
+            with (patch.object(section_map, "_scan_rst", side_effect=AssertionError("redundant RST scan")),
+                  patch("shared_stage7_section_cache_preview.Path.rglob",
+                        side_effect=AssertionError("redundant source discovery"))):
                 with patch.object(index_builder, "write_index", side_effect=OSError("injected failure")):
                     with self.assertRaises(OSError):
                         index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
@@ -54,6 +57,7 @@ class NativeSearchTests(unittest.TestCase):
                 self.assertNotEqual(new_output, old_output)
                 index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
                 self.assertEqual(base.fingerprint(output), new_output)
+            with patch.object(section_map, "_scan_rst", side_effect=AssertionError("redundant RST scan")):
                 index_builder.build_compiled_index(self.config, "vi", output, source_events=None)
                 self.assertEqual(base.fingerprint(output), new_output)
         with gzip.open(output, "rb") as stream:
@@ -73,6 +77,41 @@ class NativeSearchTests(unittest.TestCase):
                 index_builder.build_compiled_index(self.config, "vi", output, source_events=["y.rst"])
                 self.assertEqual([call.args[0].name for call in scan.call_args_list], ["y.rst"])
             self.assertNotEqual(base.fingerprint(output), new_output)
+
+    def test_deleted_document_with_po_locations_is_retired_and_restored(self):
+        directory = self.src / "temporary"
+        directory.mkdir()
+        document = directory / "page.rst"
+        text = "Removal example\n===============\n"
+        document.write_text(text)
+        self.catalog.add("Removal example", "Ví dụ xóa", locations=[("manual/temporary/page.rst", 1)])
+        self.write()
+        (self.config.build_root).mkdir()
+        (self.config.build_root / MARKER).touch()
+        output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
+        self.compile()
+        index_builder.build_compiled_index(self.config, "vi", output)
+        shard = self.cfg.shard_lc_dir / "temporary/page.mo"
+        self.assertTrue(shard.is_file())
+
+        def pages():
+            with gzip.open(output, "rb") as stream:
+                return {page for record in pickle.load(stream) for page in record.html_pages}
+
+        self.assertIn("/vi/temporary/page.html", pages())
+        with patch.dict("os.environ", {ENV_SOURCE_EVENTS: '["temporary/"]'}):
+            document.unlink()
+            directory.rmdir()
+            self.compile()
+            index_builder.build_compiled_index(self.config, "vi", output, source_events=["temporary/"])
+            self.assertFalse(shard.exists())
+            self.assertNotIn("/vi/temporary/page.html", pages())
+            directory.mkdir()
+            document.write_text(text)
+            self.compile()
+            index_builder.build_compiled_index(self.config, "vi", output, source_events=["temporary/"])
+        self.assertTrue(shard.is_file())
+        self.assertIn("/vi/temporary/page.html", pages())
 
     def test_damaged_index_and_newer_po_do_not_get_acknowledged(self):
         output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"

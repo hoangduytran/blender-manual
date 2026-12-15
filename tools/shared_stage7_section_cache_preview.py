@@ -46,13 +46,23 @@ def cached_sections(rst_root, cache_path, scanner, section_type, *, version, dir
         result, files = {}, dict(old['files']) if incremental else {}
         scanned = reused = 0
         if incremental:
-            paths=[]
+            paths=set()
             for name in sorted(set(dirty)):
                 rel=Path(name)
-                if rel.is_absolute() or '..' in rel.parts or rel.suffix!='.rst': raise ValueError('Unsafe dirty RST path')
+                directory = name.endswith('/')
+                if rel.is_absolute() or not rel.parts or '..' in rel.parts or (not directory and rel.suffix!='.rst'):
+                    raise ValueError('Unsafe dirty RST path')
                 path=rst_root/rel
-                files.pop(path.relative_to(rst_root.parent).as_posix(),None)
-                if path.is_file(): paths.append(path)
+                key = path.relative_to(rst_root.parent).as_posix()
+                if directory:
+                    for previous in [entry for entry in files if entry.startswith(key + '/')]:
+                        del files[previous]
+                    if path.is_dir() and path.resolve() == path:
+                        paths.update(path.rglob('*.rst'))
+                else:
+                    files.pop(key,None)
+                    if path.is_file(): paths.add(path)
+            paths = sorted(paths)
         else:
             paths=sorted(rst_root.rglob('*.rst'))
         for path in paths:
@@ -75,8 +85,7 @@ def cached_sections(rst_root, cache_path, scanner, section_type, *, version, dir
                     raise RuntimeError(f'RST changed during heading scan: {path}')
             files[name] = {'signature':sig, 'ranges':[dataclasses.asdict(r) for r in ranges]}
         for name,item in files.items():
-            ranges=[section_type(**r) for r in item['ranges']]
-            if ranges: result[name]=ranges
+            result[name]=[section_type(**r) for r in item['ranges']]
         if incremental: reused += len(files)-len(paths)
         new = {'root':str(rst_root),'version':version,'files':files}
         if old != new or not cache_path.is_file():
@@ -91,13 +100,19 @@ def cached_sections(rst_root, cache_path, scanner, section_type, *, version, dir
         return result
 
 
-def build_live_sections(rst_root, out_path, *, dirty=None):
+def build_live_sections(config, out_path, *, dirty=None):
     from search import section_map
     from search.searchable_record import SectionRange
-    from shared_resource_only_preview import ROOT, MARKER
-    root = Path(out_path).resolve().parent.parent
-    if root.name != ROOT or not (root/MARKER).is_file() or (root/MARKER).is_symlink():
-        return section_map.build_section_map(rst_root)
+    from shared_resource_only_preview import MARKER, managed_root
+    root = config.build_root
+    rst_root = config.source_dir
+    marker = root / MARKER
+    if not marker.exists() and not marker.is_symlink():
+        return section_map.build_section_map(rst_root), False
+    root = managed_root(config.project_root, root)
+    out = out_path.parent
+    if out.parent != root or out.is_symlink() or out.resolve() != out:
+        raise ValueError(f'Unsafe managed search destination: {out}')
     # Include scanner and constants source versions so a code edit invalidates.
     import common.constants as constants
     h = hashlib.sha256()
@@ -106,4 +121,4 @@ def build_live_sections(rst_root, out_path, *, dirty=None):
     if dirty is None and 'BF_STAGE7_SECTION_DIRTY' in os.environ:
         dirty=json.loads(os.environ['BF_STAGE7_SECTION_DIRTY'])
         if not isinstance(dirty,list) or not all(isinstance(x,str) for x in dirty): raise ValueError('Invalid dirty source list')
-    return cached_sections(rst_root, root/'.stage7-search-sections.json', section_map._scan_rst, SectionRange, version=h.hexdigest(),dirty=dirty)
+    return cached_sections(rst_root, root/'.stage7-search-sections.json', section_map._scan_rst, SectionRange, version=h.hexdigest(),dirty=dirty), True

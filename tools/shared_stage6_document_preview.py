@@ -77,6 +77,10 @@ def finish(app, exception):
 
 
 def setup(app):
+    from shared_document_removals import collect, finish as retire_documents
+
     app.connect('doctree-resolved', dimensions, priority=9999)
+    app.connect('env-get-outdated', collect)
+    app.connect('build-finished', retire_documents, priority=998)
     app.connect('build-finished', finish, priority=10000)
     return {'version':'0.1','parallel_read_safe':True,'parallel_write_safe':True}

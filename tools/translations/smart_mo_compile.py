@@ -246,6 +246,7 @@ import enum        # CacheKey and the other small enums below.
 import fcntl      # POSIX advisory file lock (LOCK_EX) -- serialises concurrent runs.
 import hashlib    # blake2b for the semantic hash; sha256 for the raw-bytes tier.
 import io         # BytesIO for in-memory shard composition (byte-compare before write).
+import json
 import os         # os.utime (mtime stamping), os.replace (atomic rename), os.fdopen.
 import pickle     # tiered-cache file format (mtime + hashes + old_map).
 import re         # slug / path regexes.
@@ -1154,15 +1155,19 @@ def _unlink_stale_shards(
     """
     if not lc_dir.is_dir():
         return 0
+    from shared_document_removals import unlink_artifact
+
     deleted = 0
     existing = _existing_shard_slugs(lc_dir) if existing_slugs is None else existing_slugs
     for slug in existing - desired_slugs:
         path = lc_dir / f"{slug}.mo"
         try:
-            slug = _receipt.before_mutation(path)
-            path.unlink()
-            _receipt.record_mutation("removed", slug)
-            deleted += 1
+            if lc_dir.resolve() != lc_dir:
+                raise ValueError(f"Unsafe shard directory: {lc_dir}")
+            recorded_slug = _receipt.before_mutation(path)
+            if unlink_artifact(lc_dir, f"{slug}.mo"):
+                _receipt.record_mutation("removed", recorded_slug)
+                deleted += 1
         except OSError as exc:
             if _receipt.active() is not None:
                 raise
@@ -1174,6 +1179,7 @@ def _unlink_stale_shards(
 
 def _emit_shards(
     shards: dict[str, object], config_record: ShardRunConfig, *, existing_slugs: set[str] | None = None,
+    retained_slugs: frozenset[str] = frozenset(),
 ) -> tuple[int, int, int]:
     """Write/skip every shard and remove stale ones.
 
@@ -1184,8 +1190,10 @@ def _emit_shards(
     config_record.shard_lc_dir.mkdir(parents=True, exist_ok=True)
 
     written = 0
-    skipped = 0
+    skipped = len(retained_slugs)
     for slug, sub in shards.items():
+        if slug in retained_slugs:
+            continue
         target = _shard_target_path(config_record, slug)
         new_bytes = _serialize_catalog_to_bytes(sub)
         if _write_shard_if_changed(target, new_bytes):
@@ -1946,7 +1954,7 @@ def _shard_tier4_partial_run(
 def _shard_tier4_run(
     config_record: ShardRunConfig, *, cache: dict | None, catalog,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
-    layout_hash: str,
+    layout_hash: str, source_layout_changed: bool = False,
 ) -> int:
     """Tier 4 of the shard path: load PO, split into shards, write/skip/delete.
 
@@ -1961,7 +1969,7 @@ def _shard_tier4_run(
     """
     start = time.monotonic()
 
-    if (not config_record.force_rebuild and _shard_tier4_partial_run(
+    if (not source_layout_changed and not config_record.force_rebuild and _shard_tier4_partial_run(
             config_record, catalog=catalog, cache=cache,
             current_map=current_map, raw_hash=raw_hash,
             semantic_hash=semantic_hash, layout_hash=layout_hash)):
@@ -1975,7 +1983,12 @@ def _shard_tier4_run(
     existing_slugs = receipt.existing_slugs if receipt is not None else None
     if existing_slugs is None:
         existing_slugs = _existing_shard_slugs(config_record.shard_lc_dir)
-    planned = set(shards) | existing_slugs
+    retained = frozenset()
+    if source_layout_changed and not config_record.force_rebuild and not _receipt.force_reconcile():
+        old_hashes = cache[CacheKey.DOC_HASHES]
+        retained = frozenset(slug for slug in existing_slugs if slug in doc_hashes
+                             and old_hashes.get(slug) == doc_hashes[slug])
+    planned = (set(shards) | existing_slugs) - retained
     _receipt.prepare(planned, "full", raw_hash)
 
     if not config_record.no_touch_rst:
@@ -1989,7 +2002,8 @@ def _shard_tier4_run(
         if touched is None:
             _touch_rsts_for_snapshot_diff(catalog, config_record)
 
-    written, skipped, deleted = _emit_shards(shards, config_record, existing_slugs=existing_slugs)
+    written, skipped, deleted = _emit_shards(shards, config_record,
+                                            existing_slugs=existing_slugs, retained_slugs=retained)
     _delete_stale_global_mo(config_record.legacy_mo_path)
 
     _write_po_snapshot(catalog, config_record.snapshot_path)
@@ -2065,6 +2079,34 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
         return status
 
 
+def _source_layout_changed(config_record, cache):
+    """Check the source names owned by the compiler before accepting a PO hit."""
+    from common.build_commands import ENV_SOURCE_EVENTS
+
+    if cache is None or not config_record.no_touch_rst:
+        return False
+    full = os.environ.get("BF_RECONCILE_SHARD_SOURCES") == "1"
+    events = json.loads(os.environ.get(ENV_SOURCE_EVENTS, "[]"))
+    if not full and not events:
+        return False
+    known = set(cache[CacheKey.DOC_HASHES]) - {_ORPHAN_SLUG}
+    if full:
+        return known != _collect_rst_slugs(config_record)
+    for event in events:
+        relative = Path(event)
+        if not relative.parts or relative.is_absolute() or ".." in relative.parts:
+            raise ValueError(f"Unsafe compiler source event: {event}")
+        path = config_record.srcdir / relative
+        if event.endswith("/"):
+            present = {_doc_slug(rst, config_record.srcdir) for rst in path.rglob("*.rst")}
+            if present != {doc for doc in known if doc.startswith(event)}:
+                return True
+        elif relative.suffix == ".rst":
+            if (relative.with_suffix("").as_posix() in known) != path.is_file():
+                return True
+    return False
+
+
 def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -> int:
     """Evaluate cache tiers in cost order while holding the language lock.
 
@@ -2096,7 +2138,8 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
             config_record.po_path, quiet=config_record.quiet,
         )
 
-    if (not config_record.force_rebuild
+    source_layout_changed = _source_layout_changed(config_record, cache)
+    if (not source_layout_changed and not config_record.force_rebuild
             and _shard_tier1_hit(
                 config_record, cache, po_mtime_ns, po_size,
             )):
@@ -2105,7 +2148,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         return 0
 
     raw_hash = _sha256_file(config_record.po_path)
-    if (not config_record.force_rebuild
+    if (not source_layout_changed and not config_record.force_rebuild
             and _shard_tier2_hit(config_record, cache, raw_hash)):
         assert cache is not None  # narrowed by _shard_tier2_hit
         _write_cache(
@@ -2128,7 +2171,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         layout_hash = _hash_shard_layout(catalog, config_record)
     finally:
         if receipt is not None: receipt.end_references()
-    if (not config_record.force_rebuild
+    if (not source_layout_changed and not config_record.force_rebuild
             and _shard_tier3_hit(
                 config_record, cache, semantic_hash, layout_hash,
             )):
@@ -2145,6 +2188,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         config_record, cache=cache, catalog=catalog,
         current_map=current_map, raw_hash=raw_hash,
         semantic_hash=semantic_hash, layout_hash=layout_hash,
+        source_layout_changed=source_layout_changed,
     )
 
 

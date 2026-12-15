@@ -64,6 +64,7 @@ def run_stage(args, config, launcher, *, prepare_fn=prepare_actual):
         sources = sorted(doc + '.rst' for doc in image_docs.get(code, ()))
         env = (launcher.commands.child_environment(config, code, source_events=sources)
                if sources else launcher.commands.child_environment(config, code))
+        env['BF_RECONCILE_SHARD_SOURCES'] = '1'
         with lock(root/'.lock',shared=True) if root.is_dir() else nullcontext():
             if record.is_translated:
                 launcher.run(launcher.commands.smart_mo_argv(config,code),env)

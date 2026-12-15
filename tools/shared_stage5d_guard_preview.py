@@ -160,7 +160,8 @@ def install(app):
         # source documents without enumerating the image directory.
         asset_paths = builder.get_asset_paths
         builder.get_asset_paths = lambda: [*asset_paths(), 'images']
-        if hasattr(app, 'env'):
+        from common.build_commands import ENV_SOURCE_EVENTS
+        if hasattr(app, 'env') and ENV_SOURCE_EVENTS not in os.environ:
             _defer_watched_image_dependencies(app.env, Path(app.srcdir))
     def images():
         for name in builder.images.values():
