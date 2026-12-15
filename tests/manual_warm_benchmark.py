@@ -1,0 +1,893 @@
+#!/usr/bin/env python3
+"""Benchmark warm English/Vietnamese HTTP publication using the managed launcher."""
+import argparse
+from collections import Counter, defaultdict
+from contextlib import contextmanager
+from datetime import datetime
+import fcntl
+import gzip
+from hashlib import sha256
+from html.parser import HTMLParser
+from importlib.metadata import PackageNotFoundError, version
+import io
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import shutil
+import socket
+import statistics
+import subprocess
+import sys
+import time
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+from manual_acceptance_metrics import output_changes, snapshot
+
+VELOCITY = 'physics/particles/emitter/velocity'
+ORIGINAL = 'Căn Chỉnh Đối Tượng [Object Align]'
+SUFFIX = ' Editing Some Text'
+REFERENCE = b'#: ../../manual/physics/particles/emitter/velocity.rst:21'
+IMAGE = 'addons_node_node-wrangler_menu.png'
+
+
+class Conflict(RuntimeError):
+    pass
+
+
+def translation_edit(data):
+    """Match an entire PO entry with the specified source reference."""
+    entries = re.split(rb'(\r?\n[ \t]*\r?\n)', data)
+    matches = []
+    old = f'msgstr "{ORIGINAL}"'.encode()
+    new = f'msgstr "{ORIGINAL}{SUFFIX}"'.encode()
+    for index in range(0, len(entries), 2):
+        lines = entries[index].splitlines()
+        if REFERENCE in lines and b'msgid "Object Align"' in lines:
+            matches.append(index)
+    if len(matches) != 1:
+        raise Conflict(f'Expected one exact Object Align source reference, found {len(matches)}')
+    index = matches[0]
+    block = entries[index]
+    if (block.splitlines().count(old) != 1 or new in data
+            or any(line.startswith((b'msgctxt ', b'msgid_plural '))
+                   or (line.startswith(b'#,') and b'fuzzy' in line) for line in block.splitlines())):
+        raise Conflict('Object Align entry does not match the required singular translation')
+    entries[index] = re.sub(rb'(?m)^' + re.escape(old) + rb'(?=\r?$)', lambda _: new, block)
+    return b''.join(entries)
+
+
+class VisibleText(HTMLParser):
+    def __init__(self, source):
+        super().__init__()
+        self.parts = []
+        self.hidden = False
+        self.feed(source.decode('utf-8', errors='replace'))
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {'script', 'style'}:
+            self.hidden = True
+
+    def handle_endtag(self, tag):
+        if tag in {'script', 'style'}:
+            self.hidden = False
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+    @property
+    def text(self):
+        return ' '.join(' '.join(self.parts).split())
+
+
+def file_version(st):
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+class Source:
+    """Retain exact bytes, refuse stale writes, and preserve in-place edit identity."""
+
+    def __init__(self, path, backup, *, create=False, create_parent=False):
+        self.path = path
+        if path.resolve() != path:
+            raise Conflict(f'Linked source: {path}')
+        original_stat = path.lstat() if path.exists() else None
+        self.original, self.version = self.read()
+        if (self.original is None) != create:
+            raise Conflict(f'Unexpected source file state: {path}')
+        self.current = self.original
+        self.create_parent = create_parent
+        self.created_parent = None
+        if self.original is not None:
+            if original_stat is None or file_version(original_stat) != self.version:
+                raise Conflict(f'Source changed before backup: {path}')
+            backup.write_bytes(self.original)
+            backup.with_suffix('.stat.json').write_text(json.dumps({
+                'path': str(path), 'version': self.version, 'mode': original_stat.st_mode,
+                'atime_ns': original_stat.st_atime_ns, 'uid': original_stat.st_uid,
+                'gid': original_stat.st_gid,
+            }))
+
+    def read(self):
+        try:
+            fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            return None, None
+        with os.fdopen(fd, 'rb') as stream:
+            before = file_version(os.fstat(stream.fileno()))
+            data = stream.read()
+            if before != file_version(os.fstat(stream.fileno())):
+                raise Conflict(f'Source changed during read: {self.path}')
+            return data, before
+
+    def write(self, data):
+        mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
+        try:
+            self._write(data)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+
+    def _write(self, data):
+        if self.path.resolve() != self.path:
+            raise Conflict(f'Linked source: {self.path}')
+        if self.read() != (self.current, self.version):
+            raise Conflict(f'Concurrent edit detected. Backup retained for {self.path}')
+        if data is None:
+            self.path.unlink()
+            self.current, self.version = None, None
+            return
+        flags = os.O_RDWR | os.O_NOFOLLOW
+        if self.current is None:
+            if self.create_parent and not self.path.parent.exists():
+                self.path.parent.mkdir()
+                parent = self.path.parent.stat()
+                self.created_parent = parent.st_dev, parent.st_ino
+            flags |= os.O_CREAT | os.O_EXCL
+        fd = os.open(self.path, flags, 0o644)
+        with os.fdopen(fd, 'r+b') as stream:
+            if self.version is not None:
+                opened = file_version(os.fstat(fd))
+                # Some filesystems update ctime on the first writable open.
+                if opened[:4] != self.version[:4] or stream.read() != self.current:
+                    raise Conflict(f'Concurrent edit detected: {self.path}')
+                stream.seek(0)
+            stream.write(data)
+            stream.flush()
+            stream.truncate()
+            self.current, self.version = data, file_version(os.fstat(fd))
+
+    @property
+    def edited(self):
+        return self.current != self.original
+
+
+def image_variant(data, text, color):
+    from PIL import Image, ImageDraw, ImageFont
+
+    with Image.open(io.BytesIO(data)) as original:
+        image = original.convert('RGB')
+        options = {key: original.info[key] for key in ('dpi', 'icc_profile', 'exif')
+                   if key in original.info}
+    fonts = [os.environ.get('BF_BENCHMARK_FONT'), '/System/Library/Fonts/Supplemental/Arial.ttf',
+             'DejaVuSans.ttf']
+    size = max(12, min(32, image.width // 20))
+    for candidate in filter(None, fonts):
+        try:
+            font = ImageFont.truetype(candidate, size)
+            break
+        except OSError:
+            continue
+    else:
+        raise RuntimeError('Set BF_BENCHMARK_FONT to a font supporting Vietnamese')
+    draw = ImageDraw.Draw(image)
+    bounds = draw.textbbox((8, 6), text, font=font)
+    draw.rectangle((0, 0, bounds[2] + 8, bounds[3] + 8), fill=color)
+    draw.text((8, 6), text, font=font, fill='white')
+    result = io.BytesIO()
+    image.save(result, format='PNG', **options)
+    return result.getvalue()
+
+
+def newer_image_dependents(root, source):
+    """Allow an ordinary Sphinx pass to catch up with a prior image-only edit."""
+    changed = source.stat().st_mtime_ns
+    expected = set()
+    for code in ('en', 'vi'):
+        receipt = root/code/'.stage6-image-references.json'
+        try:
+            references = json.loads(receipt.read_text()).get(source.name, [])
+        except (OSError, ValueError, AttributeError):
+            continue
+        if not isinstance(references, list) or not all(isinstance(ref, str) for ref in references):
+            continue
+        for ref in references:
+            relative = Path(ref)
+            if relative.is_absolute() or '..' in relative.parts or not relative.name:
+                continue
+            path = Path('.doctrees')/code/Path(str(relative)+'.doctree')
+            if (root/path).is_file() and (root/path).stat().st_mtime_ns < changed:
+                expected.add(path.as_posix())
+    return expected
+
+
+def stop_on_signal(signum, frame):
+    raise KeyboardInterrupt(f'Signal {signum}')
+
+
+class Benchmark:
+    def __init__(self, repo, root, directory, args):
+        self.repo, self.root, self.directory, self.args = repo, root, directory, args
+        self.key = 'warm-benchmark-' + uuid4().hex[:12]
+        self.records = []
+        self.proc = None
+        self.logfile = directory / 'watcher.log'
+        self.sources = []
+        self.pending_cleanup = {}
+        self.owned_outputs = {}
+        self.warm_preflight = False
+        self.command = [sys.executable, 'tools/launcher.py']
+        self.options = ['--build-root', str(root), '--langs', 'en,vi', '--jobs', 'auto', '--local']
+        self.env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1',
+                    'PATH': str(Path(sys.executable).absolute().parent) + os.pathsep + os.environ['PATH']}
+        for flag in ('BF_READ_AUDIT_LOG', 'BF_READ_AUDIT_BATCHES', 'BF_READ_AUDIT_FULL_GUARD'):
+            self.env.pop(flag, None)
+        if args.audit:
+            self.env.update(BF_READ_AUDIT_LOG=str(directory/'io.jsonl'), BF_READ_AUDIT_BATCHES='1',
+                            BF_BENCHMARK_PHASES='1',
+                            PYTHONPATH=str(Path(__file__).with_name('manual_read_audit')) +
+                            os.pathsep + self.env.get('PYTHONPATH', ''))
+
+    def source(self, path, *, create=False, create_parent=False):
+        item = Source(path, self.directory / f'original-{len(self.sources):02d}.bytes',
+                      create=create, create_parent=create_parent)
+        self.sources.append(item)
+        return item
+
+    def read_http(self, path):
+        req = Request(self.base+path, headers={'Cache-Control': 'no-cache'})
+        try:
+            with urlopen(req, timeout=1) as response:
+                return response.status, response.read()
+        except HTTPError as exc:
+            with exc:
+                return exc.code, b''
+
+    def contains(self, path, token, expected):
+        status, data = self.read_http(path)
+        return status == 200 and (token in VisibleText(data).text) == expected
+
+    def content(self, path, expected):
+        status, data = self.read_http(path)
+        return status == 200 and sha256(data).digest() == expected
+
+    def wait(self, check):
+        deadline = time.monotonic() + self.args.timeout
+        while time.monotonic() < deadline:
+            if self.proc is not None and self.proc.poll() is not None:
+                raise RuntimeError(f'Watcher exited with status {self.proc.returncode}')
+            try:
+                if check():
+                    return
+            except OSError:
+                pass
+            time.sleep(.1)
+        raise TimeoutError('Timed out waiting for HTTP or watcher completion')
+
+    def add(self, row):
+        self.records.append(row)
+        with (self.directory/'cases.jsonl').open('a') as stream:
+            print(json.dumps(row, ensure_ascii=False), file=stream)
+
+    def read_log(self, offset):
+        with self.logfile.open('rb') as stream:
+            stream.seek(offset)
+            return stream.read().decode(errors='replace')
+
+    def wait_idle(self):
+        before = self.logfile.stat().st_size
+        time.sleep(.7)
+        if before != self.logfile.stat().st_size:
+            # Ignore completed HTTP request lines, but never start over active work.
+            self.wait(lambda: self.read_log(before).strip().splitlines()[-1:]
+                      and ('STAGE6 batch complete' in self.read_log(before)
+                           or all('HTTP/' in line for line in self.read_log(before).splitlines())))
+
+    def preflight(self):
+        marker = self.root/'.resource-only-v1'
+        if not marker.is_file() or marker.is_symlink() or self.root.is_symlink():
+            raise RuntimeError(f'Expected a marked managed root: {self.root}')
+        for code in ('en', 'vi'):
+            required = (self.root/code/'index.html',
+                        self.root/code/(VELOCITY+'.html'),
+                        self.root/'.doctrees'/code/'environment.pickle')
+            if not all(path.is_file() for path in required):
+                raise RuntimeError(f'Missing warm {code} Manual artifacts')
+            if not self.args.fixture and sum(1 for _ in (self.root/'.doctrees'/code).rglob('*.doctree')) < 1000:
+                raise RuntimeError(f'The {code} build does not contain the complete warm Manual')
+        # Resolve exactly the same startup receipt as the launcher. Refuse cold/reconciliation runs.
+        probe = (
+            "import launcher, shared_warm_start as warm;"
+            "from shared_static_preview import package_roots;"
+            "from shared_generated_preview import language_codes;"
+            "import sys;"
+            "args=launcher._parse(['build',*sys.argv[1:]]);"
+            "config=launcher.resolve(args);codes=language_codes(config.language_codes);"
+            "sys.exit(0 if warm.matches(config,codes,warm.inputs(config,codes,package_roots())) else 2)"
+        )
+        validation = subprocess.run([sys.executable, '-c', probe, *self.options], env={
+            **self.env, 'PYTHONPATH': str(self.repo/'tools')
+        }, cwd=self.repo, capture_output=True, text=True)
+        if validation.returncode:
+            (self.directory/'preflight.log').write_text(validation.stdout+validation.stderr)
+            raise RuntimeError('The warm receipt does not match the requested build. No build or source edit was started.')
+        self.warm_preflight = True
+
+    @contextmanager
+    def exclusive(self):
+        if not (self.root/'.resource-only-v1').is_file():
+            raise RuntimeError(f'Missing managed root: {self.root}')
+        with os.fdopen(os.open(self.root/'.manual-warm-benchmark.lock',
+                               os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # Another coordinator owns its output and log. Leave it running.
+            with os.fdopen(os.open(self.root/'.stage6-session.lock',
+                                   os.O_RDWR | os.O_NOFOLLOW), 'a') as session:
+                try:
+                    fcntl.flock(session, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError as exc:
+                    raise RuntimeError('A managed build or LiveHTML session already owns this root. '
+                                       'Stop it explicitly before benchmarking.') from exc
+            yield
+
+    def warm_start(self):
+        if not self.warm_preflight:
+            raise RuntimeError('Warm preflight required')
+        before = snapshot(self.root)
+        start = time.monotonic()
+        with (self.directory/'one-shot.log').open('w') as log:
+            subprocess.run([*self.command, 'build', *self.options], env=self.env,
+                           stdout=log, stderr=subprocess.STDOUT, cwd=self.repo, check=True,
+                           timeout=self.args.timeout)
+        elapsed = time.monotonic() - start
+        log = (self.directory/'one-shot.log').read_text(errors='replace')
+        counters = output_changes(self.root, before, snapshot(self.root), log)
+        good = ('Managed build verified; build stages skipped' in log and
+                not any(counters[name] for name in ('html', 'doctrees', 'mo_files', 'shared_files',
+                                                     'link_changes', 'search_indexes', 'sphinx')))
+        self.add({'case': 'unchanged warm one-shot', 'trial': 1, 'batch_s': elapsed,
+                  **counters, 'status': 'PASS' if good else 'FAIL'})
+        if not good:
+            raise RuntimeError('The one-shot build did not take the verified warm path')
+
+        before = snapshot(self.root)
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        self.base = f'http://127.0.0.1:{port}'
+        start = time.monotonic()
+        with self.logfile.open('w') as log:
+            self.proc = subprocess.Popen([*self.command, 'liveall', *self.options,
+                                          '--no-open', '--port', str(port)], env=self.env,
+                                         stdout=log, stderr=subprocess.STDOUT, cwd=self.repo)
+        self.wait(lambda: self.read_http(f'/vi/{VELOCITY}.html')[0] == 200)
+        elapsed = time.monotonic() - start
+        log = self.read_log(0)
+        counters = output_changes(self.root, before, snapshot(self.root), log)
+        good = ('STAGE6 startup verified; build stages skipped' in log and
+                not any(counters[name] for name in ('html', 'doctrees', 'mo_files', 'shared_files',
+                                                     'link_changes', 'search_indexes', 'sphinx')))
+        self.add({'case': 'unchanged warm LiveHTML startup', 'trial': 1, 'http_s': {'vi': elapsed},
+                  'batch_s': None, **counters, 'status': 'PASS' if good else 'FAIL'})
+        if not good:
+            raise RuntimeError('LiveHTML did not take the verified warm path')
+
+    def measure(self, case, trial, source, data, checks, *, before_checks=None,
+                validate=None, after_check=None, grace=None):
+        self.wait_idle()
+        before = snapshot(self.root)
+        offset = self.logfile.stat().st_size
+        if not source.edited:
+            self.pending_cleanup[source] = before_checks or {}
+        source.write(data)
+        saved = datetime.now().astimezone().isoformat()
+        start = time.monotonic()
+        http = {}
+        batch = None
+
+        def done():
+            nonlocal batch
+            log = self.read_log(offset)
+            if 'STAGE6 failed batch' in log:
+                raise RuntimeError('Watcher reported a failed batch')
+            if batch is None and 'STAGE6 batch complete' in log:
+                batch = time.monotonic() - start
+            for key, check in checks.items():
+                if key not in http and check():
+                    http[key] = time.monotonic() - start
+            if (grace is not None and batch is not None and len(http) != len(checks)
+                    and time.monotonic() - start - batch > grace):
+                raise Conflict(f'HTTP verification failed after batch completion for {sorted(checks.keys()-http.keys())}')
+            return batch is not None and len(http) == len(checks)
+
+        failure = None
+        try:
+            self.wait(done)
+        except (RuntimeError, TimeoutError, OSError) as exc:
+            failure = str(exc)
+        if after_check and (batch is not None or failure is None):
+            try:
+                after_check()
+            except (RuntimeError, OSError) as exc:
+                failure = ' '.join(filter(None, (failure, str(exc))))
+        end = time.monotonic()
+        counters = output_changes(self.root, before, snapshot(self.root), self.read_log(offset))
+        if validate:
+            try:
+                validate(counters)
+            except Conflict as exc:
+                failure = str(exc)
+        self.add({'case': case, 'trial': trial, 'saved_at': saved, 'started_monotonic': start,
+                  'ended_monotonic': end, 'http_s': http, 'batch_s': batch,
+                  **counters, 'status': 'FAIL' if failure else 'PASS', 'diagnostic': failure})
+        if failure and (self.proc is None or self.proc.poll() is not None):
+            raise Conflict(f'{case}: {failure}')
+
+    def cycle(self, case, trial, source, data, changed, restored, **kwargs):
+        self.measure(case, trial, source, data, changed, before_checks=restored, **kwargs)
+        self.measure(case+' restoration', trial, source, source.original, restored, **kwargs)
+
+    def cleanup(self):
+        """Restore only sources still at the benchmark's last written identity."""
+        for source in reversed(self.sources):
+            if not source.edited:
+                continue
+            try:
+                before = self.pending_cleanup.get(source, {})
+                if self.proc and self.proc.poll() is None:
+                    self.measure('emergency restoration '+source.path.name, 0, source,
+                                 source.original, before)
+                else:
+                    source.write(source.original)
+                    self.add({'case': 'emergency restoration '+source.path.name, 'trial': 0,
+                              'status': 'FAIL', 'diagnostic': 'Source restored. HTTP restoration could not be verified.'})
+            except (Conflict, RuntimeError, OSError) as exc:
+                self.add({'case': 'cleanup '+source.path.name, 'trial': 0,
+                          'status': 'FAIL', 'diagnostic': str(exc)})
+
+    def stop(self):
+        if self.proc is not None and self.proc.poll() is None:
+            # Signal the child we spawned, not an arbitrary watcher at this build root.
+            self.proc.send_signal(signal.SIGINT)
+            status = self.proc.wait(timeout=self.args.timeout)
+            if status not in (0, -signal.SIGINT, 130):
+                raise RuntimeError(f'Watcher shutdown returned status {status}')
+
+    def cases(self):
+        def expect(condition, message):
+            if not condition:
+                raise Conflict(message)
+
+        def no_doc_work(row):
+            expect(not (row['sphinx'] or row['html'] or row['doctrees'] or row['mo_files']),
+                   'Unexpected document or MO work')
+
+        def po_scope(row):
+            allowed = {f'.doctrees/vi/{VELOCITY}.doctree'}
+            expect(set(row['doctrees']) == allowed and not row['shared_files']
+                   and not row['link_changes'] and not any(p.startswith('en/') for p in row['html']),
+                   'The translation rendered outside the expected Vietnamese document scope')
+
+        po = self.source(self.repo/'locale/vi/LC_MESSAGES/blender_manual.po')
+        try:
+            po_edit = translation_edit(po.original)
+        except Conflict as exc:
+            po_edit = None
+            self.add({'case': 'Object Align entry validation', 'trial': 0,
+                      'status': 'SKIP', 'diagnostic': str(exc)})
+        new_phrase = ORIGINAL + SUFFIX
+        po_url = f'/vi/{VELOCITY}.html'
+        copyright = self.source(self.repo/'manual/copyright.rst')
+        css_path = 'css/theme_overrides.css'
+        css = self.source(self.repo/'build_files/theme'/css_path)
+        shared_image = self.source(self.repo/'manual/images'/IMAGE)
+        canonical = self.root/'shared/_images'/IMAGE
+        css_output = self.root/'shared/_static'/css_path
+        vi_image = f'/vi/_images/{IMAGE}'
+        en_image = f'/shared/_images/{IMAGE}'
+        orig_image = sha256(shared_image.original).digest()
+        orig_css = sha256(css.original).digest()
+        if (sha256(canonical.read_bytes()).digest() != orig_image
+                or sha256(css_output.read_bytes()).digest() != orig_css):
+            raise Conflict('Served image or stylesheet is stale before the benchmark')
+        alias = self.repo/'locale/vi/images'/IMAGE
+        override_path = self.repo/'locale/vi/_images'/IMAGE
+        if alias.exists() or alias.is_symlink() or override_path.exists() or override_path.is_symlink():
+            raise Conflict('The selected image already has a Vietnamese override')
+        if any((self.repo/'locale/en'/folder/IMAGE).exists() for folder in ('images', '_images')):
+            raise Conflict('The selected image already has an English override')
+        if not self.content(en_image, orig_image) or not self.content(vi_image, orig_image):
+            raise Conflict('English and Vietnamese must initially serve the original shared image')
+        override_dir = override_path.parent
+        if override_dir.resolve() != override_dir:
+            raise Conflict(f'Unsafe override directory: {override_dir}')
+        override = self.source(override_path, create=True, create_parent=True)
+        try:
+            for trial in range(1, self.args.repeats+1):
+                token = f'{self.key}-{trial}'
+                if po_edit is not None:
+                    if not self.contains(po_url, ORIGINAL, True) or self.contains(po_url, new_phrase, True):
+                        raise Conflict('The starting Vietnamese page differs from the exact PO entry')
+                    self.cycle('Vietnamese PO', trial, po, po_edit,
+                               {'vi': lambda: self.contains(po_url, new_phrase, True)},
+                               {'vi': lambda: self.contains(po_url, ORIGINAL, True)
+                                and self.contains(po_url, new_phrase, False)}, validate=po_scope)
+
+                def paragraph_checks(present):
+                    return {lang: lambda lang=lang: self.contains(f'/{lang}/copyright.html', token, present)
+                            for lang in ('en', 'vi')}
+
+                dependents = newer_image_dependents(self.root, shared_image.path)
+
+                def paragraph_scope(row):
+                    expected = {f'.doctrees/{lang}/copyright.doctree' for lang in ('en', 'vi')}
+                    updated = set(row['doctrees'])
+                    expect(expected <= updated <= expected | dependents and not row['shared_files']
+                           and not row['link_changes'], 'Unexpected RST or resource scope')
+                    row['deferred_image_dependents'] = sorted(updated - expected)
+
+                self.cycle('English RST paragraph', trial, copyright,
+                           copyright.original+b'\n\n'+token.encode()+b'\n',
+                           paragraph_checks(True), paragraph_checks(False), validate=paragraph_scope)
+
+                slug = f'{self.key}-document-{trial}'
+                entry = self.source(self.repo/'manual'/f'{slug}.rst', create=True)
+                output_paths = [self.root/lang/f'{slug}.html' for lang in ('en', 'vi')]
+                output_paths += [self.root/'.doctrees'/lang/f'{slug}.doctree' for lang in ('en', 'vi')]
+                if any(path.exists() or path.is_symlink() for path in output_paths):
+                    raise Conflict('Temporary benchmark document already has an output')
+                title = f'Warm benchmark document {token}'
+                payload = f':orphan:\n\n{title}\n{"=" * len(title)}\n\nVisible benchmark paragraph.\n'.encode()
+                created = {lang: lambda lang=lang: self.contains(f'/{lang}/{slug}.html', title, True)
+                           for lang in ('en', 'vi')}
+                removed = {lang: lambda lang=lang: self.read_http(f'/{lang}/{slug}.html')[0] in {404, 410}
+                           for lang in ('en', 'vi')}
+
+                def capture_new():
+                    for path in output_paths:
+                        if path.is_symlink() or not path.is_file() or title.encode() not in path.read_bytes():
+                            raise Conflict(f'Expected benchmark document artifact: {path}')
+                        self.owned_outputs[path] = file_version(path.stat())
+
+                self.measure('New RST document', trial, entry, payload, created,
+                             before_checks=removed, after_check=capture_new)
+
+                def removal():
+                    # Check both published indexes without loading the project's pickled data.
+                    for index in (self.root/'en/searchindex.js', self.root/'vi/searchindex.pkl.gz'):
+                        if index.is_file():
+                            opener = gzip.open if index.suffix == '.gz' else open
+                            with opener(index, 'rb') as stream:
+                                data = stream.read()
+                            expect(slug.encode() not in data, f'Stale benchmark document in {index.name}')
+                    for lang in ('en', 'vi'):
+                        status, body = self.read_http(f'/{lang}/index.html')
+                        expect(status == 200 and slug.encode() not in body,
+                               f'Unexpected benchmark navigation in {lang}')
+                    expect(not any(path.exists() for path in output_paths), 'Stale benchmark document artifacts')
+
+                self.measure('New RST document removal', trial, entry, None, removed,
+                             after_check=removal, grace=5)
+                self.quarantine()
+
+                one = image_variant(shared_image.original, 'Ảnh Kiểm Thử Tiếng Việt', '#25304a')
+                two = image_variant(shared_image.original, 'Ảnh Kiểm Thử Tiếng Việt 2', '#4f2333')
+
+                def image_checks(content, english=None):
+                    checks = {'vi': lambda: self.content(vi_image, sha256(content).digest())}
+                    if english is not None:
+                        checks['en'] = lambda: self.content(en_image, sha256(english).digest())
+                    return checks
+
+                def check_canonical():
+                    expect(sha256(canonical.read_bytes()).digest() == orig_image,
+                           'The Vietnamese override changed the canonical English image')
+                    expect(self.content(en_image, orig_image), 'The Vietnamese override changed English HTTP output')
+
+                def override_links(row, links):
+                    no_doc_work(row)
+                    expect(set(row['link_changes']) == links and not row['shared_files'],
+                           'Unexpected image override publication scope')
+
+                vi_link = {f'vi/_images/{IMAGE}'}
+                self.measure('Vietnamese override creation', trial, override, one, image_checks(one),
+                             before_checks=image_checks(shared_image.original), after_check=check_canonical,
+                             validate=lambda row: override_links(row, vi_link))
+                self.measure('Vietnamese override modification', trial, override, two, image_checks(two),
+                             after_check=check_canonical, validate=lambda row: override_links(row, set()))
+                self.measure('Vietnamese override removal', trial, override, None,
+                             image_checks(shared_image.original), after_check=check_canonical,
+                             validate=lambda row: override_links(row, vi_link))
+
+                variant = image_variant(shared_image.original, token, '#25443a')
+
+                def shared_scope(row):
+                    no_doc_work(row)
+                    expect(not row['link_changes'] and row['shared_files'] == [f'shared/_images/{IMAGE}'],
+                           'Unexpected shared image publication scope')
+                    records = row['reported_resource_operations']
+                    expect(sum(r.get('_images', {}).get('copied', 0) for r in records) == 1,
+                           'Expected one shared image replacement')
+
+                self.cycle('Shared image', trial, shared_image, variant,
+                           image_checks(variant, variant), image_checks(shared_image.original),
+                           validate=shared_scope)
+
+                css_plus = css.original+b'\n/* '+token.encode()+b' */\n'
+
+                def css_scope(row):
+                    no_doc_work(row)
+                    expect(not row['link_changes'] and row['shared_files'] == [f'shared/_static/{css_path}'],
+                           'Unexpected shared stylesheet publication scope')
+
+                self.cycle('Shared CSS', trial, css, css_plus,
+                           {'shared': lambda: self.content('/shared/_static/'+css_path, sha256(css_plus).digest())},
+                           {'shared': lambda: self.content('/shared/_static/'+css_path, orig_css)},
+                           validate=css_scope)
+                newline = b'\r\n' if po.original.endswith(b'\r\n') else b'\n'
+                self.cycle('PO formatting only', trial, po, po.original+newline, {}, {}, validate=no_doc_work)
+        finally:
+            self.cleanup()
+            self.quarantine()
+            if override.created_parent is not None:
+                try:
+                    parent = override_dir.lstat()
+                    if (parent.st_dev, parent.st_ino) == override.created_parent:
+                        offset = self.logfile.stat().st_size
+                        override_dir.rmdir()
+                        if self.proc and self.proc.poll() is None:
+                            started = time.monotonic()
+                            try:
+                                self.wait(lambda: 'STAGE6 batch complete' in self.read_log(offset))
+                            except (RuntimeError, TimeoutError) as exc:
+                                self.add({'case': 'temporary override directory cleanup', 'trial': 0,
+                                          'status': 'FAIL', 'diagnostic': str(exc)})
+                            else:
+                                self.add({'case': 'temporary override directory cleanup', 'trial': 0,
+                                          'batch_s': time.monotonic()-started, 'status': 'PASS'})
+                except OSError:
+                    pass
+
+        self.wait_idle()
+        offset = self.logfile.stat().st_size
+        before = snapshot(self.root)
+        start = time.monotonic()
+        time.sleep(self.args.idle)
+        elapsed = time.monotonic()-start
+        row = output_changes(self.root, before, snapshot(self.root), self.read_log(offset))
+        good = not any(row[key] for key in ('sphinx', 'compiler_invocations', 'html', 'doctrees',
+                                            'mo_files', 'shared_files', 'link_changes', 'search_indexes',
+                                            'completed_batches'))
+        self.add({'case': 'sustained idle', 'trial': 1, 'idle_s': elapsed, **row,
+                  'status': 'PASS' if good else 'FAIL'})
+
+    def quarantine(self):
+        """Quarantine stale artifacts only when proven to be created by this run."""
+        removed_urls = []
+        for path, version in list(self.owned_outputs.items()):
+            if not path.exists():
+                del self.owned_outputs[path]
+                continue
+            if any(source.edited and source.path.stem == path.stem for source in self.sources):
+                continue
+            if path.is_symlink() or file_version(path.stat()) != version:
+                self.add({'case': 'temporary output cleanup', 'status': 'FAIL',
+                          'diagnostic': f'Unexpected artifact change. Left {path} alone.'})
+                continue
+            target = self.directory/'quarantine'/path.relative_to(self.root)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # The initial snapshot established that this path did not exist.
+            shutil.copy2(path, target)
+            if file_version(path.stat()) == version:
+                path.unlink()
+                del self.owned_outputs[path]
+                if path.suffix == '.html':
+                    removed_urls.append('/'+path.relative_to(self.root).as_posix())
+                self.add({'case': 'temporary output cleanup', 'status': 'FAIL',
+                          'diagnostic': f'Sphinx retained {path.name}; benchmark artifact quarantined.'})
+        if removed_urls and self.proc and self.proc.poll() is None:
+            statuses = {url: self.read_http(url)[0] for url in removed_urls}
+            self.add({'case': 'temporary output HTTP cleanup', 'trial': 0, 'http_status': statuses,
+                      'status': 'PASS' if all(code in {404, 410} for code in statuses.values()) else 'FAIL'})
+
+
+def attach_audit(records, directory):
+    path = directory/'io.jsonl'
+    if not path.is_file():
+        return
+    events = []
+    for line in path.read_text().splitlines():
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            (directory/'audit-notes.txt').write_text('An incomplete audit record was omitted. See io.jsonl.')
+    for row in records:
+        if 'started_monotonic' not in row:
+            continue
+        start, end = row['started_monotonic'], row['ended_monotonic']
+        counts, phases = Counter(), Counter()
+        images = 0
+        dispatch = []
+        for event in events:
+            if not start <= event['started'] <= end:
+                continue
+            if event['scope'] == 'phase':
+                phase = event['phase']
+                phases[phase] += event['ended'] - event['started']
+                if phase == 'watcher_dispatch':
+                    dispatch.append(event)
+                continue
+            if event['command'].endswith('manual_warm_benchmark.py'):
+                continue
+            counts.update(event['counts'])
+            images += sum(n for name, n in event['asset_reads'].items()
+                          if Path(name).suffix.lower() in {'.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp',
+                                                          '.bmp', '.ico', '.tif', '.tiff', '.avif', '.svgz'})
+        row['io'] = dict(counts)
+        row['image_content_opens'] = images
+        row['phase_seconds'] = dict(phases)
+        if dispatch:
+            first, last = dispatch[0], dispatch[-1]
+            row['watcher_dispatch_s'] = first['started'] - start
+            row['cpu_seconds_in_watcher_batches'] = sum(event['cpu_seconds'] for event in dispatch)
+            wall = sum(event['ended'] - event['started'] for event in dispatch)
+            if wall:
+                row['mean_watcher_and_children_cpu_percent'] = 100 * row['cpu_seconds_in_watcher_batches'] / wall
+            row['cumulative_peak_rss'] = {key: last[key]
+                                          for key in ('watcher_peak_rss', 'children_peak_rss', 'rss_unit')}
+    with (directory/'audited-cases.jsonl').open('w') as stream:
+        for row in records:
+            print(json.dumps(row, ensure_ascii=False), file=stream)
+
+
+def report(records, destination, directory, args):
+    def fmt(value):
+        return f'{value:.3f}' if isinstance(value, (int, float)) else '—'
+
+    lines = [
+        '# Blender Manual warm incremental benchmark', '',
+        'Instrumented I/O run.' if args.audit else 'Timing run with filesystem profiling disabled.',
+        'HTTP timings start after the source write and reflect the first verified response '
+        'observed by the localhost probe. Batch timings use the watcher completion message. '
+        'Polling resolution is approximately 100 ms plus HTTP and log access time.',
+        '', '| Case | Trial | First HTTP (s) | Batch complete (s) | RST reads | HTML writes/removals | MO changes | Image copies | Link changes | Result |',
+        '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+    ]
+    samples = defaultdict(list)
+    for row in records:
+        http = row.get('http_s') or {}
+        counts = row.get('source_counts_from_sphinx', [])
+        rst = sum(added+changed for added, changed, removed in counts) if counts else (0 if row.get('sphinx') == 0 else '—')
+        if 'io' in row and 'sphinx_rst_parses' in row['io']:
+            rst = row['io']['sphinx_rst_parses']
+        images = sum(report.get('_images', {}).get('copied', 0) for report in row.get('reported_resource_operations', []))
+        labels = ', '.join(f'{lang} {fmt(s)}' for lang,s in http.items()) or '—'
+        duration = fmt(row.get('batch_s'))
+        if 'idle_s' in row:
+            duration = f"{fmt(row['idle_s'])} observed"
+        lines.append(f"| {row['case']} | {row.get('trial', '—')} | {labels} | {duration} | "
+                     f"{rst} | {len(row.get('html', []))} | {len(row.get('mo_files', []))} | "
+                     f"{images} | {len(row.get('link_changes', {}))} | {row['status']} |")
+        for metric, value in {**http, 'batch': row.get('batch_s')}.items():
+            if value is not None:
+                samples[row['case'], metric].append(value)
+    lines.extend(['', '## Minimum, median and maximum', '',
+                  'Samples include observed timings from failed cases. A completed batch alone does not '
+                  'indicate that HTTP verification passed.',
+                  '',
+                  '| Case | Measurement | Samples | Min (s) | Median (s) | Max (s) |',
+                  '| --- | --- | ---: | ---: | ---: | ---: |'])
+    for (case, metric), values in samples.items():
+        lines.append(f'| {case} | {metric} | {len(values)} | {min(values):.3f} | '
+                     f'{statistics.median(values):.3f} | {max(values):.3f} |')
+    if args.audit:
+        lines += ['', '## Audited work and phase timings', '',
+                  '| Case | Trial | Dispatch (s) | Compiler (s) | Resources (s) | Sphinx (s) | Search (s) | PO parses | RST opens | Search RST scans | Resource scans | Stat/lstat | Asset opens | Image opens | Readlink |',
+                  '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |']
+        for row in records:
+            if 'io' not in row:
+                continue
+            io_counts = Counter(row['io'])
+            phases = row['phase_seconds']
+            lines.append(f"| {row['case']} | {row['trial']} | {fmt(row.get('watcher_dispatch_s'))} | "
+                         f"{fmt(phases.get('compiler'))} | {fmt(phases.get('resource_preparation'))} | "
+                         f"{fmt(phases.get('sphinx'))} | {fmt(phases.get('search_index'))} | "
+                         f"{io_counts['catalog_parses']} | {io_counts['rst_read_opens']} | "
+                         f"{io_counts['search_rst_scans']} | {io_counts['resource_directory_scans']} | "
+                         f"{io_counts['resource_stat'] + io_counts['resource_lstat']} | "
+                         f"{io_counts['resource_read_opens']} | {row['image_content_opens']} | "
+                         f"{io_counts['resource_readlink']} |")
+        lines += ['', 'Audited phase durations include Python profiling overhead. CPU seconds and cumulative '
+                  'peak RSS are available in audited-cases.jsonl. Artifact byte sizes describe observed '
+                  'outputs and are independent of physical bytes written by the filesystem.']
+    lines += ['', '## Context and diagnostics', '',
+              'The previous managed release measured 10.66 s for Copyright and 12.50 s for Node '
+              'Wrangler through batch completion. Those were different PO edits. The previous '
+              'same-dimension image edit had zero resource directory scans and 23 stat/lstat '
+              'calls. Use the detailed receipts to compare equivalent work.',
+              '', 'RST counts use Sphinx’s added/changed totals unless Python profiling supplies exact parser calls. '
+              'Measurements lacking an observation are omitted. Formatting-only changes have no changed HTTP content to time.',
+              '', f'Detailed diagnostics and source backups are in **{directory}**.']
+    if records:
+        notes = [f"- {row['case']}. {row['diagnostic']}" for row in records if row.get('diagnostic')]
+        if notes:
+            lines.extend(['', *notes])
+    destination.write_text('\n'.join(lines)+'\n', encoding='utf-8')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--build-root', default='build-managed')
+    parser.add_argument('--repeats', type=int, default=3)
+    parser.add_argument('--idle', type=float, default=30)
+    parser.add_argument('--timeout', type=float, default=120)
+    parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--fixture', action='store_true', help='Permit an explicitly marked small test build')
+    args = parser.parse_args()
+    if args.repeats < 1 or args.timeout <= 0 or args.idle < 1:
+        parser.error('Use positive repeats, timeout and idle durations')
+    try:
+        repo = Path(os.environ['BLENDER_DOC_EN']).resolve(strict=True)
+        downloads = Path(os.environ['CHROME_DOWNLOADS']).resolve(strict=True)
+    except (KeyError, OSError) as exc:
+        parser.error(f'Set BLENDER_DOC_EN and CHROME_DOWNLOADS to existing directories: {exc}')
+    if args.fixture and not (repo/'.manual-acceptance-fixture').is_file():
+        parser.error('--fixture requires a marked disposable checkout')
+    root = repo/args.build_root
+    if root.parent != repo or root.is_symlink():
+        parser.error('Use a real build root directly beneath the Manual checkout')
+    name = 'BLENDER-WARM-BENCHMARK-' + datetime.now().astimezone().strftime('%Y%m%d-%H%M%S')
+    directory = downloads/name
+    directory.mkdir(mode=0o700)
+    destination = directory.with_suffix('.md')
+    job = Benchmark(repo, root, directory, args)
+    packages = {}
+    for name in ('Sphinx', 'Furo', 'watchfiles', 'Pillow', 'sphinx-intl'):
+        try:
+            packages[name] = version(name)
+        except PackageNotFoundError:
+            packages[name] = None
+    (directory/'environment.json').write_text(json.dumps({
+        'checkout': str(repo), 'build_root': str(root), 'python': sys.executable,
+        'python_version': sys.version, 'packages': packages, 'launcher_options': job.options,
+        'repeats': args.repeats, 'audit': args.audit,
+    }, indent=2))
+    signal.signal(signal.SIGTERM, stop_on_signal)
+    try:
+        with job.exclusive():
+            try:
+                job.preflight()
+                job.warm_start()
+                job.cases()
+            finally:
+                signal.signal(signal.SIGINT, signal.SIG_IGN)
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                try:
+                    job.cleanup()
+                finally:
+                    job.stop()
+    except (Exception, KeyboardInterrupt) as exc:
+        job.add({'case': 'benchmark exit', 'status': 'FAIL', 'diagnostic': str(exc)})
+    finally:
+        if args.audit:
+            attach_audit(job.records, directory)
+        report(job.records, destination, directory, args)
+        print(destination)
+    return int(any(row['status'] == 'FAIL' for row in job.records))
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

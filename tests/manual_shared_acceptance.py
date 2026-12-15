@@ -19,6 +19,8 @@ import subprocess
 import sys
 import time
 
+from manual_acceptance_metrics import output_changes, snapshot as snapshot_root
+
 repo = Path(sys.argv[1]).resolve()
 suite = sys.argv[2]
 if suite not in {"idle", "po", "reads", "resources", "recovery", "full"} or not (repo / ".manual-acceptance-fixture").is_file():
@@ -33,19 +35,7 @@ originals = {}
 failures = []
 
 def snapshot():
-    records = {}
-    for path in root.rglob("*"):
-        if path.is_symlink() or (path.is_file() and (
-            path.suffix in {".html", ".doctree", ".mo"} or
-            path.name in {"environment.pickle", "searchindex.pkl.gz"}
-            or path.is_relative_to(root / "shared")
-        )):
-            stat = path.lstat()
-            records[path.relative_to(root).as_posix()] = (
-                stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns,
-                os.readlink(path) if path.is_symlink() else None,
-            )
-    return records
+    return snapshot_root(root)
 
 def read_log(offset):
     with logfile.open("rb") as stream:
@@ -70,38 +60,10 @@ def report(name, expected, before, offset, elapsed):
     ended = time.monotonic()
     after = snapshot()
     log = read_log(offset)
-    paths = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
-    links = [p for p in paths if any(item and item[-1] is not None for item in (
-        before.get(p), after.get(p)))]
-    receipts = [json.loads(line.removeprefix("COMPILER_RECEIPT ")) for line in log.splitlines()
-                if line.startswith("COMPILER_RECEIPT ")]
-    prepared = [json.loads(line.removeprefix("STAGE6 resources ")) for line in log.splitlines()
-                if line.startswith("STAGE6 resources ")]
-    invalidated = None
-    if receipts:
-        receipt = Path(receipts[-1]["path"])
-        if receipt.is_relative_to(root):
-            invalidated = json.loads(receipt.read_bytes()).get("affected_documents")
     item = {
         "case": name, "expected": expected, "seconds": round(elapsed, 3),
         "started_monotonic": ended - elapsed, "ended_monotonic": ended,
-        "sphinx": len(re.findall(r"^\+ .*sphinx-build ", log, re.M)),
-        "compiler_invocations": len(receipts),
-        "invalidated_last_receipt": invalidated,
-        "invalidated_count": [r.get("affected_document_count") for r in receipts],
-        "source_counts_from_sphinx": [
-            list(map(int, match)) for match in re.findall(r"(\d+) added, (\d+) changed, (\d+) removed", log)
-        ],
-        "html": [p for p in paths if p.endswith(".html")],
-        "document_html": [p for p in paths if p.endswith(".html") and
-                          Path(p).stem not in {"404", "genindex", "search"}],
-        "doctrees": [p for p in paths if p.endswith(".doctree")],
-        "mo_files": [p for p in paths if p.endswith(".mo")],
-        "shared_files": [p for p in paths if p.startswith("shared/") and p not in links],
-        "link_changes": {p: [before.get(p), after.get(p)] for p in links},
-        "search_indexes": [p for p in paths if p.endswith("/searchindex.pkl.gz")],
-        "reported_resource_operations": [r["shared"] for r in prepared],
-        "completed_batches": log.count("STAGE6 batch complete"),
+        **output_changes(root, before, after, log),
     }
     print(json.dumps(item), flush=True)
     return item

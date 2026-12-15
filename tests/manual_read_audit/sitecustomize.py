@@ -3,6 +3,7 @@ import atexit
 import collections
 import json
 import os
+import resource as usage
 import sys
 import time
 
@@ -20,6 +21,8 @@ if log:
     started = time.monotonic()
     batch = None
     batch_audit = os.environ.get("BF_READ_AUDIT_BATCHES") == "1"
+    phase_audit = os.environ.get("BF_BENCHMARK_PHASES") == "1"
+    phases = {}
     assets = ("/manual/images", "/build_files/theme", "/_images", "/_static", "/locale/vi/images")
 
     def path_string(path):
@@ -59,9 +62,40 @@ if log:
 
     def profile(frame, event, arg):
         global batch
+        if event != "call" and not (event == "return" and (batch_audit or phase_audit)):
+            return
         code = frame.f_code
         function = code.co_name
         filename = code.co_filename
+        if phase_audit and event == "call":
+            phase = None
+            if code.co_qualname == "Coordinator.process" and filename.endswith("/tools/shared_stage6_watch_preview.py"):
+                phase = "watcher_dispatch"
+            elif function in {"prepare_actual", "refresh_shared_images"} and filename.endswith(
+                ("/tools/shared_actual_static_preview.py", "/tools/shared_resource_only_preview.py")
+            ):
+                phase = "resource_preparation"
+            elif function == "run" and filename.endswith("/tools/launcher.py"):
+                argv = frame.f_locals["argv"]
+                if os.path.basename(argv[0]) in {"sphinx-build", "sphinx-build.exe"}:
+                    phase = "sphinx"
+                elif any(str(arg).endswith("/smart_mo_compile.py") for arg in argv[1:3]):
+                    phase = "compiler"
+                elif any(str(arg).endswith("/search/index_builder.py") for arg in argv[1:3]):
+                    phase = "search_index"
+            if phase:
+                children = usage.getrusage(usage.RUSAGE_CHILDREN)
+                own = usage.getrusage(usage.RUSAGE_SELF)
+                phases[id(frame)] = (phase, time.monotonic(),
+                                     own.ru_utime + own.ru_stime + children.ru_utime + children.ru_stime)
+        elif phase_audit and event == "return" and id(frame) in phases:
+            phase, begin, cpu = phases.pop(id(frame))
+            children = usage.getrusage(usage.RUSAGE_CHILDREN)
+            own = usage.getrusage(usage.RUSAGE_SELF)
+            emit(begin, {}, {}, {}, "phase", phase=phase,
+                 cpu_seconds=own.ru_utime + own.ru_stime + children.ru_utime + children.ru_stime - cpu,
+                 watcher_peak_rss=own.ru_maxrss, children_peak_rss=children.ru_maxrss,
+                 rss_unit="bytes" if sys.platform == "darwin" else "KiB")
         if (batch_audit and code.co_qualname == "Coordinator.process"
                 and filename.endswith("/tools/shared_stage6_watch_preview.py")):
             if event == "call":
@@ -101,10 +135,10 @@ if log:
                 except OSError:
                     pass
 
-    def emit(begin, counts, reads, scans, scope):
+    def emit(begin, counts, reads, scans, scope, **details):
         data = json.dumps({"pid": os.getpid(), "command": sys.argv[0], "started": begin,
                            "ended": time.monotonic(), "scope": scope, "counts": dict(counts),
-                           "asset_reads": dict(reads), "asset_scans": dict(scans)}) + "\n"
+                           "asset_reads": dict(reads), "asset_scans": dict(scans), **details}) + "\n"
         fd = os.open(log, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
         try:
             os.write(fd, data.encode())
@@ -126,6 +160,7 @@ if log:
         asset_reads.clear()
         asset_scans.clear()
         started = time.monotonic()
+        phases.clear()
 
     def exit_worker(status):
         flush()
