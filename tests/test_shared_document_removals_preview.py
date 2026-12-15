@@ -85,7 +85,7 @@ class DocumentRemovalTests(unittest.TestCase):
             unlink_artifact(self.out, "../external/file.html")
         self.assertEqual((target / "file.html").read_text(), "keep me")
 
-    def test_excluding_an_existing_source_does_not_retire_its_artifacts(self):
+    def test_excluded_source_retires_only_after_physical_deletion(self):
         self.build()
         config = self.source / "conf.py"
         config.write_text(config.read_text() + "\nexclude_patterns = ['chapter.rst']\n")
@@ -94,3 +94,8 @@ class DocumentRemovalTests(unittest.TestCase):
         self.assertTrue(self.child.is_file())
         self.assertTrue((self.out / "chapter.html").is_file())
         self.assertTrue((self.trees / "chapter.doctree").is_file())
+        self.child.unlink()
+        self.build()
+        self.assertFalse((self.out / "chapter.html").exists())
+        self.assertFalse((self.trees / "chapter.doctree").exists())
+        self.assertTrue((self.out / "index.html").is_file())

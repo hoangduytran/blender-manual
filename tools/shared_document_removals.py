@@ -71,17 +71,21 @@ def source_path(app, env, doc):
 def collect(app, env, added, changed, removed):
     """Save a retry record before Sphinx forgets its former owners."""
     previous = read(app)
-    pending = dict(previous)
-    for doc in previous.keys() | removed:
+    # Sphinx forgets documents that it excludes as well as documents whose
+    # source was removed. Keep ownership of an excluded document until its
+    # source disappears or Sphinx finds it again.
+    owners = {doc: parents for doc, parents in previous.items() if doc not in env.found_docs}
+    for doc in removed:
         safe_parts(doc)
+        owners[doc] = sorted(env.files_to_rebuild.get(doc, set()) | set(owners.get(doc, ())))
+    pending = {}
+    for doc, parents in owners.items():
         source = source_path(app, env, doc)
-        if source.exists() or source.is_symlink():
-            # A restored or newly excluded source no longer authorizes retirement.
-            pending.pop(doc, None)
-        elif doc in removed:
-            pending[doc] = sorted(env.files_to_rebuild.get(doc, set()) | set(pending.get(doc, ())))
-    if previous != pending:
-        durable_json(Path(app.doctreedir) / JOURNAL, pending)
+        if not source.exists() and not source.is_symlink():
+            pending[doc] = parents
+    if previous != owners:
+        durable_json(Path(app.doctreedir) / JOURNAL, owners)
+    app._managed_document_owners = owners
     app._managed_document_removals = pending
     reread = {parent for doc, parents in pending.items() if doc not in env.found_docs
               for parent in parents if parent in env.found_docs}
@@ -103,7 +107,7 @@ def finish(app, exception):
     doctrees = Path(app.doctreedir)
     if doctrees != out.parent / ".doctrees" / out.name or doctrees.resolve() != doctrees:
         raise ValueError(f"Unsafe managed doctree directory: {doctrees}")
-    retired = []
+    retired = set()
     for doc in sorted(pending.keys() - app.env.found_docs):
         source = source_path(app, app.env, doc)
         if source.exists() or source.is_symlink():
@@ -117,9 +121,9 @@ def finish(app, exception):
             if suffix != app.config.html_sourcelink_suffix:
                 suffix += app.config.html_sourcelink_suffix
             unlink_artifact(out, "_sources/" + doc + suffix)
-        retired.append(doc)
-    path = doctrees / JOURNAL
-    if path.exists():
-        durable_json(path, {})
+        retired.add(doc)
     if retired:
-        print("MANAGED retired documents " + json.dumps(retired), flush=True)
+        owners = app._managed_document_owners
+        durable_json(doctrees / JOURNAL, {doc: parents for doc, parents in owners.items()
+                                           if doc not in retired})
+        print("MANAGED retired documents " + json.dumps(sorted(retired)), flush=True)
