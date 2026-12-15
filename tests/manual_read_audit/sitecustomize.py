@@ -24,14 +24,35 @@ if log:
     phase_audit = os.environ.get("BF_BENCHMARK_PHASES") == "1"
     phases = {}
     callers = collections.Counter()
-    assets = ("/manual/images", "/build_files/theme", "/_images", "/_static", "/locale/vi/images")
+    assets = ("/manual/images", "/build_files/theme", "/_images", "/_static")
+    detailed_phases = {
+        "load_po": ("/sphinx_intl/catalog.py", "po_parse"),
+        "_sha256_file": ("/tools/translations/smart_mo_compile.py", "po_raw_hash"),
+        "_hash_catalog": ("/tools/translations/smart_mo_compile.py", "po_semantic_hash"),
+        "_hash_shard_layout": ("/tools/translations/smart_mo_compile.py", "po_source_references"),
+        "_shard_tier4_run": ("/tools/translations/smart_mo_compile.py", "po_shard_update"),
+        "_publish_po_snapshot": ("/tools/translations/smart_mo_compile.py", "po_snapshot"),
+        "_write_po_snapshot": ("/tools/translations/smart_mo_compile.py", "po_snapshot_serialization"),
+        "durable_json": ("/tools/translations/compiler_receipt.py", "compiler_receipt_write"),
+        "_init_i18n": ("/sphinx/application.py", "sphinx_initialize_i18n"),
+        "_load_existing_env": ("/sphinx/application.py", "sphinx_load_environment"),
+        "find_files": ("/sphinx/environment/__init__.py", "sphinx_source_inventory"),
+        "get_outdated_files": ("/sphinx/environment/__init__.py", "sphinx_dependencies"),
+        "read_doc": ("/sphinx/builders/__init__.py", "sphinx_parse_documents"),
+        "write_doc": ("/sphinx/builders/html/__init__.py", "sphinx_write_documents"),
+        "build_compiled_index": ("/tools/search/index_builder.py", "search_publish"),
+        "_write_artifacts": ("/build_files/extensions/repeatable_builder.py", "reading_hint_inventory"),
+    }
 
     def path_string(path):
         return os.fsdecode(path) if isinstance(path, (str, bytes, os.PathLike)) else ""
 
     def resource(path):
         value = "/" + path_string(path).lstrip("/")
-        return any(part in value for part in assets)
+        if any(part in value for part in assets):
+            return True
+        _, sep, locale = value.partition("/locale/")
+        return bool(sep and "/images/" in locale)
 
     def attribute(metric):
         if not phase_audit:
@@ -100,6 +121,10 @@ if log:
                     phase = "compiler"
                 elif any(str(arg).endswith("/search/index_builder.py") for arg in argv[1:3]):
                     phase = "search_index"
+            if phase is None and function in detailed_phases:
+                suffix, label = detailed_phases[function]
+                if filename.endswith(suffix):
+                    phase = label
             if phase:
                 children = usage.getrusage(usage.RUSAGE_CHILDREN)
                 own = usage.getrusage(usage.RUSAGE_SELF)

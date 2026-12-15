@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark warm English/Vietnamese HTTP publication using the managed launcher."""
+"""Benchmark multilingual warm HTTP publication using the managed launcher."""
 import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager
@@ -21,6 +21,7 @@ import subprocess
 import sys
 import time
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -38,26 +39,40 @@ class Conflict(RuntimeError):
     pass
 
 
-def translation_edit(data):
-    """Match an entire PO entry with the specified source reference."""
+def translation_sample(data, original=None, *, msgid='Object Align', reference=REFERENCE):
+    """Edit a literal translation matching an exact source reference."""
+    source = f'msgid "{msgid}"'.encode()
     entries = re.split(rb'(\r?\n[ \t]*\r?\n)', data)
-    matches = []
-    old = f'msgstr "{ORIGINAL}"'.encode()
-    new = f'msgstr "{ORIGINAL}{SUFFIX}"'.encode()
-    for index in range(0, len(entries), 2):
-        lines = entries[index].splitlines()
-        if REFERENCE in lines and b'msgid "Object Align"' in lines:
-            matches.append(index)
+    matches = [index for index in range(0, len(entries), 2)
+               if {reference, source} <= set(entries[index].splitlines())]
     if len(matches) != 1:
-        raise Conflict(f'Expected one exact Object Align source reference, found {len(matches)}')
+        raise Conflict(f'Expected one exact {msgid} source reference, found {len(matches)}')
     index = matches[0]
     block = entries[index]
-    if (block.splitlines().count(old) != 1 or new in data
-            or any(line.startswith((b'msgctxt ', b'msgid_plural '))
-                   or (line.startswith(b'#,') and b'fuzzy' in line) for line in block.splitlines())):
-        raise Conflict('Object Align entry does not match the required singular translation')
+    translations = [line for line in block.splitlines() if line.startswith(b'msgstr ')]
+    if len(translations) != 1 or any(
+        line.startswith((b'msgctxt ', b'msgid_plural '))
+        or (line.startswith(b'#,') and b'fuzzy' in line) for line in block.splitlines()
+    ):
+        raise Conflict(f'{msgid} entry does not match the required singular translation')
+    try:
+        current = json.loads(translations[0].removeprefix(b'msgstr ').decode())
+    except (ValueError, UnicodeError) as exc:
+        raise Conflict(f'{msgid} needs a single non-empty UTF-8 translation line') from exc
+    if (not current or (original is not None and current != original)
+            or b'\n"' in block.replace(b'\r\n', b'\n')):
+        raise Conflict(f'{msgid} entry does not match the required singular translation')
+    # Preserve the exact existing quoting and escape sequences.
+    old = translations[0]
+    new = old[:-1] + SUFFIX.encode() + b'"'
+    if new in data:
+        raise Conflict('The benchmark translation is already present')
     entries[index] = re.sub(rb'(?m)^' + re.escape(old) + rb'(?=\r?$)', lambda _: new, block)
-    return b''.join(entries)
+    return current, b''.join(entries)
+
+
+def translation_edit(data):
+    return translation_sample(data, ORIGINAL)[1]
 
 
 class VisibleText(HTMLParser):
@@ -244,7 +259,9 @@ class Benchmark:
         self.pending_cleanup = {}
         self.warm_preflight = False
         self.command = [sys.executable, 'tools/launcher.py']
-        self.options = ['--build-root', str(root), '--langs', 'en,vi', '--jobs', 'auto', '--local']
+        self.languages = getattr(args, 'languages', ('en', 'vi'))
+        self.options = ['--build-root', str(root), '--langs', ','.join(self.languages),
+                        '--jobs', 'auto', '--local']
         self.env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1',
                     'PATH': str(Path(sys.executable).absolute().parent) + os.pathsep + os.environ['PATH']}
         for flag in ('BF_READ_AUDIT_LOG', 'BF_READ_AUDIT_BATCHES', 'BF_READ_AUDIT_FULL_GUARD'):
@@ -273,6 +290,24 @@ class Benchmark:
     def contains(self, path, token, expected):
         status, data = self.read_http(path)
         return status == 200 and (token in VisibleText(data).text) == expected
+
+    def reload_token(self, path):
+        status, body = self.read_http('/__livereload?' + urlencode({'path': path}))
+        if status != 200:
+            raise Conflict(f'Live reload endpoint failed for {path}')
+        return float(body)
+
+    def search_contains(self, lang, slug, term):
+        status, body = self.read_http('/api/search?' + urlencode(
+            {'lang': lang, 'q': term, 'regex': 0, 'limit': 100}))
+        if status != 200:
+            return False
+        for line in body.splitlines():
+            if line.startswith(b'data: '):
+                payload = json.loads(line[6:])
+                if any(hit['html_page'] == f'/{lang}/{slug}.html' for hit in payload.get('hits', [])):
+                    return True
+        return False
 
     def content(self, path, expected):
         status, data = self.read_http(path)
@@ -315,7 +350,7 @@ class Benchmark:
         marker = self.root/'.resource-only-v1'
         if not marker.is_file() or marker.is_symlink() or self.root.is_symlink():
             raise RuntimeError(f'Expected a marked managed root: {self.root}')
-        for code in ('en', 'vi'):
+        for code in self.languages:
             required = (self.root/code/'index.html',
                         self.root/code/(VELOCITY+'.html'),
                         self.root/'.doctrees'/code/'environment.pickle')
@@ -388,42 +423,55 @@ class Benchmark:
             self.proc = subprocess.Popen([*self.command, 'liveall', *self.options,
                                           '--no-open', '--port', str(port)], env=self.env,
                                          stdout=log, stderr=subprocess.STDOUT, cwd=self.repo)
-        self.wait(lambda: self.read_http(f'/vi/{VELOCITY}.html')[0] == 200)
-        elapsed = time.monotonic() - start
+        readiness = {}
+        def ready():
+            for code in self.languages:
+                if code not in readiness and self.read_http(f'/{code}/{VELOCITY}.html')[0] == 200:
+                    readiness[code] = time.monotonic() - start
+            return len(readiness) == len(self.languages)
+        self.wait(ready)
         log = self.read_log(0)
         counters = output_changes(self.root, before, snapshot(self.root), log)
         good = ('STAGE6 startup verified; build stages skipped' in log and
                 not any(counters[name] for name in ('html', 'doctrees', 'mo_files', 'shared_files',
                                                      'link_changes', 'search_indexes', 'sphinx')))
-        self.add({'case': 'unchanged warm LiveHTML startup', 'trial': 1, 'http_s': {'vi': elapsed},
+        self.add({'case': 'unchanged warm LiveHTML startup', 'trial': 1, 'http_s': readiness,
                   'batch_s': None, **counters, 'status': 'PASS' if good else 'FAIL'})
         if not good:
             raise RuntimeError('LiveHTML did not take the verified warm path')
         script = '_static/js/version_switch.js'
         if not self.args.fixture or (self.root/'shared'/script).is_file():
-            urls = ('/shared/' + script, '/vi/' + script + '?v=ba369e63')
-            expected = (self.root/'shared'/script, self.root/'vi'/script)
+            urls = ('/shared/' + script, *(f'/{lang}/{script}?v=ba369e63'
+                                           for lang in self.languages if lang != 'en'))
+            expected = (self.root/'shared'/script, *(self.root/lang/script
+                                                    for lang in self.languages if lang != 'en'))
             delivered = all(self.read_http(url) == (200, path.read_bytes())
                             for url, path in zip(urls, expected))
             local_switch = all(status == 200 and b'local-dev-switcher' in page
                                and b'_static/js/version_switch.js' not in page
                                for status, page in (self.read_http(f'/{lang}/index.html')
-                                                    for lang in ('en', 'vi')))
+                                                    for lang in self.languages))
             self.add({'case': 'Local version and language selector', 'trial': 1,
                       'status': 'PASS' if delivered and local_switch else 'FAIL'})
 
     def measure(self, case, trial, source, data, checks, *, before_checks=None,
-                validate=None, after_check=None, grace=None, edits=(), settled=False):
+                validate=None, after_check=None, grace=None, edits=(), settled=False,
+                search_checks=None, reload_paths=None):
         self.wait_idle()
         before = snapshot(self.root)
         offset = self.logfile.stat().st_size
+        search_checks = search_checks or {}
+        reload_paths = reload_paths or {}
+        search_paths = {code: self.root/code/'searchindex.pkl.gz' for code in search_checks}
+        search_before = {code: file_version(path.stat()) for code, path in search_paths.items()}
+        reload_before = {code: self.reload_token(path) for code, path in reload_paths.items()}
         for item, payload in ((source, data), *edits):
             if not item.edited:
                 self.pending_cleanup[item] = before_checks or {}
             item.write(payload)
         saved = datetime.now().astimezone().isoformat()
         start = time.monotonic()
-        http = {}
+        http, search, refresh = {}, {}, {}
         batch = None
 
         def done():
@@ -437,10 +485,21 @@ class Benchmark:
             for key, check in checks.items():
                 if key not in http and (not settled or batch is not None) and check():
                     http[key] = time.monotonic() - start
-            if (grace is not None and batch is not None and len(http) != len(checks)
+            for key, path in reload_paths.items():
+                if key not in refresh and self.reload_token(path) > reload_before[key]:
+                    refresh[key] = time.monotonic() - start
+            for key, check in search_checks.items():
+                if (key not in search and file_version(search_paths[key].stat()) != search_before[key]
+                        and check()):
+                    search[key] = time.monotonic() - start
+            complete = (len(http) == len(checks) and len(search) == len(search_checks)
+                        and len(refresh) == len(reload_paths))
+            if (grace is not None and batch is not None and not complete
                     and time.monotonic() - start - batch > grace):
-                raise Conflict(f'HTTP verification failed after batch completion for {sorted(checks.keys()-http.keys())}')
-            return batch is not None and len(http) == len(checks)
+                missing = sorted((checks.keys() - http.keys()) | (search_checks.keys() - search.keys())
+                                 | (reload_paths.keys() - refresh.keys()))
+                raise Conflict(f'HTTP verification failed after batch completion for {missing}')
+            return batch is not None and complete
 
         failure = None
         try:
@@ -462,7 +521,8 @@ class Benchmark:
             except Conflict as exc:
                 failure = ' '.join(filter(None, (failure, str(exc))))
         self.add({'case': case, 'trial': trial, 'saved_at': saved, 'started_monotonic': start,
-                  'ended_monotonic': end, 'http_s': http, 'batch_s': batch,
+                  'ended_monotonic': end, 'http_s': http, 'search_http_s': search,
+                  'refresh_http_s': refresh, 'batch_s': batch,
                   **counters, 'status': 'FAIL' if failure else 'PASS', 'diagnostic': failure})
         if failure and (self.proc is None or self.proc.poll() is not None):
             raise Conflict(f'{case}: {failure}')
@@ -506,13 +566,13 @@ class Benchmark:
             expect(not (row['sphinx'] or row['html'] or row['doctrees'] or row['mo_files']),
                    'Unexpected document or MO work')
 
-        def po_scope(row):
-            allowed = {f'.doctrees/vi/{VELOCITY}.doctree'}
+        def po_scope(row, lang):
+            allowed = {f'.doctrees/{lang}/{VELOCITY}.doctree'}
             expect(set(row['doctrees']) == allowed and not row['shared_files']
-                   and not row['link_changes'] and not any(p.startswith('en/') for p in row['html'])
-                   and row['mo_files'] == [f'.i18n_shards/locale/vi/LC_MESSAGES/{VELOCITY}.mo']
+                   and not row['link_changes'] and all(p.startswith(f'{lang}/') for p in row['html'])
+                   and row['mo_files'] == [f'.i18n_shards/locale/{lang}/LC_MESSAGES/{VELOCITY}.mo']
                    and row['search_heading_scans'] == 0 and row['search_full_discovery'] == 0,
-                   'The translation rendered outside the expected Vietnamese document scope')
+                   f'The translation rendered outside the expected {lang} document scope')
 
         po = self.source(self.repo/'locale/vi/LC_MESSAGES/blender_manual.po')
         from manual_removal_matrix import run_removal_matrix
@@ -520,30 +580,38 @@ class Benchmark:
         if self.args.removals_only:
             run_removal_matrix(self, po, IMAGE, Conflict)
             return
-        try:
-            po_edit = translation_edit(po.original)
-        except Conflict as exc:
-            po_edit = None
-            self.add({'case': 'Object Align entry validation', 'trial': 0,
-                      'status': 'SKIP', 'diagnostic': str(exc)})
-        new_phrase = ORIGINAL + SUFFIX
-        po_url = f'/vi/{VELOCITY}.html'
+        samples = {}
+        for lang in self.languages:
+            if lang == 'en':
+                continue
+            source = po if lang == 'vi' else self.source(self.repo/'locale'/lang/'LC_MESSAGES/blender_manual.po')
+            original, changed = translation_sample(source.original, ORIGINAL if lang == 'vi' else None)
+            samples[lang] = source, original, changed
+
         def run_po(trial):
-            if po_edit is None:
-                return
-            if not self.contains(po_url, ORIGINAL, True) or self.contains(po_url, new_phrase, True):
-                raise Conflict('The starting Vietnamese page differs from the exact PO entry')
-            self.cycle('Vietnamese PO', trial, po, po_edit,
-                       {'vi': lambda: self.contains(po_url, new_phrase, True)},
-                       {'vi': lambda: self.contains(po_url, ORIGINAL, True)
-                        and self.contains(po_url, new_phrase, False)}, validate=po_scope)
+            for lang, (source, original, data) in samples.items():
+                case = 'Vietnamese PO' if lang == 'vi' else f'{lang} PO'
+                new_phrase = original + SUFFIX
+                url = f'/{lang}/{VELOCITY}.html'
+                if not self.contains(url, original, True) or self.contains(url, new_phrase, True):
+                    raise Conflict(f'The starting {lang} page differs from its exact PO entry')
+                edited = {lang: lambda: self.contains(url, new_phrase, True)}
+                restored = {lang: lambda: self.contains(url, original, True)
+                            and not self.contains(url, new_phrase, True)}
+                extras = dict(validate=lambda row: po_scope(row, lang), reload_paths={lang: url}, grace=8)
+                self.measure(case, trial, source, data, edited, before_checks=restored,
+                             search_checks={lang: lambda: self.search_contains(lang, VELOCITY, new_phrase)},
+                             **extras)
+                self.measure(case+' restoration', trial, source, source.original, restored,
+                             search_checks={lang: lambda: self.search_contains(lang, VELOCITY, original)
+                                            and not self.search_contains(lang, VELOCITY, new_phrase)},
+                             **extras)
 
         if self.args.po_only:
-            if po_edit is None:
-                raise Conflict('The requested Object Align edit cannot be applied')
             for trial in range(1, self.args.repeats+1):
                 run_po(trial)
             return
+        self.multilingual_cases(samples, expect)
         copyright = self.source(self.repo/'manual/copyright.rst')
         css_path = 'css/theme_overrides.css'
         css = self.source(self.repo/'build_files/theme'/css_path)
@@ -576,12 +644,12 @@ class Benchmark:
 
                 def paragraph_checks(present):
                     return {lang: lambda lang=lang: self.contains(f'/{lang}/copyright.html', token, present)
-                            for lang in ('en', 'vi')}
+                            for lang in self.languages}
 
                 dependents = newer_image_dependents(self.root, shared_image.path)
 
                 def paragraph_scope(row):
-                    expected = {f'.doctrees/{lang}/copyright.doctree' for lang in ('en', 'vi')}
+                    expected = {f'.doctrees/{lang}/copyright.doctree' for lang in self.languages}
                     updated = set(row['doctrees'])
                     expect(expected <= updated <= expected | dependents and not row['shared_files']
                            and not row['link_changes'], 'Unexpected RST or resource scope')
@@ -593,16 +661,16 @@ class Benchmark:
 
                 slug = f'{self.key}-document-{trial}'
                 entry = self.source(self.repo/'manual'/f'{slug}.rst', create=True)
-                output_paths = [self.root/lang/f'{slug}.html' for lang in ('en', 'vi')]
-                output_paths += [self.root/'.doctrees'/lang/f'{slug}.doctree' for lang in ('en', 'vi')]
+                output_paths = [self.root/lang/f'{slug}.html' for lang in self.languages]
+                output_paths += [self.root/'.doctrees'/lang/f'{slug}.doctree' for lang in self.languages]
                 if any(path.exists() or path.is_symlink() for path in output_paths):
                     raise Conflict('Temporary benchmark document already has an output')
                 title = f'Warm benchmark document {token}'
                 payload = f':orphan:\n\n{title}\n{"=" * len(title)}\n\nVisible benchmark paragraph.\n'.encode()
                 created = {lang: lambda lang=lang: self.contains(f'/{lang}/{slug}.html', title, True)
-                           for lang in ('en', 'vi')}
+                           for lang in self.languages}
                 removed = {lang: lambda lang=lang: self.read_http(f'/{lang}/{slug}.html')[0] in {404, 410}
-                           for lang in ('en', 'vi')}
+                           for lang in self.languages}
 
                 def capture_new():
                     for path in output_paths:
@@ -620,7 +688,7 @@ class Benchmark:
                             with opener(index, 'rb') as stream:
                                 data = stream.read()
                             expect(slug.encode() not in data, f'Stale benchmark document in {index.name}')
-                    for lang in ('en', 'vi'):
+                    for lang in self.languages:
                         status, body = self.read_http(f'/{lang}/index.html')
                         expect(status == 200 and slug.encode() not in body,
                                f'Unexpected benchmark navigation in {lang}')
@@ -720,6 +788,75 @@ class Benchmark:
         self.add({'case': 'sustained idle', 'trial': 1, 'idle_s': elapsed, **row,
                   'status': 'PASS' if good else 'FAIL'})
 
+    def multilingual_cases(self, samples, expect):
+        def scope(expected):
+            def check(row):
+                shards = {f'.i18n_shards/locale/{lang}/LC_MESSAGES/{page}.mo'
+                          for lang, page in expected}
+                doctrees = {f'.doctrees/{lang}/{page}.doctree' for lang, page in expected}
+                expect(set(row['doctrees']) == doctrees and set(row['mo_files']) == shards
+                       and not row['shared_files'] and not row['link_changes']
+                       and row['search_heading_scans'] == 0 and not row['search_full_discovery'],
+                       'Unexpected translation, document or search scope')
+            return check
+
+        vi, vi_original, vi_edited = samples['vi']
+        second = 'Cường Độ Phát Xạ [Emission Strength]'
+        pages = ('modeling/meshes/import_images_as_planes', 'render/shader_nodes/shader/volume_principled')
+        _, combined = translation_sample(vi_edited, second, msgid='Emission Strength',
+                                        reference=b'#: ../../manual/modeling/meshes/import_images_as_planes.rst:63')
+
+        def union(present):
+            return {'vi': lambda: all(self.contains(f'/vi/{page}.html', phrase+SUFFIX, present)
+                                     and self.contains(f'/vi/{page}.html', phrase, True)
+                                     for page, phrase in ((VELOCITY, vi_original), *((p, second) for p in pages)))}
+
+        self.cycle('Distant Vietnamese PO edits', 1, vi, combined, union(True), union(False),
+                   validate=scope({('vi', page) for page in (VELOCITY, *pages)}), grace=8)
+        secondary = next((lang for lang in samples if lang != 'vi'), None)
+        if secondary:
+            another, original, edited = samples[secondary]
+
+            def both(present):
+                return {lang: lambda lang=lang, phrase=phrase: self.contains(
+                    f'/{lang}/{VELOCITY}.html', phrase+SUFFIX, present)
+                    for lang, phrase in (('vi', vi_original), (secondary, original))}
+
+            check = scope({('vi', VELOCITY), (secondary, VELOCITY)})
+            self.measure('Concurrent translated catalog edits', 1, vi, vi_edited, both(True),
+                         edits=((another, edited),), before_checks=both(False), validate=check, grace=8)
+            self.measure('Concurrent translated catalog restoration', 1, vi, vi.original,
+                         both(False), edits=((another, another.original),), validate=check, grace=8)
+
+        parent_slug = self.key + '-fragment-owner'
+        fragment_name = self.key + '-fragment.rst.frag'
+        parent = self.source(self.repo/'manual'/f'{parent_slug}.rst', create=True)
+        fragment = self.source(self.repo/'manual'/fragment_name, create=True)
+        parent_text = f':orphan:\n\nFragment benchmark\n==================\n\n.. include:: {fragment_name}\n'.encode()
+        initial = 'Original fragment passage'
+        added = 'Updated fragment passage'
+
+        def visible(text):
+            return {lang: lambda lang=lang: self.contains(f'/{lang}/{parent_slug}.html', text, True)
+                    for lang in self.languages}
+
+        def absent():
+            return {lang: lambda lang=lang: self.read_http(f'/{lang}/{parent_slug}.html')[0] == 404
+                    for lang in self.languages}
+
+        def owner_scope(row):
+            expect(set(row['doctrees']) == {f'.doctrees/{lang}/{parent_slug}.doctree'
+                                           for lang in self.languages}
+                   and not row['mo_files'] and not row['link_changes'] and not row['shared_files'],
+                   'Included-fragment edit affected a non-owner or mutated resources or translations')
+
+        self.measure('Included fragment setup', 1, fragment, (initial+'\n').encode(),
+                     visible(initial), edits=((parent, parent_text),), before_checks=absent())
+        self.measure('Included fragment edit', 1, fragment, (added+'\n').encode(),
+                     visible(added), validate=owner_scope, grace=8)
+        self.measure('Included fragment cleanup', 1, parent, None, absent(), edits=((fragment, None),))
+
+
 def attach_audit(records, directory):
     path = directory/'io.jsonl'
     if not path.is_file():
@@ -781,10 +918,12 @@ def report(records, destination, directory, args):
         'HTTP timings start after the source write and reflect the first verified response '
         'observed by the localhost probe. Batch timings use the watcher completion message. '
         'Polling resolution is approximately 100 ms plus HTTP and log access time.',
-        '', '| Case | Trial | First HTTP (s) | Batch complete (s) | RST reads | HTML writes/removals | MO changes | Image copies | Link changes | Result |',
-        '| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+        '', '| Case | Trial | First HTML (s) | Refresh signal (s) | Search HTTP (s) | Batch complete (s) | RST reads | HTML writes/removals | MO changes | Image copies | Link changes | Result |',
+        '| --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
     ]
     samples = defaultdict(list)
+    def latency(row, key):
+        return ', '.join(f'{code} {fmt(value)}' for code, value in row.get(key, {}).items()) or '—'
     for row in records:
         http = row.get('http_s') or {}
         counts = row.get('source_counts_from_sphinx', [])
@@ -796,10 +935,14 @@ def report(records, destination, directory, args):
         duration = fmt(row.get('batch_s'))
         if 'idle_s' in row:
             duration = f"{fmt(row['idle_s'])} observed"
-        lines.append(f"| {row['case']} | {row.get('trial', '—')} | {labels} | {duration} | "
+        lines.append(f"| {row['case']} | {row.get('trial', '—')} | {labels} | "
+                     f"{latency(row, 'refresh_http_s')} | {latency(row, 'search_http_s')} | {duration} | "
                      f"{rst} | {len(row.get('html', []))} | {len(row.get('mo_files', []))} | "
                      f"{images} | {len(row.get('link_changes', {}))} | {row['status']} |")
-        for metric, value in {**http, 'batch': row.get('batch_s')}.items():
+        timings = {**http, 'batch': row.get('batch_s')}
+        for label, field in (('refresh', 'refresh_http_s'), ('search', 'search_http_s')):
+            timings.update({f'{label} {lang}': value for lang, value in row.get(field, {}).items()})
+        for metric, value in timings.items():
             if value is not None:
                 samples[row['case'], metric].append(value)
     lines.extend(['', '## Minimum, median and maximum', '',
@@ -828,6 +971,15 @@ def report(records, destination, directory, args):
                          f"{io_counts['resource_stat'] + io_counts['resource_lstat']} | "
                          f"{io_counts['resource_read_opens']} | {row['image_content_opens']} | "
                          f"{io_counts['resource_readlink']} |")
+        details = [(row, phase, value) for row in records for phase, value in
+                   row.get('phase_seconds', {}).items() if phase not in {
+                       'watcher_dispatch', 'compiler', 'resource_preparation', 'sphinx', 'search_index'}]
+        if details:
+            lines += ['', '### Nested phase observations', '',
+                      'These phases can overlap or run in parallel across children. Their times do not sum to wall time.', '',
+                      '| Case | Trial | Phase | Inclusive seconds |', '| --- | ---: | --- | ---: |']
+            lines.extend(f"| {row['case']} | {row['trial']} | {phase} | {value:.3f} |"
+                         for row, phase, value in details)
         lines += ['', 'Audited phase durations include Python profiling overhead. CPU seconds and cumulative '
                   'peak RSS are available in audited-cases.jsonl. Artifact byte sizes describe observed '
                   'outputs and are independent of physical bytes written by the filesystem.']
@@ -849,6 +1001,8 @@ def report(records, destination, directory, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-root', default='build-managed')
+    parser.add_argument('--langs', default='en,vi',
+                        help='Configured languages to verify, including en and vi')
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--idle', type=float, default=30)
     parser.add_argument('--timeout', type=float, default=120)
@@ -858,6 +1012,11 @@ def main():
     focused.add_argument('--po-only', action='store_true', help='Run only the Object Align edit and restoration')
     parser.add_argument('--fixture', action='store_true', help='Permit an explicitly marked small test build')
     args = parser.parse_args()
+    args.languages = tuple(dict.fromkeys(args.langs.split(',')))
+    if not {'en', 'vi'} <= set(args.languages) or not all(
+        re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', code) for code in args.languages
+    ):
+        parser.error('--langs must include en and vi, using configured language codes')
     if args.repeats < 1 or args.timeout <= 0 or args.idle < 1:
         parser.error('Use positive repeats, timeout and idle durations')
     try:

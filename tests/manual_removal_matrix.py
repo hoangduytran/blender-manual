@@ -7,7 +7,7 @@ from manual_acceptance_metrics import output_changes, snapshot
 
 
 def run_removal_matrix(job, po, image, conflict):
-    languages = ('en', 'vi')
+    languages = job.languages
     slug = job.key + '-removal-child'
     parent_slug = job.key + '-removal-parent'
     child = job.source(job.repo/'manual'/f'{slug}.rst', create=True)
@@ -21,9 +21,10 @@ def run_removal_matrix(job, po, image, conflict):
     edited_po = po.original.rstrip(b'\n') + (
         f'\n\n#: ../../manual/{slug}.rst:4\nmsgid "{msgid}"\nmsgstr "{msgstr}"\n'
     ).encode()
-    shard = job.root/'.i18n_shards/locale/vi/LC_MESSAGES'/f'{slug}.mo'
+    shards = [job.root/'.i18n_shards/locale'/lang/'LC_MESSAGES'/f'{slug}.mo'
+              for lang in languages if lang != 'en']
     doctrees = [job.root/'.doctrees'/lang/f'{slug}.doctree' for lang in languages]
-    artifacts = [*(job.root/lang/f'{slug}.html' for lang in languages), *doctrees, shard]
+    artifacts = [*(job.root/lang/f'{slug}.html' for lang in languages), *doctrees, *shards]
     if any(path.exists() or path.is_symlink() for path in artifacts):
         raise conflict('Pre-existing temporary document output')
 
@@ -64,13 +65,13 @@ def run_removal_matrix(job, po, image, conflict):
             if row['shared_files'] or row['link_changes'] or row['reported_resource_operations']:
                 raise conflict('A document edit touched resource ownership')
             removed = [counts[2] for counts in row['source_counts_from_sphinx']]
-            if physical and (removed != [1, 1] or any(
+            if physical and (removed != [1] * len(languages) or any(
                 path.relative_to(job.root).as_posix() not in row['outputs_removed'] for path in artifacts
             )):
                 raise conflict('Sphinx did not report and retire the single document in both languages')
             if reference_only and (any(removed) or any(
                 path.relative_to(job.root).as_posix() in row['doctrees'] for path in doctrees
-            ) or shard.relative_to(job.root).as_posix() in row['mo_files']):
+            ) or any(shard.relative_to(job.root).as_posix() in row['mo_files'] for shard in shards)):
                 raise conflict('A reference edit affected the child’s RST, doctree or MO shard')
         return validate
 
@@ -91,7 +92,7 @@ def run_removal_matrix(job, po, image, conflict):
                                                'doctrees', 'mo_files', 'search_indexes',
                                                'shared_files', 'link_changes'))
     job.add({'case': 'T00 unchanged removal control', 'trial': 1, 'http_s': http,
-             **row, 'status': 'PASS' if unchanged and len(http) == 2 else 'FAIL'})
+             **row, 'status': 'PASS' if unchanged and len(http) == len(languages) else 'FAIL'})
 
     transition('T01 physical removal', child, None, False, True, dangling=True, physical=True)
     transition('T01-R restore physical source', child, child_text, True, True)
