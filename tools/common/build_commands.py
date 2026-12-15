@@ -35,6 +35,7 @@ SERVE_DOCS_SCRIPT = Path("tools") / "serve_docs.py"
 SPHINX_BUILD = "sphinx-build"
 SPHINX_AUTOBUILD = "sphinx-autobuild"
 ENV_SOURCE_EVENTS = "BF_SPHINX_SOURCE_EVENTS"
+ENV_TRACKED_DOCUMENTS = "BF_SPHINX_TRACKED_DOCUMENTS"
 ENV_RECONCILE_SHARD_SOURCES = "BF_RECONCILE_SHARD_SOURCES"
 
 
@@ -55,6 +56,7 @@ def child_environment(config: MultiLanguageBuildConfig, code: str,
     """Carry exact watcher paths alongside the resolved build snapshot."""
     env = config.child_environment(code, base)
     env.pop(ENV_SOURCE_EVENTS, None)
+    env.pop(ENV_TRACKED_DOCUMENTS, None)
     if source_events:
         payload = json.dumps(sorted(set(source_events)))
         if len(payload) < 32_768:  # A bulk switch falls back to Sphinx discovery.

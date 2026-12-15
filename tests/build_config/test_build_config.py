@@ -577,16 +577,16 @@ def test_check_repeatable_toggle_changes_only_the_post_build_projection(project:
 
 
 # ---------------------------------------------------------------------------
-# IS_PILLING_REPEATABLE is html-scoped
+# Legacy IS_PILLING_REPEATABLE is independent of output identity
 # ---------------------------------------------------------------------------
 
 
-def test_pilling_repeatable_toggle_changes_html_fingerprint_but_not_env(project: Path) -> None:
+def test_pilling_repeatable_toggle_preserves_build_fingerprints(project: Path) -> None:
     off = _from_env(project, IS_PILLING_REPEATABLE="0")
     on = _from_env(project, IS_PILLING_REPEATABLE="1")
     assert off.pilling_repeatable is False and on.pilling_repeatable is True
     for lang in _codes(off):
-        assert off.sphinx_html_fingerprint(lang) != on.sphinx_html_fingerprint(lang), f"html must change for {lang}"
+        assert off.sphinx_html_fingerprint(lang) == on.sphinx_html_fingerprint(lang)
         assert off.sphinx_env_fingerprint(lang) == on.sphinx_env_fingerprint(lang), f"env must not change for {lang}"
     assert on.sphinx_values("vi")["is_pilling_repeatable"] is True
 

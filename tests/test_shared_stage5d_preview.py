@@ -10,7 +10,9 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from launcher_stage5d_preview import select,run_stage
-from shared_stage5d_guard_preview import install,finish,prepared
+from shared_stage5d_guard_preview import (
+    _reuse_stylesheet_checksums, fingerprint, finish, install, prepared, warm_resources,
+)
 from shared_resource_only_preview import ROOT,MARKER
 from shared_resources_preview import BRANCH,signature
 
@@ -53,6 +55,48 @@ class IntegrationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError): app.builder.copy_image_files()
             (root/'en/_static/pygments.css').write_text('modified')
             with self.assertRaises(RuntimeError): finish(app,None)
+
+    def test_warm_checksum_tracks_current_asset_signature(self):
+        from sphinx.builders import html
+        from sphinx.builders.html._assets import _file_checksum_inner
+
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t).resolve()
+            root = self.fixture(repo)
+            app = self.app(repo, root, 'vi')
+            out = app.builder.outdir
+            name = '_static/pygments.css'
+            stylesheet = out / name
+            app.builder._css_files = [NS(filename=name)]
+            app.builder._js_files = []
+            warm_resources(app)
+            original = app._stage5d_warm_checksums[name][1]
+            native = html._file_checksum
+            self.addCleanup(_file_checksum_inner.cache_clear)
+            try:
+                stylesheet.write_text('new CSS')
+                _reuse_stylesheet_checksums(app, {name: stylesheet}, fingerprint([stylesheet]))
+                self.assertNotEqual(html._file_checksum(out, name), original)
+                self.assertEqual(html._file_checksum(out, name), native(out, name))
+            finally:
+                html._file_checksum = native
+
+    def test_direct_english_resource_has_no_local_checksum(self):
+        from sphinx.builders import html
+
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t).resolve()
+            app = self.app(repo, self.fixture(repo))
+            expected = prepared(app)
+            name = '_static/theme.css'
+            native = html._file_checksum
+            try:
+                html._file_checksum = fallback = Mock(wraps=native)
+                _reuse_stylesheet_checksums(app, expected, fingerprint(expected.values()))
+                self.assertEqual(html._file_checksum(app.builder.outdir, name), '')
+                fallback.assert_not_called()
+            finally:
+                html._file_checksum = native
 
     def test_new_override_waits_for_resource_publication(self):
         with tempfile.TemporaryDirectory() as t:

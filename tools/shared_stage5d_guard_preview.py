@@ -1,6 +1,7 @@
 """HTML-only consumer of the marked Stage 5C resource tree (Stage 5D)."""
 import os
 from pathlib import Path, PurePosixPath
+from stat import S_ISLNK, S_ISREG
 from shared_resource_only_preview import MARKER, owned_generated, override_inventory
 from shared_unified_preview import load_manifest
 from shared_resources_preview import signature
@@ -21,20 +22,28 @@ def scope(app):
 
 
 TARGETED_RESOURCES = "BF_TARGETED_RENDER_RESOURCES"
+TRACKED_ASSET_CHECKSUMS = "BF_TRACKED_ASSET_CHECKSUMS"
 
 
 def _validate_resource(actual, target, canonical, canonical_signature, direct, local):
-    if canonical_signature is not None and (
-        not canonical.is_file() or canonical.resolve() != canonical
-        or signature(canonical) != canonical_signature
-    ):
-        raise RuntimeError(f'Unprepared shared resource: {canonical}')
+    if canonical_signature is not None:
+        try:
+            meta = canonical.stat()
+        except FileNotFoundError:
+            meta = None
+        if (meta is None or not S_ISREG(meta.st_mode) or canonical.resolve() != canonical
+                or _stat_signature(meta) != canonical_signature):
+            raise RuntimeError(f'Unprepared shared resource: {canonical}')
     if direct:
         if local.exists() or local.is_symlink():
             raise RuntimeError(f'Unexpected English common alias: {local}')
-    elif actual.resolve() != target.resolve():
+        if canonical_signature is None and not actual.is_file():
+            raise RuntimeError(f'Missing prepared resource: {actual}')
+        return
+    resolved_target = canonical if target == canonical and canonical_signature is not None else target.resolve()
+    if actual.resolve() != resolved_target:
         raise RuntimeError(f'Incorrect resource link: {actual}')
-    if not actual.is_file():
+    if (target != canonical or canonical_signature is None) and not actual.is_file():
         raise RuntimeError(f'Missing prepared resource: {actual}')
 
 
@@ -85,12 +94,17 @@ def prepared(app, *, deferred_images=None, published_overrides=None):
     return expected
 
 
+def _stat_signature(info):
+    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+
+
 def fingerprint(paths):
     # Metadata only. Includes link identity and resolved target identity.
     result = {}
     for path in paths:
         link = path.lstat()
-        result[str(path)] = (link.st_ino, link.st_mtime_ns, signature(path))
+        target = path.stat() if S_ISLNK(link.st_mode) else link
+        result[str(path)] = (link.st_ino, link.st_mtime_ns, _stat_signature(target))
     return result
 
 
@@ -142,14 +156,118 @@ def _defer_watched_image_dependencies(env, srcdir):
     cls.get_outdated_files = get_outdated_files
 
 
-def install(app):
-    out = scope(app)
-    overrides = _published_overrides(out) if os.environ.get(TARGETED_RESOURCES) == '1' else None
+def _resource_state(app, overrides):
     deferred = {} if overrides is not None else None
     expected = prepared(app, deferred_images=deferred, published_overrides=overrides)
-    builder = app.builder
     checked = {path for key, path in expected.items() if deferred is None or key not in deferred}
-    before = fingerprint(checked)
+    return expected, deferred, fingerprint(checked)
+
+
+def _stylesheet_checksums(out, names):
+    from sphinx.builders.html._assets import _file_checksum, _file_checksum_inner
+
+    values = {}
+    _file_checksum_inner.cache_clear()
+    try:
+        for name in names:
+            path = out / name
+            try:
+                before = signature(path)
+                checksum = _file_checksum(out, name)
+                if signature(path) == before:
+                    values[name] = (before, checksum)
+            except FileNotFoundError:
+                continue
+    finally:
+        # Native Sphinx keys this cache only by pathname.
+        _file_checksum_inner.cache_clear()
+    return values
+
+
+def published_stylesheet_checksums(out):
+    """Prepare process-independent checksum proofs from owned static assets."""
+    common = load_manifest(out.parent / '.static.json')
+    local = owned_generated(out)
+    overrides = _published_overrides(out)
+    if not isinstance(common, dict) or overrides is None:
+        return {}
+    names = set(common) | local | overrides['_static'].keys()
+    paths = (PurePosixPath(name) for name in names)
+    assets = {f'_static/{path.as_posix()}' for path in paths
+              if path.parts and not path.is_absolute() and '..' not in path.parts
+              and path.suffix.lower() in {'.css', '.js'}}
+    return _stylesheet_checksums(out, assets)
+
+
+def warm_resources(app):
+    """Keep prepared resource metadata and native stylesheet hashes in memory."""
+    out = Path(app.builder.outdir)
+    overrides = _published_overrides(out)
+    if overrides is not None:
+        app._stage5d_warm_resources = _resource_state(app, overrides)
+    names = {asset.filename for asset in (*app.builder._css_files, *app.builder._js_files)}
+    if app.config.html_theme == 'furo':
+        # Furo registers these in the builder-inited event of the render child.
+        names.update(('_static/styles/furo-extensions.css', '_static/scripts/furo.js'))
+    app._stage5d_warm_checksums = _stylesheet_checksums(
+        out, (name for name in names if isinstance(name, str) and name.startswith('_static/')),
+    )
+
+
+def _reuse_stylesheet_checksums(app, expected, before):
+    import sphinx.builders.html as html
+
+    native = html._file_checksum
+    out = Path(app.builder.outdir)
+    warm = getattr(app, '_stage5d_warm_checksums', {})
+    values = {}
+
+    def checksum(directory, filename):
+        name = os.fspath(filename)
+        path = expected.get(name)
+        if directory != out or path is None or path != out / name or str(path) not in before:
+            if (out.name == 'en' and directory == out and path == out.parent / 'shared' / name
+                    and str(path) in before):
+                # Direct resources have no local file for the native checksum reader.
+                return ''
+            return native(directory, filename)
+        if name not in values:
+            prior = warm.get(name)
+            if prior is not None and prior[0] == before[str(path)][2]:
+                values[name] = prior[1]
+            else:
+                values[name] = native(directory, filename)
+        return values[name]
+
+    html._file_checksum = checksum
+    app._stage5d_native_checksum = native
+
+
+def install(app):
+    out = scope(app)
+    builder = app.builder
+    from common.build_commands import ENV_TRACKED_DOCUMENTS
+    from shared_tracked_documents import install as install_tracked_documents
+
+    targeted = os.environ.get(TARGETED_RESOURCES) == '1'
+    warm = (getattr(app, '_stage5d_warm_resources', None)
+            if targeted and os.environ.get(ENV_TRACKED_DOCUMENTS) == '1' else None)
+    if warm is not None and not (out.parent/'shared').is_symlink() and _still_prepared(warm[2]):
+        expected, deferred, before = warm
+    else:
+        overrides = _published_overrides(out) if targeted else None
+        expected, deferred, before = _resource_state(app, overrides)
+    tracked = deferred is not None and install_tracked_documents(app)
+    if getattr(app.config, 'gettext_auto_build', True) is False:
+        # All three native helpers collect catalogues before checking this flag.
+        builder.compile_update_catalogs = lambda: None
+        builder.compile_all_catalogs = lambda: None
+        builder.compile_specific_catalogs = lambda files: None
+    if tracked:
+        if TRACKED_ASSET_CHECKSUMS in os.environ:
+            import json
+            app._stage5d_warm_checksums = json.loads(os.environ[TRACKED_ASSET_CHECKSUMS])
+        _reuse_stylesheet_checksums(app, expected, before)
     app._stage5d_resources = (expected, before)
     app._stage5d_deferred_images = deferred
     app._stage5d_page_images = {}
@@ -161,7 +279,7 @@ def install(app):
         asset_paths = builder.get_asset_paths
         builder.get_asset_paths = lambda: [*asset_paths(), 'images']
         from common.build_commands import ENV_SOURCE_EVENTS
-        if hasattr(app, 'env') and ENV_SOURCE_EVENTS not in os.environ:
+        if hasattr(app, 'env') and not tracked and ENV_SOURCE_EVENTS not in os.environ:
             _defer_watched_image_dependencies(app.env, Path(app.srcdir))
     def images():
         for name in builder.images.values():
@@ -169,7 +287,7 @@ def install(app):
                 raise RuntimeError(f'Unprepared Sphinx image mapping: {name}')
         print('STAGE5D: zero native image copies', flush=True)
     def static():
-        if fingerprint(Path(name) for name in before) != before:
+        if not _still_prepared(before):
             raise RuntimeError('Resource inventory changed during document build')
         print('STAGE5D: zero native static copies', flush=True)
     builder.copy_image_files = images
@@ -210,13 +328,24 @@ def check_rendered_image(app, key):
         before.update(fingerprint((path,)))
 
 
+def _still_prepared(before):
+    try:
+        return fingerprint(Path(name) for name in before) == before
+    except FileNotFoundError:
+        return False
+
+
 def finish(app, exception):
+    if hasattr(app, '_stage5d_native_checksum'):
+        import sphinx.builders.html as html
+        html._file_checksum = app._stage5d_native_checksum
+        del app._stage5d_native_checksum
     if exception is not None:
         return
     _, before = app._stage5d_resources
     # New editor-side overrides belong to the next resource event. The
     # publication lock protects the links that this render actually consumed.
-    if (fingerprint(Path(name) for name in before) != before
+    if (not _still_prepared(before)
             or (app._stage5d_deferred_images is None
                 and resource_layout(scope(app)) != app._stage5d_resource_layout)):
         raise RuntimeError('A document build modified prepared resources')

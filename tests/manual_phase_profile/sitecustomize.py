@@ -66,8 +66,6 @@ _BOUNDARIES = {
     'build_compiled_index': ('/tools/search/index_builder.py', 'search_publication'),
     '_write_artifacts': ('/build_files/extensions/repeatable_builder.py', 'reading_hint_inventory'),
     'DocsHandler._serve_html': ('/tools/serve_docs.py', 'serve_html'),
-    'make_repeatable_pills': ('/tools/serve_repeatable.py', 'serve_reading_hints'),
-    '_inventory': ('/tools/serve_repeatable.py', 'serve_reading_hint_parse'),
 }
 
 

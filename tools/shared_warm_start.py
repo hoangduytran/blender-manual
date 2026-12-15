@@ -19,7 +19,7 @@ def _stat(path):
     return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
 
 
-def _tree(base):
+def _tree(base, *, source_links=None):
     if base.is_symlink():
         raise ValueError('Linked tree requires native freshness checks')
     for directory, dirs, files in os.walk(base, followlinks=False):
@@ -34,6 +34,8 @@ def _tree(base):
                 # A linked input directory can hide in-place edits to its children.
                 raise ValueError('Linked directory requires native freshness checks')
             if path.is_symlink():
+                if source_links is not None:
+                    source_links.add(path)
                 stat = path.lstat()
                 yield str(path), (stat.st_dev, stat.st_ino, stat.st_mtime_ns,
                                   stat.st_ctime_ns, os.readlink(path))
@@ -49,19 +51,25 @@ def _fingerprint(records):
 
 
 def record_dependencies(app, out):
-    repo = Path(app.srcdir).parent.resolve()
-    checked = (Path(app.srcdir), repo / 'build_files', repo / 'tools', repo / 'locale')
+    from watchfiles import Change, DefaultFilter
+
+    source = Path(app.srcdir)
+    accepted = DefaultFilter()
     external = set()
-    for paths in app.env.dependencies.values():
-        for path in paths:
-            dependency = Path(os.path.abspath(Path(app.srcdir) / path))
-            if not any(dependency.is_relative_to(base) for base in checked):
-                external.add(str(dependency))
+    for path in {path for paths in app.env.dependencies.values() for path in paths}:
+        dependency = Path(os.path.abspath(source / path))
+        if not dependency.is_relative_to(source):
+            external.add(str(dependency))
+            continue
+        relative = dependency.relative_to(source)
+        if (any(part.startswith('.') or part == '__pycache__' for part in relative.parts)
+                or not accepted(Change.modified, str(dependency))):
+            external.add(str(dependency))
     target = out / DEPENDENCIES
     save_manifest(target, load_manifest(target), sorted(external))
 
 
-def inputs(config, codes, package_roots):
+def inputs(config, codes, package_roots, *, source_links=None):
     if not config.no_intersphinx or config.translation.force_rebuild or not config.translation.no_touch_rst:
         return None
     repo = config.project_root
@@ -77,7 +85,7 @@ def inputs(config, codes, package_roots):
         for base in (config.source_dir, repo/'build_files', repo/'tools',
                      *(repo/'locale'/code for code in codes), *sorted(package_roots)):
             if base.exists():
-                records.extend(_tree(base))
+                records.extend(_tree(base, source_links=source_links if base == config.source_dir else None))
         for code in codes:
             path = config.for_language(code).output_dir / DEPENDENCIES
             if not path.exists():

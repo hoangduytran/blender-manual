@@ -48,14 +48,12 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     LC_MESSAGES,
     LOCALE_DIR,
     PO_FILENAME,
-    REPEATABLE_PO_FILENAME,
     SEARCH_INDEX_FILENAME,
     SearchField,
 )
 
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
-from serve_repeatable import make_repeatable_pills  # noqa: E402
 
 _logger = _get_logger(__name__)
 
@@ -838,10 +836,6 @@ class DocsHandler(BaseHTTPRequestHandler):
             from shared_stage6_http_preview import resource_token
             token = max(token, resource_token(self.build_dir, lang))
         snippet += _make_livereload_js(f"{token:.6f}")
-        if lang != self.default_language:
-            lang_dir = self.lang_dirs.get(lang) or os.path.join(self.build_dir, lang)
-            snippet += make_repeatable_pills(Path(lang_dir) / REPEATABLE_PO_FILENAME, text)
-
         idx = text.lower().rfind("</body>")
         if idx >= 0:
             text = text[:idx] + snippet + text[idx:]

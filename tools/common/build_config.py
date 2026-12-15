@@ -637,7 +637,6 @@ class MultiLanguageBuildConfig:
         return _sorted({
             "language": record.language,
             "html_use_opensearch": OPENSEARCH_URL_TEMPLATE.format(lang=record.language),
-            "pilling_repeatable": self.pilling_repeatable,
         })
 
     def translation_projection(self, code: str) -> dict[str, Any]:
@@ -756,7 +755,7 @@ class MultiLanguageBuildConfig:
             "locale_dirs": list(env["locale_dirs"]),
             "gettext_compact": env["gettext_compact"],
             "html_use_opensearch": html["html_use_opensearch"],
-            "is_pilling_repeatable": html["pilling_repeatable"],
+            "is_pilling_repeatable": self.pilling_repeatable,
             "is_check_repeatable": post["check_repeatable"],
             "repeatable_pickle_filename": post["repeatable_pickle_filename"],
             "repeatable_po_filename": post["repeatable_po_filename"],

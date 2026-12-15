@@ -11,6 +11,7 @@ from pathlib import Path
 import select
 import signal
 import socket
+from stat import S_ISLNK
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
@@ -33,7 +34,7 @@ def _signature(path):
         info = path.lstat()
     except FileNotFoundError:
         return None
-    if path.is_symlink():
+    if S_ISLNK(info.st_mode):
         raise RuntimeError(f'Linked prewarmed renderer input: {path}')
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
@@ -130,6 +131,9 @@ class PrewarmedRenderer:
 
         accepted = {**self.environment, RENDER_PROOF_ENV: env.get(RENDER_PROOF_ENV),
                     PRIORITIZE_TRANSLATED_PAGE: '1', TARGETED_RESOURCES: '1'}
+        tracked = env.get(build_commands.ENV_TRACKED_DOCUMENTS) == '1'
+        if tracked:
+            accepted[build_commands.ENV_TRACKED_DOCUMENTS] = '1'
         if not env.get(RENDER_PROOF_ENV) or self.argv != list(argv) or accepted != env:
             raise RuntimeError('Prewarmed Sphinx does not match the requested command/environment')
         if not self.ready:
@@ -139,7 +143,7 @@ class PrewarmedRenderer:
         print('+ Prewarmed Sphinx', *argv[1:], flush=True)
         with TemporaryDirectory(prefix='.prewarmed-environment-', dir=self.doctree_dir) as stage:
             try:
-                _send(self.socket, [env[RENDER_PROOF_ENV], stage])
+                _send(self.socket, [env[RENDER_PROOF_ENV], stage, tracked])
                 status = _receive(self.stream)['status']
             except BaseException:
                 self.close()
@@ -316,7 +320,7 @@ def _atomic_target_page(builder, document, proof, published):
     builder.handle_page = handle_page
 
 
-def _child(app, cfg, channel, proof_name, stage, sidebar):
+def _child(app, cfg, channel, proof_name, stage, sidebar, tracked):
     """Run the same Sphinx hooks and proof as a conventional translated build."""
     import gettext
     from sphinx import locale
@@ -328,6 +332,8 @@ def _child(app, cfg, channel, proof_name, stage, sidebar):
     os.environ[RENDER_PROOF_ENV] = str(proof)
     os.environ[PRIORITIZE_TRANSLATED_PAGE] = '1'
     os.environ[PREWARMED_RENDER] = '1'
+    if tracked:
+        os.environ[build_commands.ENV_TRACKED_DOCUMENTS] = '1'
     # Keep the startup's UI translator. A worker parent never parses a
     # translation domain, and the child drops any cached managed MO paths.
     for key in tuple(gettext._translations):
@@ -340,10 +346,6 @@ def _child(app, cfg, channel, proof_name, stage, sidebar):
         app.events.emit('builder-inited')
         if len(app._translation_render_documents) != 1:
             raise RuntimeError('Prewarmed Sphinx requires one pending translated document')
-        if not app.config.gettext_auto_build:
-            # Native compile_catalogs returns immediately for this configuration.
-            # Avoid its caller's discovery of thousands of generated shard paths.
-            app.builder.compile_update_catalogs = lambda: None
         if sidebar is not None:
             sidebar.install()
         with _environment_snapshot(app, Path(stage)) as published:
@@ -363,6 +365,7 @@ def _work(code, channel):
     from sphinx.environment import CONFIG_OK
     from sphinx.util.docutils import docutils_namespace, patch_docutils
     from shared_resource_only_preview import managed_root
+    from shared_stage5d_guard_preview import warm_resources
     from shared_stage6_watch_preview import lock
     from translations.smart_mo_compile import ShardRunConfig
 
@@ -376,7 +379,7 @@ def _work(code, channel):
     config_paths = tuple(_configuration_inputs(config, code))
     versions = tuple(map(_signature, config_paths))
     resources = (root/'.images.json', root/'.static.json', record.output_dir/'.prepared-overrides.json',
-                 record.output_dir/'.actual-static.json')
+                 record.output_dir/'.actual-static.json', record.output_dir/'.direct-common.json')
     resource_versions = tuple(map(_signature, resources))
 
     class PreinitializedSphinx(Sphinx):
@@ -392,6 +395,11 @@ def _work(code, channel):
         if (stamp is None or _signature(environment) != stamp or app.fresh_env_used
                 or app.env.config_status != CONFIG_OK or threading.active_count() != 1):
             raise RuntimeError('Prewarmed Sphinx requires a current environment and a single thread')
+        if 'repeatable_builder' in app.extensions:
+            from reading_hint_metadata import install_navigation
+            install_navigation(app)
+        with lock(root/'.lock', shared=True):
+            warm_resources(app)
         try:
             from translations.sidebar_cache import SidebarCache
         except ModuleNotFoundError as exc:
@@ -407,7 +415,7 @@ def _work(code, channel):
                     or tuple(map(_signature, resources)) != resource_versions
                     or threading.active_count() != 1):
                 raise RuntimeError('The prewarmed Sphinx inputs changed')
-            proof, stage = json.loads(request)
+            proof, stage, tracked = json.loads(request)
             sys.stdout.flush()
             sys.stderr.flush()
             pid = os.fork()
@@ -418,7 +426,7 @@ def _work(code, channel):
                     # The renderer's own asset lock survives loss of the
                     # coordinator until this child and its snapshot writer exit.
                     with lock(root/'.lock', shared=True):
-                        status = _child(app, cfg, channel, proof, stage, sidebar)
+                        status = _child(app, cfg, channel, proof, stage, sidebar, tracked)
                 except BaseException:
                     import traceback
                     traceback.print_exc()

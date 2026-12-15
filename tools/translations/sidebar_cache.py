@@ -93,6 +93,10 @@ def _settings(builder):
     config = builder.config
     if env.numbered_toctrees or env.toc_secnumbers or env.toc_fignumbers or config.numfig:
         raise _UnsupportedNavigation('numbered navigation')
+    hints = None
+    if getattr(builder, '_reading_hint_metadata_installed', False):
+        from reading_hint_metadata import navigation_hints
+        hints = navigation_hints(builder._app)
     return (
         config.root_doc, config.language, config.html_theme, _value(config.html_theme_options),
         config.html_secnumber_suffix, builder.link_suffix, frozenset(builder.tags),
@@ -100,6 +104,7 @@ def _settings(builder):
         builder.get_translator_class(),
         tuple(config.include_patterns), tuple(config.exclude_patterns), frozenset(env.found_docs),
         tuple((doc, tuple(children)) for doc, children in env.toctree_includes.items()),
+        hints,
     )
 
 

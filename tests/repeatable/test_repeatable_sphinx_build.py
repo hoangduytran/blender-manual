@@ -4,9 +4,8 @@ Builds a minimal multilingual project in a temp dir and asserts the
 repeatable_builder extension's end-to-end behaviour:
 
 * vi build writes both artifacts; the pickle round-trips; the PO loads.
-* vi HTML renders the server-side ``.i18n-en-hint`` pill for a heading and a
-  definition term, with no literal ``[English]`` left in the term.
-* the English (source) build writes neither artifact and emits no pill.
+* vi HTML carries semantic provenance while preserving literal hint punctuation.
+* the English (source) build writes neither artifact and emits no hint markers.
 
 Run: python3 -m pytest tests/repeatable/test_repeatable_sphinx_build.py -q
 """
@@ -30,26 +29,6 @@ _TOOLS_DIR = _REPO_ROOT / "tools"
 for _p in (_EXT_DIR, _TOOLS_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
-
-PILL_SPAN_NODE_WRANGLER = (
-    '<span class="i18n-en-hint" data-msgid="Node Wrangler" '
-    'data-repeatable="true">Node Wrangler</span>'
-)
-PILL_SPAN_MASK = (
-    '<span class="i18n-en-hint" data-msgid="Mask" ' 'data-repeatable="true">Mask</span>'
-)
-PILL_SPAN_MATERIALS_NATIVE = (
-    '<span class="i18n-native-hint" data-msgid="Materials" '
-    'data-repeatable="true">Nguyên Vật Liệu</span>'
-)
-PILL_SPAN_CHILD_PAGE = (
-    '<span class="i18n-en-hint" data-msgid="Child Page" '
-    'data-repeatable="true">Child Page</span>'
-)
-PILL_SPAN_STABLE_RELEASE = (
-    '<span class="i18n-en-hint" data-msgid="Stable Release" '
-    'data-repeatable="true">Stable Release</span>'
-)
 
 _INDEX_RST = dedent("""\
     Node Wrangler
@@ -97,9 +76,6 @@ _CONF_PY = dedent(f"""\
     gettext_compact = "messages"
     repeatable_pickle_filename = "repeatable.pkl.gz"
     repeatable_po_filename = "repeatable.po"
-    # These tests exercise the visible pill rendering. The real manual keeps
-    # pills OFF by default (is_pilling_repeatable, "html"-scoped) while the
-    # pill component is reimplemented, so this project opts in explicitly.
     is_pilling_repeatable = True
     """)
 
@@ -170,6 +146,20 @@ def test_vi_build_writes_both_artifacts(project: Path):
     assert (outdir / "repeatable.po").is_file()
 
 
+def test_unchanged_repeatable_exports_keep_their_file_identity(project: Path):
+    outdir = _build(project, "vi", "vi")
+    artifacts = [outdir / name for name in
+                 ("repeatable.po", "repeatable.pkl.gz", "repeatable.fingerprint")]
+
+    def identities():
+        return [(info.st_ino, info.st_mtime_ns, info.st_size)
+                for info in (artifact.stat() for artifact in artifacts)]
+
+    before = identities()
+    _build(project, "vi", "vi")
+    assert identities() == before
+
+
 def test_vi_pickle_round_trips_records(project: Path):
     outdir = _build(project, "vi", "vi")
     with gzip.open(outdir / "repeatable.pkl.gz", "rb") as fh:
@@ -191,38 +181,39 @@ def test_vi_po_loads_with_sphinx_intl(project: Path):
     assert {"Node Wrangler", "Mask"} <= ids
 
 
-def test_vi_html_renders_pills_server_side(project: Path):
+def test_vi_html_has_nonvisual_provenance_and_literal_punctuation(project: Path):
     outdir = _build(project, "vi", "vi")
     html = (outdir / "index.html").read_text(encoding="utf-8")
-    assert PILL_SPAN_NODE_WRANGLER in html
-    assert PILL_SPAN_MASK in html
-    # The literal bracketed English must not survive in the term text.
-    assert "[Mask]" not in html
+    assert 'data-reading-hint="[Node Wrangler]"' in html
+    assert 'data-reading-hint="[Mask]"' in html
+    assert "i18n-en-hint" not in html
+    assert "Màn Chắn Lọc [Mask]" in html
 
 
-def test_vi_html_fixes_generated_toctree_pill_at_build_time(project: Path):
+def test_vi_html_marks_navigation_provenance(project: Path):
     outdir = _build(project, "vi", "vi")
     html = (outdir / "index.html").read_text(encoding="utf-8")
+    assert html.count('data-reading-hint="(Child Page)"') >= 2
+    assert 'data-reading-hint-source="Child Page"' in html
+    from bs4 import BeautifulSoup
 
-    assert html.count(f"Trang Con {PILL_SPAN_CHILD_PAGE}") >= 2
-    assert ">Trang Con (Child Page)<" not in html
+    soup = BeautifulSoup(html, "html.parser")
+    assert soup.select_one('.sphinxsidebar a [data-reading-hint="(Child Page)"]')
 
 
-def test_vi_html_pills_repeatable_external_link_at_resolve_time(project: Path):
+def test_vi_html_preserves_external_link(project: Path):
     outdir = _build(project, "vi", "vi")
     html = (outdir / "index.html").read_text(encoding="utf-8")
-
-    assert f"Bản Phát Hành Ổn Định {PILL_SPAN_STABLE_RELEASE}" in html
+    assert 'data-reading-hint="(Stable Release)"' in html
     assert 'href="https://www.blender.org/download/"' in html
 
 
-def test_vi_glossary_term_pills_translation_in_native_class(project: Path):
+def test_vi_glossary_metadata_preserves_native_translation(project: Path):
     outdir = _build(project, "vi", "vi")
     html = (outdir / "index.html").read_text(encoding="utf-8")
-    # Glossary keeps the English term first; the Vietnamese is the muted pill.
-    assert PILL_SPAN_MATERIALS_NATIVE in html
-    assert "[Nguyên Vật Liệu]" not in html
-    assert ">Materials\n" in html or ">Materials<" in html or "Materials " in html
+    assert 'data-reading-hint="[Nguyên Vật Liệu]"' in html
+    assert 'data-reading-hint-side="native"' in html
+    assert "Materials [Nguyên Vật Liệu]" in html
 
 
 def test_vi_pickle_flags_glossary_records(project: Path):

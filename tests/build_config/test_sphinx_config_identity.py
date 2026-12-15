@@ -31,7 +31,7 @@ Expected today (before the resolver lands):
 * ``BF_CHECK_REPEATABLE`` 1 -> 0 -> 1: GREEN or RED depending on the scope
   ``repeatable_builder.py`` registers ``is_check_repeatable`` with (design
   section 6.1 requires scope ``''``);
-* ``IS_PILLING_REPEATABLE`` toggle: env unchanged, html hash changes: GREEN;
+* ``IS_PILLING_REPEATABLE`` toggle: env and HTML hashes are stable;
 * ``NO_INTERSPHINX`` toggle: RED -- ``manual/conf.py:102`` still adds/removes
   ``sphinx.ext.intersphinx`` from ``extensions`` (design section 6.3);
 * the four upstream keys test: GREEN -- it documents Sphinx/furo/copybutton
@@ -172,11 +172,11 @@ def test_check_repeatable_toggle_leaves_env_identity_and_html_hash_unchanged(
 
 
 # ---------------------------------------------------------------------------
-# IS_PILLING_REPEATABLE is html-scoped (design section 5)
+# Legacy IS_PILLING_REPEATABLE has no Sphinx rebuild scope
 # ---------------------------------------------------------------------------
 
 
-def test_pilling_repeatable_toggle_changes_html_hash_but_not_env_identity(
+def test_pilling_repeatable_toggle_preserves_native_identity(
     tmp_path: Path, clean_env: pytest.MonkeyPatch
 ) -> None:
     off = make_app(tmp_path, "off", clean_env, IS_PILLING_REPEATABLE="0")
@@ -184,9 +184,9 @@ def test_pilling_repeatable_toggle_changes_html_hash_but_not_env_identity(
     assert off.config.is_pilling_repeatable is False
     assert on.config.is_pilling_repeatable is True
     off_env, on_env = env_identity(off), env_identity(on)
-    assert off_env == on_env, "pills are rendered at write time; no re-read: " + _env_diff(off_env, on_env)
+    assert off_env == on_env, _env_diff(off_env, on_env)
     assert "is_pilling_repeatable" not in off_env
-    assert html_identity(off) != html_identity(on), "pills change every page, so the .buildinfo hash must change"
+    assert html_identity(off) == html_identity(on)
 
 
 # ---------------------------------------------------------------------------

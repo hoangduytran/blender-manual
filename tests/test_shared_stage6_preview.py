@@ -51,6 +51,24 @@ class Stage6Tests(unittest.TestCase):
         self.source_builds.append((code,list(sources)))
     def event(self,*paths):
         with contextlib.redirect_stdout(io.StringIO()): self.assertTrue(self.c.process(set(paths)))
+    def test_scoped_build_requires_an_unambiguous_source_event(self):
+        build = Mock()
+        coordinator = Coordinator(self.router, self.prepare, build, track_documents=True,
+                                  initial_images=self.c.images)
+        fragment = self.repo/'manual/figure.txt'
+        for files, modified, tracked in (
+            ({self.rst}, {self.rst}, True),
+            ({self.rst}, set(), False),
+            ({self.rst, fragment}, {self.rst, fragment}, False),
+            ({self.rst, self.po}, {self.rst, self.po}, False),
+            ({self.po}, set(), True),
+        ):
+            with self.subTest(files=files, modified=modified), contextlib.redirect_stdout(io.StringIO()):
+                build.reset_mock()
+                self.assertTrue(coordinator.process(files, modifications=modified))
+                self.assertTrue(build.called)
+                self.assertTrue(all(call.kwargs['tracked'] is tracked for call in build.call_args_list))
+
     def test_shared_modify_same_geometry_and_static(self):
         p=self.root/'shared/_images/b.svg'; before=signature(p)
         self.a.write_text(svg(color='blue')); self.event(self.a)

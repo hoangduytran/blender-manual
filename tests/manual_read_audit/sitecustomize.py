@@ -3,6 +3,7 @@ import atexit
 import collections
 import json
 import os
+from pathlib import Path
 import resource as usage
 import sys
 import time
@@ -17,6 +18,7 @@ if log:
     original_stat = os.stat
     original_lstat = os.lstat
     original_readlink = os.readlink
+    original_access = os.access
     original_exit = os._exit
     started = time.monotonic()
     batch = None
@@ -67,6 +69,18 @@ if log:
             frame = frame.f_back
         callers[f"{metric} other"] += 1
 
+    def document_file(path):
+        value = path_string(path)
+        if value.endswith(('.rst', '.rst.frag')) and '/manual/' in value:
+            return 'source'
+        if '/.doctrees/' in value:
+            return 'doctree'
+        if '/.i18n_shards/' in value:
+            return 'shard'
+        if value.endswith('.html') and '/author-preview/' in value:
+            return 'html'
+        return None
+
     def wrap(function, counter):
         def observed(path, *args, **kwargs):
             if resource(path):
@@ -75,9 +89,21 @@ if log:
             return function(path, *args, **kwargs)
         return observed
 
-    os.stat = wrap(original_stat, "resource_stat")
-    os.lstat = wrap(original_lstat, "resource_lstat")
+    def path_check(function, operation):
+        def observed(path, *args, **kwargs):
+            if kind := document_file(path):
+                metric = f"{kind}_{operation}"
+                metrics[metric] += 1
+                attribute(metric)
+            return function(path, *args, **kwargs)
+        return observed
+
+    os.stat = path_check(wrap(original_stat, "resource_stat"), "stat")
+    os.lstat = path_check(wrap(original_lstat, "resource_lstat"), "lstat")
     os.readlink = wrap(original_readlink, "resource_readlink")
+    os.access = path_check(original_access, "access")
+    Path.exists = path_check(Path.exists, "existence_checks")
+    Path.is_file = path_check(Path.is_file, "existence_checks")
 
     def watch(event, args):
         if event in {"os.scandir", "os.listdir"} and resource(args[0]):
@@ -87,8 +113,15 @@ if log:
         elif event in {"os.scandir", "os.listdir"} and "/.i18n_shards/locale/" in path_string(args[0]):
             metrics["shard_directory_scans"] += 1
             attribute("shard_directory_scans")
+        elif event in {"os.scandir", "os.listdir"} and (
+            "/manual/" in path_string(args[0]) or path_string(args[0]).endswith("/manual")
+        ):
+            metrics["source_directory_scans"] += 1
+            attribute("source_directory_scans")
         elif event == "open":
             path, mode, flags = args
+            if flags & (os.O_WRONLY | os.O_RDWR) and (kind := document_file(path)):
+                metrics[f"{kind}_write_opens"] += 1
             if flags & os.O_ACCMODE == os.O_WRONLY:
                 return
             value = path_string(path)
@@ -100,6 +133,9 @@ if log:
                 attribute("rst_read_opens")
             elif value.endswith("/blender_manual.po"):
                 metrics["catalog_read_opens"] += 1
+            elif (kind := document_file(path)) in {'doctree', 'shard', 'html'}:
+                metrics[f"{kind}_read_opens"] += 1
+                attribute(f"{kind}_read_opens")
 
     def profile(frame, event, arg):
         global batch
@@ -159,6 +195,14 @@ if log:
             metrics["catalog_parses"] += 1
         elif function == "read_doc" and filename.endswith("/sphinx/builders/__init__.py"):
             metrics["sphinx_rst_parses"] += 1
+        elif function == "get_doctree" and filename.endswith("/sphinx/environment/__init__.py"):
+            metrics["doctree_deserializations"] += 1
+        elif function == "_load_existing_env" and filename.endswith("/sphinx/application.py"):
+            metrics["environment_loads"] += 1
+        elif function == "apply_transforms" and filename.endswith("/sphinx/transforms/__init__.py"):
+            metrics["document_transform_passes"] += 1
+        elif function == "write_doc" and filename.endswith("/sphinx/builders/html/__init__.py"):
+            metrics["html_document_renders"] += 1
         elif function == "_scan_rst" and filename.endswith("/search/section_map.py"):
             metrics["search_rst_scans"] += 1
         elif function in {"image_size", "get_image_size"} and filename.endswith(

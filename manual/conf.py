@@ -313,13 +313,15 @@ html_logo = "../build_files/theme/blender-logo.svg"
 # the docs, or URL that points an image file for the favicon.
 html_favicon = "../build_files/theme/favicon.png"
 
+html_js_files = ["js/reading_hints.js"]
+
 if html_theme == "furo":
     html_css_files = [
         "css/theme_overrides.css",
         "css/version_switch.css",
         "fonts/bl-icons.css",
     ]
-    html_js_files = [
+    html_js_files += [
         "js/version_switch.js",
         "js/sidebar_splitter.js",
         "js/image_viewer.js",
@@ -337,18 +339,15 @@ html_static_path = ["../build_files/theme"]
 # explicit locale/<lang>/_images override materializes that one file locally.
 figure_language_filename = "{root}{ext}"
 
-# repeatable_builder/repeatable_extract/repeatable_html extension (translated-
-# language reading-hint QA pills + repeatable.{po,pkl.gz} inventory).
+# Translated-language reading-hint provenance and QA inventory.
 #
 # is_check_repeatable (BF_CHECK_REPEATABLE, default on) gates only the
 # post-build inventory write; record extraction always runs on translated
 # builds so the persisted inventory never has gaps. Registered with rebuild
 # scope "" -- toggling it must never re-read or re-render a page.
 #
-# is_pilling_repeatable (IS_PILLING_REPEATABLE, default OFF while the pill
-# component is reimplemented) renders the visible English hints into translated
-# titles/terms and navigation. It changes page HTML, so it is "html"-scoped:
-# toggling it re-renders pages without re-reading sources.
+# The browser controls visual presentation. Sphinx accepts the historical
+# setting for compatibility with existing build configurations.
 is_check_repeatable = _sv["is_check_repeatable"]
 is_pilling_repeatable = _sv["is_pilling_repeatable"]
 

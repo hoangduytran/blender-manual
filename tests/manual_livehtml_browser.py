@@ -58,7 +58,7 @@ def main():
 
             def check_browser(expected, minimum_navigations):
                 try:
-                    text = ' '.join(page.locator('body').inner_text(timeout=1000).split())
+                    text = ' '.join(page.locator('article').text_content(timeout=1000).split())
                 except Error:
                     return False  # A reload may briefly replace the JavaScript context.
                 return (len(navigations) > minimum_navigations and original in text
@@ -118,7 +118,7 @@ def main():
             job.wait(lambda: job.contains(path, changed, True))
             available = time.monotonic() - start
             page.goto(job.base+path, wait_until='domcontentloaded')
-            assert changed in ' '.join(page.locator('body').inner_text().split())
+            assert changed in ' '.join(page.locator('article').text_content().split())
             job.wait(lambda: job.search_contains(code, VELOCITY, changed))
             job.add({'case': 'Restart reconciles an offline translation edit', 'trial': 1,
                      'http_s': {code: available}, 'search_http_s': {code: time.monotonic()-start},

@@ -413,13 +413,7 @@ a.external:not(figure > a.external) {
 
 /* End footer contribute link */
 
-/* Start English reading-hint pill.
-   The bracketed English hint inside translated text (e.g. "[Add-ons]") is
-   wrapped in <span class="i18n-en-hint"> by repeatable_builder before each HTML
-   page is written. Direct nodes and generated navigation share this one class;
-   no browser-time JavaScript mutation is required. The wrapper drops the
-   delimiters; this rule renders the hint smaller and muted so it stays present
-   but unobtrusive. */
+/* The client adds pill styling to validated reading-hint text. */
 /* .i18n-en-hint      -> English reading-hint in brackets (body content).
    .i18n-native-hint  -> native-translation reading-hint in brackets (glossary
                      terms, which keep the English term first). Language-neutral:
@@ -512,6 +506,31 @@ a .i18n-native-hint {
 	font-weight: var(--i18n-hint-card-font-weight);
 }
 
+.reading-hint-delimiter {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+[data-reading-hints-off] .reading-hint-delimiter {
+	position: static;
+	clip-path: none;
+}
+
+[data-reading-hints-off] [data-reading-hint-styled]:is(.i18n-en-hint, .i18n-native-hint) {
+	display: inline;
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: none;
+	padding: 0;
+	margin: 0;
+	white-space: inherit;
+	vertical-align: baseline;
+}
+
 @media print {
 	/* In print, a pill reads oddly -- fall back to plain bracketed text. */
 	.i18n-en-hint,
@@ -521,10 +540,11 @@ a .i18n-native-hint {
 		padding: 0;
 		font-size: var(--i18n-hint-print-font-size);
 	}
-	.i18n-en-hint::before,
-	.i18n-native-hint::before { content: "["; }
-	.i18n-en-hint::after,
-	.i18n-native-hint::after  { content: "]"; }
+	.reading-hint-delimiter { position: static; clip-path: none; }
+	.i18n-en-hint:not([data-reading-hint-styled])::before,
+	.i18n-native-hint:not([data-reading-hint-styled])::before { content: "["; }
+	.i18n-en-hint:not([data-reading-hint-styled])::after,
+	.i18n-native-hint:not([data-reading-hint-styled])::after { content: "]"; }
 }
 
 /* End English reading-hint pill. */

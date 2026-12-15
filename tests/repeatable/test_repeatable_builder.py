@@ -31,14 +31,12 @@ for _p in (
 
 from pathlib import Path  # noqa: E402
 
-import repeatable_builder as rb  # noqa: E402
 import repeatable_extract as rx  # noqa: E402
 from _doctree_extract import make_rel_source, write_gzip_pickle  # noqa: E402
 from repeatable_record import RepeatableRecord  # noqa: E402
 
 from common.constants import (  # noqa: E402  # type: ignore[import-not-found]
     HintSide,
-    PILL_EN_CSS_CLASS,
     PickleEnvelopeKey,
     REPEATABLE_SCHEMA_VERSION,
 )
@@ -148,14 +146,6 @@ def test_classify_middle_hint_can_match_source_fragment():
     assert hint.side == HintSide.ENGLISH_BRACKET
 
 
-def test_split_terminal_leaf_handles_parens():
-    assert rb.split_terminal_leaf("Объединить (merge) ") == (
-        "Объединить ",
-        "merge",
-        " ",
-    )
-
-
 def test_classify_matches_despite_case_drift():
     # Real data: source "Metallic and Roughness" vs translator "And".
     hint = rx.classify_terminal_hint(
@@ -227,15 +217,6 @@ def test_collect_and_format_mismatches():
     assert "Install from Package Manager" in report
     assert ":28" in report
     assert "Mask" not in report
-
-
-def test_split_terminal_leaf_keeps_trailing_whitespace():
-    assert rb.split_terminal_leaf("Foo [Bar] ") == ("Foo ", "Bar", " ")
-    assert rb.split_terminal_leaf("Foo without bracket") is None
-
-
-def test_split_hint_leaf_handles_middle_group():
-    assert rb.split_hint_leaf("Foo [Bar] baz", "Bar") == ("Foo ", "Bar", " baz")
 
 
 # ---------------------------------------------------------------------------
@@ -382,114 +363,62 @@ def test_extract_sets_is_glossary_flag():
 
 
 # ---------------------------------------------------------------------------
-# Pill mutation
+# Nonvisual reading-hint provenance
 # ---------------------------------------------------------------------------
 
 
-def test_wrap_terminal_hint_pills_only_english_suffix():
-    title = _translated_node(nodes.title, "Hai Mặt [Double-sided]", "Double-sided")
-    assert rb.wrap_terminal_hint(title, "Double-sided") is True
+def test_metadata_preserves_inline_text_and_marks_the_reading():
+    from reading_hint_metadata import mark_document
 
-    pills = list(title.findall(rb.i18n_en_hint))
-    assert len(pills) == 1
-    assert pills[0].astext() == "Double-sided"
-    # The Vietnamese prefix survives as a plain Text sibling, unwrapped.
-    assert title.children[0].astext() == "Hai Mặt "
-    # The parent title carries no pill class.
-    assert PILL_EN_CSS_CLASS not in title.get("classes", [])
-
-
-def test_wrap_glossary_hint_pills_translation_with_native_node():
-    # Glossary term: English first, native translation in brackets.
-    term = _translated_node(nodes.term, "Materials [Nguyên Vật Liệu]", "Materials")
-    assert rb.wrap_terminal_hint(term, "Materials") is True
-    native_pills = list(term.findall(rb.i18n_native_hint))
-    assert len(native_pills) == 1
-    assert native_pills[0].astext() == "Nguyên Vật Liệu"
-    assert not list(term.findall(rb.i18n_en_hint))  # not an English pill
-    assert term.children[0].astext() == "Materials "
-
-
-def test_wrap_terminal_hint_term_renders_pill():
-    term = _translated_node(nodes.term, "Màn Chắn Lọc [Mask]", "Mask")
-    assert rb.wrap_terminal_hint(term, "Mask") is True
-    pills = list(term.findall(rb.i18n_en_hint))
-    assert pills and pills[0].astext() == "Mask"
-
-
-def test_wrap_terminal_hint_skips_untranslated_and_mismatch():
-    plain = nodes.title()
-    plain += nodes.Text("Node Wrangler")
-    assert rb.wrap_terminal_hint(plain, "Node Wrangler") is False
-
-    mismatched = _translated_node(nodes.title, "Foo [Bar]", "Baz")
-    assert rb.wrap_terminal_hint(mismatched, "Baz") is False
-
-
-def test_wrap_terminal_hint_preserves_reference_target():
-    ref = _translated_node(nodes.reference, "Tài Liệu [Docs]", "Docs")
-    ref["refuri"] = "https://example.org"
-    assert rb.wrap_terminal_hint(ref, "Docs") is True
-    assert ref["refuri"] == "https://example.org"
-    assert list(ref.findall(rb.i18n_en_hint))[0].astext() == "Docs"
-
-
-def test_wrap_repeatable_link_uses_visible_source_msgid() -> None:
-    """A repeatable RST link pills only its repeated visible English label."""
-    msgid = "`Stable Release <https://www.blender.org/download/>`__"
-    translated = "Bản Phát Hành Ổn Định (Stable Release)"
-    term = nodes.term(rawsource=msgid)
-    reference = nodes.reference(
-        rawsource=translated,
-        refuri="https://www.blender.org/download/",
-    )
-    reference += nodes.Text(translated)
-    term += reference
-    term["translated"] = True
-
-    assert rb.wrap_terminal_hint(term, msgid) is True
-    pill = list(term.findall(rb.i18n_en_hint))[0]
-    assert pill.astext() == "Stable Release"
-    assert pill["msgid"] == "Stable Release"
-    assert reference["refuri"] == "https://www.blender.org/download/"
-
-
-def test_wrap_middle_hint_before_inline_node() -> None:
-    """A heading can pill a source fragment before following inline markup."""
-    msgid = "User Preferences and __package__"
-    title = nodes.title(rawsource=msgid)
-    title += nodes.Text("Cài Đặt Sở Thích Người Dùng [User Preferences] ")
-    package = nodes.inline()
-    package += nodes.Text("__package__ (__gói_phần_mềm__)")
-    title += package
-    title["translated"] = True
-
-    assert rb.wrap_terminal_hint(title, msgid) is True
-    pill = list(title.findall(rb.i18n_en_hint))[0]
-    assert pill.astext() == "User Preferences"
-    assert pill["msgid"] == "User Preferences"
-    assert title.children[0].astext() == "Cài Đặt Sở Thích Người Dùng "
-    assert title.children[2].astext() == " "
-    assert title.children[3] is package
-
-
-def test_wrap_hint_after_strong_lead_text() -> None:
-    """A title with bold translated lead text can pill the following hint leaf."""
     msgid = "How Does It Work?:"
-    title = nodes.title(rawsource=msgid)
-    strong = nodes.strong()
-    strong += nodes.Text("Nguyên Lý Làm Việc")
+    title = _translated_node(nodes.title, "Nguyên Lý Làm Việc [How Does It Work?:]", msgid)
+    strong = nodes.strong("", "Nguyên Lý Làm Việc")
+    title.children = []
     title += strong
     title += nodes.Text(" [How Does It Work?:]")
-    title["translated"] = True
+    document = new_document("index", get_default_settings())
+    document += title
+    before = title.astext()
 
-    assert rb.wrap_terminal_hint(title, msgid) is True
-    pill = list(title.findall(rb.i18n_en_hint))[0]
-    assert pill.astext() == "How Does It Work?:"
-    assert pill["msgid"] == msgid
-    assert title.children[0] is strong
-    assert title.children[1].astext() == " "
-    assert title.children[2] is pill
+    mark_document(document)
+    mark_document(document)
+    marker, = (item for item in title.findall(nodes.inline) if "manual_reading_hint" in item)
+    provenance = marker["manual_reading_hint"]
+    assert provenance["data-reading-hint-source"] == msgid
+    assert provenance["data-reading-hint"] == "[How Does It Work?:]"
+    assert marker.children[0] is strong
+    assert title.astext() == before
+
+
+def test_metadata_ignores_untranslated_and_unrelated_parentheticals():
+    from reading_hint_metadata import mark_document
+
+    document = new_document("index", get_default_settings())
+    document += nodes.title("", "Node Wrangler")
+    document += _translated_node(nodes.title, "Giá trị mặc định (0.5)", "Default Value")
+    document += _translated_node(nodes.title, "Default Value (0.5)", "Default Value")
+    mark_document(document)
+    assert not any("manual_reading_hint" in item for item in document.findall(nodes.inline))
+
+
+def test_metadata_marks_shortcut_labels_and_preserves_keyboard_nodes():
+    from reading_hint_metadata import mark_document
+
+    document = new_document("index", get_default_settings())
+    term = nodes.term(rawsource="Add :kbd:`Ctrl-NumpadPlus`", translated=True)
+    key = nodes.literal("", "Ctrl-Dấu Cộng (NumpadPlus)", classes=["kbd"])
+    term += nodes.Text("Cộng [Add] ")
+    term += key
+    document += term
+    paragraph = nodes.paragraph(rawsource="Greater than: :kbd:`Ctrl-Comma`", translated=True)
+    paragraph += nodes.Text("Lớn hơn [Greater than]: ")
+    paragraph += nodes.literal("", "Ctrl-Dấu Phẩy (Comma)", classes=["kbd"])
+    document += paragraph
+
+    mark_document(document)
+    assert term[0]["manual_reading_hint"]["data-reading-hint"] == "[Add]"
+    assert paragraph[0]["manual_reading_hint"]["data-reading-hint"] == "[Greater than]"
+    assert term[0][1] is key
 
 
 # ---------------------------------------------------------------------------
