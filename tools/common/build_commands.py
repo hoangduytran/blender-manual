@@ -35,6 +35,7 @@ SERVE_DOCS_SCRIPT = Path("tools") / "serve_docs.py"
 SPHINX_BUILD = "sphinx-build"
 SPHINX_AUTOBUILD = "sphinx-autobuild"
 ENV_SOURCE_EVENTS = "BF_SPHINX_SOURCE_EVENTS"
+ENV_RECONCILE_SHARD_SOURCES = "BF_RECONCILE_SHARD_SOURCES"
 
 
 def find_executable(name: str, project_root: Path) -> str:

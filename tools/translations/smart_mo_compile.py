@@ -2081,11 +2081,11 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
 
 def _source_layout_changed(config_record, cache):
     """Check the source names owned by the compiler before accepting a PO hit."""
-    from common.build_commands import ENV_SOURCE_EVENTS
+    from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_SOURCE_EVENTS
 
     if cache is None or not config_record.no_touch_rst:
         return False
-    full = os.environ.get("BF_RECONCILE_SHARD_SOURCES") == "1"
+    full = os.environ.get(ENV_RECONCILE_SHARD_SOURCES) == "1"
     events = json.loads(os.environ.get(ENV_SOURCE_EVENTS, "[]"))
     if not full and not events:
         return False

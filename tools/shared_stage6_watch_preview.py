@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 from math import isfinite
 from pathlib import Path
 from dataclasses import dataclass, field
+from common.build_commands import ENV_RECONCILE_SHARD_SOURCES
 from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images
 from shared_resources_preview import inventory, signature
 from shared_generated_preview import language_codes
@@ -492,7 +493,7 @@ def run_live(args,config,launcher):
             po_only = record.is_translated and record.po_path.is_file() and po and docs == []
             startup = docs is None and not sources and not po
             if startup or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
-                env['BF_RECONCILE_SHARD_SOURCES'] = '1'
+                env[ENV_RECONCILE_SHARD_SOURCES] = '1'
             filenames=[]
             for name in docs or []:
                 p=Path(name)

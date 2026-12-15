@@ -1,5 +1,6 @@
 """Opt-in normal one-shot launcher integration, reusing Stage 5C resources."""
 import json
+from common.build_commands import ENV_RECONCILE_SHARD_SOURCES
 from shared_resource_only_preview import MARKER, managed_root
 from shared_generated_preview import language_codes
 from shared_actual_static_preview import prepare_actual
@@ -64,7 +65,7 @@ def run_stage(args, config, launcher, *, prepare_fn=prepare_actual):
         sources = sorted(doc + '.rst' for doc in image_docs.get(code, ()))
         env = (launcher.commands.child_environment(config, code, source_events=sources)
                if sources else launcher.commands.child_environment(config, code))
-        env['BF_RECONCILE_SHARD_SOURCES'] = '1'
+        env[ENV_RECONCILE_SHARD_SOURCES] = '1'
         with lock(root/'.lock',shared=True) if root.is_dir() else nullcontext():
             if record.is_translated:
                 launcher.run(launcher.commands.smart_mo_argv(config,code),env)
