@@ -19,6 +19,13 @@ _BOUNDARIES = {
     'Coordinator.process': ('/tools/shared_stage6_watch_preview.py', 'watcher_dispatch'),
     'Popen.__init__': ('/subprocess.py', 'subprocess_spawn'),
     'PrewarmedRenderer.run': ('/tools/translations/prewarmed_sphinx.py', 'prewarmed_render_command'),
+    '_child': ('/tools/translations/prewarmed_sphinx.py', 'prewarmed_native_build'),
+    '_atomic_target_page.<locals>.handle_page': (
+        '/tools/translations/prewarmed_sphinx.py', 'atomic_html_publication',
+    ),
+    '_environment_snapshot.<locals>.serialize': (
+        '/tools/translations/prewarmed_sphinx.py', 'environment_serialization',
+    ),
     'IncrementalCompiler._compile_locked': ('/tools/translations/incremental_compiler.py', 'incremental_compiler'),
     '_read_source': ('/tools/translations/incremental_compiler.py', 'guarded_po_source_read'),
     'CatalogueState.inspect': ('/tools/translations/po_delta.py', 'po_delta_parse'),
@@ -69,6 +76,7 @@ def _install():
     positions = threading.local()
     rows = []
     known = {}
+    process_start = _PROFILE_START
 
     def start(code, _offset):
         if code not in known:
@@ -118,12 +126,31 @@ def _install():
             return
         pid = os.getpid()
         command = sys.argv[0]
-        rows.append(('python_profile_entry', _PROFILE_START, _PROFILE_START))
+        rows.append(('python_profile_entry', process_start, process_start))
         data = ''.join(json.dumps({'pid': pid, 'command': command, 'phase': phase,
                                    'start_ns': start, 'end_ns': end})+'\n'
                        for phase, start, end in rows)
+        rows.clear()
         with open(_LOG, 'a', encoding='utf-8') as stream:
             stream.write(data)
+
+    def after_fork():
+        nonlocal process_start
+        process_start = monotonic_ns()
+        positions.frames = {}
+        rows.clear()
+
+    exit_process = os._exit
+
+    def exit_with_profile(status):
+        try:
+            flush()
+        finally:
+            exit_process(status)
+
+    if hasattr(os, 'register_at_fork'):
+        os.register_at_fork(after_in_child=after_fork)
+        os._exit = exit_with_profile
 
     monitoring.register_callback(tool, events.PY_START, start)
     monitoring.register_callback(tool, events.PY_RETURN, finish)

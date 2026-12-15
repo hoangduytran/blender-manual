@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from manual_warm_benchmark import (Benchmark, Conflict, ORIGINAL, Source, VerifiedPage, VisibleText,
                                    attach_phase_profile, implementation_versions, newer_image_dependents,
@@ -126,6 +127,20 @@ class BenchmarkSafetyTests(unittest.TestCase):
         ]
         log = '\nSTAGE6 batch complete\n'.join(failures)
         self.assertEqual(watcher_failures(log), failures)
+
+    @patch('manual_warm_benchmark.time.sleep')
+    def test_wait_idle_uses_batch_markers_instead_of_prewarmer_output(self, _sleep):
+        benchmark = Benchmark.__new__(Benchmark)
+        started = 'STAGE6 batch started\n'
+        complete = 'STAGE6 batch complete\n'
+        warm = 'loading translations [vi]... done\n'
+        for log, idle in ((warm, True), (started + warm, False),
+                          (started + complete + warm, True),
+                          (started + complete + started + warm, False)):
+            with self.subTest(log=log):
+                benchmark.read_log = lambda _offset: log
+                benchmark.wait = lambda check: self.assertEqual(check(), idle)
+                benchmark.wait_idle()
 
     def test_deferred_image_dependents_require_a_known_older_doctree(self):
         source = self.root/'shared.png'

@@ -457,7 +457,9 @@ class Coordinator:
                 or self.pending_po or self.pending_geometry or self.pending_search):
             self.pending.clear(); return True
         self.counters['batches']+=1
-        self.batch_open = True
+        if not self.batch_open:
+            self.batch_open = True
+            print('STAGE6 batch started', flush=True)
         try:
             if b.resources or b.documents or b.sources or b.configuration:
                 if self.maintenance is not None:
@@ -555,6 +557,7 @@ class Coordinator:
                     del self.pending_search[code]
             if search_failures:
                 raise RuntimeError(' | '.join(search_failures))
+            self.batch_open = False
             print('STAGE6 batch complete', flush=True)
             return True
         except Exception as exc:
@@ -616,6 +619,7 @@ def run_live(args,config,launcher):
         compilers = {}
         renderers = {}
         needs_prime = set()
+        completed_po_inputs = {}
 
         def discard_renderer(code):
             worker = renderers.pop(code, None)
@@ -623,6 +627,7 @@ def run_live(args,config,launcher):
                 worker.close()
 
         def invalidate_warm():
+            completed_po_inputs.clear()
             for code in tuple(renderers):
                 discard_renderer(code)
             for compiler in compilers.values():
@@ -655,6 +660,7 @@ def run_live(args,config,launcher):
                     print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
 
         def build(code,docs=None,po=False,sources=()):
+            from translations.compiler_receipt import input_signature
             from translations.pending_invalidations import ticket
             from translations.smart_mo_compile import ShardRunConfig
 
@@ -677,6 +683,14 @@ def run_live(args,config,launcher):
             # Stage 5D fingerprint guard detects that race and the next batch
             # retries. No resource publication happens during rendering.
             with lock(root/'.lock',shared=True):
+                if fast and po_only:
+                    try:
+                        signature = tuple(input_signature(record.po_path))
+                    except FileNotFoundError:
+                        signature = None
+                    if signature is not None and signature == completed_po_inputs.get(code):
+                        print(f'STAGE6 ignored duplicate PO notification {code}', flush=True)
+                        return None
                 if record.is_translated:
                     shard_config = ShardRunConfig.from_build_config(config, code)
                     includes = read_includes(config.for_language('en').doctree_dir)
@@ -740,6 +754,10 @@ def run_live(args,config,launcher):
                         status = launcher.run_sphinx(config, code, argv, env, launcher.run)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                     print(f'STAGE6 render acknowledged {code}', flush=True)
+                if deferred is not None:
+                    # Only suppress identical notifications after rendering
+                    # succeeded and the generation is ready for maintenance.
+                    completed_po_inputs[code] = deferred.input_signature
                 index = record.output_dir / 'searchindex.pkl.gz'
                 if record.is_translated and record.po_path.is_file() and (po or sources or startup or not index.is_file()):
                     return SearchUpdate(None if startup else tuple(sources), deferred)

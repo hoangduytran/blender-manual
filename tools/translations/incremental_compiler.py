@@ -82,6 +82,10 @@ class DeferredCache:
     def generation(self):
         return self.token[1]
 
+    @property
+    def input_signature(self):
+        return self.token[3]
+
     def persist(self):
         """Install the full projections only while this generation still owns the receipt."""
         paths = self.cfg.snapshot_path, self.cfg.cache_path

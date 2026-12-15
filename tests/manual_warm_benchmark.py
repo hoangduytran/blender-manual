@@ -392,13 +392,13 @@ class Benchmark:
             return stream.read().decode(errors='replace')
 
     def wait_idle(self):
-        before = self.logfile.stat().st_size
         time.sleep(.7)
-        if before != self.logfile.stat().st_size:
-            # Ignore completed HTTP request lines, but never start over active work.
-            self.wait(lambda: self.read_log(before).strip().splitlines()[-1:]
-                      and ('STAGE6 batch complete' in self.read_log(before)
-                           or all('HTTP/' in line for line in self.read_log(before).splitlines())))
+        def idle():
+            log = self.read_log(0)
+            started = log.rfind('STAGE6 batch started\n')
+            completed = log.rfind('STAGE6 batch complete\n')
+            return started < 0 or completed > started
+        self.wait(idle)
 
     def preflight(self):
         marker = self.root/'.resource-only-v1'
