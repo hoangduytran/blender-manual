@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from shared_stage6_watch_preview import (Routing,Coordinator,EventStream,session,lock,CONTROL,STABLE,REFS,ROOT,MARKER,affected_documents,image_size,request_stop)
+from shared_stage6_watch_preview import (Routing,Coordinator,SearchUpdate,EventStream,session,lock,CONTROL,STABLE,REFS,ROOT,MARKER,affected_documents,image_size,request_stop)
 from shared_resource_only_preview import prepare,override_inventory
 from shared_resources_preview import signature
 from shared_stage6_document_preview import referenced_images
@@ -120,6 +120,55 @@ class Stage6Tests(unittest.TestCase):
         ])
         self.assertFalse(any(self.c.pending_sources.values()))
         self.assertFalse(self.c.pending_po)
+
+    def test_search_publishes_after_render_and_retries_without_rendering(self):
+        order = []
+        fail_once = True
+
+        def render(code, docs, po, sources):
+            order.append(('render', code, tuple(sources)))
+            if code == 'vi':
+                return SearchUpdate(tuple(sources))
+            return None
+
+        def publish(code, update):
+            nonlocal fail_once
+            order.append(('search', code, update.source_events))
+            if fail_once:
+                fail_once = False
+                raise RuntimeError('Search publication failed')
+
+        self.c.build = render
+        self.c.publish_search = publish
+        self.event(self.rst)
+        self.assertEqual(order, [
+            ('render', 'en', ('index.rst',)),
+            ('render', 'vi', ('index.rst',)),
+            ('search', 'vi', ('index.rst',)),
+        ])
+        self.assertFalse(any(self.c.pending_sources.values()))
+        self.assertEqual(self.c.pending_search, {'vi': SearchUpdate(('index.rst',))})
+        self.event(self.repo/'locale/vi/LC_MESSAGES/unrelated.mo')
+        self.assertEqual(order[-1], ('search', 'vi', ('index.rst',)))
+        self.assertEqual(len(order), 4)
+        self.assertFalse(self.c.pending_search)
+
+    def test_search_merges_unpublished_sources_after_another_edit(self):
+        other = self.repo/'manual'/'another.rst'
+        other.write_text('Another document.')
+        published = []
+        self.c.build = lambda code, docs, po, events: SearchUpdate(tuple(events)) if code == 'vi' else None
+
+        def publish(code, update):
+            published.append(update.source_events)
+            if len(published) == 1:
+                raise RuntimeError('Search publication failed')
+
+        self.c.publish_search = publish
+        self.event(self.rst)
+        self.event(other)
+        self.assertEqual(published, [('index.rst',), ('another.rst', 'index.rst')])
+        self.assertFalse(self.c.pending_search)
 
     def test_actual_native_events_idle_burst_feedback_restart(self):
         # Real watchfiles backend, not a mock. No polling fallback requested.

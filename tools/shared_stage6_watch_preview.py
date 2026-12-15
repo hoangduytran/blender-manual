@@ -351,11 +351,19 @@ class EventStream:
         return paths
 
 
+@dataclass(frozen=True)
+class SearchUpdate:
+    # None means the heading inventory needs source discovery.
+    source_events: tuple[str, ...] | None
+
+
 class Coordinator:
-    def __init__(self,router,prepare,build, *, initial_images=None, reload=None):
+    def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None):
         self.router=router; self.root=router.build_root; self.prepare=prepare; self.build=build
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
         self.reload=reload
+        self.publish_search = publish_search
+        self.pending_search: dict[str, SearchUpdate] = {}
         self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
         self.pending_sources = {c: set() for c in router.codes}
         self.pending_geometry = set()
@@ -367,7 +375,7 @@ class Coordinator:
         if b.stop: return False
         if not (b.resources or b.documents or b.sources or b.po or b.configuration or self.pending_full
                 or any(self.pending_documents.values()) or any(self.pending_sources.values())
-                or self.pending_po or self.pending_geometry):
+                or self.pending_po or self.pending_geometry or self.pending_search):
             self.pending.clear(); return True
         self.counters['batches']+=1
         try:
@@ -426,12 +434,31 @@ class Coordinator:
                 files = None if sources or c in self.pending_full or (c in self.pending_po and doc_changes) else doc_changes
                 if files is None:
                     sources = sorted(set(sources) | {f"{doc}.rst" for doc in doc_changes})
-                self.build(c, files, c in self.pending_po, sources)
+                update = self.build(c, files, c in self.pending_po, sources)
+                if self.publish_search is not None and update is not None:
+                    previous = self.pending_search.get(c)
+                    if previous is not None:
+                        old_paths, new_paths = previous.source_events, update.source_events
+                        update = SearchUpdate(tuple(sorted(set(old_paths) | set(new_paths)))
+                                              if old_paths is not None and new_paths is not None else None)
+                    self.pending_search[c] = update
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
             if self.pending_geometry:
                 save_geometry_changes(self.root, self.router, self.pending_geometry, self.images)
                 self.pending_geometry.clear()
+            search_failures = []
+            for code in self.router.codes:
+                if code not in self.pending_search:
+                    continue
+                try:
+                    self.publish_search(code, self.pending_search[code])
+                except Exception as exc:
+                    search_failures.append(str(exc))
+                else:
+                    del self.pending_search[code]
+            if search_failures:
+                raise RuntimeError(' | '.join(search_failures))
             print('STAGE6 batch complete', flush=True)
             return True
         except Exception as exc:
@@ -536,12 +563,19 @@ def run_live(args,config,launcher):
                     argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
                     status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
-                index=record.output_dir/'searchindex.pkl.gz'
+                index = record.output_dir / 'searchindex.pkl.gz'
                 if record.is_translated and record.po_path.is_file() and (po or sources or startup or not index.is_file()):
-                    index_argv = [*launcher.commands.index_builder_argv(config,code), "--compiled"]
-                    if startup or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
-                        index_argv.append("--reconcile-headings")
-                    if launcher.run(index_argv,env,check=False): raise RuntimeError(f'Search index failed: {code}')
+                    return SearchUpdate(None if startup else tuple(sources))
+            return None
+
+        def publish_search(code, update):
+            sources = update.source_events
+            env = launcher.commands.child_environment(config, code, source_events=sources or ())
+            argv = [*launcher.commands.index_builder_argv(config, code), "--compiled"]
+            if sources is None or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
+                argv.append("--reconcile-headings")
+            if launcher.run(argv, env, check=False):
+                raise RuntimeError(f'Search index failed: {code}')
         server=None
         try:
             # Watch before initial work to avoid missing edits during startup.
@@ -560,11 +594,18 @@ def run_live(args,config,launcher):
                     if report['producer']!='en' or report['languages']!=codes or report['sphinx_build_calls']!=0: raise RuntimeError('Invalid startup resource receipt')
                     print('STAGE6 startup resources '+json.dumps(report,sort_keys=True),flush=True)
                     current, docs, geometry = startup_geometry(repo, root, codes)
-                    for code in codes: build(code,sorted(docs[code]) or None,po=False)
+                    search_updates = {}
+                    for code in codes:
+                        update = build(code, sorted(docs[code]) or None, po=False)
+                        if update is not None:
+                            search_updates[code] = update
+                    for code, update in search_updates.items():
+                        publish_search(code, update)
                     save_manifest(root / GEOMETRY, *geometry)
                     if source is not None and warm.inputs(config, codes, roots) == source:
                         warm.store(config, codes, source)
-                coordinator=Coordinator(routing,prepare,build,initial_images=current)
+                coordinator = Coordinator(routing, prepare, build, initial_images=current,
+                                          publish_search=publish_search)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
                 server=launcher.spawn([*argv,'--stage6-external-watch'],dict(os.environ))
