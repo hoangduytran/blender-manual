@@ -3,14 +3,14 @@ from hashlib import sha256
 from os import fstat
 from pathlib import Path
 from urllib.parse import unquote
-from shared_resource_only_preview import ROOT,MARKER
+from shared_resource_only_preview import MARKER
 
 RELOAD = '.stage6-resource-reload'
 
 
 def shared_path(build_dir, url):
     root=Path(build_dir).absolute()
-    if root.name!=ROOT or root.is_symlink() or not (root/MARKER).is_file() or (root/MARKER).is_symlink(): return None
+    if root.is_symlink() or not (root/MARKER).is_file() or (root/MARKER).is_symlink(): return None
     decoded=unquote(url)
     if '\\' in decoded or '\x00' in decoded or not decoded.startswith('/shared/'):return None
     parts=decoded.split('/')[2:]

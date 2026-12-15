@@ -136,11 +136,18 @@ class IntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             repo=Path(t).resolve(); a=NS(command='html',build_root='build')
             self.assertFalse(select(a,repo,False)); self.assertEqual(a.build_root,'build')
-            self.assertTrue(select(a,repo,True)); self.assertEqual(a.build_root,str(repo/ROOT))
+            self.assertTrue(select(a,repo,True)); self.assertEqual(a.build_root,str(repo/'build'))
             self.assertFalse((repo/'build').exists())
             with self.assertRaises(ValueError): select(NS(command='liveall',build_root=None),repo,True)
-            with self.assertRaises(ValueError): select(NS(command='resources',build_root='custom'),repo,False)
-            (repo/ROOT).mkdir()
+            custom = NS(command='resources', build_root='custom')
+            self.assertTrue(select(custom, repo, False))
+            self.assertEqual(custom.build_root, str(repo/'custom'))
+            with self.assertRaises(ValueError):
+                select(NS(command='resources', build_root='../outside'), repo, False)
+            (repo/'linked').symlink_to(repo/'custom', target_is_directory=True)
+            with self.assertRaises(ValueError):
+                select(NS(command='resources', build_root='linked'), repo, False)
+            (repo/'build').mkdir()
             with self.assertRaises(ValueError): select(a,repo,True)
     def test_dispatch_order_and_no_document_resources(self):
         with tempfile.TemporaryDirectory() as t:
@@ -152,12 +159,12 @@ class IntegrationTests(unittest.TestCase):
                 events.append(['resources',*codes]); return {'producer':'en','languages':codes,'sphinx_build_calls':0}
             for cmd in ('resources','html','build'):
                 events.clear(); args=NS(command=cmd,quiet=False)
-                with contextlib.redirect_stdout(io.StringIO()): run_stage(args,config,launcher,prepare_fn=prepare,branch_reader=lambda:BRANCH)
+                with contextlib.redirect_stdout(io.StringIO()): run_stage(args,config,launcher,prepare_fn=prepare)
                 self.assertEqual(events[0],['resources','en','vi'])
                 if cmd=='resources': self.assertEqual(len(events),1)
                 elif cmd=='html': self.assertEqual([e[:2] for e in events[1:]],[['mo','vi'],['html','vi']])
                 else: self.assertEqual([e[:2] for e in events[1:]],[['html','en'],['mo','vi'],['html','vi']])
             events.clear()
             def failure(*a,**k): raise RuntimeError('English failed')
-            with self.assertRaises(RuntimeError): run_stage(NS(command='html',quiet=False),config,launcher,prepare_fn=failure,branch_reader=lambda:BRANCH)
+            with self.assertRaises(RuntimeError): run_stage(NS(command='html',quiet=False),config,launcher,prepare_fn=failure)
             self.assertEqual(events,[])

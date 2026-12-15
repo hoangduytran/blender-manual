@@ -10,9 +10,8 @@ import fcntl
 import json
 import os
 from pathlib import Path
-import subprocess
 from time import perf_counter
-from shared_resources_preview import BRANCH, inventory, signature
+from shared_resources_preview import inventory, signature
 from shared_generated_preview import language_codes, GENERATED
 from shared_static_preview import collect, package_roots, validate_names, real_dir, reconcile, link_tree
 from shared_unified_preview import sync_shared, load_manifest, save_manifest, image_links
@@ -22,6 +21,19 @@ MARKER = '.resource-only-v1'
 ACTUAL_MANIFEST = '.actual-static.json'
 ACTUAL_GENERATED = GENERATED | {'pygments_dark.css', '_stemmer.js'}
 STABLE_LAYOUT = '.stable-image-links-v1'
+
+
+def managed_root(repo, requested=None):
+    """Resolve an owned output directory directly under the checkout."""
+    repo = Path(repo).resolve()
+    root = repo / (ROOT if requested is None else Path(requested))
+    if (root.parent != repo or root.name.startswith('.') or root.is_symlink()
+            or root.name in {'manual', 'locale', 'build_files', 'tools', 'tests'}):
+        raise ValueError(f'Invalid managed build root: {root}')
+    marker = root / MARKER
+    if root.exists() and (not root.is_dir() or not marker.is_file() or marker.is_symlink()):
+        raise ValueError(f'Refusing unmarked managed build root: {root}')
+    return root
 
 
 def owned_generated(out):
@@ -62,10 +74,10 @@ def _verify_shared_files(directory, sources, manifest):
 
 
 def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=False,
-            shared_readonly=False):
+            shared_readonly=False, build_root=None):
     started = perf_counter()
     repo = Path(repo).resolve()
-    root = repo / ROOT
+    root = managed_root(repo, build_root)
     codes = language_codes(languages)
     marker = root / MARKER
     if root.is_symlink() or (root.exists() and (not root.is_dir() or not marker.is_file() or marker.is_symlink())):
@@ -184,8 +196,8 @@ def main():
     parser.add_argument('--languages',default='en,vi')
     args=parser.parse_args()
     repo=Path(__file__).resolve().parents[1]
-    branch=subprocess.check_output(['git','-C',str(repo),'branch','--show-current'],text=True).strip()
-    if branch!=BRANCH: parser.error(f'Expected {BRANCH}, found {branch}')
-    print(json.dumps(prepare(repo,args.languages.replace(',',' ').split()),indent=2))
+    from shared_stage6_watch_preview import session
+    with session(repo):
+        print(json.dumps(prepare(repo,args.languages.replace(',',' ').split()),indent=2))
 
 if __name__=='__main__': main()

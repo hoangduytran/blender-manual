@@ -1,9 +1,6 @@
 """Opt-in normal one-shot launcher integration, reusing Stage 5C resources."""
-from pathlib import Path
 import json
-import subprocess
-from shared_resource_only_preview import ROOT, MARKER
-from shared_resources_preview import BRANCH
+from shared_resource_only_preview import MARKER, managed_root
 from shared_generated_preview import language_codes
 from shared_actual_static_preview import prepare_actual
 from translations.render_acknowledgement import run_sphinx
@@ -15,23 +12,15 @@ def select(args, repo, enabled):
         return False
     if args.command not in COMMANDS:
         raise ValueError('Stage 5D supports one-shot targets only; live watcher is a separate checkpoint')
-    repo=Path(repo).resolve(); root=repo/ROOT
-    requested=Path(args.build_root or 'build')
-    if not requested.is_absolute(): requested=repo/requested
-    if requested not in (repo/'build',root) and requested.resolve() not in (repo/'build',root):
-        raise ValueError('Stage 5D refuses custom build roots')
-    if root.is_symlink() or (root.exists() and (not root.is_dir() or not (root/MARKER).is_file() or (root/MARKER).is_symlink())):
-        raise ValueError('Stage 5D refuses unmarked resource root')
-    args.build_root=str(root)
+    args.build_root = str(managed_root(repo, args.build_root))
     return True
 
 
-def run_stage(args, config, launcher, *, prepare_fn=prepare_actual, branch_reader=None):
-    repo=launcher.PROJECT_ROOT.resolve(); root=repo/ROOT
-    if branch_reader is None:
-        branch_reader=lambda: subprocess.check_output(['git','-C',str(repo),'branch','--show-current'],text=True).strip()
-    if branch_reader()!=BRANCH or config.build_root!=root or config.builder!='html':
-        raise ValueError('Unexpected Stage 5D branch, output root or builder')
+def run_stage(args, config, launcher, *, prepare_fn=prepare_actual):
+    repo = launcher.PROJECT_ROOT.resolve()
+    root = managed_root(repo, config.build_root)
+    if config.builder != 'html':
+        raise ValueError('Managed resources require the HTML builder')
     requested = launcher.single_language(args, config) if args.command == 'html' else None
     codes = language_codes([requested] if requested else config.language_codes)
     source = None
@@ -48,7 +37,7 @@ def run_stage(args, config, launcher, *, prepare_fn=prepare_actual, branch_reade
     # sole producer, and all preparation succeeds before any document processing.
     if args.command in {'resources','html','build','ensure','serve'}:
         report=prepare_fn(repo,codes,values={c:config.sphinx_values(c) for c in codes},
-                          shared_readonly=requested not in (None, 'en'))
+                          shared_readonly=requested not in (None, 'en'), build_root=root)
         if report['producer']!='en' or report['languages']!=codes or report['sphinx_build_calls']!=0:
             raise RuntimeError('Unexpected resource preparation receipt')
         print(json.dumps(report,indent=2),flush=True)

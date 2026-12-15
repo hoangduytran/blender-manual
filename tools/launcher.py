@@ -353,7 +353,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     from launcher_stage5d_preview import select, run_stage
     from shared_stage6_watch_preview import LIVE, select_live, run_live, session
     try:
-        stage6_enabled = os.environ.get("BF_SHARED_STAGE6") == "1"
+        managed = os.environ.get("BF_MANAGED_BUILD") == "1"
+        stage6_enabled = managed or os.environ.get("BF_SHARED_STAGE6") == "1"
+        if (stage6_enabled or args.command == "resources" or os.environ.get("BF_SHARED_STAGE5D") == "1"):
+            requested = args.build_root or os.environ.get("BUILDDIR")
+            if not managed and requested in ("build", str(PROJECT_ROOT / "build")):
+                requested = None
+            args.build_root = requested
         stage6 = stage6_enabled and args.command in LIVE
         stage5d = False if stage6 else select(args, PROJECT_ROOT, stage6_enabled or os.environ.get("BF_SHARED_STAGE5D") == "1")
         if stage6:
@@ -367,6 +373,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"launcher: {exc}", file=sys.stderr)
         return 2
 
+    if not (stage5d or stage6):
+        from shared_resource_only_preview import MARKER
+        marker = config.build_root / MARKER
+        if marker.exists() or marker.is_symlink():
+            print("launcher: managed build root requires BF_MANAGED_BUILD=1", file=sys.stderr)
+            return 2
+
     if stage6:
         try:
             return run_live(args, config, sys.modules[__name__])
@@ -377,7 +390,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if stage5d:
         try:
             if args.command in {"resources", "html", "build", "ensure", "serve"}:
-                with session(PROJECT_ROOT.resolve()):
+                with session(PROJECT_ROOT.resolve(), config.build_root):
                     return run_stage(args, config, sys.modules[__name__])
             return run_stage(args, config, sys.modules[__name__])
         except (OSError, ValueError, RuntimeError) as exc:

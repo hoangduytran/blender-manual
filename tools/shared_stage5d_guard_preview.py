@@ -1,7 +1,7 @@
 """HTML-only consumer of the marked Stage 5C resource tree (Stage 5D)."""
 import os
 from pathlib import Path, PurePosixPath
-from shared_resource_only_preview import ROOT, MARKER, owned_generated, override_inventory
+from shared_resource_only_preview import MARKER, owned_generated, override_inventory
 from shared_unified_preview import load_manifest
 from shared_resources_preview import signature
 from shared_resource_urls import page_context
@@ -11,7 +11,7 @@ def scope(app):
     out = Path(app.builder.outdir)
     root = out.parent
     code = app.config.language or 'en'
-    if (root.name != ROOT or root.is_symlink() or out.is_symlink()
+    if (root.is_symlink() or out.is_symlink()
             or out.name != code or app.builder.name != 'html'
             or root.parent.resolve() != Path(app.srcdir).resolve().parent
             or not (root/MARKER).is_file() or (root/MARKER).is_symlink()

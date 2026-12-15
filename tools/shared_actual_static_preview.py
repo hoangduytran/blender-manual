@@ -19,9 +19,9 @@ import tempfile
 from unittest.mock import patch
 
 from shared_generated_preview import language_codes, validate_language
-from shared_resources_preview import BRANCH, atomic_copy, signature
-from shared_resource_only_preview import (ROOT, ACTUAL_MANIFEST, ACTUAL_GENERATED,
-    owned_generated, prepare)
+from shared_resources_preview import atomic_copy, signature
+from shared_resource_only_preview import (ACTUAL_MANIFEST, ACTUAL_GENERATED,
+    owned_generated, prepare, managed_root)
 from shared_static_preview import package_roots
 from shared_unified_preview import load_manifest, save_manifest
 
@@ -321,11 +321,12 @@ def cleanup(scratch):
 
 
 def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,refresh=False,
-                   shared_readonly=False):
+                   shared_readonly=False, build_root=None):
     repo=Path(repo).resolve();codes=language_codes(languages)
+    root = managed_root(repo, build_root)
     roots=package_roots() if roots is None else roots
     if values is None:
-        config=configure(repo,repo/ROOT,codes)
+        config=configure(repo,root,codes)
         values={c:config.sphinx_values(c) for c in codes}
     keys={c:input_key(repo,{k:v for k,v in values[c].items() if k!='locale_dirs'},roots) for c in codes}
     def after(repo,root,code,physical):
@@ -347,7 +348,7 @@ def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,ref
         finally:
             cleanup(scratch)
     report=prepare(repo,codes,roots=roots,after_language=after,stable_layout=True,
-                   shared_readonly=shared_readonly)
+                   shared_readonly=shared_readonly, build_root=root)
     report['sphinx_build_calls']=0
     return report
 
@@ -361,8 +362,8 @@ def main():
     parser.add_argument('--languages',default='vi,en')
     parser.add_argument('--refresh-generated',action='store_true')
     args=parser.parse_args()
-    branch=subprocess.check_output(['git','-C',str(repo),'branch','--show-current'],text=True).strip()
-    if branch!=BRANCH: parser.error(f'Expected {BRANCH}, found {branch}')
-    print(json.dumps(prepare_actual(repo,args.languages.replace(',',' ').split(),refresh=args.refresh_generated),indent=2))
+    from shared_stage6_watch_preview import session
+    with session(repo):
+        print(json.dumps(prepare_actual(repo,args.languages.replace(',',' ').split(),refresh=args.refresh_generated),indent=2))
 
 if __name__=='__main__': main()

@@ -1,8 +1,10 @@
 # Blender Manual incremental multilingual builds
 
 The feature branch provides an opt-in shared build rooted at
-`build-resource-preview-independent`. The launcher verifies the owner marker
-and keeps the regular `build` tree outside the shared coordinator.
+`build-resource-preview-independent` by default. Managed commands also accept
+`--build-root` or `BUILDDIR` for a dedicated directory directly beneath the
+checkout. The launcher uses the owner marker and publication locks and
+supports checkouts and source archives with or without Git metadata.
 
 ## Resource ownership
 
@@ -51,6 +53,7 @@ native tests.
 
 ```bash
 cd "$BLENDER_DOC_EN" || exit 1
+BF_MANAGED_BUILD=1 python tools/launcher.py build --build-root build-managed --langs en,vi --local
 BF_SHARED_STAGE5D=1 python tools/launcher.py resources --lang vi --local
 BF_SHARED_STAGE5D=1 python tools/launcher.py build --langs en,vi --local
 BF_SHARED_STAGE6=1 python tools/launcher.py livehtml --lang vi --local
@@ -62,9 +65,18 @@ Use `build` for one-shot HTML and search output, `livehtml` for one language,
 and `liveall` for the selected languages. Start one live command per checkout.
 `--port` selects the local HTTP port, `--no-open` suppresses browser launch and
 `--jobs` sets Sphinx parallelism. `--local` disables online intersphinx refresh
-and enables verified warm startup. The managed layout requires its dedicated
-output root and the feature branch. Live mode requires `BF_NO_TOUCH_RST=1`,
-which is the default.
+and enables verified warm startup. `BF_MANAGED_BUILD=1` selects the managed
+producer for one-shot and live commands. The old `BF_SHARED_STAGE5D` and
+`BF_SHARED_STAGE6` flags remain available. Live mode requires
+`BF_NO_TOUCH_RST=1`, which is the default.
+
+For a staged rollout, build into a new sibling output such as `build-managed`
+and keep the regular `build` intact. Use the same explicit root for `stop`.
+To return to the previous workflow, stop the managed watcher and use the
+legacy launcher with its original root. An existing unmarked tree is refused
+even if named `build`. A fresh `build` can be explicitly selected with
+`BF_MANAGED_BUILD=1`; the ordinary launcher refuses to publish into it once
+claimed. Existing legacy output requires a separately verified migration.
 
 Place language overrides in `locale/<lang>/_images/` (or the historical
 `images/` spelling) and `locale/<lang>/_static/`. Use one image spelling per

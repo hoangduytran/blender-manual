@@ -12,15 +12,14 @@ import fcntl
 import json
 import os
 import queue
-import subprocess
 import threading
 import time
 import xml.etree.ElementTree as ET
 from math import isfinite
 from pathlib import Path
 from dataclasses import dataclass, field
-from shared_resource_only_preview import ROOT, MARKER, override_inventory
-from shared_resources_preview import BRANCH, inventory, signature
+from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory
+from shared_resources_preview import inventory, signature
 from shared_generated_preview import language_codes
 from shared_static_preview import package_roots
 from shared_unified_preview import load_manifest, save_manifest
@@ -40,10 +39,8 @@ def below(path, parent):
     except ValueError: return None
 
 
-def marked_root(repo):
-    root = repo/ROOT
-    if root.is_symlink() or (root.exists() and (not root.is_dir() or not (root/MARKER).is_file() or (root/MARKER).is_symlink())):
-        raise ValueError('Stage 6 refuses unmarked or linked output')
+def marked_root(repo, build_root=None):
+    root = managed_root(repo, build_root)
     if not root.exists():
         root.mkdir(); (root/MARKER).touch()
     return root
@@ -59,8 +56,8 @@ def lock(path, *, shared=False, nonblocking=False):
 
 
 @contextlib.contextmanager
-def session(repo):
-    root = marked_root(repo)
+def session(repo, build_root=None):
+    root = marked_root(repo, build_root)
     with lock(root/'.stage6-session.lock', nonblocking=True):
         yield root
 
@@ -76,7 +73,7 @@ class Batch:
 
 
 class Routing:
-    def __init__(self, repo, codes, roots):
+    def __init__(self, repo, codes, roots, *, build_root=None):
         self.repo, self.codes, self.roots = repo, codes, tuple(roots)
         self.image_roots = {repo/'manual/images':None}
         self.static_roots = [repo/'build_files/theme', *roots]
@@ -86,7 +83,8 @@ class Routing:
         for c in codes:
             self.image_roots.update({repo/'locale'/c/'images':c, repo/'locale'/c/'_images':c})
             self.static_roots.append(repo/'locale'/c/'_static')
-        self.control = repo/ROOT/CONTROL
+        self.build_root = repo / ROOT if build_root is None else build_root
+        self.control = self.build_root / CONTROL
         candidates = {p for p in (repo/'manual',repo/'locale',repo/'build_files',repo/'tools',self.control,*self.config_roots,*roots) if p.is_dir()}
         self.watch_roots = sorted(p for p in candidates if not any(q!=p and below(p,q) is not None for q in candidates))
 
@@ -339,7 +337,7 @@ class EventStream:
 
 class Coordinator:
     def __init__(self,router,prepare,build, *, initial_images=None, reload=None):
-        self.router=router; self.root=router.repo/ROOT; self.prepare=prepare; self.build=build
+        self.router=router; self.root=router.build_root; self.prepare=prepare; self.build=build
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
         self.reload=reload
         self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
@@ -413,12 +411,12 @@ class Coordinator:
             return True
 
 
-def request_stop(repo):
-    root=repo/ROOT
+def request_stop(repo, build_root=None):
+    root=managed_root(repo, build_root)
     if not root.exists(): return 0
     if root.is_symlink() or not (root/MARKER).is_file(): raise ValueError('Unmarked live root')
     try:
-        with session(repo):
+        with session(repo, root):
             print('No Stage 6 live session running'); return 0
     except RuntimeError:
         control=root/CONTROL
@@ -439,17 +437,15 @@ def select_live(args,repo):
 
 def run_live(args,config,launcher):
     repo=launcher.PROJECT_ROOT.resolve()
-    if args.command=='stop': return request_stop(repo)
-    if subprocess.check_output(['git','-C',str(repo),'branch','--show-current'],text=True).strip()!=BRANCH:
-        raise ValueError('Stage 6 requires the feature branch')
+    if args.command=='stop': return request_stop(repo, config.build_root)
     codes=language_codes([launcher.single_language(args,config)] if args.command=='livehtml' else config.language_codes)
-    if config.build_root!=repo/ROOT or config.builder!='html': raise ValueError('Unexpected Stage 6 output root or builder')
+    if config.builder!='html': raise ValueError('Managed resources require the HTML builder')
     if not config.translation.no_touch_rst:
         raise ValueError('Stage 6 requires no_touch_rst (i18n shard invalidation), to avoid translation feedback events')
     # Do not accept extra server flags that could kill unrelated listeners.
     if any(x in {'--kill','--restart','--resume','--reload'} for x in config.server.extra_serve_opts):
         raise ValueError('Destructive server options not allowed in live coordinator')
-    with session(repo) as root:
+    with session(repo, config.build_root) as root:
         control=root/CONTROL
         if control.is_symlink(): raise ValueError('Linked control directory')
         control.mkdir(exist_ok=True)
@@ -458,9 +454,10 @@ def run_live(args,config,launcher):
         if stable.is_symlink(): raise ValueError('Linked stable layout marker')
         if not stable.exists(): stable.touch()
         roots=package_roots()
-        routing=Routing(repo,codes,roots)
+        routing=Routing(repo,codes,roots,build_root=root)
         def prepare():
-            return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes})
+            return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes},
+                                  build_root=root)
         from translations.fragment_owners import read as read_includes
         compiled_includes = {}
         def build(code,docs=None,po=False,sources=()):
