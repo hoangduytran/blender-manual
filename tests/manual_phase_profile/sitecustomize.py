@@ -1,0 +1,116 @@
+"""Time selected Manual phases in benchmark children using CPython monitoring."""
+import atexit
+import json
+import os
+import sys
+import threading
+import time
+
+
+_LOG = os.environ.get('BF_LIVEHTML_PHASE_PROFILE')
+
+# These are actual call boundaries. Nested spans can overlap. The entry in
+# each row is a qualified code name followed by its file suffix and label.
+_BOUNDARIES = {
+    'EventStream._record': ('/tools/shared_stage6_watch_preview.py', 'watchfiles_delivery'),
+    'Coordinator.process': ('/tools/shared_stage6_watch_preview.py', 'watcher_dispatch'),
+    'Popen.__init__': ('/subprocess.py', 'subprocess_spawn'),
+    'run_sphinx': ('/tools/translations/render_acknowledgement.py', 'render_transaction'),
+    'load_po': ('/sphinx_intl/catalog.py', 'po_parse'),
+    '_index_messages_by_id': ('/tools/translations/smart_mo_compile.py', 'po_identity_index'),
+    '_build_msgid_to_docs': ('/tools/translations/smart_mo_compile.py', 'po_source_references'),
+    '_hash_shard_layout': ('/tools/translations/smart_mo_compile.py', 'po_layout_hash'),
+    'semantic_digest': ('/tools/common/semantic_identity.py', 'semantic_digest'),
+    'entries_from_catalog': ('/tools/search/po_parser.py', 'search_projection'),
+    '_write_or_delete_doc_shard': ('/tools/translations/smart_mo_compile.py', 'mo_publication'),
+    '_publish_po_snapshot': ('/tools/translations/smart_mo_compile.py', 'po_snapshot_publication'),
+    'Receipt.before_cache': ('/tools/translations/compiler_receipt.py', 'compiler_cache_projection'),
+    'Receipt.finish': ('/tools/translations/compiler_receipt.py', 'compiler_acknowledgement'),
+    '_write_cache': ('/tools/translations/smart_mo_compile.py', 'compiler_cache_publication'),
+    'durable_json': ('/tools/translations/compiler_receipt.py', 'receipt_write'),
+    'Sphinx.__init__': ('/sphinx/application.py', 'sphinx_initialization'),
+    'eval_config_file': ('/sphinx/config.py', 'sphinx_configuration'),
+    'SphinxComponentRegistry.load_extension': ('/sphinx/registry.py', 'sphinx_extensions'),
+    'Sphinx._init_i18n': ('/sphinx/application.py', 'sphinx_interface_catalogue'),
+    'Sphinx._load_existing_env': ('/sphinx/application.py', 'sphinx_environment_load'),
+    'BuildEnvironment.find_files': ('/sphinx/environment/__init__.py', 'sphinx_source_inventory'),
+    'BuildEnvironment.get_outdated_files': ('/sphinx/environment/__init__.py', 'sphinx_dependencies'),
+    'prepared': ('/tools/shared_stage5d_guard_preview.py', 'resource_validation'),
+    'Builder.read_doc': ('/sphinx/builders/__init__.py', 'rst_parse_and_transforms'),
+    'Locale.apply': ('/sphinx/transforms/i18n.py', 'rst_translation'),
+    'StandaloneHTMLBuilder.write_doc': ('/sphinx/builders/html/__init__.py', 'html_document_write'),
+    'StandaloneHTMLBuilder.gen_indices': ('/sphinx/builders/html/__init__.py', 'html_auxiliary_indexes'),
+    'StandaloneHTMLBuilder.gen_additional_pages': ('/sphinx/builders/html/__init__.py', 'html_auxiliary_pages'),
+    'build_compiled_index': ('/tools/search/index_builder.py', 'search_publication'),
+    '_write_artifacts': ('/build_files/extensions/repeatable_builder.py', 'reading_hint_inventory'),
+}
+
+
+def _install():
+    monitoring = sys.monitoring
+    tool = monitoring.PROFILER_ID
+    monitoring.use_tool_id(tool, 'Manual phase timing')
+    events = monitoring.events
+    positions = threading.local()
+    rows = []
+    known = {}
+
+    def start(code, _offset):
+        if code not in known:
+            filename = code.co_filename
+            name = code.co_qualname
+            boundary = _BOUNDARIES.get(name)
+            if boundary and filename.endswith(boundary[0]):
+                known[code] = boundary[1]
+            elif name == 'run' and filename.endswith('/tools/launcher.py'):
+                known[code] = 'launcher_command'
+            elif name in {'Path.read_bytes', 'PathBase.read_bytes'} and '/pathlib/' in filename:
+                known[code] = 'path_read'
+            else:
+                return monitoring.DISABLE
+            monitoring.set_local_events(tool, code, events.PY_RETURN)
+
+        phase = known[code]
+        if phase == 'launcher_command':
+            argv = sys._getframe(1).f_locals['argv']
+            if os.path.basename(argv[0]) in ('sphinx-build', 'sphinx-build.exe'):
+                phase = 'sphinx_command'
+            elif any(str(arg).endswith('/smart_mo_compile.py') for arg in argv[1:3]):
+                phase = 'compiler_command'
+            elif any(str(arg).endswith('/search/index_builder.py') for arg in argv[1:3]):
+                phase = 'search_command'
+        elif phase == 'path_read':
+            if sys._getframe(1).f_locals['self'].name != 'blender_manual.po':
+                return
+            phase = 'po_source_read'
+        frames = getattr(positions, 'frames', None)
+        if frames is None:
+            frames = positions.frames = {}
+        frames.setdefault(code, []).append((phase, time.monotonic_ns()))
+
+    def finish(code, _offset, _result):
+        stack = getattr(positions, 'frames', {}).get(code)
+        if stack:
+            phase, began = stack.pop()
+            rows.append((phase, began, time.monotonic_ns()))
+
+    @atexit.register
+    def flush():
+        monitoring.set_events(tool, 0)
+        if not rows:
+            return
+        pid = os.getpid()
+        command = sys.argv[0]
+        data = ''.join(json.dumps({'pid': pid, 'command': command, 'phase': phase,
+                                   'start_ns': start, 'end_ns': end})+'\n'
+                       for phase, start, end in rows)
+        with open(_LOG, 'a', encoding='utf-8') as stream:
+            stream.write(data)
+
+    monitoring.register_callback(tool, events.PY_START, start)
+    monitoring.register_callback(tool, events.PY_RETURN, finish)
+    monitoring.set_events(tool, events.PY_START)
+
+
+if _LOG:
+    _install()

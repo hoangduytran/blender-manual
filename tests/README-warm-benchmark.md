@@ -51,6 +51,28 @@ each selected language's Object Align translation, the affected document and MO 
 and the published search results. It times the reload endpoint separately from page
 availability. Run `--source-only` to compare the shared RST edit without other scenarios.
 
+## Time the subsecond target
+
+Use a disposable, warm, full Manual checkout. In the project Python environment, run
+the benchmark from the checkout root with `BLENDER_DOC_EN` and `CHROME_DOWNLOADS` set.
+
+```bash
+python3 -B tests/manual_warm_benchmark.py --build-root author-preview \
+    --langs en,vi,fr --po-only --repeats 25 --poll-ms 10
+```
+
+This schedules 100 saves across two languages. Each save is an edit or exact restoration.
+Timing starts after writing the PO and ends at receipt of a complete verified HTTP response.
+A stable output file version and the expected visible translation are required. The probe
+verifies the output scope against the original Sphinx toctree dependencies. The report
+shows minimum, median, nearest-rank P95 and maximum. Failed or missing saves cannot pass.
+The reload endpoint, search results and batch acknowledgement have separate timestamps.
+
+Use `--po-supplemental --repeats 1` for an independent document and a translation shared by
+two pages. Add `--phase-profile` in a separate, short run to time selected CPython call
+boundaries. Save-to-watcher delivery includes native event detection and debounce. The
+phase profile requires CPython 3.12 or later and has instrumentation overhead.
+
 The audit records Python filesystem calls and parser entries, and timestamps
 watcher dispatch and compiler, resources, Sphinx and search phases. Phase times
 include audit overhead. Per-batch CPU seconds describe the watcher and its

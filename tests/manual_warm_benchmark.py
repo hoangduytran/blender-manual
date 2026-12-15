@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime
 import fcntl
 import gzip
@@ -11,6 +12,7 @@ from html.parser import HTMLParser
 from importlib.metadata import PackageNotFoundError, version
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -33,10 +35,22 @@ SUFFIX = ' Editing Some Text'
 REFERENCE = b'#: ../../manual/physics/particles/emitter/velocity.rst:21'
 IMAGE = 'addons_node_node-wrangler_menu.png'
 WATCHER_FAILURE = 'STAGE6 failed batch'
+HTML_END = re.compile(rb'</html>\s*\Z', re.IGNORECASE)
+SUPPLEMENTAL_TRANSLATIONS = (
+    ('Transparent Glass', b'#: ../../manual/render/cycles/render_settings/film.rst:48',
+     ('render/cycles/render_settings/film',)),
+    ('Emission Strength', b'#: ../../manual/modeling/meshes/import_images_as_planes.rst:63',
+     ('modeling/meshes/import_images_as_planes', 'render/shader_nodes/shader/volume_principled')),
+)
 
 
 class Conflict(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class VerifiedPage:
+    received_at: float
 
 
 def translation_sample(data, original=None, *, msgid='Object Align', reference=REFERENCE):
@@ -260,16 +274,22 @@ class Benchmark:
         self.warm_preflight = False
         self.command = [sys.executable, 'tools/launcher.py']
         self.languages = getattr(args, 'languages', ('en', 'vi'))
+        self.poll_interval = getattr(args, 'poll_ms', 100) / 1000
         self.options = ['--build-root', str(root), '--langs', ','.join(self.languages),
                         '--jobs', 'auto', '--local']
         self.env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1',
                     'PATH': str(Path(sys.executable).absolute().parent) + os.pathsep + os.environ['PATH']}
-        for flag in ('BF_READ_AUDIT_LOG', 'BF_READ_AUDIT_BATCHES', 'BF_READ_AUDIT_FULL_GUARD'):
+        for flag in ('BF_READ_AUDIT_LOG', 'BF_READ_AUDIT_BATCHES', 'BF_READ_AUDIT_FULL_GUARD',
+                     'BF_LIVEHTML_PHASE_PROFILE'):
             self.env.pop(flag, None)
         if args.audit:
             self.env.update(BF_READ_AUDIT_LOG=str(directory/'io.jsonl'), BF_READ_AUDIT_BATCHES='1',
                             BF_BENCHMARK_PHASES='1',
                             PYTHONPATH=str(Path(__file__).with_name('manual_read_audit')) +
+                            os.pathsep + self.env.get('PYTHONPATH', ''))
+        if getattr(args, 'phase_profile', False):
+            self.env.update(BF_LIVEHTML_PHASE_PROFILE=str(directory/'spans.jsonl'),
+                            PYTHONPATH=str(Path(__file__).with_name('manual_phase_profile')) +
                             os.pathsep + self.env.get('PYTHONPATH', ''))
 
     def source(self, path, *, create=False, create_parent=False):
@@ -291,23 +311,53 @@ class Benchmark:
         status, data = self.read_http(path)
         return status == 200 and (token in VisibleText(data).text) == expected
 
+    def translation_page(self, path, expected, *, absent=None):
+        status, data = self.read_http(path)
+        received = time.monotonic()
+        if status != 200 or HTML_END.search(data) is None:
+            return None
+        visible = VisibleText(data).text
+        if expected in visible and (absent is None or absent not in visible):
+            return VerifiedPage(received)
+        return None
+
+    def publication_scope(self, lang):
+        # Read the warm Sphinx dependency map once, outside the measured saves.
+        if self.args.fixture:
+            return None
+        environment = self.root/'.doctrees'/lang/'environment.pickle'
+        probe = ('import json,pickle,sys; '
+                 'env=pickle.load(open(sys.argv[1],"rb")); '
+                 'print(json.dumps({doc:sorted(parents & env.found_docs) '
+                 'for doc,parents in env.files_to_rebuild.items()}))')
+        worker_env = dict(self.env)
+        worker_env['PYTHONPATH'] = os.pathsep.join(str(path) for path in
+                                                   (self.repo/'tools', self.repo/'build_files/extensions'))
+        result = subprocess.run([sys.executable, '-B', '-c', probe, str(environment)],
+                                cwd=self.repo, env=worker_env, check=True,
+                                capture_output=True, text=True, timeout=self.args.timeout)
+        return json.loads(result.stdout)
+
     def reload_token(self, path):
         status, body = self.read_http('/__livereload?' + urlencode({'path': path}))
         if status != 200:
             raise Conflict(f'Live reload endpoint failed for {path}')
         return float(body)
 
-    def search_contains(self, lang, slug, term):
+    def search_pages(self, lang, term):
         status, body = self.read_http('/api/search?' + urlencode(
             {'lang': lang, 'q': term, 'regex': 0, 'limit': 100}))
+        pages = set()
         if status != 200:
-            return False
+            return pages
         for line in body.splitlines():
             if line.startswith(b'data: '):
                 payload = json.loads(line[6:])
-                if any(hit['html_page'] == f'/{lang}/{slug}.html' for hit in payload.get('hits', [])):
-                    return True
-        return False
+                pages.update(hit['html_page'] for hit in payload.get('hits', []))
+        return pages
+
+    def search_contains(self, lang, slug, term):
+        return f'/{lang}/{slug}.html' in self.search_pages(lang, term)
 
     def content(self, path, expected):
         status, data = self.read_http(path)
@@ -323,7 +373,7 @@ class Benchmark:
                     return
             except OSError:
                 pass
-            time.sleep(.1)
+            time.sleep(self.poll_interval)
         raise TimeoutError('Timed out waiting for HTTP or watcher completion')
 
     def add(self, row):
@@ -460,7 +510,7 @@ class Benchmark:
 
     def measure(self, case, trial, source, data, checks, *, before_checks=None,
                 validate=None, after_check=None, grace=None, edits=(), settled=False,
-                search_checks=None, reload_paths=None):
+                search_checks=None, reload_paths=None, http_files=None, workload=None):
         self.wait_idle()
         before = snapshot(self.root)
         offset = self.logfile.stat().st_size
@@ -469,17 +519,20 @@ class Benchmark:
         search_paths = {code: self.root/code/'searchindex.pkl.gz' for code in search_checks}
         search_before = {code: file_version(path.stat()) for code, path in search_paths.items()}
         reload_before = {code: self.reload_token(path) for code, path in reload_paths.items()}
+        http_files = http_files or {}
+        html_before = {key: file_version(path.stat()) for key, path in http_files.items()}
         for item, payload in ((source, data), *edits):
             if not item.edited:
                 self.pending_cleanup[item] = before_checks or {}
             item.write(payload)
-        saved = datetime.now().astimezone().isoformat()
         start = time.monotonic()
+        saved = datetime.now().astimezone().isoformat()
         http, search, refresh = {}, {}, {}
         batch = None
+        reload_probe = start
 
         def done():
-            nonlocal batch
+            nonlocal batch, reload_probe
             log = self.read_log(offset)
             failures = watcher_failures(log)
             if failures:
@@ -487,11 +540,24 @@ class Benchmark:
             if batch is None and 'STAGE6 batch complete' in log:
                 batch = time.monotonic() - start
             for key, check in checks.items():
-                if key not in http and (not settled or batch is not None) and check():
-                    http[key] = time.monotonic() - start
-            for key, path in reload_paths.items():
-                if key not in refresh and self.reload_token(path) > reload_before[key]:
-                    refresh[key] = time.monotonic() - start
+                if key in http or (settled and batch is None):
+                    continue
+                # A changed file is a trigger to probe; only the HTTP body proves publication.
+                observed = None
+                if key in http_files:
+                    observed = file_version(http_files[key].stat())
+                    if observed == html_before[key]:
+                        continue
+                result = check()
+                if result:
+                    received = result.received_at if isinstance(result, VerifiedPage) else time.monotonic()
+                    if observed is None or file_version(http_files[key].stat()) == observed:
+                        http[key] = received - start
+            if time.monotonic() >= reload_probe:
+                for key, path in reload_paths.items():
+                    if key not in refresh and self.reload_token(path) > reload_before[key]:
+                        refresh[key] = time.monotonic() - start
+                reload_probe = time.monotonic() + .050
             for key, check in search_checks.items():
                 if (key not in search and file_version(search_paths[key].stat()) != search_before[key]
                         and check()):
@@ -524,7 +590,7 @@ class Benchmark:
                 validate(counters)
             except Conflict as exc:
                 failure = ' '.join(filter(None, (failure, str(exc))))
-        self.add({'case': case, 'trial': trial, 'saved_at': saved, 'started_monotonic': start,
+        self.add({'case': case, 'trial': trial, 'workload': workload, 'saved_at': saved, 'started_monotonic': start,
                   'ended_monotonic': end, 'http_s': http, 'search_http_s': search,
                   'refresh_http_s': refresh, 'batch_s': batch,
                   **counters, 'status': 'FAIL' if failure else 'PASS', 'diagnostic': failure})
@@ -591,11 +657,18 @@ class Benchmark:
             expect(not (row['sphinx'] or row['html'] or row['doctrees'] or row['mo_files']),
                    'Unexpected document or MO work')
 
-        def po_scope(row, lang):
-            allowed = {f'.doctrees/{lang}/{VELOCITY}.doctree'}
+        def po_scope(row, lang, pages, parents):
+            allowed = {f'.doctrees/{lang}/{page}.doctree' for page in pages}
+            shards = {f'.i18n_shards/locale/{lang}/LC_MESSAGES/{page}.mo' for page in pages}
+            published = set(row['document_html'])
+            required = {f'{lang}/{page}.html' for page in pages}
+            if parents is not None:
+                allowed_parents = {f'{lang}/{parent}.html' for page in pages for parent in parents.get(page, ())}
+                expect(required <= published <= required | allowed_parents,
+                       f'Unexpected {lang} HTML document publication: {sorted(published)}')
             expect(set(row['doctrees']) == allowed and not row['shared_files']
                    and not row['link_changes'] and all(p.startswith(f'{lang}/') for p in row['html'])
-                   and row['mo_files'] == [f'.i18n_shards/locale/{lang}/LC_MESSAGES/{VELOCITY}.mo']
+                   and set(row['mo_files']) == shards
                    and row['search_heading_scans'] == 0 and row['search_full_discovery'] == 0,
                    f'The translation rendered outside the expected {lang} document scope')
 
@@ -619,28 +692,43 @@ class Benchmark:
             original, changed = translation_sample(source.original, ORIGINAL if lang == 'vi' else None)
             samples[lang] = source, original, changed
 
-        def run_po(trial):
-            for lang, (source, original, data) in samples.items():
+        parents = {lang: self.publication_scope(lang) for lang in samples}
+
+        def run_po(trial, sample_data=samples, *, name=None, pages=(VELOCITY,)):
+            for lang, (source, original, data) in sample_data.items():
                 case = 'Vietnamese PO' if lang == 'vi' else f'{lang} PO'
+                if name:
+                    case += f' · {name}'
                 new_phrase = original + SUFFIX
-                url = f'/{lang}/{VELOCITY}.html'
-                if not self.contains(url, original, True) or self.contains(url, new_phrase, True):
-                    raise Conflict(f'The starting {lang} page differs from its exact PO entry')
-                edited = {lang: lambda: self.contains(url, new_phrase, True)}
-                restored = {lang: lambda: self.contains(url, original, True)
-                            and not self.contains(url, new_phrase, True)}
-                extras = dict(validate=lambda row: po_scope(row, lang), reload_paths={lang: url}, grace=8)
+                labels = [lang] if len(pages) == 1 else [f'{lang}/{page}' for page in pages]
+                urls = {key: f'/{lang}/{page}.html' for key, page in zip(labels, pages)}
+                edited = {key: lambda url=url: self.translation_page(url, new_phrase)
+                          for key, url in urls.items()}
+                restored = {key: lambda url=url: self.translation_page(url, original, absent=new_phrase)
+                            for key, url in urls.items()}
+                if not all(check() for check in restored.values()):
+                    raise Conflict(f'The starting {lang} HTML differs from its exact PO entry')
+                extras = dict(validate=lambda row: po_scope(row, lang, pages, parents[lang]), reload_paths=urls,
+                              http_files={key: self.root/url.lstrip('/') for key, url in urls.items()}, grace=8,
+                              workload='supplemental-po' if name else 'single-document-po')
+                paths = set(urls.values())
                 self.measure(case, trial, source, data, edited, before_checks=restored,
-                             search_checks={lang: lambda: self.search_contains(lang, VELOCITY, new_phrase)},
-                             **extras)
+                             search_checks={lang: lambda: paths <= self.search_pages(lang, new_phrase)}, **extras)
                 self.measure(case+' restoration', trial, source, source.original, restored,
-                             search_checks={lang: lambda: self.search_contains(lang, VELOCITY, original)
-                                            and not self.search_contains(lang, VELOCITY, new_phrase)},
+                             search_checks={lang: lambda: paths <= self.search_pages(lang, original)
+                                            and paths.isdisjoint(self.search_pages(lang, new_phrase))},
                              **extras)
 
         if self.args.po_only:
             for trial in range(1, self.args.repeats+1):
                 run_po(trial)
+            return
+        if self.args.po_supplemental:
+            for name, reference, pages in SUPPLEMENTAL_TRANSLATIONS:
+                cases = {lang: (source, *translation_sample(source.original, msgid=name, reference=reference))
+                         for lang, (source, _, _) in samples.items()}
+                for trial in range(1, self.args.repeats + 1):
+                    run_po(trial, cases, name=name, pages=pages)
             return
         self.multilingual_cases(samples, expect)
         copyright = self.source(self.repo/'manual/copyright.rst')
@@ -982,16 +1070,43 @@ def attach_audit(records, directory):
             print(json.dumps(row, ensure_ascii=False), file=stream)
 
 
+def attach_phase_profile(records, directory):
+    source = directory/'spans.jsonl'
+    if not source.is_file():
+        raise RuntimeError('The native phase profiler produced no data')
+    spans = [json.loads(line) for line in source.read_text().splitlines()]
+    for row in records:
+        if 'started_monotonic' not in row:
+            continue
+        begin, end = row['started_monotonic'], row['ended_monotonic']
+        durations = Counter()
+        for span in spans:
+            event = span['start_ns'] / 1e9
+            if begin <= event <= end:
+                phase = span['phase']
+                durations[phase] += (span['end_ns'] - span['start_ns']) / 1e9
+                if phase in ('watchfiles_delivery', 'watcher_dispatch'):
+                    row.setdefault('save_to_'+phase+'_s', event-begin)
+        row['phase_seconds'] = dict(durations)
+    with (directory/'profiled-cases.jsonl').open('w') as stream:
+        for row in records:
+            print(json.dumps(row, ensure_ascii=False), file=stream)
+
+
 def report(records, destination, directory, args):
     def fmt(value):
         return f'{value:.3f}' if isinstance(value, (int, float)) else '—'
 
     lines = [
         '# Blender Manual warm incremental benchmark', '',
-        'Instrumented I/O run.' if args.audit else 'Timing run with filesystem profiling disabled.',
+        ('Instrumented I/O run.' if args.audit else 'Timing run with selected Python call boundaries.'
+         if args.phase_profile else 'Timing run with instrumentation disabled.'),
         'HTTP timings start after the source write and reflect the first verified response '
-        'observed by the localhost probe. Batch timings use the watcher completion message. '
-        'Polling resolution is approximately 100 ms plus HTTP and log access time.',
+        'observed by the localhost probe. Single-translation timing uses the receipt time of the '
+        'complete HTTP response and excludes the observer’s verification time. Batch timings use '
+        'the watcher completion message. '
+        f'Page observation polls every {args.poll_ms:g} ms plus HTTP and log access time. '
+        'The reload endpoint is probed at intervals of at least 50 ms.',
         '', '| Case | Trial | First HTML (s) | Refresh signal (s) | Search HTTP (s) | Batch complete (s) | RST reads | HTML writes/removals | MO changes | Image copies | Link changes | Result |',
         '| --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
     ]
@@ -1019,15 +1134,17 @@ def report(records, destination, directory, args):
         for metric, value in timings.items():
             if value is not None:
                 samples[row['case'], metric].append(value)
-    lines.extend(['', '## Minimum, median and maximum', '',
+    lines.extend(['', '## Minimum, median, 95th percentile and maximum', '',
                   'Samples include observed timings from failed cases. A completed batch alone does not '
                   'indicate that HTTP verification passed.',
                   '',
-                  '| Case | Measurement | Samples | Min (s) | Median (s) | Max (s) |',
-                  '| --- | --- | ---: | ---: | ---: | ---: |'])
+                  '| Case | Measurement | Samples | Min (s) | Median (s) | P95 (s) | Max (s) |',
+                  '| --- | --- | ---: | ---: | ---: | ---: | ---: |'])
     for (case, metric), values in samples.items():
         lines.append(f'| {case} | {metric} | {len(values)} | {min(values):.3f} | '
-                     f'{statistics.median(values):.3f} | {max(values):.3f} |')
+                     f'{statistics.median(values):.3f} | {percentile_95(values):.3f} | {max(values):.3f} |')
+    if args.po_only:
+        lines.extend(single_po_report(records, args))
     if args.audit:
         lines += ['', '## Audited work and phase timings', '',
                   '| Case | Trial | Dispatch (s) | Compiler (s) | Resources (s) | Sphinx (s) | Search (s) | PO parses | RST opens | Search RST scans | Resource scans | Stat/lstat | Asset opens | Image opens | Readlink |',
@@ -1057,6 +1174,17 @@ def report(records, destination, directory, args):
         lines += ['', 'Audited phase durations include Python profiling overhead. CPU seconds and cumulative '
                   'peak RSS are available in audited-cases.jsonl. Artifact byte sizes describe observed '
                   'outputs and are independent of physical bytes written by the filesystem.']
+    if args.phase_profile:
+        lines += ['', '## Instrumented phase durations', '',
+                  'Nested spans can overlap. Save-to-watchfiles delivery includes native event detection '
+                  'and debounce. The probe does not observe those two operations independently.', '',
+                  '| Case | Trial | Phase | Seconds |', '| --- | ---: | --- | ---: |']
+        for row in records:
+            for field in ('save_to_watchfiles_delivery_s', 'save_to_watcher_dispatch_s'):
+                if field in row:
+                    lines.append(f'| {row["case"]} | {row["trial"]} | {field[:-2]} | {fmt(row[field])} |')
+            for phase, duration in row.get('phase_seconds', {}).items():
+                lines.append(f'| {row["case"]} | {row["trial"]} | {phase} | {fmt(duration)} |')
     lines += ['', '## Context and diagnostics', '',
               'The previous managed release measured 10.66 s for Copyright and 12.50 s for Node '
               'Wrangler through batch completion. Those were different PO edits. The previous '
@@ -1072,6 +1200,43 @@ def report(records, destination, directory, args):
     destination.write_text('\n'.join(lines)+'\n', encoding='utf-8')
 
 
+def percentile_95(values):
+    return sorted(values)[math.ceil(.95 * len(values)) - 1]
+
+
+def single_po_report(records, args):
+    languages = [code for code in args.languages if code != 'en'
+                 and (args.po_language is None or code == args.po_language)]
+    expected = args.repeats * 2
+    complete = (expected * len(languages) >= 100 and len(languages) > 1
+                and not args.fixture and not args.audit and not getattr(args, 'phase_profile', False)
+                and not any(row['status'] != 'PASS' for row in records))
+    fast = True
+    lines = ['', '## Single-document translation target', '',
+             'The target requires the median and nearest-rank P95 below one second in each tested '
+             'language, at least 100 scheduled saves across multiple languages, correct HTML for '
+             'every save and verified output scope. Missing and failed operations cannot pass.', '',
+             '| Language | Scheduled | Recorded | Verified | Verified under 1 s | Median (s) | P95 (s) |',
+             '| --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+    for code in languages:
+        case = 'Vietnamese PO' if code == 'vi' else f'{code} PO'
+        rows = [row for row in records if row.get('workload') == 'single-document-po'
+                and row['case'] in {case, case+' restoration'}]
+        timings = [row['http_s'][code] for row in rows if code in row.get('http_s', {})]
+        verified = [row['http_s'][code] for row in rows
+                    if row['status'] == 'PASS' and code in row.get('http_s', {})]
+        med = statistics.median(timings) if timings else math.inf
+        p95 = percentile_95(timings) if timings else math.inf
+        complete &= len(rows) == len(verified) == expected
+        fast &= med < 1 and p95 < 1
+        med_text, p95_text = (f'{med:.3f}', f'{p95:.3f}') if timings else ('—', '—')
+        lines.append(f'| {code} | {expected} | {len(rows)} | {len(verified)} | '
+                     f'{sum(value < 1 for value in verified)} | {med_text} | {p95_text} |')
+    state = 'pending' if not complete else 'pass' if fast else 'missed'
+    lines.extend(['', f'**Subsecond acceptance: {state}.**'])
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-root', default='build-managed')
@@ -1080,11 +1245,18 @@ def main():
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--idle', type=float, default=30)
     parser.add_argument('--timeout', type=float, default=120)
-    parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--poll-ms', type=float, default=100,
+                        help='HTTP observation interval in milliseconds')
+    instrumentation = parser.add_mutually_exclusive_group()
+    instrumentation.add_argument('--audit', action='store_true')
+    instrumentation.add_argument('--phase-profile', action='store_true',
+                                 help='Time selected Python call boundaries in a separate instrumented run')
     parser.add_argument('--po-language', help='Restrict a --po-only run to one configured translation')
     focused = parser.add_mutually_exclusive_group()
     focused.add_argument('--removals-only', action='store_true', help='Run only the removal matrix')
     focused.add_argument('--po-only', action='store_true', help='Run only the Object Align edit and restoration')
+    focused.add_argument('--po-supplemental', action='store_true',
+                         help='Time an independent page and one translation referenced by two pages')
     focused.add_argument('--source-only', action='store_true', help='Run only the shared RST edit and restoration')
     parser.add_argument('--fixture', action='store_true', help='Permit an explicitly marked small test build')
     args = parser.parse_args()
@@ -1093,11 +1265,15 @@ def main():
         re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', code) for code in args.languages
     ):
         parser.error('--langs must include en and vi, using configured language codes')
-    if args.po_language and (not args.po_only or args.po_language == 'en'
+    if args.po_language and (not (args.po_only or args.po_supplemental) or args.po_language == 'en'
                              or args.po_language not in args.languages):
-        parser.error('--po-language requires --po-only and a configured translated language')
+        parser.error('--po-language requires a focused PO workload and a configured translated language')
     if args.repeats < 1 or args.timeout <= 0 or args.idle < 1:
         parser.error('Use positive repeats, timeout and idle durations')
+    if not 1 <= args.poll_ms <= 1000:
+        parser.error('--poll-ms must be between 1 and 1000')
+    if args.phase_profile and not hasattr(sys, 'monitoring'):
+        parser.error('--phase-profile requires CPython monitoring support')
     try:
         repo = Path(os.environ['BLENDER_DOC_EN']).resolve(strict=True)
         downloads = Path(os.environ['CHROME_DOWNLOADS']).resolve(strict=True)
@@ -1123,7 +1299,8 @@ def main():
     (directory/'environment.json').write_text(json.dumps({
         'checkout': str(repo), 'build_root': str(root), 'python': sys.executable,
         'python_version': sys.version, 'packages': packages, 'launcher_options': job.options,
-        'repeats': args.repeats, 'audit': args.audit,
+        'repeats': args.repeats, 'audit': args.audit, 'phase_profile': args.phase_profile,
+        'poll_ms': args.poll_ms,
     }, indent=2))
     signal.signal(signal.SIGTERM, stop_on_signal)
     try:
@@ -1155,6 +1332,11 @@ def main():
     finally:
         if args.audit:
             attach_audit(job.records, directory)
+        if args.phase_profile:
+            try:
+                attach_phase_profile(job.records, directory)
+            except (OSError, ValueError, RuntimeError) as exc:
+                job.add({'case': 'phase profile', 'status': 'FAIL', 'diagnostic': str(exc)})
         report(job.records, destination, directory, args)
         print(destination)
     return int(any(row['status'] == 'FAIL' for row in job.records))
