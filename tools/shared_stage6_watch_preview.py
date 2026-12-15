@@ -401,19 +401,52 @@ class EventStream:
 class SearchUpdate:
     # None means the heading inventory needs source discovery.
     source_events: tuple[str, ...] | None
+    cache: object | None = None
 
 
 class Coordinator:
-    def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None):
+    def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None,
+                 background_search=False, invalidate_warm=None):
         self.router=router; self.root=router.build_root; self.prepare=prepare; self.build=build
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
         self.reload=reload
         self.publish_search = publish_search
+        self.invalidate_warm = invalidate_warm
         self.pending_search: dict[str, SearchUpdate] = {}
+        self.maintenance = None
+        self.batch_open = False
+        if background_search:
+            from shared_livehtml_maintenance import SearchMaintenance
+            self.maintenance = SearchMaintenance(self.pending_search, router.codes, publish_search)
         self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
         self.pending_sources = {c: set() for c in router.codes}
         self.pending_geometry = set()
         self.counters=dict(batches=0,resource_calls=0,document_calls=0,failed_batches=0)
+
+    def poll_maintenance(self, *, retry=False):
+        if self.maintenance is None:
+            return
+        for error in self.maintenance.step(retry=retry):
+            self.counters['failed_batches'] += 1
+            print(f'STAGE6 failed batch; retained for next source event: {error}', flush=True)
+        if (self.batch_open and not self.pending_search and not self.pending
+                and not self.pending_full and not self.pending_po and not self.pending_geometry
+                and not any(self.pending_documents.values()) and not any(self.pending_sources.values())):
+            self.batch_open = False
+            print('STAGE6 batch complete', flush=True)
+
+    def close(self):
+        if self.maintenance is None:
+            return
+        try:
+            while self.maintenance.active is not None:
+                for error in self.maintenance.barrier():
+                    self.counters['failed_batches'] += 1
+                    print(f'STAGE6 failed batch; retained for next source event: {error}', flush=True)
+                self.poll_maintenance()
+        finally:
+            self.maintenance.close()
+
     def process(self, paths, *, modifications=()):
         retrying = bool(self.pending)
         self.pending.update(paths)
@@ -424,7 +457,15 @@ class Coordinator:
                 or self.pending_po or self.pending_geometry or self.pending_search):
             self.pending.clear(); return True
         self.counters['batches']+=1
+        self.batch_open = True
         try:
+            if b.resources or b.documents or b.sources or b.configuration:
+                if self.maintenance is not None:
+                    for error in self.maintenance.barrier():
+                        self.counters['failed_batches'] += 1
+                        print(f'STAGE6 failed batch; retained for next source event: {error}', flush=True)
+                if self.invalidate_warm is not None:
+                    self.invalidate_warm()
             if b.resources:
                 self.counters['resource_calls']+=1
                 report = None
@@ -491,13 +532,17 @@ class Coordinator:
                     if previous is not None:
                         old_paths, new_paths = previous.source_events, update.source_events
                         update = SearchUpdate(tuple(sorted(set(old_paths) | set(new_paths)))
-                                              if old_paths is not None and new_paths is not None else None)
+                                              if old_paths is not None and new_paths is not None else None,
+                                              update.cache)
                     self.pending_search[c] = update
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
             if self.pending_geometry:
                 save_geometry_changes(self.root, self.router, self.pending_geometry, self.images)
                 self.pending_geometry.clear()
+            if self.maintenance is not None:
+                self.poll_maintenance(retry=True)
+                return True
             search_failures = []
             for code in self.router.codes:
                 if code not in self.pending_search:
@@ -552,6 +597,7 @@ def run_live(args,config,launcher):
     # Do not accept extra server flags that could kill unrelated listeners.
     if any(x in {'--kill','--restart','--resume','--reload'} for x in config.server.extra_serve_opts):
         raise ValueError('Destructive server options not allowed in live coordinator')
+    fast = os.environ.get('BF_MANAGED_BUILD') == '1' and os.environ.get('BF_LIVEHTML_FAST') == '1'
     with session(repo, config.build_root) as root:
         control=root/CONTROL
         if control.is_symlink(): raise ValueError('Linked control directory')
@@ -567,6 +613,47 @@ def run_live(args,config,launcher):
                                   build_root=root)
         from translations.fragment_owners import read as read_includes
         compiled_includes = {}
+        compilers = {}
+        renderers = {}
+        needs_prime = set()
+
+        def discard_renderer(code):
+            worker = renderers.pop(code, None)
+            if worker is not None:
+                worker.close()
+
+        def invalidate_warm():
+            for code in tuple(renderers):
+                discard_renderer(code)
+            for compiler in compilers.values():
+                compiler.invalidate()
+            compilers.clear()
+            if fast:
+                needs_prime.update(code for code in codes if config.for_language(code).is_translated)
+
+        def prime(code):
+            from shared_stage5d_guard_preview import TARGETED_RESOURCES
+            from translations.incremental_compiler import IncrementalCompiler
+            from translations.prewarmed_sphinx import PrewarmedRenderer
+            from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
+            from translations.smart_mo_compile import ShardRunConfig
+
+            needs_prime.discard(code)
+            if code not in compilers:
+                try:
+                    compiler = IncrementalCompiler(ShardRunConfig.from_build_config(config, code))
+                    if compiler.prime() is not False:
+                        compilers[code] = compiler
+                except Exception as exc:
+                    print(f'STAGE6 warm compiler unavailable for {code}: {exc}', flush=True)
+            if code in compilers and code not in renderers:
+                try:
+                    env = launcher.commands.child_environment(config, code)
+                    env.update({TARGETED_RESOURCES: '1', PRIORITIZE_TRANSLATED_PAGE: '1'})
+                    renderers[code] = PrewarmedRenderer(config, code, env)
+                except Exception as exc:
+                    print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
+
         def build(code,docs=None,po=False,sources=()):
             from translations.pending_invalidations import ticket
             from translations.smart_mo_compile import ShardRunConfig
@@ -575,6 +662,7 @@ def run_live(args,config,launcher):
             record=config.for_language(code)
             po_only = record.is_translated and record.po_path.is_file() and po and docs == []
             startup = docs is None and not sources and not po
+            deferred = None
             if startup or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
                 env[ENV_RECONCILE_SHARD_SOURCES] = '1'
             filenames=[]
@@ -604,8 +692,23 @@ def run_live(args,config,launcher):
                             ticket(shard_config)
                         except RuntimeError:
                             source_only = False  # Missing or damaged receipt needs reconciliation.
-                    if not source_only and launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False):
-                        raise RuntimeError(f'MO compilation failed: {code}')
+                    if not source_only:
+                        if po_only and code in compilers:
+                            try:
+                                deferred = compilers[code].compile()
+                                if deferred is not None:
+                                    print(f'STAGE6 incremental compiler {code} {deferred.generation}', flush=True)
+                            except Exception as exc:
+                                print(f'STAGE6 incremental compiler fallback for {code}: {exc}', flush=True)
+                        if deferred is None:
+                            discard_renderer(code)
+                            compiler = compilers.pop(code, None)
+                            if compiler is not None:
+                                compiler.invalidate()
+                            if fast:
+                                needs_prime.add(code)
+                            if launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False):
+                                raise RuntimeError(f'MO compilation failed: {code}')
                     compiled_includes[code] = includes
                 pending = ticket(shard_config).documents if po_only else ()
                 if not po_only or pending:
@@ -621,22 +724,51 @@ def run_live(args,config,launcher):
                         jobs = '1'
                     argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,
                         filenames=filenames,tags=('shared_stage5d','shared_stage6'),jobs=jobs)
-                    status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)
+                    argv = [*argv, '-D', 'shared_assets_enabled=0']
+                    status = None
+                    if deferred is not None and len(pending) == 1 and code in renderers:
+                        try:
+                            status = launcher.run_sphinx(config, code, argv, env, renderers[code].run)
+                        except Exception as exc:
+                            print(f'STAGE6 prewarmed renderer fallback for {code}: {exc}', flush=True)
+                        if status == 0:
+                            print(f'STAGE6 prewarmed render accepted {code}', flush=True)
+                    if status != 0:
+                        discard_renderer(code)
+                        if fast and record.is_translated:
+                            needs_prime.add(code)
+                        status = launcher.run_sphinx(config, code, argv, env, launcher.run)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+                    print(f'STAGE6 render acknowledged {code}', flush=True)
                 index = record.output_dir / 'searchindex.pkl.gz'
                 if record.is_translated and record.po_path.is_file() and (po or sources or startup or not index.is_file()):
-                    return SearchUpdate(None if startup else tuple(sources))
+                    return SearchUpdate(None if startup else tuple(sources), deferred)
             return None
 
         def publish_search(code, update):
+            from translations.compiler_receipt import input_signature
+
+            po_path = config.for_language(code).po_path
+            signature = input_signature(po_path) if fast else None
+            if update.cache is not None:
+                if not update.cache.persist():
+                    return False
+                print(f'STAGE6 deferred cache installed {code} {update.cache.generation}', flush=True)
             sources = update.source_events
             env = launcher.commands.child_environment(config, code, source_events=sources or ())
             argv = [*launcher.commands.index_builder_argv(config, code), "--compiled"]
             if sources is None or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
                 argv.append("--reconcile-headings")
+            if fast and not startup_search:
+                env['BF_LIVEHTML_BACKGROUND_SEARCH'] = '1'
             if launcher.run(argv, env, check=False):
+                if fast and input_signature(po_path) != signature:
+                    return False
                 raise RuntimeError(f'Search index failed: {code}')
+            return True
         server=None
+        coordinator = None
+        startup_search = True
         try:
             # Watch before initial work to avoid missing edits during startup.
             with EventStream(routing) as events:
@@ -664,22 +796,46 @@ def run_live(args,config,launcher):
                     save_manifest(root / GEOMETRY, *geometry)
                     if source is not None and warm.inputs(config, codes, roots) == source:
                         warm.store(config, codes, source)
+                startup_search = False
+                if fast:
+                    for code in codes:
+                        if config.for_language(code).is_translated:
+                            prime(code)
+                    print('STAGE6 opted-in fast translation path ready', flush=True)
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
-                                          publish_search=publish_search)
+                                          publish_search=publish_search, background_search=fast,
+                                          invalidate_warm=invalidate_warm if fast else None)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
                 server=launcher.spawn([*argv,'--stage6-external-watch'],dict(os.environ))
                 while True:
                     if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
-                    try: batch=events.get(timeout=1)
-                    except queue.Empty: continue  # process-health check, no filesystem I/O
+                    active = coordinator.maintenance is not None and coordinator.maintenance.active is not None
+                    try: batch=events.get(timeout=0.05 if active else 1)
+                    except queue.Empty:
+                        coordinator.poll_maintenance()
+                        if (needs_prime and not coordinator.pending_search and not coordinator.pending_po
+                                and not any(coordinator.pending_sources.values())):
+                            for code in sorted(needs_prime):
+                                prime(code)
+                        continue  # process-health check, no filesystem I/O
                     if not coordinator.process(batch, modifications=events.modifications): break
                 print('STAGE6 counters '+json.dumps(coordinator.counters),flush=True)
         except KeyboardInterrupt:
             pass
         finally:
-            if server is not None: launcher.terminate_all([server])
-            stop.unlink(missing_ok=True)
-            try: control.rmdir()
-            except OSError: pass
+            try:
+                if coordinator is not None:
+                    coordinator.close()
+            finally:
+                try:
+                    invalidate_warm()
+                finally:
+                    if server is not None:
+                        launcher.terminate_all([server])
+                    stop.unlink(missing_ok=True)
+                    try:
+                        control.rmdir()
+                    except OSError:
+                        pass
         return 0

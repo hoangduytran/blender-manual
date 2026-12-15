@@ -36,7 +36,9 @@ def output_changes(root, before, after, log):
         if receipt.is_relative_to(root):
             invalidated = json.loads(receipt.read_bytes()).get("affected_documents")
     return {
-        "sphinx": len(re.findall(r"^\+ .*sphinx-build ", log, re.M)),
+        "sphinx": len(re.findall(r"^\+ (?:.*sphinx-build|Prewarmed Sphinx) ", log, re.M)),
+        "prewarmed_renders": log.count('STAGE6 prewarmed render accepted '),
+        "incremental_compilers": len(re.findall(r'^STAGE6 incremental compiler \S+ \d+$', log, re.M)),
         "compiler_invocations": len(receipts),
         "invalidated_last_receipt": invalidated,
         "invalidated_count": [r.get("affected_document_count") for r in receipts],

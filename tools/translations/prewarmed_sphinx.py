@@ -1,0 +1,426 @@
+"""Fork-isolated warm Sphinx 9.1 HTML builds for the managed watcher."""
+from __future__ import annotations
+
+import builtins
+from contextlib import contextmanager
+import errno
+import io
+import json
+import os
+from pathlib import Path
+import select
+import signal
+import socket
+import subprocess
+import sys
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+import threading
+import time
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from common import build_commands
+from common.build_config import MultiLanguageBuildConfig
+from common.constants import ENV_BUILD_CONFIG
+from translations.render_acknowledgement import (
+    PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
+)
+
+
+def _signature(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if path.is_symlink():
+        raise RuntimeError(f'Linked prewarmed renderer input: {path}')
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _configuration_inputs(config, code):
+    repo = config.project_root
+    record = config.for_language(code)
+    yield config.source_dir / 'conf.py'
+    yield config.invocation_snapshot_path
+    yield record.po_path.with_name('sphinx.po')
+    for root in (repo/'build_files/extensions', repo/'build_files/templates',
+                 repo/'build_files/theme', config.source_dir/'_templates', repo/'tools'):
+        yield root
+        for directory, dirs, files in os.walk(root):
+            dirs[:] = [name for name in dirs if name not in {'.git', '__pycache__'}]
+            for name in dirs + [name for name in files if not name.endswith('.pyc')]:
+                yield Path(directory) / name
+
+
+def _receive(stream):
+    message = stream.readline(8193)
+    if not message or not message.endswith(b'\n'):
+        raise RuntimeError('Prewarmed Sphinx worker returned an incomplete response')
+    return json.loads(message)
+
+
+def _send(connection, value):
+    connection.sendall(json.dumps(value, ensure_ascii=True).encode() + b'\n')
+
+
+def _wait_with_owner(connection, pid):
+    while True:
+        child, status = os.waitpid(pid, os.WNOHANG)
+        if child:
+            return os.waitstatus_to_exitcode(status)
+        if select.select([connection], [], [], .025)[0]:
+            # Requests are sequential. Readability during a build means either
+            # owner exit or a protocol violation. Stop the renderer and any
+            # descendants before their build can outlive its coordinator.
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            os.killpg(os.getpgrp(), signal.SIGTERM)
+            deadline = time.monotonic() + .5
+            while time.monotonic() < deadline:
+                if os.waitpid(pid, os.WNOHANG)[0]:
+                    return 1
+                time.sleep(.01)
+            os.killpg(os.getpgrp(), signal.SIGKILL)
+
+
+class PrewarmedRenderer:
+    """Own one language's private worker. The caller keeps the conventional runner."""
+
+    def __init__(self, config, code, env):
+        from shared_stage5d_guard_preview import TARGETED_RESOURCES
+
+        self.argv = [*build_commands.sphinx_build_argv(
+            config, code, tags=('shared_stage5d', 'shared_stage6'), jobs='1'),
+            '-D', 'shared_assets_enabled=0']
+        if (sys.platform not in {'darwin', 'linux'} or not config.no_intersphinx
+                or not config.translation.no_touch_rst or config.translation.force_rebuild
+                or not config.for_language(code).is_translated):
+            raise RuntimeError('Prewarmed Sphinx requires a local managed translation build')
+        # Use the same interpreter as the normal project command. A console
+        # script through another environment always uses the conventional runner.
+        with open(self.argv[0], 'rb') as executable:
+            first = executable.readline(2048).rstrip()
+        if not first.startswith(b'#!') or Path(os.fsdecode(first[2:])).resolve() != Path(sys.executable).resolve():
+            raise RuntimeError('The Sphinx executable uses a different Python')
+
+        base_env = dict(env)
+        base_env.pop(RENDER_PROOF_ENV, None)
+        base_env.pop(PRIORITIZE_TRANSLATED_PAGE, None)
+        base_env.pop(build_commands.ENV_SOURCE_EVENTS, None)
+        base_env[TARGETED_RESOURCES] = '1'
+        self.environment = base_env
+        self.doctree_dir = config.for_language(code).doctree_dir
+        self.closed = False
+        self.ready = False
+        caller, worker = socket.socketpair()
+        with caller, worker:
+            # Keep a private channel apart from native Sphinx output and avoid
+            # forking the watcher's multithreaded process.
+            self.process = subprocess.Popen(
+                [sys.executable, '-B', str(Path(__file__).resolve()), code, str(worker.fileno())],
+                cwd=config.project_root, env=base_env, pass_fds=(worker.fileno(),),
+                start_new_session=True,
+            )
+            self.socket = caller.dup()
+        self.socket.settimeout(45.0)
+        self.stream = self.socket.makefile('rb')
+
+    def run(self, argv, env, *, check=False):
+        from shared_stage5d_guard_preview import TARGETED_RESOURCES
+
+        accepted = {**self.environment, RENDER_PROOF_ENV: env.get(RENDER_PROOF_ENV),
+                    PRIORITIZE_TRANSLATED_PAGE: '1', TARGETED_RESOURCES: '1'}
+        if not env.get(RENDER_PROOF_ENV) or self.argv != list(argv) or accepted != env:
+            raise RuntimeError('Prewarmed Sphinx does not match the requested command/environment')
+        if not self.ready:
+            if _receive(self.stream) != {'ready': True}:
+                raise RuntimeError('Prewarmed Sphinx failed to start')
+            self.ready = True
+        print('+ Prewarmed Sphinx', *argv[1:], flush=True)
+        with TemporaryDirectory(prefix='.prewarmed-environment-', dir=self.doctree_dir) as stage:
+            try:
+                _send(self.socket, [env[RENDER_PROOF_ENV], stage])
+                status = _receive(self.stream)['status']
+            except BaseException:
+                self.close()
+                raise
+        if check and status:
+            raise RuntimeError(f'Prewarmed Sphinx exited {status}')
+        return status
+
+    def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        self.stream.close()
+        self.socket.close()
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(self.process.pid, sig)
+            except ProcessLookupError:
+                break
+            try:
+                self.process.wait(timeout=.5)
+            except subprocess.TimeoutExpired:
+                continue
+            # The worker can exit before a child in its group.
+            try:
+                os.killpg(self.process.pid, 0)
+            except ProcessLookupError:
+                break
+        self.process.wait(timeout=2)
+
+
+@contextmanager
+def _environment_snapshot(app, stage):
+    """Serialize Sphinx's pre-write environment while rendering proceeds."""
+    import sphinx.builders as native
+    from sphinx.application import ENV_PICKLE_FILENAME
+
+    target = Path(app.doctreedir) / ENV_PICKLE_FILENAME
+    if (stage.parent != target.parent or not stage.name.startswith('.prewarmed-environment-')
+            or stage.is_symlink() or not stage.is_dir()):
+        raise RuntimeError('Invalid prewarmed environment staging directory')
+    original = _signature(target)
+    staged = stage / ENV_PICKLE_FILENAME
+    handle = io.BytesIO()
+    pickle_module = native.pickle
+    open_file = getattr(native, 'open', builtins.open)
+    serializer = None
+    prepared = False
+
+    def open_native(path, *args, **kwargs):
+        if path == target and args == ('wb',) and not kwargs:
+            return handle
+        return open_file(path, *args, **kwargs)
+
+    def serialize(value, *args, **kwargs):
+        with staged.open('xb') as stream:
+            pickle_module.dump(value, stream, *args, **kwargs)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+    class Pickle:
+        def __getattr__(self, name):
+            return getattr(pickle_module, name)
+
+        def dump(self, value, stream, *args, **kwargs):
+            nonlocal serializer, prepared
+            if stream is not handle:
+                return pickle_module.dump(value, stream, *args, **kwargs)
+            if prepared or value is not app.env:
+                raise RuntimeError('Unexpected Sphinx environment write')
+            prepared = True
+            if threading.active_count() != 1:
+                serialize(value, *args, **kwargs)
+                return
+            serializer = os.fork()
+            if serializer == 0:
+                status = 1
+                try:
+                    serialize(value, *args, **kwargs)
+                    status = 0
+                except BaseException:
+                    import traceback
+                    traceback.print_exc()
+                finally:
+                    sys.stderr.flush()
+                    os._exit(status)
+
+    native.open = open_native
+    native.pickle = Pickle()
+    try:
+        yield
+        if serializer:
+            _, status = os.waitpid(serializer, 0)
+            serializer = None
+            if status:
+                raise RuntimeError('Sphinx environment serialization failed')
+        if prepared:
+            if _signature(target) != original:
+                raise RuntimeError('Sphinx environment changed before publication')
+            os.replace(staged, target)
+            directory = os.open(target.parent, os.O_RDONLY)
+            try:
+                try:
+                    os.fsync(directory)
+                except OSError as exc:
+                    if exc.errno not in {errno.EINVAL, errno.ENOTSUP}:
+                        raise
+            finally:
+                os.close(directory)
+    finally:
+        if serializer:
+            try:
+                os.kill(serializer, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            os.waitpid(serializer, 0)
+        native.pickle = pickle_module
+        if open_file is builtins.open:
+            del native.open
+        else:
+            native.open = open_file
+
+
+def _atomic_target_page(builder, document, proof):
+    write = builder.handle_page
+
+    def handle_page(pagename, addctx, templatename='page.html', *, outfilename=None, event_arg=None):
+        if pagename != document or event_arg is None or outfilename is not None:
+            return write(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
+        target = builder.get_output_path(pagename)
+        if target.resolve() != target or not target.is_relative_to(Path(builder.outdir)):
+            raise RuntimeError('Unexpected translated HTML destination')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=target.parent, prefix='.'+target.name+'.', delete=False) as stream:
+            staged = Path(stream.name)
+        try:
+            result = write(pagename, addctx, templatename, outfilename=staged, event_arg=event_arg)
+            # The native proof hook compared the rendered bytes against this file.
+            if not (proof/'0').is_file():
+                raise RuntimeError('Sphinx did not finish writing the translated page')
+            staged.chmod(target.stat().st_mode & 0o777 if target.exists() else 0o644)
+            with staged.open('rb') as stream:
+                os.fsync(stream.fileno())
+            os.replace(staged, target)
+            return result
+        finally:
+            staged.unlink(missing_ok=True)
+
+    builder.handle_page = handle_page
+
+
+def _child(app, cfg, channel, proof_name, stage, sidebar):
+    """Run the same Sphinx hooks and proof as a conventional translated build."""
+    import gettext
+    from sphinx import locale
+
+    proof = Path(proof_name)
+    if not proof.is_absolute() or proof.is_symlink() or not proof.is_dir():
+        raise RuntimeError('Invalid prewarmed renderer proof directory')
+    channel.close()
+    os.environ[RENDER_PROOF_ENV] = str(proof)
+    os.environ[PRIORITIZE_TRANSLATED_PAGE] = '1'
+    os.environ[PREWARMED_RENDER] = '1'
+    # Keep the startup's UI translator. A worker parent never parses a
+    # translation domain, and the child drops any cached managed MO paths.
+    for key in tuple(gettext._translations):
+        if Path(key[1]).is_relative_to(cfg.shard_root):
+            del gettext._translations[key]
+    for namespace, catalog in tuple(locale.translators):
+        if namespace == 'general' and catalog != 'sphinx':
+            del locale.translators[namespace, catalog]
+    try:
+        app.events.emit('builder-inited')
+        if len(app._translation_render_documents) != 1:
+            raise RuntimeError('Prewarmed Sphinx requires one pending translated document')
+        _atomic_target_page(app.builder, app._translation_render_documents[0], proof)
+        if not app.config.gettext_auto_build:
+            # Native compile_catalogs returns immediately for this configuration.
+            # Avoid its caller's discovery of thousands of generated shard paths.
+            app.builder.compile_update_catalogs = lambda: None
+        if sidebar is not None:
+            sidebar.install()
+        with _environment_snapshot(app, Path(stage)):
+            app.build()
+            if app.statuscode:
+                raise RuntimeError(f'Prewarmed Sphinx failed with status {app.statuscode}')
+        return 0
+    finally:
+        if (lock := getattr(app, '_translation_render_lock', None)) is not None:
+            lock.close()
+
+
+def _work(code, channel):
+    import sphinx
+    from sphinx.application import ENV_PICKLE_FILENAME, Sphinx
+    from sphinx.environment import CONFIG_OK
+    from sphinx.util.docutils import docutils_namespace, patch_docutils
+    from shared_resource_only_preview import managed_root
+    from shared_stage6_watch_preview import lock
+    from translations.smart_mo_compile import ShardRunConfig
+
+    if sphinx.version_info[:3] != (9, 1, 0):
+        raise RuntimeError('Prewarmed Sphinx is qualified only for Sphinx 9.1.0')
+    config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
+    root = managed_root(config.project_root, config.build_root)
+    record = config.for_language(code)
+    cfg = ShardRunConfig.from_build_config(config, code)
+    environment = record.doctree_dir / ENV_PICKLE_FILENAME
+    config_paths = tuple(_configuration_inputs(config, code))
+    versions = tuple(map(_signature, config_paths))
+    resources = (root/'.images.json', root/'.static.json', record.output_dir/'.prepared-overrides.json',
+                 record.output_dir/'.actual-static.json')
+    resource_versions = tuple(map(_signature, resources))
+
+    class PreinitializedSphinx(Sphinx):
+        def _init_builder(self):
+            self.builder.init()
+
+    with patch_docutils(config.source_dir), docutils_namespace(), channel.makefile('rb') as stream:
+        stamp = _signature(environment)
+        app = PreinitializedSphinx(config.source_dir, config.source_dir, record.output_dir,
+                                  record.doctree_dir, 'html', parallel=1,
+                                  confoverrides={'language': code, 'shared_assets_enabled': '0'},
+                                  tags=('shared_stage5d', 'shared_stage6'))
+        if (stamp is None or _signature(environment) != stamp or app.fresh_env_used
+                or app.env.config_status != CONFIG_OK or threading.active_count() != 1):
+            raise RuntimeError('Prewarmed Sphinx requires a current environment and a single thread')
+        try:
+            from translations.sidebar_cache import SidebarCache
+        except ModuleNotFoundError as exc:
+            if exc.name != 'translations.sidebar_cache':
+                raise
+            sidebar = None
+        else:
+            sidebar = SidebarCache(app)
+        _send(channel, {'ready': True})
+
+        for request in stream:
+            if (_signature(environment) != stamp or tuple(map(_signature, config_paths)) != versions
+                    or tuple(map(_signature, resources)) != resource_versions
+                    or threading.active_count() != 1):
+                raise RuntimeError('The prewarmed Sphinx inputs changed')
+            proof, stage = json.loads(request)
+            sys.stdout.flush()
+            sys.stderr.flush()
+            pid = os.fork()
+            if pid == 0:
+                status = 1
+                try:
+                    stream.close()
+                    # The renderer's own asset lock survives loss of the
+                    # coordinator until this child and its snapshot writer exit.
+                    with lock(root/'.lock', shared=True):
+                        status = _child(app, cfg, channel, proof, stage, sidebar)
+                except BaseException:
+                    import traceback
+                    traceback.print_exc()
+                finally:
+                    sys.stdout.flush()
+                    sys.stderr.flush()
+                    os._exit(status)
+            status = _wait_with_owner(channel, pid)
+            documents = ()
+            if not status and sidebar is not None:
+                ticket = json.loads((Path(proof) / 'ticket.json').read_bytes())
+                documents = ticket['documents']
+            _send(channel, {'status': status})
+            if status:
+                return
+            # Refresh the next seed after releasing the previous command's
+            # response. Its native durable proof can be acknowledged in parallel.
+            stamp = _signature(environment)
+            updated = app._load_existing_env(environment)
+            if app.fresh_env_used or updated.config_status != CONFIG_OK or stamp != _signature(environment):
+                raise RuntimeError('Could not refresh the prewarmed Sphinx environment')
+            app.env = app.builder.env = updated
+            app._post_init_env()
+            if sidebar is not None:
+                sidebar.warm(documents)
+
+
+if __name__ == '__main__':
+    with socket.socket(fileno=int(sys.argv[2])) as connection:
+        _work(sys.argv[1], connection)

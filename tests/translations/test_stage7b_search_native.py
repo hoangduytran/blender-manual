@@ -208,3 +208,30 @@ class NativeSearchTests(unittest.TestCase):
         index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
         with gzip.open(output, "rb") as stream:
             self.assertIn("brush C", [record.msgstr for record in pickle.load(stream)])
+
+    def test_background_search_releases_language_lock_and_keeps_old_index(self):
+        self.config.build_root.mkdir()
+        (self.config.build_root / MARKER).touch()
+        output = self.config.for_language('vi').output_dir / 'searchindex.pkl.gz'
+        self.compile()
+        index_builder.build_compiled_index(self.config, 'vi', output)
+        accepted = base.fingerprint(output)
+        self.catalog.get('Add', context='Brush').string = 'brush B'
+        self.write()
+        self.compile()
+        serialize = index_builder.pickle.dump
+
+        def replace_generation(records, stream, **kwargs):
+            serialize(records, stream, **kwargs)
+            self.catalog.get('Add', context='Brush').string = 'brush C'
+            self.write()
+            self.compile()  # Same thread would deadlock if search still owned the compiler lock.
+
+        with patch.dict('os.environ', {'BF_LIVEHTML_BACKGROUND_SEARCH': '1'}):
+            with patch.object(index_builder.pickle, 'dump', side_effect=replace_generation):
+                with self.assertRaisesRegex(RuntimeError, 'PO changed'):
+                    index_builder.build_compiled_index(self.config, 'vi', output, source_events=[])
+            self.assertEqual(base.fingerprint(output), accepted)
+            index_builder.build_compiled_index(self.config, 'vi', output, source_events=[])
+        with gzip.open(output, 'rb') as stream:
+            self.assertIn('brush C', [record.msgstr for record in pickle.load(stream)])

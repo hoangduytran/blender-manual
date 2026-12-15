@@ -73,6 +73,24 @@ two pages. Add `--phase-profile` in a separate, short run to time selected CPyth
 boundaries. Save-to-watcher delivery includes native event detection and debounce. The
 phase profile requires CPython 3.12 or later and has instrumentation overhead.
 
+## Opt into the prewarmed renderer
+
+Set `BF_LIVEHTML_FAST=1` when starting a managed, local LiveHTML session on an
+already marked build root. Opt-in runs retain the conventional compiler and Sphinx
+commands for ineligible changes and recovery. The worker checks its interpreter,
+Sphinx version and warm configuration before using its preinitialized state.
+
+```sh
+BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_FAST=1 \
+    make local liveall BUILDDIR=author-preview BF_LANGS=en,vi,fr
+```
+
+Use `--fast-livehtml` on the benchmark command to time this mode. A run without
+that flag uses the conventional baseline. Per-save results count successful
+prewarmed renders and record render acknowledgement and deferred cache persistence
+separately. Use `--po-burst --repeats 3` to save the restoration as soon as each
+edited page appears while the earlier generation's maintenance may still be active.
+
 The audit records Python filesystem calls and parser entries, and timestamps
 watcher dispatch and compiler, resources, Sphinx and search phases. Phase times
 include audit overhead. Per-batch CPU seconds describe the watcher and its

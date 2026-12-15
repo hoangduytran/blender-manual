@@ -164,8 +164,9 @@ def _start_render(app):
     from common.build_config import MultiLanguageBuildConfig
     from common.constants import ENV_BUILD_CONFIG
     from translations.pending_invalidations import render_lock, ticket_locked
-    from translations.render_acknowledgement import (PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
-                                                    write_ticket)
+    from translations.render_acknowledgement import (
+        PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, write_ticket,
+    )
     from translations.smart_mo_compile import ShardRunConfig
 
     if not (directory := os.environ.get(RENDER_PROOF_ENV)):
@@ -177,6 +178,13 @@ def _start_render(app):
     cfg = ShardRunConfig.from_build_config(config, code)
     with ExitStack() as stack:
         stack.enter_context(render_lock(cfg))
+        if os.environ.get(PREWARMED_RENDER) == '1':
+            from translations.compiler_receipt import input_signature, read_previous, receipt_path
+
+            receipt, corrupt = read_previous(receipt_path(cfg), code)
+            if (corrupt or receipt is None or receipt.get('status') != 'compiled'
+                    or receipt.get('input_signature') != input_signature(cfg.po_path)):
+                raise RuntimeError('The compiled translation generation no longer matches the PO')
         ticket = ticket_locked(cfg)
         directory = Path(directory)
         write_ticket(directory, ticket)
@@ -203,7 +211,8 @@ def _finish_render(app, exception):
                     if doc not in app.env.found_docs and not app.builder.get_output_path(doc).exists():
                         (Path(directory) / f"{index}.retired").touch()
     finally:
-        if stack is not None:
+        from translations.render_acknowledgement import PREWARMED_RENDER
+        if stack is not None and os.environ.get(PREWARMED_RENDER) != '1':
             stack.close()
 
 

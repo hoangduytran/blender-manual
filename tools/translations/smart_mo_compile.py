@@ -796,7 +796,7 @@ def _touch_rsts_for_snapshot_diff(
 # Atomic file writes -- so a crash mid-write never leaves a torn .mo / .hash.
 # ---------------------------------------------------------------------------
 
-def _atomic_write_bytes(path: Path, data: bytes) -> None:
+def _atomic_write_bytes(path: Path, data: bytes, *, durable: bool = False) -> None:
     """Write `data` to `path` atomically via tempfile + os.replace.
 
     os.replace is atomic on POSIX (single rename(2) syscall), so readers
@@ -808,7 +808,12 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
+            if durable:
+                f.flush()
+                os.fsync(f.fileno())
         os.replace(tmp, path)
+        if durable:
+            _receipt.fsync_directory(path.parent)
     except Exception:
         # On any failure (write error, permission, disk full), clean up the
         # tempfile so it does not get gitignore-leaked or confuse a later run.
@@ -1122,7 +1127,7 @@ def _existing_shard_slugs(lc_dir: Path) -> set[str]:
     return out
 
 
-def _write_shard_if_changed(target: Path, new_bytes: bytes) -> bool:
+def _write_shard_if_changed(target: Path, new_bytes: bytes, *, durable: bool = False) -> bool:
     """Atomic-replace `target` with `new_bytes` iff its contents differ.
 
     Returns True when a write occurred, False when the file was already
@@ -1138,7 +1143,10 @@ def _write_shard_if_changed(target: Path, new_bytes: bytes) -> bool:
     target.parent.mkdir(parents=True, exist_ok=True)
     existed = target.is_file()
     slug = _receipt.before_mutation(target)
-    _atomic_write_bytes(target, new_bytes)
+    if durable:
+        _atomic_write_bytes(target, new_bytes, durable=True)
+    else:
+        _atomic_write_bytes(target, new_bytes)
     _receipt.record_mutation("modified" if existed else "created", slug)
     return True
 
@@ -2095,7 +2103,8 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         if not config_record.quiet:
             print("smart_mo_compile: semantic identity migration; reconciling all shards")
     first_shard_run = cache is None
-    if first_shard_run and not migrating_identity:
+    receipt = _receipt.active()
+    if first_shard_run and not migrating_identity and not (receipt and receipt.previous_compilation):
         _purge_stale_environment_pickle(
             config_record.doctree_dir, quiet=config_record.quiet,
         )

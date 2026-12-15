@@ -22,6 +22,7 @@ UNRESOLVED = 'receipt_unresolved_references'
 SEARCH_ENTRIES = 'search_entries'
 SEARCH_FINGERPRINT = 'search_fingerprint'
 SEARCH_ACK = 'search_index_acknowledgement'
+CACHE_DEFERRED = 'cache_deferred'
 ORPHAN = '__orphan__'
 _ACTIVE = ContextVar('compiler_receipt', default=None)
 
@@ -53,16 +54,20 @@ def durable_json(path, value):
         with os.fdopen(fd, 'wb') as f:
             f.write(data); f.flush(); os.fsync(f.fileno())
         os.replace(name, path)
-        dfd = os.open(path.parent, os.O_RDONLY)
-        try:
-            try: os.fsync(dfd)
-            except OSError as exc:
-                if exc.errno not in (errno.EINVAL, errno.ENOTSUP): raise
-                # Some filesystems do not support directory fsync. Atomic
-                # replacement still protects against process termination.
-        finally: os.close(dfd)
+        fsync_directory(path.parent)
     finally:
         Path(name).unlink(missing_ok=True)
+
+
+def fsync_directory(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
+            raise
+    finally:
+        os.close(fd)
 
 
 def read_previous(path, language):
@@ -107,11 +112,12 @@ def document_delta(old, new):
 
 
 class Receipt:
-    def __init__(self, cfg, old):
+    def __init__(self, cfg, old, *, warm=False):
         self.cfg, self.old = cfg, old
         self.path = receipt_path(cfg)
         self.signature = input_signature(cfg.po_path)
         previous, corrupt = read_previous(self.path, cfg.language)
+        self.previous_compilation = previous is not None and previous['status'] == 'compiled'
         self.search_ack = (previous or {}).get(SEARCH_ACK)
         self.search_entries = None
         self.recovery = set((previous or {}).get('recovery_documents', []))
@@ -133,6 +139,14 @@ class Receipt:
         # carries forward unfinished rendering.
         if previous is not None and previous['status'] == 'compiled' and not corrupt:
             self.recovery.clear()
+        if self.previous_compilation and not warm and (
+            previous.get(CACHE_DEFERRED)
+            or cache_map(old, 'raw_hash') != previous.get('input_fingerprint')
+        ):
+            # A completed MO generation can precede its advisory cache. Reject
+            # every old cache tier, even if the source returned to the old bytes.
+            self.interrupted = True
+            self.recovery.update(set(previous['planned_shards']) - {ORPHAN})
         self.corrupt = corrupt
         self.prepared_state = None
         self.existing_slugs = None
@@ -210,23 +224,23 @@ class Receipt:
                   FILENAME: getattr(self.cfg, 'published_includes', None)}
         if self.search_entries is not None:
             result[SEARCH_ENTRIES] = self.search_entries
-            fingerprint = hashlib.sha256()
-            encode = json.JSONEncoder(ensure_ascii=True, separators=(",", ":")).encode
-            for entry in self.search_entries:
-                fingerprint.update(encode(vars(entry)).encode())
-            result[SEARCH_FINGERPRINT] = fingerprint.hexdigest()
+            result[SEARCH_FINGERPRINT] = search_fingerprint(self.search_entries)
         return result
 
-    def finish(self, cache):
+    def finish(self, cache, *, scoped_change=None):
         self.check_input()
         if not isinstance(cache,dict) or not cache.get('raw_hash') or cache.get('version') != 4:
             raise RuntimeError('Compiler cache unavailable after successful compilation')
         if cache.get(INPUT) != self.signature:
             raise RuntimeError('Compiler cache does not acknowledge the observed PO input')
-        old, new = cache_map(self.old,'old_map'), cache_map(cache,'old_map')
-        changed = ([{'identity': k, 'before': old.get(k), 'after': new.get(k)}
-                    for k in delta(old,new)] if self.old is not None else None)
-        docs = document_delta(self.old, cache) if self.old is not None else None
+        if scoped_change is None:
+            old, new = cache_map(self.old,'old_map'), cache_map(cache,'old_map')
+            changed = ([{'identity': k, 'before': old.get(k), 'after': new.get(k)}
+                        for k in delta(old,new)] if self.old is not None else None)
+            docs = document_delta(self.old, cache) if self.old is not None else None
+        else:
+            changed = [scoped_change]
+            docs = self.planned
         physical = set.union(*self.mutations.values()) - {ORPHAN}
         affected = (docs or set()) | physical | self.recovery
         if self.old is None and self.planned is not None:
@@ -249,6 +263,8 @@ class Receipt:
                    unresolved_source_references=cache.get(UNRESOLVED,[]),
                    recovery_status='reconciled_interruption' if self.interrupted else ('baseline_unknown' if self.old is None else 'normal'),
                    reconciliation_required=bool(self.recovery or self.old is None))
+        if scoped_change is not None:
+            rec[CACHE_DEFERRED] = True
         durable_json(self.path, rec)
         print('COMPILER_RECEIPT '+json.dumps({'path':str(self.path), 'language':self.cfg.language,
             'status':'compiled','input_fingerprint':rec['input_fingerprint'],
@@ -258,14 +274,22 @@ class Receipt:
 
 
 @contextmanager
-def transaction(cfg, old):
-    r = Receipt(cfg, old)
+def transaction(cfg, old, *, warm=False):
+    r = Receipt(cfg, old, warm=warm)
     token = _ACTIVE.set(r)
     try: yield r
     finally: _ACTIVE.reset(token)
 
 
 def active(): return _ACTIVE.get()
+
+
+def search_fingerprint(entries):
+    fingerprint = hashlib.sha256()
+    encode = json.JSONEncoder(ensure_ascii=True, separators=(',', ':')).encode
+    for entry in entries:
+        fingerprint.update(encode(vars(entry)).encode())
+    return fingerprint.hexdigest()
 
 
 def cache_ready(cache, *, exact=False):

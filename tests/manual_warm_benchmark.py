@@ -279,6 +279,10 @@ class Benchmark:
                         '--jobs', 'auto', '--local']
         self.env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1',
                     'PATH': str(Path(sys.executable).absolute().parent) + os.pathsep + os.environ['PATH']}
+        if getattr(args, 'fast_livehtml', False):
+            self.env['BF_LIVEHTML_FAST'] = '1'
+        elif hasattr(args, 'fast_livehtml'):
+            self.env.pop('BF_LIVEHTML_FAST', None)
         for flag in ('BF_READ_AUDIT_LOG', 'BF_READ_AUDIT_BATCHES', 'BF_READ_AUDIT_FULL_GUARD',
                      'BF_LIVEHTML_PHASE_PROFILE'):
             self.env.pop(flag, None)
@@ -528,6 +532,7 @@ class Benchmark:
         start = time.monotonic()
         saved = datetime.now().astimezone().isoformat()
         http, search, refresh = {}, {}, {}
+        render_ack, cache_persisted = {}, {}
         batch = None
         reload_probe = start
 
@@ -539,6 +544,11 @@ class Benchmark:
                 raise RuntimeError(failures[0])
             if batch is None and 'STAGE6 batch complete' in log:
                 batch = time.monotonic() - start
+            for code in self.languages:
+                if f'STAGE6 render acknowledged {code}\n' in log:
+                    render_ack.setdefault(code, time.monotonic() - start)
+                if f'STAGE6 deferred cache installed {code} ' in log:
+                    cache_persisted.setdefault(code, time.monotonic() - start)
             for key, check in checks.items():
                 if key in http or (settled and batch is None):
                     continue
@@ -593,6 +603,7 @@ class Benchmark:
         self.add({'case': case, 'trial': trial, 'workload': workload, 'saved_at': saved, 'started_monotonic': start,
                   'ended_monotonic': end, 'http_s': http, 'search_http_s': search,
                   'refresh_http_s': refresh, 'batch_s': batch,
+                  'render_ack_s': render_ack, 'cache_persisted_s': cache_persisted,
                   **counters, 'status': 'FAIL' if failure else 'PASS', 'diagnostic': failure})
         if failure and (self.proc is None or self.proc.poll() is not None):
             raise Conflict(f'{case}: {failure}')
@@ -600,6 +611,63 @@ class Benchmark:
     def cycle(self, case, trial, source, data, changed, restored, **kwargs):
         self.measure(case, trial, source, data, changed, before_checks=restored, **kwargs)
         self.measure(case+' restoration', trial, source, source.original, restored, **kwargs)
+
+    def rapid_restoration(self, trial, lang, source, original, data, validate):
+        """Save the restoration as soon as the edited page is fully available."""
+        self.wait_idle()
+        before = snapshot(self.root)
+        offset = self.logfile.stat().st_size
+        url = f'/{lang}/{VELOCITY}.html'
+        path = self.root/lang/(VELOCITY+'.html')
+        updated = original+SUFFIX
+        self.pending_cleanup[source] = {lang: lambda: self.translation_page(url, original, absent=updated)}
+        timings = []
+
+        def save(payload, expected, absent=None):
+            stamp = file_version(path.stat())
+            source.write(payload)
+            saved = time.monotonic()
+
+            def received():
+                observed = file_version(path.stat())
+                if observed == stamp:
+                    return False
+                proof = self.translation_page(url, expected, absent=absent)
+                if proof and file_version(path.stat()) == observed:
+                    timings.append(proof.received_at-saved)
+                    return True
+                return False
+
+            self.wait(received)
+            return saved
+
+        save(data, updated)
+        restoration_log = self.logfile.stat().st_size
+        restored_at = save(source.original, original, absent=updated)
+        batch = None
+
+        def published():
+            nonlocal batch
+            log = self.read_log(restoration_log)
+            failures = watcher_failures(log)
+            if failures:
+                raise Conflict(failures[0])
+            if 'STAGE6 batch complete' not in log:
+                return False
+            if batch is None:
+                batch = time.monotonic()-restored_at
+            return self.search_contains(lang, VELOCITY, original) and not self.search_contains(lang, VELOCITY, updated)
+
+        self.wait(published)
+        scope = output_changes(self.root, before, snapshot(self.root), self.read_log(offset))
+        validate(scope)
+        receipt = self.root/'.translation_cache'/f'{lang}.compile-receipt.json'
+        final = json.loads(receipt.read_bytes())
+        if final['input_fingerprint'] != sha256(source.original).hexdigest() or final.get('cache_deferred'):
+            raise Conflict(f'{lang} restoration is missing a completed compiler cache')
+        self.add({'case': f'{lang} edit followed by rapid restoration', 'trial': trial,
+                  'http_s': {'edit': timings[0], 'restore': timings[1]}, 'batch_s': batch,
+                  **scope, 'status': 'PASS'})
 
     def cleanup(self):
         """Restore only sources still at the benchmark's last written identity."""
@@ -693,6 +761,13 @@ class Benchmark:
             samples[lang] = source, original, changed
 
         parents = {lang: self.publication_scope(lang) for lang in samples}
+
+        if self.args.po_burst:
+            for trial in range(1, self.args.repeats+1):
+                for lang, (source, original, data) in samples.items():
+                    self.rapid_restoration(trial, lang, source, original, data,
+                        lambda row: po_scope(row, lang, (VELOCITY,), parents[lang]))
+            return
 
         def run_po(trial, sample_data=samples, *, name=None, pages=(VELOCITY,)):
             for lang, (source, original, data) in sample_data.items():
@@ -1143,7 +1218,8 @@ def report(records, destination, directory, args):
                      f"{rst} | {len(row.get('html', []))} | {len(row.get('mo_files', []))} | "
                      f"{images} | {len(row.get('link_changes', {}))} | {row['status']} |")
         timings = {**http, 'batch': row.get('batch_s')}
-        for label, field in (('refresh', 'refresh_http_s'), ('search', 'search_http_s')):
+        for label, field in (('refresh', 'refresh_http_s'), ('search', 'search_http_s'),
+                             ('render ack', 'render_ack_s'), ('cache', 'cache_persisted_s')):
             timings.update({f'{label} {lang}': value for lang, value in row.get(field, {}).items()})
         for metric, value in timings.items():
             if value is not None:
@@ -1261,6 +1337,8 @@ def main():
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--poll-ms', type=float, default=100,
                         help='HTTP observation interval in milliseconds')
+    parser.add_argument('--fast-livehtml', action='store_true',
+                        help='Opt into the prewarmed managed translation path')
     instrumentation = parser.add_mutually_exclusive_group()
     instrumentation.add_argument('--audit', action='store_true')
     instrumentation.add_argument('--phase-profile', action='store_true',
@@ -1271,6 +1349,8 @@ def main():
     focused.add_argument('--po-only', action='store_true', help='Run only the Object Align edit and restoration')
     focused.add_argument('--po-supplemental', action='store_true',
                          help='Time an independent page and one translation referenced by two pages')
+    focused.add_argument('--po-burst', action='store_true',
+                         help='Restore each edited translation as soon as its HTTP page is available')
     focused.add_argument('--source-only', action='store_true', help='Run only the shared RST edit and restoration')
     parser.add_argument('--fixture', action='store_true', help='Permit an explicitly marked small test build')
     args = parser.parse_args()
@@ -1279,7 +1359,7 @@ def main():
         re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', code) for code in args.languages
     ):
         parser.error('--langs must include en and vi, using configured language codes')
-    if args.po_language and (not (args.po_only or args.po_supplemental) or args.po_language == 'en'
+    if args.po_language and (not (args.po_only or args.po_supplemental or args.po_burst) or args.po_language == 'en'
                              or args.po_language not in args.languages):
         parser.error('--po-language requires a focused PO workload and a configured translated language')
     if args.repeats < 1 or args.timeout <= 0 or args.idle < 1:
@@ -1314,7 +1394,7 @@ def main():
         'checkout': str(repo), 'build_root': str(root), 'python': sys.executable,
         'python_version': sys.version, 'packages': packages, 'launcher_options': job.options,
         'repeats': args.repeats, 'audit': args.audit, 'phase_profile': args.phase_profile,
-        'poll_ms': args.poll_ms,
+        'poll_ms': args.poll_ms, 'fast_livehtml': args.fast_livehtml,
     }, indent=2))
     signal.signal(signal.SIGTERM, stop_on_signal)
     try:

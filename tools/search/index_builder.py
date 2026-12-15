@@ -206,7 +206,8 @@ def deduplicate_by_msgid(records: list[SearchableRecord]) -> list[SearchableReco
     return list(seen.values())
 
 
-def write_index(records: list[SearchableRecord], out_path: Path, *, before_publish=None) -> None:
+def write_index(records: list[SearchableRecord], out_path: Path, *, before_publish=None,
+                publish=None) -> None:
     """Serialize records as a gzip-compressed pickle (atomic write)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     stream = NamedTemporaryFile(dir=out_path.parent, prefix=f".{out_path.name}.", delete=False)
@@ -219,7 +220,10 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
             os.fsync(stream.fileno())
         if before_publish is not None:
             before_publish()
-        os.replace(tmp, out_path)
+        if publish is None:
+            os.replace(tmp, out_path)
+        else:
+            publish(tmp)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -236,6 +240,7 @@ def build_index(
     sections: SectionMap | None = None,
     check_source_ownership: bool = False,
     before_publish=None,
+    publish=None,
 ) -> list[SearchableRecord]:
     """Full pipeline: parse PO → scan RST → build records → write pickle."""
     rst_prefix = rst_root.name + "/"
@@ -256,7 +261,7 @@ def build_index(
     debug_log("  %d unique msgids", len(records))
 
     debug_log("Writing index: %s", out_path)
-    write_index(records, out_path, before_publish=before_publish)
+    write_index(records, out_path, before_publish=before_publish, publish=publish)
     debug_log("Done.")
 
     return records
@@ -281,15 +286,21 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
                       ("BF_MANAGED_BUILD", "BF_SHARED_STAGE5D", "BF_SHARED_STAGE6")):
         managed_root(config.project_root, config.build_root)
     ownership_version = 1 if managed else 0
-    with render_lock(cfg):
-        path = receipt.receipt_path(cfg)
+    path = receipt.receipt_path(cfg)
+    concurrent = managed and source_events == [] and os.environ.get('BF_LIVEHTML_BACKGROUND_SEARCH') == '1'
+
+    def current_state():
         state, corrupt = receipt.read_previous(path, language)
         if corrupt or not state or state["status"] != "compiled":
             raise RuntimeError("Search requires a completed compiler receipt")
+        if state.get(receipt.CACHE_DEFERRED):
+            raise RuntimeError('Search requires the current compiler projection')
         signature = receipt.input_signature(cfg.po_path)
         if signature != state["input_signature"]:
             raise RuntimeError("PO changed before search indexing; recompile before retrying")
-        fingerprint = state.get(receipt.SEARCH_FINGERPRINT, state["input_fingerprint"])
+        return state, signature, state.get(receipt.SEARCH_FINGERPRINT, state["input_fingerprint"])
+
+    def prepare(state, signature, fingerprint):
         acknowledgement = state.get(receipt.SEARCH_ACK)
         accepted = (isinstance(acknowledgement, dict)
                     and acknowledgement.get("fingerprint") == fingerprint
@@ -298,7 +309,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
                     and acknowledgement.get("output_signature") == receipt.input_signature(out_path))
         if accepted and source_events == []:
             print("SEARCH unchanged; index not written", flush=True)
-            return
+            return None
 
         def check_input():
             if receipt.input_signature(cfg.po_path) != signature:
@@ -314,7 +325,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         check_input()
         if accepted and acknowledgement.get("section_fingerprint") == section_fingerprint:
             print("SEARCH unchanged; index not written", flush=True)
-            return
+            return None
 
         cache = _read_cache(cfg.cache_path)
         entries = None if cache is None else cache.get(receipt.SEARCH_ENTRIES)
@@ -326,17 +337,47 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         else:
             print("SEARCH inputs reused from compiler", flush=True)
         check_input()
+        return entries, sections, check_source_ownership, section_fingerprint, check_input
+
+    def publish_index(state, signature, fingerprint, inputs):
+        if inputs is None:
+            return
+        entries, sections, check_source_ownership, section_fingerprint, check_input = inputs
+
+        def acknowledge(latest):
+            check_input()
+            latest[receipt.SEARCH_ACK] = {
+                "fingerprint": fingerprint,
+                "section_fingerprint": section_fingerprint,
+                "source_ownership_version": ownership_version,
+                "output_signature": receipt.input_signature(out_path),
+            }
+            receipt.durable_json(path, latest)
+
+        def guarded_publish(temporary):
+            with render_lock(cfg):
+                latest, observed, current_fingerprint = current_state()
+                if (observed != signature or current_fingerprint != fingerprint
+                        or latest['input_fingerprint'] != state['input_fingerprint']):
+                    raise RuntimeError('Compiler generation changed during search preparation')
+                os.replace(temporary, out_path)
+                acknowledge(latest)
+
         build_index(cfg.po_path, cfg.srcdir, out_path, language, entries=entries, sections=sections,
-                    check_source_ownership=check_source_ownership, before_publish=check_input)
-        if receipt.input_signature(cfg.po_path) != signature:
-            raise RuntimeError("PO changed during index publication; recompile before retrying")
-        state[receipt.SEARCH_ACK] = {
-            "fingerprint": fingerprint,
-            "section_fingerprint": section_fingerprint,
-            "source_ownership_version": ownership_version,
-            "output_signature": receipt.input_signature(out_path),
-        }
-        receipt.durable_json(path, state)
+                    check_source_ownership=check_source_ownership, before_publish=check_input,
+                    publish=guarded_publish if concurrent else None)
+        if not concurrent:
+            acknowledge(state)
+
+    if concurrent:
+        # Read immutable input versions. Only the final rename and acknowledgement
+        # hold the compiler lock, so the next PO generation can render meanwhile.
+        state, signature, fingerprint = current_state()
+        publish_index(state, signature, fingerprint, prepare(state, signature, fingerprint))
+    else:
+        with render_lock(cfg):
+            state, signature, fingerprint = current_state()
+            publish_index(state, signature, fingerprint, prepare(state, signature, fingerprint))
 
 
 # ---------------------------------------------------------------------------

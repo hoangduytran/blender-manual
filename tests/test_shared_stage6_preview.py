@@ -4,6 +4,7 @@ import json
 import queue
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -178,6 +179,43 @@ class Stage6Tests(unittest.TestCase):
         self.event(other)
         self.assertEqual(published, [('index.rst',), ('another.rst', 'index.rst')])
         self.assertFalse(self.c.pending_search)
+
+    def test_background_search_coalesces_rapid_po_events(self):
+        entered, release = threading.Event(), threading.Event()
+        published, renders = [], []
+
+        def build(code, _docs, _po, sources):
+            renders.append(code)
+            return SearchUpdate(tuple(sources), len(renders))
+
+        def publish(code, update):
+            published.append((code, update.cache))
+            if update.cache == 1:
+                entered.set()
+                if not release.wait(5):
+                    raise RuntimeError('fixture publication timed out')
+                return False
+            return True
+
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=publish,
+                                  background_search=True)
+        log = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(log):
+                coordinator.process({self.po})
+                self.assertTrue(entered.wait(5))
+                coordinator.process({self.po})
+                coordinator.process({self.po})
+                self.assertEqual(renders, ['vi', 'vi', 'vi'])
+                self.assertNotIn('batch complete', log.getvalue())
+                release.set()
+                coordinator.close()
+        finally:
+            release.set()
+            coordinator.close()
+        self.assertEqual(published, [('vi', 1), ('vi', 3)])
+        self.assertEqual(log.getvalue().count('STAGE6 batch complete'), 1)
+        self.assertFalse(coordinator.pending_search)
 
     def test_watcher_coalesces_edits_without_losing_structural_events(self):
         stream = EventStream(self.router)
