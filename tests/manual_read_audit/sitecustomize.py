@@ -23,6 +23,7 @@ if log:
     batch_audit = os.environ.get("BF_READ_AUDIT_BATCHES") == "1"
     phase_audit = os.environ.get("BF_BENCHMARK_PHASES") == "1"
     phases = {}
+    callers = collections.Counter()
     assets = ("/manual/images", "/build_files/theme", "/_images", "/_static", "/locale/vi/images")
 
     def path_string(path):
@@ -32,10 +33,24 @@ if log:
         value = "/" + path_string(path).lstrip("/")
         return any(part in value for part in assets)
 
+    def attribute(metric):
+        if not phase_audit:
+            return
+        frame = sys._getframe(2)
+        while frame is not None:
+            module = frame.f_globals.get("__name__", "")
+            path = frame.f_code.co_filename
+            if module.startswith(("sphinx.", "watchfiles.")) or "/tools/" in path:
+                callers[f"{metric} {module}.{frame.f_code.co_qualname}"] += 1
+                return
+            frame = frame.f_back
+        callers[f"{metric} other"] += 1
+
     def wrap(function, counter):
         def observed(path, *args, **kwargs):
             if resource(path):
                 metrics[counter] += 1
+                attribute(counter)
             return function(path, *args, **kwargs)
         return observed
 
@@ -47,6 +62,7 @@ if log:
         if event in {"os.scandir", "os.listdir"} and resource(args[0]):
             metrics["resource_directory_scans"] += 1
             asset_scans[path_string(args[0])] += 1
+            attribute("resource_directory_scans")
         elif event == "open":
             path, mode, flags = args
             if flags & os.O_ACCMODE == os.O_WRONLY:
@@ -57,6 +73,7 @@ if log:
                 asset_reads[value] += 1
             elif value.endswith((".rst", ".rst.frag")):
                 metrics["rst_read_opens"] += 1
+                attribute("rst_read_opens")
             elif value.endswith("/blender_manual.po"):
                 metrics["catalog_read_opens"] += 1
 
@@ -99,13 +116,14 @@ if log:
         if (batch_audit and code.co_qualname == "Coordinator.process"
                 and filename.endswith("/tools/shared_stage6_watch_preview.py")):
             if event == "call":
-                batch = (time.monotonic(), metrics.copy(), asset_reads.copy(), asset_scans.copy())
+                batch = (time.monotonic(), metrics.copy(), asset_reads.copy(), asset_scans.copy(), callers.copy())
             elif event == "return" and batch is not None:
-                begin, counts, reads, scans = batch
+                begin, counts, reads, scans, prior_callers = batch
                 batch = None
                 delta = metrics - counts
                 if delta:
-                    emit(begin, delta, asset_reads - reads, asset_scans - scans, "watcher_batch")
+                    emit(begin, delta, asset_reads - reads, asset_scans - scans, "watcher_batch",
+                         callers=dict(callers - prior_callers))
             return
         if event != "call":
             return
@@ -148,10 +166,11 @@ if log:
     def flush():
         sys.setprofile(None)
         if metrics:
-            emit(started, metrics, asset_reads, asset_scans, "process")
+            emit(started, metrics, asset_reads, asset_scans, "process", callers=dict(callers))
         metrics.clear()
         asset_reads.clear()
         asset_scans.clear()
+        callers.clear()
 
     def after_fork():
         global started, batch
@@ -159,6 +178,7 @@ if log:
         metrics.clear()
         asset_reads.clear()
         asset_scans.clear()
+        callers.clear()
         started = time.monotonic()
         phases.clear()
 

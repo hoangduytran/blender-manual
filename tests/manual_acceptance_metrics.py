@@ -10,7 +10,7 @@ def snapshot(root):
     for path in root.rglob("*"):
         if path.is_symlink() or (path.is_file() and (
             path.suffix in {".html", ".doctree", ".mo"} or
-            path.name in {"environment.pickle", "searchindex.pkl.gz"}
+            path.name in {"environment.pickle", "searchindex.pkl.gz", "searchindex.js"}
             or path.is_relative_to(root / "shared")
         )):
             stat = path.lstat()
@@ -28,6 +28,8 @@ def output_changes(root, before, after, log):
                 if line.startswith("COMPILER_RECEIPT ")]
     prepared = [json.loads(line.removeprefix("STAGE6 resources ")) for line in log.splitlines()
                 if line.startswith("STAGE6 resources ")]
+    heading_scans = [json.loads(line.removeprefix("STAGE7 search_sections ")) for line in log.splitlines()
+                     if line.startswith("STAGE7 search_sections ")]
     invalidated = None
     if receipts:
         receipt = Path(receipts[-1]["path"])
@@ -48,7 +50,9 @@ def output_changes(root, before, after, log):
         "mo_files": [p for p in paths if p.endswith(".mo")],
         "shared_files": [p for p in paths if p.startswith("shared/") and p not in links],
         "link_changes": {p: [before.get(p), after.get(p)] for p in links},
-        "search_indexes": [p for p in paths if p.endswith("/searchindex.pkl.gz")],
+        "search_indexes": [p for p in paths if p.endswith(("/searchindex.pkl.gz", "/searchindex.js"))],
+        "search_heading_scans": sum(counts["scanned"] for counts in heading_scans),
+        "search_full_discovery": sum(counts["full_metadata_scan"] for counts in heading_scans),
         "reported_resource_operations": [r["shared"] for r in prepared],
         "outputs_created": [p for p in paths if p not in before],
         "outputs_removed": [p for p in paths if p not in after],

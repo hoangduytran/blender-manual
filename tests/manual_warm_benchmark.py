@@ -15,7 +15,6 @@ import os
 from pathlib import Path
 import re
 import signal
-import shutil
 import socket
 import statistics
 import subprocess
@@ -227,7 +226,6 @@ class Benchmark:
         self.logfile = directory / 'watcher.log'
         self.sources = []
         self.pending_cleanup = {}
-        self.owned_outputs = {}
         self.warm_preflight = False
         self.command = [sys.executable, 'tools/launcher.py']
         self.options = ['--build-root', str(root), '--langs', 'en,vi', '--jobs', 'auto', '--local']
@@ -281,6 +279,7 @@ class Benchmark:
         self.records.append(row)
         with (self.directory/'cases.jsonl').open('a') as stream:
             print(json.dumps(row, ensure_ascii=False), file=stream)
+        print(f"{row['status']} {row['case']}", flush=True)
 
     def read_log(self, offset):
         with self.logfile.open('rb') as stream:
@@ -384,15 +383,28 @@ class Benchmark:
                   'batch_s': None, **counters, 'status': 'PASS' if good else 'FAIL'})
         if not good:
             raise RuntimeError('LiveHTML did not take the verified warm path')
+        script = '_static/js/version_switch.js'
+        if not self.args.fixture or (self.root/'shared'/script).is_file():
+            urls = ('/shared/' + script, '/vi/' + script + '?v=ba369e63')
+            expected = (self.root/'shared'/script, self.root/'vi'/script)
+            delivered = all(self.read_http(url) == (200, path.read_bytes())
+                            for url, path in zip(urls, expected))
+            local_switch = all(status == 200 and b'local-dev-switcher' in page
+                               and b'_static/js/version_switch.js' not in page
+                               for status, page in (self.read_http(f'/{lang}/index.html')
+                                                    for lang in ('en', 'vi')))
+            self.add({'case': 'Local version and language selector', 'trial': 1,
+                      'status': 'PASS' if delivered and local_switch else 'FAIL'})
 
     def measure(self, case, trial, source, data, checks, *, before_checks=None,
-                validate=None, after_check=None, grace=None):
+                validate=None, after_check=None, grace=None, edits=(), settled=False):
         self.wait_idle()
         before = snapshot(self.root)
         offset = self.logfile.stat().st_size
-        if not source.edited:
-            self.pending_cleanup[source] = before_checks or {}
-        source.write(data)
+        for item, payload in ((source, data), *edits):
+            if not item.edited:
+                self.pending_cleanup[item] = before_checks or {}
+            item.write(payload)
         saved = datetime.now().astimezone().isoformat()
         start = time.monotonic()
         http = {}
@@ -406,7 +418,7 @@ class Benchmark:
             if batch is None and 'STAGE6 batch complete' in log:
                 batch = time.monotonic() - start
             for key, check in checks.items():
-                if key not in http and check():
+                if key not in http and (not settled or batch is not None) and check():
                     http[key] = time.monotonic() - start
             if (grace is not None and batch is not None and len(http) != len(checks)
                     and time.monotonic() - start - batch > grace):
@@ -424,12 +436,14 @@ class Benchmark:
             except (RuntimeError, OSError) as exc:
                 failure = ' '.join(filter(None, (failure, str(exc))))
         end = time.monotonic()
-        counters = output_changes(self.root, before, snapshot(self.root), self.read_log(offset))
+        log = self.read_log(offset)
+        counters = output_changes(self.root, before, snapshot(self.root), log)
+        counters['warnings'] = [line for line in log.splitlines() if 'WARNING:' in line or 'ERROR:' in line]
         if validate:
             try:
                 validate(counters)
             except Conflict as exc:
-                failure = str(exc)
+                failure = ' '.join(filter(None, (failure, str(exc))))
         self.add({'case': case, 'trial': trial, 'saved_at': saved, 'started_monotonic': start,
                   'ended_monotonic': end, 'http_s': http, 'batch_s': batch,
                   **counters, 'status': 'FAIL' if failure else 'PASS', 'diagnostic': failure})
@@ -478,10 +492,17 @@ class Benchmark:
         def po_scope(row):
             allowed = {f'.doctrees/vi/{VELOCITY}.doctree'}
             expect(set(row['doctrees']) == allowed and not row['shared_files']
-                   and not row['link_changes'] and not any(p.startswith('en/') for p in row['html']),
+                   and not row['link_changes'] and not any(p.startswith('en/') for p in row['html'])
+                   and row['mo_files'] == [f'.i18n_shards/locale/vi/LC_MESSAGES/{VELOCITY}.mo']
+                   and row['search_heading_scans'] == 0 and row['search_full_discovery'] == 0,
                    'The translation rendered outside the expected Vietnamese document scope')
 
         po = self.source(self.repo/'locale/vi/LC_MESSAGES/blender_manual.po')
+        from manual_removal_matrix import run_removal_matrix
+
+        if self.args.removals_only:
+            run_removal_matrix(self, po, IMAGE, Conflict)
+            return
         try:
             po_edit = translation_edit(po.original)
         except Conflict as exc:
@@ -490,6 +511,22 @@ class Benchmark:
                       'status': 'SKIP', 'diagnostic': str(exc)})
         new_phrase = ORIGINAL + SUFFIX
         po_url = f'/vi/{VELOCITY}.html'
+        def run_po(trial):
+            if po_edit is None:
+                return
+            if not self.contains(po_url, ORIGINAL, True) or self.contains(po_url, new_phrase, True):
+                raise Conflict('The starting Vietnamese page differs from the exact PO entry')
+            self.cycle('Vietnamese PO', trial, po, po_edit,
+                       {'vi': lambda: self.contains(po_url, new_phrase, True)},
+                       {'vi': lambda: self.contains(po_url, ORIGINAL, True)
+                        and self.contains(po_url, new_phrase, False)}, validate=po_scope)
+
+        if self.args.po_only:
+            if po_edit is None:
+                raise Conflict('The requested Object Align edit cannot be applied')
+            for trial in range(1, self.args.repeats+1):
+                run_po(trial)
+            return
         copyright = self.source(self.repo/'manual/copyright.rst')
         css_path = 'css/theme_overrides.css'
         css = self.source(self.repo/'build_files/theme'/css_path)
@@ -518,13 +555,7 @@ class Benchmark:
         try:
             for trial in range(1, self.args.repeats+1):
                 token = f'{self.key}-{trial}'
-                if po_edit is not None:
-                    if not self.contains(po_url, ORIGINAL, True) or self.contains(po_url, new_phrase, True):
-                        raise Conflict('The starting Vietnamese page differs from the exact PO entry')
-                    self.cycle('Vietnamese PO', trial, po, po_edit,
-                               {'vi': lambda: self.contains(po_url, new_phrase, True)},
-                               {'vi': lambda: self.contains(po_url, ORIGINAL, True)
-                                and self.contains(po_url, new_phrase, False)}, validate=po_scope)
+                run_po(trial)
 
                 def paragraph_checks(present):
                     return {lang: lambda lang=lang: self.contains(f'/{lang}/copyright.html', token, present)
@@ -560,7 +591,6 @@ class Benchmark:
                     for path in output_paths:
                         if path.is_symlink() or not path.is_file() or title.encode() not in path.read_bytes():
                             raise Conflict(f'Expected benchmark document artifact: {path}')
-                        self.owned_outputs[path] = file_version(path.stat())
 
                 self.measure('New RST document', trial, entry, payload, created,
                              before_checks=removed, after_check=capture_new)
@@ -581,7 +611,6 @@ class Benchmark:
 
                 self.measure('New RST document removal', trial, entry, None, removed,
                              after_check=removal, grace=5)
-                self.quarantine()
 
                 one = image_variant(shared_image.original, 'Ảnh Kiểm Thử Tiếng Việt', '#25304a')
                 two = image_variant(shared_image.original, 'Ảnh Kiểm Thử Tiếng Việt 2', '#4f2333')
@@ -641,7 +670,6 @@ class Benchmark:
                 self.cycle('PO formatting only', trial, po, po.original+newline, {}, {}, validate=no_doc_work)
         finally:
             self.cleanup()
-            self.quarantine()
             if override.created_parent is not None:
                 try:
                     parent = override_dir.lstat()
@@ -661,6 +689,7 @@ class Benchmark:
                 except OSError:
                     pass
 
+        run_removal_matrix(self, po, IMAGE, Conflict)
         self.wait_idle()
         offset = self.logfile.stat().st_size
         before = snapshot(self.root)
@@ -673,36 +702,6 @@ class Benchmark:
                                             'completed_batches'))
         self.add({'case': 'sustained idle', 'trial': 1, 'idle_s': elapsed, **row,
                   'status': 'PASS' if good else 'FAIL'})
-
-    def quarantine(self):
-        """Quarantine stale artifacts only when proven to be created by this run."""
-        removed_urls = []
-        for path, version in list(self.owned_outputs.items()):
-            if not path.exists():
-                del self.owned_outputs[path]
-                continue
-            if any(source.edited and source.path.stem == path.stem for source in self.sources):
-                continue
-            if path.is_symlink() or file_version(path.stat()) != version:
-                self.add({'case': 'temporary output cleanup', 'status': 'FAIL',
-                          'diagnostic': f'Unexpected artifact change. Left {path} alone.'})
-                continue
-            target = self.directory/'quarantine'/path.relative_to(self.root)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            # The initial snapshot established that this path did not exist.
-            shutil.copy2(path, target)
-            if file_version(path.stat()) == version:
-                path.unlink()
-                del self.owned_outputs[path]
-                if path.suffix == '.html':
-                    removed_urls.append('/'+path.relative_to(self.root).as_posix())
-                self.add({'case': 'temporary output cleanup', 'status': 'FAIL',
-                          'diagnostic': f'Sphinx retained {path.name}; benchmark artifact quarantined.'})
-        if removed_urls and self.proc and self.proc.poll() is None:
-            statuses = {url: self.read_http(url)[0] for url in removed_urls}
-            self.add({'case': 'temporary output HTTP cleanup', 'trial': 0, 'http_status': statuses,
-                      'status': 'PASS' if all(code in {404, 410} for code in statuses.values()) else 'FAIL'})
-
 
 def attach_audit(records, directory):
     path = directory/'io.jsonl'
@@ -718,7 +717,7 @@ def attach_audit(records, directory):
         if 'started_monotonic' not in row:
             continue
         start, end = row['started_monotonic'], row['ended_monotonic']
-        counts, phases = Counter(), Counter()
+        counts, phases, callers = Counter(), Counter(), Counter()
         images = 0
         dispatch = []
         for event in events:
@@ -733,10 +732,12 @@ def attach_audit(records, directory):
             if event['command'].endswith('manual_warm_benchmark.py'):
                 continue
             counts.update(event['counts'])
+            callers.update(event.get('callers', {}))
             images += sum(n for name, n in event['asset_reads'].items()
                           if Path(name).suffix.lower() in {'.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp',
                                                           '.bmp', '.ico', '.tif', '.tiff', '.avif', '.svgz'})
         row['io'] = dict(counts)
+        row['io_callers'] = dict(callers)
         row['image_content_opens'] = images
         row['phase_seconds'] = dict(phases)
         if dispatch:
@@ -835,6 +836,9 @@ def main():
     parser.add_argument('--idle', type=float, default=30)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--audit', action='store_true')
+    focused = parser.add_mutually_exclusive_group()
+    focused.add_argument('--removals-only', action='store_true', help='Run only the removal matrix')
+    focused.add_argument('--po-only', action='store_true', help='Run only the Object Align edit and restoration')
     parser.add_argument('--fixture', action='store_true', help='Permit an explicitly marked small test build')
     args = parser.parse_args()
     if args.repeats < 1 or args.timeout <= 0 or args.idle < 1:
@@ -852,6 +856,7 @@ def main():
     name = 'BLENDER-WARM-BENCHMARK-' + datetime.now().astimezone().strftime('%Y%m%d-%H%M%S')
     directory = downloads/name
     directory.mkdir(mode=0o700)
+    print(f'Benchmark logs and progress are in {directory}', flush=True)
     destination = directory.with_suffix('.md')
     job = Benchmark(repo, root, directory, args)
     packages = {}
