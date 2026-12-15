@@ -169,14 +169,14 @@ def _run_render_process(argv: Sequence[str], env: dict[str, str]) -> int:
                 for sig in (signal.SIGTERM, signal.SIGKILL):
                     try:
                         os.killpg(process.pid, sig)
-                    except ProcessLookupError:
+                    except (ProcessLookupError, PermissionError):
                         break
                     deadline = time.monotonic() + 0.5
                     while time.monotonic() < deadline:
                         process.poll()
                         try:
                             os.killpg(process.pid, 0)
-                        except ProcessLookupError:
+                        except (ProcessLookupError, PermissionError):
                             break
                         time.sleep(0.02)
                     else:
