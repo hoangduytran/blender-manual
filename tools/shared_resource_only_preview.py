@@ -160,6 +160,11 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
                     else:
                         tree=link_tree(shared,common,own)
                     links += reconcile(dst, tree, preserve=owned)
+            override_record = out / '.prepared-overrides.json'
+            save_manifest(override_record, load_manifest(override_record), {
+                kind: {name: str(path) for name, path in overrides[code][kind].items()}
+                for kind in sources
+            })
             path = out/'.direct-common.json'
             previous = load_manifest(path)
             save_manifest(path,previous,sorted(direct))

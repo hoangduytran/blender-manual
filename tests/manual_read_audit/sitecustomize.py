@@ -1,0 +1,121 @@
+"""Observe Python filesystem boundaries in the disposable Manual build."""
+import atexit
+import collections
+import json
+import os
+import sys
+import time
+
+log = os.environ.get("BF_READ_AUDIT_LOG")
+if log:
+    if os.environ.get("BF_READ_AUDIT_FULL_GUARD") == "1":
+        os.environ.pop("BF_TARGETED_RENDER_RESOURCES", None)
+    metrics = collections.Counter()
+    asset_reads = collections.Counter()
+    asset_scans = collections.Counter()
+    original_stat = os.stat
+    original_lstat = os.lstat
+    original_readlink = os.readlink
+    original_exit = os._exit
+    started = time.monotonic()
+    assets = ("/manual/images", "/build_files/theme", "/_images", "/_static", "/locale/vi/images")
+
+    def path_string(path):
+        return os.fsdecode(path) if isinstance(path, (str, bytes, os.PathLike)) else ""
+
+    def resource(path):
+        value = "/" + path_string(path).lstrip("/")
+        return any(part in value for part in assets)
+
+    def wrap(function, counter):
+        def observed(path, *args, **kwargs):
+            if resource(path):
+                metrics[counter] += 1
+            return function(path, *args, **kwargs)
+        return observed
+
+    os.stat = wrap(original_stat, "resource_stat")
+    os.lstat = wrap(original_lstat, "resource_lstat")
+    os.readlink = wrap(original_readlink, "resource_readlink")
+
+    def watch(event, args):
+        if event in {"os.scandir", "os.listdir"} and resource(args[0]):
+            metrics["resource_directory_scans"] += 1
+            asset_scans[path_string(args[0])] += 1
+        elif event == "open":
+            path, mode, flags = args
+            if flags & os.O_ACCMODE == os.O_WRONLY:
+                return
+            value = path_string(path)
+            if resource(value):
+                metrics["resource_read_opens"] += 1
+                asset_reads[value] += 1
+            elif value.endswith((".rst", ".rst.frag")):
+                metrics["rst_read_opens"] += 1
+            elif value.endswith("/blender_manual.po"):
+                metrics["catalog_read_opens"] += 1
+
+    def profile(frame, event, arg):
+        if event != "call":
+            return
+        code = frame.f_code
+        function = code.co_name
+        filename = code.co_filename
+        if function == "load_po" and filename.endswith("/sphinx_intl/catalog.py"):
+            metrics["catalog_parses"] += 1
+        elif function == "read_doc" and filename.endswith("/sphinx/builders/__init__.py"):
+            metrics["sphinx_rst_parses"] += 1
+        elif function == "_scan_rst" and filename.endswith("/search/section_map.py"):
+            metrics["search_rst_scans"] += 1
+        elif function in {"image_size", "get_image_size"} and filename.endswith(
+            ("/tools/shared_stage6_watch_preview.py", "/sphinx/util/images.py")
+        ):
+            metrics["geometry_reads"] += 1
+        elif function == "open" and filename.endswith("/PIL/Image.py"):
+            if resource(frame.f_locals.get("fp")):
+                metrics["image_decoder_opens"] += 1
+        elif function == "_validate_resource" and filename.endswith("/tools/shared_stage5d_guard_preview.py"):
+            metrics["prepared_resource_validations"] += 1
+        elif function == "prepare_actual" and filename.endswith("/tools/shared_actual_static_preview.py"):
+            metrics["resource_preparations"] += 1
+        elif function in {"sha", "digest", "_sha256_file", "file_digest", "_file_checksum_inner"}:
+            path = next((frame.f_locals.get(k) for k in ("path", "p", "fileobj", "file")
+                         if frame.f_locals.get(k) is not None), None)
+            if resource(path):
+                try:
+                    metrics["resource_hash_input_bytes"] += original_stat(path).st_size
+                except OSError:
+                    pass
+
+    def flush():
+        sys.setprofile(None)
+        if not metrics:
+            return
+        data = json.dumps({"pid": os.getpid(), "command": sys.argv[0], "started": started,
+                           "ended": time.monotonic(), "counts": dict(metrics),
+                           "asset_reads": dict(asset_reads), "asset_scans": dict(asset_scans)}) + "\n"
+        fd = os.open(log, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
+        try:
+            os.write(fd, data.encode())
+        finally:
+            os.close(fd)
+        metrics.clear()
+        asset_reads.clear()
+        asset_scans.clear()
+
+    def after_fork():
+        global started
+        metrics.clear()
+        asset_reads.clear()
+        asset_scans.clear()
+        started = time.monotonic()
+
+    def exit_worker(status):
+        flush()
+        original_exit(status)
+
+    sys.addaudithook(watch)
+    sys.setprofile(profile)
+    os.register_at_fork(after_in_child=after_fork)
+    atexit.register(flush)
+    os._exit = exit_worker

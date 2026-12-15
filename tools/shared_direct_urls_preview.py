@@ -37,9 +37,9 @@ def direct_url(value, page, common):
 
 def page_context(app, pagename, templatename, context, doctree):
     out = Path(app.builder.outdir)
-    common = set(json.loads((out / '.direct-common.json').read_text()))
     if out.name != 'en':
         return
+    common = set(json.loads((out / '.direct-common.json').read_text()))
     page = pagename + '.html'
     original = context['pathto']
     def pathto(*args, **kwargs):

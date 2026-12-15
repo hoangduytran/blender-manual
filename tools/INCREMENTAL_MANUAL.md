@@ -31,6 +31,14 @@ The watch coordinator forwards concrete RST source paths alongside Sphinx's
 normal dependency discovery. A catalog-only change uses the pending receipt to
 decide whether to invoke Sphinx. Translation processing does not touch RST.
 
+A catalog-only watcher render uses the prepared resource receipts. It checks
+shared static metadata and validates images referenced by pages as it renders
+them. The watcher owns freshness for assets under `manual/images` during this
+render. Sphinx still checks ordinary source dependencies. Image dimensions
+come from the prepared geometry record when the file signature matches.
+Startup, source or asset events and unavailable override receipts use the
+broader reconciliation path.
+
 The search index reuses the compiler's parsed data and a section-heading cache.
 It publishes replacement output atomically, verifies the PO source generation
 and stores an independent acknowledgement. A missing or changed published file
@@ -114,6 +122,21 @@ python tests/manual_shared_acceptance.py "$ISOLATED_MANUAL" full > manual-accept
 The JSON Lines trace records actual builds and output mutations alongside
 expected document scope. It exercises an interruption of the isolated
 Sphinx process and starts a new watcher to verify recovery with the same PO.
+
+For filesystem read counts, enable the Python audit hooks in the same disposable
+checkout. The `reads` suite covers a page without images, Node Wrangler and a
+formatting-only catalog edit. Use a separate run without the hooks for timing.
+
+```bash
+BF_READ_AUDIT_LOG="$PWD/read-processes.jsonl" \
+  PYTHONPATH="$PWD/tests/manual_read_audit${PYTHONPATH:+:$PYTHONPATH}" \
+  python tests/manual_shared_acceptance.py "$ISOLATED_MANUAL" reads > read-cases.jsonl
+```
+
+The process log records resource directory enumeration, metadata checks,
+content opens and hashing, geometry calls, and PO and RST parsing. Pair
+the process rows with the monotonic timestamps from the scenario log. The
+scenario log also records symlink replacements and other output changes.
 
 Translated renders run in their own process group. The launcher stops that
 group after a render error so worker processes cannot keep writing HTML,

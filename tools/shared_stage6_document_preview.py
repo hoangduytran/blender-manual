@@ -23,12 +23,11 @@ def dimensions(app, doctree, docname):
     # the actual prepared output (including locale overrides) instead.
     from docutils import nodes
     from sphinx.util.images import get_image_size
-    from shared_stage5d_guard_preview import scope
-    scope(app)
+    from shared_resources_preview import signature
+    from shared_stage5d_guard_preview import check_rendered_image, scope
+    out = scope(app)
     expected = app._stage5d_resources[0]
     for node in doctree.findall(nodes.image):
-        if 'scale' not in node or ('width' in node and 'height' in node):
-            continue
         uri = node['uri']
         name = app.builder.images.get(uri)
         if name is None:
@@ -36,10 +35,31 @@ def dimensions(app, doctree, docname):
             if entry is None:
                 continue
             name = entry[1]
-        path = expected.get('_images/'+name)
+        key = '_images/' + name
+        check_rendered_image(app, key)
+        if 'scale' not in node or ('width' in node and 'height' in node):
+            continue
+        path = expected.get(key)
         if path is None:
             raise RuntimeError(f'Unprepared image: {name}')
-        size = get_image_size(path)
+        if not hasattr(app, '_prepared_image_geometry'):
+            try:
+                records = load_manifest(out.parent / '.stage6-image-geometry.json')
+            except (OSError, ValueError):
+                records = {}
+            app._prepared_image_geometry = records if isinstance(records, dict) else {}
+        geometry = app._prepared_image_geometry
+        record = geometry.get(out.name + '/' + name, geometry.get('/' + name, {}))
+        missing = object()
+        size = missing
+        if isinstance(record, dict) and record.get('signature') == signature(path):
+            size = record.get('render_size', missing)
+            cached = record.get('geometry')
+            if size is missing and isinstance(cached, list) and len(cached) >= 2 and cached[0] == 'raster':
+                size = cached[1]
+        if size is not None and not (isinstance(size, list) and len(size) == 2
+                                     and all(type(dimension) is int for dimension in size)):
+            size = get_image_size(path)
         if size:
             if 'width' not in node: node['width'] = str(size[0])
             if 'height' not in node: node['height'] = str(size[1])

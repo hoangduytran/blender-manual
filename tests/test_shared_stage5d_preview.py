@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -66,6 +67,64 @@ class IntegrationTests(unittest.TestCase):
             (root/'vi/_static/unexpected.css').touch()
             with self.assertRaises(RuntimeError):
                 finish(app, None)
+
+    def test_po_only_checks_images_on_demand(self):
+        from unittest.mock import patch
+        from shared_stage5d_guard_preview import TARGETED_RESOURCES, check_rendered_image
+
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t).resolve()
+            root = self.fixture(repo)
+            app = self.app(repo, root, 'vi')
+            app.builder.get_asset_paths = lambda: ['_static']
+            (root/'vi/.prepared-overrides.json').write_text('{"_images": {}, "_static": {}}')
+            image = root/'shared/_images/p.svg'
+            image.unlink()
+            with patch.dict(os.environ, {TARGETED_RESOURCES: '1'}):
+                install(app)
+                self.assertEqual(app.builder.get_asset_paths(), ['_static', 'images'])
+                app.builder.copy_image_files()
+                finish(app, None)
+                with self.assertRaisesRegex(RuntimeError, 'Unprepared shared resource'):
+                    check_rendered_image(app, '_images/p.svg')
+
+    def test_only_watched_image_dependencies_are_deferred(self):
+        from shared_stage5d_guard_preview import _defer_watched_image_dependencies
+
+        class Environment:
+            dependencies = {'example': {'images/cube.png', 'example.rst', '../outside.png'}}
+
+            def get_outdated_files(self, config_changed):
+                return self.dependencies
+
+        env = Environment()
+        original = env.dependencies
+        _defer_watched_image_dependencies(env, Path('/manual'))
+        self.assertEqual(env.get_outdated_files(False),
+                         {'example': {'example.rst', '../outside.png'}})
+        self.assertIs(env.dependencies, original)
+        self.assertIs(env.get_outdated_files(False), original)
+
+    def test_scaled_render_uses_prepared_dimensions(self):
+        from docutils import nodes
+        from unittest.mock import patch
+        from shared_stage6_document_preview import dimensions
+
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t).resolve()
+            root = self.fixture(repo)
+            app = self.app(repo, root, 'vi')
+            install(app)
+            path = root/'vi/_images/p.svg'
+            (root/'.stage6-image-geometry.json').write_text(json.dumps({
+                '/p.svg': {'signature': signature(path), 'render_size': [400, 300]},
+            }))
+            image = nodes.image(uri='p', scale=50)
+            with patch('sphinx.util.images.get_image_size',
+                       side_effect=AssertionError('cached image was reopened')):
+                dimensions(app, image, 'example')
+            self.assertEqual((image['width'], image['height']), ('400', '300'))
+
     def test_override_link(self):
         with tempfile.TemporaryDirectory() as t:
             repo=Path(t).resolve(); root=self.fixture(repo); app=self.app(repo,root,'vi')

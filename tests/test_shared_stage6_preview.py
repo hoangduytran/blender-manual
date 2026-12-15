@@ -134,6 +134,16 @@ class Stage6Tests(unittest.TestCase):
         with patch('shared_stage6_watch_preview.image_size',side_effect=AssertionError('unexpected header read')):
             self.assertEqual(first,image_state(self.repo,self.root,['en','vi'],persist=True))
 
+    def test_corrupt_geometry_is_rebuilt(self):
+        from shared_stage6_watch_preview import GEOMETRY, image_state
+
+        expected = image_state(self.repo, self.root, ['en', 'vi'], persist=True)
+        path = self.root / GEOMETRY
+        for bad_record in ('{', '{"invalid": 1}'):
+            path.write_text(bad_record)
+            self.assertEqual(image_state(self.repo, self.root, ['en', 'vi'], persist=True), expected)
+            self.assertTrue(json.loads(path.read_text()))
+
     def test_geometry_with_rational_dpi_round_trips(self):
         from PIL.TiffImagePlugin import IFDRational
         raster = self.images/'raster.tiff'

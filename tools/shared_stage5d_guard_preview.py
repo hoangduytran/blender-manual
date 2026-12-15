@@ -1,8 +1,9 @@
 """HTML-only consumer of the marked Stage 5C resource tree (Stage 5D)."""
+import os
 from pathlib import Path, PurePosixPath
 from shared_resource_only_preview import ROOT, MARKER, owned_generated, override_inventory
 from shared_unified_preview import load_manifest
-from shared_resources_preview import signature, inventory
+from shared_resources_preview import signature
 from shared_direct_urls_preview import page_context
 
 
@@ -19,7 +20,25 @@ def scope(app):
     return out
 
 
-def prepared(app):
+TARGETED_RESOURCES = "BF_TARGETED_RENDER_RESOURCES"
+
+
+def _validate_resource(actual, target, canonical, canonical_signature, direct, local):
+    if canonical_signature is not None and (
+        not canonical.is_file() or canonical.resolve() != canonical
+        or signature(canonical) != canonical_signature
+    ):
+        raise RuntimeError(f'Unprepared shared resource: {canonical}')
+    if direct:
+        if local.exists() or local.is_symlink():
+            raise RuntimeError(f'Unexpected English common alias: {local}')
+    elif actual.resolve() != target.resolve():
+        raise RuntimeError(f'Incorrect resource link: {actual}')
+    if not actual.is_file():
+        raise RuntimeError(f'Missing prepared resource: {actual}')
+
+
+def prepared(app, *, deferred_images=None, published_overrides=None):
     out = scope(app); root = out.parent; code = out.name
     shared = root/'shared'
     if shared.is_symlink():
@@ -29,30 +48,29 @@ def prepared(app):
         common = load_manifest(root/('.'+kind[1:]+'.json'))
         if not isinstance(common, dict) or not common:
             raise RuntimeError(f'Missing resource manifest: {kind}')
-        overrides = override_inventory(root.parent,code,kind)
+        if published_overrides is None:
+            overrides = override_inventory(root.parent,code,kind)
+        else:
+            overrides = published_overrides[kind]
         for name in common.keys() | overrides.keys():
             rel = PurePosixPath(name)
             if rel.is_absolute() or '..' in rel.parts or not rel.parts:
                 raise RuntimeError(f'Unsafe resource name: {name}')
-            canonical = shared/kind/name
-            if name in common:
-                if (not canonical.is_file() or canonical.resolve() != canonical
-                        or signature(canonical) != common[name][1]):
-                    raise RuntimeError(f'Unprepared shared resource: {canonical}')
+            key = kind + '/' + name
+            canonical = shared / key
             target = overrides.get(name, canonical)
-            local = out/kind/name
-            if code == 'en' and name not in overrides:
-                direct.add(kind+'/'+name)
-                if local.exists() or local.is_symlink():
-                    raise RuntimeError(f'Unexpected English common alias: {local}')
-                actual = canonical
+            local = out / key
+            is_direct = code == 'en' and name not in overrides
+            actual = canonical if is_direct else local
+            if is_direct:
+                direct.add(key)
+            check = (actual, target, canonical,
+                     common[name][1] if name in common else None, is_direct, local)
+            if deferred_images is not None and kind == '_images':
+                deferred_images[key] = check
             else:
-                actual = local
-                if actual.resolve() != target.resolve():
-                    raise RuntimeError(f'Incorrect resource link: {actual}')
-            if not actual.is_file():
-                raise RuntimeError(f'Missing prepared resource: {actual}')
-            expected[kind+'/'+name] = actual
+                _validate_resource(*check)
+            expected[key] = actual
     if set(load_manifest(out/'.direct-common.json')) != direct:
         raise RuntimeError('Direct resource inventory mismatch')
     generated = owned_generated(out)
@@ -69,7 +87,11 @@ def prepared(app):
 
 def fingerprint(paths):
     # Metadata only. Includes link identity and resolved target identity.
-    return {str(p):(p.lstat().st_ino,p.lstat().st_mtime_ns,signature(p)) for p in paths}
+    result = {}
+    for path in paths:
+        link = path.lstat()
+        result[str(path)] = (link.st_ino, link.st_mtime_ns, signature(path))
+    return result
 
 
 def resource_layout(out):
@@ -78,19 +100,75 @@ def resource_layout(out):
             for path in (out / kind).rglob('*')}
 
 
+def _published_overrides(out):
+    try:
+        record = load_manifest(out / '.prepared-overrides.json')
+        source = out.parent.parent / 'locale' / out.name
+        overrides = {}
+        for kind in ('_images', '_static'):
+            roots = (source / kind, source / 'images') if kind == '_images' else (source / kind,)
+            overrides[kind] = {name: Path(path) for name, path in record[kind].items()}
+            for name, path in overrides[kind].items():
+                relative = PurePosixPath(name)
+                if (relative.is_absolute() or '..' in relative.parts or not relative.parts
+                        or not any(path == root / name for root in roots)):
+                    return None
+        return overrides
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _defer_watched_image_dependencies(env, srcdir):
+    """The resource watcher owns freshness for Manual image dependencies."""
+    cls = type(env)
+    original = cls.get_outdated_files
+    image_root = srcdir / 'images'
+
+    def get_outdated_files(current, config_changed):
+        cls.get_outdated_files = original
+        if current is not env or config_changed:
+            return original(current, config_changed)
+        dependencies = current.dependencies
+        current.dependencies = {
+            doc: {path for path in paths
+                  if not Path(os.path.normpath(srcdir / path)).is_relative_to(image_root)}
+            for doc, paths in dependencies.items()
+        }
+        try:
+            return original(current, config_changed)
+        finally:
+            current.dependencies = dependencies
+
+    cls.get_outdated_files = get_outdated_files
+
+
 def install(app):
-    expected = prepared(app)
+    out = scope(app)
+    overrides = _published_overrides(out) if os.environ.get(TARGETED_RESOURCES) == '1' else None
+    deferred = {} if overrides is not None else None
+    expected = prepared(app, deferred_images=deferred, published_overrides=overrides)
     builder = app.builder
-    before = fingerprint(expected.values())
+    checked = {path for key, path in expected.items() if deferred is None or key not in deferred}
+    before = fingerprint(checked)
     app._stage5d_resources = (expected, before)
-    app._stage5d_resource_layout = resource_layout(scope(app))
+    app._stage5d_deferred_images = deferred
+    app._stage5d_page_images = {}
+    if deferred is None:
+        app._stage5d_resource_layout = resource_layout(out)
+    else:
+        # The Manual reserves manual/images for assets. Sphinx can check the
+        # source documents without enumerating the image directory.
+        asset_paths = builder.get_asset_paths
+        builder.get_asset_paths = lambda: [*asset_paths(), 'images']
+        if hasattr(app, 'env'):
+            _defer_watched_image_dependencies(app.env, Path(app.srcdir))
     def images():
         for name in builder.images.values():
             if '_images/'+name not in expected:
                 raise RuntimeError(f'Unprepared Sphinx image mapping: {name}')
         print('STAGE5D: zero native image copies', flush=True)
     def static():
-        if fingerprint(expected.values()) != before:
+        if fingerprint(Path(name) for name in before) != before:
             raise RuntimeError('Resource inventory changed during document build')
         print('STAGE5D: zero native static copies', flush=True)
     builder.copy_image_files = images
@@ -103,7 +181,12 @@ def install(app):
                 raise RuntimeError('Unexpected OpenSearch output')
             print('STAGE5D: reuse generated OpenSearch XML', flush=True)
             return None
-        return original(pagename,addctx,templatename,**kwargs)
+        result = original(pagename,addctx,templatename,**kwargs)
+        page_images = app._stage5d_page_images
+        if page_images and fingerprint(Path(name) for name in page_images) != page_images:
+            raise RuntimeError('A rendered image changed during document build')
+        page_images.clear()
+        return result
     builder.handle_page = handle_page
     if app.config.html_theme == 'furo':
         from furo import _overwrite_pygments_css
@@ -114,14 +197,27 @@ def install(app):
         app.disconnect(listeners[0])
 
 
+def check_rendered_image(app, key):
+    deferred = app._stage5d_deferred_images
+    if deferred is None or key not in deferred:
+        return
+    check = deferred[key]
+    path = check[0]
+    before = app._stage5d_page_images
+    if str(path) not in before:
+        _validate_resource(*check)
+        before.update(fingerprint((path,)))
+
+
 def finish(app, exception):
     if exception is not None:
         return
-    expected, before = app._stage5d_resources
+    _, before = app._stage5d_resources
     # New editor-side overrides belong to the next resource event. The
     # publication lock protects the links that this render actually consumed.
-    if (fingerprint(expected.values()) != before
-            or resource_layout(scope(app)) != app._stage5d_resource_layout):
+    if (fingerprint(Path(name) for name in before) != before
+            or (app._stage5d_deferred_images is None
+                and resource_layout(scope(app)) != app._stage5d_resource_layout)):
         raise RuntimeError('A document build modified prepared resources')
     print('STAGE5D: prepared resource metadata unchanged', flush=True)
 

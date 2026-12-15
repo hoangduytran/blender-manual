@@ -167,13 +167,43 @@ def decode_geometry(record):
     return {(owner or None,n):freeze(v['geometry']) for k,v in record.items() for owner,n in [k.split('/',1)]}
 
 
+def _render_size(path, geometry):
+    if geometry and geometry[0] == 'raster':
+        return geometry[1]
+    from sphinx.util.images import get_image_size
+    return get_image_size(path)
+
+
+def _read_geometry(root):
+    try:
+        records = load_manifest(root / GEOMETRY)
+    except (json.JSONDecodeError, UnicodeError):
+        return {}
+    if not isinstance(records, dict) or any(
+        '/' not in key or not isinstance(value, dict) or 'geometry' not in value
+        or (value['geometry'] is not None and not isinstance(value['geometry'], list))
+        for key, value in records.items()
+    ):
+        return {}
+    return records
+
+
 def geometry_snapshot(repo, root, codes):
-    old=load_manifest(root/GEOMETRY)
+    old = _read_geometry(root)
     new = {key: value for key, value in old.items()
            if (owner := key.split('/', 1)[0]) and owner not in codes}
     for (owner,name),path in geometry_paths(repo,root,codes).items():
         key=geometry_key(owner,name); sig=signature(path)
-        new[key]=old[key] if old.get(key,{}).get('signature')==sig else {'signature':sig,'geometry':image_size(path)}
+        previous = old.get(key, {})
+        if previous.get('signature') == sig:
+            geometry = previous['geometry']
+            if 'render_size' in previous:
+                new[key] = previous
+                continue
+        else:
+            geometry = image_size(path)
+        new[key] = {'signature': sig, 'geometry': geometry,
+                    'render_size': _render_size(path, geometry)}
     return old, new
 
 
@@ -197,7 +227,8 @@ def startup_geometry(repo, root, codes):
 def save_geometry_changes(root,router,paths,images):
     # Image-event-only, not CSS/PO/RST or idle. Stat the affected names;
     # for directory events the existing manager has already reconciled layout.
-    old=load_manifest(root/GEOMETRY); new=dict(old)
+    old = _read_geometry(root)
+    new = dict(old)
     wanted=set()
     for p in paths:
         for src,code in router.image_roots.items():
@@ -214,7 +245,8 @@ def save_geometry_changes(root,router,paths,images):
         else:
             geom=images.get((owner,name))
             # Unknown metadata is not treated as equivalent.
-            new[key]={'signature':signature(path),'geometry':geom}
+            new[key]={'signature':signature(path),'geometry':geom,
+                      'render_size': _render_size(path, geom)}
     save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
 
 
@@ -465,6 +497,9 @@ def run_live(args,config,launcher):
                         raise RuntimeError(f'MO compilation failed: {code}')
                     compiled_includes[code] = includes
                 if not po_only or ticket(ShardRunConfig.from_build_config(config,code)).documents:
+                    if po_only:
+                        from shared_stage5d_guard_preview import TARGETED_RESOURCES
+                        env[TARGETED_RESOURCES] = '1'
                     argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
                     status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
@@ -483,9 +518,8 @@ def run_live(args,config,launcher):
                 source = warm.inputs(config, codes, roots)
                 verified = (root / GEOMETRY).is_file() and warm.matches(config, codes, source)
                 launcher.announce(config,write=True)
-                previous=decode_geometry(load_manifest(root/GEOMETRY))
                 if verified:
-                    current = previous
+                    current = decode_geometry(_read_geometry(root))
                     includes = read_includes(config.for_language('en').doctree_dir)
                     compiled_includes.update(dict.fromkeys(codes, includes))
                     print('STAGE6 startup verified; build stages skipped', flush=True)

@@ -1,8 +1,8 @@
 """Run measured live acceptance scenarios in a disposable Manual checkout.
 
 Use the same Python and Sphinx environment as the build. The positional
-arguments are the isolated checkout and the scenario set (idle, po, resources,
-recovery or full).
+arguments are the isolated checkout and the scenario set (idle, po, reads,
+resources, recovery or full).
 The checkout must have the prepared English and Vietnamese build trees and
 the .manual-acceptance-fixture marker. Capture standard output as JSON Lines.
 """
@@ -21,8 +21,8 @@ import time
 
 repo = Path(sys.argv[1]).resolve()
 suite = sys.argv[2]
-if suite not in {"idle", "po", "resources", "recovery", "full"} or not (repo / ".manual-acceptance-fixture").is_file():
-    raise SystemExit("Use a marked disposable checkout and one of: idle, po, resources, recovery, full")
+if suite not in {"idle", "po", "reads", "resources", "recovery", "full"} or not (repo / ".manual-acceptance-fixture").is_file():
+    raise SystemExit("Use a marked disposable checkout and one of: idle, po, reads, resources, recovery, full")
 root = repo / "build-resource-preview-independent"
 assert (root / ".resource-only-v1").is_file()
 logfile = repo.parent / f"matrix-{suite}.log"
@@ -37,7 +37,8 @@ def snapshot():
     for path in root.rglob("*"):
         if path.is_symlink() or (path.is_file() and (
             path.suffix in {".html", ".doctree", ".mo"} or
-            path.name == "searchindex.pkl.gz" or path.is_relative_to(root / "shared")
+            path.name in {"environment.pickle", "searchindex.pkl.gz"}
+            or path.is_relative_to(root / "shared")
         )):
             stat = path.lstat()
             records[path.relative_to(root).as_posix()] = (
@@ -57,14 +58,16 @@ def wait_until(check, timeout=180):
         if proc.poll() is not None:
             raise RuntimeError(f"Coordinator stopped with {proc.returncode}")
         try:
-            if check():
-                return
+            result = check()
+            if result:
+                return result
         except OSError:
             pass
         time.sleep(.2)
     raise TimeoutError("Timed out waiting for the current acceptance case")
 
 def report(name, expected, before, offset, elapsed):
+    ended = time.monotonic()
     after = snapshot()
     log = read_log(offset)
     paths = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
@@ -81,6 +84,7 @@ def report(name, expected, before, offset, elapsed):
             invalidated = json.loads(receipt.read_bytes()).get("affected_documents")
     item = {
         "case": name, "expected": expected, "seconds": round(elapsed, 3),
+        "started_monotonic": ended - elapsed, "ended_monotonic": ended,
         "sphinx": len(re.findall(r"^\+ .*sphinx-build ", log, re.M)),
         "compiler_invocations": len(receipts),
         "invalidated_last_receipt": invalidated,
@@ -192,11 +196,21 @@ with logfile.open("w") as stream:
                                                 "shared_files", "link_changes", "search_indexes"))
         node = "addons/node_wrangler"
         add = ("Cộng [Add] :kbd:`Ctrl-=`", "Cộng thử nghiệm [Add] :kbd:`Ctrl-=`")
+        contact = ('msgstr "Liên Hệ với Chúng Tôi [Contact us]"',
+                   'msgstr "Liên Hệ Kiểm Thử với Chúng Tôi [Contact us]"')
+        if suite == "reads":
+            check_translation(edit_po("single independent PO edit", [contact], ["copyright"]), ["copyright"])
+            check_translation(edit_po("PO edit on a page with images", [add], [node]), [node])
+            payload = po.read_bytes()
+            changed = measure("PO formatting only", [], lambda: write(po, payload+b"\n"))
+            require(not any(changed[key] for key in (
+                "sphinx", "mo_files", "html", "doctrees", "shared_files", "link_changes",
+                "search_indexes", "reported_resource_operations",
+            )), "PO formatting triggered rendering, resource, shard or index work")
+            measure("restore formatting", [], lambda: write(po, payload))
         if suite in {"po", "full"}:
             msg = ('msgstr "Các Chế Độ [Modes]"', 'msgstr "Các Chế Độ Kiểm Thử [Modes]"')
             mask = ('msgstr "Đầu Vào Màn Chắn Lọc [Mask Input]"', 'msgstr "Đầu Vào Kiểm Thử [Mask Input]"')
-            contact = ('msgstr "Liên Hệ với Chúng Tôi [Contact us]"',
-                       'msgstr "Liên Hệ Kiểm Thử với Chúng Tôi [Contact us]"')
             independent = edit_po("single independent PO document, preserved timestamp",
                                   [contact], ["copyright"], same_timestamp=True)
             check_translation(independent, ["copyright"])
@@ -281,7 +295,7 @@ with logfile.open("w") as stream:
                               resource=True, verify=lambda: link.resolve() == canonical)
             shared_image = measure("shared image same dimensions", [], lambda: write(image, payload+b"a", True),
                                    resource=True, verify=lambda: canonical.read_bytes() == payload+b"a")
-            measure("restore shared image", [], lambda: write(image, payload), resource=True,
+            measure("restore shared image", [], lambda: write(image, payload, True), resource=True,
                     verify=lambda: canonical.read_bytes() == payload)
             css = repo / "build_files/theme/css/theme_overrides.css"
             payload = css.read_bytes()
@@ -311,18 +325,19 @@ with logfile.open("w") as stream:
                 )["invalidation_state"]["pending"]
             def find_renderer():
                 processes = subprocess.check_output(["ps", "-axo", "pid=,ppid=,command="], text=True).splitlines()
-                descendants = {proc.pid}
                 for row in processes:
                     pid, parent, argv = row.strip().split(None, 2)
-                    if int(parent) in descendants:
-                        descendants.add(int(pid))
-                        if "pyenv_3120/bin/sphinx-build " in argv and str(root / "vi") in argv:
-                            return int(pid)
+                    if (int(parent) != proc.pid or str(root / "vi") not in argv
+                            or not re.search(r"(?:^|[ /])sphinx-build(?: |$)", argv)):
+                        continue
+                    pid = int(pid)
+                    try:
+                        if os.getpgid(pid) == pid:
+                            return pid
+                    except ProcessLookupError:
+                        continue
                 return None
-            wait_until(lambda: compiler_pending() and find_renderer())
-            renderer = find_renderer()
-            assert renderer is not None and compiler_pending()
-            group = os.getpgid(renderer)
+            group = wait_until(lambda: compiler_pending() and find_renderer())
             assert group != os.getpgid(proc.pid), "The render must have an isolated process group"
             os.killpg(group, signal.SIGSTOP)
             try:
@@ -333,7 +348,7 @@ with logfile.open("w") as stream:
             finally:
                 try:
                     os.killpg(group, signal.SIGCONT)
-                except ProcessLookupError:
+                except (ProcessLookupError, PermissionError):
                     pass
             proc.wait(timeout=60)
             assert "failed batch" in read_log(offset)
