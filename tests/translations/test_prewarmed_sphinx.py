@@ -33,13 +33,15 @@ def test_translated_page_is_replaced_only_after_native_write_proof(tmp_path):
 
     builder = SimpleNamespace(outdir=tmp_path, get_output_path=lambda name: target,
                               handle_page=handle_page)
-    _atomic_target_page(builder, 'page', proof)
+    published = []
+    _atomic_target_page(builder, 'page', proof, lambda: published.append(target.read_text()))
     with pytest.raises(RuntimeError, match='did not finish'):
         builder.handle_page('page', {}, event_arg=object())
     assert target.read_text() == 'previous complete page'
     complete = True
     builder.handle_page('page', {}, event_arg=object())
     assert target.read_text() == 'next page'
+    assert published == ['next page']
     assert not list(tmp_path.glob('.page.html.*'))
 
 
@@ -62,7 +64,8 @@ def test_environment_publish_waits_for_success(tmp_path, monkeypatch):
     assert list(stage.iterdir()) == []
 
 
-def test_interrupted_renderer_leaves_previous_environment(tmp_path):
+@pytest.mark.parametrize('interrupted', (False, True))
+def test_forked_serializer_waits_for_publication(tmp_path, interrupted):
     target = tmp_path / ENV_PICKLE_FILENAME
     original = pickle.dumps({'before': True})
     target.write_bytes(original)
@@ -77,15 +80,21 @@ def test_interrupted_renderer_leaves_previous_environment(tmp_path):
         'from translations.prewarmed_sphinx import _environment_snapshot\n'
         'target = Path(sys.argv[2])\n'
         'app = SimpleNamespace(doctreedir=target.parent, env={"new": True})\n'
-        'with _environment_snapshot(app, Path(sys.argv[3])):\n'
+        'stage = Path(sys.argv[3])\n'
+        'with _environment_snapshot(app, stage) as publish:\n'
         '    with native.open(target, "wb") as stream:\n'
         '        native.pickle.dump(app.env, stream)\n'
-        '    os._exit(77)\n'
+        '    assert not list(stage.iterdir())\n'
+        '    if sys.argv[4] == "True":\n'
+        '        os._exit(77)\n'
+        '    app.env["after_fork"] = "excluded from the native snapshot"\n'
+        '    publish()\n'
     )
-    interrupted = subprocess.run([sys.executable, '-B', '-c', source, TOOLS,
-                                  str(target), str(stage)], capture_output=True, timeout=10)
-    assert interrupted.returncode == 77, interrupted.stderr.decode()
-    assert target.read_bytes() == original
+    proc = subprocess.run([sys.executable, '-B', '-c', source, TOOLS,
+                           str(target), str(stage), str(interrupted)], capture_output=True, timeout=10)
+    assert proc.returncode == (77 if interrupted else 0), proc.stderr.decode()
+    assert pickle.loads(target.read_bytes()) == ({'before': True} if interrupted else {'new': True})
+    assert list(stage.iterdir()) == []
 
 
 @pytest.mark.skipif(not hasattr(os, 'fork'), reason='requires POSIX process groups')

@@ -173,7 +173,7 @@ class PrewarmedRenderer:
 
 @contextmanager
 def _environment_snapshot(app, stage):
-    """Serialize Sphinx's pre-write environment while rendering proceeds."""
+    """Freeze the pre-write environment and serialize it after first-page publication."""
     import sphinx.builders as native
     from sphinx.application import ENV_PICKLE_FILENAME
 
@@ -187,6 +187,7 @@ def _environment_snapshot(app, stage):
     pickle_module = native.pickle
     open_file = getattr(native, 'open', builtins.open)
     serializer = None
+    publication = None
     prepared = False
 
     def open_native(path, *args, **kwargs):
@@ -200,12 +201,21 @@ def _environment_snapshot(app, stage):
             stream.flush()
             os.fsync(stream.fileno())
 
+    def release_serializer():
+        nonlocal publication
+        if publication is not None:
+            fd, publication = publication, None
+            try:
+                os.write(fd, b'1')
+            finally:
+                os.close(fd)
+
     class Pickle:
         def __getattr__(self, name):
             return getattr(pickle_module, name)
 
         def dump(self, value, stream, *args, **kwargs):
-            nonlocal serializer, prepared
+            nonlocal serializer, publication, prepared
             if stream is not handle:
                 return pickle_module.dump(value, stream, *args, **kwargs)
             if prepared or value is not app.env:
@@ -214,23 +224,35 @@ def _environment_snapshot(app, stage):
             if threading.active_count() != 1:
                 serialize(value, *args, **kwargs)
                 return
-            serializer = os.fork()
+            gate, release = os.pipe()
+            try:
+                serializer = os.fork()
+            except BaseException:
+                os.close(gate)
+                os.close(release)
+                raise
             if serializer == 0:
+                os.close(release)
                 status = 1
                 try:
-                    serialize(value, *args, **kwargs)
-                    status = 0
+                    if os.read(gate, 1) == b'1':
+                        serialize(value, *args, **kwargs)
+                        status = 0
                 except BaseException:
                     import traceback
                     traceback.print_exc()
                 finally:
+                    os.close(gate)
                     sys.stderr.flush()
                     os._exit(status)
+            os.close(gate)
+            publication = release
 
     native.open = open_native
     native.pickle = Pickle()
     try:
-        yield
+        yield release_serializer
+        release_serializer()
         if serializer:
             _, status = os.waitpid(serializer, 0)
             serializer = None
@@ -250,6 +272,8 @@ def _environment_snapshot(app, stage):
             finally:
                 os.close(directory)
     finally:
+        if publication is not None:
+            os.close(publication)
         if serializer:
             try:
                 os.kill(serializer, signal.SIGTERM)
@@ -263,7 +287,7 @@ def _environment_snapshot(app, stage):
             native.open = open_file
 
 
-def _atomic_target_page(builder, document, proof):
+def _atomic_target_page(builder, document, proof, published):
     write = builder.handle_page
 
     def handle_page(pagename, addctx, templatename='page.html', *, outfilename=None, event_arg=None):
@@ -284,6 +308,7 @@ def _atomic_target_page(builder, document, proof):
             with staged.open('rb') as stream:
                 os.fsync(stream.fileno())
             os.replace(staged, target)
+            published()
             return result
         finally:
             staged.unlink(missing_ok=True)
@@ -315,14 +340,14 @@ def _child(app, cfg, channel, proof_name, stage, sidebar):
         app.events.emit('builder-inited')
         if len(app._translation_render_documents) != 1:
             raise RuntimeError('Prewarmed Sphinx requires one pending translated document')
-        _atomic_target_page(app.builder, app._translation_render_documents[0], proof)
         if not app.config.gettext_auto_build:
             # Native compile_catalogs returns immediately for this configuration.
             # Avoid its caller's discovery of thousands of generated shard paths.
             app.builder.compile_update_catalogs = lambda: None
         if sidebar is not None:
             sidebar.install()
-        with _environment_snapshot(app, Path(stage)):
+        with _environment_snapshot(app, Path(stage)) as published:
+            _atomic_target_page(app.builder, app._translation_render_documents[0], proof, published)
             app.build()
             if app.statuscode:
                 raise RuntimeError(f'Prewarmed Sphinx failed with status {app.statuscode}')
