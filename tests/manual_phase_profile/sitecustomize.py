@@ -1,10 +1,13 @@
 """Time selected Manual phases in benchmark children using CPython monitoring."""
+from time import monotonic_ns
+
+_PROFILE_START = monotonic_ns()
+
 import atexit
 import json
 import os
 import sys
 import threading
-import time
 
 
 _LOG = os.environ.get('BF_LIVEHTML_PHASE_PROFILE')
@@ -29,6 +32,7 @@ _BOUNDARIES = {
     '_write_cache': ('/tools/translations/smart_mo_compile.py', 'compiler_cache_publication'),
     'durable_json': ('/tools/translations/compiler_receipt.py', 'receipt_write'),
     'Sphinx.__init__': ('/sphinx/application.py', 'sphinx_initialization'),
+    'build_main': ('/sphinx/cmd/build.py', 'sphinx_cli'),
     'eval_config_file': ('/sphinx/config.py', 'sphinx_configuration'),
     'SphinxComponentRegistry.load_extension': ('/sphinx/registry.py', 'sphinx_extensions'),
     'Sphinx._init_i18n': ('/sphinx/application.py', 'sphinx_interface_catalogue'),
@@ -64,7 +68,9 @@ def _install():
                 known[code] = boundary[1]
             elif name == 'run' and filename.endswith('/tools/launcher.py'):
                 known[code] = 'launcher_command'
-            elif name in {'Path.read_bytes', 'PathBase.read_bytes'} and '/pathlib/' in filename:
+            elif name in {'Path.read_bytes', 'PathBase.read_bytes'} and (
+                '/pathlib/' in filename or filename.endswith('/pathlib.py')
+            ):
                 known[code] = 'path_read'
             else:
                 return monitoring.DISABLE
@@ -86,13 +92,13 @@ def _install():
         frames = getattr(positions, 'frames', None)
         if frames is None:
             frames = positions.frames = {}
-        frames.setdefault(code, []).append((phase, time.monotonic_ns()))
+        frames.setdefault(code, []).append((phase, monotonic_ns()))
 
     def finish(code, _offset, _result):
         stack = getattr(positions, 'frames', {}).get(code)
         if stack:
             phase, began = stack.pop()
-            rows.append((phase, began, time.monotonic_ns()))
+            rows.append((phase, began, monotonic_ns()))
 
     @atexit.register
     def flush():
@@ -101,6 +107,7 @@ def _install():
             return
         pid = os.getpid()
         command = sys.argv[0]
+        rows.append(('python_profile_entry', _PROFILE_START, _PROFILE_START))
         data = ''.join(json.dumps({'pid': pid, 'command': command, 'phase': phase,
                                    'start_ns': start, 'end_ns': end})+'\n'
                        for phase, start, end in rows)

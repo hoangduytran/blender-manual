@@ -94,13 +94,16 @@ class BenchmarkSafetyTests(unittest.TestCase):
         row = {'started_monotonic': 8.0, 'ended_monotonic': 10.0}
         spans = [('warm_start', 7.0, 7.8), ('watchfiles_delivery', 8.050, 8.051),
                  ('watcher_dispatch', 8.06, 9.8), ('compiler_command', 8.07, 8.95),
-                 ('po_parse', 8.10, 8.45), ('po_parse', 8.47, 8.48)]
+                 ('python_profile_entry', 8.095, 8.095), ('po_parse', 8.10, 8.45),
+                 ('po_parse', 8.47, 8.48)]
         (self.root/'spans.jsonl').write_text(''.join(json.dumps({
+            'command': '/tools/translations/smart_mo_compile.py',
             'phase': phase, 'start_ns': round(start*1e9), 'end_ns': round(end*1e9),
         })+'\n' for phase, start, end in spans))
         attach_phase_profile([row], self.root)
         self.assertNotIn('warm_start', row['phase_seconds'])
         self.assertAlmostEqual(row['phase_seconds']['po_parse'], .360)
+        self.assertAlmostEqual(row['phase_seconds']['compiler_launch_to_python_profile'], .025)
         self.assertAlmostEqual(row['save_to_watchfiles_delivery_s'], .050)
         self.assertAlmostEqual(row['save_to_watcher_dispatch_s'], .060)
 

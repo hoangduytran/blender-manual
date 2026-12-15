@@ -1080,13 +1080,27 @@ def attach_phase_profile(records, directory):
             continue
         begin, end = row['started_monotonic'], row['ended_monotonic']
         durations = Counter()
+        observed = []
         for span in spans:
-            event = span['start_ns'] / 1e9
+            event = span['start_ns']/1e9
             if begin <= event <= end:
+                observed.append(span)
                 phase = span['phase']
                 durations[phase] += (span['end_ns'] - span['start_ns']) / 1e9
                 if phase in ('watchfiles_delivery', 'watcher_dispatch'):
                     row.setdefault('save_to_'+phase+'_s', event-begin)
+        for label, commands in (('compiler', {'smart_mo_compile.py'}),
+                                ('sphinx', {'sphinx-build', 'sphinx-build.exe'}),
+                                ('search', {'index_builder.py'})):
+            entries = [span['start_ns'] for span in observed if span['phase'] == 'python_profile_entry'
+                       and Path(span.get('command', '')).name in commands]
+            for span in observed:
+                if span['phase'] == label+'_command':
+                    start, stop = span['start_ns'], span['end_ns']
+                    samples = [entry for entry in entries if start <= entry <= stop]
+                    if samples:
+                        durations[label+'_launch_to_python_profile'] += (min(samples)-start) / 1e9
+        durations.pop('python_profile_entry', None)
         row['phase_seconds'] = dict(durations)
     with (directory/'profiled-cases.jsonl').open('w') as stream:
         for row in records:
