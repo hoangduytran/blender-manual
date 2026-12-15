@@ -6,7 +6,7 @@ from shared_generated_preview import language_codes
 from shared_actual_static_preview import prepare_actual
 from translations.render_acknowledgement import run_sphinx
 
-COMMANDS = {'resources','html','build','ensure','serve','search-index','snapshot'}
+COMMANDS = {'resources','html','build','ensure','serve','restart-server','search-index','snapshot'}
 
 def select(args, repo, enabled):
     if args.command != 'resources' and not enabled:

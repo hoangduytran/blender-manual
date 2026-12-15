@@ -387,6 +387,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"stage6: {exc}", file=sys.stderr)
             return 1
 
+    if args.command == "restart-server":
+        if stage5d and any(protected.startswith(opt.split("=", 1)[0])
+                           for opt in config.server.extra_serve_opts if opt.startswith("--")
+                           for protected in ("--build-dir", "--build-config")):
+            print("launcher: select the managed restart root with --build-root", file=sys.stderr)
+            return 2
+        return run([
+            sys.executable, str(PROJECT_ROOT / "tools/serve_docs.py"),
+            "--reload", "--build-dir", str(config.build_root),
+            "--port", str(config.server.port),
+            *config.server.extra_serve_opts,
+        ], dict(os.environ), check=False)
+
     if stage5d:
         try:
             if args.command in {"resources", "html", "build", "ensure", "serve"}:
@@ -405,14 +418,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"resources-preview: {exc}", file=sys.stderr)
             return 1
         return 0
-
-    if args.command == "restart-server":
-        return run([
-            sys.executable, str(PROJECT_ROOT / "tools/serve_docs.py"),
-            "--reload", "--build-dir", str(config.build_root),
-            "--port", str(config.server.port),
-            *config.server.extra_serve_opts,
-        ], dict(os.environ), check=False)
 
     # `stop` needs the snapshot too (serve_docs --kill is driven by it) but has
     # nothing to announce.

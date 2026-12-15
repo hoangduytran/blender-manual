@@ -149,6 +149,16 @@ class IntegrationTests(unittest.TestCase):
                 select(NS(command='resources', build_root='linked'), repo, False)
             (repo/'build').mkdir()
             with self.assertRaises(ValueError): select(a,repo,True)
+    def test_http_restart_accepts_only_owned_managed_roots(self):
+        with tempfile.TemporaryDirectory() as name:
+            repo = Path(name).resolve()
+            root = self.fixture(repo)
+            restart = NS(command='restart-server', build_root=root.name)
+            self.assertTrue(select(restart, repo, True))
+            self.assertEqual(restart.build_root, str(root))
+            (repo/'unowned').mkdir()
+            with self.assertRaises(ValueError):
+                select(NS(command='restart-server', build_root='unowned'), repo, True)
     def test_dispatch_order_and_no_document_resources(self):
         with tempfile.TemporaryDirectory() as t:
             repo=Path(t).resolve(); root=repo/ROOT; events=[]
