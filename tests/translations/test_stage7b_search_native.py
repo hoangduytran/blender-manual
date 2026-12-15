@@ -54,6 +54,8 @@ class NativeSearchTests(unittest.TestCase):
                 self.assertNotEqual(new_output, old_output)
                 index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
                 self.assertEqual(base.fingerprint(output), new_output)
+                index_builder.build_compiled_index(self.config, "vi", output, source_events=None)
+                self.assertEqual(base.fingerprint(output), new_output)
         with gzip.open(output, "rb") as stream:
             records = pickle.load(stream)
         self.assertIn("brush revised", [record.msgstr for record in records if record.msgctxt == "Brush"])
@@ -70,6 +72,7 @@ class NativeSearchTests(unittest.TestCase):
             with patch.object(section_map, "_scan_rst", wraps=scanner) as scan:
                 index_builder.build_compiled_index(self.config, "vi", output, source_events=["y.rst"])
                 self.assertEqual([call.args[0].name for call in scan.call_args_list], ["y.rst"])
+            self.assertNotEqual(base.fingerprint(output), new_output)
 
     def test_damaged_index_and_newer_po_do_not_get_acknowledged(self):
         output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"

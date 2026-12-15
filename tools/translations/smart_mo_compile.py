@@ -249,11 +249,12 @@ import io         # BytesIO for in-memory shard composition (byte-compare before
 import os         # os.utime (mtime stamping), os.replace (atomic rename), os.fdopen.
 import pickle     # tiered-cache file format (mtime + hashes + old_map).
 import re         # slug / path regexes.
+from functools import cached_property
 import sys        # sys.stderr / sys.exit / __name__ entry point.
 import tempfile   # mkstemp / NamedTemporaryFile for atomic writes to .mo, .hash, .cache.
 import time       # tier-4 wall-time logging.
 import dataclasses  # dataclasses.replace() on the frozen build config
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath  # PurePosixPath for shard slug normalisation.
 
 # Cache schema version. v3 adds `layout_hash`, because `#:` locations are
@@ -303,6 +304,7 @@ from common.semantic_identity import (  # noqa: E402
     runtime_metadata, semantic_digest, snapshot_contexts,
 )
 from translations import compiler_receipt as _receipt  # noqa: E402
+from translations import fragment_owners  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
     LanguageBuildConfig,
@@ -350,6 +352,18 @@ class ShardRunConfig:
     @property
     def srcdir(self) -> Path:
         return self.build.source_dir
+
+    @cached_property
+    def published_includes(self):
+        english = self.build.for_language("en").doctree_dir
+        owners = fragment_owners.read(english)
+        return fragment_owners.read(self.doctree_dir) if owners is None else owners
+
+    @cached_property
+    def included_sources(self):
+        if self.published_includes is not None:
+            return self.published_includes
+        return fragment_owners.discover(self.srcdir)
 
     @property
     def locale_dir(self) -> Path:
@@ -572,6 +586,14 @@ def _resolve_location(
     return None
 
 
+def _document_paths(path: Path, config_record: ShardRunConfig) -> set[Path]:
+    if path.suffix == ".rst":
+        return {path}
+    relative = path.relative_to(config_record.srcdir).as_posix()
+    return {config_record.srcdir / (doc + ".rst")
+            for doc in config_record.included_sources.get(relative, ())}
+
+
 def _msgid_to_locations(
     catalog, config_record: ShardRunConfig,
 ) -> dict[str, set[Path]]:
@@ -584,7 +606,7 @@ def _msgid_to_locations(
     next time their own RST mtime changes).
     """
     out: dict[str, set[Path]] = {}
-    resolved_by_filename: dict[str, Path | None] = {}
+    resolved_by_filename: dict[str, set[Path]] = {}
     for message in catalog:
         if not message.id:                                       # Skip header.
             continue
@@ -595,10 +617,13 @@ def _msgid_to_locations(
             receipt.unresolved(msgid, "")
         for filename, _lineno in message.locations or ():        # `_lineno` not needed; mtime touch is per-file.
             if filename not in resolved_by_filename:
-                resolved_by_filename[filename] = _resolve_location(filename, config_record)
-            resolved = resolved_by_filename[filename]
-            if resolved is not None:
-                paths.add(resolved)
+                resolved = _resolve_location(filename, config_record)
+                resolved_by_filename[filename] = (
+                    _document_paths(resolved, config_record) if resolved is not None else set()
+                )
+            documents = resolved_by_filename[filename]
+            if documents:
+                paths.update(documents)
             elif receipt is not None and _is_effective_translation(message):
                 receipt.unresolved(msgid, filename)
         if paths:
@@ -1356,9 +1381,8 @@ def _msgids_to_docs_for_subset(
             resolved = _resolve_location(filename, config_record)
             if resolved is None:
                 continue
-            slug = _slug_from_resolved(resolved, srcdir_r)
-            if slug is not None:
-                slugs.add(slug)
+            slugs.update(slug for path in _document_paths(resolved, config_record)
+                         if (slug := _slug_from_resolved(path, srcdir_r)) is not None)
         if slugs:
             out[msgid] = slugs
     return out
@@ -1368,7 +1392,7 @@ def _rst_path_for_slug(config_record: ShardRunConfig, slug: str) -> Path:
     """Return the RST path for a Sphinx doc slug."""
     return (
         config_record.srcdir
-        / Path(*PurePosixPath(slug).parts).with_suffix(".rst")
+        / (slug + ".rst")
     )
 
 
@@ -1685,6 +1709,8 @@ def _shard_tier1_hit(
     """
     if cache is None:
         return False
+    if cache.get(fragment_owners.FILENAME, False) != config_record.published_includes:
+        return False
     if not _receipt.cache_ready(cache, exact=True):
         return False
     if cache.get(CacheKey.PO_MTIME_NS) != mtime_ns or cache.get(CacheKey.PO_SIZE) != size:
@@ -1697,6 +1723,8 @@ def _shard_tier2_hit(
 ) -> bool:
     """True iff the raw bytes hash matches the cache *and* shards exist."""
     if cache is None:
+        return False
+    if cache.get(fragment_owners.FILENAME, False) != config_record.published_includes:
         return False
     if not _receipt.cache_ready(cache):
         return False
@@ -2006,7 +2034,7 @@ def _main_shard(config_record: ShardRunConfig) -> int:
 
     with open(config_record.lock_path, "w") as lock_fp:
         fcntl.flock(lock_fp.fileno(), fcntl.LOCK_EX)
-        return _shard_locked_body(config_record)
+        return _shard_locked_body(replace(config_record))
 
 
 def _shard_locked_body(config_record: ShardRunConfig) -> int:

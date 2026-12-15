@@ -1,8 +1,11 @@
 """Restrict the opt-in HTTP shared route to manager-owned resource files."""
-from pathlib import Path, PurePosixPath
+from hashlib import sha256
+from os import fstat
+from pathlib import Path
 from urllib.parse import unquote
 from shared_resource_only_preview import ROOT,MARKER
-from shared_unified_preview import load_manifest
+
+RELOAD = '.stage6-resource-reload'
 
 
 def shared_path(build_dir, url):
@@ -21,7 +24,36 @@ def shared_path(build_dir, url):
     return None
 
 
-def resource_token(build_dir):
-    p=Path(build_dir)/'.stage6-resource-reload'
-    try: return p.stat().st_mtime if not p.is_symlink() else 0
-    except OSError: return 0
+def resource_token(build_dir, code):
+    path = Path(build_dir) / code / RELOAD
+    try:
+        return path.stat().st_mtime if not path.is_symlink() else 0
+    except OSError:
+        return 0
+
+
+def serve_revalidated_asset(handler, path, content_type):
+    try:
+        with open(path, 'rb') as stream:
+            stat = fstat(stream.fileno())
+            identity = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+            tag = '"' + sha256(repr(identity).encode()).hexdigest() + '"'
+            validators = {value.strip().removeprefix('W/')
+                          for value in handler.headers.get('If-None-Match', '').split(',')}
+            unchanged = '*' in validators or tag in validators
+            data = None if unchanged else stream.read()
+    except FileNotFoundError:
+        handler._send_404()
+        return
+    handler.send_response(304 if unchanged else 200)
+    handler.send_header('ETag', 'W/' + tag)
+    handler.send_header('Cache-Control', 'no-cache')
+    if data is not None:
+        handler.send_header('Content-Type', content_type)
+        handler.send_header('Content-Length', str(len(data)))
+    handler.end_headers()
+    if data is not None:
+        try:
+            handler.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass

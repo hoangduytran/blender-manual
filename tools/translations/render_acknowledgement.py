@@ -25,11 +25,12 @@ def run_sphinx(config, code, argv, env, run):
         if not receipt.is_file():
             raise RuntimeError("Translated Sphinx build returned without a render ticket")
         ticket = RenderTicket(**json.loads(receipt.read_text(encoding="utf-8")))
-        rendered = [doc for index, doc in enumerate(ticket.documents)
-                    if (directory / str(index)).is_file()]
-        if rendered:
+        completed = [doc for index, doc in enumerate(ticket.documents)
+                     if (directory / str(index)).is_file()
+                     or (directory / f"{index}.retired").is_file()]
+        if completed:
             from translations.smart_mo_compile import ShardRunConfig
-            acknowledge(ShardRunConfig.from_build_config(config, code), ticket, rendered, success=True)
+            acknowledge(ShardRunConfig.from_build_config(config, code), ticket, completed, success=True)
         return 0
 
 

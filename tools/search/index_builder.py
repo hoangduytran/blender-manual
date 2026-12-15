@@ -48,7 +48,7 @@ else:
     from search.searchable_record import SearchableRecord  # type: ignore[import]
     from search.section_map import SectionMap, build_section_map, resolve_section_key  # type: ignore[import]
 
-from common.semantic_identity import message_key, search_forms
+from common.semantic_identity import message_key, search_forms, semantic_digest
 from common.constants import (  # type: ignore[import-not-found]
     EMPTY_STRING,
     HTML_SUFFIX,
@@ -270,11 +270,31 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         if signature != state["input_signature"]:
             raise RuntimeError("PO changed before search indexing; recompile before retrying")
         fingerprint = state.get(receipt.SEARCH_FINGERPRINT, state["input_fingerprint"])
-        if source_events == [] and out_path.is_file():
-            artifact = {"fingerprint": fingerprint, "output_signature": receipt.input_signature(out_path)}
-            if state.get(receipt.SEARCH_ACK) == artifact:
-                print("SEARCH unchanged; index not written", flush=True)
-                return
+        acknowledgement = state.get(receipt.SEARCH_ACK)
+        accepted = (isinstance(acknowledgement, dict)
+                    and acknowledgement.get("fingerprint") == fingerprint
+                    and out_path.is_file()
+                    and acknowledgement.get("output_signature") == receipt.input_signature(out_path))
+        if accepted and source_events == []:
+            print("SEARCH unchanged; index not written", flush=True)
+            return
+
+        def check_input():
+            if receipt.input_signature(cfg.po_path) != signature:
+                raise RuntimeError("PO changed during search preparation; recompile before retrying")
+
+        dirty = None if source_events is None else [name for name in source_events if name.endswith(".rst")]
+        sections = build_live_sections(cfg.srcdir, out_path, dirty=dirty)
+        section_fingerprint = semantic_digest(
+            (name, [(section.start_line, section.end_line, section.anchor, section.title)
+                    for section in ranges])
+            for name, ranges in sections.items()
+        )
+        check_input()
+        if accepted and acknowledgement.get("section_fingerprint") == section_fingerprint:
+            print("SEARCH unchanged; index not written", flush=True)
+            return
+
         cache = _read_cache(cfg.cache_path)
         entries = None if cache is None else cache.get(receipt.SEARCH_ENTRIES)
         if (cache is None or cache.get(receipt.INPUT) != signature
@@ -284,12 +304,6 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             print("SEARCH inputs parsed from PO (compiler projection unavailable)", flush=True)
         else:
             print("SEARCH inputs reused from compiler", flush=True)
-        dirty = None if source_events is None else [name for name in source_events if name.endswith(".rst")]
-        sections = build_live_sections(cfg.srcdir, out_path, dirty=dirty)
-        def check_input():
-            if receipt.input_signature(cfg.po_path) != signature:
-                raise RuntimeError("PO changed during search preparation; recompile before retrying")
-
         check_input()
         build_index(cfg.po_path, cfg.srcdir, out_path, language, entries=entries, sections=sections,
                     before_publish=check_input)
@@ -297,6 +311,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             raise RuntimeError("PO changed during index publication; recompile before retrying")
         state[receipt.SEARCH_ACK] = {
             "fingerprint": fingerprint,
+            "section_fingerprint": section_fingerprint,
             "output_signature": receipt.input_signature(out_path),
         }
         receipt.durable_json(path, state)

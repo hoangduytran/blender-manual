@@ -667,7 +667,7 @@ class DocsHandler(BaseHTTPRequestHandler):
         target = qs.get("path", [""])[0].split("?")[0].split("#")[0]
         mtime = 0.0
         if target:
-            _, fs_path = self._url_to_fs(target)
+            lang, fs_path = self._url_to_fs(target)
             if fs_path and os.path.isfile(fs_path):
                 try:
                     mtime = os.path.getmtime(fs_path)
@@ -676,7 +676,7 @@ class DocsHandler(BaseHTTPRequestHandler):
 
         if mtime and getattr(self, "stage6_external_watch", False):
             from shared_stage6_http_preview import resource_token
-            mtime = max(mtime, resource_token(self.build_dir))
+            mtime = max(mtime, resource_token(self.build_dir, lang))
         body = f"{mtime:.6f}".encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -795,6 +795,10 @@ class DocsHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def _serve_static(self, fs_path: str, ctype: str) -> None:
+        if getattr(self, "stage6_external_watch", False):
+            from shared_stage6_http_preview import serve_revalidated_asset
+            serve_revalidated_asset(self, fs_path, ctype)
+            return
         with open(fs_path, "rb") as fh:
             data = fh.read()
         self.send_response(200)
@@ -824,7 +828,7 @@ class DocsHandler(BaseHTTPRequestHandler):
             snippet += _make_search_ui_snippet(lang)
         if getattr(self, "stage6_external_watch", False):
             from shared_stage6_http_preview import resource_token
-            token = max(token, resource_token(self.build_dir))
+            token = max(token, resource_token(self.build_dir, lang))
         snippet += _make_livereload_js(f"{token:.6f}")
         if lang != self.default_language:
             lang_dir = self.lang_dirs.get(lang) or os.path.join(self.build_dir, lang)

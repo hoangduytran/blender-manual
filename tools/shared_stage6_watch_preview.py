@@ -16,6 +16,7 @@ import subprocess
 import threading
 import time
 import xml.etree.ElementTree as ET
+from math import isfinite
 from pathlib import Path
 from dataclasses import dataclass, field
 from shared_resource_only_preview import ROOT, MARKER, override_inventory
@@ -25,10 +26,10 @@ from shared_static_preview import package_roots
 from shared_unified_preview import load_manifest, save_manifest
 from shared_actual_static_preview import prepare_actual
 from shared_stage6_document_preview import REFS
+from shared_stage6_http_preview import RELOAD
 
 LIVE = {'livehtml','liveall','stop'}
 CONTROL = '.stage6-control'
-RELOAD = '.stage6-resource-reload'
 STABLE = '.stable-image-links-v1'
 GEOMETRY = '.stage6-image-geometry.json'
 IMAGES = {'.png','.jpg','.jpeg','.gif','.svg','.svgz','.webp','.avif','.bmp','.tif','.tiff','.ico'}
@@ -119,7 +120,7 @@ class Routing:
             parts=rel.parts
             if parts and parts[0]=='locale' and len(parts)>=3 and parts[1] in self.codes and p.suffix=='.po':
                 b.po.add(parts[1]); continue
-            if parts and parts[0]=='manual' and p.suffix in {'.rst','.txt','.inc'}:
+            if parts and parts[0]=='manual' and p.suffix in {'.rst','.txt','.inc','.frag'}:
                 b.sources.add(Path(*parts[1:]).as_posix()); continue
             if parts and parts[0] in {'manual','tools','build_files'} and p.suffix in {'.py','.jinja','.html','.xml','.rst','.txt','.inc'}:
                 b.configuration=True; b.resources.add(p); b.documents.update(self.codes)
@@ -137,8 +138,13 @@ def image_size(path):
             return ('svg', *(root.attrib.get(k) for k in ('width','height','viewBox','preserveAspectRatio')))
         from PIL import Image
         with Image.open(path) as im:
-            return ('raster', im.size, im.info.get('dpi'), im.getexif().get(274))
-    except (OSError, ValueError, SyntaxError, StopIteration, ImportError, ET.ParseError):
+            dpi = im.info.get('dpi')
+            if dpi is not None:
+                dpi = tuple(map(float, dpi))
+                if not all(map(isfinite, dpi)):
+                    return None
+            return ('raster', im.size, dpi, im.getexif().get(274))
+    except (OSError, ValueError, TypeError, ZeroDivisionError, SyntaxError, StopIteration, ImportError, ET.ParseError):
         return None
 
 
@@ -286,7 +292,7 @@ class Coordinator:
     def __init__(self,router,prepare,build, *, initial_images=None, reload=None):
         self.router=router; self.root=router.repo/ROOT; self.prepare=prepare; self.build=build
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
-        self.reload=reload or (lambda: (self.root/RELOAD).touch())
+        self.reload=reload
         self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
         self.pending_sources = {c: set() for c in router.codes}
         self.counters=dict(batches=0,resource_calls=0,document_calls=0,failed_batches=0)
@@ -311,7 +317,24 @@ class Coordinator:
                 self.images.update(delta)
                 save_geometry_changes(self.root,self.router,b.resources,self.images)
                 # Override removal restores the shared resource; retain missing state.
-                self.reload()
+                if self.reload is not None:
+                    self.reload()
+                else:
+                    codes = {code for code, info in report['per_language'].items() if info['links_changed']}
+                    if any(info['copied'] or info['removed'] for info in report['shared'].values()):
+                        codes.update(self.router.codes)
+                    generated = report.get('generated_static')
+                    if isinstance(generated, dict):
+                        codes.update(code for code, info in generated.items() if info['generated_writes'])
+                    for path in b.resources:
+                        relative = below(path, self.router.repo/'locale')
+                        if relative is not None and relative.parts and relative.parts[0] in self.router.codes:
+                            codes.add(relative.parts[0])
+                    for code in sorted(codes):
+                        marker = self.root/code/RELOAD
+                        if marker.is_symlink():
+                            raise ValueError('Linked resource reload marker')
+                        marker.touch()
             self.pending_full.update(b.documents)
             self.pending_po.update(b.po)
             for c in self.router.codes:
@@ -328,6 +351,7 @@ class Coordinator:
                 self.build(c, files, c in self.pending_po, sources)
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
+            print('STAGE6 batch complete', flush=True)
             return True
         except Exception as exc:
             self.counters['failed_batches']+=1
@@ -383,6 +407,8 @@ def run_live(args,config,launcher):
         routing=Routing(repo,codes,roots)
         def prepare():
             return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes})
+        from translations.fragment_owners import read as read_includes
+        compiled_includes = {}
         def build(code,docs=None,po=False,sources=()):
             from translations.pending_invalidations import ticket
             from translations.smart_mo_compile import ShardRunConfig
@@ -404,9 +430,10 @@ def run_live(args,config,launcher):
             with lock(root/'.lock',shared=True):
                 if record.is_translated:
                     shard_config = ShardRunConfig.from_build_config(config, code)
+                    includes = read_includes(config.for_language('en').doctree_dir)
                     source_only = bool(sources) and not po and all(
                         (config.source_dir / name).is_file() for name in sources
-                    )
+                    ) and compiled_includes.get(code) == includes
                     if source_only:
                         try:
                             ticket(shard_config)
@@ -414,6 +441,7 @@ def run_live(args,config,launcher):
                             source_only = False  # Missing or damaged receipt needs reconciliation.
                     if not source_only and launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False):
                         raise RuntimeError(f'MO compilation failed: {code}')
+                    compiled_includes[code] = includes
                 if not po_only or ticket(ShardRunConfig.from_build_config(config,code)).documents:
                     argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,filenames=filenames,tags=('shared_stage5d','shared_stage6'))
                     status=launcher.run_sphinx(config,code,[*argv,'-D','shared_assets_enabled=0'],env,launcher.run)

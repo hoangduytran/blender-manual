@@ -133,6 +133,19 @@ class Stage6Tests(unittest.TestCase):
         first=image_state(self.repo,self.root,['en','vi'],persist=True)
         with patch('shared_stage6_watch_preview.image_size',side_effect=AssertionError('unexpected header read')):
             self.assertEqual(first,image_state(self.repo,self.root,['en','vi'],persist=True))
+
+    def test_geometry_with_rational_dpi_round_trips(self):
+        from PIL.TiffImagePlugin import IFDRational
+        raster = self.images/'raster.tiff'
+        raster.touch()
+        with patch('PIL.Image.open') as opened:
+            image = opened.return_value.__enter__.return_value
+            image.size = (300, 200)
+            image.info = {'dpi': (IFDRational(299, 2), IFDRational(301, 2))}
+            image.getexif.return_value = {274: 1}
+            geometry = image_size(raster)
+        self.assertEqual(geometry, ('raster', (300, 200), (149.5, 150.5), 1))
+        self.assertEqual(json.loads(json.dumps(geometry))[2], [149.5, 150.5])
     def test_shared_http_route_rejects_traversal_and_symlinks(self):
         from shared_stage6_http_preview import shared_path
         self.assertEqual(shared_path(self.root,'/shared/_images/a.svg'),self.root/'shared/_images/a.svg')
@@ -140,6 +153,47 @@ class Stage6Tests(unittest.TestCase):
             self.assertIsNone(shared_path(self.root,path))
         (self.root/'shared/_images/leak.svg').symlink_to(self.rst)
         self.assertIsNone(shared_path(self.root,'/shared/_images/leak.svg'))
+
+    def test_asset_revalidation_changes_after_replacement(self):
+        from shared_stage6_http_preview import serve_revalidated_asset
+
+        asset = self.root/'shared/_images/a.svg'
+        handler = Mock(headers={})
+        serve_revalidated_asset(handler, asset, 'image/svg+xml')
+        handler.send_response.assert_called_once_with(200)
+        tag = next(args[1] for args, _ in handler.send_header.call_args_list if args[0] == 'ETag')
+        handler.wfile.write.assert_called_once_with(asset.read_bytes())
+        handler.reset_mock()
+        handler.headers = {'If-None-Match': tag}
+        serve_revalidated_asset(handler, asset, 'image/svg+xml')
+        handler.send_response.assert_called_once_with(304)
+        handler.wfile.write.assert_not_called()
+        handler.reset_mock()
+        replacement = asset.with_suffix('.new')
+        replacement.write_bytes(b'new image')
+        replacement.replace(asset)
+        serve_revalidated_asset(handler, asset, 'image/svg+xml')
+        handler.send_response.assert_called_once_with(200)
+        handler.wfile.write.assert_called_once_with(b'new image')
+
+    def test_resource_reload_is_scoped_to_changed_consumers(self):
+        from shared_stage6_http_preview import resource_token
+
+        self.c.reload = None
+        override = self.static/'theme.css'
+        override.write_text('Vietnamese override')
+        self.event(override)
+        vi_token = resource_token(self.root, 'vi')
+        self.assertGreater(vi_token, 0)
+        self.assertEqual(resource_token(self.root, 'en'), 0)
+        self.event(self.a)
+        self.assertEqual(resource_token(self.root, 'vi'), vi_token)
+        self.assertEqual(resource_token(self.root, 'en'), 0)
+        self.a.write_text(svg(color='blue'))
+        self.event(self.a)
+        self.assertGreater(resource_token(self.root, 'en'), 0)
+        self.assertGreater(resource_token(self.root, 'vi'), vi_token)
+
     def test_ignored_outputs_and_configuration(self):
         b=self.router.route([self.root/'en/index.html',self.repo/'locale/vi/LC_MESSAGES/a.mo',self.repo/'tools/__pycache__/foo.pyc'])
         self.assertFalse(b.resources or b.documents or b.po)

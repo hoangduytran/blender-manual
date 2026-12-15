@@ -173,8 +173,21 @@ def _start_render(app):
 
 def _finish_render(app, exception):
     stack = getattr(app, "_translation_render_lock", None)
-    if stack is not None:
-        stack.close()
+    try:
+        if exception is None and app.builder.name == "html":
+            from translations.fragment_owners import publish
+            from translations.render_acknowledgement import RENDER_PROOF_ENV
+
+            publish(app)
+            directory = os.environ.get(RENDER_PROOF_ENV)
+            documents = getattr(app, "_translation_render_documents", ())
+            if directory:
+                for index, doc in enumerate(documents):
+                    if doc not in app.env.found_docs and not app.builder.get_output_path(doc).exists():
+                        (Path(directory) / f"{index}.retired").touch()
+    finally:
+        if stack is not None:
+            stack.close()
 
 
 def setup(app):

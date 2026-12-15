@@ -202,9 +202,12 @@ class Receipt:
         if slug is not None: self.mutations[kind].add(slug)
 
     def before_cache(self, payload):
+        from translations.fragment_owners import FILENAME
+
         self.check_input()
         result = {**{getattr(k, "value", k): v for k,v in payload.items()},
-                  INPUT: self.signature, UNRESOLVED: self.unresolved_rows()}
+                  INPUT: self.signature, UNRESOLVED: self.unresolved_rows(),
+                  FILENAME: getattr(self.cfg, 'published_includes', None)}
         if self.search_entries is not None:
             result[SEARCH_ENTRIES] = self.search_entries
             fingerprint = hashlib.sha256()

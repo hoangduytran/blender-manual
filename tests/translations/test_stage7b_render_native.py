@@ -326,3 +326,30 @@ class NativeRenderTests(unittest.TestCase):
         self.assertEqual(self.render(), 0)
         self.assertIn("Nội dung mới.", self.html().read_text())
         self.assertEqual(base.fingerprint(self.html("y")), old_y)
+
+    def test_included_fragment_updates_only_owning_documents(self):
+        fragment = self.src / "shared.rst.frag"
+        fragment.write_text("Shared fragment text.\n", encoding="utf-8")
+        for doc in ("x", "y"):
+            path = self.src / (doc + ".rst")
+            with path.open("a", encoding="utf-8") as stream:
+                stream.write("\n.. include:: shared.rst.frag\n")
+        self.source_before = {path.name: base.fingerprint(path) for path in self.src.glob("*.rst")}
+        self.catalog.add("Shared fragment text.", "Văn bản dùng chung.",
+                         locations=[("manual/shared.rst.frag", 1)])
+        self.write()
+        self.compile()
+        self.assertFalse(self.mo("shared.rst").exists())
+        self.assertEqual(self.render(), 0)
+        self.assertIn("Văn bản dùng chung.", self.html("x").read_text())
+        self.assertIn("Văn bản dùng chung.", self.html("y").read_text())
+        self.assertNotIn("Văn bản dùng chung.", self.html("z").read_text())
+
+        self.catalog.get("Shared fragment text.").string = "Văn bản dùng chung mới."
+        self.write()
+        self.compile()
+        self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x", "y"))
+        self.assertEqual(self.render(), 0)
+        self.assertFalse(self.state()["pending"])
+        self.assertEqual(self.last_reads, ["x", "y"])
+        self.assertIn("Văn bản dùng chung mới.", self.html("x").read_text())

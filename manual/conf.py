@@ -695,8 +695,6 @@ if tags.has("shared_stage5"):
 # Stage 5D: opt-in HTML consumers of the independent resource tree.
 if tags.has("shared_stage5d"):
     shared_assets_enabled = False
-    extensions.append("shared_stage5d_guard_preview")
-if tags.has("shared_stage6"):
-    if not tags.has("shared_stage5d"):
-        raise RuntimeError("Stage 6 requires the Stage 5D resource guard")
-    extensions.append("shared_stage6_document_preview")
+    extensions.extend(("shared_stage5d_guard_preview", "shared_stage6_document_preview"))
+elif tags.has("shared_stage6"):
+    raise RuntimeError("Stage 6 requires the Stage 5D resource guard")

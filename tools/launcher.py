@@ -207,7 +207,7 @@ def cmd_html(config: MultiLanguageBuildConfig, code: str, quiet: bool) -> None:
     print("To view, open:", config.for_language(code).output_dir / "index.html")
 
 
-def cmd_search_index(config: MultiLanguageBuildConfig) -> None:
+def cmd_search_index(config: MultiLanguageBuildConfig, *, compiled: bool = False) -> None:
     for record in config.languages:
         if not record.is_translated:
             print(f"  [search-index] {record.language}: built by Sphinx (search_index_builder), skipping.")
@@ -216,7 +216,10 @@ def cmd_search_index(config: MultiLanguageBuildConfig) -> None:
             print(f"  [search-index] {record.language}: no {record.output_dir.name}/ yet, skipping.")
             continue
         print(f"  [search-index] Building search index: {record.language} …")
-        run(commands.index_builder_argv(config, record.language),
+        argv = commands.index_builder_argv(config, record.language)
+        if compiled:
+            argv += ["--compiled", "--reconcile-headings"]
+        run(argv,
             commands.child_environment(config, record.language))
 
 
