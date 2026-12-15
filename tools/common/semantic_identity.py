@@ -13,10 +13,11 @@ from itertools import chain
 import json
 
 _PREFIX = "\x00"
+_ENCODER = json.JSONEncoder(ensure_ascii=True, separators=(",", ":"))
 
 
 def _encode(value) -> str:
-    return json.dumps(value, ensure_ascii=True, separators=(",", ":"))
+    return _ENCODER.encode(value)
 
 
 def message_key(msgid, context: str | None = None) -> str:

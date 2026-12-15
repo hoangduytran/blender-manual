@@ -211,8 +211,9 @@ class Receipt:
         if self.search_entries is not None:
             result[SEARCH_ENTRIES] = self.search_entries
             fingerprint = hashlib.sha256()
+            encode = json.JSONEncoder(ensure_ascii=True, separators=(",", ":")).encode
             for entry in self.search_entries:
-                fingerprint.update(json.dumps(vars(entry), ensure_ascii=True, separators=(",", ":")).encode())
+                fingerprint.update(encode(vars(entry)).encode())
             result[SEARCH_FINGERPRINT] = fingerprint.hexdigest()
         return result
 

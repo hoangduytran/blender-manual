@@ -476,7 +476,7 @@ def _hash_catalog(catalog) -> str:
              if _is_effective_translation(m)]
     return semantic_digest(pairs, metadata=runtime_metadata(catalog))
 
-def _hash_shard_layout(catalog, config_record: ShardRunConfig) -> str:
+def _hash_shard_layout(current_map, msgid_to_docs) -> str:
     """Hash the effective msgid -> document-slug mapping for shard placement.
 
     In the monolithic PO, `#:` location comments look like translator metadata,
@@ -485,14 +485,8 @@ def _hash_shard_layout(catalog, config_record: ShardRunConfig) -> str:
     still collapse away, but moving an effective translation to another RST
     invalidates the hash and forces a full shard layout refresh.
     """
-    msgid_to_docs = _build_msgid_to_docs(catalog, config_record)
-    rows: list[tuple[str, tuple[str, ...]]] = []
-    for message in catalog:
-        if not _is_effective_translation(message):
-            continue
-        msgid = _msgid_of(message)
-        rows.append((msgid, tuple(sorted(msgid_to_docs.get(msgid, ())))))
-    return semantic_digest(rows)
+    return semantic_digest((msgid, tuple(sorted(msgid_to_docs.get(msgid, ()))))
+                           for msgid in current_map)
 
 
 def _msgid_to_translation(catalog) -> dict[str, str]:
@@ -972,10 +966,11 @@ def _build_msgid_to_docs(
     """
     loc_map = _msgid_to_locations(catalog, config_record)
     srcdir_r = config_record.srcdir
+    slugs_by_path = {path: _slug_from_resolved(path, srcdir_r)
+                     for path in {path for paths in loc_map.values() for path in paths}}
     out: dict[str, set[str]] = {}
     for msgid, paths in loc_map.items():
-        slugs = {s for s in (_slug_from_resolved(p, srcdir_r) for p in paths)
-                 if s is not None}
+        slugs = {slug for path in paths if (slug := slugs_by_path[path]) is not None}
         if slugs:
             out[msgid] = slugs
     return out
@@ -1087,7 +1082,7 @@ def _add_orphan_shard(
 
 
 def _catalog_to_shards(
-    catalog, config_record: ShardRunConfig,
+    catalog, config_record: ShardRunConfig, msgid_to_docs, msg_by_id,
 ) -> tuple[dict[str, object], dict[str, set[str]], dict[str, set[str]], int]:
     """Split `catalog` into one sub-Catalog per doc slug.
 
@@ -1096,9 +1091,7 @@ def _catalog_to_shards(
     Every RST under `srcdir` gets a shard (empty if untranslated). msgids
     with no resolvable `#:` location land in the `__orphan__` shard.
     """
-    msgid_to_docs = _build_msgid_to_docs(catalog, config_record)
     doc_to_msgids = _build_doc_to_msgids(msgid_to_docs)
-    msg_by_id = _index_messages_by_id(catalog)
 
     shards = _populate_translated_shards(catalog, doc_to_msgids, msg_by_id)
     _add_empty_shards_for_untranslated(catalog, shards, config_record)
@@ -1367,38 +1360,6 @@ def _changed_msgids_from_maps(
     }
     changed.update(msgid for msgid in old_map if msgid not in current_map)
     return changed
-
-
-def _msgids_to_docs_for_subset(
-    catalog, msgids: set[str], config_record: ShardRunConfig,
-) -> dict[str, set[str]]:
-    """Build `{msgid: doc slugs}` for only the requested msgids.
-
-    This uses the `#:` location lines in the PO. It intentionally accepts
-    msgids even when their current msgstr is empty/fuzzy, because those
-    entries still tell us which RST needs a touch and which shard must lose
-    the now-ineffective translation.
-    """
-    if not msgids:
-        return {}
-    srcdir_r = config_record.srcdir
-    out: dict[str, set[str]] = {}
-    for message in catalog:
-        if not message.id:
-            continue
-        msgid = _msgid_of(message)
-        if msgid not in msgids:
-            continue
-        slugs: set[str] = set()
-        for filename, _lineno in message.locations or ():
-            resolved = _resolve_location(filename, config_record)
-            if resolved is None:
-                continue
-            slugs.update(slug for path in _document_paths(resolved, config_record)
-                         if (slug := _slug_from_resolved(path, srcdir_r)) is not None)
-        if slugs:
-            out[msgid] = slugs
-    return out
 
 
 def _rst_path_for_slug(config_record: ShardRunConfig, slug: str) -> Path:
@@ -1828,7 +1789,8 @@ def _log_shard_tier4_partial(
 
 def _shard_tier4_partial_run(
     config_record: ShardRunConfig, *, catalog, cache: dict | None,
-    current_map: dict[str, str], raw_hash: str, semantic_hash: str,
+    current_map: dict[str, str], msgid_to_docs, msg_by_id,
+    raw_hash: str, semantic_hash: str,
     layout_hash: str, source_bytes: bytes | None = None,
 ) -> bool:
     """Try the cache-guided partial tier-4 path.
@@ -1865,9 +1827,6 @@ def _shard_tier4_partial_run(
         return False
 
     start = time.monotonic()
-    current_changed_docs = _msgids_to_docs_for_subset(
-        catalog, changed_msgids, config_record,
-    )
     new_msgid_to_docs = _copy_doc_index(old_msgid_to_docs)
     new_doc_to_msgids = _copy_doc_index(old_doc_to_msgids)
     new_doc_hashes = dict(old_doc_hashes)
@@ -1875,7 +1834,7 @@ def _shard_tier4_partial_run(
         changed_msgids=changed_msgids,
         current_map=current_map,
         old_msgid_to_docs=old_msgid_to_docs,
-        current_changed_docs=current_changed_docs,
+        current_changed_docs=msgid_to_docs,
         new_msgid_to_docs=new_msgid_to_docs,
         new_doc_to_msgids=new_doc_to_msgids,
     )
@@ -1888,7 +1847,6 @@ def _shard_tier4_partial_run(
             affected_docs, config_record, len(changed_msgids),
         )
 
-    msg_by_id = _index_messages_by_id(catalog)
     written = skipped = deleted = 0
     for slug in sorted(affected_docs):
         doc_msgids = set(new_doc_to_msgids.get(slug, set()))
@@ -1958,7 +1916,8 @@ def _shard_tier4_partial_run(
 
 def _shard_tier4_run(
     config_record: ShardRunConfig, *, cache: dict | None, catalog,
-    current_map: dict[str, str], raw_hash: str, semantic_hash: str,
+    current_map: dict[str, str], msgid_to_docs, msg_by_id,
+    raw_hash: str, semantic_hash: str,
     layout_hash: str, source_layout_changed: bool = False, source_bytes: bytes | None = None,
 ) -> int:
     """Tier 4 of the shard path: load PO, split into shards, write/skip/delete.
@@ -1975,13 +1934,14 @@ def _shard_tier4_run(
     start = time.monotonic()
 
     if (not source_layout_changed and not config_record.force_rebuild and _shard_tier4_partial_run(
-            config_record, catalog=catalog, cache=cache,
+            config_record, catalog=catalog, cache=cache, msgid_to_docs=msgid_to_docs,
+            msg_by_id=msg_by_id,
             current_map=current_map, raw_hash=raw_hash,
             semantic_hash=semantic_hash, layout_hash=layout_hash, source_bytes=source_bytes)):
         return 0
 
     shards, msgid_to_docs, doc_to_msgids, orphan_count = _catalog_to_shards(
-        catalog, config_record,
+        catalog, config_record, msgid_to_docs, msg_by_id,
     )
     doc_hashes = _build_doc_hashes(shards)
     receipt = _receipt.active()
@@ -2167,15 +2127,17 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         return 0
 
     catalog = load_po(str(config_record.po_path))
-    current_map = _msgid_to_translation(catalog)
-    semantic_hash = _hash_catalog(catalog)
+    msg_by_id = _index_messages_by_id(catalog)
+    current_map = {identity: _msgstr_of(message) for identity, message in msg_by_id.items()}
+    semantic_hash = semantic_digest(current_map.items(), metadata=runtime_metadata(catalog))
     receipt = _receipt.active()
     if receipt is not None:
         from search.po_parser import entries_from_catalog
         receipt.search_entries = entries_from_catalog(catalog)
         receipt.start_references()
     try:
-        layout_hash = _hash_shard_layout(catalog, config_record)
+        msgid_to_docs = _build_msgid_to_docs(catalog, config_record)
+        layout_hash = _hash_shard_layout(current_map, msgid_to_docs)
     finally:
         if receipt is not None: receipt.end_references()
     if (not source_layout_changed and not config_record.force_rebuild
@@ -2193,7 +2155,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
 
     return _shard_tier4_run(
         config_record, cache=cache, catalog=catalog,
-        current_map=current_map, raw_hash=raw_hash,
+        current_map=current_map, msgid_to_docs=msgid_to_docs, msg_by_id=msg_by_id, raw_hash=raw_hash,
         semantic_hash=semantic_hash, layout_hash=layout_hash,
         source_layout_changed=source_layout_changed, source_bytes=source_bytes,
     )
