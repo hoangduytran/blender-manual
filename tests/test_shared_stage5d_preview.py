@@ -52,6 +52,20 @@ class IntegrationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError): app.builder.copy_image_files()
             (root/'en/_static/pygments.css').write_text('modified')
             with self.assertRaises(RuntimeError): finish(app,None)
+
+    def test_new_override_waits_for_resource_publication(self):
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t).resolve()
+            root = self.fixture(repo)
+            app = self.app(repo, root, 'vi')
+            install(app)
+            override = repo/'locale/vi/_images/p.svg'
+            override.parent.mkdir(parents=True)
+            override.write_text('new override')
+            finish(app, None)
+            (root/'vi/_static/unexpected.css').touch()
+            with self.assertRaises(RuntimeError):
+                finish(app, None)
     def test_override_link(self):
         with tempfile.TemporaryDirectory() as t:
             repo=Path(t).resolve(); root=self.fixture(repo); app=self.app(repo,root,'vi')
@@ -82,6 +96,7 @@ class IntegrationTests(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()): run_stage(args,config,launcher,prepare_fn=prepare,branch_reader=lambda:BRANCH)
                 self.assertEqual(events[0],['resources','en','vi'])
                 if cmd=='resources': self.assertEqual(len(events),1)
+                elif cmd=='html': self.assertEqual([e[:2] for e in events[1:]],[['mo','vi'],['html','vi']])
                 else: self.assertEqual([e[:2] for e in events[1:]],[['html','en'],['mo','vi'],['html','vi']])
             events.clear()
             def failure(*a,**k): raise RuntimeError('English failed')

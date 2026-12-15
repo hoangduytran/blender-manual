@@ -53,6 +53,42 @@ class ActualStaticTests(unittest.TestCase):
         self.go();self.assertEqual(self.calls,['vi']);self.calls.clear()
         (self.repo/'manual/conf.py').write_text('new config')
         self.go();self.assertEqual(self.calls,['en','vi'])
+
+    def test_image_override_replaces_only_its_link_from_first_build(self):
+        self.go()
+        images = self.repo / ROOT / 'vi/_images'
+        link = images / 'a.svg'
+        self.assertFalse(images.is_symlink())
+        self.assertTrue(link.is_symlink())
+        before = link.lstat().st_ino
+        self.assertEqual(self.go()['per_language']['vi']['links_changed'], 0)
+        self.assertEqual(link.lstat().st_ino, before)
+        override = self.repo / 'locale/vi/_images/a.svg'
+        override.parent.mkdir(parents=True)
+        override.write_text('override')
+        self.assertEqual(self.go()['per_language']['vi']['links_changed'], 1)
+        self.assertEqual(link.resolve(), override)
+        before = link.lstat().st_ino
+        override.write_text('edited override')
+        self.assertEqual(self.go()['per_language']['vi']['links_changed'], 0)
+        self.assertEqual(link.lstat().st_ino, before)
+        override.unlink()
+        self.assertEqual(self.go()['per_language']['vi']['links_changed'], 1)
+        self.assertEqual(link.resolve(), self.repo / ROOT / 'shared/_images/a.svg')
+
+    def test_foreign_build_validates_english_preparation_without_publishing(self):
+        with self.assertRaisesRegex(ValueError, 'Build English first'):
+            self.go(shared_readonly=True)
+        self.go()
+        (self.repo / ROOT / 'en/index.html').touch()
+        result = self.go(shared_readonly=True)
+        self.assertEqual(set(result['per_language']), {'vi'})
+        self.assertEqual(result['shared']['_images']['copied'], 0)
+        canonical = self.repo / ROOT / 'shared/_images/a.svg'
+        canonical.unlink()
+        with self.assertRaisesRegex(ValueError, 'English shared resource'):
+            self.go(shared_readonly=True)
+        self.assertFalse(canonical.exists())
     def test_english_failure_stops_foreign(self):
         def bad(*args): raise RuntimeError('English failed')
         with self.assertRaises(RuntimeError):

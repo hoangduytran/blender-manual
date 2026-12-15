@@ -167,14 +167,31 @@ def decode_geometry(record):
     return {(owner or None,n):freeze(v['geometry']) for k,v in record.items() for owner,n in [k.split('/',1)]}
 
 
-def image_state(repo, root, codes, *, persist=False):
-    """Reuse saved headers by stat identity; no byte reads on warm startup."""
-    old=load_manifest(root/GEOMETRY); new={}
+def geometry_snapshot(repo, root, codes):
+    old=load_manifest(root/GEOMETRY)
+    new = {key: value for key, value in old.items()
+           if (owner := key.split('/', 1)[0]) and owner not in codes}
     for (owner,name),path in geometry_paths(repo,root,codes).items():
         key=geometry_key(owner,name); sig=signature(path)
         new[key]=old[key] if old.get(key,{}).get('signature')==sig else {'signature':sig,'geometry':image_size(path)}
+    return old, new
+
+
+def image_state(repo, root, codes, *, persist=False):
+    """Reuse saved headers by stat identity; no byte reads on warm startup."""
+    old, new = geometry_snapshot(repo, root, codes)
     if persist: save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
     return decode_geometry(new)
+
+
+def startup_geometry(repo, root, codes):
+    old, new = geometry_snapshot(repo, root, codes)
+    previous, current = decode_geometry(old), decode_geometry(new)
+    changes = {key: current.get(key, ('missing',)) for key in previous.keys() | current.keys()
+               if previous.get(key, ('missing',)) != current.get(key, ('missing',))}
+    removed = {key for key, value in changes.items() if value == ('missing',)}
+    docs = affected_documents(root, codes, changes, removed, previous)
+    return current, docs, (old, json.loads(json.dumps(new)))
 
 
 def save_geometry_changes(root,router,paths,images):
@@ -295,13 +312,15 @@ class Coordinator:
         self.reload=reload
         self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
         self.pending_sources = {c: set() for c in router.codes}
+        self.pending_geometry = set()
         self.counters=dict(batches=0,resource_calls=0,document_calls=0,failed_batches=0)
     def process(self, paths):
         self.pending.update(paths)
         b=self.router.route(self.pending)
         if b.stop: return False
         if not (b.resources or b.documents or b.sources or b.po or b.configuration or self.pending_full
-                or any(self.pending_documents.values()) or any(self.pending_sources.values()) or self.pending_po):
+                or any(self.pending_documents.values()) or any(self.pending_sources.values())
+                or self.pending_po or self.pending_geometry):
             self.pending.clear(); return True
         self.counters['batches']+=1
         try:
@@ -315,7 +334,7 @@ class Coordinator:
                 docs=affected_documents(self.root,self.router.codes,delta,removed,self.images)
                 for c in self.router.codes: self.pending_documents[c].update(docs[c])
                 self.images.update(delta)
-                save_geometry_changes(self.root,self.router,b.resources,self.images)
+                self.pending_geometry.update(b.resources)
                 # Override removal restores the shared resource; retain missing state.
                 if self.reload is not None:
                     self.reload()
@@ -351,6 +370,9 @@ class Coordinator:
                 self.build(c, files, c in self.pending_po, sources)
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
+            if self.pending_geometry:
+                save_geometry_changes(self.root, self.router, self.pending_geometry, self.images)
+                self.pending_geometry.clear()
             print('STAGE6 batch complete', flush=True)
             return True
         except Exception as exc:
@@ -457,17 +479,25 @@ def run_live(args,config,launcher):
         try:
             # Watch before initial work to avoid missing edits during startup.
             with EventStream(routing) as events:
-                report=prepare()
-                if report['producer']!='en' or report['languages']!=codes or report['sphinx_build_calls']!=0: raise RuntimeError('Invalid startup resource receipt')
-                print('STAGE6 startup resources '+json.dumps(report,sort_keys=True),flush=True)
+                import shared_warm_start as warm
+                source = warm.inputs(config, codes, roots)
+                verified = (root / GEOMETRY).is_file() and warm.matches(config, codes, source)
                 launcher.announce(config,write=True)
-                # Native incremental freshness check, no -E or -a. The first
-                # build may be cold if this opt-in tree has no documents yet.
                 previous=decode_geometry(load_manifest(root/GEOMETRY))
-                current=image_state(repo,root,codes,persist=True)
-                changes={k:current.get(k,('missing',)) for k in previous.keys()|current.keys() if previous.get(k,('missing',))!=current.get(k,('missing',))}
-                docs=affected_documents(root,codes,changes,{k for k,v in changes.items() if v==('missing',)},previous)
-                for code in codes: build(code,sorted(docs[code]) or None,po=False)
+                if verified:
+                    current = previous
+                    includes = read_includes(config.for_language('en').doctree_dir)
+                    compiled_includes.update(dict.fromkeys(codes, includes))
+                    print('STAGE6 startup verified; build stages skipped', flush=True)
+                else:
+                    report=prepare()
+                    if report['producer']!='en' or report['languages']!=codes or report['sphinx_build_calls']!=0: raise RuntimeError('Invalid startup resource receipt')
+                    print('STAGE6 startup resources '+json.dumps(report,sort_keys=True),flush=True)
+                    current, docs, geometry = startup_geometry(repo, root, codes)
+                    for code in codes: build(code,sorted(docs[code]) or None,po=False)
+                    save_manifest(root / GEOMETRY, *geometry)
+                    if source is not None and warm.inputs(config, codes, roots) == source:
+                        warm.store(config, codes, source)
                 coordinator=Coordinator(routing,prepare,build,initial_images=current)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)

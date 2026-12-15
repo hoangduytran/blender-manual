@@ -20,6 +20,24 @@ class NativeRenderTests(unittest.TestCase):
     mo = base.NativeIdentityTests.mo
     mo_state = base.NativeIdentityTests.mo_state
 
+    def test_failed_renderer_stops_workers_before_proof_cleanup(self):
+        from launcher import run
+        from translations.render_acknowledgement import RENDER_PROOF_ENV
+
+        proof = self.root / "late-proof"
+        worker = (
+            "import os, pathlib, sys, time\n"
+            "if os.fork() == 0:\n"
+            "    time.sleep(0.6)\n"
+            "    pathlib.Path(sys.argv[1]).touch()\n"
+            "    os._exit(0)\n"
+            "os._exit(17)\n"
+        )
+        env = {**os.environ, RENDER_PROOF_ENV: str(self.root)}
+        self.assertEqual(run([sys.executable, "-c", worker, str(proof)], env, check=False), 17)
+        time.sleep(0.7)
+        self.assertFalse(proof.exists())
+
     def render(self, mode="normal", after_child=None, during_child=None, source_events=()):
         self.config.write_snapshots()
         settings = (

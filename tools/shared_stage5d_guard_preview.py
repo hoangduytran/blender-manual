@@ -72,11 +72,18 @@ def fingerprint(paths):
     return {str(p):(p.lstat().st_ino,p.lstat().st_mtime_ns,signature(p)) for p in paths}
 
 
+def resource_layout(out):
+    return {path.relative_to(out).as_posix()
+            for kind in ('_images', '_static')
+            for path in (out / kind).rglob('*')}
+
+
 def install(app):
     expected = prepared(app)
     builder = app.builder
     before = fingerprint(expected.values())
     app._stage5d_resources = (expected, before)
+    app._stage5d_resource_layout = resource_layout(scope(app))
     def images():
         for name in builder.images.values():
             if '_images/'+name not in expected:
@@ -111,7 +118,10 @@ def finish(app, exception):
     if exception is not None:
         return
     expected, before = app._stage5d_resources
-    if fingerprint(expected.values()) != before or prepared(app) != expected:
+    # New editor-side overrides belong to the next resource event. The
+    # publication lock protects the links that this render actually consumed.
+    if (fingerprint(expected.values()) != before
+            or resource_layout(scope(app)) != app._stage5d_resource_layout):
         raise RuntimeError('A document build modified prepared resources')
     print('STAGE5D: prepared resource metadata unchanged', flush=True)
 

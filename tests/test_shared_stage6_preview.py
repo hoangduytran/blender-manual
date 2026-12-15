@@ -199,4 +199,14 @@ class Stage6Tests(unittest.TestCase):
         self.assertFalse(b.resources or b.documents or b.po)
         b=self.router.route([self.repo/'manual/conf.py']);self.assertTrue(b.configuration);self.assertEqual(b.documents,{'en','vi'})
 
+    def test_geometry_is_committed_after_document_retry(self):
+        self.a.write_text(svg(25))
+        self.c.build = Mock(side_effect=RuntimeError('interrupted render'))
+        with patch('shared_stage6_watch_preview.save_geometry_changes') as save:
+            self.event(self.a)
+            save.assert_not_called()
+            self.c.build = self.build
+            self.event(self.a)
+            save.assert_called_once()
+
 if __name__=='__main__':unittest.main()

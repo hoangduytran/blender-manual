@@ -52,6 +52,8 @@ def finish(app, exception):
     path = scope(app)/REFS
     new = referenced_images(app.env)
     save_manifest(path, load_manifest(path), new)
+    from shared_warm_start import record_dependencies
+    record_dependencies(app, path.parent)
 
 
 def setup(app):

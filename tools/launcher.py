@@ -32,6 +32,7 @@ import dataclasses
 import json
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -51,7 +52,7 @@ from common.build_config import (  # noqa: E402
     format_diff,
 )
 from common.constants import FILE_ENCODING  # noqa: E402
-from translations.render_acknowledgement import run_sphinx  # noqa: E402
+from translations.render_acknowledgement import RENDER_PROOF_ENV, run_sphinx  # noqa: E402
 
 PROJECT_ROOT = _TOOLS.parent
 
@@ -157,12 +158,41 @@ def announce(config: MultiLanguageBuildConfig, *, write: bool, verbose: bool = T
 # Process helpers
 # ---------------------------------------------------------------------------
 
+def _run_render_process(argv: Sequence[str], env: dict[str, str]) -> int:
+    # Parallel Sphinx workers share the parent's write-proof directory and
+    # environment pickle. They must stop before the caller discards its proof.
+    with subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, start_new_session=True) as process:
+        try:
+            return process.wait()
+        finally:
+            if process.returncode != 0:
+                for sig in (signal.SIGTERM, signal.SIGKILL):
+                    try:
+                        os.killpg(process.pid, sig)
+                    except ProcessLookupError:
+                        break
+                    deadline = time.monotonic() + 0.5
+                    while time.monotonic() < deadline:
+                        process.poll()
+                        try:
+                            os.killpg(process.pid, 0)
+                        except ProcessLookupError:
+                            break
+                        time.sleep(0.02)
+                    else:
+                        continue
+                    break
+
+
 def run(argv: Sequence[str], env: dict[str, str], *, check: bool = True) -> int:
     print("+", commands.describe_argv(argv), flush=True)
-    result = subprocess.run(list(argv), cwd=PROJECT_ROOT, env=env)
-    if check and result.returncode != 0:
-        raise SystemExit(result.returncode)
-    return result.returncode
+    if env.get(RENDER_PROOF_ENV):
+        status = _run_render_process(argv, env)
+    else:
+        status = subprocess.run(list(argv), cwd=PROJECT_ROOT, env=env).returncode
+    if check and status != 0:
+        raise SystemExit(status)
+    return status
 
 
 def spawn(argv: Sequence[str], env: dict[str, str]) -> subprocess.Popen:

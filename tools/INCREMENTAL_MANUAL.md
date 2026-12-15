@@ -89,6 +89,60 @@ for tests that edit a PO, source file or image override. Keep the original
 catalog, build output and compiler receipts in the development checkout for
 normal work.
 
+## Verify the managed acceptance criteria
+
+Use `--local` with the same Python environment for the cold and warm
+comparisons. Managed resource preparation creates the Vietnamese per-file
+links on the first build. The English renderer uses the shared physical
+paths. A managed `html --lang vi` consumes the published English assets and
+rejects a missing or stale shared inventory.
+
+A verified local warm build or watcher startup reuses its completed output.
+It checks metadata for sources, tool inputs, declared external dependencies
+and generated artifacts. A mismatch falls back to native incremental
+freshness checks. Online startups continue to ask Sphinx to check their
+dependencies. An active watcher waits for filesystem events.
+
+Run the real Manual matrix against a disposable checkout containing the
+Vietnamese catalog and a successful managed English and Vietnamese build.
+
+```bash
+touch "$ISOLATED_MANUAL/.manual-acceptance-fixture"
+python tests/manual_shared_acceptance.py "$ISOLATED_MANUAL" full > manual-acceptance.jsonl
+```
+
+The JSON Lines trace records actual builds and output mutations alongside
+expected document scope. It exercises an interruption of the isolated
+Sphinx process and starts a new watcher to verify recovery with the same PO.
+
+Translated renders run in their own process group. The launcher stops that
+group after a render error so worker processes cannot keep writing HTML,
+doctrees or proof markers after the parent has exited. On restart, the
+compiler receipt still carries pending documents until a successful render
+has been verified.
+
+### Reacceptance measurements
+
+The managed cold run populated 3,261 shared images and 38 shared static
+files. English referenced those files directly and Vietnamese consumed 3,299
+per-file links. Sphinx took 419.23 seconds for English and 459.25 seconds for
+Vietnamese. The complete managed run took 902.00 seconds, including resources
+and search publication. The stock English and Vietnamese launcher runs took
+437.20 and 462.44 seconds respectively.
+
+The next verified managed build took 0.46 seconds. A verified Vietnamese-only
+build took 0.49 seconds. A warm live restart reached HTTP in 2.32 seconds
+without invoking Sphinx or the compiler, replacing links, or writing asset,
+HTML, doctree or index outputs.
+
+A timestamp-preserving Vietnamese edit to the independent copyright page
+changed one MO shard, parsed one RST document and rendered one document page
+out of 2,451. Sphinx also published three auxiliary HTML pages, and the
+Vietnamese search index refreshed. All shared resources and links retained
+their identities. A separate Node Wrangler edit also rendered its parent
+navigation page. The interruption replay recovered that Node Wrangler change
+from its pending generation after a watcher restart.
+
 ## Native Manual acceptance
 
 The macOS trial ran Sphinx 9.1.0 with four jobs in an isolated checkout of the

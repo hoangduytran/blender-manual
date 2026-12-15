@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 import subprocess
 from time import perf_counter
-from shared_resources_preview import BRANCH, inventory
+from shared_resources_preview import BRANCH, inventory, signature
 from shared_generated_preview import language_codes, GENERATED
 from shared_static_preview import collect, package_roots, validate_names, real_dir, reconcile, link_tree
 from shared_unified_preview import sync_shared, load_manifest, save_manifest, image_links
@@ -21,6 +21,7 @@ ROOT = 'build-resource-preview-independent'
 MARKER = '.resource-only-v1'
 ACTUAL_MANIFEST = '.actual-static.json'
 ACTUAL_GENERATED = GENERATED | {'pygments_dark.css', '_stemmer.js'}
+STABLE_LAYOUT = '.stable-image-links-v1'
 
 
 def owned_generated(out):
@@ -49,7 +50,19 @@ def override_inventory(repo, code, kind):
     return sources
 
 
-def prepare(repo, languages, *, roots=None, after_language=None):
+def _verify_shared_files(directory, sources, manifest):
+    if directory.is_symlink() or not directory.is_dir() or sources.keys() != manifest.keys():
+        raise ValueError(f'English shared resource inventory is missing or out of date: {directory}')
+    for name, source in sources.items():
+        path = directory / name
+        if (not path.is_file() or path.resolve() != path
+                or [signature(source), signature(path)] != manifest[name]):
+            raise ValueError(f'English shared resource is missing or out of date: {path}')
+    return dict(files=len(manifest), copied=0, reused=len(manifest), removed=0)
+
+
+def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=False,
+            shared_readonly=False):
     started = perf_counter()
     repo = Path(repo).resolve()
     root = repo / ROOT
@@ -57,6 +70,8 @@ def prepare(repo, languages, *, roots=None, after_language=None):
     marker = root / MARKER
     if root.is_symlink() or (root.exists() and (not root.is_dir() or not marker.is_file() or marker.is_symlink())):
         raise ValueError(f'Refusing unmarked or linked resource root: {root}')
+    if shared_readonly and not (root/'en/index.html').is_file():
+        raise ValueError('Build English first to prepare the shared resources')
     for source in (repo/'manual', repo/'manual/images', repo/'build_files', repo/'build_files/theme'):
         if source.is_symlink():
             raise ValueError(f'Linked project source root: {source}')
@@ -86,18 +101,27 @@ def prepare(repo, languages, *, roots=None, after_language=None):
         fcntl.flock(lock, fcntl.LOCK_EX)
         if root.is_symlink() or not marker.is_file() or marker.is_symlink():
             raise ValueError('Resource marker changed')
+        layout = root / STABLE_LAYOUT
+        if layout.is_symlink() or (layout.exists() and not layout.is_file()):
+            raise ValueError('Invalid image layout marker')
+        if stable_layout and not layout.exists():
+            layout.touch()
         report = dict(languages=codes, producer='en', shared={}, per_language={},
                       manual_rst_read=0, manual_html_written=0, sphinx_invocations=0,
                       generated_static='deferred; actual-config generation not enabled')
-        real_dir(root/'shared')
+        if not shared_readonly:
+            real_dir(root/'shared')
         # English alone updates both canonical trees. Foreign consumers start afterwards.
         for kind, common in sources.items():
             manifest = root/('.'+kind[1:]+'.json')
             old = load_manifest(manifest)
-            new, stats = sync_shared(root/'shared'/kind, common, old)
-            save_manifest(manifest,old,new)
+            if shared_readonly:
+                stats = _verify_shared_files(root/'shared'/kind, common, old)
+            else:
+                new, stats = sync_shared(root/'shared'/kind, common, old)
+                save_manifest(manifest,old,new)
             report['shared'][kind] = stats
-        for code in codes:
+        for code in (codes[1:] if shared_readonly else codes):
             out = root/code
             real_dir(out)
             links = 0
@@ -116,9 +140,7 @@ def prepare(repo, languages, *, roots=None, after_language=None):
                 elif kind=='_images':
                     # Stage 6 chooses persistent per-file links once, so adding
                     # the first override does not replace thousands of links.
-                    stable = root/'.stable-image-links-v1'
-                    if stable.is_symlink(): raise ValueError('Linked image layout marker')
-                    if stable.is_file():
+                    if layout.is_file():
                         if dst.is_symlink(): dst.unlink(); links += 1
                         real_dir(dst)
                         links += reconcile(dst, {**{n:shared/n for n in common},**own})
@@ -128,7 +150,7 @@ def prepare(repo, languages, *, roots=None, after_language=None):
                     real_dir(dst)
                     # Keep foreign static links stable too, including nested
                     # CSS/JS/font paths, after the Stage 6 one-time migration.
-                    if (root/'.stable-image-links-v1').is_file():
+                    if layout.is_file():
                         tree={}
                         for name,source in {**{n:shared/n for n in common},**own}.items():
                             here=tree

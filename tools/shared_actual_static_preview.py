@@ -320,7 +320,8 @@ def cleanup(scratch):
     scratch.cleanup()
 
 
-def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,refresh=False):
+def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,refresh=False,
+                   shared_readonly=False):
     repo=Path(repo).resolve();codes=language_codes(languages)
     roots=package_roots() if roots is None else roots
     if values is None:
@@ -345,7 +346,8 @@ def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,ref
                         worker={k:v for k,v in result.items() if k!='physical_paths_skipped'})
         finally:
             cleanup(scratch)
-    report=prepare(repo,codes,roots=roots,after_language=after)
+    report=prepare(repo,codes,roots=roots,after_language=after,stable_layout=True,
+                   shared_readonly=shared_readonly)
     report['sphinx_build_calls']=0
     return report
 
