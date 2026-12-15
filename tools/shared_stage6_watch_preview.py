@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 from math import isfinite
 from pathlib import Path
 from dataclasses import dataclass, field
-from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory
+from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images
 from shared_resources_preview import inventory, signature
 from shared_generated_preview import language_codes
 from shared_static_preview import package_roots
@@ -248,7 +248,7 @@ def save_geometry_changes(root,router,paths,images):
     save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
 
 
-def image_delta(router, paths, previous):
+def image_delta(router, paths, previous, *, published_images=None):
     """Read changed image headers only; expand directory events conservatively."""
     changes={}; removed=set()
     for src,code in router.image_roots.items():
@@ -264,6 +264,8 @@ def image_delta(router, paths, previous):
                 # Respect both accepted alias directories on removal/rename.
                 candidates=[router.repo/'locale'/code/k/n for k in ('_images','images')]
                 p=next((p for p in candidates if p.is_file()),None)
+            elif published_images is not None:
+                p = published_images / n
             else: p=current.get(n)
             before=previous.get((code,n),('missing',)); after=image_size(p) if p is not None else ('missing',)
             if before!=after or after is None:
@@ -300,7 +302,7 @@ class EventStream:
         self.thread=threading.Thread(target=self._run,name='stage6-os-events',daemon=True)
     def _run(self):
         try:
-            from watchfiles import watch, DefaultFilter
+            from watchfiles import watch, Change, DefaultFilter
             filt=DefaultFilter()
             def accept(change,path):
                 p=Path(path)
@@ -309,7 +311,8 @@ class EventStream:
                     debounce=self.debounce,step=self.step,stop_event=self.stop,
                     rust_timeout=1000,yield_on_timeout=True,force_polling=False,raise_interrupt=False):
                 self.ready.set()
-                if events: self.queue.put({Path(p) for _,p in events})
+                if events:
+                    self.queue.put({(change == Change.modified, Path(path)) for change, path in events})
         except BaseException as exc:
             self.queue.put(exc); self.ready.set()
         finally:
@@ -332,7 +335,9 @@ class EventStream:
             if isinstance(more,BaseException) or more is None:
                 self.queue.put(more); break
             item.update(more)
-        return item
+        paths = {path for _, path in item}
+        self.modifications = paths - {path for modified, path in item if not modified}
+        return paths
 
 
 class Coordinator:
@@ -344,7 +349,8 @@ class Coordinator:
         self.pending_sources = {c: set() for c in router.codes}
         self.pending_geometry = set()
         self.counters=dict(batches=0,resource_calls=0,document_calls=0,failed_batches=0)
-    def process(self, paths):
+    def process(self, paths, *, modifications=()):
+        retrying = bool(self.pending)
         self.pending.update(paths)
         b=self.router.route(self.pending)
         if b.stop: return False
@@ -355,9 +361,19 @@ class Coordinator:
         self.counters['batches']+=1
         try:
             if b.resources:
-                delta,removed=image_delta(self.router,b.resources,self.images)
                 self.counters['resource_calls']+=1
-                report=self.prepare()
+                report = None
+                if not retrying and not b.configuration and b.resources.issubset(modifications):
+                    if all(p.suffix.lower() in IMAGES for p in b.resources):
+                        report = refresh_shared_images(self.router.repo, self.root, self.router.codes, b.resources)
+                if report is None:
+                    delta, removed = image_delta(self.router, b.resources, self.images)
+                    report = self.prepare()
+                else:
+                    # Compare the bytes actually published. A later source edit
+                    # belongs to the next native event.
+                    delta, removed = image_delta(self.router, b.resources, self.images,
+                                                 published_images=self.root/'shared'/'_images')
                 if report['producer']!='en' or report['sphinx_build_calls']!=0 or report['languages']!=list(self.router.codes):
                     raise RuntimeError('Invalid resource preparation receipt')
                 print('STAGE6 resources '+json.dumps(report,sort_keys=True),flush=True)
@@ -370,7 +386,9 @@ class Coordinator:
                     self.reload()
                 else:
                     codes = {code for code, info in report['per_language'].items() if info['links_changed']}
-                    if any(info['copied'] or info['removed'] for info in report['shared'].values()):
+                    if 'reload_languages' in report:
+                        codes.update(report['reload_languages'])
+                    elif any(info['copied'] or info['removed'] for info in report['shared'].values()):
                         codes.update(self.router.codes)
                     generated = report.get('generated_static')
                     if isinstance(generated, dict):
@@ -537,7 +555,7 @@ def run_live(args,config,launcher):
                     if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
                     try: batch=events.get(timeout=1)
                     except queue.Empty: continue  # process-health check, no filesystem I/O
-                    if not coordinator.process(batch): break
+                    if not coordinator.process(batch, modifications=events.modifications): break
                 print('STAGE6 counters '+json.dumps(coordinator.counters),flush=True)
         except KeyboardInterrupt:
             pass

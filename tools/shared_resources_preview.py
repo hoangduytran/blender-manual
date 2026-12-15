@@ -46,9 +46,9 @@ def signature(path: Path) -> list[int]:
     return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns]
 
 
-def atomic_copy(src: Path, dst: Path) -> None:
+def atomic_copy(src: Path, dst: Path, *, scratch: Path | None = None) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as f:
+    with tempfile.NamedTemporaryFile(dir=dst.parent if scratch is None else scratch, delete=False) as f:
         tmp = Path(f.name)
     try:
         shutil.copy2(src, tmp)

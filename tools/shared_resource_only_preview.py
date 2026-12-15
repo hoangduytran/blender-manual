@@ -10,8 +10,9 @@ import fcntl
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import perf_counter
-from shared_resources_preview import inventory, signature
+from shared_resources_preview import atomic_copy, inventory, signature
 from shared_generated_preview import language_codes, GENERATED
 from shared_static_preview import collect, package_roots, validate_names, real_dir, reconcile, link_tree
 from shared_unified_preview import sync_shared, load_manifest, save_manifest, image_links
@@ -73,6 +74,74 @@ def _verify_shared_files(directory, sources, manifest):
     return dict(files=len(manifest), copied=0, reused=len(manifest), removed=0)
 
 
+def refresh_shared_images(repo, root, codes, paths):
+    """Publish modified files whose inodes and destinations have known owners."""
+    root = managed_root(repo, root)
+    source_root = repo / 'manual' / 'images'
+    shared = root / 'shared' / '_images'
+    if not paths or any(not source.is_relative_to(source_root) for source in paths):
+        return None
+    with os.fdopen(os.open(root / '.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        managed_root(repo, root)
+        if shared.resolve() != shared or not shared.is_dir():
+            return None
+        manifest = root / '.images.json'
+        try:
+            old = load_manifest(manifest)
+            if not isinstance(old, dict):
+                return None
+            updates = {}
+            seen = set()
+            for source in sorted(paths):
+                name = source.name
+                if name in seen or source.resolve() != source or not source.is_file():
+                    return None
+                seen.add(name)
+                destination = shared / name
+                record = old.get(name)
+                if (not isinstance(record, list) or len(record) != 2
+                        or not all(isinstance(sig, list) and len(sig) == 5
+                                   and all(type(value) is int for value in sig) for sig in record)
+                        or destination.is_symlink() or not destination.is_file()):
+                    return None
+                source_signature = signature(source)
+                if source_signature[:2] != record[0][:2] or signature(destination) != record[1]:
+                    return None
+                if source_signature != record[0]:
+                    updates[name] = source, destination, source_signature
+            reload_languages = []
+            for code in codes:
+                out = root / code
+                if out.is_symlink():
+                    return None
+                overrides = load_manifest(out / '.prepared-overrides.json')['_images']
+                if not isinstance(overrides, dict):
+                    return None
+                if updates.keys() - overrides.keys():
+                    reload_languages.append(code)
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        new = old.copy()
+        if updates:
+            # An interrupted copy may leave scratch data, but never an unowned
+            # file in the published tree. The stale receipt forces reconciliation.
+            with TemporaryDirectory(dir=root, prefix='.shared-publication-') as scratch:
+                for name, (source, destination, source_signature) in updates.items():
+                    atomic_copy(source, destination, scratch=Path(scratch))
+                    if signature(source) != source_signature:
+                        raise RuntimeError(f'Shared image changed during publication: {source}')
+                    new[name] = [source_signature, signature(destination)]
+            save_manifest(manifest, old, new)
+    return {
+        'producer': 'en', 'languages': list(codes), 'sphinx_build_calls': 0,
+        'shared': {'_images': {'files': len(old), 'copied': len(updates),
+                               'reused': len(old) - len(updates), 'removed': 0}},
+        'per_language': {}, 'reload_languages': reload_languages,
+        'publication': 'existing-images',
+    }
+
+
 def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=False,
             shared_readonly=False, build_root=None):
     started = perf_counter()
@@ -126,7 +195,16 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
         # English alone updates both canonical trees. Foreign consumers start afterwards.
         for kind, common in sources.items():
             manifest = root/('.'+kind[1:]+'.json')
-            old = load_manifest(manifest)
+            try:
+                old = load_manifest(manifest)
+            except (json.JSONDecodeError, UnicodeError):
+                if shared_readonly:
+                    raise
+                old = {}
+            if not isinstance(old, dict):
+                if shared_readonly:
+                    raise ValueError(f'Invalid shared resource manifest: {manifest}')
+                old = {}
             if shared_readonly:
                 stats = _verify_shared_files(root/'shared'/kind, common, old)
             else:

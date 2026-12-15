@@ -698,3 +698,16 @@ if tags.has("shared_stage5d"):
     extensions.extend(("shared_stage5d_guard_preview", "shared_stage6_document_preview"))
 elif tags.has("shared_stage6"):
     raise RuntimeError("Stage 6 requires the Stage 5D resource guard")
+
+
+def setup(app):
+    """Refuse a direct, unmanaged Sphinx write to the managed output tree."""
+    from pathlib import Path
+    from shared_resource_only_preview import MARKER
+
+    if not tags.has("shared_stage5d"):
+        out = Path(app.outdir).resolve()
+        for root in (out, out.parent):
+            marker = root / MARKER
+            if marker.exists() or marker.is_symlink():
+                raise RuntimeError("Managed output requires the managed build launcher")

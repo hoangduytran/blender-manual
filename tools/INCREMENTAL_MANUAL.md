@@ -179,13 +179,33 @@ process totals.
 ### Remaining measured I/O
 
 Same-geometry resource edits can publish a replacement without invoking
-Sphinx, but resource events still run broad directory reconciliation. A
-future fast path can consume exact watcher paths while keeping full
-reconciliation for startup, incomplete event information and recovery.
+Sphinx. Native modification events for existing shared images use their
+published ownership records and update only the affected physical files.
+Additions, removals, replaced inodes, static or override events, and uncertain
+receipts still use broad reconciliation. The watcher reconciles on startup
+when its verified build receipt is stale. An event the OS never reports
+cannot be detected during an idle session.
 Genuine document renders still read static assets for templates and URL
 checksums. A formatting-only catalog edit still parses the catalog once.
 Verified startup scans metadata, and a return to one-shot mode after live
 edits can run native freshness checks and refresh auxiliary outputs.
+
+### Sphinx and theme compatibility
+
+Native acceptance used Sphinx 9.1.0, Furo 2025.12.19 and watchfiles 1.2.0 on
+macOS. Sphinx events register the build guards, page URL changes and
+post-processing, while the HTML builder has no event that cancels only its
+native image and static copies. The managed guard therefore replaces those
+copy methods and validates the prepared output. It uses the asset-list and
+dependency hooks only for watcher-owned images during PO rendering.
+Ordinary source dependency checks still run. Doctree and HTML write proofs
+remain tied to the rendering generation.
+
+Furo's stylesheet callback runs after HTML generation. The managed build
+requires the expected callback registration before disconnecting it, and
+the static worker uses Furo's stylesheet functions in isolated output.
+A missing private method or unexpected callback fails the managed build.
+Re-run the resource, PO and recovery suites when changing Sphinx or Furo.
 
 Translated renders run in their own process group. The launcher stops that
 group after a render error so worker processes cannot keep writing HTML,
