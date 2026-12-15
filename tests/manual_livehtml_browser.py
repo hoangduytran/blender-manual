@@ -72,7 +72,8 @@ def main():
 
             def search_during_render():
                 log = job.read_log(offset)
-                if 'Running Sphinx v' not in log or 'build succeeded' in log:
+                started = 'Running Sphinx v' in log or '+ Prewarmed Sphinx ' in log
+                if not started or 'build succeeded' in log:
                     return False
                 try:
                     hits = page.evaluate('''async ([lang, term, target]) => {
@@ -84,7 +85,8 @@ def main():
                     }''', [code, original, path])
                 except Error:
                     return False  # The browser may be navigating if rendering just finished.
-                return hits and file_version(index.stat()) == indexed
+                return (hits and file_version(index.stat()) == indexed
+                        and 'build succeeded' not in job.read_log(offset))
 
             start = len(navigations)
             job.measure('Chrome translation reload', 1, po, data, {
