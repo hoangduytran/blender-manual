@@ -11,6 +11,7 @@ import tempfile
 from babel.messages.mofile import write_mo
 from sphinx_intl.catalog import load_po
 
+from common.constants import I18N_SHARDS_DIRNAME, LOCALE_DIR
 from shared_resource_only_preview import managed_root
 
 
@@ -61,8 +62,6 @@ def _initialize(app, original):
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", code):
         raise ValueError(f"Invalid Sphinx language: {code}")
     source = source_root / code / "LC_MESSAGES" / "sphinx.po"
-    if not source.is_file():
-        return original(app)
 
     out = Path(app.outdir)
     root = out.parent
@@ -76,18 +75,23 @@ def _initialize(app, original):
     if out.name != code or out.resolve() != out or root.resolve() != root:
         raise ValueError(f"Invalid Sphinx interface output: {out}")
 
-    ui_root = root / ".sphinx-ui"
-    target = ui_root / code / "LC_MESSAGES" / "sphinx.mo"
-    app.managed_ui_fingerprint = _prepare(
-        source, target, code, app.config.gettext_allow_fuzzy_translations
-    )
     locale_dirs = app.config.locale_dirs
-    # Sphinx's interface initialization can compile sphinx.po even with
-    # gettext_auto_build disabled. Give it only the generated UI catalog here.
-    # Restore the document translation fallback before initializing the builder.
-    app.config.locale_dirs = [
-        str(ui_root), *(directory for directory in locale_dirs
-                       if (srcdir / directory).resolve() != source_root.resolve())
+    # Interface initialization never looks up a document's MO shard. Exclude
+    # that tree so Sphinx need not walk it looking for a special sphinx.po.
+    excluded = {root / I18N_SHARDS_DIRNAME / LOCALE_DIR}
+    interface_dirs = []
+    if source.is_file():
+        ui_root = root / ".sphinx-ui"
+        target = ui_root / code / "LC_MESSAGES" / "sphinx.mo"
+        app.managed_ui_fingerprint = _prepare(
+            source, target, code, app.config.gettext_allow_fuzzy_translations
+        )
+        interface_dirs.append(str(ui_root))
+        # Sphinx may otherwise write to the source tree even though
+        # gettext_auto_build is disabled for normal document catalogs.
+        excluded.add(source_root.resolve())
+    app.config.locale_dirs = interface_dirs + [
+        directory for directory in locale_dirs if (srcdir / directory).resolve() not in excluded
     ]
     try:
         return original(app)

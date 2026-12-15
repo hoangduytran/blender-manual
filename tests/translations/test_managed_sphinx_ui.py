@@ -19,7 +19,7 @@ def test_french_interface_uses_owned_build_catalog(tmp_path, monkeypatch):
     root = tmp_path / 'custom-output'
     root.mkdir()
     (root / MARKER).touch()
-    locale_dirs = ['../locale/']
+    locale_dirs = ['../custom-output/.i18n_shards/locale', '../locale/']
     config = SimpleNamespace(language='fr', locale_dirs=locale_dirs,
                              gettext_allow_fuzzy_translations=False)
     app = SimpleNamespace(srcdir=source, outdir=root/'fr', config=config,
@@ -52,6 +52,13 @@ def test_french_interface_uses_owned_build_catalog(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='Unsafe'):
         _initialize(app, initialize)
     assert unrelated.read_bytes() == b'user files'
+    po.unlink()
+
+    def compiled_interface_fallback(current):
+        assert current.config.locale_dirs == ['../locale/']
+
+    _initialize(app, compiled_interface_fallback)
+    assert config.locale_dirs is locale_dirs
 
 
 def test_installed_sphinx_stemmers_are_managed_assets():

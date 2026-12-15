@@ -84,6 +84,9 @@ if log:
             metrics["resource_directory_scans"] += 1
             asset_scans[path_string(args[0])] += 1
             attribute("resource_directory_scans")
+        elif event in {"os.scandir", "os.listdir"} and "/.i18n_shards/locale/" in path_string(args[0]):
+            metrics["shard_directory_scans"] += 1
+            attribute("shard_directory_scans")
         elif event == "open":
             path, mode, flags = args
             if flags & os.O_ACCMODE == os.O_WRONLY:
