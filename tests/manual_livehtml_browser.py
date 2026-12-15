@@ -5,8 +5,10 @@ import json
 from pathlib import Path
 import re
 import signal
+import subprocess
 import time
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 from manual_warm_benchmark import (Benchmark, Conflict, ORIGINAL, SUFFIX, VELOCITY, file_version,
                                    stop_on_signal, translation_sample)
@@ -95,6 +97,18 @@ def main():
                 code: lambda: job.contains(path, original, True) and job.contains(path, changed, False),
                 f'Chrome {code}': lambda: check_browser(False, start),
             }, reload_paths={code: path})
+            port = urlsplit(job.base).port
+            listener = root/f'.serve_docs_reload.{port}'
+            pid = listener.read_text()
+            served = file_version(listener.stat())
+            start = time.monotonic()
+            subprocess.run([*job.command, 'restart-server', *job.options, '--port', str(port)],
+                           cwd=repo, env=job.env, check=True, timeout=job.args.timeout)
+            job.wait(lambda: file_version(listener.stat()) != served and listener.read_text() == pid
+                     and job.contains(path, original, True)
+                     and job.search_contains(code, VELOCITY, original))
+            job.add({'case': 'HTTP-only restart restores search and page service', 'trial': 1,
+                     'http_s': {code: time.monotonic()-start}, 'status': 'PASS'})
             job.stop()
             job.logfile = diagnostics/'restart-watcher.log'
             po.write(data)
@@ -111,6 +125,11 @@ def main():
                 code: lambda: job.contains(path, original, True) and job.contains(path, changed, False),
             })
             browser.close()
+            job.stop()
+            clean_shutdown = all('leaked semaphore' not in log.read_text()
+                                 for log in (diagnostics/'watcher.log', job.logfile))
+            job.add({'case': 'Search workers stop cleanly', 'trial': 1,
+                     'status': 'PASS' if clean_shutdown else 'FAIL'})
             status = int(not all(row['status'] == 'PASS' for row in job.records))
         finally:
             try:
