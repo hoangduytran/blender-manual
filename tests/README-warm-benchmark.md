@@ -123,3 +123,36 @@ inspection. Hitting Ctrl-C or sending SIGTERM invokes cleanup and stops only
 the benchmark's own watcher. A forcible kill can bypass cleanup. In that case,
 inspect the retained backups before restoring a source file. The benchmark
 does not reset timestamps or commit changes.
+
+## Qualify MIHR durable render acknowledgement
+
+Use an isolated full Manual checkout and its own managed build root. See
+`tests/project_files/mihr-production-design.md` for the local design record.
+`BF_LIVEHTML_MIHR=1` enables this checkpoint on the managed LiveHTML watcher.
+Use the same environment and build root for the warm preflight and the HTTP run.
+
+```bash
+cd "$BLENDER_DOC_EN" || exit 1
+export BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1
+python3 -B tools/launcher.py build --build-root author-preview \
+    --langs en,vi,fr --jobs auto --local
+BF_LIVEHTML_MIHR=1 python3 -B tests/manual_warm_benchmark.py \
+    --build-root author-preview --langs en,vi,fr --fast-livehtml \
+    --po-only --repeats 1 --poll-ms 10
+```
+
+The checkpoint uses native Sphinx for an existing page with one pending
+generation. The compiler records the published MO version in its existing
+receipt. The renderer proves that Sphinx consumed that shard, wrote the page
+and any dependent pages it selected, and synchronized the new translated
+doctree and environment. The coordinator compares the proof and current
+ticket under the language lock before clearing pending rendering. A failed
+proof keeps the ticket pending. Native recovery may retry once after it has
+reestablished the dependency set. Search keeps its separate acknowledgement.
+
+Check the watcher log for one `MIHR durable document state acknowledged` line
+per edit or restoration. The HTTP response can arrive earlier. Keep timing
+HTTP, acknowledgement and search separately. This checkpoint uses native
+full-document rendering and the browser's existing JavaScript REPEAT pills.
+Fragment and subtree rendering, occurrence selection, and DOM patches are
+subsequent integration checkpoints.

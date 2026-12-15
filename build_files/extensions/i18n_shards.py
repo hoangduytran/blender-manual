@@ -115,13 +115,14 @@ def _output_version(path):
     return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
 
 
-def _record_page_writes(builder, directory, documents):
+def _record_page_writes(builder, directory, documents, reconciliation=None):
     """Record a page only when Sphinx wrote the complete HTML it rendered."""
     original = builder.handle_page
     positions = {doc: index for index, doc in enumerate(documents)}
 
     def handle_page(pagename, addctx, templatename="page.html", *, outfilename=None, event_arg=None):
-        if pagename not in positions or event_arg is None:
+        selected = reconciliation is not None and pagename in reconciliation.selected_pages
+        if (pagename not in positions and not selected) or event_arg is None:
             return original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
 
         path = Path(outfilename) if outfilename else builder.get_output_path(pagename)
@@ -141,16 +142,21 @@ def _record_page_writes(builder, directory, documents):
         finally:
             builder.templates.render = render
         if expected is not None and _output_version(path) != before and path.read_bytes() == expected:
-            (directory / str(positions[pagename])).touch()
+            if reconciliation is not None:
+                reconciliation.record_html(pagename, builder.get_output_path(pagename), expected)
+            if pagename in positions:
+                (directory / str(positions[pagename])).touch()
 
     builder.handle_page = handle_page
 
 
-def _write_translation_first(builder, document):
+def _write_translation_first(builder, document, reconciliation=None):
     """Let the edited page precede dependent output selected by Sphinx."""
     write = builder.write_documents
 
     def write_documents(documents):
+        if reconciliation is not None:
+            reconciliation.record_selection(documents)
         if document in documents and len(documents) > 1:
             write({document})
             write(documents - {document})
@@ -165,7 +171,7 @@ def _start_render(app):
     from common.constants import ENV_BUILD_CONFIG
     from translations.pending_invalidations import render_lock, ticket_locked
     from translations.render_acknowledgement import (
-        PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, write_ticket,
+        MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, write_ticket,
     )
     from translations.smart_mo_compile import ShardRunConfig
 
@@ -189,14 +195,23 @@ def _start_render(app):
         directory = Path(directory)
         write_ticket(directory, ticket)
         app._translation_render_documents = ticket.documents
+        reconciliation = None
+        if os.environ.get(MIHR_DURABLE_RENDER) == '1':
+            from translations.mihr_reconciliation import ReconciliationProof
+            reconciliation = ReconciliationProof(app, cfg, directory, ticket)
+            app._mihr_reconciliation = reconciliation
         if ticket.documents:
-            _record_page_writes(app.builder, directory, ticket.documents)
-        if os.environ.get(PRIORITIZE_TRANSLATED_PAGE) == '1' and len(ticket.documents) == 1:
-            _write_translation_first(app.builder, ticket.documents[0])
+            _record_page_writes(app.builder, directory, ticket.documents, reconciliation)
+        if len(ticket.documents) == 1 and (
+                reconciliation is not None or os.environ.get(PRIORITIZE_TRANSLATED_PAGE) == '1'):
+            _write_translation_first(app.builder, ticket.documents[0], reconciliation)
         app._translation_render_lock = stack.pop_all()
 
 
 def _finish_render(app, exception):
+    from translations.render_acknowledgement import PREWARMED_RENDER
+
+    prewarmed = os.environ.get(PREWARMED_RENDER) == '1'
     stack = getattr(app, "_translation_render_lock", None)
     try:
         if exception is None and app.builder.name == "html":
@@ -210,9 +225,17 @@ def _finish_render(app, exception):
                 for index, doc in enumerate(documents):
                     if doc not in app.env.found_docs and not app.builder.get_output_path(doc).exists():
                         (Path(directory) / f"{index}.retired").touch()
+            reconciliation = getattr(app, '_mihr_reconciliation', None)
+            if reconciliation is not None and not prewarmed:
+                try:
+                    reconciliation.finish(app)
+                except (OSError, RuntimeError, ValueError) as exc:
+                    # Sphinx removes its otherwise valid environment if a
+                    # build-finished listener raises. The coordinator treats
+                    # the missing proof as a failed acknowledgement instead.
+                    logger.info('MIHR document state proof unavailable: %s', exc)
     finally:
-        from translations.render_acknowledgement import PREWARMED_RENDER
-        if stack is not None and os.environ.get(PREWARMED_RENDER) != '1':
+        if stack is not None and not prewarmed:
             stack.close()
 
 

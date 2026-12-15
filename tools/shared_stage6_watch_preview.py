@@ -19,6 +19,8 @@ from math import isfinite
 from pathlib import Path
 from dataclasses import dataclass, field
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
+from common.constants import ENV_LIVEHTML_MIHR
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
 from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
 from shared_resources_preview import inventory, signature
 from shared_generated_preview import language_codes
@@ -629,7 +631,9 @@ def run_live(args,config,launcher):
     # Do not accept extra server flags that could kill unrelated listeners.
     if any(x in {'--kill','--restart','--resume','--reload'} for x in config.server.extra_serve_opts):
         raise ValueError('Destructive server options not allowed in live coordinator')
-    fast = os.environ.get('BF_MANAGED_BUILD') == '1' and os.environ.get('BF_LIVEHTML_FAST') == '1'
+    managed = os.environ.get('BF_MANAGED_BUILD') == '1'
+    mihr = managed and os.environ.get(ENV_LIVEHTML_MIHR) == '1'
+    fast = managed and (mihr or os.environ.get('BF_LIVEHTML_FAST') == '1')
     with session(repo, config.build_root) as root:
         control=root/CONTROL
         if control.is_symlink(): raise ValueError('Linked control directory')
@@ -719,6 +723,7 @@ def run_live(args,config,launcher):
                 env[ENV_RECONCILE_SHARD_SOURCES] = '1'
             env.pop(ENV_TRACKED_DOCUMENTS, None)
             env.pop(TRACKED_ASSET_CHECKSUMS, None)
+            env.pop(MIHR_DURABLE_RENDER, None)
             filenames=[]
             for name in docs or []:
                 p=Path(name)
@@ -773,7 +778,8 @@ def run_live(args,config,launcher):
                             if launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False):
                                 raise RuntimeError(f'MO compilation failed: {code}')
                     compiled_includes[code] = includes
-                pending = ticket(shard_config).documents if po_only else ()
+                inspect_ticket = po_only or (mihr and record.is_translated and record.po_path.is_file())
+                pending = ticket(shard_config).documents if inspect_ticket else ()
                 if not po_only or pending:
                     if tracked and ((deferred is not None and pending)
                                     or (sources and source_only and launcher.commands.ENV_SOURCE_EVENTS in env)):
@@ -797,6 +803,14 @@ def run_live(args,config,launcher):
                     argv = [*argv, '-D', 'shared_assets_enabled=0']
                     status = None
                     prewarmed = deferred is not None and len(pending) == 1 and code in renderers
+                    # Keep the same durability requirement on an opt-in retry.
+                    # The recovery render can rediscover sources, but it still
+                    # has to prove the current page before clearing its ticket.
+                    verify_document_state = (mihr and len(pending) == 1
+                                             and (config.source_dir / (pending[0] + '.rst')).is_file()
+                                             and (shard_config.shard_lc_dir / (pending[0] + '.mo')).is_file())
+                    if verify_document_state:
+                        env[MIHR_DURABLE_RENDER] = '1'
                     if prewarmed:
                         try:
                             status = launcher.run_sphinx(config, code, argv, env, renderers[code].run,
@@ -811,8 +825,17 @@ def run_live(args,config,launcher):
                             needs_prime.add(code)
                         if prewarmed:
                             env.pop(ENV_TRACKED_DOCUMENTS, None)
-                        status = launcher.run_sphinx(config, code, argv, env, launcher.run,
-                                                     require_complete=deferred is not None)
+                        try:
+                            status = launcher.run_sphinx(config, code, argv, env, launcher.run,
+                                                         require_complete=deferred is not None or verify_document_state)
+                        except ReconciliationError as exc:
+                            # A cold environment can learn include ownership on
+                            # its first pass. Prove it with one native retry.
+                            env.pop(ENV_TRACKED_DOCUMENTS, None)
+                            env.pop(TRACKED_ASSET_CHECKSUMS, None)
+                            print(f'MIHR retrying native document reconciliation for {code}: {exc}', flush=True)
+                            status = launcher.run_sphinx(config, code, argv, env, launcher.run,
+                                                         require_complete=True)
                         if status and env.pop(ENV_TRACKED_DOCUMENTS, None) is not None:
                             env.pop(TRACKED_ASSET_CHECKSUMS, None)
                             print(f'STAGE6 reconciling after scoped render failure {code}', flush=True)

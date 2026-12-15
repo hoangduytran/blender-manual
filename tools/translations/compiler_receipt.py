@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import tempfile
+from common.constants import ENV_LIVEHTML_MIHR
 from translations import pending_invalidations as pending
 
 SCHEMA = 1
@@ -23,6 +24,7 @@ SEARCH_ENTRIES = 'search_entries'
 SEARCH_FINGERPRINT = 'search_fingerprint'
 SEARCH_ACK = 'search_index_acknowledgement'
 CACHE_DEFERRED = 'cache_deferred'
+PENDING_MO = 'pending_mo_signature'
 ORPHAN = '__orphan__'
 _ACTIVE = ContextVar('compiler_receipt', default=None)
 
@@ -147,6 +149,13 @@ class Receipt:
             # every old cache tier, even if the source returned to the old bytes.
             self.interrupted = True
             self.recovery.update(set(previous['planned_shards']) - {ORPHAN})
+        self.track_pending_mo = os.environ.get(ENV_LIVEHTML_MIHR) == '1'
+        if self.track_pending_mo and len(self.state['pending']) == 1 and self.previous_compilation:
+            document, = self.state['pending']
+            signature = self.pending_mo(document)
+            if signature is not None and previous.get(PENDING_MO) != {document: signature}:
+                self.interrupted = True
+                self.recovery.add(document)
         self.corrupt = corrupt
         self.prepared_state = None
         self.existing_slugs = None
@@ -156,6 +165,15 @@ class Receipt:
         self.references = None
         self.collecting = False
         self.committed = None
+
+    def pending_mo(self, document):
+        path = self.cfg.shard_lc_dir / (document + '.mo')
+        if path.is_symlink():
+            raise RuntimeError(f'Linked compiler shard refused: {path}')
+        try:
+            return input_signature(path)
+        except FileNotFoundError:
+            return None
 
     def check_input(self):
         if input_signature(self.cfg.po_path) != self.signature:
@@ -263,6 +281,11 @@ class Receipt:
                    unresolved_source_references=cache.get(UNRESOLVED,[]),
                    recovery_status='reconciled_interruption' if self.interrupted else ('baseline_unknown' if self.old is None else 'normal'),
                    reconciliation_required=bool(self.recovery or self.old is None))
+        if self.track_pending_mo and len(state['pending']) == 1:
+            document, = state['pending']
+            signature = self.pending_mo(document)
+            if signature is not None:
+                rec[PENDING_MO] = {document: signature}
         if scoped_change is not None:
             rec[CACHE_DEFERRED] = True
         durable_json(self.path, rec)

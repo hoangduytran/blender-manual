@@ -25,7 +25,7 @@ from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
 from common.constants import ENV_BUILD_CONFIG
 from translations.render_acknowledgement import (
-    PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
+    MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
 )
 
 
@@ -106,6 +106,7 @@ class PrewarmedRenderer:
 
         base_env = dict(env)
         base_env.pop(RENDER_PROOF_ENV, None)
+        base_env.pop(MIHR_DURABLE_RENDER, None)
         base_env.pop(PRIORITIZE_TRANSLATED_PAGE, None)
         base_env.pop(build_commands.ENV_SOURCE_EVENTS, None)
         base_env[TARGETED_RESOURCES] = '1'
@@ -132,6 +133,9 @@ class PrewarmedRenderer:
         accepted = {**self.environment, RENDER_PROOF_ENV: env.get(RENDER_PROOF_ENV),
                     PRIORITIZE_TRANSLATED_PAGE: '1', TARGETED_RESOURCES: '1'}
         tracked = env.get(build_commands.ENV_TRACKED_DOCUMENTS) == '1'
+        reconcile = env.get(MIHR_DURABLE_RENDER) == '1'
+        if reconcile:
+            accepted[MIHR_DURABLE_RENDER] = '1'
         if tracked:
             accepted[build_commands.ENV_TRACKED_DOCUMENTS] = '1'
         if not env.get(RENDER_PROOF_ENV) or self.argv != list(argv) or accepted != env:
@@ -143,7 +147,7 @@ class PrewarmedRenderer:
         print('+ Prewarmed Sphinx', *argv[1:], flush=True)
         with TemporaryDirectory(prefix='.prewarmed-environment-', dir=self.doctree_dir) as stage:
             try:
-                _send(self.socket, [env[RENDER_PROOF_ENV], stage, tracked])
+                _send(self.socket, [env[RENDER_PROOF_ENV], stage, tracked, reconcile])
                 status = _receive(self.stream)['status']
             except BaseException:
                 self.close()
@@ -320,7 +324,7 @@ def _atomic_target_page(builder, document, proof, published):
     builder.handle_page = handle_page
 
 
-def _child(app, cfg, channel, proof_name, stage, sidebar, tracked):
+def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile):
     """Run the same Sphinx hooks and proof as a conventional translated build."""
     import gettext
     from sphinx import locale
@@ -332,6 +336,8 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked):
     os.environ[RENDER_PROOF_ENV] = str(proof)
     os.environ[PRIORITIZE_TRANSLATED_PAGE] = '1'
     os.environ[PREWARMED_RENDER] = '1'
+    if reconcile:
+        os.environ[MIHR_DURABLE_RENDER] = '1'
     if tracked:
         os.environ[build_commands.ENV_TRACKED_DOCUMENTS] = '1'
     # Keep the startup's UI translator. A worker parent never parses a
@@ -353,6 +359,8 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked):
             app.build()
             if app.statuscode:
                 raise RuntimeError(f'Prewarmed Sphinx failed with status {app.statuscode}')
+        if reconcile:
+            app._mihr_reconciliation.finish(app)
         return 0
     finally:
         if (lock := getattr(app, '_translation_render_lock', None)) is not None:
@@ -415,7 +423,7 @@ def _work(code, channel):
                     or tuple(map(_signature, resources)) != resource_versions
                     or threading.active_count() != 1):
                 raise RuntimeError('The prewarmed Sphinx inputs changed')
-            proof, stage, tracked = json.loads(request)
+            proof, stage, tracked, reconcile = json.loads(request)
             sys.stdout.flush()
             sys.stderr.flush()
             pid = os.fork()
@@ -426,7 +434,7 @@ def _work(code, channel):
                     # The renderer's own asset lock survives loss of the
                     # coordinator until this child and its snapshot writer exit.
                     with lock(root/'.lock', shared=True):
-                        status = _child(app, cfg, channel, proof, stage, sidebar, tracked)
+                        status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile)
                 except BaseException:
                     import traceback
                     traceback.print_exc()

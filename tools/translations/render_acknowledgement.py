@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
 
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, acknowledge_reconciled
 from translations.pending_invalidations import RenderTicket, acknowledge
 
 
@@ -26,11 +27,17 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False):
         receipt = directory / "ticket.json"
         if not receipt.is_file():
             raise RuntimeError("Translated Sphinx build returned without a render ticket")
-        ticket = RenderTicket(**json.loads(receipt.read_text(encoding="utf-8")))
+        fields = json.loads(receipt.read_text(encoding="utf-8"))
+        fields['documents'] = tuple(fields['documents'])
+        ticket = RenderTicket(**fields)
         completed = [doc for index, doc in enumerate(ticket.documents)
                      if (directory / str(index)).is_file()
                      or (directory / f"{index}.retired").is_file()]
-        if completed:
+        if env.get(MIHR_DURABLE_RENDER) == '1':
+            from translations.smart_mo_compile import ShardRunConfig
+            acknowledge_reconciled(ShardRunConfig.from_build_config(config, code), directory, ticket, completed)
+            print(f'MIHR durable document state acknowledged {code} generation {ticket.generation}', flush=True)
+        elif completed:
             from translations.smart_mo_compile import ShardRunConfig
             acknowledge(ShardRunConfig.from_build_config(config, code), ticket, completed, success=True)
         if require_complete and len(completed) != len(ticket.documents):
