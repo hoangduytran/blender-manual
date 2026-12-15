@@ -644,10 +644,8 @@ def _msgid_to_locations(
 # mtime of every RST referenced by a msgid whose effective translation
 # differs from the previous run's persisted snapshot.
 #
-# Layout: <cache_dir>/<lang>.po.snapshot, a normalised .po written via
-# sphinx_intl.catalog.dump_po(width=4096). The wide width disables babel's
-# default 76-column wrap so the snapshot text is stable across runs and
-# the file is suitable for direct diff/inspection if needed.
+# The legacy source-touch path keeps its normalized snapshot. Receipt-backed
+# rendering already has the exact saved PO bytes from the raw-hash check.
 # ---------------------------------------------------------------------------
 
 
@@ -673,6 +671,13 @@ def _write_po_snapshot(catalog, snapshot_path: Path) -> None:
         except OSError:
             pass
         raise
+
+
+def _publish_po_snapshot(config_record, catalog, source_bytes: bytes | None) -> None:
+    if source_bytes is None:
+        _write_po_snapshot(catalog, config_record.snapshot_path)
+    else:
+        _atomic_write_bytes(config_record.snapshot_path, source_bytes)
 
 
 def _changed_msgids_vs_snapshot(current_catalog, snapshot_catalog) -> set[str]:
@@ -1824,7 +1829,7 @@ def _log_shard_tier4_partial(
 def _shard_tier4_partial_run(
     config_record: ShardRunConfig, *, catalog, cache: dict | None,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
-    layout_hash: str,
+    layout_hash: str, source_bytes: bytes | None = None,
 ) -> bool:
     """Try the cache-guided partial tier-4 path.
 
@@ -1922,7 +1927,7 @@ def _shard_tier4_partial_run(
             new_doc_hashes[_ORPHAN_SLUG] = result.semantic_hash
 
     _delete_stale_global_mo(config_record.legacy_mo_path)
-    _write_po_snapshot(catalog, config_record.snapshot_path)
+    _publish_po_snapshot(config_record, catalog, source_bytes)
 
     po_stat_after = config_record.po_path.stat()
     payload = _build_shard_cache_payload(
@@ -1954,7 +1959,7 @@ def _shard_tier4_partial_run(
 def _shard_tier4_run(
     config_record: ShardRunConfig, *, cache: dict | None, catalog,
     current_map: dict[str, str], raw_hash: str, semantic_hash: str,
-    layout_hash: str, source_layout_changed: bool = False,
+    layout_hash: str, source_layout_changed: bool = False, source_bytes: bytes | None = None,
 ) -> int:
     """Tier 4 of the shard path: load PO, split into shards, write/skip/delete.
 
@@ -1972,7 +1977,7 @@ def _shard_tier4_run(
     if (not source_layout_changed and not config_record.force_rebuild and _shard_tier4_partial_run(
             config_record, catalog=catalog, cache=cache,
             current_map=current_map, raw_hash=raw_hash,
-            semantic_hash=semantic_hash, layout_hash=layout_hash)):
+            semantic_hash=semantic_hash, layout_hash=layout_hash, source_bytes=source_bytes)):
         return 0
 
     shards, msgid_to_docs, doc_to_msgids, orphan_count = _catalog_to_shards(
@@ -2006,7 +2011,7 @@ def _shard_tier4_run(
                                             existing_slugs=existing_slugs, retained_slugs=retained)
     _delete_stale_global_mo(config_record.legacy_mo_path)
 
-    _write_po_snapshot(catalog, config_record.snapshot_path)
+    _publish_po_snapshot(config_record, catalog, source_bytes)
 
     po_stat_after = config_record.po_path.stat()
     payload = _build_shard_cache_payload(
@@ -2147,7 +2152,9 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
             print("smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)")
         return 0
 
-    raw_hash = _sha256_file(config_record.po_path)
+    source_bytes = config_record.po_path.read_bytes() if config_record.no_touch_rst else None
+    raw_hash = (hashlib.sha256(source_bytes).hexdigest() if source_bytes is not None
+                else _sha256_file(config_record.po_path))
     if (not source_layout_changed and not config_record.force_rebuild
             and _shard_tier2_hit(config_record, cache, raw_hash)):
         assert cache is not None  # narrowed by _shard_tier2_hit
@@ -2188,7 +2195,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         config_record, cache=cache, catalog=catalog,
         current_map=current_map, raw_hash=raw_hash,
         semantic_hash=semantic_hash, layout_hash=layout_hash,
-        source_layout_changed=source_layout_changed,
+        source_layout_changed=source_layout_changed, source_bytes=source_bytes,
     )
 
 

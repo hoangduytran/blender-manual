@@ -124,6 +124,7 @@ class NativeIdentityTests(unittest.TestCase):
         self.catalog.get('Add',context='Brush').string='brush-updated'
         self.write(); log=self.compile()
         self.assertIn('partial',log)
+        self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.po.read_bytes())
         after=self.mo_state()
         self.assertEqual({n for n in before if before[n]!=after[n]},{'x.mo','z.mo'})
         self.assertEqual(self.translations('x').pgettext('Brush','Add'),'brush-updated')
