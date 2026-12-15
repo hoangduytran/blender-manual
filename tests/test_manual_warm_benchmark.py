@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from manual_warm_benchmark import (Conflict, ORIGINAL, Source, VisibleText,
-                                   newer_image_dependents, translation_edit)
+                                   implementation_versions, newer_image_dependents, translation_edit)
 
 
 class BenchmarkSafetyTests(unittest.TestCase):
@@ -60,6 +60,18 @@ class BenchmarkSafetyTests(unittest.TestCase):
     def test_only_visible_text_matches(self):
         text = VisibleText(b'<script>IGNORE</script><p>Original <span>label</span> Editing Some Text</p>')
         self.assertEqual(text.text, 'Original label Editing Some Text')
+
+    def test_build_code_snapshot_detects_an_edit_without_tracking_fixture_sources(self):
+        tools = self.root/'tools'
+        tools.mkdir()
+        script = tools/'build.py'
+        script.write_text("original = True\n")
+        baseline = implementation_versions(self.root)
+        (self.root/'manual').mkdir()
+        (self.root/'manual/fixture.rst').write_text("Benchmark content\n")
+        self.assertEqual(implementation_versions(self.root), baseline)
+        script.write_text("original = False\n")
+        self.assertNotEqual(implementation_versions(self.root), baseline)
 
     def test_deferred_image_dependents_require_a_known_older_doctree(self):
         source = self.root/'shared.png'

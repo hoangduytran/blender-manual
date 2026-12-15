@@ -2,11 +2,13 @@
 import gzip
 import json
 import pickle
+import subprocess
 import unittest
 from unittest.mock import patch
 
 import test_stage7b_identity_native as base
 from shared_resource_only_preview import MARKER
+from common import build_commands
 from common.build_commands import ENV_SOURCE_EVENTS
 from search import index_builder, section_map
 from translations import compiler_receipt as receipt
@@ -23,6 +25,50 @@ class NativeSearchTests(unittest.TestCase):
 
     def state(self):
         return json.loads(receipt.receipt_path(self.cfg).read_text())
+
+    def test_watcher_children_publish_an_rst_edit_and_restore_with_unchanged_po(self):
+        self.config = base.MultiLanguageBuildConfig.from_inputs(
+            self.root, languages=["en", "vi"], build_root=self.root / "owned-output", no_intersphinx=True,
+        )
+        self.cfg = smart_mo_compile.ShardRunConfig.from_build_config(self.config, "vi")
+        self.config.build_root.mkdir()
+        (self.config.build_root / MARKER).touch()
+        (self.root / "tools").symlink_to(base.REPO / "tools", target_is_directory=True)
+        self.config.write_snapshots()
+        compiler = build_commands.smart_mo_argv(self.config, "vi")
+        index = [*build_commands.index_builder_argv(self.config, "vi"), "--compiled"]
+        source = self.src / "x.rst"
+        original = source.read_bytes()
+
+        def run(argv, sources=()):
+            env = build_commands.child_environment(self.config, "vi", source_events=sources)
+            result = subprocess.run(argv, cwd=self.root, env=env, capture_output=True,
+                                    text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout
+
+        run(compiler)
+        run([*index, "--reconcile-headings"])
+        baseline = self.state()
+        before = self.mo_state()
+        for (contents, restored) in (
+            (b"Updated heading\n===============\n\nPlain text.\n", False),
+            (original, True),
+        ):
+            source.write_bytes(contents)
+            self.assertIn("tier 1", run(compiler, [source.name]))
+            log = run(index, [source.name])
+            self.assertIn('"scanned": 1', log)
+            self.assertIn('"full_metadata_scan": false', log)
+            state = self.state()
+            self.assertEqual(state[pending_invalidations.FIELD], baseline[pending_invalidations.FIELD])
+            self.assertEqual(state["affected_documents"], [])
+            self.assertEqual(self.mo_state(), before)
+            self.assertEqual(
+                state[receipt.SEARCH_ACK]["section_fingerprint"] ==
+                baseline[receipt.SEARCH_ACK]["section_fingerprint"],
+                restored,
+            )
 
     def test_search_reuses_catalog_and_headings_and_acknowledges_separately(self):
         self.config = base.MultiLanguageBuildConfig.from_inputs(

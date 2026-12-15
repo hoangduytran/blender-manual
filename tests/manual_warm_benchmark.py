@@ -87,6 +87,15 @@ def file_version(st):
     return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
 
 
+def implementation_versions(repo):
+    """Record the Python build code outside the timed workload."""
+    paths = [repo/'manual/conf.py']
+    for directory in (repo/'tools', repo/'build_files/extensions'):
+        paths.extend(directory.rglob('*.py'))
+    return {str(path.relative_to(repo)): file_version(path.stat())
+            for path in paths if path.is_file()}
+
+
 class Source:
     """Retain exact bytes, refuse stale writes, and preserve in-place edit identity."""
 
@@ -414,7 +423,8 @@ class Benchmark:
             nonlocal batch
             log = self.read_log(offset)
             if 'STAGE6 failed batch' in log:
-                raise RuntimeError('Watcher reported a failed batch')
+                failure = next(line for line in log.splitlines() if 'STAGE6 failed batch' in line)
+                raise RuntimeError(failure)
             if batch is None and 'STAGE6 batch complete' in log:
                 batch = time.monotonic() - start
             for key, check in checks.items():
@@ -873,6 +883,7 @@ def main():
     signal.signal(signal.SIGTERM, stop_on_signal)
     try:
         with job.exclusive():
+            versions = implementation_versions(repo)
             try:
                 job.preflight()
                 job.warm_start()
@@ -884,6 +895,12 @@ def main():
                     job.cleanup()
                 finally:
                     job.stop()
+            current = implementation_versions(repo)
+            changed = sorted(path for path in versions.keys() | current.keys()
+                             if versions.get(path) != current.get(path))
+            if changed:
+                job.add({'case': 'stable build code', 'status': 'FAIL',
+                         'diagnostic': 'Build code changed during the benchmark: ' + ', '.join(changed)})
     except (Exception, KeyboardInterrupt) as exc:
         job.add({'case': 'benchmark exit', 'status': 'FAIL', 'diagnostic': str(exc)})
     finally:

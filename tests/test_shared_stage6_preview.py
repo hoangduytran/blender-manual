@@ -99,6 +99,28 @@ class Stage6Tests(unittest.TestCase):
         self.assertEqual(self.builds,[('en',None,False),('vi',None,False)])
         self.assertEqual(self.source_builds,[('en',['index.rst']),('vi',['index.rst'])])
         self.assertFalse(self.c.pending)
+
+    def test_search_failure_keeps_only_unfinished_language_sources_pending(self):
+        build = self.c.build
+
+        def fail_vietnamese_search(code, docs, po, sources):
+            build(code, docs, po, sources)
+            if code == 'vi':
+                raise RuntimeError('Search index failed: vi')
+
+        self.c.build = fail_vietnamese_search
+        self.event(self.rst)
+        self.assertEqual(self.c.counters['failed_batches'], 1)
+        self.assertEqual(self.c.pending_sources, {'en': set(), 'vi': {'index.rst'}})
+
+        self.c.build = build
+        self.event(self.po)
+        self.assertEqual(self.source_builds, [
+            ('en', ['index.rst']), ('vi', ['index.rst']), ('vi', ['index.rst']),
+        ])
+        self.assertFalse(any(self.c.pending_sources.values()))
+        self.assertFalse(self.c.pending_po)
+
     def test_actual_native_events_idle_burst_feedback_restart(self):
         # Real watchfiles backend, not a mock. No polling fallback requested.
         for run in range(2):
