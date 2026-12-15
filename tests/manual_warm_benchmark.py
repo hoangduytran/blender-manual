@@ -414,15 +414,7 @@ class Benchmark:
             raise RuntimeError('The one-shot build did not take the verified warm path')
 
         before = snapshot(self.root)
-        with socket.socket() as sock:
-            sock.bind(('127.0.0.1', 0))
-            port = sock.getsockname()[1]
-        self.base = f'http://127.0.0.1:{port}'
-        start = time.monotonic()
-        with self.logfile.open('w') as log:
-            self.proc = subprocess.Popen([*self.command, 'liveall', *self.options,
-                                          '--no-open', '--port', str(port)], env=self.env,
-                                         stdout=log, stderr=subprocess.STDOUT, cwd=self.repo)
+        start = self.start_watcher()
         readiness = {}
         def ready():
             for code in self.languages:
@@ -453,6 +445,18 @@ class Benchmark:
                                                     for lang in self.languages))
             self.add({'case': 'Local version and language selector', 'trial': 1,
                       'status': 'PASS' if delivered and local_switch else 'FAIL'})
+
+    def start_watcher(self):
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        self.base = f'http://127.0.0.1:{port}'
+        start = time.monotonic()
+        with self.logfile.open('w') as log:
+            self.proc = subprocess.Popen([*self.command, 'liveall', *self.options,
+                                          '--no-open', '--port', str(port)], env=self.env,
+                                         stdout=log, stderr=subprocess.STDOUT, cwd=self.repo)
+        return start
 
     def measure(self, case, trial, source, data, checks, *, before_checks=None,
                 validate=None, after_check=None, grace=None, edits=(), settled=False,
@@ -844,6 +848,20 @@ class Benchmark:
 
         self.cycle('Distant Vietnamese PO edits', 1, vi, combined, union(True), union(False),
                    validate=scope({('vi', page) for page in (VELOCITY, *pages)}), grace=8)
+        latest = ' Latest benchmark save'
+        rapid = vi_edited.replace((vi_original+SUFFIX).encode(), (vi_original+latest).encode(), 1)
+        url = f'/vi/{VELOCITY}.html'
+        verify_latest = {'vi': lambda: self.contains(url, vi_original+latest, True)
+                         and not self.contains(url, vi_original+SUFFIX, True)}
+        verify_original = {'vi': lambda: self.contains(url, vi_original, True)
+                           and not self.contains(url, vi_original+latest, True)}
+        latest_scope = scope({('vi', VELOCITY)})
+        self.measure('Rapid consecutive Vietnamese saves', 1, vi, vi_edited, verify_latest,
+                     before_checks=verify_original, edits=((vi, rapid),), validate=latest_scope, grace=8,
+                     search_checks={'vi': lambda: self.search_contains('vi', VELOCITY, vi_original+latest)})
+        self.measure('Rapid consecutive Vietnamese saves restoration', 1, vi, vi.original,
+                     verify_original, validate=latest_scope, grace=8)
+
         secondary = next((lang for lang in samples if lang != 'vi'), None)
         if secondary:
             another, original, edited = samples[secondary]

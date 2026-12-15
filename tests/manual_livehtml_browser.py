@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import signal
+import time
 from types import SimpleNamespace
 
 from manual_warm_benchmark import Benchmark, Conflict, ORIGINAL, SUFFIX, VELOCITY, stop_on_signal, translation_sample
@@ -72,6 +73,21 @@ def main():
                 code: lambda: job.contains(path, original, True) and job.contains(path, changed, False),
                 f'Chrome {code}': lambda: check_browser(False, start),
             }, reload_paths={code: path})
+            job.stop()
+            job.logfile = diagnostics/'restart-watcher.log'
+            po.write(data)
+            start = job.start_watcher()
+            job.wait(lambda: job.contains(path, changed, True))
+            available = time.monotonic() - start
+            page.goto(job.base+path, wait_until='domcontentloaded')
+            assert changed in ' '.join(page.locator('body').inner_text().split())
+            job.wait(lambda: job.search_contains(code, VELOCITY, changed))
+            job.add({'case': 'Restart reconciles an offline translation edit', 'trial': 1,
+                     'http_s': {code: available}, 'search_http_s': {code: time.monotonic()-start},
+                     'status': 'PASS'})
+            job.measure('Offline translation fixture restoration', 1, po, po.original, {
+                code: lambda: job.contains(path, original, True) and job.contains(path, changed, False),
+            })
             browser.close()
             status = int(not all(row['status'] == 'PASS' for row in job.records))
         finally:
