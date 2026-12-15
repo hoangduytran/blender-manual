@@ -222,11 +222,11 @@ def image_variant(data, text, color):
     return result.getvalue()
 
 
-def newer_image_dependents(root, source):
+def newer_image_dependents(root, source, languages):
     """Allow an ordinary Sphinx pass to catch up with a prior image-only edit."""
     changed = source.stat().st_mtime_ns
     expected = set()
-    for code in ('en', 'vi'):
+    for code in languages:
         receipt = root/code/'.stage6-image-references.json'
         try:
             references = json.loads(receipt.read_text()).get(source.name, [])
@@ -568,7 +568,7 @@ class Benchmark:
             return {lang: lambda lang=lang: self.contains(f'/{lang}/copyright.html', token, present)
                     for lang in self.languages}
 
-        dependents = newer_image_dependents(self.root, source.path)
+        dependents = newer_image_dependents(self.root, source.path, self.languages)
 
         def scope(row):
             expected = {f'.doctrees/{lang}/copyright.doctree' for lang in self.languages}
@@ -718,11 +718,8 @@ class Benchmark:
                 one = image_variant(shared_image.original, 'Ảnh Kiểm Thử Tiếng Việt', '#25304a')
                 two = image_variant(shared_image.original, 'Ảnh Kiểm Thử Tiếng Việt 2', '#4f2333')
 
-                def image_checks(content, english=None):
-                    checks = {'vi': lambda: self.content(vi_image, sha256(content).digest())}
-                    if english is not None:
-                        checks['en'] = lambda: self.content(en_image, sha256(english).digest())
-                    return checks
+                def image_checks(content):
+                    return {'vi': lambda: self.content(vi_image, sha256(content).digest())}
 
                 def check_canonical():
                     expect(sha256(canonical.read_bytes()).digest() == orig_image,
@@ -754,9 +751,37 @@ class Benchmark:
                     expect(sum(r.get('_images', {}).get('copied', 0) for r in records) == 1,
                            'Expected one shared image replacement')
 
+                def image_delivery(data):
+                    digest = sha256(data).digest()
+                    return {lang: lambda lang=lang: self.content(
+                        en_image if lang == 'en' else f'/{lang}/_images/{IMAGE}', digest)
+                        for lang in self.languages}
+
                 self.cycle('Shared image', trial, shared_image, variant,
-                           image_checks(variant, variant), image_checks(shared_image.original),
+                           image_delivery(variant), image_delivery(shared_image.original),
                            validate=shared_scope)
+
+                node_wrangler = 'addons/node_wrangler'
+                from PIL import Image
+
+                with Image.open(io.BytesIO(shared_image.original)) as original:
+                    enlarged = original.resize((original.width + 1, original.height))
+                    info = {key: original.info[key] for key in ('dpi', 'icc_profile', 'exif')
+                            if key in original.info}
+                    rendered = io.BytesIO()
+                    enlarged.save(rendered, format='PNG', **info)
+
+                def geometry_scope(row):
+                    expect(set(row['doctrees']) == {f'.doctrees/{lang}/{node_wrangler}.doctree'
+                                                   for lang in self.languages}
+                           and row['shared_files'] == [f'shared/_images/{IMAGE}']
+                           and not row['link_changes'] and not row['mo_files'],
+                           'Image geometry edit did not rebuild exactly the image owner in each language')
+
+                wider = rendered.getvalue()
+                self.cycle('Shared image geometry', trial, shared_image, wider,
+                           image_delivery(wider), image_delivery(shared_image.original),
+                           validate=geometry_scope)
 
                 css_plus = css.original+b'\n/* '+token.encode()+b' */\n'
 

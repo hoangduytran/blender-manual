@@ -92,4 +92,5 @@ class BenchmarkSafetyTests(unittest.TestCase):
         doctree.parent.mkdir(parents=True)
         doctree.touch()
         os.utime(doctree, ns=(1, 1))
-        self.assertEqual(newer_image_dependents(self.root, source), {'.doctrees/vi/known.doctree'})
+        self.assertEqual(newer_image_dependents(self.root, source, ('en', 'vi', 'fr')),
+                         {'.doctrees/vi/known.doctree'})
