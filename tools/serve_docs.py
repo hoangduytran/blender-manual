@@ -891,8 +891,9 @@ class ThreadedHTTPServer(HTTPServer):
         self.shutdown_request(request)  # type: ignore[arg-type]
 
     def server_close(self) -> None:
-        self._pool.shutdown(wait=False)
         super().server_close()
+        # Let active requests release the search pool before shutting it down.
+        self._pool.shutdown(wait=True)
 
 
 # ---------------------------------------------------------------------------
@@ -936,6 +937,10 @@ def _request_reload(_signum: int, _frame: object) -> None:
     raise _ReloadServer
 
 
+def _request_stop(_signum: int, _frame: object) -> None:
+    raise KeyboardInterrupt
+
+
 def _reload_listener(marker: Path, port: int, listeners: list[int]) -> None:
     """Signal only a listener that registered support for in-place reload."""
     try:
@@ -952,22 +957,28 @@ def _reload_listener(marker: Path, port: int, listeners: list[int]) -> None:
 def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -> None:
     """Advertise reload support only while a liveall HTTP listener is ready."""
     reload_supported = live and hasattr(signal, "SIGHUP")
-    if reload_supported:
-        signal.signal(signal.SIGHUP, _request_reload)
-        marker.write_text(str(os.getpid()), encoding="ascii")
     reload_requested = False
+    previous_term = signal.signal(signal.SIGTERM, _request_stop)
+    previous_hup = None
     try:
+        if reload_supported:
+            previous_hup = signal.signal(signal.SIGHUP, _request_reload)
+            marker.write_text(str(os.getpid()), encoding="ascii")
         server.serve_forever()
     except _ReloadServer:
         reload_requested = True
     except KeyboardInterrupt:
         debug_log("\nShutting down.")
-        if _SEARCH_AVAILABLE:
-            shutdown_pool()
     finally:
-        if reload_supported:
-            marker.unlink(missing_ok=True)
-        server.server_close()
+        try:
+            server.server_close()
+            if _SEARCH_AVAILABLE:
+                shutdown_pool()
+        finally:
+            signal.signal(signal.SIGTERM, previous_term)
+            if previous_hup is not None:
+                signal.signal(signal.SIGHUP, previous_hup)
+                marker.unlink(missing_ok=True)
     if reload_requested:
         # Keep the PID that liveall is waiting on, and keep the original
         # build configuration. Skip the startup port-kill and browser launch.
