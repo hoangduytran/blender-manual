@@ -46,10 +46,10 @@ cd "$benchmark_dir/blender-manual-warm-benchmark" || exit 1
 bash run.sh --audit --repeats 1 --idle 15
 ```
 
-Use \`--langs en,vi,fr\` when the checkout has a French catalogue. The benchmark checks
+Use `--langs en,vi,fr` when the checkout has a French catalogue. The benchmark checks
 each selected language's Object Align translation, the affected document and MO scope,
 and the published search results. It times the reload endpoint separately from page
-availability. Run \`--source-only\` to compare the shared RST edit without other scenarios.
+availability. Run `--source-only` to compare the shared RST edit without other scenarios.
 
 The audit records Python filesystem calls and parser entries, and timestamps
 watcher dispatch and compiler, resources, Sphinx and search phases. Phase times

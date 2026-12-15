@@ -609,7 +609,7 @@ class Benchmark:
             return
         samples = {}
         for lang in self.languages:
-            if lang == 'en':
+            if lang == 'en' or (self.args.po_language and lang != self.args.po_language):
                 continue
             source = po if lang == 'vi' else self.source(self.repo/'locale'/lang/'LC_MESSAGES/blender_manual.po')
             original, changed = translation_sample(source.original, ORIGINAL if lang == 'vi' else None)
@@ -1038,6 +1038,7 @@ def main():
     parser.add_argument('--idle', type=float, default=30)
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--po-language', help='Restrict a --po-only run to one configured translation')
     focused = parser.add_mutually_exclusive_group()
     focused.add_argument('--removals-only', action='store_true', help='Run only the removal matrix')
     focused.add_argument('--po-only', action='store_true', help='Run only the Object Align edit and restoration')
@@ -1049,6 +1050,9 @@ def main():
         re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', code) for code in args.languages
     ):
         parser.error('--langs must include en and vi, using configured language codes')
+    if args.po_language and (not args.po_only or args.po_language == 'en'
+                             or args.po_language not in args.languages):
+        parser.error('--po-language requires --po-only and a configured translated language')
     if args.repeats < 1 or args.timeout <= 0 or args.idle < 1:
         parser.error('Use positive repeats, timeout and idle durations')
     try:
