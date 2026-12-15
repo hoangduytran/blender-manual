@@ -31,6 +31,7 @@ ORIGINAL = 'Căn Chỉnh Đối Tượng [Object Align]'
 SUFFIX = ' Editing Some Text'
 REFERENCE = b'#: ../../manual/physics/particles/emitter/velocity.rst:21'
 IMAGE = 'addons_node_node-wrangler_menu.png'
+WATCHER_FAILURE = 'STAGE6 failed batch'
 
 
 class Conflict(RuntimeError):
@@ -94,6 +95,12 @@ def implementation_versions(repo):
         paths.extend(directory.rglob('*.py'))
     return {str(path.relative_to(repo)): file_version(path.stat())
             for path in paths if path.is_file()}
+
+
+def watcher_failures(log):
+    if WATCHER_FAILURE not in log:
+        return []
+    return [line for line in log.splitlines() if WATCHER_FAILURE in line]
 
 
 class Source:
@@ -422,9 +429,9 @@ class Benchmark:
         def done():
             nonlocal batch
             log = self.read_log(offset)
-            if 'STAGE6 failed batch' in log:
-                failure = next(line for line in log.splitlines() if 'STAGE6 failed batch' in line)
-                raise RuntimeError(failure)
+            failures = watcher_failures(log)
+            if failures:
+                raise RuntimeError(failures[0])
             if batch is None and 'STAGE6 batch complete' in log:
                 batch = time.monotonic() - start
             for key, check in checks.items():
@@ -895,6 +902,10 @@ def main():
                     job.cleanup()
                 finally:
                     job.stop()
+            failures = watcher_failures(job.read_log(0))
+            if failures:
+                job.add({'case': 'watcher batch failures', 'status': 'FAIL',
+                         'diagnostic': ' | '.join(failures)})
             current = implementation_versions(repo)
             changed = sorted(path for path in versions.keys() | current.keys()
                              if versions.get(path) != current.get(path))

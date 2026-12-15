@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 from manual_warm_benchmark import (Conflict, ORIGINAL, Source, VisibleText,
-                                   implementation_versions, newer_image_dependents, translation_edit)
+                                   implementation_versions, newer_image_dependents,
+                                   translation_edit, watcher_failures)
 
 
 class BenchmarkSafetyTests(unittest.TestCase):
@@ -72,6 +73,14 @@ class BenchmarkSafetyTests(unittest.TestCase):
         self.assertEqual(implementation_versions(self.root), baseline)
         script.write_text("original = False\n")
         self.assertNotEqual(implementation_versions(self.root), baseline)
+
+    def test_all_watcher_failures_remain_visible_between_successful_batches(self):
+        failures = [
+            'STAGE6 failed batch; retained for next source event: Search index failed: vi',
+            'STAGE6 failed batch; retained for next source event: MO compilation failed: vi',
+        ]
+        log = '\nSTAGE6 batch complete\n'.join(failures)
+        self.assertEqual(watcher_failures(log), failures)
 
     def test_deferred_image_dependents_require_a_known_older_doctree(self):
         source = self.root/'shared.png'
