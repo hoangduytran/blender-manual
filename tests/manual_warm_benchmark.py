@@ -557,6 +557,27 @@ class Benchmark:
             if status not in (0, -signal.SIGINT, 130):
                 raise RuntimeError(f'Watcher shutdown returned status {status}')
 
+    def measure_paragraph(self, trial, source):
+        token = f'{self.key}-{trial}'
+
+        def checks(present):
+            return {lang: lambda lang=lang: self.contains(f'/{lang}/copyright.html', token, present)
+                    for lang in self.languages}
+
+        dependents = newer_image_dependents(self.root, source.path)
+
+        def scope(row):
+            expected = {f'.doctrees/{lang}/copyright.doctree' for lang in self.languages}
+            updated = set(row['doctrees'])
+            if not (expected <= updated <= expected | dependents and not row['shared_files']
+                    and not row['link_changes']):
+                raise Conflict('Unexpected RST or resource scope')
+            row['deferred_image_dependents'] = sorted(updated - expected)
+
+        self.cycle('English RST paragraph', trial, source,
+                   source.original+b'\n\n'+token.encode()+b'\n',
+                   checks(True), checks(False), validate=scope)
+
     def cases(self):
         def expect(condition, message):
             if not condition:
@@ -573,6 +594,12 @@ class Benchmark:
                    and row['mo_files'] == [f'.i18n_shards/locale/{lang}/LC_MESSAGES/{VELOCITY}.mo']
                    and row['search_heading_scans'] == 0 and row['search_full_discovery'] == 0,
                    f'The translation rendered outside the expected {lang} document scope')
+
+        if self.args.source_only:
+            copyright = self.source(self.repo/'manual/copyright.rst')
+            for trial in range(1, self.args.repeats + 1):
+                self.measure_paragraph(trial, copyright)
+            return
 
         po = self.source(self.repo/'locale/vi/LC_MESSAGES/blender_manual.po')
         from manual_removal_matrix import run_removal_matrix
@@ -644,22 +671,7 @@ class Benchmark:
                 token = f'{self.key}-{trial}'
                 run_po(trial)
 
-                def paragraph_checks(present):
-                    return {lang: lambda lang=lang: self.contains(f'/{lang}/copyright.html', token, present)
-                            for lang in self.languages}
-
-                dependents = newer_image_dependents(self.root, shared_image.path)
-
-                def paragraph_scope(row):
-                    expected = {f'.doctrees/{lang}/copyright.doctree' for lang in self.languages}
-                    updated = set(row['doctrees'])
-                    expect(expected <= updated <= expected | dependents and not row['shared_files']
-                           and not row['link_changes'], 'Unexpected RST or resource scope')
-                    row['deferred_image_dependents'] = sorted(updated - expected)
-
-                self.cycle('English RST paragraph', trial, copyright,
-                           copyright.original+b'\n\n'+token.encode()+b'\n',
-                           paragraph_checks(True), paragraph_checks(False), validate=paragraph_scope)
+                self.measure_paragraph(trial, copyright)
 
                 slug = f'{self.key}-document-{trial}'
                 entry = self.source(self.repo/'manual'/f'{slug}.rst', create=True)
@@ -1029,6 +1041,7 @@ def main():
     focused = parser.add_mutually_exclusive_group()
     focused.add_argument('--removals-only', action='store_true', help='Run only the removal matrix')
     focused.add_argument('--po-only', action='store_true', help='Run only the Object Align edit and restoration')
+    focused.add_argument('--source-only', action='store_true', help='Run only the shared RST edit and restoration')
     parser.add_argument('--fixture', action='store_true', help='Permit an explicitly marked small test build')
     args = parser.parse_args()
     args.languages = tuple(dict.fromkeys(args.langs.split(',')))

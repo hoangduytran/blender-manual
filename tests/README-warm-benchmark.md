@@ -1,8 +1,7 @@
 # Warm Blender Manual HTTP benchmark
 
 The harness measures source-save to first correct HTTP response independently
-from source-save to full watcher-batch completion. It uses the full warm English
-and Vietnamese managed build under `$BLENDER_DOC_EN/build-managed`, the
+from source-save to full watcher-batch completion. It uses the full warm multilingual managed build under `$BLENDER_DOC_EN/build-managed`, the
 project's existing launcher and acceptance metrics, and the active Python
 environment. Tests run sequentially. The default is three repetitions of each
 edit and restoration, plus one warm build, one warm startup and an idle window.
@@ -46,6 +45,11 @@ BF_MANAGED_BUILD=1 "${PYTHON:-python3}" tools/launcher.py build \
 cd "$benchmark_dir/blender-manual-warm-benchmark" || exit 1
 bash run.sh --audit --repeats 1 --idle 15
 ```
+
+Use \`--langs en,vi,fr\` when the checkout has a French catalogue. The benchmark checks
+each selected language's Object Align translation, the affected document and MO scope,
+and the published search results. It times the reload endpoint separately from page
+availability. Run \`--source-only\` to compare the shared RST edit without other scenarios.
 
 The audit records Python filesystem calls and parser entries, and timestamps
 watcher dispatch and compiler, resources, Sphinx and search phases. Phase times
