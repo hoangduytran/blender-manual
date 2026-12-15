@@ -615,6 +615,8 @@ class Benchmark:
         copyright = self.source(self.repo/'manual/copyright.rst')
         css_path = 'css/theme_overrides.css'
         css = self.source(self.repo/'build_files/theme'/css_path)
+        js_path = 'js/version_switch.js'
+        script = self.source(self.repo/'build_files/theme'/js_path)
         shared_image = self.source(self.repo/'manual/images'/IMAGE)
         canonical = self.root/'shared/_images'/IMAGE
         css_output = self.root/'shared/_static'/css_path
@@ -751,6 +753,23 @@ class Benchmark:
                            {'shared': lambda: self.content('/shared/_static/'+css_path, sha256(css_plus).digest())},
                            {'shared': lambda: self.content('/shared/_static/'+css_path, orig_css)},
                            validate=css_scope)
+                js_data = script.original + b'\n/* ' + token.encode() + b' */\n'
+
+                def js_checks(data):
+                    digest = sha256(data).digest()
+                    urls = (('en', '/shared/_static/'), *((lang, f'/{lang}/_static/')
+                            for lang in self.languages if lang != 'en'))
+                    return {lang: lambda prefix=prefix: self.content(prefix+js_path, digest)
+                            for lang, prefix in urls}
+
+                def js_scope(row):
+                    no_doc_work(row)
+                    expect(not row['link_changes'] and row['shared_files'] == [f'shared/_static/{js_path}'],
+                           'Unexpected shared JavaScript publication scope')
+
+                self.cycle('Shared JavaScript', trial, script, js_data, js_checks(js_data),
+                           js_checks(script.original), validate=js_scope)
+
                 newline = b'\r\n' if po.original.endswith(b'\r\n') else b'\n'
                 self.cycle('PO formatting only', trial, po, po.original+newline, {}, {}, validate=no_doc_work)
         finally:

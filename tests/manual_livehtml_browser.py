@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Verify browser-driven PO update and restoration on a disposable warm Manual."""
+import argparse
+import json
+from pathlib import Path
+import re
+import signal
+from types import SimpleNamespace
+
+from manual_warm_benchmark import Benchmark, Conflict, ORIGINAL, SUFFIX, VELOCITY, stop_on_signal, translation_sample
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('checkout', type=Path)
+    parser.add_argument('diagnostics', type=Path)
+    parser.add_argument('--build-root', default='author-preview')
+    parser.add_argument('--langs', default='en,vi,fr')
+    parser.add_argument('--language', default='vi')
+    args = parser.parse_args()
+    languages = tuple(dict.fromkeys(args.langs.split(',')))
+    if (args.language == 'en' or args.language not in languages
+            or not all(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', code) for code in languages)):
+        parser.error('Select a configured translated language')
+
+    repo = args.checkout.resolve()
+    root = repo/args.build_root
+    if root.parent != repo or root.is_symlink() or not (repo/'.manual-browser-fixture').is_file():
+        parser.error('Use a disposable checkout marked .manual-browser-fixture and an owned build root')
+    diagnostics = args.diagnostics.resolve()
+    diagnostics.mkdir()
+    job = Benchmark(repo, root, diagnostics, SimpleNamespace(
+        languages=languages, fixture=False, timeout=150, audit=False))
+    status = 1
+    from playwright.sync_api import Error, sync_playwright
+
+    signal.signal(signal.SIGTERM, stop_on_signal)
+    with job.exclusive(), sync_playwright() as playwright:
+        try:
+            job.preflight()
+            job.warm_start()
+            browser = playwright.chromium.launch(headless=True, channel='chrome')
+            page = browser.new_page()
+            page.set_default_timeout(1500)
+            navigations = []
+            page.on('framenavigated', lambda frame: navigations.append(frame.url)
+                    if frame == page.main_frame else None)
+            code = args.language
+            path = f'/{code}/{VELOCITY}.html'
+            page.goto(job.base+path, wait_until='domcontentloaded')
+            po = job.source(repo/'locale'/code/'LC_MESSAGES/blender_manual.po')
+            original, data = translation_sample(po.original, ORIGINAL if code == 'vi' else None)
+            changed = original + SUFFIX
+
+            def check_browser(expected, minimum_navigations):
+                if len(navigations) <= minimum_navigations:
+                    return False
+                try:
+                    text = ' '.join(page.locator('body').inner_text(timeout=1000).split())
+                except Error:
+                    return False  # A reload may briefly replace the JavaScript context.
+                return original in text and (changed in text) == expected
+
+            if not check_browser(False, 0):
+                raise Conflict('Chrome did not show the starting translation')
+            start = len(navigations)
+            job.measure('Chrome translation reload', 1, po, data, {
+                code: lambda: job.contains(path, changed, True),
+                f'Chrome {code}': lambda: check_browser(True, start),
+            }, reload_paths={code: path})
+            start = len(navigations)
+            job.measure('Chrome translation restoration reload', 1, po, po.original, {
+                code: lambda: job.contains(path, original, True) and job.contains(path, changed, False),
+                f'Chrome {code}': lambda: check_browser(False, start),
+            }, reload_paths={code: path})
+            browser.close()
+            status = int(not all(row['status'] == 'PASS' for row in job.records))
+        finally:
+            try:
+                job.cleanup()
+            finally:
+                job.stop()
+            (diagnostics/'browser.json').write_text(json.dumps(job.records, indent=2))
+    return status
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
