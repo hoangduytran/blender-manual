@@ -133,8 +133,8 @@ def build_records(
         locations = entry.locations
         if check_source_ownership:
             locations = [(path, line) for path, line in locations
-                         if not (path.startswith(rst_prefix) and path.endswith(rst_suffix))
-                         or path in section_map]
+                         if not path.endswith(rst_suffix)
+                         or rst_prefix + path.removeprefix(rst_prefix) in section_map]
             if entry.locations and not locations:
                 continue
 
@@ -265,7 +265,7 @@ def build_index(
 def build_compiled_index(config, language, out_path, *, source_events=None):
     """Index the accepted compiler input and acknowledge independently of HTML."""
     from shared_stage7_section_cache_preview import build_live_sections
-    from shared_resource_only_preview import managed_root
+    from shared_resource_only_preview import MARKER, managed_root
     from translations import compiler_receipt as receipt
     from translations.pending_invalidations import render_lock
     from translations.smart_mo_compile import ShardRunConfig, _read_cache
@@ -275,9 +275,12 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
     out_path = out_path.absolute()
     if out_path != expected or out_path.resolve() != out_path or out_path.is_symlink():
         raise ValueError("Search index destination does not match the build configuration")
-    if any(os.environ.get(flag) == "1" for flag in
-           ("BF_MANAGED_BUILD", "BF_SHARED_STAGE5D", "BF_SHARED_STAGE6")):
+    marker = config.build_root / MARKER
+    managed = marker.exists() or marker.is_symlink()
+    if managed or any(os.environ.get(flag) == "1" for flag in
+                      ("BF_MANAGED_BUILD", "BF_SHARED_STAGE5D", "BF_SHARED_STAGE6")):
         managed_root(config.project_root, config.build_root)
+    ownership_version = 1 if managed else 0
     with render_lock(cfg):
         path = receipt.receipt_path(cfg)
         state, corrupt = receipt.read_previous(path, language)
@@ -290,6 +293,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         acknowledgement = state.get(receipt.SEARCH_ACK)
         accepted = (isinstance(acknowledgement, dict)
                     and acknowledgement.get("fingerprint") == fingerprint
+                    and acknowledgement.get("source_ownership_version", 0) == ownership_version
                     and out_path.is_file()
                     and acknowledgement.get("output_signature") == receipt.input_signature(out_path))
         if accepted and source_events == []:
@@ -329,6 +333,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         state[receipt.SEARCH_ACK] = {
             "fingerprint": fingerprint,
             "section_fingerprint": section_fingerprint,
+            "source_ownership_version": ownership_version,
             "output_signature": receipt.input_signature(out_path),
         }
         receipt.durable_json(path, state)

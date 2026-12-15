@@ -84,7 +84,8 @@ class NativeSearchTests(unittest.TestCase):
         document = directory / "page.rst"
         text = "Removal example\n===============\n"
         document.write_text(text)
-        self.catalog.add("Removal example", "Ví dụ xóa", locations=[("manual/temporary/page.rst", 1)])
+        self.catalog.add("Removal example", "Ví dụ xóa",
+                         locations=[("manual/temporary/page.rst", 1), ("temporary/page.rst", 1)])
         self.write()
         (self.config.build_root).mkdir()
         (self.config.build_root / MARKER).touch()
@@ -99,6 +100,12 @@ class NativeSearchTests(unittest.TestCase):
                 return {page for record in pickle.load(stream) for page in record.html_pages}
 
         self.assertIn("/vi/temporary/page.html", pages())
+        old_receipt = self.state()
+        del old_receipt[receipt.SEARCH_ACK]["source_ownership_version"]
+        receipt.durable_json(receipt.receipt_path(self.cfg), old_receipt)
+        with patch.object(section_map, "_scan_rst", side_effect=AssertionError("redundant RST scan")):
+            index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
+        self.assertEqual(self.state()[receipt.SEARCH_ACK]["source_ownership_version"], 1)
         with patch.dict("os.environ", {ENV_SOURCE_EVENTS: '["temporary/"]'}):
             document.unlink()
             directory.rmdir()
@@ -112,6 +119,17 @@ class NativeSearchTests(unittest.TestCase):
             index_builder.build_compiled_index(self.config, "vi", output, source_events=["temporary/"])
         self.assertTrue(shard.is_file())
         self.assertIn("/vi/temporary/page.html", pages())
+
+    def test_managed_search_refuses_unmarked_and_linked_ownership(self):
+        self.compile()
+        output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
+        with patch.dict("os.environ", {"BF_MANAGED_BUILD": "1"}):
+            with self.assertRaisesRegex(ValueError, "unmarked"):
+                index_builder.build_compiled_index(self.config, "vi", output)
+        (self.config.build_root / MARKER).symlink_to(self.po)
+        with self.assertRaisesRegex(ValueError, "unmarked"):
+            index_builder.build_compiled_index(self.config, "vi", output)
+        self.assertFalse(output.exists())
 
     def test_damaged_index_and_newer_po_do_not_get_acknowledged(self):
         output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
