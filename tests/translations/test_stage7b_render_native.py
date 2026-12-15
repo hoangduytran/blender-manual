@@ -39,7 +39,7 @@ class NativeRenderTests(unittest.TestCase):
         self.assertFalse(proof.exists())
 
     def render(self, mode="normal", after_child=None, during_child=None, source_events=(),
-               prioritize=False):
+               prioritize=False, require_complete=False):
         self.config.write_snapshots()
         settings = (
             "import os, sys\n"
@@ -133,7 +133,7 @@ class NativeRenderTests(unittest.TestCase):
                 after_child()
             return proc.returncode
 
-        return run_sphinx(self.config, "vi", argv, env, run)
+        return run_sphinx(self.config, "vi", argv, env, run, require_complete=require_complete)
 
     def html(self, page="x"):
         return self.config.for_language("vi").output_dir / f"{page}.html"
@@ -216,6 +216,9 @@ class NativeRenderTests(unittest.TestCase):
         self.assertIn("Nội dung thử.", self.html().read_text())
         self.assertIn("Nội dung mới B.", self.html("y").read_text())
         self.assertEqual(self.state()["rendered_generation"], a)
+        self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x",))
+        with self.assertRaisesRegex(RuntimeError, "left requested documents pending"):
+            self.render("partial", require_complete=True)
         self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x",))
         self.assertEqual(self.render(), 0)
         self.assertIn("Nội dung mới B.", self.html().read_text())

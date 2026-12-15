@@ -703,7 +703,7 @@ def run_live(args,config,launcher):
                     ) and compiled_includes.get(code) == includes
                     if source_only:
                         try:
-                            ticket(shard_config)
+                            ticket(shard_config, require_persisted_cache=fast)
                         except RuntimeError:
                             source_only = False  # Missing or damaged receipt needs reconciliation.
                     if not source_only:
@@ -742,7 +742,8 @@ def run_live(args,config,launcher):
                     status = None
                     if deferred is not None and len(pending) == 1 and code in renderers:
                         try:
-                            status = launcher.run_sphinx(config, code, argv, env, renderers[code].run)
+                            status = launcher.run_sphinx(config, code, argv, env, renderers[code].run,
+                                                         require_complete=True)
                         except Exception as exc:
                             print(f'STAGE6 prewarmed renderer fallback for {code}: {exc}', flush=True)
                         if status == 0:
@@ -751,7 +752,8 @@ def run_live(args,config,launcher):
                         discard_renderer(code)
                         if fast and record.is_translated:
                             needs_prime.add(code)
-                        status = launcher.run_sphinx(config, code, argv, env, launcher.run)
+                        status = launcher.run_sphinx(config, code, argv, env, launcher.run,
+                                                     require_complete=deferred is not None)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                     print(f'STAGE6 render acknowledged {code}', flush=True)
                 if deferred is not None:

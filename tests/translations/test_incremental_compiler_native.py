@@ -46,6 +46,8 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.assertIsNotNone(first)
         self.assertEqual(self.cfg.cache_path.read_bytes(), self.old_cache)
         self.assertEqual(pending.ticket(self.cfg).documents, ('x', 'z'))
+        with self.assertRaisesRegex(RuntimeError, 'still needs its cache projection'):
+            pending.ticket(self.cfg, require_persisted_cache=True)
         self.assertEqual(self.translations('x').pgettext('Brush', 'Add'), 'New brush text')
         self.assertEqual(self.translations('z').pgettext('Brush', 'Add'), 'New brush text')
         self.assertEqual(self.translations('x').pgettext('', 'Add'), 'empty-context')
@@ -60,6 +62,7 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
         previous = self.receipt()[pending.FIELD]
         self.assertTrue(last.persist())
+        self.assertEqual(pending.ticket(self.cfg, require_persisted_cache=True).documents, ())
         self.assertEqual(self.receipt()[pending.FIELD], previous)
         self.assertNotIn(receipts.CACHE_DEFERRED, self.receipt())
         self.assertEqual(base.fingerprint(self.mo('y')), untouched)

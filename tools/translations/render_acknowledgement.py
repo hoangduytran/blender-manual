@@ -13,7 +13,7 @@ PRIORITIZE_TRANSLATED_PAGE = "BF_PRIORITIZE_TRANSLATED_PAGE"
 PREWARMED_RENDER = "BF_PREWARMED_SPHINX_RENDER"
 
 
-def run_sphinx(config, code, argv, env, run):
+def run_sphinx(config, code, argv, env, run, *, require_complete=False):
     record = config.for_language(code)
     if not record.is_translated or config.builder != "html" or not record.po_path.is_file():
         return run(argv, env, check=False)
@@ -33,6 +33,8 @@ def run_sphinx(config, code, argv, env, run):
         if completed:
             from translations.smart_mo_compile import ShardRunConfig
             acknowledge(ShardRunConfig.from_build_config(config, code), ticket, completed, success=True)
+        if require_complete and len(completed) != len(ticket.documents):
+            raise RuntimeError("Translated Sphinx build left requested documents pending")
         return 0
 
 

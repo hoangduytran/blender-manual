@@ -173,15 +173,19 @@ def render_lock(cfg):
         yield
 
 
-def ticket_locked(cfg):
-    _, state = _read(cfg)
+def ticket_locked(cfg, *, require_persisted_cache=False):
+    receipt, state = _read(cfg)
+    if require_persisted_cache:
+        from translations.compiler_receipt import CACHE_DEFERRED
+        if receipt.get(CACHE_DEFERRED):
+            raise RuntimeError('Compiled generation still needs its cache projection')
     return RenderTicket(cfg.language, state['epoch'], state['compiled_generation'],
                         state['compiled_fingerprint'], tuple(sorted(state['pending'])))
 
 
-def ticket(cfg):
+def ticket(cfg, *, require_persisted_cache=False):
     with render_lock(cfg):
-        return ticket_locked(cfg)
+        return ticket_locked(cfg, require_persisted_cache=require_persisted_cache)
 
 
 def acknowledge_locked(cfg, token, documents, *, success):
