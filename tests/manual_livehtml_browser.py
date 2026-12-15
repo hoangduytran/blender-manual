@@ -8,7 +8,8 @@ import signal
 import time
 from types import SimpleNamespace
 
-from manual_warm_benchmark import Benchmark, Conflict, ORIGINAL, SUFFIX, VELOCITY, stop_on_signal, translation_sample
+from manual_warm_benchmark import (Benchmark, Conflict, ORIGINAL, SUFFIX, VELOCITY, file_version,
+                                   stop_on_signal, translation_sample)
 
 
 def main():
@@ -63,11 +64,32 @@ def main():
 
             if not check_browser(False, 0):
                 raise Conflict('Chrome did not show the starting translation')
+            index = root/code/'searchindex.pkl.gz'
+            indexed = file_version(index.stat())
+            offset = job.logfile.stat().st_size
+
+            def search_during_render():
+                log = job.read_log(offset)
+                if 'Running Sphinx v' not in log or 'build succeeded' in log:
+                    return False
+                try:
+                    hits = page.evaluate('''async ([lang, term, target]) => {
+                        const url = '/api/search?' + new URLSearchParams({lang, q: term, regex: 0, limit: 100});
+                        const response = await fetch(url, {cache: 'no-store'});
+                        return response.ok && (await response.text()).split('\\n').some(line =>
+                            line.startsWith('data: ') && (JSON.parse(line.slice(6)).hits || [])
+                                .some(hit => hit.html_page === target));
+                    }''', [code, original, path])
+                except Error:
+                    return False  # The browser may be navigating if rendering just finished.
+                return hits and file_version(index.stat()) == indexed
+
             start = len(navigations)
             job.measure('Chrome translation reload', 1, po, data, {
                 code: lambda: job.contains(path, changed, True),
                 f'Chrome {code}': lambda: check_browser(True, start),
-            }, reload_paths={code: path})
+                'Search while rendering': search_during_render,
+            }, reload_paths={code: path}, grace=8)
             start = len(navigations)
             job.measure('Chrome translation restoration reload', 1, po, po.original, {
                 code: lambda: job.contains(path, original, True) and job.contains(path, changed, False),
