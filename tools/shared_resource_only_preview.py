@@ -92,10 +92,21 @@ def _verify_shared_files(directory, sources, manifest):
 
 
 def refresh_shared_images(repo, root, codes, paths):
-    """Publish modified files whose inodes and destinations have known owners."""
+    """Publish a content-only edit to an existing shared image."""
+    return _refresh_shared(repo, root, codes, paths, repo/'manual'/'images', '_images')
+
+
+def refresh_shared_static(repo, root, codes, paths):
+    """Publish existing shared CSS or JavaScript without reconciling resource trees."""
+    if any(path.suffix.lower() not in {'.css', '.js'} for path in paths):
+        return None
+    return _refresh_shared(repo, root, codes, paths, repo/'build_files'/'theme', '_static')
+
+
+def _refresh_shared(repo, root, codes, paths, source_root, kind):
+    # A changed inode or a stale destination takes the full reconciliation path.
     root = managed_root(repo, root)
-    source_root = repo / 'manual' / 'images'
-    shared = root / 'shared' / '_images'
+    shared = root / 'shared' / kind
     if not paths or any(not source.is_relative_to(source_root) for source in paths):
         return None
     with os.fdopen(os.open(root / '.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'a') as lock:
@@ -103,7 +114,7 @@ def refresh_shared_images(repo, root, codes, paths):
         managed_root(repo, root)
         if shared.resolve() != shared or not shared.is_dir():
             return None
-        manifest = root / '.images.json'
+        manifest = root / ('.'+kind[1:]+'.json')
         try:
             old = load_manifest(manifest)
             if not isinstance(old, dict):
@@ -111,7 +122,7 @@ def refresh_shared_images(repo, root, codes, paths):
             updates = {}
             seen = set()
             for source in sorted(paths):
-                name = source.name
+                name = source.name if kind == '_images' else source.relative_to(source_root).as_posix()
                 if name in seen or source.resolve() != source or not source.is_file():
                     return None
                 seen.add(name)
@@ -120,7 +131,7 @@ def refresh_shared_images(repo, root, codes, paths):
                 if (not isinstance(record, list) or len(record) != 2
                         or not all(isinstance(sig, list) and len(sig) == 5
                                    and all(type(value) is int for value in sig) for sig in record)
-                        or destination.is_symlink() or not destination.is_file()):
+                        or destination.resolve() != destination or not destination.is_file()):
                     return None
                 source_signature = signature(source)
                 if source_signature[:2] != record[0][:2] or signature(destination) != record[1]:
@@ -132,7 +143,7 @@ def refresh_shared_images(repo, root, codes, paths):
                 out = root / code
                 if out.is_symlink():
                     return None
-                overrides = load_manifest(out / '.prepared-overrides.json')['_images']
+                overrides = load_manifest(out / '.prepared-overrides.json')[kind]
                 if not isinstance(overrides, dict):
                     return None
                 if updates.keys() - overrides.keys():
@@ -147,15 +158,15 @@ def refresh_shared_images(repo, root, codes, paths):
                 for name, (source, destination, source_signature) in updates.items():
                     atomic_copy(source, destination, scratch=Path(scratch))
                     if signature(source) != source_signature:
-                        raise RuntimeError(f'Shared image changed during publication: {source}')
+                        raise RuntimeError(f'Shared source changed during publication: {source}')
                     new[name] = [source_signature, signature(destination)]
             save_manifest(manifest, old, new)
     return {
         'producer': 'en', 'languages': list(codes), 'sphinx_build_calls': 0,
-        'shared': {'_images': {'files': len(old), 'copied': len(updates),
-                               'reused': len(old) - len(updates), 'removed': 0}},
+        'shared': {kind: {'files': len(old), 'copied': len(updates),
+                          'reused': len(old) - len(updates), 'removed': 0}},
         'per_language': {}, 'reload_languages': reload_languages,
-        'publication': 'existing-images',
+        'publication': 'existing-' + kind[1:],
     }
 
 

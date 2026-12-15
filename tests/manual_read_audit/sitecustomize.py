@@ -112,7 +112,7 @@ if log:
             phase = None
             if code.co_qualname == "Coordinator.process" and filename.endswith("/tools/shared_stage6_watch_preview.py"):
                 phase = "watcher_dispatch"
-            elif function in {"prepare_actual", "refresh_shared_images"} and filename.endswith(
+            elif function in {"prepare_actual", "refresh_shared_images", "refresh_shared_static"} and filename.endswith(
                 ("/tools/shared_actual_static_preview.py", "/tools/shared_resource_only_preview.py")
             ):
                 phase = "resource_preparation"

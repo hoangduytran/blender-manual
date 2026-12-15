@@ -6,7 +6,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 import json
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from shared_resource_only_preview import prepare, refresh_shared_images, ROOT
+from shared_resource_only_preview import prepare, refresh_shared_images, refresh_shared_static, ROOT
 from shared_direct_urls_preview import page_context
 
 class IndependentResourcesTests(unittest.TestCase):
@@ -133,6 +133,41 @@ class IndependentResourcesTests(unittest.TestCase):
         self.assertEqual(self.run_prepare()['shared']['_static']['copied'], 2)
         self.assertEqual([link.lstat().st_ino for link in links], before)
         self.assertEqual([link.read_text() for link in links], ['updated', 'updated'])
+    def test_targeted_shared_css_and_js_respect_local_overrides(self):
+        theme = self.repo/'build_files/theme'
+        folder = theme/'js'
+        folder.mkdir()
+        css, script = theme/'manual.css', folder/'manual.js'
+        css.write_text('old style')
+        script.write_text('old script')
+        override = self.repo/'locale/vi/_static/js/manual.js'
+        override.parent.mkdir(parents=True)
+        override.write_text('localized script')
+        self.run_prepare()
+        localized = self.root/'vi/_static/js/manual.js'
+        style_link = self.root/'vi/_static/manual.css'
+        inodes = [entry.lstat().st_ino for entry in (localized, style_link)]
+
+        css.write_text('new style')
+        script.write_text('new script')
+        with patch('shared_resource_only_preview.inventory', side_effect=AssertionError('unexpected inventory')):
+            result = refresh_shared_static(self.repo, self.root, ['en','vi'], {css, script})
+        self.assertEqual(result['shared']['_static']['copied'], 2)
+        self.assertEqual(result['reload_languages'], ['en','vi'])
+        self.assertEqual([entry.lstat().st_ino for entry in (localized, style_link)], inodes)
+        self.assertEqual((self.root/'shared/_static/js/manual.js').read_text(), 'new script')
+        self.assertEqual(localized.read_text(), 'localized script')
+
+        script.write_text('newer script')
+        self.assertEqual(
+            refresh_shared_static(self.repo, self.root, ['en','vi'], {script})['reload_languages'], ['en']
+        )
+        replacement = theme/'replacement.css'
+        replacement.write_text('replacement')
+        replacement.replace(css)
+        self.assertIsNone(refresh_shared_static(self.repo, self.root, ['en','vi'], {css}))
+        self.assertEqual(style_link.read_text(), 'new style')
+
     def test_unmarked_root(self):
         self.root.mkdir()
         with self.assertRaises(ValueError): self.run_prepare()

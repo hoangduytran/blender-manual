@@ -59,6 +59,15 @@ class Stage6Tests(unittest.TestCase):
             f=self.theme/name; f.write_text('two');self.event(f)
             self.assertEqual(self.reports[-1]['shared']['_static']['copied'],1)
         self.assertFalse(self.builds);self.assertEqual(self.before,[signature(self.html),signature(self.doctree)])
+    def test_shared_static_modified_event_uses_existing_ownership(self):
+        stylesheet = self.theme/'theme.css'
+        stylesheet.write_text('new version')
+        self.c.prepare = Mock(side_effect=AssertionError('Unexpected full preparation'))
+        self.assertTrue(self.c.process({stylesheet}, modifications={stylesheet}))
+        self.assertEqual((self.root/'shared/_static/theme.css').read_text(), 'new version')
+        self.assertEqual(self.reloads, [1])
+        self.assertFalse(self.builds)
+
     def test_shared_add_remove_rename_and_dimensions(self):
         new=self.images/'new.svg';new.write_text(svg());self.event(new)
         self.assertFalse(self.builds);self.assertTrue((self.root/'vi/_images/new.svg').is_file())

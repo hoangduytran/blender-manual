@@ -19,7 +19,7 @@ from math import isfinite
 from pathlib import Path
 from dataclasses import dataclass, field
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES
-from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images
+from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
 from shared_resources_preview import inventory, signature
 from shared_generated_preview import language_codes
 from shared_static_preview import package_roots
@@ -385,6 +385,8 @@ class Coordinator:
                 if not retrying and not b.configuration and b.resources.issubset(modifications):
                     if all(p.suffix.lower() in IMAGES for p in b.resources):
                         report = refresh_shared_images(self.router.repo, self.root, self.router.codes, b.resources)
+                    else:
+                        report = refresh_shared_static(self.router.repo, self.root, self.router.codes, b.resources)
                 if report is None:
                     delta, removed = image_delta(self.router, b.resources, self.images)
                     report = self.prepare()
@@ -396,10 +398,13 @@ class Coordinator:
                 if report['producer']!='en' or report['sphinx_build_calls']!=0 or report['languages']!=list(self.router.codes):
                     raise RuntimeError('Invalid resource preparation receipt')
                 print('STAGE6 resources '+json.dumps(report,sort_keys=True),flush=True)
-                docs=affected_documents(self.root,self.router.codes,delta,removed,self.images)
-                for c in self.router.codes: self.pending_documents[c].update(docs[c])
-                self.images.update(delta)
-                self.pending_geometry.update(b.resources)
+                if delta:
+                    documents = affected_documents(self.root, self.router.codes, delta, removed, self.images)
+                    for code, changed in documents.items():
+                        self.pending_documents[code].update(changed)
+                    self.images.update(delta)
+                if report.get('publication') != 'existing-static':
+                    self.pending_geometry.update(b.resources)
                 # Override removal restores the shared resource; retain missing state.
                 if self.reload is not None:
                     self.reload()
