@@ -53,13 +53,12 @@ def main():
             changed = original + SUFFIX
 
             def check_browser(expected, minimum_navigations):
-                if len(navigations) <= minimum_navigations:
-                    return False
                 try:
                     text = ' '.join(page.locator('body').inner_text(timeout=1000).split())
                 except Error:
                     return False  # A reload may briefly replace the JavaScript context.
-                return original in text and (changed in text) == expected
+                return (len(navigations) > minimum_navigations and original in text
+                        and (changed in text) == expected)
 
             if not check_browser(False, 0):
                 raise Conflict('Chrome did not show the starting translation')
