@@ -260,12 +260,17 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
     app.env.__dict__.pop('master_doctree', None)
     env_started = time.perf_counter()
     pin = None
+    git_cpu_ms = 0
     freshness = dict.fromkeys(proof.routes, read_time)
     if authoritative:
         authority.mark(proof.environment.parent)
+        children = resource.getrusage(resource.RUSAGE_CHILDREN)
         revision, size = environment_git.commit_authoritative(
             parent_pin, proof.before_env, freshness, compiler=authority.compiler_identity(proof.ticket),
             serving=serving_revision)
+        finished_children = resource.getrusage(resource.RUSAGE_CHILDREN)
+        git_cpu_ms = (finished_children.ru_utime - children.ru_utime
+                      + finished_children.ru_stime - children.ru_stime) * 1000
         pin = authority.make_pin(environment_git, revision, proof.ticket)
     else:
         _write_stage(staged / 'environment', proof.environment,
@@ -321,7 +326,8 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
         'document_count': len(proof.routes), 'fragment_count': updated, 'node_update_count': updated,
         'html_publication_count': len(proof.routes), 'doctree_write_count': len(proof.routes),
         'environment_serialization_count': int(pin is None), 'environment_git_count': int(pin is not None),
-        'environment_git_bytes': size if pin is not None else 0, 'native_index_load_count': int(index_loaded),
+        'environment_git_bytes': size if pin is not None else 0, 'environment_git_cpu_ms': round(git_cpu_ms, 1),
+        'native_index_load_count': int(index_loaded),
         'native_index_update_count': int(indexed), 'environment_ms': round((env_ready - env_started) * 1000, 1),
         'elapsed_ms': round((time.perf_counter() - started) * 1000, 1),
         'cpu_ms': round((time.process_time() - cpu) * 1000, 1),
