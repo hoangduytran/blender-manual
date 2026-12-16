@@ -9,6 +9,7 @@ from pathlib import Path
 
 from common.constants import MAX_MIHR_DOCUMENTS
 from translations.compiler_receipt import PENDING_MO, _file_signature, fsync_directory, input_signature, safe_slug
+from translations import environment_authority as authority
 from translations.mihr_authoritative import NATIVE_INDEX, _qa_artifacts, native_baseline
 from translations.mihr_multi_occurrences import capture_occurrences, native_occurrences
 from translations.mihr_reconciliation import _PROOF_FILE, _durable_version, _outputs, _previous_version, _source_versions, _version
@@ -90,6 +91,7 @@ class MultiDocumentProof:
         self.inputs = _snapshot(cfg, ticket, snapshot)
         self.sources, self.native_only = self.source_versions(app)
         receipt, _ = snapshot
+        self.receipt = receipt
         self.base = (receipt.get(FRAGMENT_BASE)
                      if ticket.generation == receipt[FIELD]['rendered_generation'] + 1 else None)
         self.selected_pages = set()
@@ -130,10 +132,12 @@ class MultiDocumentProof:
         if table:
             self.paragraphs[doc] = table
 
-    def write(self, outputs, environment, dependents, *, base=None, artifacts=None):
+    def write(self, outputs, environment, dependents, *, base=None, artifacts=None, pin=None, freshness=None):
         evidence = {'format': 'multi', 'ticket': asdict(self.ticket), 'inputs': self.inputs,
                     'sources': self.sources, 'native_only': self.native_only, 'outputs': outputs, 'environment': environment,
                     'dependent_html': dependents, 'fragment_base': base}
+        if pin is not None:
+            evidence.update(environment_pin=pin, environment_freshness=freshness)
         if artifacts is not None:
             evidence.update(native_index=artifacts['index'], qa=artifacts['qa'],
                             native_index_file=artifacts.get('index_file', NATIVE_INDEX))
@@ -179,7 +183,7 @@ class MultiDocumentProof:
         self.write(outputs, environment, dependents, base=base, artifacts=artifacts)
 
 
-def acknowledge_multi_locked(cfg, ticket, completed, state):
+def acknowledge_multi_locked(cfg, ticket, completed, state, *, native_environment=False):
     """Verify every published file before acknowledging the whole generation."""
     routes = _routes(cfg, ticket.documents)
     root = cfg.record.output_dir
@@ -190,14 +194,32 @@ def acknowledge_multi_locked(cfg, ticket, completed, state):
             or not isinstance(dependents, dict) or not all(safe_slug(doc) for doc in dependents)
             or not isinstance(sources, dict) or sources.keys() != routes.keys()):
         raise RuntimeError('Invalid multi-document proof scope')
+    pin = state.get('environment_pin')
+    environment = _previous_version(cfg.doctree_dir / 'environment.pickle')
     if (state['inputs'] != _snapshot(cfg, ticket)
             or state['outputs'] != _versions(routes)
-            or state['environment'] != _version(cfg.doctree_dir / 'environment.pickle')
+            or state['environment'] != environment
+            or (pin is None and environment is None)
             or dependents != {doc: _version(root / (doc + '.html')) for doc in dependents}
             or sources != {doc: _source_versions(cfg.srcdir, versions) if versions else {}
                            for doc, versions in sources.items()}
             or external != {name: _native_dependency(Path(name)) for name in external}):
         raise RuntimeError('Multi-document MIHR proof is stale')
+    if pin is not None:
+        freshness = state['environment_freshness']
+        if (native_environment or environment is not None or not authority.guarded(cfg.doctree_dir)
+                or (state.get('fragment_base') or {}).get('environment_pin') != pin
+                or pin['compiler'] != authority.compiler_identity(ticket) or freshness.keys() != routes.keys()
+                or any(type(stamp) is not int for stamp in freshness.values())
+                or 'native_index' not in state):
+            raise RuntimeError('Invalid authoritative Git render proof')
+        for doc in routes:
+            mo = cfg.shard_lc_dir / (doc + '.mo')
+            if _durable_version(mo) != state['inputs']['mo'][doc]:
+                raise RuntimeError('The MO changed before Git environment acknowledgement')
+        for parent in {(cfg.shard_lc_dir / (doc + '.mo')).parent for doc in routes}:
+            fsync_directory(parent)
+        authority.store_for_pin(cfg, pin).verify_authoritative(pin, freshness)
     if 'native_index' in state:
         index, qa = state['native_index'], state['qa']
         index_file = state.get('native_index_file')
@@ -206,4 +228,5 @@ def acknowledge_multi_locked(cfg, ticket, completed, state):
                                            or index != _version(root / index_file)))
                 or qa != {name: _version(root / name) for name in qa}):
             raise RuntimeError('Native search or QA changed before multi-document acknowledgement')
-    acknowledge_locked(cfg, ticket, completed, success=True, fragment_base=state.get('fragment_base'))
+    acknowledge_locked(cfg, ticket, completed, success=True, fragment_base=state.get('fragment_base'),
+                       environment_pin=pin, native_environment=native_environment)

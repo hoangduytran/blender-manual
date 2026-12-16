@@ -17,7 +17,9 @@ from common.constants import (
     ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
 )
 from resources.prepared_tree import MARKER
+from translations import environment_authority as authority
 from translations.compiler_receipt import receipt_path
+from translations.environment_git import for_language
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_reconciliation import ReconciliationError
 from translations.pending_invalidations import FRAGMENT_BASE, ticket
@@ -35,13 +37,36 @@ from sphinx.application import Sphinx
 from sphinx.util.docutils import docutils_namespace, patch_docutils
 from translations.mihr_multi_render import reconcile_generation
 from translations.render_acknowledgement import RENDER_PROOF_ENV
+from translations import environment_authority as authority
+from translations.environment_git import for_language
+from translations.smart_mo_compile import ShardRunConfig
 
 cfg = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
 lang = cfg.for_language('vi')
+mode = sys.argv[1]
+authoritative = mode.startswith('git-')
+store = for_language(cfg, 'vi') if authoritative else None
+pin = authority.read_pin(ShardRunConfig.from_build_config(cfg, 'vi')) if authoritative else None
+if mode in ('git-exit-before-ref', 'git-exit-after-ref'):
+    publish = store._publish
+    def interrupt(revision, parent):
+        if mode == 'git-exit-after-ref':
+            publish(revision, parent)
+        os._exit(83)
+    store._publish = interrupt
+
+class FixtureSphinx(Sphinx):
+    def _init_env(self, freshenv):
+        if pin is None:
+            return super()._init_env(freshenv)
+        env = store.recover(pin['revision'])
+        env.setup(self)
+        self._fresh_env_used = False
+        return env
+
 with TemporaryDirectory(prefix='.prewarmed-environment-', dir=lang.doctree_dir) as stage, patch_docutils(cfg.source_dir), docutils_namespace():
-    app = Sphinx(cfg.source_dir, cfg.source_dir, lang.output_dir, lang.doctree_dir, 'html',
-                 confoverrides={'language': 'vi'}, parallel=1)
-    mode = sys.argv[1]
+    app = FixtureSphinx(cfg.source_dir, cfg.source_dir, lang.output_dir, lang.doctree_dir, 'html',
+                        confoverrides={'language': 'vi'}, parallel=1)
     if mode == 'exit-before-switch':
         from translations import mihr_multi_render
         def exit_before_switch(*args, **kwargs):
@@ -55,9 +80,10 @@ with TemporaryDirectory(prefix='.prewarmed-environment-', dir=lang.doctree_dir) 
                 os._exit(83)
             original(source, destination)
         os.replace = stop_at_next_file
-    if not reconcile_generation(app, app._mihr_multi, Path(os.environ[RENDER_PROOF_ENV]), Path(stage)):
+    if not reconcile_generation(app, app._mihr_multi, Path(os.environ[RENDER_PROOF_ENV]), Path(stage),
+                                environment_git=store, authoritative=authoritative, environment_seed=pin):
         sys.exit(84)
-    if mode == 'exit-after':
+    if mode in ('exit-after', 'git-exit-before-ack'):
         os._exit(83)
 '''
 
@@ -134,7 +160,8 @@ class NativeWorkspace(fixture.NativeIdentityTests):
             return process.returncode
 
         if with_ticket:
-            return run_sphinx(self.config, 'vi', argv, env, run, require_complete=True, before_ack=before_ack)
+            return run_sphinx(self.config, 'vi', argv, env, run, require_complete=True, before_ack=before_ack,
+                              prewarmed=mode is not None and mode.startswith('git-'))
         return run(argv, env)
 
     def artifacts(self):
@@ -402,3 +429,70 @@ def test_synchronized_native_recovery_after_first_page_replace(workspace, monkey
                     for item in batch} == set(after.values())
             for doc, key in messages.items():
                 assert after[key].encode() in files[doc].read_bytes()
+
+
+def git_workspace(workspace):
+    from dataclasses import replace
+
+    workspace.config = replace(workspace.config, environment_git=True, environment_git_authoritative=True,
+                               path_for_private_git_livehtml=workspace.config.project_root.parent / 'environment-git')
+    workspace.cfg = replace(workspace.cfg, build=workspace.config)
+    workspace.config.write_snapshots()
+    native = workspace.record.doctree_dir / 'environment.pickle'
+    store = for_language(workspace.config, 'vi')
+    store.bootstrap(native)
+    return store, native
+
+
+@pytest.mark.parametrize('boundary', ['git-exit-before-ref', 'git-exit-after-ref', 'git-exit-before-ack'])
+def test_git_commit_interruptions_keep_the_receipt_pin(workspace, boundary):
+    store, native = git_workspace(workspace)
+    first = workspace.change({DISTINCT[0]: 'Văn bản mới cho lần lưu đầu tiên.'})
+    workspace.render('git-direct')
+    initial = authority.read_pin(workspace.cfg)
+    assert initial and not native.exists()
+    assert first.persist()
+    followup = workspace.change({DISTINCT[1]: 'Văn bản mới cho lần lưu thứ hai.'})
+    pending = ticket(workspace.cfg)
+    workspace.render(boundary, status=83)
+    assert authority.read_pin(workspace.cfg) == initial
+    assert ticket(workspace.cfg) == pending
+    abandoned = store._head()
+    assert (abandoned == initial['revision']) == (boundary == 'git-exit-before-ref')
+    if boundary == 'git-exit-before-ack':
+        # Page and index files moved. Reconcile the pending ticket natively
+        # using the acknowledged Git revision, then clear the old pin.
+        workspace.render()
+        assert native.is_file() and authority.read_pin(workspace.cfg) is None
+    else:
+        # An abandoned HEAD did not change any native output. Repeating the
+        # same ticket forks from the older receipt pin.
+        workspace.render('git-direct')
+        latest = authority.read_pin(workspace.cfg)
+        assert latest['revision'] != abandoned
+        ancestry = store._git('rev-parse', latest['revision'] + '^').stdout.decode().strip()
+        assert ancestry == initial['revision']
+        assert not native.exists()
+    assert ticket(workspace.cfg).documents == ()
+    assert followup.persist()
+    assert store.recover(initial['revision']).all_docs['y'] > 0
+
+
+def test_missing_git_ref_forces_a_fresh_native_build(workspace):
+    store, native = git_workspace(workspace)
+    previous = native.read_bytes()
+    update = workspace.change({DISTINCT[0]: 'Đây là nội dung chính xác sau khi phục hồi.'})
+    workspace.render('git-direct')
+    assert update.persist()
+    assert authority.guarded(native.parent)
+    pin = authority.read_pin(workspace.cfg)
+    store._git('update-ref', '-d', 'refs/mihr/pin-' + pin['revision'])
+    # Emulate a stale file left by an interrupted native invocation.
+    native.write_bytes(previous)
+    workspace.render()
+    assert 'requires a fresh native build' in workspace.log
+    assert '4 added' in workspace.log
+    assert authority.read_pin(workspace.cfg) is None
+    assert not authority.guarded(native.parent)
+    assert native.read_bytes() != previous
+    assert 'Đây là nội dung chính xác sau khi phục hồi.' in (workspace.record.output_dir / 'y.html').read_text()

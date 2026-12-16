@@ -195,7 +195,8 @@ def ticket(cfg, *, require_persisted_cache=False):
         return ticket_locked(cfg, require_persisted_cache=require_persisted_cache)
 
 
-def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None):
+def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
+                       environment_pin=None, native_environment=False):
     """A failed render acknowledges nothing; never erase newer generations.
 
     Caller must provide the exact successfully rendered ticket documents.
@@ -217,6 +218,10 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None):
         raise ValueError('Acknowledgement outside render ticket')
     if token.generation == state['compiled_generation'] and token.fingerprint != state['compiled_fingerprint']:
         raise RuntimeError('Render ticket fingerprint mismatch')
+    if environment_pin is not None and (token.generation != state['compiled_generation']
+                                         or done != set(token.documents)
+                                         or set(state['pending']) != done):
+        raise RuntimeError('Git environment proof was superseded')
     for doc in done:
         if state['pending'].get(doc, token.generation+1) <= token.generation:
             del state['pending'][doc]
@@ -230,10 +235,15 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None):
         previous[FRAGMENT_BASE] = fragment_base
     else:
         previous.pop(FRAGMENT_BASE, None)
+    from translations.environment_authority import RECEIPT_PIN
+    if environment_pin is not None:
+        previous[RECEIPT_PIN] = environment_pin
+    elif native_environment and done == set(token.documents) and not state['pending']:
+        previous.pop(RECEIPT_PIN, None)
     durable_json(receipt_path(cfg), previous)
     return True
 
 
-def acknowledge(cfg, token, documents, *, success):
+def acknowledge(cfg, token, documents, *, success, native_environment=False):
     with render_lock(cfg):
-        return acknowledge_locked(cfg, token, documents, success=success)
+        return acknowledge_locked(cfg, token, documents, success=success, native_environment=native_environment)

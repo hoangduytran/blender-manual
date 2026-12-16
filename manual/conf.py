@@ -709,6 +709,9 @@ def setup(app):
     from resources.prepared_tree import MARKER
 
     if tags.has("shared_stage5d"):
+        from translations.environment_authority import guard_sphinx
+
+        app.connect("config-inited", guard_sphinx)
         app.add_config_value(
             "managed_ui_fingerprint", getattr(app, "managed_ui_fingerprint", ""), "html", [str]
         )

@@ -479,6 +479,7 @@ class MultiLanguageBuildConfig:
     server: ServerConfig = field(default_factory=ServerConfig)
     verbose: bool = True             # sphinx -v (runtime)
     environment_git: bool = False
+    environment_git_authoritative: bool = False
     path_for_private_git_livehtml: Path = Path(DEFAULT_PRIVATE_GIT_LIVEHTML)
 
     # ----- construction ---------------------------------------------------
@@ -502,6 +503,7 @@ class MultiLanguageBuildConfig:
         verbose: bool = True,
         domain: str = PO_CATALOG_NAME,
         environment_git: bool = False,
+        environment_git_authoritative: bool = False,
         path_for_private_git_livehtml: str | os.PathLike[str] = DEFAULT_PRIVATE_GIT_LIVEHTML,
         _available_languages: Sequence[str] | None = None,
         _po_stats: Mapping[str, tuple[int, int] | None] | None = None,
@@ -514,6 +516,7 @@ class MultiLanguageBuildConfig:
         build_dir = (build_dir if build_dir.is_absolute() else root / build_dir).resolve()
         private_git = Path(path_for_private_git_livehtml)
         private_git = (root / private_git).resolve()
+        environment_git = environment_git or environment_git_authoritative
         if live and environment_git and any(
             private_git.is_relative_to(protected) or protected.is_relative_to(private_git)
             for protected in (root, build_dir)
@@ -571,6 +574,7 @@ class MultiLanguageBuildConfig:
             server=server or ServerConfig(),
             verbose=bool(verbose),
             environment_git=bool(environment_git),
+            environment_git_authoritative=bool(environment_git_authoritative),
             path_for_private_git_livehtml=private_git,
         )
 
@@ -603,6 +607,7 @@ class MultiLanguageBuildConfig:
             "jobs": _text(environ, ENV_JOBS, DEFAULT_SPHINX_JOBS),
             "verbose": _flag(environ, ENV_VERBOSE, True),
             "environment_git": _flag(environ, "BF_LIVEHTML_ENVIRONMENT_GIT", False),
+            "environment_git_authoritative": _flag(environ, "BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE", False),
             "path_for_private_git_livehtml": _text(
                 environ, "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML", DEFAULT_PRIVATE_GIT_LIVEHTML),
         }
@@ -745,6 +750,7 @@ class MultiLanguageBuildConfig:
         return _sorted({
             "live": self.live,
             **({"environment_git": str(self.path_for_private_git_livehtml)} if self.live and self.environment_git else {}),
+            **({"environment_git_authoritative": True} if self.live and self.environment_git_authoritative else {}),
             "jobs": self.jobs,
             "verbose": self.verbose,
             "no_intersphinx": self.no_intersphinx,
@@ -858,6 +864,7 @@ class MultiLanguageBuildConfig:
             "verbose": self.verbose,
             "domain": self.domain,
             "environment_git": self.environment_git,
+            "environment_git_authoritative": self.environment_git_authoritative,
             "path_for_private_git_livehtml": str(self.path_for_private_git_livehtml),
         }
 

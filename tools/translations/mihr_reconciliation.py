@@ -196,7 +196,7 @@ class ReconciliationProof:
         }), encoding='utf-8')
 
 
-def acknowledge_reconciled(cfg, directory, ticket, completed):
+def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environment=False):
     """Consume a successful native proof under the same lock as the compiler."""
     try:
         if tuple(completed) != ticket.documents:
@@ -209,7 +209,7 @@ def acknowledge_reconciled(cfg, directory, ticket, completed):
             if state.get('format') == 'multi':
                 from translations.mihr_multi_proof import acknowledge_multi_locked
 
-                acknowledge_multi_locked(cfg, ticket, completed, state)
+                acknowledge_multi_locked(cfg, ticket, completed, state, native_environment=native_environment)
                 return
             outputs = {key: _version(path) for key, path in _outputs(cfg, _document(ticket)).items()}
             dependent_html = state['dependent_html']
@@ -234,7 +234,7 @@ def acknowledge_reconciled(cfg, directory, ticket, completed):
                     or state['inputs'] != _inputs(cfg, ticket)):
                 raise RuntimeError('MIHR inputs or durable outputs changed before acknowledgement')
             acknowledge_locked(cfg, ticket, completed, success=True,
-                               fragment_base=state.get('fragment_base'))
+                               fragment_base=state.get('fragment_base'), native_environment=native_environment)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise ReconciliationError('Missing or invalid durable MIHR document state proof') from exc
     except RuntimeError as exc:

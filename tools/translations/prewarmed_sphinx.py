@@ -342,7 +342,7 @@ def _atomic_target_page(builder, document, proof, published, fragment=None):
     builder.handle_page = handle_page
 
 
-def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, environment_git):
+def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, environment_git, environment_seed):
     """Run the same Sphinx hooks and proof as a conventional translated build."""
     import gettext
     from sphinx import locale
@@ -374,7 +374,9 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
 
             try:
                 if (getattr(app, '_tracked_documents_installed', False)
-                        and reconcile_generation(app, multi, proof, stage, environment_git=environment_git)):
+                        and reconcile_generation(app, multi, proof, stage, environment_git=environment_git,
+                                                 authoritative=cfg.build.environment_git_authoritative,
+                                                 environment_seed=environment_seed)):
                     print(f'MIHR multi-document state published {cfg.language} '
                           f'generation {multi.ticket.generation}', flush=True)
                     return 0
@@ -430,6 +432,8 @@ def _work(code, channel):
     from resources.prepared_tree import managed_root
     from resources.managed_sphinx_hook import warm_resources
     from livehtml.watcher import lock
+    from translations import environment_authority as authority
+    from translations.mihr_reconciliation import _PROOF_FILE
     from translations.smart_mo_compile import ShardRunConfig
 
     if sphinx.version_info[:3] != (9, 1, 0):
@@ -447,6 +451,7 @@ def _work(code, channel):
             environment_git = for_language(config, code)
         except (OSError, ValueError) as exc:
             print(f'LiveHTML environment Git unavailable for {code}: {exc}', flush=True)
+    environment_seed = authority.read_pin(cfg) if config.environment_git_authoritative else None
     config_paths = tuple(_configuration_inputs(config, code))
     versions = tuple(map(_signature, config_paths))
     resources = (root/'.images.json', root/'.static.json', record.output_dir/'.prepared-overrides.json',
@@ -454,6 +459,16 @@ def _work(code, channel):
     resource_versions = tuple(map(_signature, resources))
 
     class PreinitializedSphinx(Sphinx):
+        def _init_env(self, freshenv):
+            if environment_seed is None:
+                return super()._init_env(freshenv)
+            store = authority.store_for_pin(cfg, environment_seed)
+            store.verify_authoritative(environment_seed)
+            recovered = store.recover(environment_seed['revision'])
+            recovered.setup(self)
+            self._fresh_env_used = False
+            return recovered
+
         def _init_builder(self):
             self.builder.init()
 
@@ -463,7 +478,7 @@ def _work(code, channel):
                                   record.doctree_dir, 'html', parallel=1,
                                   confoverrides={'language': code, 'shared_assets_enabled': '0'},
                                   tags=('shared_stage5d', 'shared_stage6'))
-        if (stamp is None or _signature(environment) != stamp or app.fresh_env_used
+        if ((stamp is None and environment_seed is None) or _signature(environment) != stamp or app.fresh_env_used
                 or app.env.config_status != CONFIG_OK or threading.active_count() != 1):
             raise RuntimeError('Prewarmed Sphinx requires a current environment and a single thread')
         if 'repeatable_builder' in app.extensions:
@@ -502,7 +517,8 @@ def _work(code, channel):
                     # The renderer's own asset lock survives loss of the
                     # coordinator until this child and its snapshot writer exit.
                     with lock(root/'.lock', shared=True):
-                        status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile, environment_git)
+                        status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile,
+                                        environment_git, environment_seed)
                 except BaseException:
                     import traceback
                     traceback.print_exc()
@@ -512,20 +528,31 @@ def _work(code, channel):
                     os._exit(status)
             status = _wait_with_owner(channel, pid)
             documents = ()
+            evidence = {}
             if not status and sidebar is not None:
                 ticket = json.loads((Path(proof) / 'ticket.json').read_bytes())
                 documents = ticket['documents']
+            if not status and config.environment_git_authoritative and reconcile:
+                evidence = json.loads((Path(proof) / _PROOF_FILE).read_bytes())
             _send(channel, {'status': status})
             if status:
                 return
             # Refresh the next seed after releasing the previous command's
             # response. Its native durable proof can be acknowledged in parallel.
             stamp = _signature(environment)
-            updated = app._load_existing_env(environment)
-            if app.fresh_env_used or updated.config_status != CONFIG_OK or stamp != _signature(environment):
-                raise RuntimeError('Could not refresh the prewarmed Sphinx environment')
-            app.env = app.builder.env = updated
-            app._post_init_env()
+            environment_seed = evidence.get('environment_pin')
+            if environment_seed is not None:
+                for doc, fresh in evidence['environment_freshness'].items():
+                    app.env.all_docs[doc] = fresh
+                    app.env._pickled_doctree_cache.pop(doc, None)
+                    app.env._write_doc_doctree_cache.pop(doc, None)
+                app.env.__dict__.pop('master_doctree', None)
+            else:
+                updated = app._load_existing_env(environment)
+                if app.fresh_env_used or updated.config_status != CONFIG_OK or stamp != _signature(environment):
+                    raise RuntimeError('Could not refresh the prewarmed Sphinx environment')
+                app.env = app.builder.env = updated
+                app._post_init_env()
             if sidebar is not None:
                 sidebar.warm(documents)
 

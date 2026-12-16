@@ -14,13 +14,35 @@ PRIORITIZE_TRANSLATED_PAGE = "BF_PRIORITIZE_TRANSLATED_PAGE"
 PREWARMED_RENDER = "BF_PREWARMED_SPHINX_RENDER"
 
 
-def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_ack=None):
+def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_ack=None,
+               prewarmed=False, filenames=()):
     record = config.for_language(code)
     if not record.is_translated or config.builder != "html" or not record.po_path.is_file():
         status = run(argv, env, check=False)
         if not status and before_ack is not None:
             before_ack()
         return status
+
+    from translations.smart_mo_compile import ShardRunConfig
+    from translations import environment_authority as authority
+
+    cfg = ShardRunConfig.from_build_config(config, code)
+    recovering = not prewarmed and authority.guarded(cfg.doctree_dir)
+    if recovering:
+        from common.build_commands import ENV_TRACKED_DOCUMENTS, ENV_SOURCE_EVENTS
+        from translations.pending_invalidations import ticket as current_ticket
+
+        verified, _ = authority.prepare_native(cfg)
+        env = dict(env)
+        if not current_ticket(cfg).documents:
+            env.pop(MIHR_DURABLE_RENDER, None)
+        if verified:
+            env[authority.NATIVE_SEED] = verified
+        else:
+            env.pop(authority.NATIVE_SEED, None)
+            env.pop(ENV_TRACKED_DOCUMENTS, None)
+            env.pop(ENV_SOURCE_EVENTS, None)
+            argv = [arg for arg in argv if arg not in filenames] + ['-E', '-a']
 
     with TemporaryDirectory(prefix="manual-render-proof-") as temporary:
         directory = Path(temporary)
@@ -41,12 +63,12 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
         if require_complete and len(completed) != len(ticket.documents):
             raise RuntimeError("Translated Sphinx build left requested documents pending")
         if env.get(MIHR_DURABLE_RENDER) == '1':
-            from translations.smart_mo_compile import ShardRunConfig
-            acknowledge_reconciled(ShardRunConfig.from_build_config(config, code), directory, ticket, completed)
+            acknowledge_reconciled(cfg, directory, ticket, completed, native_environment=recovering)
             print(f'MIHR durable document state acknowledged {code} generation {ticket.generation}', flush=True)
-        elif completed:
-            from translations.smart_mo_compile import ShardRunConfig
-            acknowledge(ShardRunConfig.from_build_config(config, code), ticket, completed, success=True)
+        elif completed or recovering:
+            acknowledge(cfg, ticket, completed, success=True, native_environment=recovering)
+        if recovering and not authority.retire_native_guard(cfg):
+            raise RuntimeError('Native recovery did not acknowledge the complete environment')
         return 0
 
 

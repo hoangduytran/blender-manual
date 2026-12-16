@@ -13,6 +13,7 @@ from sphinx.search import js_index
 
 from common.constants import ENV_MIHR_DOM, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
 from livehtml.serving import serving_call
+from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
     NATIVE_INDEX, _baseline_current, _index_terms, _pickle_doctree, _replace_leaves,
@@ -20,7 +21,7 @@ from translations.mihr_authoritative import (
 from translations.mihr_multi_occurrences import prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, _versions
 from translations.mihr_paragraph_group import MAX_CHANGES, is_sentence
-from translations.mihr_reconciliation import _version
+from translations.mihr_reconciliation import _previous_version, _version
 
 
 def _changes(proof):
@@ -155,13 +156,18 @@ def _stage_native_tree(app, doc, paths, stage, index, tree):
     app.env._write_doc_doctree_cache.pop(doc, None)
 
 
-def reconcile_generation(app, proof, directory, stage, *, environment_git=None):
+def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
+                         authoritative=False, environment_seed=None):
     """Publish a fully staged generation; a failed attempt leaves its ticket pending."""
     started, cpu = time.perf_counter(), time.process_time()
     baseline = proof.base
+    parent_pin = authority.receipt_pin(proof.receipt) if authoritative else None
+    if authoritative and (environment_git is None or parent_pin != environment_seed):
+        return False
     changes = _changes(proof)
     if (changes is None or proof.native_only or not isinstance(baseline, dict) or baseline.get('version') != MULTI_VERSION
-            or proof.before_env != baseline.get('environment')
+            or (parent_pin is None and proof.before_env != baseline.get('environment'))
+            or parent_pin != baseline.get('environment_pin')
             or app.config.root_doc in proof.routes or not _baseline_current(app, baseline.get('direct'))):
         return False
     candidates = baseline.get('documents')
@@ -184,7 +190,9 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None):
             or not staged.is_dir() or staged.resolve(strict=True) != staged):
         raise RuntimeError('Invalid multi-document environment staging directory')
     device = staged.stat().st_dev
-    destinations = [proof.before_env, *(stamp for files in proof.before.values() for stamp in files.values())]
+    destinations = [stamp for files in proof.before.values() for stamp in files.values()]
+    if not authoritative:
+        destinations.append(proof.before_env)
     if direct['index'] is not None:
         destinations.append(direct['index'])
     if any(stamp is None or stamp[0] != device for stamp in destinations):
@@ -222,7 +230,7 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None):
         # Both become visible before the shared durable environment is written.
         proof.check_inputs(app)
         if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
-                or _version(proof.environment) != proof.before_env):
+                or _previous_version(proof.environment) != proof.before_env):
             raise RuntimeError('A target changed before synchronized publication')
         ticket = proof.ticket
         print(f'MIHR synchronized HTML staged {ticket.language} compiler generation '
@@ -251,13 +259,27 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None):
     app.env.all_docs.update({doc: read_time for doc in proof.routes})
     app.env.__dict__.pop('master_doctree', None)
     env_started = time.perf_counter()
-    _write_stage(staged / 'environment', proof.environment, lambda stream: pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL))
+    pin = None
+    freshness = dict.fromkeys(proof.routes, read_time)
+    if authoritative:
+        authority.mark(proof.environment.parent)
+        revision, size = environment_git.commit_authoritative(
+            parent_pin, proof.before_env, freshness, compiler=authority.compiler_identity(proof.ticket),
+            serving=serving_revision)
+        pin = authority.make_pin(environment_git, revision, proof.ticket)
+    else:
+        _write_stage(staged / 'environment', proof.environment,
+                     lambda stream: pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL))
     env_ready = time.perf_counter()
 
     proof.check_inputs(app)
     if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
-            or _version(proof.environment) != proof.before_env):
+            or _previous_version(proof.environment) != proof.before_env):
         raise RuntimeError('A target changed before multi-document publication')
+    if pin is not None:
+        # A native invocation must never load the old environment after the
+        # corresponding doctrees and pages have been replaced.
+        authority.drop_native(proof.environment)
     # HTTP can see either file revision during this loop. The compiler
     # receipt remains pending until all document and shared files verify.
     after = {}
@@ -267,18 +289,22 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None):
         retained[doc]['outputs'] = after[doc]
     if indexed:
         direct = {**direct, 'index': _publish(staged / 'index', index_path, direct['index'])}
-    environment = _publish(staged / 'environment', proof.environment, proof.before_env)
+    environment = None if pin is not None else _publish(staged / 'environment', proof.environment, proof.before_env)
     for parent in {proof.environment.parent, index_path.parent} | {
         path.parent for files in proof.routes.values() for path in files.values()
     }:
         fsync_directory(parent)
 
     proof.check_inputs(app)
-    if not _baseline_current(app, direct) or _versions(proof.routes) != after or _version(proof.environment) != environment:
+    if not _baseline_current(app, direct) or _versions(proof.routes) != after or _previous_version(proof.environment) != environment:
         raise RuntimeError('Files changed before multi-document verification')
     base = {'version': MULTI_VERSION, 'environment': environment, 'documents': retained, 'direct': direct}
-    proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct)
-    if environment_git is not None:
+    if pin is not None:
+        base['environment_pin'] = pin
+        print(f'LiveHTML environment Git committed {proof.ticket.language} {pin["revision"]} '
+              f'({size} bytes, {(env_ready - env_started) * 1000:.1f} ms)', flush=True)
+    proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct, pin=pin, freshness=freshness)
+    if environment_git is not None and pin is None:
         ticket = proof.ticket
         try:
             revision, size = environment_git.update(
@@ -294,7 +320,8 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None):
     print('MIHR multi-document timings ' + json.dumps({
         'document_count': len(proof.routes), 'fragment_count': updated, 'node_update_count': updated,
         'html_publication_count': len(proof.routes), 'doctree_write_count': len(proof.routes),
-        'environment_serialization_count': 1, 'native_index_load_count': int(index_loaded),
+        'environment_serialization_count': int(pin is None), 'environment_git_count': int(pin is not None),
+        'environment_git_bytes': size if pin is not None else 0, 'native_index_load_count': int(index_loaded),
         'native_index_update_count': int(indexed), 'environment_ms': round((env_ready - env_started) * 1000, 1),
         'elapsed_ms': round((time.perf_counter() - started) * 1000, 1),
         'cpu_ms': round((time.process_time() - cpu) * 1000, 1),

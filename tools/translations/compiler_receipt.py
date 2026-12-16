@@ -132,6 +132,8 @@ class Receipt:
         self.replacing_recovery = bool(self.previous_recovery or RECOVERY_FORMAT in (previous or {}))
         self.previous_search = (previous or {}).get(SEARCH_FINGERPRINT)
         self.fragment_base = (previous or {}).get(pending.FRAGMENT_BASE)
+        from translations.environment_authority import RECEIPT_PIN
+        self.environment_pin = (previous or {}).get(RECEIPT_PIN)
         self.search_entries = None
         self.recovery = set((previous or {}).get('recovery_documents', []))
         # Checkpoint 02 has no render acknowledgement API. Preserve earlier
@@ -226,8 +228,10 @@ class Receipt:
         return [{'identity': k, 'reference': p} for k,p in sorted(self.references)]
 
     def base(self):
+        from translations.environment_authority import RECEIPT_PIN
         return dict(schema=SCHEMA, language=self.cfg.language,
                     **{SEARCH_ACK: self.search_ack},
+                    **({RECEIPT_PIN: self.environment_pin} if self.environment_pin is not None else {}),
                     input_signature=self.signature, render_status='not_tracked',
                     planned_shards=sorted(self.planned or ()),
                     recovery_documents=sorted(self.recovery),

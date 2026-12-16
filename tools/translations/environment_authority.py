@@ -1,0 +1,125 @@
+"""Receipt-pinned environment selection and the managed native Sphinx boundary."""
+
+import json
+import os
+from pathlib import Path
+
+from translations.environment_git import EnvironmentGit, _sync
+
+
+RECEIPT_PIN = 'environment_git'
+GUARD_FILE = '.mihr-environment-git'
+NATIVE_SEED = 'BF_MIHR_GIT_NATIVE_SEED'
+
+
+def compiler_identity(ticket):
+    return dict(epoch=ticket.epoch, generation=ticket.generation, fingerprint=ticket.fingerprint)
+
+
+def make_pin(store, revision, ticket):
+    return dict(parent=str(store.parent), revision=revision, compiler=compiler_identity(ticket))
+
+
+def store_for_pin(cfg, pin):
+    return EnvironmentGit(Path(pin['parent']), cfg.build.project_root, cfg.build.build_root, cfg.language)
+
+
+def receipt_pin(receipt):
+    if not receipt or RECEIPT_PIN not in receipt:
+        return None
+    from translations.pending_invalidations import FIELD
+
+    pin = receipt[RECEIPT_PIN]
+    rendered = receipt[FIELD]
+    expected = dict(epoch=rendered['epoch'], generation=rendered['rendered_generation'],
+                    fingerprint=rendered['rendered_fingerprint'])
+    if (not isinstance(pin, dict) or pin.get('compiler') != expected
+            or not isinstance(pin.get('revision'), str) or not isinstance(pin.get('parent'), str)):
+        raise ValueError('The environment pin does not identify the acknowledged generation')
+    EnvironmentGit._oid(pin['revision'])
+    return pin
+
+
+def read_pin(cfg):
+    from translations.compiler_receipt import read_previous, receipt_path
+
+    previous, _ = read_previous(receipt_path(cfg), cfg.language)
+    return receipt_pin(previous)
+
+
+def guarded(folder):
+    return os.path.lexists(folder / GUARD_FILE)
+
+
+def mark(folder):
+    """Persist the native-cache guard before invalidating the old pickle."""
+    from translations.compiler_receipt import durable_json
+
+    marker = folder / GUARD_FILE
+    if not guarded(folder):
+        durable_json(marker, {'schema': 1})
+    elif marker.is_symlink() or not marker.is_file():
+        raise ValueError('Invalid Git environment guard')
+
+
+def drop_native(path):
+    if os.path.lexists(path):
+        path.unlink()
+        _sync(path.parent, directory=True)
+
+
+def prepare_native(cfg):
+    """Return the pinned materialization token or select a fresh native build."""
+    from translations.mihr_reconciliation import _version
+    from translations.pending_invalidations import render_lock
+
+    path = cfg.doctree_dir / 'environment.pickle'
+    with render_lock(cfg):
+        try:
+            pin = read_pin(cfg)
+            if pin is None:
+                raise ValueError('No valid receipt-pinned Git environment')
+            store = store_for_pin(cfg, pin)
+            store.verify_authoritative(pin)
+            store.materialize(pin['revision'], path)
+            return json.dumps(_version(path)), None
+        except Exception as exc:
+            drop_native(path)
+            print(f'MIHR Git environment requires a fresh native build for {cfg.language}: {exc}', flush=True)
+            return None, exc
+
+
+def guard_sphinx(app, _config):
+    """Keep an unverified pickle out of the native loader during recovery."""
+    from translations.mihr_reconciliation import _version
+
+    if not guarded(Path(app.doctreedir)):
+        return
+
+    load = app._load_existing_env
+
+    def load_verified(path):
+        try:
+            if os.environ.get(NATIVE_SEED) == json.dumps(_version(Path(path))):
+                return load(path)
+        except (OSError, RuntimeError, ValueError):
+            pass
+        return app._create_fresh_env()
+
+    app._load_existing_env = load_verified
+
+
+def retire_native_guard(cfg):
+    """Remove the guard only after a complete native acknowledgement."""
+    from translations.compiler_receipt import read_previous, receipt_path
+    from translations.mihr_reconciliation import _durable_version
+    from translations.pending_invalidations import FIELD, render_lock
+
+    with render_lock(cfg):
+        receipt, corrupt = read_previous(receipt_path(cfg), cfg.language)
+        if corrupt or not receipt or RECEIPT_PIN in receipt or receipt[FIELD]['pending']:
+            return False
+        _durable_version(cfg.doctree_dir / 'environment.pickle')
+        (cfg.doctree_dir / GUARD_FILE).unlink(missing_ok=True)
+        _sync(cfg.doctree_dir, directory=True)
+        return True

@@ -742,6 +742,8 @@ def run_live(args,config,launcher):
     mihr = options.managed and os.environ.get(ENV_LIVEHTML_MIHR) == '1'
     fast = options.managed and (mihr or options.fast)
     multidoc = mihr and multidoc_enabled()
+    if config.environment_git_authoritative and not multidoc:
+        raise ValueError('Authoritative environment Git requires managed multi-document MIHR')
     synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
     dom = os.environ.get(ENV_MIHR_DOM) == '1'
     if dom and not synchronized:
@@ -781,12 +783,27 @@ def run_live(args,config,launcher):
 
         def bootstrap_environment_git(code):
             from sphinx.application import ENV_PICKLE_FILENAME
+            from translations.environment_authority import guarded, read_pin, store_for_pin
             from translations.environment_git import for_language
+            from translations.smart_mo_compile import ShardRunConfig
 
             started = time.monotonic()
             try:
+                record = config.for_language(code)
+                if guarded(record.doctree_dir):
+                    shard = ShardRunConfig.from_build_config(config, code)
+                    pin = read_pin(shard)
+                    if pin is not None:
+                        store_for_pin(shard, pin).verify_authoritative(pin)
+                    return
                 store = for_language(config, code)
-                revision, size = store.bootstrap(config.for_language(code).doctree_dir / ENV_PICKLE_FILENAME)
+                native = record.doctree_dir / ENV_PICKLE_FILENAME
+                try:
+                    revision, size = store.bootstrap(native)
+                except (OSError, ValueError, RuntimeError):
+                    if not config.environment_git_authoritative:
+                        raise
+                    revision, size = store.bootstrap(native, repair=True)
                 action = 'prepared' if size else 'reused'
                 elapsed = (time.monotonic() - started) * 1000
                 print(f'LiveHTML environment Git {action} {code} {revision} ({elapsed:.1f} ms)', flush=True)
@@ -981,7 +998,7 @@ def run_live(args,config,launcher):
                     if prewarmed:
                         try:
                             status = render(config, code, argv, env, renderers[code].run,
-                                                         require_complete=True)
+                                            require_complete=True, prewarmed=True)
                         except Exception as exc:
                             print(f'STAGE6 prewarmed renderer fallback for {code}: {exc}', flush=True)
                         if status == 0:
@@ -999,7 +1016,7 @@ def run_live(args,config,launcher):
                             env.pop(ENV_TRACKED_DOCUMENTS, None)
                         try:
                             status = render(config, code, argv, env, run_child,
-                                                         require_complete=require_complete)
+                                            require_complete=require_complete, filenames=filenames)
                         except ReconciliationError as exc:
                             # A cold environment can learn include ownership on
                             # its first pass. Prove it with one native retry.
@@ -1007,12 +1024,12 @@ def run_live(args,config,launcher):
                             env.pop(TRACKED_ASSET_CHECKSUMS, None)
                             print(f'MIHR retrying native document reconciliation for {code}: {exc}', flush=True)
                             status = render(config, code, argv, env, run_child,
-                                                         require_complete=True)
+                                            require_complete=True, filenames=filenames)
                         if status and env.pop(ENV_TRACKED_DOCUMENTS, None) is not None:
                             env.pop(TRACKED_ASSET_CHECKSUMS, None)
                             print(f'STAGE6 reconciling after scoped render failure {code}', flush=True)
                             status = render(config, code, argv, env, run_child,
-                                                         require_complete=require_complete)
+                                            require_complete=require_complete, filenames=filenames)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                     if config.environment_git and not startup_search and not paired and code not in renderers:
                         bootstrap_environment_git(code)

@@ -138,7 +138,7 @@ class EnvironmentGit:
         return result
 
     @contextmanager
-    def _locked(self, *, create=False):
+    def _locked(self, *, create=False, repair=False):
         if self.parent.resolve() != self.parent:
             raise ValueError('Linked private Git parent')
         if create:
@@ -157,13 +157,31 @@ class EnvironmentGit:
             if create and not self.repo.exists() and not self.repo.is_symlink():
                 self._initialize()
             _owned_directory(self.repo, private=True)
-            for folder in ('objects', 'objects/pack', 'refs', 'refs/heads', 'refs/mihr'):
-                _owned_directory(self.repo / folder)
-            for file in ('HEAD', 'config'):
-                _stamp(self.repo / file)
-            if os.path.lexists(self.repo / 'objects' / 'info' / 'alternates'):
-                raise ValueError('Object alternates are invalid for a private environment repository')
+            try:
+                self._check_layout()
+                if repair:
+                    self._git('fsck', '--full', '--no-dangling')
+            except (OSError, ValueError, RuntimeError):
+                if not repair:
+                    raise
+                self._preserve_damaged()
+                self._check_layout()
             yield
+
+    def _check_layout(self):
+        for folder in ('objects', 'objects/pack', 'refs', 'refs/heads', 'refs/mihr'):
+            _owned_directory(self.repo / folder)
+        for file in ('HEAD', 'config'):
+            _stamp(self.repo / file)
+        if os.path.lexists(self.repo / 'objects' / 'info' / 'alternates'):
+            raise ValueError('Object alternates are invalid for a private environment repository')
+
+    def _preserve_damaged(self):
+        saved = self.repo.with_name(f'.{self.repo.name}.damaged-{uuid.uuid4().hex}')
+        os.rename(self.repo, saved)
+        _sync(self.build_dir, directory=True)
+        self._initialize()
+        print(f'LiveHTML preserved damaged environment history at {saved}', flush=True)
 
     def _initialize(self):
         # Init in a sibling staging directory so a killed init can be retried.
@@ -244,7 +262,7 @@ class EnvironmentGit:
         _sync(self.repo / HEAD)
         _sync(self.repo / 'refs' / 'heads', directory=True)
 
-    def _commit(self, parent, manifest, records, *, replace=False):
+    def _commit(self, parent, manifest, records, *, replace=False, expected_head=None, retain=False):
         staging_ref = f'refs/mihr/{uuid.uuid4().hex}'
         title = f"Environment generation {manifest['generation']}".encode()
         body = [
@@ -277,18 +295,29 @@ class EnvironmentGit:
                         _sync(path)
                         payload_bytes += path.stat().st_size
                 _sync(packs, directory=True)
-                self._publish(revision, parent)
+                self._publish(revision, parent if expected_head is None else expected_head)
+                if retain:
+                    ref = 'refs/mihr/pin-' + revision
+                    self._git('update-ref', '--no-deref', ref, revision, ZERO)
+                    _sync(self.repo / ref)
+                    _sync(self.repo / ref.rsplit('/', 1)[0], directory=True)
             finally:
                 # A process exit may leave a staging ref. No reader uses it.
                 self._git('update-ref', '-d', staging_ref, check=False)
         return revision, payload_bytes
 
-    def bootstrap(self, native_path):
+    def bootstrap(self, native_path, *, repair=False):
         """Reuse a verified baseline or re-anchor stale state to native Sphinx."""
         native_path = Path(native_path)
-        with self._locked(create=True):
-            parent = self._head()
-            prior = self._manifest(parent) if parent != ZERO else None
+        with self._locked(create=True, repair=repair):
+            try:
+                parent = self._head()
+                prior = self._manifest(parent) if parent != ZERO else None
+            except (RuntimeError, ValueError):
+                if not repair:
+                    raise
+                self._preserve_damaged()
+                parent, prior = ZERO, None
             stamp = _stamp(native_path)
             if prior and prior['native_signature'] == stamp:
                 self._git('cat-file', '-e', f'{parent}:baseline.pickle')
@@ -311,18 +340,51 @@ class EnvironmentGit:
             prior = self._manifest(parent)
             if prior['native_signature'] != before:
                 raise ValueError('Native environment changed outside the private Git history')
-            if not changed:
-                raise ValueError('At least one changed document is required')
-            paths = [_record_path(doc) for doc in changed]
-            for (doc, timestamp), record in zip(changed.items(), self._blobs(parent, paths), strict=True):
-                recorded, previous = json.loads(record)
-                if recorded != doc or type(timestamp) is not int or previous >= timestamp:
-                    raise ValueError(f'Invalid environment freshness for {doc}')
             manifest = dict(prior, generation=prior['generation'] + 1, native_signature=after,
                             compiler=compiler, serving=serving)
-            records = [(path, _json([doc, timestamp]))
-                       for path, (doc, timestamp) in zip(paths, changed.items(), strict=True)]
-            return self._commit(parent, manifest, records)
+            return self._commit(parent, manifest, self._changed_records(parent, changed))
+
+    def _changed_records(self, parent, changed):
+        if not changed:
+            raise ValueError('At least one changed document is required')
+        paths = [_record_path(doc) for doc in changed]
+        records = []
+        for (doc, timestamp), path, record in zip(changed.items(), paths, self._blobs(parent, paths), strict=True):
+            recorded, previous = json.loads(record)
+            if recorded != doc or type(timestamp) is not int or previous >= timestamp:
+                raise ValueError(f'Invalid environment freshness for {doc}')
+            records.append((path, _json([doc, timestamp])))
+        return records
+
+    def commit_authoritative(self, pin, native_signature, changed, *, compiler, serving):
+        """Use the acknowledged parent even if a failed transaction advanced HEAD."""
+        with self._locked():
+            head = self._head()
+            parent = pin['revision'] if pin is not None else head
+            if parent == ZERO:
+                raise ValueError('The private Git baseline is missing')
+            prior = self._manifest(parent)
+            if pin is not None:
+                if prior['compiler'] != pin['compiler']:
+                    raise ValueError('The environment commit differs from the receipt pin')
+            elif native_signature is None or prior['native_signature'] != native_signature:
+                raise ValueError('The Git baseline does not match the native environment')
+            manifest = dict(prior, generation=prior['generation'] + 1, native_signature=[],
+                            compiler=compiler, serving=serving)
+            return self._commit(parent, manifest, self._changed_records(parent, changed),
+                                expected_head=head, retain=True)
+
+    def verify_authoritative(self, pin, freshness=None):
+        """Verify the exact retained commit and, for a new proof, its changed records."""
+        with self._locked():
+            revision = self._oid(pin['revision'])
+            if self._git('show-ref', '--verify', '--hash', 'refs/mihr/pin-' + revision).stdout.strip() != revision.encode():
+                raise ValueError('The receipt commit is no longer retained')
+            records = {_record_path(doc): [doc, stamp] for doc, stamp in (freshness or {}).items()}
+            manifest, *values = map(json.loads, self._blobs(revision, ['manifest.json', *records]))
+            self._verify_manifest(manifest)
+            if manifest['compiler'] != pin['compiler'] or values != list(records.values()):
+                raise ValueError('The environment commit does not match the render proof')
 
     def recover(self, revision):
         """Read one explicitly selected committed state after restart or rollback."""
