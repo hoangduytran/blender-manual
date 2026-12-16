@@ -93,11 +93,11 @@
     });
   }
 
-  /*
-   * pageshow fires for normal loads and pages restored from bfcache,
-   * making it the most reliable single event for scroll restoration.
-   */
-  window.addEventListener('pageshow', restoreScroll);
+  /* A retained page already has its own sidebar position. Another tab
+   * may have changed the shared saved position while this page was hidden. */
+  window.addEventListener('pageshow', function(event) {
+    if (!event.persisted) restoreScroll();
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', restoreScroll);
