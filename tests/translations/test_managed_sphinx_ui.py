@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from shared_resource_only_preview import MARKER, generated_names
+from resources.prepared_tree import MARKER, generated_names
 from translations.sphinx_ui import _initialize
 
 

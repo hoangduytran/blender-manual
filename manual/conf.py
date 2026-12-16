@@ -706,7 +706,7 @@ elif tags.has("shared_stage6"):
 def setup(app):
     """Refuse a direct, unmanaged Sphinx write to the managed output tree."""
     from pathlib import Path
-    from shared_resource_only_preview import MARKER
+    from resources.prepared_tree import MARKER
 
     if tags.has("shared_stage5d"):
         app.add_config_value(

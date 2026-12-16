@@ -15,7 +15,7 @@ from common.constants import (
 )
 from common.semantic_identity import message_key, semantic_digest
 from search.po_parser import entries_from_catalog
-from shared_resource_only_preview import MARKER, managed_root
+from resources.prepared_tree import MARKER, managed_root
 from translations import compiler_receipt as receipts
 from translations import compiler_recovery as recovery
 from translations import fragment_owners

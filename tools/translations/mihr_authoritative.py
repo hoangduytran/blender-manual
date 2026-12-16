@@ -22,12 +22,18 @@ from translations.mihr_reconciliation import _inputs, _source_names, _source_ver
 
 
 NATIVE_INDEX = 'searchindex.js'
+_DOCUMENT_EXTENSION = 'shared_stage6_document_preview'
 # Only the extensions used by the qualified managed Manual, plus native fixtures.
 _EXTENSIONS = {
     '404', 'icons', 'i18n_shards', 'peertube', 'reference', 'search_index_builder',
     'repeatable_builder', 'shared_assets', 'kbd_fix', 'sphinx.ext.mathjax',
     'sphinx.ext.todo', 'sphinx.ext.intersphinx', 'sphinx_copybutton',
-    'shared_manual_guard_preview', 'shared_stage5d_guard_preview', 'shared_stage6_document_preview',
+    # Sphinx retains these registration names for compatibility with existing environments.
+    'shared_manual_guard_preview', 'shared_stage5d_guard_preview', _DOCUMENT_EXTENSION,
+}
+_MANAGED_LISTENERS = {
+    'resources.legacy_sphinx_hook', 'resources.managed_sphinx_hook', 'resources.urls',
+    'livehtml.sphinx_documents', 'incremental_build.document_removals',
 }
 _VERSION = 1
 
@@ -45,18 +51,21 @@ def _supported(app):
     if (not set(app.config.extensions) <= _EXTENSIONS or app.config.html_theme not in {'furo', 'basic'}
             or app.env.reread_always or app.builder.searchindex_filename != NATIVE_INDEX):
         return False
-    native_modules = {
-        'sphinx', 'sphinxcontrib', 'furo', 'alabaster', 'shared_resource_urls', 'shared_document_removals',
-    } | {extension.partition('.')[0] for extension in _EXTENSIONS}
-    if 'shared_stage6_document_preview' in app.config.extensions:
-        from shared_document_removals import ADDITIONS_JOURNAL, _read_journal, read
+    native_modules = {'sphinx', 'sphinxcontrib', 'furo', 'alabaster'}
+    native_modules.update(extension.partition('.')[0] for extension in _EXTENSIONS)
+    if _DOCUMENT_EXTENSION in app.config.extensions:
+        from incremental_build.document_removals import ADDITIONS_JOURNAL, _read_journal, read
 
         if read(app) or _read_journal(app, ADDITIONS_JOURNAL, []) != []:
             return False
     events = ('source-read', 'include-read', 'doctree-read', 'env-purge-doc', 'env-updated',
               'env-get-updated', 'doctree-resolved', 'html-page-context', 'build-finished')
-    return all((getattr(listener.handler, '__module__', '') or '').partition('.')[0] in native_modules
-               for event in events for listener in app.events.listeners.get(event, ()))
+    for event in events:
+        for listener in app.events.listeners.get(event, ()):
+            module = getattr(listener.handler, '__module__', '') or ''
+            if module not in _MANAGED_LISTENERS and module.partition('.')[0] not in native_modules:
+                return False
+    return True
 
 
 def _qa_artifacts(app):

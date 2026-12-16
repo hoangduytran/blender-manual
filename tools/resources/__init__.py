@@ -1,0 +1,1 @@
+"""Managed Manual resources components."""

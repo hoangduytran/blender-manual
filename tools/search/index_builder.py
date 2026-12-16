@@ -269,8 +269,9 @@ def build_index(
 
 def build_compiled_index(config, language, out_path, *, source_events=None):
     """Index the accepted compiler input and acknowledge independently of HTML."""
-    from shared_stage7_section_cache_preview import build_live_sections
-    from shared_resource_only_preview import MARKER, managed_root
+    from common.build_config import ManagedBuildOptions
+    from search.heading_cache import build_live_sections
+    from resources.prepared_tree import MARKER, managed_root
     from translations import compiler_receipt as receipt
     from translations import compiler_recovery as recovery
     from translations.pending_invalidations import render_lock
@@ -283,12 +284,12 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         raise ValueError("Search index destination does not match the build configuration")
     marker = config.build_root / MARKER
     managed = marker.exists() or marker.is_symlink()
-    if managed or any(os.environ.get(flag) == "1" for flag in
-                      ("BF_MANAGED_BUILD", "BF_SHARED_STAGE5D", "BF_SHARED_STAGE6")):
+    options = ManagedBuildOptions.from_environment(os.environ)
+    if managed or options.one_shot:
         managed_root(config.project_root, config.build_root)
     ownership_version = 1 if managed else 0
     path = receipt.receipt_path(cfg)
-    concurrent = managed and source_events == [] and os.environ.get('BF_LIVEHTML_BACKGROUND_SEARCH') == '1'
+    concurrent = managed and source_events == [] and options.background_search
 
     def current_state():
         state, corrupt = receipt.read_previous(path, language)

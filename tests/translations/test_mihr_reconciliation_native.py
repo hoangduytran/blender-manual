@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 from sphinx.application import ENV_PICKLE_FILENAME
 
-import test_stage7b_render_native as native
+import test_render_acknowledgement_native as native
 from common.constants import ENV_LIVEHTML_MIHR
-from test_stage7b_identity_native import fingerprint
+from test_gettext_identity_native import fingerprint
 from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER,

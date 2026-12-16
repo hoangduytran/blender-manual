@@ -12,7 +12,7 @@ from babel.messages.mofile import write_mo
 from sphinx_intl.catalog import load_po
 
 from common.constants import I18N_SHARDS_DIRNAME, LOCALE_DIR
-from shared_resource_only_preview import managed_root
+from resources.prepared_tree import managed_root
 
 
 def _source_version(source):

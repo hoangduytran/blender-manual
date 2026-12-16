@@ -273,6 +273,39 @@ def normalize_languages(
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True, slots=True)
+class ManagedBuildOptions:
+    """Runtime switches that do not change the serialized Sphinx configuration."""
+
+    managed: bool
+    live: bool
+    one_shot: bool
+    fast: bool
+    background_search: bool
+
+    @classmethod
+    def from_environment(cls, environ: Mapping[str, str]) -> "ManagedBuildOptions":
+        managed = environ.get("BF_MANAGED_BUILD") == "1"
+        live = managed or environ.get("BF_SHARED_STAGE6") == "1"
+        return cls(
+            managed=managed,
+            live=live,
+            one_shot=live or environ.get("BF_SHARED_STAGE5D") == "1",
+            fast=environ.get("BF_LIVEHTML_FAST") == "1",
+            background_search=environ.get("BF_LIVEHTML_BACKGROUND_SEARCH") == "1",
+        )
+
+
+def dirty_search_sources(environ: Mapping[str, str]) -> list[str] | None:
+    value = environ.get("BF_STAGE7_SECTION_DIRTY")
+    if value is None:
+        return None
+    dirty = json.loads(value)
+    if not isinstance(dirty, list) or not all(isinstance(path, str) for path in dirty):
+        raise ValueError("Invalid dirty source list")
+    return dirty
+
+
+@dataclass(frozen=True, slots=True)
 class SharedAssetsConfig:
     """Post-build asset sharing (build_files/extensions/shared_assets.py).
 

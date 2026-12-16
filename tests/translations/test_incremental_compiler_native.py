@@ -7,11 +7,11 @@ import sys
 import unittest
 from unittest.mock import patch
 
-import test_stage7b_identity_native as base
+import test_gettext_identity_native as base
 from common.constants import (
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND,
 )
-from shared_resource_only_preview import MARKER
+from resources.prepared_tree import MARKER
 from translations import compiler_receipt as receipts
 from translations import compiler_recovery as recovery
 from translations import fragment_owners

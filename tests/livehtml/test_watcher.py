@@ -1,0 +1,460 @@
+import contextlib
+import io
+import json
+import queue
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
+from livehtml.watcher import (Routing,Coordinator,SearchUpdate,EventStream,session,lock,CONTROL,STABLE,REFS,ROOT,MARKER,affected_documents,image_size,request_stop)
+from resources.prepared_tree import prepare,override_inventory
+from resources.images import signature
+from livehtml.sphinx_documents import referenced_images
+
+
+def svg(w=10,h=10,color='red'):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><rect width="{w}" height="{h}" fill="{color}"/></svg>'
+
+
+class Stage6Tests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.repo=Path(self.tmp.name).resolve(); self.root=self.repo/ROOT
+        self.root.mkdir(); (self.root/MARKER).touch(); (self.root/STABLE).touch(); (self.root/CONTROL).mkdir()
+        self.images=self.repo/'manual/images'; self.images.mkdir(parents=True)
+        self.theme=self.repo/'build_files/theme'; self.theme.mkdir(parents=True)
+        self.own=self.repo/'locale/vi/images'; self.own.mkdir(parents=True)
+        self.static=self.repo/'locale/vi/_static'; self.static.mkdir(parents=True)
+        self.po=self.repo/'locale/vi/LC_MESSAGES/a.po'; self.po.parent.mkdir(); self.po.write_text('po')
+        (self.repo/'tools').mkdir()
+        self.a=self.images/'a.svg'; self.a.write_text(svg()); (self.images/'b.svg').write_text(svg())
+        for n in ('theme.css','script.js','font.woff2','icon.svg'): (self.theme/n).write_text('one')
+        self.rst=self.repo/'manual/index.rst'; self.rst.write_text('Fixture')
+        self.reports=[]; self.builds=[]; self.reloads=[]; self.source_builds=[]
+        self.router=Routing(self.repo,['en','vi'],[])
+        self.prepare()
+        for c in ['en','vi']:
+            (self.root/c/REFS).write_text(json.dumps({'a.svg':['index'],'b.svg':['nested/page']}))
+        self.html=self.root/'en/index.html'; self.html.write_text('existing')
+        self.doctree=self.root/'.doctrees/en/index.doctree'; self.doctree.parent.mkdir(parents=True); self.doctree.write_text('existing')
+        self.before=[signature(self.html),signature(self.doctree)]
+        self.c=Coordinator(self.router,self.prepare,self.build,reload=lambda:self.reloads.append(1))
+        self.reports.clear()
+    def prepare(self):
+        r=prepare(self.repo,['vi','en'],roots=[]);r['sphinx_build_calls']=0;self.reports.append(r);return r
+    def build(self,code,docs,po,sources):
+        self.builds.append((code,docs,po))
+        self.source_builds.append((code,list(sources)))
+    def event(self,*paths):
+        with contextlib.redirect_stdout(io.StringIO()): self.assertTrue(self.c.process(set(paths)))
+    def test_scoped_build_requires_an_unambiguous_source_event(self):
+        build = Mock()
+        coordinator = Coordinator(self.router, self.prepare, build, track_documents=True,
+                                  initial_images=self.c.images)
+        fragment = self.repo/'manual/figure.txt'
+        for files, modified, tracked in (
+            ({self.rst}, {self.rst}, True),
+            ({self.rst}, set(), False),
+            ({self.rst, fragment}, {self.rst, fragment}, False),
+            ({self.rst, self.po}, {self.rst, self.po}, False),
+            ({self.po}, set(), True),
+        ):
+            with self.subTest(files=files, modified=modified), contextlib.redirect_stdout(io.StringIO()):
+                build.reset_mock()
+                self.assertTrue(coordinator.process(files, modifications=modified))
+                self.assertTrue(build.called)
+                self.assertTrue(all(call.kwargs['tracked'] is tracked for call in build.call_args_list))
+
+    def test_shared_modify_same_geometry_and_static(self):
+        p=self.root/'shared/_images/b.svg'; before=signature(p)
+        self.a.write_text(svg(color='blue')); self.event(self.a)
+        self.assertEqual(self.reports[-1]['shared']['_images']['copied'],1)
+        self.assertEqual(signature(p),before);self.assertFalse(self.builds)
+        for name in ('theme.css','script.js','font.woff2','icon.svg'):
+            f=self.theme/name; f.write_text('two');self.event(f)
+            self.assertEqual(self.reports[-1]['shared']['_static']['copied'],1)
+        self.assertFalse(self.builds);self.assertEqual(self.before,[signature(self.html),signature(self.doctree)])
+    def test_shared_static_modified_event_uses_existing_ownership(self):
+        stylesheet = self.theme/'theme.css'
+        stylesheet.write_text('new version')
+        self.c.prepare = Mock(side_effect=AssertionError('Unexpected full preparation'))
+        self.assertTrue(self.c.process({stylesheet}, modifications={stylesheet}))
+        self.assertEqual((self.root/'shared/_static/theme.css').read_text(), 'new version')
+        self.assertEqual(self.reloads, [1])
+        self.assertFalse(self.builds)
+
+    def test_shared_add_remove_rename_and_dimensions(self):
+        new=self.images/'new.svg';new.write_text(svg());self.event(new)
+        self.assertFalse(self.builds);self.assertTrue((self.root/'vi/_images/new.svg').is_file())
+        moved=self.images/'renamed.svg';new.rename(moved);self.event(new,moved)
+        self.assertFalse((self.root/'vi/_images/new.svg').is_symlink());self.assertTrue((self.root/'vi/_images/renamed.svg').is_file())
+        self.a.write_text(svg(20));self.event(self.a)
+        self.assertEqual(self.builds,[('en',['index'],False),('vi',['index'],False)])
+        self.a.unlink();self.event(self.a);self.assertFalse((self.root/'vi/_images/a.svg').is_symlink());self.assertEqual(len(self.builds),2)
+    def test_override_lifecycle_only_one_link_and_no_build_same_size(self):
+        a=self.own/'a.svg'; b=self.root/'vi/_images/b.svg'; old=b.lstat().st_ino
+        a.write_text(svg(color='green'));self.event(a)
+        self.assertEqual(self.reports[-1]['per_language']['vi']['links_changed'],1)
+        link=self.root/'vi/_images/a.svg';self.assertEqual(link.resolve(),a)
+        inode=link.lstat().st_ino;a.write_text(svg(color='yellow'));self.event(a)
+        self.assertEqual(link.lstat().st_ino,inode);self.assertFalse(self.builds)
+        a.write_text(svg(25));self.event(a);self.assertEqual(self.builds,[('vi',['index'],False)])
+        a.unlink();self.event(a);self.assertEqual(link.resolve(),self.root/'shared/_images/a.svg');self.assertEqual(b.lstat().st_ino,old)
+        self.assertEqual(self.reports[-1]['per_language']['vi']['links_changed'],1)
+        self.assertEqual(self.builds[-1],('vi',['index'],False))
+    def test_static_override_and_alias_conflict(self):
+        p=self.static/'theme.css';p.write_text('vi');self.event(p)
+        self.assertEqual((self.root/'vi/_static/theme.css').resolve(),p)
+        p.unlink();self.event(p);self.assertEqual((self.root/'vi/_static/theme.css').resolve(),self.root/'shared/_static/theme.css')
+        self.assertFalse(self.builds)
+        (self.own/'a.svg').write_text(svg());q=self.own.parent/'_images';q.mkdir();(q/'a.svg').write_text(svg())
+        with self.assertRaises(ValueError): override_inventory(self.repo,'vi','_images')
+    def test_simultaneous_and_po_only(self):
+        self.a.write_text(svg(color='green')); self.event(self.a,self.rst,self.po)
+        self.assertEqual(len(self.reports),1);self.assertEqual(self.builds,[('en',None,False),('vi',None,True)])
+        self.assertEqual(self.source_builds,[('en',['index.rst']),('vi',['index.rst'])])
+        self.builds.clear();self.event(self.po)
+        self.assertEqual(self.builds,[('vi',[],True)]);self.assertEqual(len(self.reports),1)
+        self.assertEqual(self.source_builds[-1],('vi',[]))
+    def test_failure_recovery_without_idle_retry(self):
+        old=self.c.prepare; self.c.prepare=Mock(side_effect=RuntimeError('fixture failure'))
+        self.event(self.a,self.rst);self.assertFalse(self.builds);self.assertEqual(self.c.counters['failed_batches'],1)
+        self.c.prepare=old;self.event(self.a)
+        self.assertEqual(self.builds,[('en',None,False),('vi',None,False)])
+        self.assertEqual(self.source_builds,[('en',['index.rst']),('vi',['index.rst'])])
+        self.assertFalse(self.c.pending)
+
+    def test_search_failure_keeps_only_unfinished_language_sources_pending(self):
+        build = self.c.build
+
+        def fail_vietnamese_search(code, docs, po, sources):
+            build(code, docs, po, sources)
+            if code == 'vi':
+                raise RuntimeError('Search index failed: vi')
+
+        self.c.build = fail_vietnamese_search
+        self.event(self.rst)
+        self.assertEqual(self.c.counters['failed_batches'], 1)
+        self.assertEqual(self.c.pending_sources, {'en': set(), 'vi': {'index.rst'}})
+
+        self.c.build = build
+        self.event(self.po)
+        self.assertEqual(self.source_builds, [
+            ('en', ['index.rst']), ('vi', ['index.rst']), ('vi', ['index.rst']),
+        ])
+        self.assertFalse(any(self.c.pending_sources.values()))
+        self.assertFalse(self.c.pending_po)
+
+    def test_search_publishes_after_render_and_retries_without_rendering(self):
+        order = []
+        fail_once = True
+
+        def render(code, docs, po, sources):
+            order.append(('render', code, tuple(sources)))
+            if code == 'vi':
+                return SearchUpdate(tuple(sources))
+            return None
+
+        def publish(code, update):
+            nonlocal fail_once
+            order.append(('search', code, update.source_events))
+            if fail_once:
+                fail_once = False
+                raise RuntimeError('Search publication failed')
+
+        self.c.build = render
+        self.c.publish_search = publish
+        self.event(self.rst)
+        self.assertEqual(order, [
+            ('render', 'en', ('index.rst',)),
+            ('render', 'vi', ('index.rst',)),
+            ('search', 'vi', ('index.rst',)),
+        ])
+        self.assertFalse(any(self.c.pending_sources.values()))
+        self.assertEqual(self.c.pending_search, {'vi': SearchUpdate(('index.rst',))})
+        self.event(self.repo/'locale/vi/LC_MESSAGES/unrelated.mo')
+        self.assertEqual(order[-1], ('search', 'vi', ('index.rst',)))
+        self.assertEqual(len(order), 4)
+        self.assertFalse(self.c.pending_search)
+
+    def test_search_merges_unpublished_sources_after_another_edit(self):
+        other = self.repo/'manual'/'another.rst'
+        other.write_text('Another document.')
+        published = []
+        self.c.build = lambda code, docs, po, events: SearchUpdate(tuple(events)) if code == 'vi' else None
+
+        def publish(code, update):
+            published.append(update.source_events)
+            if len(published) == 1:
+                raise RuntimeError('Search publication failed')
+
+        self.c.publish_search = publish
+        self.event(self.rst)
+        self.event(other)
+        self.assertEqual(published, [('index.rst',), ('another.rst', 'index.rst')])
+        self.assertFalse(self.c.pending_search)
+
+    def test_background_search_coalesces_rapid_po_events(self):
+        entered, release = threading.Event(), threading.Event()
+        published, renders = [], []
+
+        def build(code, _docs, _po, sources):
+            renders.append(code)
+            return SearchUpdate(tuple(sources), len(renders))
+
+        def publish(code, update):
+            published.append((code, update.cache))
+            if update.cache == 1:
+                entered.set()
+                if not release.wait(5):
+                    raise RuntimeError('fixture publication timed out')
+                return False
+            return True
+
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=publish,
+                                  background_search=True)
+        log = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(log):
+                coordinator.process({self.po})
+                self.assertTrue(entered.wait(5))
+                coordinator.process({self.po})
+                coordinator.process({self.po})
+                self.assertEqual(renders, ['vi', 'vi', 'vi'])
+                self.assertNotIn('batch complete', log.getvalue())
+                release.set()
+                coordinator.close()
+        finally:
+            release.set()
+            coordinator.close()
+        self.assertEqual(published, [('vi', 1), ('vi', 3)])
+        self.assertEqual(log.getvalue().count('STAGE6 batch complete'), 1)
+        self.assertFalse(coordinator.pending_search)
+
+    def test_watcher_coalesces_edits_without_losing_structural_events(self):
+        from watchfiles import Change
+
+        stream = EventStream(self.router)
+        for _ in range(200):
+            stream._record([(Change.modified, self.rst)])
+        stream._record([(Change.deleted, self.rst), (Change.modified, self.po)])
+        stream._record([(Change.added, self.rst), (Change.modified, self.rst)])
+        self.assertEqual(stream.available.qsize(), 1)
+        self.assertEqual(stream.get(timeout=0), {
+            self.rst: {Change.modified, Change.deleted, Change.added}, self.po: {Change.modified},
+        })
+        with self.assertRaises(queue.Empty):
+            stream.get(timeout=0)
+        stream.MAX_PENDING_PATHS = 1
+        with self.assertRaisesRegex(RuntimeError, 'restart to reconcile'):
+            stream._record([(Change.modified, self.rst), (Change.modified, self.po)])
+        self.assertFalse(stream.pending)
+
+    def test_atomic_rst_save_and_duplicate_events_preserve_identity(self):
+        from watchfiles import Change
+        from livehtml.source_inventory import SourceInventory, _version
+
+        inventory = SourceInventory(self.repo/'manual', {'index.rst': _version(self.rst.stat())})
+        build = Mock()
+        coordinator = Coordinator(self.router, self.prepare, build, track_documents=True,
+                                  source_inventory=inventory, initial_images=self.c.images)
+        stage = self.rst.with_name('.editor.rst')
+        stage.write_text('Changed content')
+        stage.replace(self.rst)
+        events = {self.rst: {Change.added, Change.deleted}, stage: {Change.added, Change.deleted}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            coordinator.process(events)
+            self.assertEqual(build.call_count, 2)
+            self.assertTrue(all(call.kwargs['tracked'] for call in build.call_args_list))
+            self.assertTrue(all(call.args[3] == ['index.rst'] for call in build.call_args_list))
+            self.assertIn('index.rst', inventory.files)
+            coordinator.process(events)
+            stage.write_text('Changed content')
+            stage.replace(self.rst)
+            coordinator.process(events)
+        self.assertEqual(build.call_count, 2)
+
+    def test_directory_lifecycle_and_include_restoration_are_classified(self):
+        from livehtml.source_inventory import SourceInventory, _version
+
+        manual = self.repo/'manual'
+        directory = manual/'chapter.v1'
+        directory.mkdir()
+        chapter = directory/'topic.rst'
+        chapter.write_text('Topic')
+        include = manual/'fragment.data'
+        include.write_text('Original bytes')
+        inventory = SourceInventory(manual, {'chapter.v1/topic.rst': _version(chapter.stat()),
+                                             'fragment.data': _version(include.stat())})
+        relocated = manual/'moved'
+        directory.rename(relocated)
+        directory.write_text('An editor temporary path can reuse the directory name.')
+        include.unlink()
+        effective, changes = inventory.classify({'chapter.v1', 'moved/', 'fragment.data'}, {},
+                                                {'chapter.v1', 'moved/', 'fragment.data'})
+        self.assertEqual(effective, {'chapter.v1/topic.rst', 'moved/topic.rst', 'fragment.data'})
+        self.assertIsNone(changes['chapter.v1/topic.rst'])
+        inventory.commit(changes)
+        include.write_text('Restored bytes')
+        effective, changes = inventory.classify({'fragment.data'}, {}, {'fragment.data'})
+        self.assertEqual(effective, {'fragment.data'})
+        self.assertIsNotNone(changes['fragment.data'])
+
+    def test_actual_native_events_idle_burst_feedback_restart(self):
+        # Real watchfiles backend, not a mock. No polling fallback requested.
+        for run in range(2):
+            with EventStream(self.router,debounce=150,step=30) as stream:
+                start=time.process_time()
+                with self.assertRaises(queue.Empty): stream.get(timeout=1.2)
+                self.assertLess(time.process_time()-start,0.5)
+                self.assertFalse(self.builds)
+                self.html.write_text('output only')
+                with self.assertRaises(queue.Empty): stream.get(timeout=.4)
+                for color in ('red','blue','green'): self.a.write_text(svg(color=color))
+                batch=stream.get(timeout=5);self.assertIn(self.a,batch)
+                self.event(*batch)
+                self.assertFalse(self.builds)
+            self.assertFalse(stream.thread.is_alive())
+    def test_session_and_resource_lock(self):
+        with session(self.repo):
+            with self.assertRaises(RuntimeError):
+                with session(self.repo): pass
+            self.assertEqual(request_stop(self.repo),0)
+            self.assertTrue((self.root/CONTROL/'stop').exists())
+        with session(self.repo): pass
+        with lock(self.root/'.lock',shared=True):
+            with self.assertRaises(RuntimeError):
+                with lock(self.root/'.lock',nonblocking=True): pass
+    def test_dependency_index_includes_missing(self):
+        from types import SimpleNamespace
+        e=SimpleNamespace(images={'images/a.svg':({'index'},'a.svg')},dependencies={'nested/page':{'images/missing.png'}})
+        self.assertEqual(referenced_images(e),{'a.svg':['index'],'missing.png':['nested/page']})
+    def test_warm_geometry_no_header_reads(self):
+        from livehtml.watcher import image_state
+        first=image_state(self.repo,self.root,['en','vi'],persist=True)
+        with patch('livehtml.watcher.image_size',side_effect=AssertionError('unexpected header read')):
+            self.assertEqual(first,image_state(self.repo,self.root,['en','vi'],persist=True))
+
+    def test_corrupt_geometry_is_rebuilt(self):
+        from livehtml.watcher import GEOMETRY, image_state
+
+        expected = image_state(self.repo, self.root, ['en', 'vi'], persist=True)
+        path = self.root / GEOMETRY
+        for bad_record in ('{', '{"invalid": 1}'):
+            path.write_text(bad_record)
+            self.assertEqual(image_state(self.repo, self.root, ['en', 'vi'], persist=True), expected)
+            self.assertTrue(json.loads(path.read_text()))
+
+    def test_geometry_with_rational_dpi_round_trips(self):
+        from PIL.TiffImagePlugin import IFDRational
+        raster = self.images/'raster.tiff'
+        raster.touch()
+        with patch('PIL.Image.open') as opened:
+            image = opened.return_value.__enter__.return_value
+            image.size = (300, 200)
+            image.info = {'dpi': (IFDRational(299, 2), IFDRational(301, 2))}
+            image.getexif.return_value = {274: 1}
+            geometry = image_size(raster)
+        self.assertEqual(geometry, ('raster', (300, 200), (149.5, 150.5), 1))
+        self.assertEqual(json.loads(json.dumps(geometry))[2], [149.5, 150.5])
+    def test_shared_http_route_rejects_traversal_and_symlinks(self):
+        from livehtml.reload_response import shared_path
+        self.assertEqual(shared_path(self.root,'/shared/_images/a.svg'),self.root/'shared/_images/a.svg')
+        for path in ('/shared/.images.json','/shared/_images/../_static/theme.css','/shared/_images/%2e%2e/%2e%2e/.images.json','/shared/_images/a.svg%00'):
+            self.assertIsNone(shared_path(self.root,path))
+        (self.root/'shared/_images/leak.svg').symlink_to(self.rst)
+        self.assertIsNone(shared_path(self.root,'/shared/_images/leak.svg'))
+
+    def test_asset_revalidation_changes_after_replacement(self):
+        from livehtml.reload_response import serve_revalidated_asset
+
+        asset = self.root/'shared/_images/a.svg'
+        handler = Mock(headers={})
+        serve_revalidated_asset(handler, asset, 'image/svg+xml')
+        handler.send_response.assert_called_once_with(200)
+        tag = next(args[1] for args, _ in handler.send_header.call_args_list if args[0] == 'ETag')
+        handler.wfile.write.assert_called_once_with(asset.read_bytes())
+        handler.reset_mock()
+        handler.headers = {'If-None-Match': tag}
+        serve_revalidated_asset(handler, asset, 'image/svg+xml')
+        handler.send_response.assert_called_once_with(304)
+        handler.wfile.write.assert_not_called()
+        handler.reset_mock()
+        replacement = asset.with_suffix('.new')
+        replacement.write_bytes(b'new image')
+        replacement.replace(asset)
+        serve_revalidated_asset(handler, asset, 'image/svg+xml')
+        handler.send_response.assert_called_once_with(200)
+        handler.wfile.write.assert_called_once_with(b'new image')
+
+    def test_resource_reload_is_scoped_to_changed_consumers(self):
+        from livehtml.reload_response import resource_token
+
+        self.c.reload = None
+        override = self.static/'theme.css'
+        override.write_text('Vietnamese override')
+        self.event(override)
+        vi_token = resource_token(self.root, 'vi')
+        self.assertGreater(vi_token, 0)
+        self.assertEqual(resource_token(self.root, 'en'), 0)
+        self.event(self.a)
+        self.assertEqual(resource_token(self.root, 'vi'), vi_token)
+        self.assertEqual(resource_token(self.root, 'en'), 0)
+        self.a.write_text(svg(color='blue'))
+        self.event(self.a)
+        self.assertGreater(resource_token(self.root, 'en'), 0)
+        self.assertGreater(resource_token(self.root, 'vi'), vi_token)
+
+    def test_resource_reset_survives_failure_after_publication_and_a_po_retry(self):
+        asset = self.theme / 'theme.css'
+        asset.write_text('changed CSS')
+        versions = {'en': None, 'vi': 'previous-native'}
+        events = []
+
+        def control(endpoint, operation, **values):
+            self.assertEqual(endpoint, 'private')
+            if 'baseline' in values:
+                values['baseline'] = values['baseline'].copy()
+            events.append((operation, values))
+            if operation == 'resource_versions':
+                return versions
+
+        def failed_prepare():
+            events.append(('published CSS', {}))
+            self.prepare()
+            raise RuntimeError('interrupted after resource copy')
+
+        self.c.reload = None
+        self.c.browser_endpoint = 'private'
+        self.c.prepare = failed_prepare
+        with patch('livehtml.watcher.serving_call', side_effect=control):
+            self.event(asset, self.po)
+            self.assertEqual(self.c.pending_resource_reload, versions)
+            self.assertEqual([name for name, _ in events], ['resource_versions', 'published CSS'])
+            self.assertEqual((self.root/'shared/_static/theme.css').read_text(), 'changed CSS')
+            self.c.prepare = self.prepare
+            self.event(self.po)
+        self.assertEqual(self.builds, [('vi', [], True)])
+        self.assertEqual(events[-1], ('resource_commit', {'languages': ['en', 'vi'], 'baseline': versions}))
+        self.assertFalse(self.c.pending_resource_reload)
+
+    def test_ignored_outputs_and_configuration(self):
+        b=self.router.route([self.root/'en/index.html',self.repo/'locale/vi/LC_MESSAGES/a.mo',self.repo/'tools/__pycache__/foo.pyc'])
+        self.assertFalse(b.resources or b.documents or b.po)
+        b=self.router.route([self.repo/'manual/conf.py']);self.assertTrue(b.configuration);self.assertEqual(b.documents,{'en','vi'})
+
+    def test_geometry_is_committed_after_document_retry(self):
+        self.a.write_text(svg(25))
+        self.c.build = Mock(side_effect=RuntimeError('interrupted render'))
+        with patch('livehtml.watcher.save_geometry_changes') as save:
+            self.event(self.a)
+            save.assert_not_called()
+            self.c.build = self.build
+            self.event(self.a)
+            save.assert_called_once()
+
+if __name__=='__main__':unittest.main()

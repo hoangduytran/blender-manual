@@ -71,6 +71,7 @@ if "%1" == "help" (
 	echo - setup                to install dependencies in a virtual environment.
 	echo - html                 to build HTML documentation.
 	echo - livehtml             to rebuild HTML on file changes and serve it on localhost.
+	echo Managed multilingual resource and LiveHTML commands use the Unix Makefile.
 	echo.
 	echo Translations
 	echo ------------
@@ -147,6 +148,7 @@ if "%1" == "check_structure" (
 	python tools\check_source\check_images.py
 	python tools\check_source\check_structure.py
 	goto EOF
+)
 
 if "%1" == "update" (
 	python build_files\utils\make_update.py

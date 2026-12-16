@@ -22,7 +22,8 @@ Convenience targets provided for building docs.
 - stop                 to stop a running 'liveall'/'serve' (server + rebuilders).
 - snapshot             to print the resolved build configuration and what
                        changed since the previous build (no build).
-- resources-preview    to prepare English-first resources in an isolated preview.
+- resources            to prepare English-first resources in the managed build root.
+- resources-preview    to prepare resources in the legacy isolated preview.
 
 The default target is livehtml when sphinx-autobuild is available, otherwise html.
 - epubpdf              to convert an epub file to PDF.
