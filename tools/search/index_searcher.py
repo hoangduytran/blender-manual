@@ -18,6 +18,7 @@ import multiprocessing
 import os
 import re
 import threading
+import unicodedata
 from typing import Iterator, Optional
 from urllib.parse import quote
 
@@ -155,6 +156,9 @@ def search_batch(args: tuple) -> list[SearchHit]:
       discarded if either is alphanumeric or an underscore.
     """
     batch, query, regex, case_sensitive, whole_word, field, limit = args
+    # Catalogue text is NFC. A query typed or pasted in decomposed form
+    # (for example from macOS file names) must still match it.
+    query = unicodedata.normalize("NFC", query)
 
     flags = 0 if case_sensitive else re.IGNORECASE
     pattern = query if regex else re.escape(query)
@@ -199,6 +203,45 @@ def search_batch(args: tuple) -> list[SearchHit]:
     return hits
 
 
+class _Span:
+    """Match span on the original text for a hit found in folded text."""
+    __slots__ = ("_start", "_end")
+
+    def __init__(self, start: int, end: int) -> None:
+        self._start = start
+        self._end = end
+
+    def start(self) -> int:
+        return self._start
+
+    def end(self) -> int:
+        return self._end
+
+
+def _folded_offsets(text: str) -> list[int]:
+    """Map each character of ``_strip_tones(text)`` to its index in ``text``.
+
+    ``_strip_tones`` keeps only the ASCII characters of the NFD form of
+    ``text`` after replacing đ/Đ. Every kept character therefore comes from
+    exactly one original character, in order.
+    """
+    from .index_builder import _PRECOMPOSED
+    offsets: list[int] = []
+    for index, char in enumerate(text.translate(_PRECOMPOSED)):
+        for part in unicodedata.normalize("NFD", char):
+            if ord(part) < 128:
+                offsets.append(index)
+    return offsets
+
+
+def _original_span(original: str, folded: str, match):
+    """Translate a match on folded text to the original text, or None."""
+    offsets = _folded_offsets(original)
+    if len(offsets) != len(folded) or match.end() <= match.start():
+        return None
+    return _Span(offsets[match.start()], offsets[match.end() - 1] + 1)
+
+
 def _record_matches(
     rec: SearchableRecord,
     field: str,
@@ -210,28 +253,25 @@ def _record_matches(
     1. Exact NFC match on original text (tone-aware).
     2. Stripped fallback on pre-computed NFD-stripped text so queries typed
        without an IME (e.g. "dang hoat dong") match accented records
-       ("Đang Hoạt Động").  The snippet in the result always shows the
-       original accented text, not the stripped form.
+       ("Đang Hoạt Động"). The returned span is mapped back onto the
+       original accented text, so snippets, whole-word checks and the
+       Text Fragment highlight use the words that appear on the page.
     """
+    candidates = []
     if field in (FIELD_MSGID, FIELD_BOTH):
-        m = matcher(rec.msgid)
-        if m:
-            return m, FIELD_MSGID, rec.msgid
-        # Stripped fallback: re-run matcher on stripped text, but report the
-        # match position mapped back onto the original so the snippet is readable.
-        if rec.msgid_stripped:
-            ms = matcher(rec.msgid_stripped)
-            if ms:
-                return ms, FIELD_MSGID, rec.msgid_stripped
-
+        candidates.append((FIELD_MSGID, rec.msgid, rec.msgid_stripped))
     if field in (FIELD_MSGSTR, FIELD_BOTH):
-        m = matcher(rec.msgstr)
+        candidates.append((FIELD_MSGSTR, rec.msgstr, rec.msgstr_stripped))
+    for match_field, text, folded in candidates:
+        m = matcher(text)
         if m:
-            return m, FIELD_MSGSTR, rec.msgstr
-        if rec.msgstr_stripped:
-            ms = matcher(rec.msgstr_stripped)
+            return m, match_field, text
+        if folded:
+            ms = matcher(folded)
             if ms:
-                return ms, FIELD_MSGSTR, rec.msgstr_stripped
+                span = _original_span(text, folded, ms)
+                if span is not None:
+                    return span, match_field, text
 
     return None
 
