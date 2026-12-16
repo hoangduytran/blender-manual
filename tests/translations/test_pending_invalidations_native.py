@@ -11,7 +11,7 @@ import sys
 import unittest
 from dataclasses import asdict
 
-import test_stage7b_identity_native as base
+import test_gettext_identity_native as base
 from translations import compiler_receipt as r, pending_invalidations as p
 
 CHILD = r'''

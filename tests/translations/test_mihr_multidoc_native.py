@@ -11,7 +11,7 @@ from unittest.mock import patch
 import pytest
 from sphinx.search import js_index
 
-import test_stage7b_identity_native as fixture
+import test_gettext_identity_native as fixture
 from common import build_commands
 from common.constants import (
     ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,

@@ -7,7 +7,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-import test_stage7b_identity_native as base
+import test_gettext_identity_native as base
 from common.constants import (
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND,
 )

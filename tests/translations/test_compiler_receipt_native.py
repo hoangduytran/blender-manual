@@ -9,7 +9,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-import test_stage7b_identity_native as base
+import test_gettext_identity_native as base
 from translations import smart_mo_compile as compiler
 from translations import compiler_receipt as receipt
 from common.semantic_identity import message_key

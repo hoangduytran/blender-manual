@@ -6,7 +6,7 @@ import sys
 import time
 import unittest
 
-import test_stage7b_identity_native as base
+import test_gettext_identity_native as base
 from common import build_commands
 from translations import compiler_receipt, pending_invalidations
 from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE, run_sphinx

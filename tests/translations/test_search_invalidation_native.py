@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-import test_stage7b_identity_native as base
+import test_gettext_identity_native as base
 from resources.prepared_tree import MARKER
 from common import build_commands
 from common.build_commands import ENV_SOURCE_EVENTS
