@@ -4,6 +4,7 @@ from __future__ import annotations
 import builtins
 from contextlib import contextmanager
 import errno
+import gc
 import io
 import json
 import os
@@ -484,6 +485,11 @@ def _work(code, channel):
             if pid == 0:
                 status = 1
                 try:
+                    if reconcile:
+                        # The inherited environment lives until this child exits.
+                        # Keep it out of collections during serialization while
+                        # leaving objects allocated by this build collectible.
+                        gc.freeze()
                     stream.close()
                     # The renderer's own asset lock survives loss of the
                     # coordinator until this child and its snapshot writer exit.
