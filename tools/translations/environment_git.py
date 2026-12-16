@@ -10,7 +10,9 @@ import pickle
 import re
 import stat
 import subprocess
+import sys
 import tempfile
+from threading import RLock
 import time
 import uuid
 
@@ -20,6 +22,7 @@ ZERO = '0' * 40
 OID = re.compile(r'[0-9a-f]{40}')
 PACK = re.compile(rb'pack-[0-9a-f]{40}\.pack(?=:)')
 SCHEMA = 1
+_NATIVE_IMPORT_LOCK = RLock()
 
 
 def _json(value):
@@ -225,6 +228,17 @@ class EnvironmentGit:
     def _manifest(self, revision):
         return self._verify_manifest(json.loads(next(self._blobs(revision, ['manifest.json']))))
 
+    def _load_native(self, contents):
+        # The watcher does not execute conf.py. Native Sphinx pickles can
+        # contain objects from extensions that conf.py adds to sys.path.
+        extensions = str(Path(self.identity['checkout'][0]) / 'build_files' / 'extensions')
+        with _NATIVE_IMPORT_LOCK:
+            sys.path.insert(0, extensions)
+            try:
+                return pickle.loads(contents)
+            finally:
+                sys.path.remove(extensions)
+
     def _publish(self, revision, parent):
         self._git('update-ref', '--no-deref', HEAD, revision, parent)
         _sync(self.repo / HEAD)
@@ -282,7 +296,7 @@ class EnvironmentGit:
             native = native_path.read_bytes()
             if _stamp(native_path) != stamp:
                 raise RuntimeError('Native environment changed during bootstrap')
-            env, digest = pickle.loads(native), sha256(native).hexdigest()
+            env, digest = self._load_native(native), sha256(native).hexdigest()
             records = [(_record_path(doc), _json([doc, timestamp])) for doc, timestamp in env.all_docs.items()]
             manifest = dict(self.identity, generation=prior['generation'] + 1 if prior else 0,
                             native_signature=stamp, baseline_sha256=digest, compiler=None, serving=None)
@@ -316,7 +330,7 @@ class EnvironmentGit:
         baseline = next(self._blobs(revision, ['baseline.pickle']))
         if sha256(baseline).hexdigest() != manifest['baseline_sha256']:
             raise ValueError('Native environment baseline checksum mismatch')
-        env = pickle.loads(baseline)
+        env = self._load_native(baseline)
         paths = [_record_path(doc) for doc in env.all_docs]
         for doc, raw in zip(env.all_docs, self._blobs(revision, paths), strict=True):
             name, timestamp = json.loads(raw)

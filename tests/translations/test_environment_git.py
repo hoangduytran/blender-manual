@@ -159,7 +159,15 @@ def test_native_sphinx_reuses_materialized_environment(tmp_path):
     build = checkout / 'build'
     doctrees = build / 'doctrees'
     manual.mkdir(parents=True)
-    (manual / 'conf.py').write_text("extensions = []\nproject = 'Snapshot recovery'\n")
+    extensions = checkout / 'build_files' / 'extensions'
+    extensions.mkdir(parents=True)
+    (extensions / 'snapshot_fixture_ext.py').write_text(
+        "class Record:\n    text = 'Native extension object'\n\n"
+        "def collect(app, env, docs):\n    env.snapshot_record = Record()\n\n"
+        "def setup(app):\n    app.connect('env-before-read-docs', collect)\n")
+    (manual / 'conf.py').write_text(
+        f"import sys\nsys.path.insert(0, {str(extensions)!r})\n"
+        "extensions = ['snapshot_fixture_ext']\nproject = 'Snapshot recovery'\n")
     (manual / 'index.rst').write_text("Index\n=====\n\n.. _item:\n\nEntry\n-----\n\n.. include:: sample.inc\n")
     (manual / 'sample.inc').write_text('Native dependency. See :ref:`item`.\n')
     command = [sys.executable, '-B', '-m', 'sphinx', '-b', 'html', '-d', str(doctrees),
@@ -170,6 +178,7 @@ def test_native_sphinx_reuses_materialized_environment(tmp_path):
     first, _ = store.bootstrap(native)
     stamp = _stamp(native)
     initial = store.recover(first)
+    assert initial.snapshot_record.text == 'Native extension object'
     revision, _ = store.update(stamp, stamp, {'index': initial.all_docs['index'] + 1},
                                compiler={'generation': 1}, serving='shared')
     store.materialize(revision, native)
