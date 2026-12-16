@@ -304,6 +304,155 @@ class Stage6Tests(unittest.TestCase):
         self.assertEqual(effective, {'fragment.data'})
         self.assertIsNotNone(changes['fragment.data'])
 
+    def _rename_coordinator(self, *, inventory=True):
+        from livehtml.source_inventory import SourceInventory, _version
+
+        self.old = self.repo/'manual/old.rst'
+        self.old.write_text('Old\n===\n\nRenamed page.\n')
+        source = SourceInventory(self.repo/'manual', {'index.rst': _version(self.rst.stat()),
+                                                      'old.rst': _version(self.old.stat())}) if inventory else None
+        build = Mock(return_value=None)
+        coordinator = Coordinator(self.router, self.prepare, build, track_documents=True,
+                                  source_inventory=source, initial_images=self.c.images)
+        return coordinator, build, source
+
+    def test_single_file_rename_reconciles_old_and_new_paths_in_one_batch(self):
+        from watchfiles import Change
+
+        coordinator, build, inventory = self._rename_coordinator()
+        new = self.repo/'manual/new.rst'
+        self.old.rename(new)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(coordinator.process({self.old: {Change.deleted}, new: {Change.added}}))
+        # One tracked build per language carries both halves, so the removal
+        # and the addition land in the same Sphinx generation.
+        self.assertEqual([call.args for call in build.call_args_list],
+                         [('en', None, False, ['new.rst', 'old.rst']), ('vi', None, False, ['new.rst', 'old.rst'])])
+        self.assertTrue(all(call.kwargs['tracked'] for call in build.call_args_list))
+        self.assertEqual(set(inventory.files), {'index.rst', 'new.rst'})
+        self.assertFalse(inventory.missing_includes)
+        # A late duplicate of either half is already reconciled.
+        build.reset_mock()
+        with contextlib.redirect_stdout(io.StringIO()):
+            coordinator.process({self.old: {Change.deleted}, new: {Change.added}})
+        build.assert_not_called()
+
+    def test_rename_halves_in_separate_batches_each_reconcile_exactly(self):
+        from watchfiles import Change
+
+        coordinator, build, inventory = self._rename_coordinator()
+        new = self.repo/'manual/new.rst'
+        self.old.rename(new)
+        with contextlib.redirect_stdout(io.StringIO()):
+            coordinator.process({self.old: {Change.deleted}})
+            self.assertEqual({tuple(call.args[3]) for call in build.call_args_list}, {('old.rst',)})
+            self.assertNotIn('old.rst', inventory.files)
+            build.reset_mock()
+            coordinator.process({new: {Change.added}})
+        self.assertEqual({tuple(call.args[3]) for call in build.call_args_list}, {('new.rst',)})
+        self.assertTrue(all(call.kwargs['tracked'] for call in build.call_args_list))
+        self.assertIn('new.rst', inventory.files)
+
+    def test_unpaired_rename_widens_scope_to_native_discovery(self):
+        from watchfiles import Change
+
+        # Without typed events and a trusted inventory a rename is not one
+        # modified RST file, so the build is not tracked.
+        coordinator, build, _ = self._rename_coordinator(inventory=False)
+        new = self.repo/'manual/new.rst'
+        self.old.rename(new)
+        with contextlib.redirect_stdout(io.StringIO()):
+            coordinator.process({self.old, new})
+        self.assertEqual(build.call_count, 2)
+        self.assertTrue(all(call.kwargs['tracked'] is False for call in build.call_args_list))
+
+        # A rename whose destination cannot be proven a regular file drops the
+        # inventory: this batch and every later one use native discovery.
+        coordinator, build, inventory = self._rename_coordinator()
+        target = self.repo/'outside.rst'
+        self.old.rename(target)
+        linked = self.repo/'manual/linked.rst'
+        linked.symlink_to(target)
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            coordinator.process({self.old: {Change.deleted}, linked: {Change.added}})
+        self.assertIn('source inventory uncertain', log.getvalue())
+        self.assertIsNone(coordinator.source_inventory)
+        self.assertFalse(coordinator.track_documents)
+        self.assertEqual({tuple(call.args[3]) for call in build.call_args_list}, {('linked.rst', 'old.rst')})
+        self.assertTrue(all('tracked' not in call.kwargs for call in build.call_args_list))
+        self.assertIn('old.rst', inventory.files)
+
+    def test_rename_into_new_directory_walks_the_reported_directory(self):
+        from watchfiles import Change
+
+        coordinator, build, inventory = self._rename_coordinator()
+        folder = self.repo/'manual/chapter'
+        folder.mkdir()
+        self.old.rename(folder/'new.rst')
+        with contextlib.redirect_stdout(io.StringIO()):
+            coordinator.process({self.old: {Change.deleted}, folder: {Change.added}})
+        self.assertEqual({tuple(call.args[3]) for call in build.call_args_list}, {('chapter/new.rst', 'old.rst')})
+        self.assertEqual(set(inventory.files), {'index.rst', 'chapter/new.rst'})
+
+    def test_idle_loop_performs_no_filesystem_enumeration_stat_or_open(self):
+        import os
+
+        repo = str(self.repo)
+        counts = {}
+        counting = threading.Event()
+
+        def record(kind, path):
+            if counting.is_set():
+                try:
+                    name = os.fsdecode(path)
+                except TypeError:
+                    name = str(path)
+                if isinstance(path, int) or name.startswith(repo) or not os.path.isabs(name):
+                    counts[kind] = counts.get(kind, 0) + 1
+
+        def audit(event, args):
+            if event in {'open', 'os.scandir', 'os.listdir', 'os.walk', 'os.fwalk'} and args:
+                record(event, args[0])
+
+        sys.addaudithook(audit)
+        real = {name: getattr(os, name) for name in ('stat', 'lstat')}
+
+        def wrap(name):
+            def counted(path, *args, **kwargs):
+                record(name, path)
+                return real[name](path, *args, **kwargs)
+            return counted
+
+        coordinator = Coordinator(self.router, self.prepare, Mock(), track_documents=True,
+                                  initial_images=self.c.images, background_search=True,
+                                  publish_search=Mock())
+        self.addCleanup(coordinator.close)
+        with EventStream(self.router, debounce=150, step=30) as stream, \
+                patch.object(os, 'stat', wrap('stat')), patch.object(os, 'lstat', wrap('lstat')):
+            # The same shape as run_live's idle loop: wait for events, then
+            # poll maintenance, for several native watcher timeouts.
+            counting.set()
+            deadline = time.monotonic() + 2.5
+            while time.monotonic() < deadline:
+                with self.assertRaises(queue.Empty):
+                    stream.get(timeout=0.5)
+                coordinator.poll_maintenance()
+            counting.clear()
+            idle = dict(counts)
+            # Positive control: the same instrumentation sees ordinary access.
+            counting.set()
+            self.rst.stat()
+            self.rst.lstat()
+            with open(self.rst, 'rb'):
+                pass
+            with os.scandir(self.repo/'manual'):
+                pass
+            counting.clear()
+        self.assertEqual(idle, {})
+        self.assertEqual(set(counts), {'stat', 'lstat', 'open', 'os.scandir'})
+        self.assertFalse(self.builds)
+
     def test_actual_native_events_idle_burst_feedback_restart(self):
         # Real watchfiles backend, not a mock. No polling fallback requested.
         for run in range(2):
