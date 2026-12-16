@@ -794,7 +794,10 @@ def run_live(args,config,launcher):
                     shard = ShardRunConfig.from_build_config(config, code)
                     pin = read_pin(shard)
                     if pin is not None:
-                        store_for_pin(shard, pin).verify_authoritative(pin)
+                        store = store_for_pin(shard, pin)
+                        store.verify_authoritative(pin)
+                        if startup_search and store.maintain():
+                            print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
                     return
                 store = for_language(config, code)
                 native = record.doctree_dir / ENV_PICKLE_FILENAME
@@ -807,7 +810,7 @@ def run_live(args,config,launcher):
                 action = 'prepared' if size else 'reused'
                 elapsed = (time.monotonic() - started) * 1000
                 print(f'LiveHTML environment Git {action} {code} {revision} ({elapsed:.1f} ms)', flush=True)
-                if not size and startup_search and store.maintain():
+                if startup_search and store.maintain():
                     print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
             except Exception as exc:
                 print(f'LiveHTML environment Git unavailable for {code}: {exc}', flush=True)

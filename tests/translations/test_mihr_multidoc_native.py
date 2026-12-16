@@ -575,3 +575,25 @@ def test_damaged_history_is_preserved_and_reanchored(workspace):
     assert size and store._head() == replacement
     assert any(store.build_dir.glob('.vi.git.damaged-*'))
     assert 'Bản dịch đã xác thực' in (workspace.record.output_dir / 'z.html').read_text()
+
+
+@pytest.mark.parametrize('artifact', ['html', 'doctree', 'mo', 'native_index'])
+def test_git_ack_rejects_artifact_replaced_after_proof(workspace, artifact):
+    _, native = git_workspace(workspace)
+    workspace.change({DISTINCT[0]: 'Đây là bản dịch đang chờ xác nhận.'})
+    paths = {
+        'html': workspace.record.output_dir / 'y.html',
+        'doctree': workspace.record.doctree_dir / 'y.doctree',
+        'mo': workspace.cfg.shard_lc_dir / 'y.mo',
+        'native_index': workspace.record.output_dir / 'searchindex.js',
+    }
+    wanted = ticket(workspace.cfg)
+
+    def replace_after_proof():
+        paths[artifact].write_bytes(b'changed after proof')
+
+    with pytest.raises(ReconciliationError):
+        workspace.render('git-direct', before_ack=replace_after_proof)
+    assert authority.read_pin(workspace.cfg) is None
+    assert ticket(workspace.cfg) == wanted
+    assert not native.exists()
