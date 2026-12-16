@@ -16,57 +16,12 @@ MAX_CHANGES = 50
 _PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 
 
-# Punctuation that stays one docutils Text node and that no Sphinx or
-# Manual transform rewrites after the Locale transform. Excluded on purpose:
-# quotes and backquotes (SmartQuotes, roles, literals), brackets and
-# parentheses (terminal reading hints and REPEAT records), ``*``, ``_``,
-# ``|``, ``\\``, ``<`` and ``>`` (inline markup, references, substitutions).
-_SENTENCE_PUNCTUATION = frozenset(' .,&;:!?%+=/#@~^$-\u2013\u2014\u00b7\u00a0')
-# SmartQuotes turns these into dashes or an ellipsis, and ``::`` introduces
-# a literal block. The fragment renderer does not run those transforms.
-_SENTENCE_SEQUENCES = ('..', '--', '::', '  ')
-_SENTENCE_ENDINGS = frozenset('.!?:')
-# Languages without a docutils quote table never run SmartQuotes. Their
-# quotes and double hyphens stay as authored, so they are plain text too.
-_QUOTE_NEUTRAL_PUNCTUATION = _SENTENCE_PUNCTUATION | frozenset('\'"')
-_QUOTE_NEUTRAL_SEQUENCES = ('..', '::', '  ')
-_quote_neutral = False
-
-
-def smartquotes_available(app):
-    """Mirror ``SphinxSmartQuotes.is_available`` for the running builder."""
-    from docutils.utils import normalize_language_tag
-    from docutils.utils.smartquotes import smartchars
-
-    config, settings = app.config, app.env.settings
-    excludes = config.smartquotes_excludes or {}
-    if settings.get('smart_quotes') is False or config.smartquotes is False:
-        return False
-    if app.builder.name in excludes.get('builders', ()) or config.language in excludes.get('languages', ()):
-        return False
-    language = settings.get('language_code') or config.language or 'en'
-    return any(tag in smartchars.quotes for tag in normalize_language_tag(language))
-
-
-def configure_for(app):
-    """Select the punctuation policy for this Sphinx process before MIHR starts."""
-    global _quote_neutral
-    _quote_neutral = not smartquotes_available(app)
-    return _quote_neutral
-
-
 def is_sentence(text):
-    """Restrict grouped and single edits to plain prose that renders as one Text node.
-
-    The parser check in ``mihr_authoritative`` still proves that a new
-    translation parses as one paragraph holding exactly this text.
-    """
-    punctuation = _QUOTE_NEUTRAL_PUNCTUATION if _quote_neutral else _SENTENCE_PUNCTUATION
-    sequences = _QUOTE_NEUTRAL_SEQUENCES if _quote_neutral else _SENTENCE_SEQUENCES
+    """Restrict grouped and single edits to the same plain sentence class."""
     return (isinstance(text, str) and 1 < len(text) <= 768 and text[0].isalpha()
-            and (text[-1] in _SENTENCE_ENDINGS or text[-1].isalnum())
-            and ' ' in text and not any(sequence in text for sequence in sequences)
-            and all(char in punctuation or category(char)[0] in 'LMN' for char in text))
+            and text.endswith('.') and not text.endswith('..') and '..' not in text
+            and '  ' not in text and ' ' in text
+            and all(char in ' .,&' or category(char)[0] in 'LMN' for char in text))
 
 
 def is_plain_paragraph(node, source):
