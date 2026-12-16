@@ -219,6 +219,9 @@ def _start_render(app):
         app._translation_render_documents = ticket.documents
         reconciliation = fragment = multi = None
         if os.environ.get(MIHR_DURABLE_RENDER) == '1':
+            from translations.mihr_paragraph_group import configure_for
+
+            configure_for(app)
             if multidoc_enabled():
                 from translations.mihr_multi_proof import MultiDocumentProof
 
