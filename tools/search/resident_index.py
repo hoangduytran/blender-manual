@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from copy import copy
 from dataclasses import replace
@@ -117,23 +117,19 @@ def _search(chunks, chunk_size, ranges, request, cached=None):
 
 
 class _RegexResults:
-    """Cache bounded matcher prefixes for the most recent immutable request."""
+    """Reuse recent regex results across queries and compatible Find views."""
 
     def __init__(self):
         self._query = None
-        self._entries = {}
+        self._entries = OrderedDict()
         self._hits = 0
 
     def prepare(self, request, ranges, changed):
-        query = (request, ranges)
-        if query != self._query:
-            self._query = query
-            self._entries.clear()
-            self._hits = 0
-        elif changed:
+        self._query = (request, ranges)
+        if changed:
             changed_chunks = {number for number, _ in changed}
             for key in tuple(self._entries):
-                if key[0] in changed_chunks:
+                if key[1] in changed_chunks:
                     self._hits -= len(self._entries.pop(key))
 
     def batch(self, chunks, chunk_size, start, stop, matcher):
@@ -143,16 +139,21 @@ class _RegexResults:
         for number in range(first, (stop - 1) // chunk_size + 1):
             chunk = chunks[number]
             end = min(len(chunk), stop - number * chunk_size)
-            key = number, offset, end
+            key = self._query, number, offset, end
             saved = self._entries.get(key)
             if saved is None:
                 # Keep the fixed batch cap. If earlier slices lose matches,
                 # a later slice can contribute more hits on the next query.
                 saved = search_batch((islice(chunk, offset, end), *matcher))
-                if (len(self._entries) < _MAX_CACHED_SLICES
-                        and self._hits + len(saved) <= _MAX_CACHED_HITS):
+                if len(saved) <= _MAX_CACHED_HITS:
+                    while (len(self._entries) >= _MAX_CACHED_SLICES
+                           or self._hits + len(saved) > _MAX_CACHED_HITS):
+                        _, removed = self._entries.popitem(last=False)
+                        self._hits -= len(removed)
                     self._entries[key] = saved
                     self._hits += len(saved)
+            else:
+                self._entries.move_to_end(key)
             hits.extend(saved[:limit - len(hits)])
             if len(hits) == limit:
                 break
