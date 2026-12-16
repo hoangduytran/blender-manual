@@ -68,6 +68,12 @@ The native regression suite passed 491 tests and 30 subtests in 150.06 seconds w
 
 All eight corresponding Full Manual states matched an independent ordinary Sphinx run for page HTML, doctrees, MO shards, Sphinx environment projections, native search postings and REPEAT artifacts. The forward and reverse patch checks passed against the revision 2.1 and candidate worktrees. The integrated checkout remains at `b4c5e16e6`.
 
+## Checkpoint 2 · Private Git environment prototype
+
+The storage experiment uses logical Sphinx environment records and an immutable native bootstrap snapshot. It drops whole-pickle binary diffs from the design. Managed LiveHTML can initialize a private bare repository per language under the checkout-relative `path_for_private_git_livehtml` setting. Git records the compiler ticket, shared serving token and document freshness records. Native Sphinx persistence and the existing compiler receipt continue to control acknowledgement while the mirror is evaluated.
+
+See [private environment storage and feasibility](environment-git.md) for configuration, recovery, maintenance and the benchmark.
+
 ## Remaining measurements
 
 1. Re-run the same four saves for continuity, then collect repeated matched baseline and candidate runs with identical Sphinx, browser, language, and cache state. Record first-use work separately from warm runs. Report sample counts, median, p95, maximum, and the share under 150 ms. Include automatic save, restoration, and user-visible result checks in both runs.
