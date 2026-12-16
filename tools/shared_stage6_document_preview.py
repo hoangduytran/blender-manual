@@ -69,6 +69,7 @@ def finish(app, exception):
     if exception is not None:
         return
     from shared_stage5d_guard_preview import scope
+
     path = scope(app)/REFS
     new = referenced_images(app.env)
     save_manifest(path, load_manifest(path), new)

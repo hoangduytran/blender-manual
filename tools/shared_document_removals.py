@@ -1,30 +1,36 @@
-"""Retire only managed HTML artifacts owned by removed Sphinx documents."""
+"""Durable creation and removal of owned Sphinx document outputs."""
 import errno
 import json
 import os
 import stat
 from pathlib import Path, PurePosixPath
 
-from translations.compiler_receipt import durable_json
+from common.build_commands import ENV_SOURCE_EVENTS
+from translations.compiler_receipt import durable_json, fsync_directory
 
 
 JOURNAL = ".pending-document-removals.json"
+ADDITIONS_JOURNAL = ".pending-document-additions.json"
 
 
-def read(app):
-    path = Path(app.doctreedir) / JOURNAL
+def _read_journal(app, name, default):
+    path = Path(app.doctreedir) / name
     if path.is_symlink() or path.parent.resolve() != path.parent:
         raise ValueError(f"Unsafe document removal journal: {path}")
     try:
-        pending = json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return {}
+        return default
+
+
+def read(app):
+    pending = _read_journal(app, JOURNAL, {})
     if not isinstance(pending, dict):
-        raise ValueError(f"Invalid document removal journal: {path}")
+        raise ValueError("Invalid document removal journal")
     for doc, parents in pending.items():
         safe_parts(doc)
         if not isinstance(parents, list):
-            raise ValueError(f"Invalid document removal journal: {path}")
+            raise ValueError("Invalid document removal journal")
         for parent in parents:
             safe_parts(parent)
     return pending
@@ -70,21 +76,41 @@ def source_path(app, env, doc):
 
 def collect(app, env, added, changed, removed):
     """Save a retry record before Sphinx forgets its former owners."""
+    previous_additions = _read_journal(app, ADDITIONS_JOURNAL, [])
+    if not isinstance(previous_additions, list):
+        raise ValueError("Invalid document addition journal")
+    for doc in previous_additions:
+        safe_parts(doc)
+    additions = set(previous_additions)
+    if ENV_SOURCE_EVENTS in os.environ:
+        additions.update(added - env.all_docs.keys())
+    active_additions = additions & env.found_docs
+    if active_additions:
+        from translations.mihr_reconciliation import _previous_version
+
+        doctrees = Path(app.doctreedir)
+        app._managed_document_additions = {
+            path: _previous_version(path)
+            for doc in active_additions
+            for path in (app.builder.get_output_path(doc), doctrees / (doc + ".doctree"))
+        }
     previous = read(app)
     # Sphinx forgets documents that it excludes as well as documents whose
     # source was removed. Keep ownership of an excluded document until its
     # source disappears or Sphinx finds it again.
     owners = {doc: parents for doc, parents in previous.items() if doc not in env.found_docs}
-    for doc in removed:
+    for doc in removed | (set(previous_additions) - env.found_docs):
         safe_parts(doc)
         owners[doc] = sorted(env.files_to_rebuild.get(doc, set()) | set(owners.get(doc, ())))
     pending = {}
     for doc, parents in owners.items():
         source = source_path(app, env, doc)
-        if not source.exists() and not source.is_symlink():
+        if not source.is_file() and not source.is_symlink():
             pending[doc] = parents
     if previous != owners:
         durable_json(Path(app.doctreedir) / JOURNAL, owners)
+    if active_additions != set(previous_additions):
+        durable_json(Path(app.doctreedir) / ADDITIONS_JOURNAL, sorted(active_additions))
     app._managed_document_owners = owners
     app._managed_document_removals = pending
     reread = {parent for doc, parents in pending.items() if doc not in env.found_docs
@@ -93,12 +119,43 @@ def collect(app, env, added, changed, removed):
         # Sphinx saves its environment only after a read. An orphan deletion
         # must persist even when nothing else depends on that document.
         reread.add(app.config.root_doc)
-    return reread
+    if active_additions or pending:
+        _require_lifecycle_html(app)
+    return reread | active_additions
+
+
+def _require_lifecycle_html(app):
+    try:
+        from i18n_shards import _record_page_writes
+    except ModuleNotFoundError as exc:
+        if exc.name != "i18n_shards":
+            raise
+        from build_files.extensions.i18n_shards import _record_page_writes
+
+    builder = app.builder
+    write = builder.write_documents
+    app.parallel = 1
+    verified = app._managed_lifecycle_html = set()
+
+    def write_documents(documents):
+        original = builder.handle_page
+        _record_page_writes(builder, None, sorted(documents), verified=verified)
+        try:
+            write(documents)
+        finally:
+            builder.handle_page = original
+        if missing := documents - verified:
+            raise RuntimeError(f"Native Sphinx left lifecycle HTML unwritten: {sorted(missing)}")
+
+    builder.write_documents = write_documents
 
 
 def finish(app, exception):
+    if exception is not None:
+        return
+    _verify_lifecycle(app)
     pending = getattr(app, "_managed_document_removals", {})
-    if exception is not None or not pending:
+    if not pending:
         return
     from shared_stage5d_guard_preview import scope
     from sphinx.domains.std import StandardDomain
@@ -110,7 +167,7 @@ def finish(app, exception):
     retired = set()
     for doc in sorted(pending.keys() - app.env.found_docs):
         source = source_path(app, app.env, doc)
-        if source.exists() or source.is_symlink():
+        if source.is_file() or source.is_symlink():
             raise RuntimeError(f"Document changed during removal; retry the build: {doc}")
         if doc not in StandardDomain._virtual_doc_names and doc not in app.config.html_additional_pages:
             unlink_artifact(out, doc + app.builder.out_suffix)
@@ -127,3 +184,29 @@ def finish(app, exception):
         durable_json(doctrees / JOURNAL, {doc: parents for doc, parents in owners.items()
                                            if doc not in retired})
         print("MANAGED retired documents " + json.dumps(sorted(retired)), flush=True)
+
+
+def _verify_lifecycle(app):
+    """Verify and sync newly owned outputs before reporting native completion."""
+    added = getattr(app, "_managed_document_additions", {})
+    removed = getattr(app, "_managed_document_removals", {})
+    if not (added or removed):
+        return
+    from sphinx.application import ENV_PICKLE_FILENAME
+    from translations.mihr_reconciliation import _durable_version
+
+    environment = Path(app.doctreedir) / ENV_PICKLE_FILENAME
+    _durable_version(environment)
+    for path, previous in added.items():
+        if _durable_version(path) == previous:
+            raise RuntimeError(f"Native Sphinx did not publish new document state: {path}")
+    parents = {environment.parent, *(path.parent for path in added)}
+    for doc in getattr(app, "_managed_lifecycle_html", ()) or ():
+        path = app.builder.get_output_path(doc)
+        if path not in added:
+            _durable_version(path)
+            parents.add(path.parent)
+    for directory in parents:
+        fsync_directory(directory)
+    if added:
+        durable_json(environment.parent / ADDITIONS_JOURNAL, [])

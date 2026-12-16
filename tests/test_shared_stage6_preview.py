@@ -236,20 +236,73 @@ class Stage6Tests(unittest.TestCase):
         self.assertFalse(coordinator.pending_search)
 
     def test_watcher_coalesces_edits_without_losing_structural_events(self):
+        from watchfiles import Change
+
         stream = EventStream(self.router)
         for _ in range(200):
-            stream._record([(True, self.rst)])
-        stream._record([(False, self.rst), (True, self.po)])
-        stream._record([(True, self.rst)])
+            stream._record([(Change.modified, self.rst)])
+        stream._record([(Change.deleted, self.rst), (Change.modified, self.po)])
+        stream._record([(Change.added, self.rst), (Change.modified, self.rst)])
         self.assertEqual(stream.available.qsize(), 1)
-        self.assertEqual(stream.get(timeout=0), {self.rst, self.po})
-        self.assertEqual(stream.modifications, {self.po})
+        self.assertEqual(stream.get(timeout=0), {
+            self.rst: {Change.modified, Change.deleted, Change.added}, self.po: {Change.modified},
+        })
         with self.assertRaises(queue.Empty):
             stream.get(timeout=0)
         stream.MAX_PENDING_PATHS = 1
         with self.assertRaisesRegex(RuntimeError, 'restart to reconcile'):
-            stream._record([(True, self.rst), (True, self.po)])
+            stream._record([(Change.modified, self.rst), (Change.modified, self.po)])
         self.assertFalse(stream.pending)
+
+    def test_atomic_rst_save_and_duplicate_events_preserve_identity(self):
+        from watchfiles import Change
+        from shared_watch_sources import SourceInventory, _version
+
+        inventory = SourceInventory(self.repo/'manual', {'index.rst': _version(self.rst.stat())})
+        build = Mock()
+        coordinator = Coordinator(self.router, self.prepare, build, track_documents=True,
+                                  source_inventory=inventory, initial_images=self.c.images)
+        stage = self.rst.with_name('.editor.rst')
+        stage.write_text('Changed content')
+        stage.replace(self.rst)
+        events = {self.rst: {Change.added, Change.deleted}, stage: {Change.added, Change.deleted}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            coordinator.process(events)
+            self.assertEqual(build.call_count, 2)
+            self.assertTrue(all(call.kwargs['tracked'] for call in build.call_args_list))
+            self.assertTrue(all(call.args[3] == ['index.rst'] for call in build.call_args_list))
+            self.assertIn('index.rst', inventory.files)
+            coordinator.process(events)
+            stage.write_text('Changed content')
+            stage.replace(self.rst)
+            coordinator.process(events)
+        self.assertEqual(build.call_count, 2)
+
+    def test_directory_lifecycle_and_include_restoration_are_classified(self):
+        from shared_watch_sources import SourceInventory, _version
+
+        manual = self.repo/'manual'
+        directory = manual/'chapter.v1'
+        directory.mkdir()
+        chapter = directory/'topic.rst'
+        chapter.write_text('Topic')
+        include = manual/'fragment.data'
+        include.write_text('Original bytes')
+        inventory = SourceInventory(manual, {'chapter.v1/topic.rst': _version(chapter.stat()),
+                                             'fragment.data': _version(include.stat())})
+        relocated = manual/'moved'
+        directory.rename(relocated)
+        directory.write_text('An editor temporary path can reuse the directory name.')
+        include.unlink()
+        effective, changes = inventory.classify({'chapter.v1', 'moved/', 'fragment.data'}, {},
+                                                {'chapter.v1', 'moved/', 'fragment.data'})
+        self.assertEqual(effective, {'chapter.v1/topic.rst', 'moved/topic.rst', 'fragment.data'})
+        self.assertIsNone(changes['chapter.v1/topic.rst'])
+        inventory.commit(changes)
+        include.write_text('Restored bytes')
+        effective, changes = inventory.classify({'fragment.data'}, {}, {'fragment.data'})
+        self.assertEqual(effective, {'fragment.data'})
+        self.assertIsNotNone(changes['fragment.data'])
 
     def test_actual_native_events_idle_burst_feedback_restart(self):
         # Real watchfiles backend, not a mock. No polling fallback requested.

@@ -7,7 +7,8 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from shared_document_removals import JOURNAL, unlink_artifact
+from common.build_commands import ENV_SOURCE_EVENTS
+from shared_document_removals import ADDITIONS_JOURNAL, JOURNAL, unlink_artifact
 from shared_resource_only_preview import MARKER
 
 
@@ -36,12 +37,12 @@ class DocumentRemovalTests(unittest.TestCase):
             "    app.connect('build-finished', finish)\n"
         )
 
-    def build(self, *, succeed=True):
+    def build(self, *, succeed=True, extra_env=None):
         tools = str(Path(__file__).resolve().parents[1] / "tools")
         result = subprocess.run(
             [sys.executable, "-m", "sphinx", "-b", "html", "-d", str(self.trees),
              str(self.source), str(self.out)],
-            capture_output=True, text=True, env={**os.environ, "PYTHONPATH": tools},
+            capture_output=True, text=True, env={**os.environ, "PYTHONPATH": tools, **(extra_env or {})},
         )
         self.assertEqual(result.returncode == 0, succeed, result.stdout + result.stderr)
         return result.stdout + result.stderr
@@ -72,6 +73,43 @@ class DocumentRemovalTests(unittest.TestCase):
         self.build()
         self.assertTrue(html.is_file() and doctree.is_file())
         self.assertIn("chapter.html", (self.out / "index.html").read_text())
+
+    def test_addition_survives_exit_after_doctree_before_html(self):
+        config = self.source / "conf.py"
+        config.write_text(config.read_text() + """
+original_setup = setup
+def setup(app):
+    import os
+    original_setup(app)
+    def inject(app):
+        handle = app.builder.handle_page
+        def write(page, *args, **kwargs):
+            if page == "new":
+                if os.environ.get("TEST_ADDITION_FAULT") == "exit":
+                    os._exit(87)
+                if os.environ.get("TEST_ADDITION_FAULT") == "missing":
+                    return
+            return handle(page, *args, **kwargs)
+        app.builder.handle_page = write
+    app.connect("builder-inited", inject)
+""")
+        self.build()
+        (self.source / "new.rst").write_text("New chapter\n===========\n\nNew lifecycle text.\n")
+        journal = self.trees / ADDITIONS_JOURNAL
+        self.build(succeed=False, extra_env={
+            ENV_SOURCE_EVENTS: '["new.rst"]', "TEST_ADDITION_FAULT": "exit",
+        })
+        self.assertEqual(json.loads(journal.read_text()), ["new"])
+        self.assertTrue((self.trees / "environment.pickle").is_file())
+        self.assertTrue((self.trees / "new.doctree").is_file())
+        self.assertFalse((self.out / "new.html").exists())
+
+        log = self.build(succeed=False, extra_env={"TEST_ADDITION_FAULT": "missing"})
+        self.assertIn("Native Sphinx left lifecycle HTML unwritten", log)
+        self.assertEqual(json.loads(journal.read_text()), ["new"])
+        self.build()
+        self.assertIn("New lifecycle text.", (self.out / "new.html").read_text())
+        self.assertEqual(json.loads(journal.read_text()), [])
 
     def test_symlink_ancestor_and_traversal_are_refused(self):
         self.out.mkdir()

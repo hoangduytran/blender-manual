@@ -99,6 +99,15 @@ def _source_event_outdated(app, env, added, changed, removed):
     found = env.found_docs - set(removed)
     docs = {env.path2doc(Path(path)) for path in paths}
     already = set(added) | set(changed)
+    from translations.fragment_owners import read as read_includes
+
+    includes = read_includes(Path(app.doctreedir)) or {}
+    for path in paths:
+        path = Path(path)
+        if path.is_relative_to(srcdir):
+            docs.update(includes.get(path.relative_to(srcdir).as_posix(), ()))
+    included_docs = docs.copy()
+    docs.update(doc for doc, included in env.included.items() if included & included_docs)
     for doc, dependencies in env.dependencies.items():
         if doc in found and doc not in already and any(
             os.path.normpath(srcdir / dependency) in paths for dependency in dependencies
@@ -115,7 +124,7 @@ def _output_version(path):
     return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
 
 
-def _record_page_writes(builder, directory, documents, reconciliation=None, fragment=None):
+def _record_page_writes(builder, directory, documents, reconciliation=None, fragment=None, verified=None):
     """Record a page only when Sphinx wrote the complete HTML it rendered."""
     original = builder.handle_page
     positions = {doc: index for index, doc in enumerate(documents)}
@@ -150,7 +159,10 @@ def _record_page_writes(builder, directory, documents, reconciliation=None, frag
                         fragment.confirm_native_paragraph(event_arg, addctx.get('body'), expected)
                     except Exception as exc:
                         logger.info('MIHR native paragraph proof unavailable: %s', exc)
-                (directory / str(positions[pagename])).touch()
+                if directory is not None:
+                    (directory / str(positions[pagename])).touch()
+                if verified is not None:
+                    verified.add(pagename)
 
     builder.handle_page = handle_page
 

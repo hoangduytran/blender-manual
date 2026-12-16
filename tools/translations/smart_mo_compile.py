@@ -511,7 +511,7 @@ def _msgid_to_translation(catalog) -> dict[str, str]:
 def _resolve_location(
     filename: str, config_record: ShardRunConfig,
 ) -> Path | None:
-    """Resolve a `#:` location string to an existing file under srcdir, or None.
+    """Resolve a `#:` location to a source or a previously owned missing include.
 
     Background: sphinx-build's gettext builder writes the .pot at
     `build/gettext/blender_manual.pot` with `#:` paths relative to
@@ -536,14 +536,16 @@ def _resolve_location(
     # Absolute paths are unusual but handle them defensively.
     if p.is_absolute():
         try:
-            r = p.resolve(strict=True)
+            r = p.resolve()
         except (OSError, FileNotFoundError):
             return None
         try:
-            r.relative_to(srcdir)   # Reject anything outside the source tree.
+            relative = r.relative_to(srcdir).as_posix()
         except ValueError:
             return None
-        return r if r.is_file() else None
+        if r.is_file() or relative in (config_record.published_includes or {}) and not r.exists():
+            return r
+        return None
 
     # Primary candidates: srcdir-name-anchored. The genuine srcdir marker is the
     # FIRST occurrence after the leading `..` segments, but a doc path may
@@ -565,20 +567,23 @@ def _resolve_location(
     candidates.append(srcdir / p)            # Relative to srcdir.
     candidates.append(srcdir.parent / p)     # Relative to repo root.
 
-    # Take the first candidate that (a) resolves, (b) exists, (c) lies under srcdir.
+    # Prefer a real source. A previously owned missing include can still
+    # receive edits in its owner's shard before the source is restored.
+    missing_owner = None
     for cand in candidates:
         try:
             cand_r = cand.resolve()
         except OSError:
             continue
-        if not cand_r.is_file():
-            continue
         try:
-            cand_r.relative_to(srcdir)       # Reject paths that escape srcdir.
+            relative = cand_r.relative_to(srcdir).as_posix()
         except ValueError:
             continue
-        return cand_r
-    return None
+        if cand_r.is_file():
+            return cand_r
+        if missing_owner is None and relative in (config_record.published_includes or {}) and not cand_r.exists():
+            missing_owner = cand_r
+    return missing_owner
 
 
 def _document_paths(path: Path, config_record: ShardRunConfig) -> set[Path]:
@@ -1027,7 +1032,10 @@ def _new_sub_catalog(source_catalog):
 
 
 def _collect_rst_slugs(config_record: ShardRunConfig) -> set[str]:
-    """Return doc slugs for every `.rst` under `srcdir` (recursive)."""
+    """Return document slugs from the watched layout or native discovery."""
+    receipt = _receipt.active()
+    if receipt is not None and receipt.source_slugs is not None:
+        return receipt.source_slugs
     srcdir_r = config_record.srcdir
     out: set[str] = set()
     for rst in srcdir_r.rglob("*.rst"):
@@ -2039,8 +2047,13 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
         if baseline is not None:
             if not receipt.path.exists():
                 receipt.corrupt = receipt.interrupted = True
-            receipt.existing_slugs = _existing_shard_slugs(config_record.shard_lc_dir)
             expected = set(baseline[CacheKey.DOC_HASHES])
+            scoped = _tracked_shard_inventory(config_record, receipt, expected)
+            if scoped is not None:
+                receipt.source_slugs, receipt.existing_slugs = scoped
+                print("smart_mo_compile: reused watched source and MO inventories")
+            else:
+                receipt.existing_slugs = _existing_shard_slugs(config_record.shard_lc_dir)
             mismatch = expected ^ receipt.existing_slugs
             if mismatch:
                 receipt.interrupted = True
@@ -2050,6 +2063,40 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
         if status == 0:
             receipt.finish(receipt.committed if receipt.committed is not None else baseline)
         return status
+
+
+def _tracked_shard_inventory(cfg, receipt, expected):
+    """Reuse the compiled layout only for an exact, trusted watcher batch."""
+    from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_SOURCE_EVENTS, ENV_TRACKED_DOCUMENTS
+
+    if (os.environ.get(ENV_TRACKED_DOCUMENTS) != "1" or os.environ.get(ENV_RECONCILE_SHARD_SOURCES) == "1"
+            or not cfg.no_touch_rst or cfg.force_rebuild or receipt.interrupted or not receipt.previous_compilation):
+        return None
+    events = json.loads(os.environ.get(ENV_SOURCE_EVENTS, "[]"))
+    if not isinstance(events, list) or not events or not all(isinstance(name, str) for name in events):
+        return None
+    sources = expected - {_ORPHAN_SLUG}
+    affected = set(receipt.state['pending'])
+    for name in events:
+        if not _receipt.safe_slug(name):
+            return None
+        relative = Path(name)
+        if relative.suffix != ".rst":
+            continue
+        path = cfg.srcdir / relative
+        if path.resolve() != path or path.is_dir():
+            return None
+        slug = relative.with_suffix("").as_posix()
+        affected.add(slug)
+        if path.is_file():
+            sources.add(slug)
+        else:
+            sources.discard(slug)
+    for slug in affected:
+        shard = _shard_target_path(cfg, slug)
+        if shard.is_symlink() or shard.is_file() != (slug in expected):
+            return None
+    return sources, expected
 
 
 def _source_layout_changed(config_record, cache):
@@ -2063,6 +2110,9 @@ def _source_layout_changed(config_record, cache):
     if not full and not events:
         return False
     known = set(cache[CacheKey.DOC_HASHES]) - {_ORPHAN_SLUG}
+    receipt = _receipt.active()
+    if receipt is not None and receipt.source_slugs is not None:
+        return known != receipt.source_slugs
     if full:
         return known != _collect_rst_slugs(config_record)
     for event in events:

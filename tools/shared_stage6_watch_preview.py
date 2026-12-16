@@ -15,6 +15,7 @@ import queue
 import threading
 import time
 import xml.etree.ElementTree as ET
+from functools import partial
 from math import isfinite
 from pathlib import Path
 from dataclasses import dataclass, field
@@ -29,6 +30,7 @@ from shared_unified_preview import load_manifest, save_manifest
 from shared_actual_static_preview import prepare_actual
 from shared_stage6_document_preview import REFS
 from shared_stage6_http_preview import RELOAD
+from shared_watch_sources import SourceInventory
 
 LIVE = {'livehtml','liveall','stop'}
 CONTROL = '.stage6-control'
@@ -341,9 +343,8 @@ class EventStream:
 
     def _record(self, events):
         with self.lock:
-            for modified, path in events:
-                # Once a structural event is observed, an in-place edit cannot mask it.
-                self.pending[path] = self.pending.get(path, True) and modified
+            for change, path in events:
+                self.pending.setdefault(path, set()).add(change)
                 if len(self.pending) > self.MAX_PENDING_PATHS:
                     self.pending.clear()
                     raise RuntimeError('Too many source changes arrived during a build; restart to reconcile')
@@ -351,7 +352,7 @@ class EventStream:
 
     def _run(self):
         try:
-            from watchfiles import watch, Change, DefaultFilter
+            from watchfiles import watch, DefaultFilter
             filt = DefaultFilter()
 
             def accept(change, path):
@@ -366,7 +367,7 @@ class EventStream:
                                 raise_interrupt=False):
                 self.ready.set()
                 if events:
-                    self._record((change == Change.modified, Path(path)) for change, path in events)
+                    self._record((change, Path(path)) for change, path in events)
         except Exception as exc:
             with self.lock:
                 self.failure = exc
@@ -400,10 +401,9 @@ class EventStream:
                     raise RuntimeError(f'Native watcher failed: {self.failure}') from self.failure
                 if self.pending:
                     events, self.pending = self.pending, {}
-                    self.modifications = {path for path, modified in events.items() if modified}
                     if self.closed:
                         self._notify()
-                    return set(events)
+                    return events
                 if self.closed:
                     raise RuntimeError('Native watcher exited')
 
@@ -417,13 +417,17 @@ class SearchUpdate:
 
 class Coordinator:
     def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None,
-                 background_search=False, invalidate_warm=None, track_documents=False, refresh_checksums=None):
+                 background_search=False, invalidate_warm=None, track_documents=False, refresh_checksums=None,
+                 source_inventory=None):
         self.router=router; self.root=router.build_root; self.prepare=prepare; self.build=build
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
         self.reload=reload
         self.publish_search = publish_search
         self.invalidate_warm = invalidate_warm
         self.track_documents = track_documents
+        self.source_inventory = source_inventory
+        self.source_updates = {}
+        self.pending_events = {}
         self.refresh_checksums = refresh_checksums
         self.pending_search: dict[str, SearchUpdate] = {}
         self.maintenance = None
@@ -460,11 +464,49 @@ class Coordinator:
         finally:
             self.maintenance.close()
 
+    def verify_sources(self, names):
+        if self.source_inventory is None:
+            return
+        try:
+            self.source_inventory.verify({name: self.source_updates[name] for name in names
+                                          if name in self.source_updates})
+        except (OSError, ValueError):
+            self.source_inventory = None
+            self.source_updates.clear()
+            self.track_documents = False
+            raise
+
+    def commit_sources(self):
+        if self.source_inventory is not None:
+            self.source_inventory.commit(self.source_updates)
+        self.source_updates.clear()
+
     def process(self, paths, *, modifications=()):
-        retrying = bool(self.pending)
+        retrying = bool(self.pending or self.pending_full or self.pending_po
+                        or any(self.pending_sources.values()) or any(self.pending_documents.values()))
+        typed = isinstance(paths, dict)
+        if typed:
+            from watchfiles import Change
+
+            for path, changes in paths.items():
+                self.pending_events.setdefault(path, set()).update(changes)
+            modifications = {path for path, changes in self.pending_events.items() if changes == {Change.modified}}
         self.pending.update(paths)
         b=self.router.route(self.pending, modifications=modifications)
         if b.stop: return False
+        exact_sources = False
+        if typed and self.source_inventory is not None and b.sources:
+            try:
+                structural = {name for name in b.sources if self.router.repo / 'manual' / name not in modifications}
+                b.sources, updates = self.source_inventory.classify(b.sources, self.source_updates, structural)
+            except (OSError, ValueError) as exc:
+                print(f'STAGE6 using native Sphinx discovery: source inventory uncertain ({exc})', flush=True)
+                self.source_inventory = None
+                self.source_updates.clear()
+                self.track_documents = False
+            else:
+                self.source_updates.update(updates)
+                exact_sources = True
         if self.track_documents and any(
             name.endswith('/') or (self.router.repo/'manual'/name).is_symlink() for name in b.sources
         ):
@@ -474,7 +516,10 @@ class Coordinator:
         if not (b.resources or b.documents or b.sources or b.po or b.configuration or self.pending_full
                 or any(self.pending_documents.values()) or any(self.pending_sources.values())
                 or self.pending_po or self.pending_geometry or self.pending_search):
-            self.pending.clear(); return True
+            self.pending.clear()
+            self.pending_events.clear()
+            self.commit_sources()
+            return True
         self.counters['batches']+=1
         if not self.batch_open:
             self.batch_open = True
@@ -541,10 +586,14 @@ class Coordinator:
             for c in self.router.codes:
                 self.pending_sources[c].update(b.sources)
             self.pending.clear()
-            scoped_source = (not retrying and not (b.resources or b.configuration or b.documents or b.po)
-                             and len(b.sources) == 1
-                             and all(name.endswith('.rst')
-                                     and self.router.repo/'manual'/name in modifications for name in b.sources))
+            self.pending_events.clear()
+            scoped_source = (not retrying and not (b.resources or b.configuration or b.documents)
+                             and (exact_sources and bool(b.sources) or (
+                                 not b.po and len(b.sources) == 1
+                                 and all(name.endswith('.rst') and self.router.repo/'manual'/name in modifications
+                                         for name in b.sources)
+                             )))
+
             scope_po = not (retrying or b.resources or b.configuration or b.documents or b.sources)
             for c in self.router.codes:
                 sources = sorted(self.pending_sources[c])
@@ -554,12 +603,17 @@ class Coordinator:
                 files = None if sources or c in self.pending_full or (c in self.pending_po and doc_changes) else doc_changes
                 if files is None:
                     sources = sorted(set(sources) | {f"{doc}.rst" for doc in doc_changes})
+                self.verify_sources(sources)
+                build = self.build
+                if self.source_inventory is not None and any(name in self.source_updates for name in sources):
+                    build = partial(build, before_ack=partial(self.verify_sources, sources))
                 if self.track_documents:
                     tracked = ((scoped_source and not doc_changes and set(sources) == b.sources)
                                or (scope_po and c in b.po and files == []))
-                    update = self.build(c, files, c in self.pending_po, sources, tracked=tracked)
+                    update = build(c, files, c in self.pending_po, sources, tracked=tracked)
                 else:
-                    update = self.build(c, files, c in self.pending_po, sources)
+                    update = build(c, files, c in self.pending_po, sources)
+                self.verify_sources(sources)
                 if self.publish_search is not None and update is not None:
                     previous = self.pending_search.get(c)
                     if previous is not None:
@@ -570,6 +624,7 @@ class Coordinator:
                     self.pending_search[c] = update
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
+            self.commit_sources()
             if self.pending_geometry:
                 save_geometry_changes(self.root, self.router, self.pending_geometry, self.images)
                 self.pending_geometry.clear()
@@ -708,12 +763,13 @@ def run_live(args,config,launcher):
                 except Exception as exc:
                     print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
 
-        def build(code,docs=None,po=False,sources=(),*,tracked=False):
+        def build(code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None):
             from translations.compiler_receipt import input_signature
             from translations.pending_invalidations import ticket
             from translations.smart_mo_compile import ShardRunConfig
             from shared_stage5d_guard_preview import TRACKED_ASSET_CHECKSUMS
 
+            render = launcher.run_sphinx if before_ack is None else partial(launcher.run_sphinx, before_ack=before_ack)
             env=launcher.commands.child_environment(config,code,source_events=sources)
             record=config.for_language(code)
             po_only = record.is_translated and record.po_path.is_file() and po and docs == []
@@ -724,6 +780,9 @@ def run_live(args,config,launcher):
             env.pop(ENV_TRACKED_DOCUMENTS, None)
             env.pop(TRACKED_ASSET_CHECKSUMS, None)
             env.pop(MIHR_DURABLE_RENDER, None)
+            tracked_sources = tracked and bool(sources) and launcher.commands.ENV_SOURCE_EVENTS in env
+            if tracked_sources:
+                env[ENV_TRACKED_DOCUMENTS] = '1'
             filenames=[]
             for name in docs or []:
                 p=Path(name)
@@ -781,11 +840,10 @@ def run_live(args,config,launcher):
                 inspect_ticket = po_only or (mihr and record.is_translated and record.po_path.is_file())
                 pending = ticket(shard_config).documents if inspect_ticket else ()
                 if not po_only or pending:
-                    if tracked and ((deferred is not None and pending)
-                                    or (sources and source_only and launcher.commands.ENV_SOURCE_EVENTS in env)):
+                    if tracked and deferred is not None and pending:
                         env[ENV_TRACKED_DOCUMENTS] = '1'
-                        if sources and code in asset_checksums:
-                            env[TRACKED_ASSET_CHECKSUMS] = asset_checksums[code]
+                    if tracked_sources and code in asset_checksums:
+                        env[TRACKED_ASSET_CHECKSUMS] = asset_checksums[code]
                     if po_only or (sources and launcher.commands.ENV_SOURCE_EVENTS in env):
                         from shared_stage5d_guard_preview import TARGETED_RESOURCES
                         env[TARGETED_RESOURCES] = '1'
@@ -806,14 +864,15 @@ def run_live(args,config,launcher):
                     # Keep the same durability requirement on an opt-in retry.
                     # The recovery render can rediscover sources, but it still
                     # has to prove the current page before clearing its ticket.
-                    verify_document_state = (mihr and len(pending) == 1
+                    verify_document_state = (mihr and not sources and len(pending) == 1
                                              and (config.source_dir / (pending[0] + '.rst')).is_file()
                                              and (shard_config.shard_lc_dir / (pending[0] + '.mo')).is_file())
                     if verify_document_state:
                         env[MIHR_DURABLE_RENDER] = '1'
+                    require_complete = deferred is not None or verify_document_state or bool(sources and pending)
                     if prewarmed:
                         try:
-                            status = launcher.run_sphinx(config, code, argv, env, renderers[code].run,
+                            status = render(config, code, argv, env, renderers[code].run,
                                                          require_complete=True)
                         except Exception as exc:
                             print(f'STAGE6 prewarmed renderer fallback for {code}: {exc}', flush=True)
@@ -826,20 +885,21 @@ def run_live(args,config,launcher):
                         if prewarmed:
                             env.pop(ENV_TRACKED_DOCUMENTS, None)
                         try:
-                            status = launcher.run_sphinx(config, code, argv, env, launcher.run,
-                                                         require_complete=deferred is not None or verify_document_state)
+                            status = render(config, code, argv, env, launcher.run,
+                                                         require_complete=require_complete)
                         except ReconciliationError as exc:
                             # A cold environment can learn include ownership on
                             # its first pass. Prove it with one native retry.
                             env.pop(ENV_TRACKED_DOCUMENTS, None)
                             env.pop(TRACKED_ASSET_CHECKSUMS, None)
                             print(f'MIHR retrying native document reconciliation for {code}: {exc}', flush=True)
-                            status = launcher.run_sphinx(config, code, argv, env, launcher.run,
+                            status = render(config, code, argv, env, launcher.run,
                                                          require_complete=True)
                         if status and env.pop(ENV_TRACKED_DOCUMENTS, None) is not None:
                             env.pop(TRACKED_ASSET_CHECKSUMS, None)
                             print(f'STAGE6 reconciling after scoped render failure {code}', flush=True)
-                            status = launcher.run_sphinx(config, code, argv, env, launcher.run)
+                            status = render(config, code, argv, env, launcher.run,
+                                                         require_complete=require_complete)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                     print(f'STAGE6 render acknowledged {code}', flush=True)
                 if deferred is not None:
@@ -882,7 +942,9 @@ def run_live(args,config,launcher):
             with EventStream(routing, step=25 if fast else 50) as events:
                 import shared_warm_start as warm
                 source_links = set()
-                source = warm.inputs(config, codes, roots, source_links=source_links)
+                source_signatures = {}
+                source = warm.inputs(config, codes, roots, source_links=source_links,
+                                     source_signatures=source_signatures)
                 verified = (root / GEOMETRY).is_file() and warm.matches(config, codes, source)
                 launcher.announce(config,write=True)
                 if verified:
@@ -916,10 +978,12 @@ def run_live(args,config,launcher):
                         if config.for_language(code).is_translated:
                             prime(code)
                     print('STAGE6 opted-in fast translation path ready', flush=True)
+                inventory = SourceInventory(config.source_dir, source_signatures) if verified and not source_links else None
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
+                                          source_inventory=inventory,
                                           publish_search=publish_search, background_search=fast,
                                           invalidate_warm=invalidate_warm if fast else None,
-                                          track_documents=fast and verified and not source_links,
+                                          track_documents=managed and verified and not source_links,
                                           refresh_checksums=refresh_checksums if fast and verified and not source_links else None)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
@@ -940,7 +1004,7 @@ def run_live(args,config,launcher):
                         # next session must reconcile before using tracked input.
                         (root / warm.RECEIPT).unlink(missing_ok=True)
                         raise
-                    if not coordinator.process(batch, modifications=events.modifications): break
+                    if not coordinator.process(batch): break
                 print('STAGE6 counters '+json.dumps(coordinator.counters),flush=True)
         except KeyboardInterrupt:
             pass

@@ -69,7 +69,7 @@ def record_dependencies(app, out):
     save_manifest(target, load_manifest(target), sorted(external))
 
 
-def inputs(config, codes, package_roots, *, source_links=None):
+def inputs(config, codes, package_roots, *, source_links=None, source_signatures=None):
     if not config.no_intersphinx or config.translation.force_rebuild or not config.translation.no_touch_rst:
         return None
     repo = config.project_root
@@ -85,7 +85,14 @@ def inputs(config, codes, package_roots, *, source_links=None):
         for base in (config.source_dir, repo/'build_files', repo/'tools',
                      *(repo/'locale'/code for code in codes), *sorted(package_roots)):
             if base.exists():
-                records.extend(_tree(base, source_links=source_links if base == config.source_dir else None))
+                tree = _tree(base, source_links=source_links if base == config.source_dir else None)
+                if base == config.source_dir and source_signatures is not None:
+                    for name, version in tree:
+                        records.append((name, version))
+                        if len(version) == 5:
+                            source_signatures[Path(name).relative_to(base).as_posix()] = version
+                else:
+                    records.extend(tree)
         for code in codes:
             path = config.for_language(code).output_dir / DEPENDENCIES
             if not path.exists():

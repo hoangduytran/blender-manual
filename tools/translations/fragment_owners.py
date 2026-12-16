@@ -45,7 +45,17 @@ def publish(app):
                 owners[relative.as_posix()].add(doc)
     state = {path: sorted(documents) for path, documents in owners.items()}
     doctree_dir = Path(app.doctreedir)
-    if read(doctree_dir) != state:
+    previous = read(doctree_dir)
+    # A failed include open can make Docutils forget the dependency. Keep
+    # its previous owners while it is absent so restoration rereads them.
+    for path, documents in (previous or {}).items():
+        if path in state or Path(path).is_absolute() or '..' in Path(path).parts:
+            continue
+        source = srcdir / path
+        remaining = sorted(set(documents) & app.env.found_docs)
+        if remaining and not source.exists():
+            state[path] = remaining
+    if previous != state:
         durable_json(doctree_dir / FILENAME, state)
 
 

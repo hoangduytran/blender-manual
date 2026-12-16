@@ -160,6 +160,7 @@ class Receipt:
         self.corrupt = corrupt
         self.prepared_state = None
         self.existing_slugs = None
+        self.source_slugs = None
         self.planned = None
         self.mode = None
         self.mutations = {'created': set(), 'modified': set(), 'removed': set()}
