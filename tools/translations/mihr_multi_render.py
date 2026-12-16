@@ -155,7 +155,7 @@ def _stage_native_tree(app, doc, paths, stage, index, tree):
     app.env._write_doc_doctree_cache.pop(doc, None)
 
 
-def reconcile_generation(app, proof, directory, stage):
+def reconcile_generation(app, proof, directory, stage, *, environment_git=None):
     """Publish a fully staged generation; a failed attempt leaves its ticket pending."""
     started, cpu = time.perf_counter(), time.process_time()
     baseline = proof.base
@@ -191,6 +191,7 @@ def reconcile_generation(app, proof, directory, stage):
         return False
     index_path = Path(app.outdir) / NATIVE_INDEX
     endpoint = os.environ.get(ENV_SERVING_SOCKET)
+    serving_revision = None
     browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == '1')
     single_early_page = bool(endpoint and len(proof.routes) == 1)
     index = None if single_early_page else NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
@@ -233,10 +234,11 @@ def reconcile_generation(app, proof, directory, stage):
 
             if len(json.dumps(patches, ensure_ascii=True)) <= MAX_PROOF_BYTES:
                 browser_fields["patches"] = patches
-        serving_call(endpoint, 'commit', language=ticket.language,
-                     key=[ticket.epoch, ticket.generation, ticket.fingerprint],
-                     files={doc: str(path / 'page') for doc, path in pending.items()},
-                     digests=digests, **browser_fields)
+        serving_revision = serving_call(
+            endpoint, 'commit', language=ticket.language,
+            key=[ticket.epoch, ticket.generation, ticket.fingerprint],
+            files={doc: str(path / 'page') for doc, path in pending.items()},
+            digests=digests, **browser_fields)
     if single_early_page:
         # Only the singleton path retains a tree. Larger generations still
         # stage and release each tree in turn to bound working memory.
@@ -276,6 +278,16 @@ def reconcile_generation(app, proof, directory, stage):
         raise RuntimeError('Files changed before multi-document verification')
     base = {'version': MULTI_VERSION, 'environment': environment, 'documents': retained, 'direct': direct}
     proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct)
+    if environment_git is not None:
+        ticket = proof.ticket
+        try:
+            revision, size = environment_git.update(
+                proof.before_env, environment, dict.fromkeys(proof.routes, read_time),
+                compiler={'epoch': ticket.epoch, 'generation': ticket.generation, 'fingerprint': ticket.fingerprint},
+                serving=serving_revision)
+            print(f'LiveHTML environment Git mirrored {ticket.language} {revision} ({size} bytes)', flush=True)
+        except Exception as exc:
+            print(f'LiveHTML environment Git mirror unavailable for {ticket.language}: {exc}', flush=True)
     for number, _ in enumerate(proof.ticket.documents):
         (directory / str(number)).touch()
     usage = resource.getrusage(resource.RUSAGE_SELF)

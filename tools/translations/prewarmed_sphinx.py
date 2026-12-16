@@ -342,7 +342,7 @@ def _atomic_target_page(builder, document, proof, published, fragment=None):
     builder.handle_page = handle_page
 
 
-def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile):
+def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, environment_git):
     """Run the same Sphinx hooks and proof as a conventional translated build."""
     import gettext
     from sphinx import locale
@@ -374,7 +374,7 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile):
 
             try:
                 if (getattr(app, '_tracked_documents_installed', False)
-                        and reconcile_generation(app, multi, proof, stage)):
+                        and reconcile_generation(app, multi, proof, stage, environment_git=environment_git)):
                     print(f'MIHR multi-document state published {cfg.language} '
                           f'generation {multi.ticket.generation}', flush=True)
                     return 0
@@ -439,6 +439,14 @@ def _work(code, channel):
     record = config.for_language(code)
     cfg = ShardRunConfig.from_build_config(config, code)
     environment = record.doctree_dir / ENV_PICKLE_FILENAME
+    environment_git = None
+    if config.environment_git:
+        from translations.environment_git import for_language
+
+        try:
+            environment_git = for_language(config, code)
+        except (OSError, ValueError) as exc:
+            print(f'LiveHTML environment Git unavailable for {code}: {exc}', flush=True)
     config_paths = tuple(_configuration_inputs(config, code))
     versions = tuple(map(_signature, config_paths))
     resources = (root/'.images.json', root/'.static.json', record.output_dir/'.prepared-overrides.json',
@@ -494,7 +502,7 @@ def _work(code, channel):
                     # The renderer's own asset lock survives loss of the
                     # coordinator until this child and its snapshot writer exit.
                     with lock(root/'.lock', shared=True):
-                        status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile)
+                        status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile, environment_git)
                 except BaseException:
                     import traceback
                     traceback.print_exc()

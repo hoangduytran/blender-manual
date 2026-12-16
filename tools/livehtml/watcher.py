@@ -737,6 +737,8 @@ def run_live(args,config,launcher):
     if any(x in {'--kill','--restart','--resume','--reload'} for x in config.server.extra_serve_opts):
         raise ValueError('Destructive server options not allowed in live coordinator')
     options = ManagedBuildOptions.from_environment(os.environ)
+    if config.environment_git and not options.managed:
+        raise ValueError('Private environment Git requires managed LiveHTML')
     mihr = options.managed and os.environ.get(ENV_LIVEHTML_MIHR) == '1'
     fast = options.managed and (mihr or options.fast)
     multidoc = mihr and multidoc_enabled()
@@ -776,6 +778,22 @@ def run_live(args,config,launcher):
         needs_prime = set()
         completed_po_inputs = {}
         asset_checksums = {}
+
+        def bootstrap_environment_git(code):
+            from sphinx.application import ENV_PICKLE_FILENAME
+            from translations.environment_git import for_language
+
+            started = time.monotonic()
+            try:
+                store = for_language(config, code)
+                revision, size = store.bootstrap(config.for_language(code).doctree_dir / ENV_PICKLE_FILENAME)
+                action = 'prepared' if size else 'reused'
+                elapsed = (time.monotonic() - started) * 1000
+                print(f'LiveHTML environment Git {action} {code} {revision} ({elapsed:.1f} ms)', flush=True)
+                if not size and startup_search and store.maintain():
+                    print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
+            except Exception as exc:
+                print(f'LiveHTML environment Git unavailable for {code}: {exc}', flush=True)
 
         def refresh_checksums():
             from resources.managed_sphinx_hook import published_stylesheet_checksums
@@ -996,6 +1014,8 @@ def run_live(args,config,launcher):
                             status = render(config, code, argv, env, run_child,
                                                          require_complete=require_complete)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+                    if config.environment_git and not startup_search and not paired and code not in renderers:
+                        bootstrap_environment_git(code)
                     print(f'STAGE6 render acknowledged {code}', flush=True)
                     if endpoint and not startup_search and not record.is_translated:
                         serving_call(endpoint, 'native_commit', language=code)
@@ -1103,6 +1123,9 @@ def run_live(args,config,launcher):
                                 publish_search(code, update)
                         if not verified_search_seed(config, code):
                             raise RuntimeError(f'Cannot verify the resident Find startup baseline for {code}')
+                if config.environment_git:
+                    for code in codes:
+                        bootstrap_environment_git(code)
                 startup_search = False
                 if fast:
                     if verified and not source_links:

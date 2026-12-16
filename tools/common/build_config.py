@@ -454,6 +454,7 @@ class LanguageBuildConfig:
 
 _PROJECTION_ORDER = ("invocation", "post_build", "runtime")
 _LANGUAGE_PROJECTION_ORDER = ("sphinx_env", "sphinx_html", "translation")
+DEFAULT_PRIVATE_GIT_LIVEHTML = "../livehtml_git_repo"
 
 
 @dataclass(frozen=True, slots=True)
@@ -477,6 +478,8 @@ class MultiLanguageBuildConfig:
     translation: TranslationOptions = field(default_factory=TranslationOptions)
     server: ServerConfig = field(default_factory=ServerConfig)
     verbose: bool = True             # sphinx -v (runtime)
+    environment_git: bool = False
+    path_for_private_git_livehtml: Path = Path(DEFAULT_PRIVATE_GIT_LIVEHTML)
 
     # ----- construction ---------------------------------------------------
 
@@ -498,6 +501,8 @@ class MultiLanguageBuildConfig:
         builder: str = DEFAULT_SPHINX_BUILDER,
         verbose: bool = True,
         domain: str = PO_CATALOG_NAME,
+        environment_git: bool = False,
+        path_for_private_git_livehtml: str | os.PathLike[str] = DEFAULT_PRIVATE_GIT_LIVEHTML,
         _available_languages: Sequence[str] | None = None,
         _po_stats: Mapping[str, tuple[int, int] | None] | None = None,
     ) -> "MultiLanguageBuildConfig":
@@ -507,6 +512,13 @@ class MultiLanguageBuildConfig:
         source_dir = root / RST_SOURCE_DIR
         build_dir = Path(build_root)
         build_dir = (build_dir if build_dir.is_absolute() else root / build_dir).resolve()
+        private_git = Path(path_for_private_git_livehtml)
+        private_git = (root / private_git).resolve()
+        if live and environment_git and any(
+            private_git.is_relative_to(protected) or protected.is_relative_to(private_git)
+            for protected in (root, build_dir)
+        ):
+            raise BuildConfigError("Private LiveHTML Git storage must be separate from the checkout and build root.")
         locale_root = root / LOCALE_DIR
         available = (
             tuple(_available_languages)
@@ -558,6 +570,8 @@ class MultiLanguageBuildConfig:
             translation=translation or TranslationOptions(),
             server=server or ServerConfig(),
             verbose=bool(verbose),
+            environment_git=bool(environment_git),
+            path_for_private_git_livehtml=private_git,
         )
 
     @classmethod
@@ -588,6 +602,9 @@ class MultiLanguageBuildConfig:
             "server": ServerConfig.from_environment(environ),
             "jobs": _text(environ, ENV_JOBS, DEFAULT_SPHINX_JOBS),
             "verbose": _flag(environ, ENV_VERBOSE, True),
+            "environment_git": _flag(environ, "BF_LIVEHTML_ENVIRONMENT_GIT", False),
+            "path_for_private_git_livehtml": _text(
+                environ, "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML", DEFAULT_PRIVATE_GIT_LIVEHTML),
         }
         inputs.update(overrides)
         return cls.from_inputs(project_root, **inputs)
@@ -727,6 +744,7 @@ class MultiLanguageBuildConfig:
     def runtime_projection(self) -> dict[str, Any]:
         return _sorted({
             "live": self.live,
+            **({"environment_git": str(self.path_for_private_git_livehtml)} if self.live and self.environment_git else {}),
             "jobs": self.jobs,
             "verbose": self.verbose,
             "no_intersphinx": self.no_intersphinx,
@@ -839,6 +857,8 @@ class MultiLanguageBuildConfig:
             "builder": self.builder,
             "verbose": self.verbose,
             "domain": self.domain,
+            "environment_git": self.environment_git,
+            "path_for_private_git_livehtml": str(self.path_for_private_git_livehtml),
         }
 
     def snapshot(self) -> dict[str, Any]:

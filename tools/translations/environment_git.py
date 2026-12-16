@@ -1,0 +1,349 @@
+"""Opt-in mirror of the environment fields changed by authoritative MIHR."""
+
+from contextlib import contextmanager
+import fcntl
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import pickle
+import re
+import stat
+import subprocess
+import tempfile
+import time
+import uuid
+
+
+HEAD = 'refs/heads/environment'
+ZERO = '0' * 40
+OID = re.compile(r'[0-9a-f]{40}')
+PACK = re.compile(rb'pack-[0-9a-f]{40}\.pack(?=:)')
+SCHEMA = 1
+
+
+def _json(value):
+    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(',', ':')).encode()
+
+
+def _record_path(doc):
+    key = sha256(doc.encode()).hexdigest()
+    return f'documents/{key[:2]}/{key}.json'
+
+
+def _identity(folder):
+    info = folder.stat()
+    return [str(folder), info.st_dev, info.st_ino]
+
+
+def _stamp(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or path.resolve(strict=True) != path:
+        raise ValueError(f'Linked or non-regular environment file: {path}')
+    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+
+
+def _sync(path, *, directory=False):
+    flags = os.O_RDONLY | os.O_NOFOLLOW
+    if directory:
+        flags |= os.O_DIRECTORY
+    fd = os.open(path, flags)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _owned_directory(path, *, create=False, private=False):
+    if create:
+        try:
+            path.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+    info = path.lstat()
+    forbidden = 0o077 if private else 0o022
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & forbidden:
+        raise ValueError(f'Expected an owned, protected directory: {path}')
+
+
+def _create_parents(path):
+    missing = []
+    while not path.exists() and not path.is_symlink():
+        missing.append(path)
+        path = path.parent
+    for folder in reversed(missing):
+        _owned_directory(folder, create=True)
+        _sync(folder.parent, directory=True)
+
+
+def write_native_environment(env, target):
+    """Durably materialize the regular Sphinx pickle."""
+    target = Path(target)
+    fd, name = tempfile.mkstemp(prefix='.environment-', dir=target.parent)
+    stage = Path(name)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(stage, target)
+        _sync(target.parent, directory=True)
+    finally:
+        stage.unlink(missing_ok=True)
+
+
+def _git_env():
+    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
+               GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1')
+    return env
+
+
+class EnvironmentGit:
+    """Store verified timestamp changes in a private, bare Git repository.
+
+    The native environment and compiler receipt still control LiveHTML
+    recovery. This mirror allows measuring the substitute persistence path.
+    """
+
+    def __init__(self, parent, checkout, build_root, language):
+        if not re.fullmatch(r'[a-z][a-z0-9_-]*', language):
+            raise ValueError(f'Invalid environment language: {language}')
+        self.parent = Path(parent)
+        checkout, build_root = Path(checkout).resolve(strict=True), Path(build_root).resolve(strict=True)
+        if not self.parent.is_absolute() or self.parent.resolve() != self.parent:
+            raise ValueError('The private Git parent must be an absolute canonical path')
+        for protected in (checkout, build_root):
+            if self.parent.is_relative_to(protected) or protected.is_relative_to(self.parent):
+                raise ValueError('The private Git parent must be separate from the checkout and build root')
+        owner, build = _identity(checkout), _identity(build_root)
+        self.identity = dict(schema=SCHEMA, checkout=owner, build=build, language=language)
+        self.checkout_dir = self.parent / (checkout.name + '-' + sha256(_json(owner)).hexdigest()[:16])
+        self.build_dir = self.checkout_dir / (build_root.name + '-' + sha256(_json(build)).hexdigest()[:16])
+        self.repo = self.build_dir / f'{language}.git'
+        self.lock_file = self.build_dir / f'.{language}.lock'
+
+    def _git(self, *args, data=None, check=True):
+        command = ('git', '--git-dir', str(self.repo),
+                   '-c', 'core.fsync=all', '-c', 'core.fsyncMethod=fsync',
+                   '-c', 'core.logAllRefUpdates=false', '-c', 'core.hooksPath=' + os.devnull,
+                   '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',
+                   '-c', 'fastimport.unpackLimit=0', *args)
+        result = subprocess.run(command, input=data, capture_output=True, env=_git_env(), timeout=90)
+        if check and result.returncode:
+            raise RuntimeError(f'Git {args[0]} failed: {result.stderr.decode(errors="replace").strip()}')
+        return result
+
+    @contextmanager
+    def _locked(self, *, create=False):
+        if self.parent.resolve() != self.parent:
+            raise ValueError('Linked private Git parent')
+        if create:
+            _create_parents(self.parent)
+        _owned_directory(self.parent)
+        for folder in (self.checkout_dir, self.build_dir):
+            _owned_directory(folder, create=create, private=True)
+            if create:
+                _sync(folder.parent, directory=True)
+        fd = os.open(self.lock_file, os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR | os.O_NONBLOCK, 0o600)
+        with os.fdopen(fd, 'rb') as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                raise ValueError(f'Unsafe environment lock: {self.lock_file}')
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            if create and not self.repo.exists() and not self.repo.is_symlink():
+                self._initialize()
+            _owned_directory(self.repo, private=True)
+            for folder in ('objects', 'objects/pack', 'refs', 'refs/heads', 'refs/mihr'):
+                _owned_directory(self.repo / folder)
+            for file in ('HEAD', 'config'):
+                _stamp(self.repo / file)
+            if os.path.lexists(self.repo / 'objects' / 'info' / 'alternates'):
+                raise ValueError('Object alternates are invalid for a private environment repository')
+            yield
+
+    def _initialize(self):
+        # Init in a sibling staging directory so a killed init can be retried.
+        with tempfile.TemporaryDirectory(prefix='.environment-init-', dir=self.build_dir) as staging:
+            prepared = Path(staging) / 'repo.git'
+            prepared.mkdir(mode=0o700)
+            result = subprocess.run(
+                ('git', 'init', '--bare', '--object-format=sha1', '--initial-branch=environment',
+                 '--template=', str(prepared)), env=_git_env(), capture_output=True, timeout=90)
+            if result.returncode:
+                raise RuntimeError(result.stderr.decode(errors='replace'))
+            (prepared / 'refs' / 'mihr').mkdir()
+            for file in ('HEAD', 'config'):
+                _sync(prepared / file)
+            for folder in ('objects/pack', 'objects', 'refs/heads', 'refs/mihr', 'refs', '.'):
+                _sync(prepared / folder, directory=True)
+            os.rename(prepared, self.repo)
+            _sync(self.build_dir, directory=True)
+
+    def _head(self):
+        result = self._git('show-ref', '--verify', '--hash', HEAD, check=False)
+        if result.returncode:
+            # An absent ref is possible only in a newly initialized store.
+            exists = self._git('show-ref', '--exists', HEAD, check=False).returncode
+            if exists == 2:
+                return ZERO
+            raise RuntimeError(f'Cannot read the private environment ref: {result.stderr.decode().strip()}')
+        return self._oid(result.stdout.decode().strip())
+
+    @staticmethod
+    def _oid(value):
+        if not OID.fullmatch(value):
+            raise ValueError('Expected a complete environment Git commit SHA')
+        return value
+
+    def _blobs(self, revision, paths):
+        revision = self._oid(revision)
+        request = b''.join(f'{revision}:{path}\n'.encode() for path in paths)
+        output = self._git('cat-file', '--batch', data=request).stdout
+        offset = 0
+        for path in paths:
+            # Use offsets for batch reads to avoid repeatedly copying the suffix.
+            end = output.find(b'\n', offset)
+            if end < 0:
+                raise ValueError(f'Incomplete Git blob header for {path}')
+            line = output[offset:end].split()
+            if len(line) != 3 or line[1] != b'blob':
+                raise ValueError(f'Missing environment record: {path}')
+            begin, size = end + 1, int(line[2])
+            offset = begin + size + 1
+            if output[offset - 1:offset] != b'\n':
+                raise ValueError(f'Incomplete Git blob for {path}')
+            yield output[begin:offset - 1]
+
+    def _verify_manifest(self, document):
+        if not isinstance(document, dict) or any(document.get(key) != value for key, value in self.identity.items()):
+            raise ValueError('Incompatible private environment repository identity')
+        if type(document.get('generation')) is not int or not isinstance(document.get('native_signature'), list):
+            raise ValueError('Invalid private environment manifest')
+        return document
+
+    def _manifest(self, revision):
+        return self._verify_manifest(json.loads(next(self._blobs(revision, ['manifest.json']))))
+
+    def _publish(self, revision, parent):
+        self._git('update-ref', '--no-deref', HEAD, revision, parent)
+        _sync(self.repo / HEAD)
+        _sync(self.repo / 'refs' / 'heads', directory=True)
+
+    def _commit(self, parent, manifest, records, *, replace=False):
+        staging_ref = f'refs/mihr/{uuid.uuid4().hex}'
+        title = f"Environment generation {manifest['generation']}".encode()
+        body = [
+            f'commit {staging_ref}\nmark :1\ncommitter Manual LiveHTML <livehtml@localhost> '
+            f'{int(time.time())} +0000\n'.encode(), f'data {len(title)}\n'.encode(), title + b'\n',
+        ]
+        if parent != ZERO:
+            body.append(f'from {parent}\n'.encode())
+        if replace:
+            body.append(b'deleteall\n')
+        for path, contents in [('manifest.json', _json(manifest)), *records]:
+            body.extend([f'M 100644 inline {path}\ndata {len(contents)}\n'.encode(), contents, b'\n'])
+        body.extend([b'\nget-mark :1\n', b'done\n'])
+
+        with tempfile.TemporaryDirectory(prefix='.environment-pack-', dir=self.build_dir) as tmp:
+            edges = Path(tmp) / 'edges'
+            try:
+                result = self._git('fast-import', '--quiet', '--done', '--depth=0',
+                                   f'--export-pack-edges={edges}', data=b''.join(body))
+                revision = self._oid(result.stdout.decode().strip())
+                pack_names = PACK.findall(edges.read_bytes())
+                if not pack_names:
+                    raise RuntimeError('Git did not report the pack containing the environment commit')
+                packs = self.repo / 'objects' / 'pack'
+                payload_bytes = 0
+                for name in pack_names:
+                    pack = packs / name.decode()
+                    index = pack.with_suffix('.idx')
+                    for path in (pack, index):
+                        _sync(path)
+                        payload_bytes += path.stat().st_size
+                _sync(packs, directory=True)
+                self._publish(revision, parent)
+            finally:
+                # A process exit may leave a staging ref. No reader uses it.
+                self._git('update-ref', '-d', staging_ref, check=False)
+        return revision, payload_bytes
+
+    def bootstrap(self, native_path):
+        """Reuse a verified baseline or re-anchor stale state to native Sphinx."""
+        native_path = Path(native_path)
+        with self._locked(create=True):
+            parent = self._head()
+            prior = self._manifest(parent) if parent != ZERO else None
+            stamp = _stamp(native_path)
+            if prior and prior['native_signature'] == stamp:
+                self._git('cat-file', '-e', f'{parent}:baseline.pickle')
+                return parent, 0
+            native = native_path.read_bytes()
+            if _stamp(native_path) != stamp:
+                raise RuntimeError('Native environment changed during bootstrap')
+            env, digest = pickle.loads(native), sha256(native).hexdigest()
+            records = [(_record_path(doc), _json([doc, timestamp])) for doc, timestamp in env.all_docs.items()]
+            manifest = dict(self.identity, generation=prior['generation'] + 1 if prior else 0,
+                            native_signature=stamp, baseline_sha256=digest, compiler=None, serving=None)
+            return self._commit(parent, manifest, [('baseline.pickle', native), *records], replace=True)
+
+    def update(self, before, after, changed, *, compiler, serving=None):
+        """Commit existing documents' new freshness from the already verified MIHR proof."""
+        with self._locked():
+            parent = self._head()
+            if parent == ZERO:
+                raise ValueError('The private Git baseline is missing')
+            prior = self._manifest(parent)
+            if prior['native_signature'] != before:
+                raise ValueError('Native environment changed outside the private Git history')
+            if not changed:
+                raise ValueError('At least one changed document is required')
+            paths = [_record_path(doc) for doc in changed]
+            for (doc, timestamp), record in zip(changed.items(), self._blobs(parent, paths), strict=True):
+                recorded, previous = json.loads(record)
+                if recorded != doc or type(timestamp) is not int or previous >= timestamp:
+                    raise ValueError(f'Invalid environment freshness for {doc}')
+            manifest = dict(prior, generation=prior['generation'] + 1, native_signature=after,
+                            compiler=compiler, serving=serving)
+            records = [(path, _json([doc, timestamp]))
+                       for path, (doc, timestamp) in zip(paths, changed.items(), strict=True)]
+            return self._commit(parent, manifest, records)
+
+    def recover(self, revision):
+        """Read one explicitly selected committed state after restart or rollback."""
+        manifest = self._manifest(revision)
+        baseline = next(self._blobs(revision, ['baseline.pickle']))
+        if sha256(baseline).hexdigest() != manifest['baseline_sha256']:
+            raise ValueError('Native environment baseline checksum mismatch')
+        env = pickle.loads(baseline)
+        paths = [_record_path(doc) for doc in env.all_docs]
+        for doc, raw in zip(env.all_docs, self._blobs(revision, paths), strict=True):
+            name, timestamp = json.loads(raw)
+            if name != doc or type(timestamp) is not int:
+                raise ValueError(f'Incompatible timestamp for {doc}')
+            env.all_docs[doc] = timestamp
+        return env
+
+    def materialize(self, revision, target):
+        """Create a native pickle on demand, synchronizing its file and directory."""
+        with self._locked():
+            write_native_environment(self.recover(revision), target)
+
+    def maintain(self, *, minimum_packs=128):
+        """Refresh the pack lookup table at startup without retiring history."""
+        with self._locked():
+            packs = self.repo / 'objects' / 'pack'
+            pack_times = [path.stat().st_mtime_ns for path in packs.glob('pack-*.idx')]
+            if len(pack_times) < minimum_packs:
+                return False
+            table = packs / 'multi-pack-index'
+            if table.is_file() and table.stat().st_mtime_ns >= max(pack_times):
+                return False
+            self._git('multi-pack-index', 'write')
+            _sync(packs, directory=True)
+            return True
+
+
+def for_language(config, code):
+    return EnvironmentGit(config.path_for_private_git_livehtml, config.project_root, config.build_root, code)
