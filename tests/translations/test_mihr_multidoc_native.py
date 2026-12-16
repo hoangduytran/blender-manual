@@ -16,7 +16,7 @@ from common import build_commands
 from common.constants import (
     ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
 )
-from shared_resource_only_preview import MARKER
+from resources.prepared_tree import MARKER
 from translations.compiler_receipt import receipt_path
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_reconciliation import ReconciliationError
@@ -343,7 +343,7 @@ def test_synchronized_native_recovery_after_first_page_replace(workspace, monkey
     from common.constants import ENV_INCREMENTAL_RECOVERY, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, SearchField
     from search.index_builder import _strip_tones, write_index
     from search.searchable_record import SearchRequest, SearchableRecord
-    from shared_live_serving import ServingState, serving_control
+    from livehtml.serving import ServingState, serving_control
 
     messages = dict(zip(('y', 'z'), DISTINCT[:2], strict=True))
     before = {key: f'Đoạn văn nền ban đầu số {i}.' for i, key in enumerate(DISTINCT[:2])}

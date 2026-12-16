@@ -21,6 +21,7 @@ import socket
 import statistics
 import subprocess
 import sys
+from tempfile import mkdtemp
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -417,9 +418,9 @@ class Benchmark:
                 raise RuntimeError(f'The {code} build does not contain the complete warm Manual')
         # Resolve exactly the same startup receipt as the launcher. Refuse cold/reconciliation runs.
         probe = (
-            "import launcher, shared_warm_start as warm;"
-            "from shared_static_preview import package_roots;"
-            "from shared_generated_preview import language_codes;"
+            "import launcher, incremental_build.warm_start as warm;"
+            "from resources.static_assets import package_roots;"
+            "from resources.generated_assets import language_codes;"
             "import sys;"
             "args=launcher._parse(['build',*sys.argv[1:]]);"
             "config=launcher.resolve(args);codes=language_codes(config.language_codes);"
@@ -1408,9 +1409,8 @@ def main():
     root = repo/args.build_root
     if root.parent != repo or root.is_symlink():
         parser.error('Use a real build root directly beneath the Manual checkout')
-    name = 'BLENDER-WARM-BENCHMARK-' + datetime.now().astimezone().strftime('%Y%m%d-%H%M%S')
-    directory = downloads/name
-    directory.mkdir(mode=0o700)
+    timestamp = datetime.now().astimezone().strftime('%Y%m%d-%H%M%S')
+    directory = Path(mkdtemp(prefix=f'BLENDER-WARM-BENCHMARK-{timestamp}-', dir=downloads))
     print(f'Benchmark logs and progress are in {directory}', flush=True)
     destination = directory.with_suffix('.md')
     job = Benchmark(repo, root, directory, args)

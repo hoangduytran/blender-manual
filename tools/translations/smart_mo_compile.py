@@ -1181,7 +1181,7 @@ def _unlink_stale_shards(
     """
     if not lc_dir.is_dir():
         return 0
-    from shared_document_removals import unlink_artifact
+    from incremental_build.document_removals import unlink_artifact
 
     deleted = 0
     existing = _existing_shard_slugs(lc_dir) if existing_slugs is None else existing_slugs

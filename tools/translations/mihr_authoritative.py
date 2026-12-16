@@ -27,7 +27,7 @@ _EXTENSIONS = {
     '404', 'icons', 'i18n_shards', 'peertube', 'reference', 'search_index_builder',
     'repeatable_builder', 'shared_assets', 'kbd_fix', 'sphinx.ext.mathjax',
     'sphinx.ext.todo', 'sphinx.ext.intersphinx', 'sphinx_copybutton',
-    'shared_manual_guard_preview', 'shared_stage5d_guard_preview', 'shared_stage6_document_preview',
+    'resources.legacy_sphinx_hook', 'resources.managed_sphinx_hook', 'livehtml.sphinx_documents',
 }
 _VERSION = 1
 
@@ -46,10 +46,10 @@ def _supported(app):
             or app.env.reread_always or app.builder.searchindex_filename != NATIVE_INDEX):
         return False
     native_modules = {
-        'sphinx', 'sphinxcontrib', 'furo', 'alabaster', 'shared_resource_urls', 'shared_document_removals',
+        'sphinx', 'sphinxcontrib', 'furo', 'alabaster', 'resources.urls', 'incremental_build.document_removals',
     } | {extension.partition('.')[0] for extension in _EXTENSIONS}
-    if 'shared_stage6_document_preview' in app.config.extensions:
-        from shared_document_removals import ADDITIONS_JOURNAL, _read_journal, read
+    if 'livehtml.sphinx_documents' in app.config.extensions:
+        from incremental_build.document_removals import ADDITIONS_JOURNAL, _read_journal, read
 
         if read(app) or _read_journal(app, ADDITIONS_JOURNAL, []) != []:
             return False

@@ -56,8 +56,8 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
-from shared_live_serving import ExpiredGeneration, GENERATION_HEADER
-from live_dom_http import DomStreams, EVENTS_PATH, FRAGMENT_PATH, SCRIPT_PATH, WORKER_PATH
+from livehtml.serving import ExpiredGeneration, GENERATION_HEADER
+from livehtml.browser_http import DomStreams, EVENTS_PATH, FRAGMENT_PATH, SCRIPT_PATH, WORKER_PATH
 
 _logger = _get_logger(__name__)
 
@@ -696,7 +696,7 @@ class DocsHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         if getattr(self, "stage6_external_watch", False) and path.startswith("/shared/"):
-            from shared_stage6_http_preview import shared_path
+            from livehtml.reload_response import shared_path
             asset = shared_path(self.build_dir, path)
             if asset is None:
                 self._send_404()
@@ -872,7 +872,7 @@ class DocsHandler(BaseHTTPRequestHandler):
                     mtime = 0.0
 
         if mtime and getattr(self, "stage6_external_watch", False):
-            from shared_stage6_http_preview import resource_token
+            from livehtml.reload_response import resource_token
             mtime = max(mtime, resource_token(self.build_dir, lang))
         body = f"{mtime:.6f}".encode()
         self.send_response(200)
@@ -1026,7 +1026,7 @@ class DocsHandler(BaseHTTPRequestHandler):
 
     def _serve_static(self, fs_path: str, ctype: str) -> None:
         if getattr(self, "stage6_external_watch", False):
-            from shared_stage6_http_preview import serve_revalidated_asset
+            from livehtml.reload_response import serve_revalidated_asset
             serve_revalidated_asset(self, fs_path, ctype)
             return
         with open(fs_path, "rb") as fh:
@@ -1043,7 +1043,7 @@ class DocsHandler(BaseHTTPRequestHandler):
     def _serve_html(self, fs_path: str, lang: str, ctype: str, *, page=None) -> None:
         resource_version = None
         if getattr(self, "stage6_external_watch", False):
-            from shared_stage6_http_preview import resource_token
+            from livehtml.reload_response import resource_token
             resource_version = resource_token(self.build_dir, lang)
         if page is None:
             generation = None
@@ -1514,7 +1514,7 @@ def main() -> None:
         webbrowser.open(f"{base_url}/{default_lang}/")
 
     if args.serving_socket:
-        from shared_live_serving import ServingState, serving_control
+        from livehtml.serving import ServingState, serving_control
 
         if not args.stage6_external_watch or not _SEARCH_AVAILABLE:
             raise RuntimeError("Synchronized Find requires the managed watcher and Find")

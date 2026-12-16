@@ -14,7 +14,7 @@ import pytest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "tools"))
 import serve_docs
-import shared_stage6_http_preview
+import livehtml.reload_response
 from serve_docs import DocsHandler
 
 
@@ -141,7 +141,7 @@ def test_atomic_publication_keeps_reload_token_with_open_html(tmp_path, monkeypa
         return stream
 
     monkeypatch.setattr(serve_docs, "open", replace_after_open, raising=False)
-    monkeypatch.setattr(shared_stage6_http_preview, "resource_token",
+    monkeypatch.setattr(livehtml.reload_response, "resource_token",
                         lambda root, lang: old_mtime if replacement.exists() else new_mtime)
     with serve(tmp_path, managed=managed) as base:
         with urlopen(f"{base}/vi/index.html", timeout=5) as response:

@@ -46,6 +46,7 @@ if str(_TOOLS) not in sys.path:
 from common import build_commands as commands  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
+    ManagedBuildOptions,
     MultiLanguageBuildConfig,
     ServerConfig,
     diff_snapshots,
@@ -351,22 +352,21 @@ def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
-    from launcher_stage5d_preview import select, run_stage
-    from shared_stage6_watch_preview import LIVE, select_live, run_live, session
+    from resources.managed_command import select, run_managed
+    from livehtml.watcher import LIVE, select_live, run_live, session
     try:
-        managed = os.environ.get("BF_MANAGED_BUILD") == "1"
-        stage6_enabled = managed or os.environ.get("BF_SHARED_STAGE6") == "1"
-        if (stage6_enabled or args.command == "resources" or os.environ.get("BF_SHARED_STAGE5D") == "1"):
+        managed_options = ManagedBuildOptions.from_environment(os.environ)
+        if managed_options.one_shot or args.command == "resources":
             requested = args.build_root or os.environ.get("BUILDDIR")
-            if not managed and requested in ("build", str(PROJECT_ROOT / "build")):
+            if not managed_options.managed and requested in ("build", str(PROJECT_ROOT / "build")):
                 requested = None
             args.build_root = requested
-        stage6 = stage6_enabled and args.command in LIVE
-        stage5d = False if stage6 else select(args, PROJECT_ROOT, stage6_enabled or os.environ.get("BF_SHARED_STAGE5D") == "1")
-        if stage6:
+        managed_live = managed_options.live and args.command in LIVE
+        managed_one_shot = not managed_live and select(args, PROJECT_ROOT, managed_options.one_shot)
+        if managed_live:
             select_live(args, PROJECT_ROOT)
     except (OSError, ValueError, RuntimeError) as exc:
-        print(f"stage5d: {exc}", file=sys.stderr)
+        print(f"managed build: {exc}", file=sys.stderr)
         return 2
     try:
         config = resolve(args)
@@ -374,22 +374,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"launcher: {exc}", file=sys.stderr)
         return 2
 
-    if not (stage5d or stage6):
-        from shared_resource_only_preview import MARKER
+    if not (managed_one_shot or managed_live):
+        from resources.prepared_tree import MARKER
         marker = config.build_root / MARKER
         if marker.exists() or marker.is_symlink():
             print("launcher: managed build root requires BF_MANAGED_BUILD=1", file=sys.stderr)
             return 2
 
-    if stage6:
+    if managed_live:
         try:
             return run_live(args, config, sys.modules[__name__])
         except (OSError, ValueError, RuntimeError) as exc:
-            print(f"stage6: {exc}", file=sys.stderr)
+            print(f"managed live: {exc}", file=sys.stderr)
             return 1
 
     if args.command == "restart-server":
-        if stage5d and any(protected.startswith(opt.split("=", 1)[0])
+        if managed_one_shot and any(protected.startswith(opt.split("=", 1)[0])
                            for opt in config.server.extra_serve_opts if opt.startswith("--")
                            for protected in ("--build-dir", "--build-config")):
             print("launcher: select the managed restart root with --build-root", file=sys.stderr)
@@ -401,18 +401,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             *config.server.extra_serve_opts,
         ], dict(os.environ), check=False)
 
-    if stage5d:
+    if managed_one_shot:
         try:
             if args.command in {"resources", "html", "build", "ensure", "serve"}:
                 with session(PROJECT_ROOT.resolve(), config.build_root):
-                    return run_stage(args, config, sys.modules[__name__])
-            return run_stage(args, config, sys.modules[__name__])
+                    return run_managed(args, config, sys.modules[__name__])
+            return run_managed(args, config, sys.modules[__name__])
         except (OSError, ValueError, RuntimeError) as exc:
-            print(f"stage5d: {exc}", file=sys.stderr)
+            print(f"managed build: {exc}", file=sys.stderr)
             return 1
 
     if args.command == "resources-preview":
-        from launcher_resources_preview import run_preview
+        from resources.legacy_command import run_preview
         try:
             print(json.dumps(run_preview(config, PROJECT_ROOT), indent=2))
         except (OSError, ValueError, RuntimeError) as exc:

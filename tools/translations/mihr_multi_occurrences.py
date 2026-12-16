@@ -191,7 +191,7 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
     body, updated = assembled
     patch = None
     if browser:
-        from live_dom_fragments import native_patches
+        from livehtml.fragments import native_patches
 
         patch = native_patches(page, table, updated, fragments)
     return FragmentUpdate(tree, body, tuple(replacements), updated, patch)

@@ -146,10 +146,10 @@ if log:
         filename = code.co_filename
         if phase_audit and event == "call":
             phase = None
-            if code.co_qualname == "Coordinator.process" and filename.endswith("/tools/shared_stage6_watch_preview.py"):
+            if code.co_qualname == "Coordinator.process" and filename.endswith("/tools/livehtml/watcher.py"):
                 phase = "watcher_dispatch"
             elif function in {"prepare_actual", "refresh_shared_images", "refresh_shared_static"} and filename.endswith(
-                ("/tools/shared_actual_static_preview.py", "/tools/shared_resource_only_preview.py")
+                ("/tools/resources/sphinx_static_assets.py", "/tools/resources/prepared_tree.py")
             ):
                 phase = "resource_preparation"
             elif function == "run" and filename.endswith("/tools/launcher.py"):
@@ -178,7 +178,7 @@ if log:
                  watcher_peak_rss=own.ru_maxrss, children_peak_rss=children.ru_maxrss,
                  rss_unit="bytes" if sys.platform == "darwin" else "KiB")
         if (batch_audit and code.co_qualname == "Coordinator.process"
-                and filename.endswith("/tools/shared_stage6_watch_preview.py")):
+                and filename.endswith("/tools/livehtml/watcher.py")):
             if event == "call":
                 batch = (time.monotonic(), metrics.copy(), asset_reads.copy(), asset_scans.copy(), callers.copy())
             elif event == "return" and batch is not None:
@@ -206,15 +206,15 @@ if log:
         elif function == "_scan_rst" and filename.endswith("/search/section_map.py"):
             metrics["search_rst_scans"] += 1
         elif function in {"image_size", "get_image_size"} and filename.endswith(
-            ("/tools/shared_stage6_watch_preview.py", "/sphinx/util/images.py")
+            ("/tools/livehtml/watcher.py", "/sphinx/util/images.py")
         ):
             metrics["geometry_reads"] += 1
         elif function == "open" and filename.endswith("/PIL/Image.py"):
             if resource(frame.f_locals.get("fp")):
                 metrics["image_decoder_opens"] += 1
-        elif function == "_validate_resource" and filename.endswith("/tools/shared_stage5d_guard_preview.py"):
+        elif function == "_validate_resource" and filename.endswith("/tools/resources/managed_sphinx_hook.py"):
             metrics["prepared_resource_validations"] += 1
-        elif function == "prepare_actual" and filename.endswith("/tools/shared_actual_static_preview.py"):
+        elif function == "prepare_actual" and filename.endswith("/tools/resources/sphinx_static_assets.py"):
             metrics["resource_preparations"] += 1
         elif function in {"sha", "digest", "_sha256_file", "file_digest", "_file_checksum_inner"}:
             path = next((frame.f_locals.get(k) for k in ("path", "p", "fileobj", "file")

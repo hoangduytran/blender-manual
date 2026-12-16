@@ -15,8 +15,8 @@ _LOG = os.environ.get('BF_LIVEHTML_PHASE_PROFILE')
 # These are actual call boundaries. Nested spans can overlap. The entry in
 # each row is a qualified code name followed by its file suffix and label.
 _BOUNDARIES = {
-    'EventStream._record': ('/tools/shared_stage6_watch_preview.py', 'watchfiles_delivery'),
-    'Coordinator.process': ('/tools/shared_stage6_watch_preview.py', 'watcher_dispatch'),
+    'EventStream._record': ('/tools/livehtml/watcher.py', 'watchfiles_delivery'),
+    'Coordinator.process': ('/tools/livehtml/watcher.py', 'watcher_dispatch'),
     'Popen.__init__': ('/subprocess.py', 'subprocess_spawn'),
     'PrewarmedRenderer.run': ('/tools/translations/prewarmed_sphinx.py', 'prewarmed_render_command'),
     '_child': ('/tools/translations/prewarmed_sphinx.py', 'prewarmed_native_build'),
@@ -52,7 +52,7 @@ _BOUNDARIES = {
     'BuildEnvironment.find_files': ('/sphinx/environment/__init__.py', 'sphinx_source_inventory'),
     'BuildEnvironment.get_outdated_files': ('/sphinx/environment/__init__.py', 'sphinx_dependencies'),
     'BuildEnvironment.check_consistency': ('/sphinx/environment/__init__.py', 'sphinx_consistency'),
-    'prepared': ('/tools/shared_stage5d_guard_preview.py', 'resource_validation'),
+    'prepared': ('/tools/resources/managed_sphinx_hook.py', 'resource_validation'),
     'Builder._read_parallel': ('/sphinx/builders/__init__.py', 'sphinx_parallel_read'),
     'Builder._read_serial': ('/sphinx/builders/__init__.py', 'sphinx_serial_read'),
     'Builder.read_doc': ('/sphinx/builders/__init__.py', 'rst_parse_and_transforms'),

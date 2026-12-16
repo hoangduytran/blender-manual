@@ -15,8 +15,8 @@ from sphinx.search import js_index
 import test_stage7b_identity_native as fixture
 from common import build_commands
 from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT
-from shared_document_removals import ADDITIONS_JOURNAL
-from shared_resource_only_preview import MARKER
+from incremental_build.document_removals import ADDITIONS_JOURNAL
+from resources.prepared_tree import MARKER
 from translations.compiler_receipt import receipt_path
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_authoritative import NATIVE_INDEX, _supported
@@ -66,7 +66,7 @@ with patch_docutils(configuration.source_dir), docutils_namespace():
 def test_additions_journal_must_be_a_valid_empty_list(tmp_path):
     app = SimpleNamespace(
         builder=SimpleNamespace(searchindex_filename=NATIVE_INDEX),
-        config=SimpleNamespace(extensions=['shared_stage6_document_preview'], html_theme='basic'),
+        config=SimpleNamespace(extensions=['livehtml.sphinx_documents'], html_theme='basic'),
         doctreedir=tmp_path,
         env=SimpleNamespace(reread_always=set()),
         events=SimpleNamespace(listeners={}),

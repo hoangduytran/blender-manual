@@ -12,7 +12,7 @@ import time
 from sphinx.search import js_index
 
 from common.constants import ENV_MIHR_DOM, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
-from shared_live_serving import serving_call
+from livehtml.serving import serving_call
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
     NATIVE_INDEX, _baseline_current, _index_terms, _pickle_doctree, _replace_leaves,
@@ -229,7 +229,7 @@ def reconcile_generation(app, proof, directory, stage):
               f'({(time.perf_counter() - started) * 1000:.3f} ms)', flush=True)
         browser_fields = {}
         if browser:
-            from live_dom_fragments import MAX_PROOF_BYTES
+            from livehtml.fragments import MAX_PROOF_BYTES
 
             if len(json.dumps(patches, ensure_ascii=True)) <= MAX_PROOF_BYTES:
                 browser_fields["patches"] = patches

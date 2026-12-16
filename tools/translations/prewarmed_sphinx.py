@@ -88,7 +88,7 @@ class PrewarmedRenderer:
     """Own one language's private worker. The caller keeps the conventional runner."""
 
     def __init__(self, config, code, env, *, pass_fds=()):
-        from shared_stage5d_guard_preview import TARGETED_RESOURCES
+        from resources.managed_sphinx_hook import TARGETED_RESOURCES
 
         self.argv = [*build_commands.sphinx_build_argv(
             config, code, tags=('shared_stage5d', 'shared_stage6'), jobs='1'),
@@ -128,7 +128,7 @@ class PrewarmedRenderer:
         self.stream = self.socket.makefile('rb')
 
     def run(self, argv, env, *, check=False):
-        from shared_stage5d_guard_preview import TARGETED_RESOURCES
+        from resources.managed_sphinx_hook import TARGETED_RESOURCES
 
         accepted = {**self.environment, RENDER_PROOF_ENV: env.get(RENDER_PROOF_ENV),
                     PRIORITIZE_TRANSLATED_PAGE: '1', TARGETED_RESOURCES: '1'}
@@ -426,9 +426,9 @@ def _work(code, channel):
     from sphinx.application import ENV_PICKLE_FILENAME, Sphinx
     from sphinx.environment import CONFIG_OK
     from sphinx.util.docutils import docutils_namespace, patch_docutils
-    from shared_resource_only_preview import managed_root
-    from shared_stage5d_guard_preview import warm_resources
-    from shared_stage6_watch_preview import lock
+    from resources.prepared_tree import managed_root
+    from resources.managed_sphinx_hook import warm_resources
+    from livehtml.watcher import lock
     from translations.smart_mo_compile import ShardRunConfig
 
     if sphinx.version_info[:3] != (9, 1, 0):

@@ -28,10 +28,10 @@ from common.semantic_identity import message_key  # noqa: E402
 from search.index_builder import _strip_tones, write_index  # noqa: E402
 from search.resident_index import ResidentIndex  # noqa: E402
 from search.searchable_record import SearchableRecord  # noqa: E402
-from live_dom_http import DomStreams  # noqa: E402
+from livehtml.browser_http import DomStreams  # noqa: E402
 from serve_docs import DocsHandler, ThreadedHTTPServer  # noqa: E402
-from shared_live_serving import GENERATION_HEADER, ServingState  # noqa: E402
-from shared_stage6_watch_preview import lock  # noqa: E402
+from livehtml.serving import GENERATION_HEADER, ServingState  # noqa: E402
+from livehtml.watcher import lock  # noqa: E402
 
 
 class Client:
@@ -585,7 +585,7 @@ while not release.exists() and time.monotonic() < deadline:
 import os, sys
 from pathlib import Path
 import launcher
-from shared_stage6_watch_preview import lock
+from livehtml.watcher import lock
 from translations.render_acknowledgement import RENDER_PROOF_ENV
 lease, ready, release, writer, render_proof = sys.argv[1:]
 env = dict(os.environ)
@@ -719,7 +719,7 @@ def test_dom_events_use_the_published_html_find_generation_and_compose_bursts(tm
 
 
 def test_dom_fragment_proof_uses_native_ordinal_and_exact_staged_bytes():
-    from live_dom_fragments import native_patches, verified_patches
+    from livehtml.fragments import native_patches, verified_patches
 
     marker = b'<article role="main" id="furo-main-content">'
     old = b"<p>Old &amp; title.</p>\n"
@@ -741,7 +741,7 @@ def test_dom_fragment_proof_uses_native_ordinal_and_exact_staged_bytes():
 
 
 def test_dom_history_is_bounded_and_cannot_cross_a_native_transition():
-    from live_dom_fragments import FragmentHistory, MAX_TRANSITIONS
+    from livehtml.fragments import FragmentHistory, MAX_TRANSITIONS
 
     history = FragmentHistory()
     for number in range(MAX_TRANSITIONS + 1):
