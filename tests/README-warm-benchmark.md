@@ -267,3 +267,33 @@ Clear the multi-document flag to return to the previous grouped
 single-document renderer. It may require a fresh native baseline after
 switching modes. Keep the pending receipt and build root in place if a
 publication was interrupted.
+
+## Synchronized HTML and resident Find
+
+In a disposable managed root, opt in with `BF_LIVEHTML_MIHR_SYNC_FIND=1` in addition
+to the MIHR, authoritative paragraph, grouped and multi-document settings
+above. The ordinary launcher serves its existing HTML and Find routes.
+
+The watcher prepares the resident Find delta from the accepted compiler group.
+The renderer releases the verified page set and matching Find view together
+before writing the durable Sphinx environment. The HTTP responses expose the
+same `X-Manual-Generation` value. Find links carry that generation, so an
+expired result offers a fresh Find request with its original options.
+Already running searches keep their pinned view.
+
+For the matched warm Vietnamese test, use the Geometry Nodes Performance
+five-paragraph contiguous and spread cases from the prior grouped checkpoint.
+Seed the authoritative baseline first. Probe page and Find in parallel, verify
+the returned text and generation and record both response times. Also record
+the shared switch, durable acknowledgement, and complete batch. The existing
+compiler projection still has separate durable work. The timed Find query can
+take longer than the publication switch. Record that difference and the
+observer resolution before qualifying the proposed 10 ms tolerance.
+
+Conventional fallback takes an owned snapshot of the current HTML while it
+prepares native output and a verified Find index. It replaces the visible
+pair only once both are ready. After interruption the launcher verifies its
+Find seed before accepting HTTP. The build root stays locked until any surviving
+preview processes exit. Clear the synchronized Find flag to use the previous
+serving path. Retain all compiler receipts and build output for recovery.
+Run interruption and native route-lifecycle checks alongside the timing test.

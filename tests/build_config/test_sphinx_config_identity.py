@@ -85,7 +85,12 @@ UPSTREAM_COSMETIC_KEYS: frozenset[str] = frozenset(
 
 @pytest.fixture()
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
-    """Start every test from the same environment: no build vars, offline intersphinx."""
+    """Isolate build variables and the Sphinx catalogue writer patched by conf.py."""
+    from sphinx.util.i18n import CatalogInfo
+
+    write_mo = CatalogInfo.write_mo
+    monkeypatch.setattr(CatalogInfo, "write_mo", write_mo)
+    monkeypatch.setattr(CatalogInfo, "_write_mo_real", write_mo, raising=False)
     for name in BUILD_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("NO_INTERSPHINX", "1")

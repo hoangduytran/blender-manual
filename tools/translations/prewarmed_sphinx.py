@@ -23,7 +23,7 @@ if __name__ == '__main__':
 
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
-from common.constants import ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE
+from common.constants import ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
 )
@@ -87,7 +87,7 @@ def _wait_with_owner(connection, pid):
 class PrewarmedRenderer:
     """Own one language's private worker. The caller keeps the conventional runner."""
 
-    def __init__(self, config, code, env):
+    def __init__(self, config, code, env, *, pass_fds=()):
         from shared_stage5d_guard_preview import TARGETED_RESOURCES
 
         self.argv = [*build_commands.sphinx_build_argv(
@@ -120,7 +120,7 @@ class PrewarmedRenderer:
             # forking the watcher's multithreaded process.
             self.process = subprocess.Popen(
                 [sys.executable, '-B', str(Path(__file__).resolve()), code, str(worker.fileno())],
-                cwd=config.project_root, env=base_env, pass_fds=(worker.fileno(),),
+                cwd=config.project_root, env=base_env, pass_fds=(worker.fileno(), *pass_fds),
                 start_new_session=True,
             )
             self.socket = caller.dup()
@@ -167,6 +167,12 @@ class PrewarmedRenderer:
                 os.killpg(self.process.pid, sig)
             except ProcessLookupError:
                 break
+            except PermissionError:
+                # Darwin can report EPERM for a disappearing process group.
+                # A completed worker no longer needs to be signalled.
+                if self.process.poll() is None:
+                    raise
+                break
             try:
                 self.process.wait(timeout=.5)
             except subprocess.TimeoutExpired:
@@ -175,6 +181,12 @@ class PrewarmedRenderer:
             try:
                 os.killpg(self.process.pid, 0)
             except ProcessLookupError:
+                break
+            except PermissionError:
+                # Darwin can report EPERM for a disappearing process group.
+                # A completed worker no longer needs to be signalled.
+                if self.process.poll() is None:
+                    raise
                 break
         self.process.wait(timeout=2)
 
@@ -369,6 +381,9 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile):
                 print(f'MIHR multi-document reconciliation requires native recovery: {exc}', flush=True)
             # This fork may contain speculative doctree and index state. A
             # fresh native process repairs the entire pending generation.
+            return 1
+        if os.environ.get(ENV_SERVING_SOCKET):
+            # Native fallback must protect the previous serving view first.
             return 1
         if len(app._translation_render_documents) != 1:
             raise RuntimeError('Prewarmed Sphinx requires one pending translated document')

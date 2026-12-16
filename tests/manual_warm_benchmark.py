@@ -517,7 +517,7 @@ class Benchmark:
 
     def measure(self, case, trial, source, data, checks, *, before_checks=None,
                 validate=None, after_check=None, grace=None, edits=(), settled=False,
-                search_checks=None, reload_paths=None, http_files=None, workload=None):
+                search_checks=None, reload_paths=None, http_files=None, workload=None, resident_find=False):
         self.wait_idle()
         before = snapshot(self.root)
         offset = self.logfile.stat().st_size
@@ -557,7 +557,7 @@ class Benchmark:
                     continue
                 # A changed file is a trigger to probe; only the HTTP body proves publication.
                 observed = None
-                if key in http_files:
+                if key in http_files and not resident_find:
                     observed = file_version(http_files[key].stat())
                     if observed == html_before[key]:
                         continue
@@ -572,7 +572,7 @@ class Benchmark:
                         refresh[key] = time.monotonic() - start
                 reload_probe = time.monotonic() + .050
             for key, check in search_checks.items():
-                if (key not in search and file_version(search_paths[key].stat()) != search_before[key]
+                if (key not in search and (resident_find or file_version(search_paths[key].stat()) != search_before[key])
                         and check()):
                     search[key] = time.monotonic() - start
             complete = (len(http) == len(checks) and len(search) == len(search_checks)

@@ -18,9 +18,11 @@ import xml.etree.ElementTree as ET
 from functools import partial
 from math import isfinite
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
-from common.constants import ENV_LIVEHTML_MIHR, MAX_MIHR_DOCUMENTS
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
+from shared_live_serving import serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
 from shared_resources_preview import inventory, signature
@@ -57,13 +59,19 @@ def lock(path, *, shared=False, nonblocking=False):
     with os.fdopen(fd,'a') as file:
         try: fcntl.flock(file, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (fcntl.LOCK_NB if nonblocking else 0))
         except BlockingIOError as exc: raise RuntimeError('Another integrated build/live session is active') from exc
-        yield
+        yield file.fileno()
+
+
+@contextlib.contextmanager
+def _locked_session(repo, build_root):
+    root = marked_root(repo, build_root)
+    with lock(root/'.stage6-session.lock', nonblocking=True) as descriptor:
+        yield root, descriptor
 
 
 @contextlib.contextmanager
 def session(repo, build_root=None):
-    root = marked_root(repo, build_root)
-    with lock(root/'.stage6-session.lock', nonblocking=True):
+    with _locked_session(repo, build_root) as (root, _):
         yield root
 
 
@@ -413,6 +421,8 @@ class SearchUpdate:
     # None means the heading inventory needs source discovery.
     source_events: tuple[str, ...] | None
     cache: object | None = None
+    resident: bool = False
+    source_versions: dict | None = None
 
 
 class Coordinator:
@@ -616,12 +626,14 @@ class Coordinator:
                 self.verify_sources(sources)
                 if self.publish_search is not None and update is not None:
                     previous = self.pending_search.get(c)
+                    versions = {name: self.source_updates[name] for name in sources if name in self.source_updates}
+                    paths = update.source_events
                     if previous is not None:
-                        old_paths, new_paths = previous.source_events, update.source_events
-                        update = SearchUpdate(tuple(sorted(set(old_paths) | set(new_paths)))
-                                              if old_paths is not None and new_paths is not None else None,
-                                              update.cache)
-                    self.pending_search[c] = update
+                        old_paths = previous.source_events
+                        paths = (tuple(sorted(set(old_paths) | set(paths)))
+                                 if old_paths is not None and paths is not None else None)
+                        versions = {**(previous.source_versions or {}), **versions}
+                    self.pending_search[c] = SearchUpdate(paths, update.cache, update.resident, versions or None)
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
             self.commit_sources()
@@ -636,7 +648,9 @@ class Coordinator:
                 if code not in self.pending_search:
                     continue
                 try:
-                    self.publish_search(code, self.pending_search[code])
+                    if self.publish_search(code, self.pending_search[code]) is False:
+                        self.pending_po.add(code)
+                        raise RuntimeError(f'Newer input superseded search publication for {code}')
                 except Exception as exc:
                     search_failures.append(str(exc))
                 else:
@@ -649,6 +663,10 @@ class Coordinator:
         except Exception as exc:
             self.counters['failed_batches']+=1
             print(f'STAGE6 failed batch; retained for next source event: {exc}',flush=True)
+            if os.environ.get(ENV_MIHR_SYNC_FIND) == '1':
+                import traceback
+
+                traceback.print_exc()
             return True
 
 
@@ -690,7 +708,18 @@ def run_live(args,config,launcher):
     mihr = managed and os.environ.get(ENV_LIVEHTML_MIHR) == '1'
     fast = managed and (mihr or os.environ.get('BF_LIVEHTML_FAST') == '1')
     multidoc = mihr and multidoc_enabled()
-    with session(repo, config.build_root) as root:
+    synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
+    if synchronized and not multidoc:
+        raise ValueError('Synchronized Find requires managed multi-document authoritative MIHR')
+    with _locked_session(repo, config.build_root) as (root, descriptor), contextlib.ExitStack() as serving_stack:
+        # Let active writers and HTTP readers drain before another session or
+        # one-shot build can open this root after an abrupt watcher exit.
+        descriptors = (descriptor,) if synchronized else ()
+        run_child = partial(launcher.run, pass_fds=descriptors) if synchronized else launcher.run
+        endpoint = None
+        if synchronized:
+            socket_dir = serving_stack.enter_context(TemporaryDirectory(prefix='manual-view-', dir='/tmp'))
+            endpoint = str(Path(socket_dir) / 'control')
         control=root/CONTROL
         if control.is_symlink(): raise ValueError('Linked control directory')
         control.mkdir(exist_ok=True)
@@ -760,12 +789,15 @@ def run_live(args,config,launcher):
                 try:
                     env = launcher.commands.child_environment(config, code)
                     env.update({TARGETED_RESOURCES: '1', PRIORITIZE_TRANSLATED_PAGE: '1'})
-                    renderers[code] = PrewarmedRenderer(config, code, env)
+                    env.pop(ENV_SERVING_SOCKET, None)
+                    if endpoint:
+                        env[ENV_SERVING_SOCKET] = endpoint
+                    renderers[code] = PrewarmedRenderer(config, code, env, pass_fds=descriptors)
                 except Exception as exc:
                     print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
 
         def build(code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None):
-            from translations.compiler_receipt import input_signature
+            from translations.compiler_receipt import SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path
             from translations.pending_invalidations import ticket
             from translations.smart_mo_compile import ShardRunConfig
             from shared_stage5d_guard_preview import TRACKED_ASSET_CHECKSUMS
@@ -776,6 +808,11 @@ def run_live(args,config,launcher):
             po_only = record.is_translated and record.po_path.is_file() and po and docs == []
             startup = docs is None and not sources and not po
             deferred = None
+            paired = False
+            previous_search = None
+            env.pop(ENV_SERVING_SOCKET, None)
+            if endpoint and not startup_search:
+                env[ENV_SERVING_SOCKET] = endpoint
             if startup or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
                 env[ENV_RECONCILE_SHARD_SOURCES] = '1'
             env.pop(ENV_TRACKED_DOCUMENTS, None)
@@ -807,6 +844,9 @@ def run_live(args,config,launcher):
                 source_only = not record.is_translated
                 if record.is_translated:
                     shard_config = ShardRunConfig.from_build_config(config, code)
+                    if endpoint and po_only and not startup_search:
+                        previous, _ = read_previous(receipt_path(shard_config), code)
+                        previous_search = (previous or {}).get(SEARCH_FINGERPRINT)
                     includes = read_includes(config.for_language('en').doctree_dir)
                     source_only = bool(sources) and not po and all(
                         (config.source_dir / name).is_file() for name in sources
@@ -835,7 +875,7 @@ def run_live(args,config,launcher):
                                 compiler.invalidate()
                             if fast:
                                 needs_prime.add(code)
-                            if launcher.run(launcher.commands.smart_mo_argv(config,code),env,check=False):
+                            if run_child(launcher.commands.smart_mo_argv(config,code),env,check=False):
                                 raise RuntimeError(f'MO compilation failed: {code}')
                     compiled_includes[code] = includes
                 inspect_ticket = po_only or (mihr and record.is_translated and record.po_path.is_file())
@@ -874,6 +914,15 @@ def run_live(args,config,launcher):
                     if verify_document_state:
                         env[MIHR_DURABLE_RENDER] = '1'
                     require_complete = deferred is not None or verify_document_state or bool(sources and pending)
+                    if endpoint and not startup_search and prewarmed:
+                        try:
+                            if not verify_document_state or not deferred.changes:
+                                raise ValueError('No verified incremental serving delta')
+                            serving_call(endpoint, 'prepare', language=code,
+                                         key=deferred.token[:3], changes=deferred.changes)
+                        except (OSError, RuntimeError, ValueError) as exc:
+                            print(f'STAGE6 resident Find requires native recovery: {exc}', flush=True)
+                            prewarmed = False
                     if prewarmed:
                         try:
                             status = render(config, code, argv, env, renderers[code].run,
@@ -881,15 +930,20 @@ def run_live(args,config,launcher):
                         except Exception as exc:
                             print(f'STAGE6 prewarmed renderer fallback for {code}: {exc}', flush=True)
                         if status == 0:
+                            if endpoint and not startup_search:
+                                serving_call(endpoint, 'settle', language=code, key=deferred.token[:3])
+                                paired = True
                             print(f'STAGE6 prewarmed render accepted {code}', flush=True)
                     if status != 0:
+                        if endpoint and not startup_search:
+                            serving_call(endpoint, 'native_begin', language=code)
                         discard_renderer(code)
                         if fast and record.is_translated:
                             needs_prime.add(code)
                         if prewarmed:
                             env.pop(ENV_TRACKED_DOCUMENTS, None)
                         try:
-                            status = render(config, code, argv, env, launcher.run,
+                            status = render(config, code, argv, env, run_child,
                                                          require_complete=require_complete)
                         except ReconciliationError as exc:
                             # A cold environment can learn include ownership on
@@ -897,22 +951,33 @@ def run_live(args,config,launcher):
                             env.pop(ENV_TRACKED_DOCUMENTS, None)
                             env.pop(TRACKED_ASSET_CHECKSUMS, None)
                             print(f'MIHR retrying native document reconciliation for {code}: {exc}', flush=True)
-                            status = render(config, code, argv, env, launcher.run,
+                            status = render(config, code, argv, env, run_child,
                                                          require_complete=True)
                         if status and env.pop(ENV_TRACKED_DOCUMENTS, None) is not None:
                             env.pop(TRACKED_ASSET_CHECKSUMS, None)
                             print(f'STAGE6 reconciling after scoped render failure {code}', flush=True)
-                            status = render(config, code, argv, env, launcher.run,
+                            status = render(config, code, argv, env, run_child,
                                                          require_complete=require_complete)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
                     print(f'STAGE6 render acknowledged {code}', flush=True)
+                    if endpoint and not startup_search and not record.is_translated:
+                        serving_call(endpoint, 'native_commit', language=code)
+                elif endpoint and not startup_search:
+                    # A formatting-only PO rewrite has no visible generation.
+                    # If Find semantics changed without an MO mutation, pair
+                    # the native Find refresh with the unchanged page set.
+                    after, _ = read_previous(receipt_path(shard_config), code)
+                    if previous_search and previous_search == (after or {}).get(SEARCH_FINGERPRINT):
+                        return None
+                    serving_call(endpoint, 'native_begin', language=code)
                 if deferred is not None:
                     # Only suppress identical notifications after rendering
                     # succeeded and the generation is ready for maintenance.
                     completed_po_inputs[code] = deferred.input_signature
                 index = record.output_dir / 'searchindex.pkl.gz'
-                if record.is_translated and record.po_path.is_file() and (po or sources or startup or not index.is_file()):
-                    return SearchUpdate(None if startup else tuple(sources), deferred)
+                if record.is_translated and record.po_path.is_file() and (
+                        po or sources or startup or not index.is_file() or endpoint and not startup_search):
+                    return SearchUpdate(None if startup else tuple(sources), deferred, paired)
             return None
 
         def publish_search(code, update):
@@ -924,17 +989,25 @@ def run_live(args,config,launcher):
                 if not update.cache.persist():
                     return False
                 print(f'STAGE6 deferred cache installed {code} {update.cache.generation}', flush=True)
+            if update.resident:
+                return True
             sources = update.source_events
             env = launcher.commands.child_environment(config, code, source_events=sources or ())
             argv = [*launcher.commands.index_builder_argv(config, code), "--compiled"]
             if sources is None or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
                 argv.append("--reconcile-headings")
-            if fast and not startup_search:
+            if fast and not startup_search and endpoint is None:
                 env['BF_LIVEHTML_BACKGROUND_SEARCH'] = '1'
-            if launcher.run(argv, env, check=False):
+            if run_child(argv, env, check=False):
                 if fast and input_signature(po_path) != signature:
                     return False
                 raise RuntimeError(f'Search index failed: {code}')
+            if endpoint and not startup_search:
+                if not verified_search_seed(config, code):
+                    raise RuntimeError('Native Find output does not match its compiler receipt')
+                if update.source_versions:
+                    SourceInventory(config.source_dir, {}).verify(update.source_versions)
+                serving_call(endpoint, 'native_commit', language=code)
             return True
         server=None
         coordinator = None
@@ -950,6 +1023,8 @@ def run_live(args,config,launcher):
                 source = warm.inputs(config, codes, roots, source_links=source_links,
                                      source_signatures=source_signatures)
                 verified = (root / GEOMETRY).is_file() and warm.matches(config, codes, source)
+                if verified and endpoint:
+                    verified = all(verified_search_seed(config, code) for code in codes)
                 launcher.announce(config,write=True)
                 if verified:
                     current = decode_geometry(_read_geometry(root))
@@ -964,6 +1039,10 @@ def run_live(args,config,launcher):
                     search_updates = {}
                     for code in codes:
                         update = build(code, sorted(docs[code]) or None, po=False)
+                        if (update is None and endpoint and config.for_language(code).is_translated
+                                and not verified_search_seed(config, code)):
+                            # Targeted startup rendering can leave a stale disk Find index.
+                            update = SearchUpdate(None)
                         if update is not None:
                             search_updates[code] = update
                     for code, update in search_updates.items():
@@ -974,6 +1053,19 @@ def run_live(args,config,launcher):
                         warm.store(config, codes, source)
                         verified = warm.matches(config, codes, source)
                         source_links = final_links
+                if endpoint:
+                    for code in codes:
+                        # A PO save can supersede index construction during startup.
+                        # Finish recovery before binding HTTP to any disk-backed views.
+                        for _ in range(2):
+                            if verified_search_seed(config, code):
+                                break
+                            verified = False
+                            update = build(code, None, po=False)
+                            if update is not None:
+                                publish_search(code, update)
+                        if not verified_search_seed(config, code):
+                            raise RuntimeError(f'Cannot verify the resident Find startup baseline for {code}')
                 startup_search = False
                 if fast:
                     if verified and not source_links:
@@ -985,13 +1077,29 @@ def run_live(args,config,launcher):
                 inventory = SourceInventory(config.source_dir, source_signatures) if verified and not source_links else None
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
                                           source_inventory=inventory,
-                                          publish_search=publish_search, background_search=fast,
+                                          publish_search=publish_search, background_search=fast and not synchronized,
                                           invalidate_warm=invalidate_warm if fast else None,
                                           track_documents=managed and verified and not source_links,
                                           refresh_checksums=refresh_checksums if fast and verified and not source_links else None)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
-                server=launcher.spawn([*argv,'--stage6-external-watch'],dict(os.environ))
+                argv = [*argv, '--stage6-external-watch']
+                if endpoint:
+                    if not all(verified_search_seed(config, code) for code in codes):
+                        raise RuntimeError('Managed outputs changed while preparing the serving baseline')
+                    argv.extend(('--serving-socket', endpoint, '--serving-owner', str(os.getpid())))
+                server = (launcher.spawn(argv, dict(os.environ), pass_fds=descriptors) if endpoint
+                          else launcher.spawn(argv, dict(os.environ)))
+                if endpoint:
+                    deadline = time.monotonic() + 45
+                    while True:
+                        if server.poll() is not None or time.monotonic() > deadline:
+                            raise RuntimeError('HTTP resident Find did not initialize')
+                        try:
+                            if serving_call(endpoint, 'ready'):
+                                break
+                        except (FileNotFoundError, ConnectionRefusedError):
+                            time.sleep(0.01)
                 while True:
                     if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
                     active = coordinator.maintenance is not None and coordinator.maintenance.active is not None

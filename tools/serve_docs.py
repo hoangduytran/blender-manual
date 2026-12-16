@@ -34,6 +34,7 @@ import time
 import urllib.parse
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
+from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -54,6 +55,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
+from shared_live_serving import ExpiredGeneration, GENERATION_HEADER
 
 _logger = _get_logger(__name__)
 
@@ -333,6 +335,7 @@ def _make_search_ui_snippet(lang: str) -> str:
   var currentES = null;
   var debTimer  = null;
   var total     = 0;
+  var replayOptions = '';
 
   /* ---- option checkboxes: re-search on change ---- */
   [cbRegex, cbCs, cbWw].forEach(function(cb){{
@@ -389,6 +392,15 @@ def _make_search_ui_snippet(lang: str) -> str:
     var params = new URLSearchParams(window.location.search);
     var lsq = params.get('ls-q');
     if (lsq){{
+      var options = new URLSearchParams(params.get('ls-options') || '');
+      if (options.has('regex')) cbRegex.checked = options.get('regex') === '1';
+      if (options.has('cs')) cbCs.checked = options.get('cs') === '1';
+      if (options.has('ww')) cbWw.checked = options.get('ww') === '1';
+      var replay = new URLSearchParams();
+      ['field', 'limit'].forEach(function(key){{
+        if (options.has(key)) replay.set(key, options.get(key));
+      }});
+      replayOptions = replay.toString();
       if (document.readyState === 'loading'){{
         document.addEventListener('DOMContentLoaded', function(){{ open(lsq); }});
       }} else {{
@@ -419,14 +431,21 @@ def _make_search_ui_snippet(lang: str) -> str:
             + '&lang='  + encodeURIComponent(LANG)
             + '&regex=' + (cbRegex.checked ? '1' : '0')
             + '&cs='    + (cbCs.checked    ? '1' : '0')
-            + '&ww='    + (cbWw.checked    ? '1' : '0');
+            + '&ww='    + (cbWw.checked    ? '1' : '0')
+            + (replayOptions ? '&' + replayOptions : '');
     var es = new EventSource(url);
     currentES = es;
 
     es.onmessage = function(evt){{
+      if (currentES !== es) return;
       var d = JSON.parse(evt.data);
       if (d.hits && d.hits.length){{
         d.hits.forEach(function(h){{ _appendHit(h); }});
+      }}
+      if (d.error){{
+        status.textContent = d.error;
+        es.close(); currentES = null;
+        return;
       }}
       if (d.done){{
         status.textContent = total ? total + ' result' + (total !== 1 ? 's' : '') : 'No results';
@@ -436,6 +455,7 @@ def _make_search_ui_snippet(lang: str) -> str:
     }};
 
     es.onerror = function(){{
+      if (currentES !== es) return;
       status.textContent = 'Search error';
       if (es){{ es.close(); currentES = null; }}
     }};
@@ -487,7 +507,7 @@ def _make_search_ui_snippet(lang: str) -> str:
 """
 
 
-def _make_livereload_js(token: str) -> str:
+def _make_livereload_js(token: str, *, paired=False) -> str:
     """Return the live-reload JS snippet injected just before </body>.
 
     `token` is the page's HTML mtime at serve time, baked in as a float. The
@@ -499,6 +519,17 @@ def _make_livereload_js(token: str) -> str:
     the incremental shard build + sphinx-autobuild under `make liveall`), so
     only the affected pages' mtimes advance and only those open tabs reload.
     """
+    reload = "location.reload();"
+    if paired:
+        reload = """var current = new URL(location.href);
+                    if (current.searchParams.has('generation')) {
+                        current.searchParams.delete('generation');
+                        current.searchParams.delete('find-query');
+                        current.searchParams.delete('find-options');
+                        location.replace(current.href);
+                    } else {
+                        location.reload();
+                    }"""
     return f"""
 <script>
 /* live-reload injected by tools/serve_docs.py */
@@ -512,7 +543,7 @@ def _make_livereload_js(token: str) -> str:
             .then(function (r) {{ return r.ok ? r.text() : null; }})
             .then(function (t) {{
                 if (t !== null && parseFloat(t) > TOKEN) {{
-                    location.reload();
+                    {reload}
                 }} else {{
                     setTimeout(poll, DELAY);
                 }}
@@ -529,12 +560,20 @@ def _make_livereload_js(token: str) -> str:
 # HTTP handler
 # ---------------------------------------------------------------------------
 
+def _find_options(request):
+    return urllib.parse.urlencode({
+        "regex": int(request.regex), "cs": int(request.case_sensitive), "ww": int(request.whole_word),
+        "field": request.field.value, "limit": request.limit,
+    })
+
+
 class DocsHandler(BaseHTTPRequestHandler):
     build_dir: str = "build"
     lang_dirs: dict[str, str] = {}   # populated in main(); maps lang code → fs dir
     default_lang: str = "en"
     available_langs: list[str] = ["en"]
     quiet: bool = False
+    serving = None
     # Search index constants from ConfigRecord / conf.py (set in main())
     search_index_filename: str = SEARCH_INDEX_FILENAME
     html_builder_name: str = HTML_BUILDER_NAME
@@ -580,7 +619,14 @@ class DocsHandler(BaseHTTPRequestHandler):
         base_dir = self.lang_dirs.get(lang) or os.path.join(self.build_dir, lang)
         return lang, os.path.join(base_dir, sub.lstrip("/"))
 
+    def _watcher_alive(self) -> bool:
+        owner = getattr(self.server, "serving_owner", None)
+        return owner is None or os.getppid() == owner
+
     def do_GET(self) -> None:
+        if not self._watcher_alive():
+            self.send_error(503, "Managed preview is restarting")
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         if getattr(self, "stage6_external_watch", False) and path.startswith("/shared/"):
@@ -647,13 +693,36 @@ class DocsHandler(BaseHTTPRequestHandler):
         base_dir = self.lang_dirs.get(lang) or os.path.join(self.build_dir, lang)
         fs_path = os.path.join(base_dir, sub.lstrip("/"))
 
+        ctype, _ = mimetypes.guess_type(fs_path)
+        ctype = ctype or "application/octet-stream"
+        if self.serving is not None and "html" in ctype:
+            if lang not in self.serving.languages:
+                self._send_404()
+                return
+            qs = urllib.parse.parse_qs(parsed.query)
+            try:
+                generation, token, raw = self.serving.page(lang, fs_path, qs.get("generation", [None])[0])
+            except ExpiredGeneration:
+                self._expired_result(lang, qs.get("find-query", [""])[0],
+                                     qs.get("find-options", [""])[0])
+                return
+            except ValueError:
+                self._send_404()
+                return
+            if not self._watcher_alive():
+                self.send_error(503, "Managed preview is restarting")
+                return
+            if raw is None:
+                self.send_response(404)
+                self.send_header(GENERATION_HEADER, generation)
+                self.end_headers()
+                return
+            self._serve_html(fs_path, lang, ctype, page=(generation, token, raw))
+            return
+
         if not os.path.isfile(fs_path):
             self._send_404()
             return
-
-        # Serve the file, injecting JS for HTML pages
-        ctype, _ = mimetypes.guess_type(fs_path)
-        ctype = ctype or "application/octet-stream"
 
         if "html" in ctype:
             self._serve_html(fs_path, lang, ctype)
@@ -674,7 +743,14 @@ class DocsHandler(BaseHTTPRequestHandler):
         mtime = 0.0
         if target:
             lang, fs_path = self._url_to_fs(target)
-            if fs_path and os.path.isfile(fs_path):
+            if fs_path and self.serving is not None:
+                try:
+                    if lang not in self.serving.languages:
+                        raise ValueError("Language is not in the managed serving view")
+                    mtime = self.serving.page_token(lang, fs_path)
+                except (OSError, ValueError):
+                    mtime = 0.0
+            elif fs_path and os.path.isfile(fs_path):
                 try:
                     mtime = os.path.getmtime(fs_path)
                 except OSError:
@@ -715,8 +791,20 @@ class DocsHandler(BaseHTTPRequestHandler):
         if is_source_language:
             req = dataclasses.replace(req, field=SearchField.MSGID)
         build_dir = Path(self.build_dir)
+        view = None
+        if self.serving is not None:
+            if req.lang not in self.serving.languages:
+                self._send_404()
+                return
+            try:
+                view = self.serving.search_view(req.lang, qs.get("generation", [None])[0])
+            except ExpiredGeneration:
+                self._expired_result(req.lang, req.query, _find_options(req))
+                return
 
         self.send_response(200)
+        if view is not None:
+            self.send_header(GENERATION_HEADER, view.revision)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Accel-Buffering", "no")
@@ -724,6 +812,8 @@ class DocsHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
         def send(data: dict) -> bool:
+            if view is not None:
+                data["generation"] = view.revision
             try:
                 self.wfile.write(
                     f"data: {json.dumps(data, ensure_ascii=False)}\n\n".encode("utf-8")
@@ -737,15 +827,15 @@ class DocsHandler(BaseHTTPRequestHandler):
             send({"done": True, "total": 0})
             return
 
-        idx = load_index_for(
-            build_dir, req.lang,
-            self.search_index_filename,
-            self.html_builder_name,
-            self.default_language,
-        )
-        if idx is None:
-            send({"error": f"index not found for lang={req.lang}", "done": True, "total": 0})
-            return
+        if view is not None:
+            batches = view.index.search(req)
+        else:
+            idx = load_index_for(build_dir, req.lang, self.search_index_filename,
+                                 self.html_builder_name, self.default_language)
+            if idx is None:
+                send({"error": f"index not found for lang={req.lang}", "done": True, "total": 0})
+                return
+            batches = run_parallel_search(idx, req)
 
         debug_log("api/search query=%r lang=%s regex=%s cs=%s ww=%s",
                   req.query, req.lang, req.regex, req.case_sensitive, req.whole_word)
@@ -754,7 +844,7 @@ class DocsHandler(BaseHTTPRequestHandler):
             # Collect all hits so we can sort by score (exact-phrase / msgstr first).
             # Search is typically < 200 ms so collecting before sending is fine.
             all_hits = []
-            for hits in run_parallel_search(idx, req):
+            for hits in batches:
                 all_hits.extend(hits)
             all_hits.sort(key=lambda h: h.score, reverse=True)
 
@@ -780,6 +870,14 @@ class DocsHandler(BaseHTTPRequestHandler):
                 }
                 for h in deduped
             ]
+            if view is not None:
+                query = urllib.parse.urlencode({"generation": view.revision, "find-query": req.query,
+                                                "find-options": _find_options(req)})
+                for item in payload:
+                    link = urllib.parse.urlsplit(item["html_page"])
+                    _, text_fragment, highlight = item["fragment_url"].partition(":~:text=")
+                    fragment = item["section_key"].removeprefix("#") + text_fragment + highlight
+                    item["fragment_url"] = link._replace(query=query, fragment=fragment).geturl()
             if payload and not send({"hits": payload}):
                 return
             total = len(deduped)
@@ -800,6 +898,17 @@ class DocsHandler(BaseHTTPRequestHandler):
         self.send_response(404)
         self.end_headers()
 
+    def _expired_result(self, language, query, options):
+        href = f"/{language}/?" + urllib.parse.urlencode({"ls-q": query, "ls-options": options})
+        body = (f'<p>These Find results are from an older version of the page.</p>'
+                f'<p><a href="{escape(href, quote=True)}">Refresh Find results</a></p>').encode()
+        self.send_response(409)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _serve_static(self, fs_path: str, ctype: str) -> None:
         if getattr(self, "stage6_external_watch", False):
             from shared_stage6_http_preview import serve_revalidated_asset
@@ -816,16 +925,19 @@ class DocsHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def _serve_html(self, fs_path: str, lang: str, ctype: str) -> None:
+    def _serve_html(self, fs_path: str, lang: str, ctype: str, *, page=None) -> None:
         resource_version = None
         if getattr(self, "stage6_external_watch", False):
             from shared_stage6_http_preview import resource_token
             resource_version = resource_token(self.build_dir, lang)
-        with open(fs_path, "rb") as fh:
-            # Atomic publication can replace the path while this response is
-            # in flight. The reload token must describe the bytes we opened.
-            token = os.fstat(fh.fileno()).st_mtime
-            raw = fh.read()
+        if page is None:
+            generation = None
+            with open(fs_path, "rb") as fh:
+                # Match the reload token to the bytes opened for this request.
+                token = os.fstat(fh.fileno()).st_mtime
+                raw = fh.read()
+        else:
+            generation, token, raw = page
         text = _UPSTREAM_SWITCH_SCRIPT.sub("", raw.decode("utf-8", errors="replace"))
 
         # Inject lang-switcher + search UI + live-reload before </body>
@@ -834,7 +946,7 @@ class DocsHandler(BaseHTTPRequestHandler):
             snippet += _make_search_ui_snippet(lang)
         if resource_version is not None:
             token = max(token, resource_version)
-        snippet += _make_livereload_js(f"{token:.6f}")
+        snippet += _make_livereload_js(f"{token:.6f}", paired=generation is not None)
         idx = text.lower().rfind("</body>")
         if idx >= 0:
             text = text[:idx] + snippet + text[idx:]
@@ -843,6 +955,9 @@ class DocsHandler(BaseHTTPRequestHandler):
 
         data = text.encode("utf-8")
         self.send_response(200)
+        if generation is not None:
+            self.send_header(GENERATION_HEADER, generation)
+            self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", f"{ctype}; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -864,9 +979,23 @@ class ThreadedHTTPServer(HTTPServer):
         server_address: tuple[str, int],
         RequestHandlerClass: type,
         max_workers: int = 2,
+        *,
+        serving_owner: int | None = None,
     ) -> None:
         super().__init__(server_address, RequestHandlerClass)
+        self.serving_owner = serving_owner
         self._pool = ThreadPoolExecutor(max_workers=max_workers)
+
+    def get_request(self):
+        connection, address = super().get_request()
+        if self.serving_owner is not None:
+            connection.settimeout(8)
+        return connection, address
+
+    def service_actions(self) -> None:
+        # A killed coordinator cannot keep its resident view aligned with disk.
+        if self.serving_owner is not None and os.getppid() != self.serving_owner:
+            raise KeyboardInterrupt
 
     def process_request(self, request: object, client_address: object) -> None:  # type: ignore[override]
         future = self._pool.submit(
@@ -947,7 +1076,7 @@ def _reload_listener(marker: Path, port: int, listeners: list[int]) -> None:
     print(f"Requested server-only restart on port {port} (PID {pid}).")
 
 
-def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -> None:
+def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool, *, resident=False) -> None:
     """Advertise reload support only while a liveall HTTP listener is ready."""
     reload_supported = live and hasattr(signal, "SIGHUP")
     reload_requested = False
@@ -957,9 +1086,16 @@ def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool) -
         if reload_supported:
             previous_hup = signal.signal(signal.SIGHUP, _request_reload)
             marker.write_text(str(os.getpid()), encoding="ascii")
-        server.serve_forever()
-    except _ReloadServer:
-        reload_requested = True
+        while True:
+            try:
+                server.serve_forever()
+                break
+            except _ReloadServer:
+                if not resident:
+                    reload_requested = True
+                    break
+                # Restart the serving loop without losing the committed view.
+                marker.write_text(str(os.getpid()), encoding="ascii")
     except KeyboardInterrupt:
         debug_log("\nShutting down.")
     finally:
@@ -1021,6 +1157,8 @@ def main() -> None:
                         "not HTML. Use under 'make liveall', where sphinx-autobuild "
                         "already rebuilds HTML — this avoids a double build."
                     ))
+    ap.add_argument("--serving-socket", help=argparse.SUPPRESS)
+    ap.add_argument("--serving-owner", type=int, help=argparse.SUPPRESS)
     ap.add_argument("--stage6-external-watch", action="store_true",
                     help="Stage 6 owns resource and PO events; no duplicate PO watcher")
     group = ap.add_mutually_exclusive_group()
@@ -1037,6 +1175,8 @@ def main() -> None:
                            "Works on all platforms — no shell grep/cut needed."
                        ))
     args = ap.parse_args()
+    if args.serving_socket and args.serving_owner != os.getppid():
+        ap.error("Synchronized Find must be started by its managed watcher")
 
     # --resume: load last-saved options from the state file, then restart.
     if args.resume:
@@ -1161,7 +1301,7 @@ def main() -> None:
     workers = max(2, (os.cpu_count() or 4) - 2)
     try:
         server = ThreadedHTTPServer((args.host, args.port), DocsHandler,
-                                    max_workers=workers)
+                                    max_workers=workers, serving_owner=args.serving_owner)
     except OSError as exc:
         debug_log("Cannot bind to %s:%s — %s", args.host, args.port, exc)
         sys.exit(1)
@@ -1195,7 +1335,7 @@ def main() -> None:
         DocsHandler.html_builder_name = _html_builder_name
         DocsHandler.default_language = _default_language
 
-        for lang in available:
+        for lang in (() if args.serving_socket else available):
             # Pre-warm: load index into cache before first request
             threading.Thread(
                 target=prewarm,
@@ -1237,7 +1377,17 @@ def main() -> None:
     if args.open:
         webbrowser.open(f"{base_url}/{default_lang}/")
 
-    _serve_until_stopped(server, reload_marker, args.no_search_html_rebuild)
+    if args.serving_socket:
+        from shared_live_serving import ServingState, serving_control
+
+        if not args.stage6_external_watch or not _SEARCH_AVAILABLE:
+            raise RuntimeError("Synchronized Find requires the managed watcher and Find")
+        state = ServingState(Path(args.build_dir), {lang: lang_dirs[lang] for lang in built})
+        DocsHandler.serving = state
+        with serving_control(args.serving_socket, state):
+            _serve_until_stopped(server, reload_marker, args.no_search_html_rebuild, resident=True)
+    else:
+        _serve_until_stopped(server, reload_marker, args.no_search_html_rebuild)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ from pathlib import Path
 import pickle
 import tempfile
 
-from common.constants import ENV_MIHR_MULTIDOC, MAX_MIHR_DOCUMENTS
+from common.constants import ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, MAX_MIHR_DOCUMENTS
 from common.semantic_identity import message_key, semantic_digest
 from search.po_parser import entries_from_catalog
 from shared_resource_only_preview import MARKER, managed_root
@@ -78,6 +78,7 @@ class DeferredCache:
     token: tuple
     source: bytes
     payload: dict
+    changes: tuple[dict, ...] = ()
 
     @property
     def generation(self):
@@ -240,8 +241,11 @@ class IncrementalCompiler:
             doc_hashes[slug] = compiler._hash_sub_catalog(updated)
 
         entries = self.cache[receipts.SEARCH_ENTRIES].copy()
-        for identity, entry in zip(changed_messages, entries_from_catalog(changed_messages.values()), strict=True):
-            entries[self.search_positions[identity]] = entry
+        synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
+        for edit, entry in zip(edits, entries_from_catalog(changed_messages.values()), strict=True):
+            entries[self.search_positions[edit['identity']]] = entry
+            if synchronized and multidoc:
+                edit['locations'] = entry.locations
         raw_hash = sha256(source).hexdigest()
         with receipts.transaction(cfg, self.cache, warm=True) as receipt:
             if receipt.interrupted or receipt.signature != signature:
@@ -261,4 +265,4 @@ class IncrementalCompiler:
         self.state.accept(delta)
         self.messages.update(changed_messages)
         self.cache, self.token = payload, token
-        return DeferredCache(cfg, self.root, token, source, payload)
+        return DeferredCache(cfg, self.root, token, source, payload, tuple(edits))

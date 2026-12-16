@@ -1,0 +1,385 @@
+"""Generation-local Find records backed by copy-on-write chunks."""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator, Mapping
+from copy import copy
+from dataclasses import replace
+from itertools import islice
+import json
+import multiprocessing
+from threading import Lock
+from urllib.parse import unquote
+
+from common.semantic_identity import message_key, search_forms
+from .index_builder import _strip_tones
+from .index_loader import _n_workers
+from .index_searcher import search_batch
+from .searchable_record import SearchHit, SearchRequest, SearchableRecord
+
+
+_CHUNK_SIZE = 256
+_REGEX_TIMEOUT = 3
+_MAX_CACHED_SLICES = 1024
+_MAX_CACHED_HITS = 4096
+
+
+def _identity(record):
+    source = ((record.msgid, record.msgid_plural)
+              if record.msgid_plural is not None else record.msgid)
+    return record.semantic_key or message_key(source, record.msgctxt)
+
+
+def _plural_slots(value):
+    if not value.startswith("\0"):
+        raise ValueError("Resident Find requires a compiler plural value")
+    slots = json.loads(value[1:])
+    if not isinstance(slots, list) or not all(isinstance(slot, str) for slot in slots):
+        raise ValueError("Invalid compiler plural value")
+    return tuple(slots)
+
+
+def _replace_values(identity, records, before, after):
+    if any("fuzzy" in record.flags for record in records):
+        raise ValueError("Resident Find cannot update a fuzzy baseline record")
+    if all(record.msgid_plural is None for record in records):
+        if (len(records) != 1 or records[0].msgstr != before or after.startswith("\0")
+                or message_key(records[0].msgid, records[0].msgctxt) != identity):
+            raise ValueError("Resident Find translation differs from the compiler baseline")
+        return [replace(records[0], msgstr=after, msgstr_stripped=_strip_tones(after))]
+
+    old_forms, new_forms = _plural_slots(before), _plural_slots(after)
+    if not identity.startswith("\0") or not any(old_forms) or not any(new_forms):
+        raise ValueError("Invalid plural compiler delta")
+    parts = json.loads(identity[1:])
+    if not isinstance(parts, list) or len(parts) != 2:
+        raise ValueError("Invalid plural compiler identity")
+    context, source = parts
+    if (not isinstance(source, list) or len(source) != 2
+            or not all(isinstance(value, str) for value in source)
+            or len(old_forms) != len(new_forms)):
+        raise ValueError("Resident Find cannot change the plural shape")
+    singular, plural = source
+    expected = Counter(search_forms(singular, old_forms[0], plural, old_forms))
+    actual = Counter((record.msgid, record.msgstr, record.plural_index) for record in records)
+    if actual != expected or any(
+        type(record.plural_index) is not int or record.msgctxt != context
+        or record.msgid_plural != plural or record.msgstr_plural != old_forms
+        for record in records
+    ):
+        raise ValueError("Resident Find plural views differ from the compiler baseline")
+    replaced = []
+    for record in records:
+        value = new_forms[record.plural_index]
+        replaced.append(replace(record, msgstr=value, msgstr_stripped=_strip_tones(value),
+                                msgstr_plural=new_forms))
+    return replaced
+
+
+def _location_counts(locations):
+    if (not isinstance(locations, (list, tuple)) or not all(
+        isinstance(location, (list, tuple)) and len(location) == 2
+        and isinstance(location[0], str) and location[0]
+        and type(location[1]) is int and location[1] >= 0 for location in locations
+    )):
+        raise ValueError("Invalid resident Find occurrence locations")
+    return Counter(tuple(location) for location in locations)
+
+
+def _records(chunks, chunk_size, start, stop):
+    first, offset = divmod(start, chunk_size)
+    for number in range(first, (stop - 1) // chunk_size + 1):
+        chunk = chunks[number]
+        end = min(len(chunk), stop - number * chunk_size)
+        yield from islice(chunk, offset, end)
+        offset = 0
+
+
+def _search(chunks, chunk_size, ranges, request, cached=None):
+    if not ranges or not request.query or request.limit <= 0:
+        return
+    limit = max(1, request.limit // len(ranges))
+    matcher = (request.query, request.regex, request.case_sensitive,
+               request.whole_word, request.field, limit)
+    remaining = request.limit
+    for start, stop in ranges:
+        if cached is None:
+            hits = search_batch((_records(chunks, chunk_size, start, stop), *matcher))
+        else:
+            hits = cached.batch(chunks, chunk_size, start, stop, matcher)
+        if hits:
+            batch = hits[:remaining]
+            remaining -= len(batch)
+            yield batch
+            if not remaining:
+                return
+
+
+class _RegexResults:
+    """Cache bounded matcher prefixes for the most recent immutable request."""
+
+    def __init__(self):
+        self._query = None
+        self._entries = {}
+        self._hits = 0
+
+    def prepare(self, request, ranges, changed):
+        query = (request, ranges)
+        if query != self._query:
+            self._query = query
+            self._entries.clear()
+            self._hits = 0
+        elif changed:
+            changed_chunks = {number for number, _ in changed}
+            for key in tuple(self._entries):
+                if key[0] in changed_chunks:
+                    self._hits -= len(self._entries.pop(key))
+
+    def batch(self, chunks, chunk_size, start, stop, matcher):
+        limit = matcher[-1]
+        hits = []
+        first, offset = divmod(start, chunk_size)
+        for number in range(first, (stop - 1) // chunk_size + 1):
+            chunk = chunks[number]
+            end = min(len(chunk), stop - number * chunk_size)
+            key = number, offset, end
+            saved = self._entries.get(key)
+            if saved is None:
+                # Keep the fixed batch cap. If earlier slices lose matches,
+                # a later slice can contribute more hits on the next query.
+                saved = search_batch((islice(chunk, offset, end), *matcher))
+                if (len(self._entries) < _MAX_CACHED_SLICES
+                        and self._hits + len(saved) <= _MAX_CACHED_HITS):
+                    self._entries[key] = saved
+                    self._hits += len(saved)
+            hits.extend(saved[:limit - len(hits)])
+            if len(hits) == limit:
+                break
+            offset = 0
+        return hits
+
+
+def _regex_worker(connection, chunk_size):
+    """Keep private resident chunks and run Python regex outside the HTTP process."""
+    chunks = []
+    cached = _RegexResults()
+    with connection:
+        while True:
+            try:
+                count, changes, ranges, request = connection.recv()
+            except EOFError:
+                return
+            if len(chunks) != count:
+                chunks = [None] * count
+            for number, chunk in changes:
+                chunks[number] = chunk
+            try:
+                cached.prepare(request, ranges, changes)
+                batches = list(_search(chunks, chunk_size, ranges, request, cached))
+            except (ValueError, RuntimeError) as exc:
+                connection.send((False, str(exc)))
+            else:
+                connection.send((True, batches))
+
+
+class _RegexWorker:
+    """One lazy worker for a lineage of views, with incremental chunk transfer."""
+
+    def __init__(self, chunk_size):
+        self._chunk_size = chunk_size
+        self._lock = Lock()
+        self._chunks = ()
+        self._process = None
+        self._connection = None
+
+    def _start(self):
+        context = multiprocessing.get_context("spawn")
+        parent, child = context.Pipe()
+        process = context.Process(target=_regex_worker, args=(child, self._chunk_size),
+                                  name="manual-find-regex", daemon=True)
+        try:
+            process.start()
+        except BaseException:
+            parent.close()
+            raise
+        finally:
+            child.close()
+        self._process, self._connection = process, parent
+
+    def _stop(self):
+        if self._connection is not None:
+            self._connection.close()
+            self._connection = None
+            self._process.join(0.1)
+            if self._process.is_alive():
+                self._process.terminate()
+                self._process.join(0.2)
+            if self._process.is_alive():
+                self._process.kill()
+                self._process.join()
+            self._process.close()
+            self._process = None
+            self._chunks = ()
+
+    def close(self):
+        with self._lock:
+            self._stop()
+
+    def __del__(self):
+        self.close()
+
+    def search(self, chunks, ranges, request):
+        if not self._lock.acquire(timeout=_REGEX_TIMEOUT):
+            raise TimeoutError("The Find regex worker is busy")
+        try:
+            if self._connection is None:
+                self._start()
+            known = self._chunks
+            changes = [(number, chunk) for number, chunk in enumerate(chunks)
+                       if len(known) != len(chunks) or chunk is not known[number]]
+            try:
+                self._connection.send((len(chunks), changes, ranges, request))
+                if not self._connection.poll(_REGEX_TIMEOUT):
+                    raise TimeoutError("Find regular expression exceeded the search time limit")
+                ok, result = self._connection.recv()
+            except (EOFError, OSError):
+                self._stop()
+                raise
+            self._chunks = chunks
+            if not ok:
+                raise ValueError(result)
+            return result
+        finally:
+            self._lock.release()
+
+
+class ResidentIndex:
+    """A pinned Find view. Searches have no dependency on later generations.
+
+    Records and their mutable legacy fields are copied once when warming from
+    the existing index. Later views share all untouched records, the identity
+    map and saved search partition boundaries.
+    """
+
+    __slots__ = ("_language", "_chunks", "_positions", "_ranges", "_regex", "_chunk_size")
+
+    def __init__(self, records: Iterable[SearchableRecord], language: str):
+        self._language = language
+        self._chunk_size = _CHUNK_SIZE
+        self._regex = _RegexWorker(self._chunk_size)
+        chunks = []
+        positions = defaultdict(list)
+        current = []
+        size = 0
+        for record in records:
+            positions[_identity(record)].append((len(chunks), len(current)))
+            current.append(replace(record, locations=list(record.locations),
+                                   html_pages=list(record.html_pages),
+                                   section_keys=list(record.section_keys),
+                                   flags=list(record.flags)))
+            size += 1
+            if len(current) == self._chunk_size:
+                chunks.append(tuple(current))
+                current = []
+        if current:
+            chunks.append(tuple(current))
+        self._chunks = tuple(chunks)
+        self._positions = {identity: tuple(matches) for identity, matches in positions.items()}
+
+        workers = _n_workers()
+        span = max(1, size // workers)
+        self._ranges = tuple(
+            (start, size if number == workers - 1 else min(size, start + span))
+            for number in range(workers)
+            if (start := number * span) < size
+        )
+
+    def updated(self, changes: Iterable[Mapping]) -> ResidentIndex:
+        """Prepare changed values and verify every indexed document route."""
+        replacements = {}
+        seen = set()
+        for row in changes:
+            if not isinstance(row, Mapping):
+                raise ValueError("Invalid resident Find delta row")
+            identity = row.get("identity")
+            before, after, owners = row.get("before"), row.get("after"), row.get("documents")
+            if (not all(isinstance(value, str) and value for value in (identity, before, after))
+                    or identity in seen or before == after
+                    or not isinstance(owners, (list, tuple)) or not owners
+                    or not all(isinstance(doc, str) and doc for doc in owners)):
+                raise ValueError("Invalid resident Find delta")
+            seen.add(identity)
+            positions = self._positions.get(identity)
+            if positions is None:
+                raise ValueError("Resident Find lacks the compiler identity")
+            routes = {f"/{self._language}/{doc}.html" for doc in owners}
+            records = [self._chunks[chunk][offset] for chunk, offset in positions]
+            if any(len(record.locations) != len(record.html_pages)
+                   or len(record.section_keys) != len(record.html_pages)
+                   or set(record.html_pages) != routes for record in records):
+                raise ValueError("Resident Find routes differ from the verified compiler owners")
+            if "locations" in row:
+                expected = _location_counts(row["locations"])
+                if any(_location_counts(record.locations) != expected for record in records):
+                    raise ValueError("Resident Find occurrences differ from the accepted compiler delta")
+            for (chunk, offset), replacement in zip(
+                    positions, _replace_values(identity, records, before, after), strict=True):
+                if chunk not in replacements:
+                    replacements[chunk] = list(self._chunks[chunk])
+                replacements[chunk][offset] = replacement
+
+        if not replacements:
+            return self
+        chunks = list(self._chunks)
+        for number, records in replacements.items():
+            chunks[number] = tuple(records)
+        view = copy(self)
+        view._chunks = tuple(chunks)
+        return view
+
+    def _anchors_for(self, records):
+        anchors = defaultdict(set)
+        prefix = f"/{self._language}/"
+        for record in records:
+            for page, anchor in zip(record.html_pages, record.section_keys, strict=True):
+                if not page.startswith(prefix) or not page.endswith(".html"):
+                    raise ValueError("Resident Find anchor has an invalid page route")
+                document = page.removeprefix(prefix).removesuffix(".html")
+                values = anchors[document]
+                anchor = unquote(anchor.removeprefix("#"))
+                if anchor:
+                    values.add(anchor)
+        return {document: frozenset(values) for document, values in anchors.items()}
+
+    def changed_anchors(self, changes: Iterable[Mapping]) -> dict[str, frozenset[str]]:
+        """Return changed records' anchors for validation against staged pages."""
+        records = []
+        for row in changes:
+            positions = self._positions.get(row["identity"])
+            if positions is None:
+                raise ValueError("Resident Find lacks the compiler identity")
+            records.extend(self._chunks[chunk][offset] for chunk, offset in positions)
+        return self._anchors_for(records)
+
+    def route_anchors(self) -> dict[str, frozenset[str]]:
+        """Project all routes for native reconciliation, including legacy pseudo paths.
+
+        An empty anchor set still represents a route that must exist. Legacy
+        included-source pseudo paths remain explicit so callers can distinguish
+        pre-existing invalid links from newly advertised unavailable pages.
+        """
+        return self._anchors_for(record for chunk in self._chunks for record in chunk)
+
+    def close(self):
+        """Stop the lineage's worker on serving shutdown."""
+        self._regex.close()
+
+    def search(self, request: SearchRequest) -> Iterator[list[SearchHit]]:
+        """Use the existing matcher, isolating arbitrary regex queries."""
+        if not self._ranges or not request.query or request.limit <= 0:
+            return
+        if request.regex:
+            yield from self._regex.search(self._chunks, self._ranges, request)
+        else:
+            yield from _search(self._chunks, self._chunk_size, self._ranges, request)

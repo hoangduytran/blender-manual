@@ -328,3 +328,65 @@ def test_replacing_native_index_during_ack_preserves_pending_generation(workspac
     assert ticket(workspace.cfg) == pending
     workspace.render()
     assert ticket(workspace.cfg).documents == ()
+
+
+def test_synchronized_native_recovery_after_first_page_replace(workspace, monkeypatch):
+    """A real renderer exit after visibility cannot expose mismatched pages."""
+    from tempfile import TemporaryDirectory
+
+    from common.constants import ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, SearchField
+    from search.index_builder import _strip_tones, write_index
+    from search.searchable_record import SearchRequest, SearchableRecord
+    from shared_live_serving import ServingState, serving_control
+
+    messages = dict(zip(('y', 'z'), DISTINCT[:2], strict=True))
+    before = {key: f'Đoạn văn nền ban đầu số {i}.' for i, key in enumerate(DISTINCT[:2])}
+    after = {key: f'Nội dung vừa cập nhật số {i}.' for i, key in enumerate(DISTINCT[:2])}
+    files = {doc: workspace.record.output_dir / f'{doc}.html' for doc in messages}
+
+    def store_records(values):
+        records = [
+            SearchableRecord(key, values[key], _strip_tones(key), _strip_tones(values[key]),
+                             [(f'manual/{doc}.rst', 4)], [f'/vi/{doc}.html'], [doc],
+                             msgctxt=None, semantic_key=key)
+            for doc, key in messages.items()
+        ]
+        write_index(records, workspace.record.output_dir / 'searchindex.pkl.gz')
+
+    store_records(before)
+    state = ServingState(workspace.config.build_root, {'vi': workspace.record.output_dir})
+    with TemporaryDirectory(prefix='test-serving-', dir='/tmp') as owner:
+        endpoint = str(Path(owner) / 'control')
+        with serving_control(endpoint, state):
+            monkeypatch.setenv(ENV_MIHR_SYNC_FIND, '1')
+            monkeypatch.setenv(ENV_SERVING_SOCKET, endpoint)
+            compiled = workspace.change(after)
+            pending = ticket(workspace.cfg)
+            old = state.search_view('vi')
+            state.prepare('vi', compiled.token[:3], compiled.changes)
+            workspace.render('exit-z.html', status=83)
+
+            current = state.search_view('vi')
+            assert current.revision != old.revision
+            assert ticket(workspace.cfg) == pending
+            for doc, key in messages.items():
+                generation, _, body = state.page('vi', files[doc])
+                assert generation == current.revision
+                assert after[key].encode() in body
+                assert before[key].encode() not in body
+            assert before[messages['z']].encode() in files['z'].read_bytes()
+            request = SearchRequest(query='Nội dung vừa cập nhật', regex=False,
+                                    field=SearchField.MSGSTR, lang='vi')
+            assert not list(old.index.search(request))
+            assert {item.msgstr for batch in current.index.search(request) for item in batch} == set(after.values())
+
+            state.native_begin('vi')
+            workspace.render()
+            assert compiled.persist()
+            store_records(after)
+            state.native_commit('vi')
+            assert not ticket(workspace.cfg).documents
+            assert {item.msgstr for batch in state.search_view('vi').index.search(request)
+                    for item in batch} == set(after.values())
+            for doc, key in messages.items():
+                assert after[key].encode() in files[doc].read_bytes()

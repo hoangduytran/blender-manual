@@ -1,6 +1,7 @@
 """Stage one language's changed pages against a single environment and index."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,8 @@ import time
 
 from sphinx.search import js_index
 
-from common.constants import MAX_MIHR_DOCUMENTS
+from common.constants import ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
+from shared_live_serving import serving_call
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
     NATIVE_INDEX, _baseline_current, _index_terms, _pickle_doctree, _replace_leaves,
@@ -125,7 +127,7 @@ def _publish(stage, target, before):
     return _version(target)
 
 
-def _prepare_one(app, proof, doc, baseline, changes, stage, index):
+def _prepare_one(app, proof, doc, baseline, changes, stage, index, *, synchronized):
     paths = proof.routes[doc]
     update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths['html'],
                               proof.cfg.shard_lc_dir / (doc + '.mo'), baseline['paragraphs'], changes)
@@ -138,11 +140,19 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index):
         if records != app.env.repeatable_records.get(doc):
             raise RuntimeError(f'Native REPEAT output has changed for {doc}')
     _write_stage(stage / 'page', paths['html'], lambda stream: stream.write(update.body))
-    _write_stage(stage / 'tree', paths['doctree'], lambda stream: _pickle_doctree(update.doctree, stream))
-    index.add(app, doc, update.doctree)
+    tree = update.doctree
+    if index is not None:
+        _stage_native_tree(app, doc, paths, stage, index, tree)
+        tree = None
+    digest = sha256(update.body).hexdigest() if synchronized else None
+    return update.paragraphs, len(update.replacements), digest, tree
+
+
+def _stage_native_tree(app, doc, paths, stage, index, tree):
+    _write_stage(stage / 'tree', paths['doctree'], lambda stream: _pickle_doctree(tree, stream))
+    index.add(app, doc, tree)
     app.env._pickled_doctree_cache.pop(doc, None)
     app.env._write_doc_doctree_cache.pop(doc, None)
-    return update.paragraphs, len(update.replacements)
 
 
 def reconcile_generation(app, proof, directory, stage):
@@ -180,15 +190,49 @@ def reconcile_generation(app, proof, directory, stage):
     if any(stamp is None or stamp[0] != device for stamp in destinations):
         return False
     index_path = Path(app.outdir) / NATIVE_INDEX
-    index = NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
-    retained, pending, updated = dict(candidates), {}, 0
+    endpoint = os.environ.get(ENV_SERVING_SOCKET)
+    single_early_page = bool(endpoint and len(proof.routes) == 1)
+    index = None if single_early_page else NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
+    retained, pending, digests, updated = dict(candidates), {}, {}, 0
     for number, doc in enumerate(proof.routes):
         target_stage = staged / str(number)
         target_stage.mkdir()
         pending[doc] = target_stage
-        table, count = _prepare_one(app, proof, doc, candidates[doc], changes[doc], target_stage, index)
+        table, count, digest, deferred_tree = _prepare_one(
+            app, proof, doc, candidates[doc], changes[doc], target_stage, index,
+            synchronized=bool(endpoint),
+        )
+        if endpoint:
+            digests[doc] = digest
         updated += count
         retained[doc] = {'sources': proof.sources[doc], 'paragraphs': table}
+    if endpoint:
+        for row in proof.inputs['changes']:
+            actual = Counter((source, line) for doc in row['documents']
+                             for source, line, *_ in retained[doc]['paragraphs'][row['identity']])
+            expected = Counter((source.removeprefix('manual/'), line) for source, line in row.get('locations', ()))
+            if actual != expected:
+                raise RuntimeError('Find and MIHR occurrence scopes differ')
+        # The serving process already prepared Find from this compiler delta.
+        # Both become visible before the shared durable environment is written.
+        proof.check_inputs(app)
+        if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
+                or _version(proof.environment) != proof.before_env):
+            raise RuntimeError('A target changed before synchronized publication')
+        ticket = proof.ticket
+        print(f'MIHR synchronized HTML staged {ticket.language} compiler generation '
+              f'{ticket.generation} at {time.monotonic_ns()} '
+              f'({(time.perf_counter() - started) * 1000:.3f} ms)', flush=True)
+        serving_call(endpoint, 'commit', language=ticket.language,
+                     key=[ticket.epoch, ticket.generation, ticket.fingerprint],
+                     files={doc: str(path / 'page') for doc, path in pending.items()},
+                     digests=digests)
+    if single_early_page:
+        # Only the singleton path retains a tree. Larger generations still
+        # stage and release each tree in turn to bound working memory.
+        index = NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
+        _stage_native_tree(app, doc, proof.routes[doc], target_stage, index, deferred_tree)
+        del deferred_tree
     indexed = index.stage(staged / 'index', index_path)
     index_loaded = index.frozen is not None
     del index

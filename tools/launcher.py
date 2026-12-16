@@ -158,10 +158,11 @@ def announce(config: MultiLanguageBuildConfig, *, write: bool, verbose: bool = T
 # Process helpers
 # ---------------------------------------------------------------------------
 
-def _run_render_process(argv: Sequence[str], env: dict[str, str]) -> int:
+def _run_render_process(argv: Sequence[str], env: dict[str, str], *, pass_fds=()) -> int:
     # Parallel Sphinx workers share the parent's write-proof directory and
     # environment pickle. They must stop before the caller discards its proof.
-    with subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, start_new_session=True) as process:
+    with subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, start_new_session=True,
+                          pass_fds=pass_fds) as process:
         try:
             return process.wait()
         finally:
@@ -184,20 +185,20 @@ def _run_render_process(argv: Sequence[str], env: dict[str, str]) -> int:
                     break
 
 
-def run(argv: Sequence[str], env: dict[str, str], *, check: bool = True) -> int:
+def run(argv: Sequence[str], env: dict[str, str], *, check: bool = True, pass_fds=()) -> int:
     print("+", commands.describe_argv(argv), flush=True)
     if env.get(RENDER_PROOF_ENV):
-        status = _run_render_process(argv, env)
+        status = _run_render_process(argv, env, pass_fds=pass_fds)
     else:
-        status = subprocess.run(list(argv), cwd=PROJECT_ROOT, env=env).returncode
+        status = subprocess.run(list(argv), cwd=PROJECT_ROOT, env=env, pass_fds=pass_fds).returncode
     if check and status != 0:
         raise SystemExit(status)
     return status
 
 
-def spawn(argv: Sequence[str], env: dict[str, str]) -> subprocess.Popen:
+def spawn(argv: Sequence[str], env: dict[str, str], *, pass_fds=()) -> subprocess.Popen:
     print("+", commands.describe_argv(argv), "&", flush=True)
-    return subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env)
+    return subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, pass_fds=pass_fds)
 
 
 def terminate_all(children: Sequence[subprocess.Popen]) -> None:
