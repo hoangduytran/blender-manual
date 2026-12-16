@@ -65,6 +65,7 @@ from common.constants import (  # type: ignore[import-not-found]
     ENV_LANGUAGE,
     ENV_LANGUAGES,
     ENV_LIVE,
+    ENV_MIHR_PROFILE,
     ENV_NO_INTERSPHINX,
     ENV_NO_TOUCH_RST,
     ENV_OPEN_BROWSER,
@@ -131,6 +132,11 @@ SNAPSHOT_FILENAME = BUILD_CONFIG_SNAPSHOT_FILENAME
 # ---------------------------------------------------------------------------
 
 _FALSE_WORDS = frozenset({"0", "false", "no", "off"})
+
+
+def mihr_profiling_enabled() -> bool:
+    """Read the profiling switch without changing build or cache identities."""
+    return os.environ.get(ENV_MIHR_PROFILE) == "1"
 
 
 def _flag(environ: Mapping[str, str], name: str, default: bool) -> bool:

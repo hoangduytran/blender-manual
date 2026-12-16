@@ -8,10 +8,12 @@ from pathlib import Path
 import resource
 import time
 
+from common.build_config import mihr_profiling_enabled
+
 
 class RenderProfile:
     def __init__(self, proof):
-        self.enabled = os.environ.get('BF_LIVEHTML_MIHR_PROFILE') == '1'
+        self.enabled = mihr_profiling_enabled()
         self.request = Path(proof).name if self.enabled else None
 
     def point(self, phase, **fields):
