@@ -240,3 +240,30 @@ python3 -B -m pytest -q tests/translations/test_mihr_grouped_native.py
 Clear `BF_LIVEHTML_MIHR_GROUPED` to restore the previous single-paragraph
 authoritative mode. The next save can establish a native seed in that mode
 if the saved paragraph proof belongs to grouped mode.
+
+## Multi-document authoritative MIHR
+
+Use `BF_LIVEHTML_MIHR_MULTIDOC=1` with the existing MIHR, fragment,
+authoritative and grouped flags in a disposable managed root. Compare with
+the same grouped flags and the multi-document flag cleared. Use a separate
+scoped native lane for the exact same edits and restorations.
+
+The bounded fast path covers up to 50 changed records and 12 document
+owners in a language generation. The initial native save establishes the
+occurrence map for the affected scope. Use the same seeded document pool
+for timing. Later direct saves can edit subsets of that pool. A native
+revalidation establishes a fresh pool. An unproved occurrence, untrusted
+dependency or mismatched output takes native processing for the complete
+generation.
+
+The watcher logs `MIHR multi-document state published` and
+`MIHR multi-document timings` with fragment, document and publication
+counts. The verification uses the full current compiler ticket. The
+coordinator acknowledges only after all pages, doctrees, the native index
+and the shared language environment are verified. HTTP readers can observe
+different revisions of individual pages during the brief publication loop.
+
+Clear the multi-document flag to return to the previous grouped
+single-document renderer. It may require a fresh native baseline after
+switching modes. Keep the pending receipt and build root in place if a
+publication was interrupted.

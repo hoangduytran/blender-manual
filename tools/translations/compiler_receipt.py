@@ -13,8 +13,9 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import stat
 import tempfile
-from common.constants import ENV_LIVEHTML_MIHR
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, MAX_MIHR_DOCUMENTS
 from translations import pending_invalidations as pending
 
 SCHEMA = 1
@@ -30,7 +31,10 @@ _ACTIVE = ContextVar('compiler_receipt', default=None)
 
 
 def input_signature(path):
-    st = path.stat()
+    return _file_signature(path.stat())
+
+
+def _file_signature(st):
     return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
 
 
@@ -151,12 +155,19 @@ class Receipt:
             self.interrupted = True
             self.recovery.update(set(previous['planned_shards']) - {ORPHAN})
         self.track_pending_mo = os.environ.get(ENV_LIVEHTML_MIHR) == '1'
-        if self.track_pending_mo and len(self.state['pending']) == 1 and self.previous_compilation:
-            document, = self.state['pending']
-            signature = self.pending_mo(document)
-            if signature is not None and previous.get(PENDING_MO) != {document: signature}:
+        self.track_multidoc_mo = self.track_pending_mo and os.environ.get(ENV_MIHR_MULTIDOC) == '1'
+        if self.previous_compilation:
+            documents = self.state['pending']
+            signatures = self.pending_mos(documents)
+            expected = previous.get(PENDING_MO)
+            if self.track_multidoc_mo and len(documents) <= MAX_MIHR_DOCUMENTS:
+                expected = expected if isinstance(expected, dict) else {}
+                mismatches = {doc for doc in documents if signatures.get(doc) != expected.get(doc)}
+            else:
+                mismatches = set(signatures) if signatures and expected != signatures else set()
+            if mismatches:
                 self.interrupted = True
-                self.recovery.add(document)
+                self.recovery.update(mismatches)
         self.corrupt = corrupt
         self.prepared_state = None
         self.existing_slugs = None
@@ -173,9 +184,20 @@ class Receipt:
         if path.is_symlink():
             raise RuntimeError(f'Linked compiler shard refused: {path}')
         try:
+            if self.track_multidoc_mo:
+                st = path.lstat()
+                if path.resolve() != path or not stat.S_ISREG(st.st_mode):
+                    raise RuntimeError(f'Invalid compiler shard refused: {path}')
+                return _file_signature(st)
             return input_signature(path)
         except FileNotFoundError:
             return None
+
+    def pending_mos(self, documents):
+        if (not self.track_pending_mo or len(documents) > MAX_MIHR_DOCUMENTS
+                or (len(documents) != 1 and not self.track_multidoc_mo)):
+            return {}
+        return {doc: signature for doc in sorted(documents) if (signature := self.pending_mo(doc)) is not None}
 
     def check_input(self):
         if input_signature(self.cfg.po_path) != self.signature:
@@ -285,11 +307,9 @@ class Receipt:
                    reconciliation_required=bool(self.recovery or self.old is None))
         if self.track_pending_mo and self.fragment_base is not None and not self.interrupted:
             rec[pending.FRAGMENT_BASE] = self.fragment_base
-        if self.track_pending_mo and len(state['pending']) == 1:
-            document, = state['pending']
-            signature = self.pending_mo(document)
-            if signature is not None:
-                rec[PENDING_MO] = {document: signature}
+        signatures = self.pending_mos(state['pending'])
+        if signatures:
+            rec[PENDING_MO] = signatures
         if scoped_changes is not None:
             rec[CACHE_DEFERRED] = True
         durable_json(self.path, rec)

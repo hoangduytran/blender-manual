@@ -37,8 +37,12 @@ class CaptureFragmentSource(SphinxTransform):
     default_priority = 19
 
     def apply(self, **kwargs):
+        doc = self.env.current_document.docname
+        multi = getattr(self.app, '_mihr_multi', None)
+        if multi is not None:
+            multi.capture(doc, self.document)
         fragment = getattr(self.app, '_mihr_fragment', None)
-        if fragment is not None and self.env.current_document.docname == fragment.proof.doc:
+        if fragment is not None and doc == fragment.proof.doc:
             fragment.capture(self.document)
 
 

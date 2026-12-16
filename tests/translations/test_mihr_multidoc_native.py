@@ -1,0 +1,330 @@
+"""A complete multi-document generation against an independent native Sphinx build."""
+
+import json
+import os
+from pathlib import Path
+import pickle
+import subprocess
+import sys
+from unittest.mock import patch
+
+import pytest
+from sphinx.search import js_index
+
+import test_stage7b_identity_native as fixture
+from common import build_commands
+from common.constants import (
+    ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
+)
+from shared_resource_only_preview import MARKER
+from translations.compiler_receipt import receipt_path
+from translations.incremental_compiler import IncrementalCompiler
+from translations.mihr_reconciliation import ReconciliationError
+from translations.pending_invalidations import FRAGMENT_BASE, ticket
+from translations.render_acknowledgement import MIHR_DURABLE_RENDER, run_sphinx
+
+
+_WORKER = '''
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from common.build_config import MultiLanguageBuildConfig
+from common.constants import ENV_BUILD_CONFIG
+from sphinx.application import Sphinx
+from sphinx.util.docutils import docutils_namespace, patch_docutils
+from translations.mihr_multi_render import reconcile_generation
+from translations.render_acknowledgement import RENDER_PROOF_ENV
+
+cfg = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
+lang = cfg.for_language('vi')
+with TemporaryDirectory(prefix='.prewarmed-environment-', dir=lang.doctree_dir) as stage, patch_docutils(cfg.source_dir), docutils_namespace():
+    app = Sphinx(cfg.source_dir, cfg.source_dir, lang.output_dir, lang.doctree_dir, 'html',
+                 confoverrides={'language': 'vi'}, parallel=1)
+    mode = sys.argv[1]
+    if mode.startswith('exit-') and mode != 'exit-after':
+        target = mode.removeprefix('exit-')
+        original = os.replace
+        def stop_at_next_file(source, destination):
+            if Path(destination).name == target:
+                os._exit(83)
+            original(source, destination)
+        os.replace = stop_at_next_file
+    if not reconcile_generation(app, app._mihr_multi, Path(os.environ[RENDER_PROOF_ENV]), Path(stage)):
+        sys.exit(84)
+    if mode == 'exit-after':
+        os._exit(83)
+'''
+
+
+DISTINCT = ('An independent first paragraph.', 'An independent second paragraph.',
+            'An independent third paragraph.')
+SHARED = 'This repeated standalone message belongs to several pages.'
+INCLUDED = 'This message comes from the source fragment.'
+
+
+class NativeWorkspace(fixture.NativeIdentityTests):
+    __test__ = False
+
+    def setUp(self):
+        super().setUp()
+        (self.src / 'x.rst').write_text('Index\n=====\n\n.. toctree::\n\n   y\n   z\n   w\n', encoding='utf-8')
+        (self.src / 'shared.rst.frag').write_text(INCLUDED + '\n', encoding='utf-8')
+        for doc, msgid, repeat in zip(('y', 'z', 'w'), DISTINCT, (2, 1, 1), strict=True):
+            heading = doc.upper() + '\n=\n\n'
+            (self.src / (doc + '.rst')).write_text(
+                heading + msgid + '\n\n' + (SHARED + '\n\n') * repeat + '.. include:: shared.rst.frag\n',
+                encoding='utf-8',
+            )
+            self.catalog.add(msgid, f'Nội dung riêng của trang {doc}.', locations=[(f'manual/{doc}.rst', 4)])
+        self.catalog.add(SHARED, 'Nội dung được lặp lại trong các trang.',
+                         locations=[('manual/y.rst', 6), ('manual/y.rst', 8),
+                                    ('manual/z.rst', 6), ('manual/w.rst', 6)])
+        self.catalog.add(INCLUDED, 'Nội dung được lấy từ đoạn chèn.', locations=[('manual/shared.rst.frag', 1)])
+        self.source_before = {path.name: fixture.fingerprint(path) for path in self.src.glob('*.rst')}
+        self.write()
+        self.config.write_snapshots()
+        self.record = self.config.for_language('vi')
+        (self.src / 'conf.py').write_text(
+            f"import sys\nsys.path.insert(0, {str(fixture.REPO / 'build_files/extensions')!r})\n"
+            "extensions = ['i18n_shards']\nhtml_theme = 'basic'\nmaster_doc = 'x'\ngettext_compact = False\n"
+            f"locale_dirs = {[str(self.cfg.shard_root)]!r}\n",
+            encoding='utf-8',
+        )
+        self.compile()
+        self.render(durable=False)
+        (self.config.build_root / MARKER).touch()
+        self.compile()
+        self.compiler = IncrementalCompiler(self.cfg)
+        assert self.compiler.prime()
+        seeded = self.change({key: f'Đoạn văn nền ban đầu số {i}.' for i, key in enumerate(DISTINCT)})
+        self.render()
+        assert seeded.persist()
+        self.receipt = receipt_path(self.cfg)
+        base = json.loads(self.receipt.read_bytes()).get(FRAGMENT_BASE)
+        assert base and set(base['documents']) == {'y', 'z', 'w'}, base
+
+    def change(self, values):
+        for key, value in values.items():
+            self.catalog.get(key).string = value
+        self.write()
+        result = self.compiler.compile()
+        assert result is not None
+        return result
+
+    def render(self, mode=None, *, status=0, durable=True, with_ticket=True, before_ack=None):
+        env = build_commands.child_environment(self.config, 'vi')
+        if durable:
+            env[MIHR_DURABLE_RENDER] = '1'
+        if mode is None:
+            argv = build_commands.sphinx_build_argv(self.config, 'vi', jobs='1')
+            argv[:1] = [sys.executable, '-m', 'sphinx']
+        else:
+            argv = [sys.executable, '-B', '-c', _WORKER, mode]
+
+        def run(command, environment, *, check=False):
+            process = subprocess.run(command, env=environment, capture_output=True, text=True)
+            self.log = process.stdout + process.stderr
+            assert process.returncode == status, self.log
+            return process.returncode
+
+        if with_ticket:
+            return run_sphinx(self.config, 'vi', argv, env, run, require_complete=True, before_ack=before_ack)
+        return run(argv, env)
+
+    def artifacts(self):
+        out, trees = self.record.output_dir, self.record.doctree_dir
+        return {p: p.read_bytes() for p in (
+            *(out / (doc + '.html') for doc in ('x', 'y', 'z', 'w')),
+            *(trees / (doc + '.doctree') for doc in ('x', 'y', 'z', 'w')),
+            out / 'searchindex.js', trees / 'environment.pickle', self.receipt,
+        )}
+
+
+@pytest.fixture
+def workspace():
+    state = NativeWorkspace()
+    with patch.dict(os.environ, {flag: '1' for flag in (
+        ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
+    )}):
+        try:
+            state.setUp()
+            yield state
+        finally:
+            state.doCleanups()
+
+
+def test_shared_repeated_included_and_distinct_edits_match_native(workspace):
+    updates = {DISTINCT[0]: 'Đoạn đầu sử dụng từ xylophon.',
+               SHARED: 'Đây là nội dung chung đã chỉnh sửa.',
+               INCLUDED: 'Câu trong đoạn chèn được sửa đồng thời.'}
+    compiled = workspace.change(updates)
+    assert ticket(workspace.cfg).documents == ('w', 'y', 'z')
+    before = workspace.artifacts()
+    workspace.render('apply')
+    after = workspace.artifacts()
+    timing = next(json.loads(line.split('MIHR multi-document timings ', 1)[1])
+                  for line in workspace.log.splitlines() if line.startswith('MIHR multi-document timings '))
+    assert timing['fragment_count'] == 8
+    assert timing['document_count'] == timing['html_publication_count'] == timing['doctree_write_count'] == 3
+    assert timing['environment_serialization_count'] == timing['native_index_load_count']         == timing['native_index_update_count'] == 1
+    assert after[workspace.record.output_dir / 'x.html'] == before[workspace.record.output_dir / 'x.html']
+    assert ticket(workspace.cfg).documents == ()
+    assert compiled.persist()
+    workspace.render(with_ticket=False)
+    assert '0 added, 0 changed, 0 removed' in workspace.log
+    assert all(path.read_bytes() == data for path, data in after.items()
+               if path.suffix in {'.html', '.doctree'})
+    for path, data in before.items():
+        path.write_bytes(data)
+    workspace.render()
+    for path, data in after.items():
+        if path.suffix == '.html':
+            assert path.read_bytes() == data
+        elif path.suffix == '.doctree':
+            left, right = pickle.loads(path.read_bytes()), pickle.loads(data)
+            assert left.pformat() == right.pformat()
+        elif path.name == 'searchindex.js':
+            assert js_index.loads(path.read_text()) == js_index.loads(data.decode())
+    workspace.render(with_ticket=False)
+    assert '0 added, 0 changed, 0 removed' in workspace.log
+
+
+@pytest.mark.parametrize('point', ['exit-y.html', 'exit-z.html', 'exit-searchindex.js',
+                                    'exit-environment.pickle', 'exit-after'])
+def test_partial_multi_publication_stays_pending_until_native_recovery(workspace, point):
+    updates = {key: f'Câu thử ngắt tiến trình hiển thị số {i}.' for i, key in enumerate(DISTINCT)}
+    workspace.change(updates)
+    pending = ticket(workspace.cfg)
+    workspace.render(point, status=83)
+    assert ticket(workspace.cfg) == pending
+    workspace.render()
+    assert ticket(workspace.cfg).documents == ()
+    for doc, msgid in zip(('y', 'z', 'w'), DISTINCT, strict=True):
+        assert updates[msgid] in (workspace.record.output_dir / f'{doc}.html').read_text()
+
+
+def test_mixed_generation_stages_without_publishing_before_native_fallback(workspace):
+    updates = {DISTINCT[0]: 'Một cập nhật an toàn.', DISTINCT[1]: '*Có định dạng* cần được giữ.'}
+    workspace.change(updates)
+    original = workspace.artifacts()
+    workspace.render('apply', status=84)
+    assert workspace.artifacts() == original
+    assert ticket(workspace.cfg).documents == ('y', 'z')
+    workspace.render()
+    assert '<em>Có định dạng</em>' in (workspace.record.output_dir / 'z.html').read_text()
+    assert ticket(workspace.cfg).documents == ()
+
+
+def test_new_generation_supersedes_complete_multi_publication(workspace):
+    workspace.change({DISTINCT[0]: 'Câu đầu được sửa.', DISTINCT[1]: 'Câu thứ hai được sửa.'})
+    pending = ticket(workspace.cfg)
+
+    def supersede():
+        workspace.change({DISTINCT[0]: 'Bản mới hơn của câu đầu.', DISTINCT[2]: 'Câu cuối đã sửa thêm.'})
+
+    with pytest.raises(ReconciliationError):
+        workspace.render('apply', before_ack=supersede)
+    newer = ticket(workspace.cfg)
+    assert newer.generation > pending.generation
+    assert set(newer.documents) == {'w', 'y', 'z'}
+    workspace.render()
+    assert ticket(workspace.cfg).documents == ()
+
+
+
+def test_source_change_after_publication_refuses_the_old_proof(workspace):
+    workspace.change({INCLUDED: 'Nội dung mới trong đoạn chèn.'})
+    pending = ticket(workspace.cfg)
+
+    def edit_source():
+        with (workspace.src / 'shared.rst.frag').open('a', encoding='utf-8') as stream:
+            stream.write('\nA newer included paragraph.\n')
+
+    with pytest.raises(ReconciliationError):
+        workspace.render('apply', before_ack=edit_source)
+    assert ticket(workspace.cfg) == pending
+    workspace.render()
+    assert ticket(workspace.cfg).documents == ()
+    for doc in pending.documents:
+        page = (workspace.record.output_dir / f'{doc}.html').read_text()
+        assert 'Nội dung mới trong đoạn chèn.' in page
+        assert 'A newer included paragraph.' in page
+
+
+def test_full_catalogue_rewrap_remains_native_and_exact(workspace):
+    from babel.messages.pofile import write_po
+
+    po = workspace.po
+    before = workspace.mo_state()
+    with po.open('wb') as stream:
+        write_po(stream, fixture.snapshot_contexts(workspace.catalog), width=38)
+    assert workspace.compiler.compile() is None
+    workspace.compile()
+    assert workspace.mo_state() == before
+    assert ticket(workspace.cfg).documents == ()
+
+    replacements = {DISTINCT[0]: 'Nội dung mới tại trang thứ nhất.',
+                    DISTINCT[1]: 'Nội dung mới tại trang thứ hai.'}
+    for identity, text in replacements.items():
+        workspace.catalog.get(identity).string = text
+    with po.open('wb') as stream:
+        write_po(stream, fixture.snapshot_contexts(workspace.catalog), width=51)
+    assert workspace.compiler.compile() is None
+    workspace.compile()
+    assert ticket(workspace.cfg).documents == ('y', 'z')
+    workspace.render()
+    assert ticket(workspace.cfg).documents == ()
+    for doc, identity in zip(('y', 'z'), replacements, strict=True):
+        assert replacements[identity] in (workspace.record.output_dir / f'{doc}.html').read_text()
+
+
+def test_direct_subsets_keep_pool_and_native_reseed_evicts_older_pages(workspace):
+    first = workspace.change({DISTINCT[0]: 'Đây là văn bản riêng cho trang một.'})
+    workspace.render('apply')
+    assert first.persist()
+    second = workspace.change({DISTINCT[1]: 'Đây là văn bản riêng cho trang hai.'})
+    workspace.render('apply')
+    assert second.persist()
+    assert set(json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents']) == {'w', 'y', 'z'}
+    third = workspace.change({DISTINCT[2]: 'Đây là văn bản riêng cho trang ba.'})
+    workspace.render()
+    assert third.persist()
+    assert set(json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents']) == {'w'}
+    workspace.change({DISTINCT[0]: 'Đây là một bản sửa khác cho trang một.'})
+    workspace.render('apply', status=84)
+    workspace.render()
+    assert ticket(workspace.cfg).documents == ()
+
+
+
+def test_native_fallback_keeps_external_dependency_support(workspace):
+    outside = workspace.root / 'outside.rst.frag'
+    outside.write_text('This paragraph lives outside the source root.\n', encoding='utf-8')
+    with (workspace.src / 'y.rst').open('a', encoding='utf-8') as stream:
+        stream.write('\n.. include:: ../outside.rst.frag\n')
+    workspace.change({DISTINCT[0]: 'Đoạn đã sửa trong trang này.', DISTINCT[1]: 'Trang thứ hai đã đổi.'})
+    workspace.render('apply', status=84)
+    with pytest.raises(ReconciliationError):
+        workspace.render()
+    assert ticket(workspace.cfg).documents == ('y', 'z')
+    workspace.render()
+    receipt = json.loads(workspace.receipt.read_bytes())
+    assert FRAGMENT_BASE not in receipt
+    assert ticket(workspace.cfg).documents == ()
+    assert 'This paragraph lives outside the source root.' in (workspace.record.output_dir / 'y.html').read_text()
+
+
+def test_replacing_native_index_during_ack_preserves_pending_generation(workspace):
+    workspace.change({DISTINCT[0]: 'Một đoạn đã sửa.', DISTINCT[1]: '*Cần* định dạng gốc.'})
+    pending = ticket(workspace.cfg)
+    index = workspace.record.output_dir / 'searchindex.js'
+
+    def overwrite_index():
+        index.write_text('not the verified index', encoding='utf-8')
+
+    with pytest.raises(ReconciliationError, match='Native search or QA changed'):
+        workspace.render(before_ack=overwrite_index)
+    assert ticket(workspace.cfg) == pending
+    workspace.render()
+    assert ticket(workspace.cfg).documents == ()

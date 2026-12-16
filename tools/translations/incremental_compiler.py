@@ -10,6 +10,7 @@ from pathlib import Path
 import pickle
 import tempfile
 
+from common.constants import ENV_MIHR_MULTIDOC, MAX_MIHR_DOCUMENTS
 from common.semantic_identity import message_key, semantic_digest
 from search.po_parser import entries_from_catalog
 from shared_resource_only_preview import MARKER, managed_root
@@ -198,6 +199,7 @@ class IncrementalCompiler:
             return None
         if delta is None:
             return None
+        multidoc = os.environ.get(ENV_MIHR_MULTIDOC) == '1'
         ownership = compiler._build_msgid_to_docs(tuple(change.before for change in delta.changes), cfg)
         edits, by_document, changed_messages, values = [], {}, {}, {}
         for change in delta.changes:
@@ -212,10 +214,14 @@ class IncrementalCompiler:
                 return None
             for slug in docs:
                 by_document.setdefault(slug, set()).add(identity)
-            edits.append({'identity': identity, 'before': old_value, 'after': new_value})
+            edit = {'identity': identity, 'before': old_value, 'after': new_value}
+            if multidoc:
+                edit['documents'] = sorted(docs)
+            edits.append(edit)
             changed_messages[identity] = change.after
             values[identity] = new_value
-        if len(edits) > 1 and len(by_document) != 1:
+        if (multidoc and len(by_document) > MAX_MIHR_DOCUMENTS
+                or not multidoc and len(edits) > 1 and len(by_document) != 1):
             return None
         shard_bytes, doc_hashes = {}, {}
         updated_messages = ChainMap(changed_messages, self.messages)

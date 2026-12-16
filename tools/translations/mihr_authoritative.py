@@ -132,11 +132,9 @@ def _replace_leaves(app, update, source, doc):
     return True
 
 
-def _index_data(app, doc, tree, stream):
-    """Replace only the changed document's native body terms."""
+def _index_terms(app, doc, tree, frozen):
+    """Read the native title and body term sets from one updated document."""
     builder, env = app.builder, app.env
-    frozen = js_index.load(stream)
-    position = frozen['docnames'].index(doc)
     indexer = IndexBuilder(env, app.config.html_search_language or app.config.language,
                            app.config.html_search_options, app.config.html_search_scorer)
     if frozen['envversion'] != indexer._env_version:
@@ -153,7 +151,14 @@ def _index_data(app, doc, tree, stream):
     title = env.longtitles[doc].astext()
     indexed = new_document('') if {'no-search', 'nosearch'} & env.metadata.get(doc, {}).keys() else resolved
     indexer.feed(doc, env.doc2path(doc, base=False), title if indexed is resolved else '', indexed)
-    terms, title_terms = indexer.get_terms({doc: 0})
+    return indexer.get_terms({doc: 0})
+
+
+def _index_data(app, doc, tree, stream):
+    """Replace only the changed document's native body terms."""
+    frozen = js_index.load(stream)
+    position = frozen['docnames'].index(doc)
+    terms, title_terms = _index_terms(app, doc, tree, frozen)
     prior_titles = {term for term, offsets in frozen['titleterms'].items()
                     if offsets == position or isinstance(offsets, list) and position in offsets}
     if prior_titles != title_terms.keys():

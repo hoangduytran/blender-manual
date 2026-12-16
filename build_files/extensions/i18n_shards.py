@@ -124,7 +124,8 @@ def _output_version(path):
     return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
 
 
-def _record_page_writes(builder, directory, documents, reconciliation=None, fragment=None, verified=None):
+def _record_page_writes(builder, directory, documents, reconciliation=None, fragment=None, verified=None,
+                        *, multi=None):
     """Record a page only when Sphinx wrote the complete HTML it rendered."""
     original = builder.handle_page
     positions = {doc: index for index, doc in enumerate(documents)}
@@ -159,6 +160,11 @@ def _record_page_writes(builder, directory, documents, reconciliation=None, frag
                         fragment.confirm_native_paragraph(event_arg, addctx.get('body'), expected)
                     except Exception as exc:
                         logger.info('MIHR native paragraph proof unavailable: %s', exc)
+                if multi is not None:
+                    try:
+                        multi.confirm(builder, pagename, event_arg, addctx.get('body'), expected)
+                    except Exception as exc:
+                        logger.info('MIHR native occurrence proof unavailable for %s: %s', pagename, exc)
                 if directory is not None:
                     (directory / str(positions[pagename])).touch()
                 if verified is not None:
@@ -186,7 +192,8 @@ def _write_translation_first(builder, document, reconciliation=None):
 def _start_render(app):
     from common.build_config import MultiLanguageBuildConfig
     from common.constants import ENV_BUILD_CONFIG, ENV_MIHR_FRAGMENT
-    from translations.pending_invalidations import render_lock, ticket_locked
+    from translations.mihr_reconciliation import multidoc_enabled
+    from translations.pending_invalidations import render_lock, render_snapshot_locked
     from translations.render_acknowledgement import (
         MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, write_ticket,
     )
@@ -201,30 +208,37 @@ def _start_render(app):
     cfg = ShardRunConfig.from_build_config(config, code)
     with ExitStack() as stack:
         stack.enter_context(render_lock(cfg))
+        receipt, ticket = render_snapshot_locked(cfg)
         if os.environ.get(PREWARMED_RENDER) == '1':
-            from translations.compiler_receipt import input_signature, read_previous, receipt_path
+            from translations.compiler_receipt import input_signature
 
-            receipt, corrupt = read_previous(receipt_path(cfg), code)
-            if (corrupt or receipt is None or receipt.get('status') != 'compiled'
-                    or receipt.get('input_signature') != input_signature(cfg.po_path)):
+            if receipt.get('input_signature') != input_signature(cfg.po_path):
                 raise RuntimeError('The compiled translation generation no longer matches the PO')
-        ticket = ticket_locked(cfg)
         directory = Path(directory)
         write_ticket(directory, ticket)
         app._translation_render_documents = ticket.documents
-        reconciliation = None
-        fragment = None
+        reconciliation = fragment = multi = None
         if os.environ.get(MIHR_DURABLE_RENDER) == '1':
-            from translations.mihr_reconciliation import ReconciliationProof
-            reconciliation = ReconciliationProof(app, cfg, directory, ticket)
+            if multidoc_enabled():
+                from translations.mihr_multi_proof import MultiDocumentProof
+
+                multi = reconciliation = MultiDocumentProof(app, cfg, directory, ticket, (receipt, ticket))
+                app._mihr_multi = multi
+            else:
+                from translations.mihr_reconciliation import ReconciliationProof
+
+                reconciliation = ReconciliationProof(app, cfg, directory, ticket)
+                if os.environ.get(ENV_MIHR_FRAGMENT) == '1':
+                    from translations.mihr_fragment import FragmentRender
+
+                    fragment = FragmentRender(app, reconciliation)
+                    app._mihr_fragment = fragment
             app._mihr_reconciliation = reconciliation
-            if os.environ.get(ENV_MIHR_FRAGMENT) == '1':
-                from translations.mihr_fragment import FragmentRender
-                fragment = FragmentRender(app, reconciliation)
-                app._mihr_fragment = fragment
         if ticket.documents:
-            _record_page_writes(app.builder, directory, ticket.documents, reconciliation, fragment)
-        if len(ticket.documents) == 1 and (
+            _record_page_writes(app.builder, directory, ticket.documents, reconciliation, fragment, multi=multi)
+        if multi is not None:
+            _write_translation_first(app.builder, None, reconciliation)
+        elif len(ticket.documents) == 1 and (
                 reconciliation is not None or os.environ.get(PRIORITIZE_TRANSLATED_PAGE) == '1'):
             _write_translation_first(app.builder, ticket.documents[0], reconciliation)
         app._translation_render_lock = stack.pop_all()

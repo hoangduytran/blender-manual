@@ -12,7 +12,9 @@ import os
 from pathlib import Path
 from stat import S_ISREG
 
-from common.constants import ENV_MIHR_AUTHORITATIVE
+from common.constants import (
+    ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
+)
 from translations.compiler_receipt import (
     PENDING_MO, fsync_directory, input_signature, safe_slug,
 )
@@ -24,6 +26,12 @@ from translations.pending_invalidations import (
 MIHR_DURABLE_RENDER = 'BF_MIHR_DURABLE_RENDER'
 _PROOF_FILE = 'document-state.json'
 _ENVIRONMENT = 'environment.pickle'
+
+
+def multidoc_enabled():
+    """Keep the multi-document renderer behind the existing MIHR opt-in flags."""
+    return all(os.environ.get(flag) == '1' for flag in
+               (ENV_MIHR_FRAGMENT, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC))
 
 
 class ReconciliationError(RuntimeError):
@@ -198,6 +206,11 @@ def acknowledge_reconciled(cfg, directory, ticket, completed):
         if state['ticket'] != expected:
             raise RuntimeError('MIHR document state proof belongs to a different ticket')
         with render_lock(cfg):
+            if state.get('format') == 'multi':
+                from translations.mihr_multi_proof import acknowledge_multi_locked
+
+                acknowledge_multi_locked(cfg, ticket, completed, state)
+                return
             outputs = {key: _version(path) for key, path in _outputs(cfg, _document(ticket)).items()}
             dependent_html = state['dependent_html']
             if not isinstance(dependent_html, dict) or not all(safe_slug(doc) for doc in dependent_html):

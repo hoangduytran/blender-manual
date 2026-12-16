@@ -355,6 +355,21 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile):
             del locale.translators[namespace, catalog]
     try:
         app.events.emit('builder-inited')
+        multi = getattr(app, '_mihr_multi', None)
+        if multi is not None:
+            from translations.mihr_multi_render import reconcile_generation
+
+            try:
+                if (getattr(app, '_tracked_documents_installed', False)
+                        and reconcile_generation(app, multi, proof, stage)):
+                    print(f'MIHR multi-document state published {cfg.language} '
+                          f'generation {multi.ticket.generation}', flush=True)
+                    return 0
+            except Exception as exc:
+                print(f'MIHR multi-document reconciliation requires native recovery: {exc}', flush=True)
+            # This fork may contain speculative doctree and index state. A
+            # fresh native process repairs the entire pending generation.
+            return 1
         if len(app._translation_render_documents) != 1:
             raise RuntimeError('Prewarmed Sphinx requires one pending translated document')
         if sidebar is not None:

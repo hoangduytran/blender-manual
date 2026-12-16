@@ -1,0 +1,237 @@
+"""Stage one language's changed pages against a single environment and index."""
+
+from collections import defaultdict
+import json
+import os
+from pathlib import Path
+import pickle
+import resource
+import time
+
+from sphinx.search import js_index
+
+from common.constants import MAX_MIHR_DOCUMENTS
+from translations.compiler_receipt import fsync_directory
+from translations.mihr_authoritative import (
+    NATIVE_INDEX, _baseline_current, _index_terms, _pickle_doctree, _replace_leaves,
+)
+from translations.mihr_multi_occurrences import prepare_document
+from translations.mihr_multi_proof import MULTI_VERSION, _versions
+from translations.mihr_paragraph_group import MAX_CHANGES, is_sentence
+from translations.mihr_reconciliation import _version
+
+
+def _changes(proof):
+    rows = proof.inputs['changes']
+    if not isinstance(rows, list) or not 0 < len(rows) <= MAX_CHANGES:
+        return None
+    grouped, unique = defaultdict(dict), set()
+    for row in rows:
+        if not isinstance(row, dict) or not all(is_sentence(row.get(k)) for k in ('identity', 'before', 'after')):
+            return None
+        identity, before, after = row['identity'], row['before'], row['after']
+        owners = row.get('documents')
+        if (identity in unique or before == after or not isinstance(owners, list) or not owners
+                or not all(isinstance(doc, str) and doc in proof.routes for doc in owners)
+                or len(owners) != len(set(owners))):
+            return None
+        unique.add(identity)
+        for doc in owners:
+            grouped[doc][identity] = (before, after)
+    return grouped if grouped.keys() == proof.routes.keys() else None
+
+
+class NativeIndexUpdate:
+    """Keep one shared native index and add each document's updated terms once."""
+
+    def __init__(self, path, version, documents):
+        self.frozen = None
+        self.positions = {}
+        self.desired = defaultdict(set)
+        self.changed = False
+        if version is None:
+            return
+        with path.open(encoding='utf-8') as stream:
+            self.frozen = js_index.load(stream)
+        self.positions = {doc: i for i, doc in enumerate(self.frozen['docnames']) if doc in documents}
+        if self.positions.keys() != documents:
+            raise RuntimeError('An affected page is missing from the native index')
+        affected = set(self.positions.values())
+        self.titles = defaultdict(set)
+        for term, posting in self.frozen['titleterms'].items():
+            for position in self._positions(posting) & affected:
+                self.titles[position].add(term)
+
+    @staticmethod
+    def _positions(posting):
+        return set(posting) if isinstance(posting, list) else {posting}
+
+    def add(self, app, doc, tree):
+        if self.frozen is None:
+            return
+        terms, titles = _index_terms(app, doc, tree, self.frozen)
+        position = self.positions[doc]
+        if titles.keys() != self.titles[position]:
+            raise RuntimeError('Multi-document MIHR would change native search title terms')
+        for term in terms:
+            self.desired[term].add(position)
+
+    def stage(self, path, destination):
+        if self.frozen is None:
+            return False
+        affected = set(self.positions.values())
+        mapping = self.frozen['terms']
+        for term, posting in mapping.items():
+            desired = self.desired.pop(term, set())
+            # Most terms belong to unrelated documents. Leave their postings
+            # untouched, including their original scalar/list representation.
+            if isinstance(posting, list):
+                if not desired and affected.isdisjoint(posting):
+                    continue
+            elif not desired and posting not in affected:
+                continue
+            old = self._positions(posting)
+            new = old - affected | desired
+            if old != new:
+                mapping[term] = next(iter(new)) if len(new) == 1 else sorted(new)
+                self.changed = True
+        for term, posting in self.desired.items():
+            mapping[term] = next(iter(posting)) if len(posting) == 1 else sorted(posting)
+            self.changed = True
+        if self.changed:
+            with path.open('x', encoding='utf-8') as stream:
+                os.fchmod(stream.fileno(), destination.stat().st_mode & 0o777)
+                js_index.dump(self.frozen, stream)
+                _sync(stream)
+        return self.changed
+
+
+def _sync(stream):
+    stream.flush()
+    os.fsync(stream.fileno())
+
+
+def _write_stage(path, destination, writer):
+    with path.open('xb') as stream:
+        os.fchmod(stream.fileno(), destination.stat().st_mode & 0o777)
+        writer(stream)
+        _sync(stream)
+
+
+def _publish(stage, target, before):
+    if _version(target) != before or stage.stat().st_dev != before[0]:
+        raise RuntimeError(f'Unexpected destination revision for {target}')
+    os.replace(stage, target)
+    return _version(target)
+
+
+def _prepare_one(app, proof, doc, baseline, changes, stage, index):
+    paths = proof.routes[doc]
+    update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths['html'],
+                              proof.cfg.shard_lc_dir / (doc + '.mo'), baseline['paragraphs'], changes)
+    if update is None or not _replace_leaves(app, update, app.env.doc2path(doc), doc):
+        raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
+    if 'repeatable_builder' in app.extensions:
+        from repeatable_builder import _build_context, extract_repeatable_records
+
+        records = extract_repeatable_records(update.doctree, _build_context(app, doc))
+        if records != app.env.repeatable_records.get(doc):
+            raise RuntimeError(f'Native REPEAT output has changed for {doc}')
+    _write_stage(stage / 'page', paths['html'], lambda stream: stream.write(update.body))
+    _write_stage(stage / 'tree', paths['doctree'], lambda stream: _pickle_doctree(update.doctree, stream))
+    index.add(app, doc, update.doctree)
+    app.env._pickled_doctree_cache.pop(doc, None)
+    app.env._write_doc_doctree_cache.pop(doc, None)
+    return update.paragraphs, len(update.replacements)
+
+
+def reconcile_generation(app, proof, directory, stage):
+    """Publish a fully staged generation; a failed attempt leaves its ticket pending."""
+    started, cpu = time.perf_counter(), time.process_time()
+    baseline = proof.base
+    changes = _changes(proof)
+    if (changes is None or proof.native_only or not isinstance(baseline, dict) or baseline.get('version') != MULTI_VERSION
+            or proof.before_env != baseline.get('environment')
+            or app.config.root_doc in proof.routes or not _baseline_current(app, baseline.get('direct'))):
+        return False
+    candidates = baseline.get('documents')
+    direct = baseline['direct']
+    if (not isinstance(candidates, dict) or len(candidates) > MAX_MIHR_DOCUMENTS
+            or not proof.routes.keys() <= candidates.keys() or proof.routes.keys() & direct['dependent_html'].keys()):
+        return False
+    for doc in proof.routes:
+        saved = candidates[doc]
+        if (not isinstance(saved, dict) or saved.get('sources') != proof.sources[doc]
+                or saved.get('outputs') != proof.before[doc] or not isinstance(saved.get('paragraphs'), dict)):
+            return False
+
+    read_time = time.time_ns() // 1_000
+    if any(version is None or version[3] // 1_000 > read_time
+           for doc in proof.routes for version in (*proof.sources[doc].values(), proof.inputs['mo'][doc])):
+        return False
+    staged = Path(stage)
+    if (staged.parent != proof.cfg.doctree_dir or not staged.name.startswith('.prewarmed-environment-')
+            or not staged.is_dir() or staged.resolve(strict=True) != staged):
+        raise RuntimeError('Invalid multi-document environment staging directory')
+    device = staged.stat().st_dev
+    destinations = [proof.before_env, *(stamp for files in proof.before.values() for stamp in files.values())]
+    if direct['index'] is not None:
+        destinations.append(direct['index'])
+    if any(stamp is None or stamp[0] != device for stamp in destinations):
+        return False
+    index_path = Path(app.outdir) / NATIVE_INDEX
+    index = NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
+    retained, pending, updated = dict(candidates), {}, 0
+    for number, doc in enumerate(proof.routes):
+        target_stage = staged / str(number)
+        target_stage.mkdir()
+        pending[doc] = target_stage
+        table, count = _prepare_one(app, proof, doc, candidates[doc], changes[doc], target_stage, index)
+        updated += count
+        retained[doc] = {'sources': proof.sources[doc], 'paragraphs': table}
+    indexed = index.stage(staged / 'index', index_path)
+    index_loaded = index.frozen is not None
+    del index
+    app.env.all_docs.update({doc: read_time for doc in proof.routes})
+    app.env.__dict__.pop('master_doctree', None)
+    env_started = time.perf_counter()
+    _write_stage(staged / 'environment', proof.environment, lambda stream: pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL))
+    env_ready = time.perf_counter()
+
+    proof.check_inputs(app)
+    if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
+            or _version(proof.environment) != proof.before_env):
+        raise RuntimeError('A target changed before multi-document publication')
+    # HTTP can see either file revision during this loop. The compiler
+    # receipt remains pending until all document and shared files verify.
+    after = {}
+    for doc, paths in proof.routes.items():
+        after[doc] = {'html': _publish(pending[doc] / 'page', paths['html'], proof.before[doc]['html']),
+                      'doctree': _publish(pending[doc] / 'tree', paths['doctree'], proof.before[doc]['doctree'])}
+        retained[doc]['outputs'] = after[doc]
+    if indexed:
+        direct = {**direct, 'index': _publish(staged / 'index', index_path, direct['index'])}
+    environment = _publish(staged / 'environment', proof.environment, proof.before_env)
+    for parent in {proof.environment.parent, index_path.parent} | {
+        path.parent for files in proof.routes.values() for path in files.values()
+    }:
+        fsync_directory(parent)
+
+    proof.check_inputs(app)
+    if not _baseline_current(app, direct) or _versions(proof.routes) != after or _version(proof.environment) != environment:
+        raise RuntimeError('Files changed before multi-document verification')
+    base = {'version': MULTI_VERSION, 'environment': environment, 'documents': retained, 'direct': direct}
+    proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct)
+    for number, _ in enumerate(proof.ticket.documents):
+        (directory / str(number)).touch()
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    print('MIHR multi-document timings ' + json.dumps({
+        'document_count': len(proof.routes), 'fragment_count': updated, 'node_update_count': updated,
+        'html_publication_count': len(proof.routes), 'doctree_write_count': len(proof.routes),
+        'environment_serialization_count': 1, 'native_index_load_count': int(index_loaded),
+        'native_index_update_count': int(indexed), 'environment_ms': round((env_ready - env_started) * 1000, 1),
+        'elapsed_ms': round((time.perf_counter() - started) * 1000, 1),
+        'cpu_ms': round((time.process_time() - cpu) * 1000, 1),
+        'peak_rss_os_units': usage.ru_maxrss,
+    }), flush=True)
+    return True

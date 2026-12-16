@@ -1,0 +1,191 @@
+"""Native-owned paragraph occurrences for a multi-document render ticket."""
+
+from collections import defaultdict
+from pathlib import Path
+from gettext import GNUTranslations
+
+from docutils import nodes
+from sphinx.util.nodes import extract_messages
+
+from translations.mihr_fragment import FragmentUpdate
+from translations.mihr_paragraph_group import (
+    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, is_plain_paragraph, is_sentence,
+    render_paragraph,
+)
+
+
+def _occurrences(tree, source_root, sources, identities=None):
+    """Index complete message occurrence sets in native document order."""
+    found = defaultdict(list)
+    rejected = set()
+    for node, identity in extract_messages(tree):
+        if (identities is not None and identity not in identities) or not is_sentence(identity):
+            continue
+        source = Path(node.source) if node.source else None
+        if source is None or not source.is_relative_to(source_root):
+            rejected.add(identity)
+            continue
+        relative = source.relative_to(source_root).as_posix()
+        if (relative not in sources or not relative.endswith(('.rst', '.frag', '.inc', '.txt'))
+                or not is_plain_paragraph(node, source)):
+            rejected.add(identity)
+            continue
+        found[identity].append((relative, node.line, node))
+    return {identity: rows for identity, rows in found.items() if identity not in rejected}
+
+
+def capture_occurrences(tree, source_root, sources):
+    """Record the original native gettext occurrences before translation."""
+    return {identity: [[source, line] for source, line, _ in rows]
+            for identity, rows in _occurrences(tree, source_root, sources).items()
+            if all(node.astext() == identity for _, _, node in rows)}
+
+
+def _native_positions(page, body):
+    if not isinstance(body, str) or not body:
+        return None
+    body = body.encode('utf-8')
+    if page.count(body) != 1:
+        return None
+    start = page.index(body)
+    end = start + len(body)
+    matched, outside = defaultdict(list), set()
+    for item in _PARAGRAPH.finditer(page):
+        if start <= item.start() and item.end() <= end:
+            matched[item.group()].append(item.start())
+        else:
+            outside.add(item.group())
+    return {markup: positions for markup, positions in matched.items() if markup not in outside}
+
+
+def native_occurrences(builder, tree, source_root, sources, captured, body, page):
+    """Bind all proven occurrences of an identity to ordered native HTML ranges."""
+    if not captured or next(tree.findall(nodes.raw), None) is not None:
+        return None
+    positions = _native_positions(page, body)
+    if positions is None:
+        return None
+    # The native visitor and extract_messages walk the same source order.
+    # Rendered text alone cannot distinguish repeats, so require the complete
+    # occurrence set, native source locations, and exact paragraph counts.
+    occurrences = _occurrences(tree, source_root, sources, captured)
+    eligible = {identity for identity, rows in occurrences.items()
+                if [[source, line] for source, line, _ in rows] == captured[identity]
+                and all(node.get('translated') is True and is_sentence(node.astext())
+                        for _, _, node in rows)}
+    by_node = {id(node): (source, line) for identity in eligible
+               for source, line, node in occurrences[identity]}
+    fragments, matching = {}, defaultdict(list)
+    for node, identity in extract_messages(tree):
+        location = by_node.get(id(node))
+        if location is None or identity not in eligible:
+            continue
+        value = node.astext()
+        if value not in fragments:
+            fragments[value] = render_paragraph(builder, value)
+        fragment = fragments[value]
+        matching[fragment.rstrip(b'\n')].append((identity, location, value, fragment))
+
+    result = defaultdict(list)
+    for markup, rows in matching.items():
+        offsets = positions.get(markup, ())
+        if len(offsets) != len(rows):
+            continue
+        candidate = []
+        for start, (identity, (source, line), value, fragment) in zip(offsets, rows, strict=True):
+            end = start + len(fragment)
+            if page[start:end] != fragment:
+                break
+            candidate.append((identity, [source, line, value, start, end]))
+        else:
+            for identity, row in candidate:
+                result[identity].append(row)
+
+    bounded = {}
+    count = characters = 0
+    for identity, rows in result.items():
+        if len(rows) != len(captured[identity]):
+            continue
+        size = len(identity) + sum(len(row[0]) + len(row[2]) for row in rows)
+        if count + len(rows) <= MAX_PARAGRAPHS and characters + size <= MAX_BASELINE_CHARACTERS:
+            bounded[identity] = rows
+            count += len(rows)
+            characters += size
+    return bounded or None
+
+
+def _valid_table(table, sources):
+    if not isinstance(table, dict) or not 0 < len(table) <= MAX_PARAGRAPHS:
+        return False
+    count = characters = 0
+    for identity, rows in table.items():
+        if not is_sentence(identity) or not isinstance(rows, list) or not rows:
+            return False
+        count += len(rows)
+        if count > MAX_PARAGRAPHS:
+            return False
+        if not all(isinstance(row, list) and len(row) == 5 and isinstance(row[0], str)
+                   and row[0] in sources and type(row[1]) is int and is_sentence(row[2])
+                   and type(row[3]) is int and type(row[4]) is int for row in rows):
+            return False
+        characters += len(identity) + sum(len(row[0]) + len(row[2]) for row in rows)
+        if characters > MAX_BASELINE_CHARACTERS:
+            return False
+    return True
+
+
+def _splice(page, table, replacements):
+    updated, parts = defaultdict(list), []
+    cursor = delta = previous = count = size = 0
+    spans = sorted((row[3], row[4], identity, row) for identity, rows in table.items() for row in rows)
+    for start, end, identity, (source, line, value, _, _) in spans:
+        if not previous <= start < end <= len(page):
+            return None
+        previous = end
+        new_start = start + delta
+        if identity in replacements:
+            value, original, fragment = replacements[identity]
+            if page[start:end] != original:
+                return None
+            parts.extend((page[cursor:start], fragment))
+            cursor = end
+            delta += len(fragment) - len(original)
+        updated[identity].append([source, line, value, new_start, end + delta])
+        count += 1
+        size += len(source) + len(value)
+    if count > MAX_PARAGRAPHS or size + sum(map(len, updated)) > MAX_BASELINE_CHARACTERS:
+        return None
+    parts.append(page[cursor:])
+    return b''.join(parts), dict(updated)
+
+
+def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, changes):
+    """Check the whole document and prepare a single page and tree in memory."""
+    if not _valid_table(table, sources) or not changes.keys() <= table.keys():
+        return None
+    with mo_path.open('rb') as stream:
+        catalogue = GNUTranslations(stream)._catalog
+    tree = app.env.get_doctree(doc)
+    found = _occurrences(tree, source_root, sources, changes)
+    if found.keys() != changes.keys():
+        return None
+    replacements, fragments = [], {}
+    for identity, (before, after) in changes.items():
+        occurrences = found[identity]
+        expected = table[identity]
+        if (catalogue.get(identity) != after or len(occurrences) != len(expected)
+                or any([source, line, before] != row[:3] or node.astext() != before
+                       or node.get('translated') is not True
+                       for (source, line, node), row in zip(occurrences, expected, strict=True))):
+            return None
+        old = render_paragraph(app.builder, before)
+        new = render_paragraph(app.builder, after)
+        if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):
+            return None
+        fragments[identity] = (after, old, new)
+        replacements.extend((node, after) for _, _, node in occurrences)
+    assembled = _splice(page_path.read_bytes(), table, fragments)
+    if assembled is None:
+        return None
+    body, updated = assembled
+    return FragmentUpdate(tree, body, tuple(replacements), updated)

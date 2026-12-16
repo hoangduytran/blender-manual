@@ -20,8 +20,8 @@ from math import isfinite
 from pathlib import Path
 from dataclasses import dataclass, field
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
-from common.constants import ENV_LIVEHTML_MIHR
-from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
+from common.constants import ENV_LIVEHTML_MIHR, MAX_MIHR_DOCUMENTS
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
 from shared_resources_preview import inventory, signature
 from shared_generated_preview import language_codes
@@ -689,6 +689,7 @@ def run_live(args,config,launcher):
     managed = os.environ.get('BF_MANAGED_BUILD') == '1'
     mihr = managed and os.environ.get(ENV_LIVEHTML_MIHR) == '1'
     fast = managed and (mihr or os.environ.get('BF_LIVEHTML_FAST') == '1')
+    multidoc = mihr and multidoc_enabled()
     with session(repo, config.build_root) as root:
         control=root/CONTROL
         if control.is_symlink(): raise ValueError('Linked control directory')
@@ -850,7 +851,8 @@ def run_live(args,config,launcher):
                     jobs = None
                     if ENV_TRACKED_DOCUMENTS in env:
                         jobs = '1'
-                    if len(pending) == 1:
+                    supported_count = len(pending) == 1 or (multidoc and 1 < len(pending) <= MAX_MIHR_DOCUMENTS)
+                    if supported_count:
                         from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
                         env[PRIORITIZE_TRANSLATED_PAGE] = '1'
                         # A parallel one-document read serializes the whole Sphinx
@@ -860,13 +862,15 @@ def run_live(args,config,launcher):
                         filenames=filenames,tags=('shared_stage5d','shared_stage6'),jobs=jobs)
                     argv = [*argv, '-D', 'shared_assets_enabled=0']
                     status = None
-                    prewarmed = deferred is not None and len(pending) == 1 and code in renderers
-                    # Keep the same durability requirement on an opt-in retry.
-                    # The recovery render can rediscover sources, but it still
-                    # has to prove the current page before clearing its ticket.
-                    verify_document_state = (mihr and not sources and len(pending) == 1
-                                             and (config.source_dir / (pending[0] + '.rst')).is_file()
-                                             and (shard_config.shard_lc_dir / (pending[0] + '.mo')).is_file())
+                    # A cold retry may rediscover sources, but it must prove
+                    # every requested page before clearing this ticket.
+                    verify_document_state = mihr and not sources and supported_count and all(
+                        (config.source_dir / (doc + '.rst')).is_file()
+                        and (shard_config.shard_lc_dir / (doc + '.mo')).is_file() for doc in pending
+                    )
+                    prewarmed = deferred is not None and code in renderers and (
+                        len(pending) == 1 or verify_document_state
+                    )
                     if verify_document_state:
                         env[MIHR_DURABLE_RENDER] = '1'
                     require_complete = deferred is not None or verify_document_state or bool(sources and pending)
