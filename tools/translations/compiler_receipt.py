@@ -25,6 +25,9 @@ SEARCH_ENTRIES = 'search_entries'
 SEARCH_FINGERPRINT = 'search_fingerprint'
 SEARCH_ACK = 'search_index_acknowledgement'
 CACHE_DEFERRED = 'cache_deferred'
+INCREMENTAL_RECOVERY = 'incremental_recovery'
+RECOVERY_FORMAT = 'compiler_recovery_format'
+RECOVERY_SHARDS = 'recovery_baseline_shards'
 PENDING_MO = 'pending_mo_signature'
 ORPHAN = '__orphan__'
 _ACTIVE = ContextVar('compiler_receipt', default=None)
@@ -125,6 +128,9 @@ class Receipt:
         previous, corrupt = read_previous(self.path, cfg.language)
         self.previous_compilation = previous is not None and previous['status'] == 'compiled'
         self.search_ack = (previous or {}).get(SEARCH_ACK)
+        self.previous_recovery = (previous or {}).get(INCREMENTAL_RECOVERY)
+        self.replacing_recovery = bool(self.previous_recovery or RECOVERY_FORMAT in (previous or {}))
+        self.previous_search = (previous or {}).get(SEARCH_FINGERPRINT)
         self.fragment_base = (previous or {}).get(pending.FRAGMENT_BASE)
         self.search_entries = None
         self.recovery = set((previous or {}).get('recovery_documents', []))
@@ -178,6 +184,7 @@ class Receipt:
         self.references = None
         self.collecting = False
         self.committed = None
+        self.reused_recovery = False
 
     def pending_mo(self, document):
         path = self.cfg.shard_lc_dir / (document + '.mo')
@@ -238,7 +245,8 @@ class Receipt:
             self.recovery.update(self.planned - {ORPHAN})
         self.prepared_state = pending.prepare(self.state, raw_hash,
             self.planned | self.recovery)
-        durable_json(self.path, dict(self.base(), status='prepared',
+        retained = {INCREMENTAL_RECOVERY: self.previous_recovery} if self.previous_recovery else {}
+        durable_json(self.path, dict(self.base(), status='prepared', **retained,
                          **{pending.FIELD: self.prepared_state},
                          compilation_mode=mode, input_fingerprint=raw_hash,
                          affected_documents=sorted(self.planned - {ORPHAN}),
@@ -264,12 +272,18 @@ class Receipt:
         result = {**{getattr(k, "value", k): v for k,v in payload.items()},
                   INPUT: self.signature, UNRESOLVED: self.unresolved_rows(),
                   FILENAME: getattr(self.cfg, 'published_includes', None)}
+        result.pop(RECOVERY_SHARDS, None)
         if self.search_entries is not None:
             result[SEARCH_ENTRIES] = self.search_entries
-            result[SEARCH_FINGERPRINT] = search_fingerprint(self.search_entries)
+            if (not self.interrupted and self.previous_search and self.old is not None
+                    and self.previous_search == self.old.get(SEARCH_FINGERPRINT)
+                    and self.search_entries == self.old.get(SEARCH_ENTRIES)):
+                result[SEARCH_FINGERPRINT] = self.previous_search
+            else:
+                result[SEARCH_FINGERPRINT] = search_fingerprint(self.search_entries)
         return result
 
-    def finish(self, cache, *, scoped_changes=None):
+    def finish(self, cache, *, scoped_changes=None, recovery=None):
         self.check_input()
         if not isinstance(cache,dict) or not cache.get('raw_hash') or cache.get('version') != 4:
             raise RuntimeError('Compiler cache unavailable after successful compilation')
@@ -310,7 +324,10 @@ class Receipt:
         signatures = self.pending_mos(state['pending'])
         if signatures:
             rec[PENDING_MO] = signatures
-        if scoped_changes is not None:
+        if recovery is not None:
+            rec[RECOVERY_FORMAT] = recovery['version']
+            rec[INCREMENTAL_RECOVERY] = recovery
+        elif scoped_changes is not None:
             rec[CACHE_DEFERRED] = True
         durable_json(self.path, rec)
         print('COMPILER_RECEIPT '+json.dumps({'path':str(self.path), 'language':self.cfg.language,

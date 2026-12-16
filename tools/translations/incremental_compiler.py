@@ -10,11 +10,14 @@ from pathlib import Path
 import pickle
 import tempfile
 
-from common.constants import ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, MAX_MIHR_DOCUMENTS
+from common.constants import (
+    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, MAX_MIHR_DOCUMENTS,
+)
 from common.semantic_identity import message_key, semantic_digest
 from search.po_parser import entries_from_catalog
 from shared_resource_only_preview import MARKER, managed_root
 from translations import compiler_receipt as receipts
+from translations import compiler_recovery as recovery
 from translations import fragment_owners
 from translations import pending_invalidations as pending
 from translations import smart_mo_compile as compiler
@@ -76,9 +79,14 @@ class DeferredCache:
     cfg: compiler.ShardRunConfig
     root: Path
     token: tuple
-    source: bytes
-    payload: dict
+    source: bytes | None
+    payload: dict | None
     changes: tuple[dict, ...] = ()
+    checksum: str | None = None
+
+    @property
+    def compact(self):
+        return self.checksum is not None
 
     @property
     def generation(self):
@@ -90,6 +98,17 @@ class DeferredCache:
 
     def persist(self):
         """Install the full projections only while this generation still owns the receipt."""
+        if self.compact:
+            with pending.render_lock(self.cfg):
+                current, token = _generation(self.cfg)
+                if token != self.token:
+                    return False
+                try:
+                    recovery.verify_reference(self.cfg, current)
+                    return (current[recovery.FIELD]['checksum'] == self.checksum
+                            and tuple(receipts.input_signature(self.cfg.po_path)) == self.token[3])
+                except recovery.REPLAY_ERRORS:
+                    return False
         paths = self.cfg.snapshot_path, self.cfg.cache_path
         if not _managed_paths(self.root, self.cfg.lock_path, *paths):
             raise ValueError('Unsafe managed compiler cache path')
@@ -131,6 +150,7 @@ class IncrementalCompiler:
     def invalidate(self):
         self.state = self.cache = self.token = None
         self.messages = self.search_positions = None
+        self.recovery = self.recovery_seed = None
 
     def prime(self):
         """Read a completed conventional generation and seed the in-memory state."""
@@ -144,7 +164,13 @@ class IncrementalCompiler:
                 previous, token = _generation(cfg)
                 if not token or previous.get(receipts.CACHE_DEFERRED):
                     return False
-                cache = compiler._read_cache(cfg.cache_path)
+                saved_recovery = previous.get(recovery.FIELD)
+                if saved_recovery is not None or receipts.RECOVERY_FORMAT in previous:
+                    if not self._recovery_enabled():
+                        return False
+                    cache = recovery.replay(cfg, previous)
+                else:
+                    cache = compiler._read_cache(cfg.cache_path)
                 if (cache is None or compiler._partial_cache_inputs(cache) is None
                         or any(cache.get(field) != previous.get(receipt_field) for field, receipt_field in (
                             ('raw_hash', 'input_fingerprint'), ('semantic_hash', 'semantic_fingerprint'),
@@ -167,10 +193,17 @@ class IncrementalCompiler:
                     ids = entry.msgid if entry.msgid_plural is None else (entry.msgid, entry.msgid_plural)
                     positions[message_key(ids, entry.msgctxt)] = index
                 self.state, self.cache, self.token = state, cache, token
+                if self._recovery_enabled() and not saved_recovery:
+                    self.recovery_seed = recovery.seed_data(cfg)
+                self.recovery = saved_recovery
                 self.messages, self.search_positions = messages, positions
                 return True
-        except (OSError, ValueError, KeyError):
+        except recovery.REPLAY_ERRORS:
             return False
+
+    @staticmethod
+    def _recovery_enabled():
+        return os.environ.get(ENV_INCREMENTAL_RECOVERY) == '1' and os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
 
     def compile(self):
         """Return a deferred cache job, or request conventional compilation."""
@@ -240,29 +273,68 @@ class IncrementalCompiler:
             shard_bytes[target] = compiler._serialize_catalog_to_bytes(updated)
             doc_hashes[slug] = compiler._hash_sub_catalog(updated)
 
-        entries = self.cache[receipts.SEARCH_ENTRIES].copy()
+        entries = list(entries_from_catalog(changed_messages.values()))
         synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
-        for edit, entry in zip(edits, entries_from_catalog(changed_messages.values()), strict=True):
-            entries[self.search_positions[edit['identity']]] = entry
-            if synchronized and multidoc:
+        if synchronized and multidoc:
+            for edit, entry in zip(edits, entries, strict=True):
                 edit['locations'] = entry.locations
         raw_hash = sha256(source).hexdigest()
         with receipts.transaction(cfg, self.cache, warm=True) as receipt:
             if receipt.interrupted or receipt.signature != signature:
                 return None
+            compact = self._recovery_enabled() and multidoc
+            record = self._recovery_record(cfg, token, receipt.state['sequence'] + 1, raw_hash,
+                                           edits, doc_hashes, shard_bytes) if compact else None
+            if compact and record is None:
+                return None
             receipt.prepare(by_document, 'incremental', raw_hash)
             for target, body in shard_bytes.items():
                 compiler._write_shard_if_changed(target, body, durable=True)
-            payload = {**self.cache, 'raw_hash': raw_hash, 'semantic_hash': None,
-                       'po_size': signature[2], 'po_mtime_ns': signature[3],
-                       'old_map': {**self.cache['old_map'], **values},
-                       'doc_hashes': {**self.cache['doc_hashes'], **doc_hashes},
-                       receipts.INPUT: signature, receipts.SEARCH_ENTRIES: entries,
-                       receipts.SEARCH_FINGERPRINT: None}
-            completed = receipt.finish(payload, scoped_changes=edits)
+            payload = self._updated_projection(signature, raw_hash, values, doc_hashes, edits, entries, record)
+            completed = receipt.finish(payload, scoped_changes=edits, recovery=record)
+            if record and (not self.recovery or record['baseline'] != self.recovery['baseline']):
+                recovery.discard_superseded(cfg, record)
         state = completed[pending.FIELD]
         token = (state['epoch'], state['compiled_generation'], raw_hash, tuple(signature))
         self.state.accept(delta)
         self.messages.update(changed_messages)
-        self.cache, self.token = payload, token
-        return DeferredCache(cfg, self.root, token, source, payload, tuple(edits))
+        self.cache, self.token, self.recovery = payload, token, record
+        return DeferredCache(cfg, self.root, token, None if compact else source,
+                             None if compact else payload, tuple(edits), record['checksum'] if record else None)
+
+    def _recovery_record(self, cfg, token, generation, raw_hash, edits, hashes, shard_bytes):
+        shards = {target.relative_to(cfg.shard_lc_dir).with_suffix('').as_posix(): body
+                  for target, body in shard_bytes.items()}
+        prior = self.recovery
+        if prior:
+            recovery.verify_baseline(cfg, prior['baseline'])
+            record = recovery.extend(cfg, token, prior, None, raw_hash, edits, hashes, shards, generation)
+            if record is not None:
+                return record
+        # Reclaim unreferenced baselines left by an interrupted consolidation.
+        recovery.discard_superseded(cfg, prior)
+        anchor = recovery.baseline(cfg, token, self.cache, self.recovery_seed if prior is None else None,
+                                   compiler._atomic_write_bytes)
+        record = recovery.extend(cfg, token, None, anchor, raw_hash, edits, hashes, shards, generation)
+        if record is None:
+            recovery.discard_superseded(cfg, prior)
+        return record
+
+    def _updated_projection(self, signature, raw_hash, values, hashes, edits, entries, recovery_record):
+        # Legacy deferred jobs own their projections. Compact jobs use only their
+        # generation token after commit, so its in-memory projection stays private.
+        cache = self.cache
+        if recovery_record is None:
+            cache = {**cache, 'old_map': cache['old_map'].copy(), 'doc_hashes': cache['doc_hashes'].copy(),
+                     receipts.SEARCH_ENTRIES: cache[receipts.SEARCH_ENTRIES].copy()}
+        for edit, entry in zip(edits, entries, strict=True):
+            cache[receipts.SEARCH_ENTRIES][self.search_positions[edit['identity']]] = entry
+        cache['old_map'].update(values)
+        cache['doc_hashes'].update(hashes)
+        fingerprint = None
+        if recovery_record is not None:
+            proof = recovery_record['deltas'][-1]['shards']
+            cache.setdefault(receipts.RECOVERY_SHARDS, {}).update({doc: shard[1] for doc, shard in proof.items()})
+            fingerprint = recovery.fingerprint(recovery_record)
+        return {**cache, 'raw_hash': raw_hash, 'semantic_hash': fingerprint, 'po_size': signature[2],
+                'po_mtime_ns': signature[3], receipts.INPUT: signature, receipts.SEARCH_FINGERPRINT: fingerprint}

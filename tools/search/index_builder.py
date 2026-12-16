@@ -272,6 +272,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
     from shared_stage7_section_cache_preview import build_live_sections
     from shared_resource_only_preview import MARKER, managed_root
     from translations import compiler_receipt as receipt
+    from translations import compiler_recovery as recovery
     from translations.pending_invalidations import render_lock
     from translations.smart_mo_compile import ShardRunConfig, _read_cache
 
@@ -327,7 +328,13 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             print("SEARCH unchanged; index not written", flush=True)
             return None
 
-        cache = _read_cache(cfg.cache_path)
+        if receipt.RECOVERY_FORMAT in state or recovery.FIELD in state:
+            try:
+                cache = recovery.replay(cfg, state)
+            except recovery.REPLAY_ERRORS as exc:
+                raise RuntimeError('Compiler recovery needs authoritative reconciliation before indexing') from exc
+        else:
+            cache = _read_cache(cfg.cache_path)
         entries = None if cache is None else cache.get(receipt.SEARCH_ENTRIES)
         if (cache is None or cache.get(receipt.INPUT) != signature
                 or cache.get("raw_hash") != state["input_fingerprint"]

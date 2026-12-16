@@ -457,6 +457,7 @@ def verified_search_seed(config, language):
     from translations.compiler_receipt import (
         CACHE_DEFERRED, SEARCH_ACK, SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path,
     )
+    from translations.compiler_recovery import REPLAY_ERRORS, verify_reference
     from translations.pending_invalidations import FIELD
     from translations.smart_mo_compile import ShardRunConfig
 
@@ -470,10 +471,11 @@ def verified_search_seed(config, language):
         return False
     acknowledgement = state.get(SEARCH_ACK)
     try:
+        verify_reference(cfg, state)
         return (state['status'] == 'compiled'
                 and state.get('input_signature') == input_signature(cfg.po_path)
                 and isinstance(acknowledgement, dict)
                 and acknowledgement.get('fingerprint') == state.get(SEARCH_FINGERPRINT)
                 and acknowledgement.get('output_signature') == input_signature(target))
-    except OSError:
+    except REPLAY_ERRORS:
         return False

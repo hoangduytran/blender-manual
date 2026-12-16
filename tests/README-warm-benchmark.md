@@ -297,3 +297,19 @@ Find seed before accepting HTTP. The build root stays locked until any surviving
 preview processes exit. Clear the synchronized Find flag to use the previous
 serving path. Retain all compiler receipts and build output for recovery.
 Run interruption and native route-lifecycle checks alongside the timing test.
+
+## Incremental compiler recovery
+
+In a disposable synchronized Find root, enable
+`BF_LIVEHTML_INCREMENTAL_RECOVERY=1`. The compiler records the accepted
+change in the existing receipt after it syncs the affected MO files.
+The normal intent and render acknowledgement remain separate. Compare
+a run with the flag disabled to a run with it enabled from equivalent
+warm roots. Report complete batch time and a separate filesystem audit.
+
+The compiler keeps up to 16 generations and 128 KiB of encoded recovery
+data over a checked projection. At the bound it installs a new immutable
+projection before the receipt selects it. A cold replay checks exact
+identities, locations and MO digests. The master PO supplies the current
+source bytes and is checked again during compiler priming. A bad or
+outdated recovery record causes native reconciliation.

@@ -1,5 +1,6 @@
 """Exercise the managed compiler against Babel, gettext and durable generation state."""
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import subprocess
 import sys
@@ -7,9 +8,12 @@ import unittest
 from unittest.mock import patch
 
 import test_stage7b_identity_native as base
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC
+from common.constants import (
+    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND,
+)
 from shared_resource_only_preview import MARKER
 from translations import compiler_receipt as receipts
+from translations import compiler_recovery as recovery
 from translations import fragment_owners
 from translations import pending_invalidations as pending
 from translations import smart_mo_compile as compiler
@@ -360,3 +364,279 @@ os._exit(75)
                 if scope == 'multidoc':
                     self.assertEqual(ticket.documents, ('x', 'y'))
                 self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
+
+    def enable_recovery(self):
+        flags = {**MULTIDOC_FLAGS, ENV_MIHR_SYNC_FIND: '1', ENV_INCREMENTAL_RECOVERY: '1'}
+        scope = patch.dict('os.environ', flags)
+        scope.start()
+        self.addCleanup(scope.stop)
+        self.assertTrue(self.fast.prime())
+
+    def test_compact_recovery_keeps_projection_and_restarts_after_multiple_saves(self):
+        self.enable_recovery()
+        snapshot = base.fingerprint(self.cfg.snapshot_path)
+        projection = base.fingerprint(self.cfg.cache_path)
+        self.change('Generation B')
+        earlier = self.fast.compile()
+        self.assertTrue(earlier.compact and earlier.persist())
+        self.catalog.get(('item', 'items'), context='Count').string = ('different one', 'different many')
+        self.catalog.get('Add', context='').string = 'different explicit context'
+        self.write()
+        latest = self.fast.compile()
+        self.assertTrue(latest.compact and latest.persist())
+        self.assertFalse(earlier.persist())
+        self.assertEqual(base.fingerprint(self.cfg.snapshot_path), snapshot)
+        self.assertEqual(base.fingerprint(self.cfg.cache_path), projection)
+        self.assertEqual(len(self.receipt()[recovery.FIELD]['deltas']), 2)
+        ticket = pending.ticket(self.cfg, require_persisted_cache=True)
+        self.assertEqual(ticket.documents, ('x', 'y'))
+        restarted = IncrementalCompiler(self.cfg)
+        self.assertTrue(restarted.prime())
+        self.assertEqual(self.translations('x').pgettext('', 'Add'), 'different explicit context')
+        self.assertEqual(self.translations('y').npgettext('Count', 'item', 'items', 2), 'different many')
+        self.assertIn('tier 1', self.compile())
+        saved_recovery = self.receipt()[recovery.FIELD]
+        replacement = self.po.with_suffix('.replacement')
+        replacement.write_bytes(self.po.read_bytes())
+        replacement.replace(self.po)
+        self.assertIn('tier 2', self.compile())
+        self.assertEqual(self.receipt()[recovery.FIELD], saved_recovery)
+        self.assertEqual(base.fingerprint(self.cfg.cache_path), projection)
+        self.assertEqual(base.fingerprint(self.cfg.snapshot_path), snapshot)
+        self.assertEqual(pending.ticket(self.cfg), ticket)
+        self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
+        self.assertEqual(pending.ticket(self.cfg).documents, ())
+        self.assertIsNotNone(self.receipt()[recovery.FIELD])
+
+    def test_compact_formatting_rewrite_preserves_current_search_fingerprint(self):
+        self.enable_recovery()
+        self.change('Generation B')
+        self.assertTrue(self.fast.compile().persist())
+        ticket = pending.ticket(self.cfg)
+        self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
+        projection = self.receipt()[receipts.SEARCH_FINGERPRINT]
+        shard = self.mo_state()
+        self.po.write_bytes(self.po.read_bytes().replace(b'\n\n', b'\n\n\n'))
+        self.assertIsNone(self.fast.compile())
+        self.assertIn('tier 3', self.compile())
+        self.assertEqual(self.receipt()[receipts.SEARCH_FINGERPRINT], projection)
+        self.assertNotIn(recovery.FIELD, self.receipt())
+        self.assertEqual(self.mo_state(), shard)
+        self.po.write_bytes(self.po.read_bytes().replace(b'\n\n\n', b'\n\n'))
+        self.assertIn('tier 3', self.compile())
+        self.assertEqual(self.receipt()[receipts.SEARCH_FINGERPRINT], projection)
+        self.assertEqual(self.mo_state(), shard)
+        self.assertTrue(self.fast.prime())
+        self.po.write_bytes(self.po.read_bytes().replace(b'Generation B', b'Generation C'))
+        self.assertTrue(self.fast.compile().compact)
+
+    def test_compaction_keeps_previous_baseline_until_receipt_commit(self):
+        self.enable_recovery()
+        self.change('Generation B')
+        self.assertTrue(self.fast.compile().persist())
+        prior = self.receipt()[recovery.FIELD]
+        path = recovery._baseline_path(self.cfg, prior['baseline']['digest'])
+        self.catalog.get('Add', context='Strip').string = 'Changed second document'
+        self.write()
+        publish_receipt = receipts.durable_json
+
+        def verify_prior(destination, state):
+            self.assertTrue(path.is_file())
+            publish_receipt(destination, state)
+
+        with (patch.object(recovery, 'MAX_GENERATIONS', 1),
+              patch.object(receipts, 'durable_json', side_effect=verify_prior) as publish):
+            latest = self.fast.compile()
+        self.assertTrue(latest.compact)
+        self.assertFalse(path.exists())
+        backups = list(self.cfg.cache_dir.glob('vi.recovery-baseline-*.pkl'))
+        self.assertEqual(len(backups), 1)
+        self.assertNotEqual(self.receipt()[recovery.FIELD]['baseline']['digest'], prior['baseline']['digest'])
+        self.assertEqual(publish.call_count, 2)
+        self.assertEqual(len(self.receipt()[recovery.FIELD]['deltas']), 1)
+        self.assertTrue(IncrementalCompiler(self.cfg).prime())
+        self.mo('x').write_bytes(b'corrupt a shard proved by the older baseline')
+        self.assertFalse(IncrementalCompiler(self.cfg).prime())
+        self.compile()
+        self.assertEqual(self.translations('x').gettext('Plain text.'), 'Generation B')
+
+    def test_compact_lost_record_does_not_certify_restored_po_against_newer_shard(self):
+        self.enable_recovery()
+        self.change('Generation B')
+        latest = self.fast.compile()
+        self.assertTrue(latest.compact and latest.persist())
+        broken = self.receipt()
+        del broken[recovery.FIELD]
+        receipts.durable_json(receipts.receipt_path(self.cfg), broken)
+        self.assertFalse(IncrementalCompiler(self.cfg).prime())
+        self.po.write_bytes(self.old_source)
+        self.assertFalse(latest.persist())
+        self.assertNotIn('tier 2', self.compile())
+        self.assertEqual(self.translations('x').gettext('Plain text.'), 'Nội dung thử.')
+        self.assertNotIn(recovery.FIELD, self.receipt())
+        self.assertIn('x', pending.ticket(self.cfg).documents)
+
+    def test_recovery_process_exit_at_receipt_and_mo_boundaries(self):
+        self.enable_recovery()
+        child = '''
+import os, sys
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+
+from common.build_config import MultiLanguageBuildConfig
+from translations import compiler_receipt as receipts
+from translations import compiler_recovery as recovery
+from translations import smart_mo_compile as compiler
+from translations.incremental_compiler import IncrementalCompiler
+
+cfg = compiler.ShardRunConfig.from_build_config(
+    MultiLanguageBuildConfig.from_inputs(Path(sys.argv[2]), languages=['vi'],
+                                         build_root='build', no_intersphinx=True), 'vi')
+fast = IncrementalCompiler(cfg)
+assert fast.prime()
+boundary = sys.argv[3]
+cfg.po_path.write_bytes(cfg.po_path.read_bytes().replace('Nội dung thử.'.encode(), b'Exit boundary'))
+publish = receipts.Receipt.prepare
+write_mo = compiler._write_shard_if_changed
+replace = receipts.os.replace
+target = receipts.receipt_path(cfg)
+receipts_replaced = 0
+
+def prepare(*args, **kwargs):
+    if boundary == 'before_intent':
+        os._exit(77)
+    return publish(*args, **kwargs)
+
+def replace_file(source, destination):
+    global receipts_replaced
+    if Path(destination) == target:
+        receipts_replaced += 1
+        if receipts_replaced == 2 and boundary == 'during_receipt':
+            os._exit(77)
+    if 'recovery-baseline-' in Path(destination).name and boundary == 'during_consolidation':
+        os._exit(77)
+    return replace(source, destination)
+
+def write(*args, **kwargs):
+    if boundary == 'before_mo':
+        os._exit(77)
+    result = write_mo(*args, **kwargs)
+    if boundary == 'after_mo':
+        os._exit(77)
+    return result
+
+if boundary == 'during_consolidation':
+    recovery.MAX_GENERATIONS = 1
+receipts.Receipt.prepare = prepare
+receipts.os.replace = replace_file
+compiler._write_shard_if_changed = write
+assert fast.compile().compact
+os._exit(77)
+'''
+        for boundary in ('before_intent', 'before_mo', 'after_mo', 'during_receipt', 'after_commit',
+                         'during_consolidation'):
+            with self.subTest(boundary=boundary):
+                prior = None
+                if boundary == 'during_consolidation':
+                    self.assertTrue(self.fast.prime())
+                    self.po.write_bytes(self.po.read_bytes().replace(b'Original text 01', b'Earlier edit B'))
+                    self.assertTrue(self.fast.compile().compact)
+                    prior = self.receipt()[recovery.FIELD]
+                result = subprocess.run(
+                    [sys.executable, '-B', '-c', child, str(base.REPO / 'tools'), str(self.root), boundary],
+                    check=False, timeout=20, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 77, result.stderr)
+                receipt = self.receipt()
+                if boundary == 'after_commit':
+                    self.assertTrue(IncrementalCompiler(self.cfg).prime())
+                    self.assertIn('x', pending.ticket(self.cfg, require_persisted_cache=True).documents)
+                elif prior is not None:
+                    self.assertEqual(receipt[recovery.FIELD], prior)
+                    self.assertTrue(recovery._baseline_path(self.cfg, prior['baseline']['digest']).is_file())
+                elif boundary != 'before_intent':
+                    self.assertEqual(receipt['status'], 'prepared')
+                    self.assertFalse(IncrementalCompiler(self.cfg).prime())
+                self.compile()
+                self.assertEqual(self.translations('x').gettext('Plain text.'), 'Exit boundary')
+                if boundary != 'during_consolidation':
+                    self.po.write_bytes(self.old_source)
+                    self.compile()
+                    self.assertEqual(self.translations('x').gettext('Plain text.'), 'Nội dung thử.')
+                ticket = pending.ticket(self.cfg, require_persisted_cache=True)
+                self.assertIn('x', ticket.documents)
+                self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
+
+    def test_corrupt_recovery_or_mo_falls_back_to_authoritative_po(self):
+        self.enable_recovery()
+        for artifact in ('checksum', 'baseline', 'shard'):
+            with self.subTest(artifact=artifact):
+                self.assertTrue(self.fast.prime())
+                self.change(f'Updated {artifact}')
+                job = self.fast.compile()
+                self.assertTrue(job.compact)
+                receipt = self.receipt()
+                if artifact == 'checksum':
+                    receipt[recovery.FIELD]['checksum'] = '0' * 64
+                    receipts.durable_json(receipts.receipt_path(self.cfg), receipt)
+                elif artifact == 'baseline':
+                    target = recovery._baseline_path(self.cfg, receipt[recovery.FIELD]['baseline']['digest'])
+                    target.unlink()
+                else:
+                    self.mo('x').write_bytes(b'stale MO contents')
+                self.assertFalse(IncrementalCompiler(self.cfg).prime())
+                if artifact != 'shard':
+                    self.assertFalse(job.persist())
+                self.compile()
+                self.assertEqual(self.translations('x').gettext('Plain text.'), f'Updated {artifact}')
+                current = pending.ticket(self.cfg, require_persisted_cache=True)
+                self.assertIn('x', current.documents)
+                self.assertTrue(pending.acknowledge(self.cfg, current, current.documents, success=True))
+
+    def test_compact_languages_commit_independently(self):
+        self.enable_recovery()
+        french_po = self.root / 'locale/fr/LC_MESSAGES/blender_manual.po'
+        french_po.parent.mkdir(parents=True)
+        french_po.write_bytes(self.old_source)
+        config = base.MultiLanguageBuildConfig.from_inputs(
+            self.root, languages=['vi', 'fr'], build_root='build', no_intersphinx=True,
+        )
+        french = compiler.ShardRunConfig.from_build_config(config, 'fr')
+        self.assertEqual(compiler._main_shard(french), 0)
+        first = pending.ticket(french)
+        self.assertTrue(pending.acknowledge(french, first, first.documents, success=True))
+        second = IncrementalCompiler(french)
+        self.assertTrue(second.prime())
+        self.change('Vietnamese generation')
+        french.po_path.write_bytes(self.old_source.replace('Nội dung thử.'.encode(), b'French generation'))
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            jobs = [workers.submit(compile_job) for compile_job in (self.fast.compile, second.compile)]
+            vi, fr = (job.result(timeout=10) for job in jobs)
+        self.assertTrue(vi.compact and vi.persist())
+        self.assertTrue(fr.compact and fr.persist())
+        self.assertNotEqual(vi.token[0], fr.token[0])
+        for config_record, value in ((self.cfg, 'Vietnamese generation'), (french, 'French generation')):
+            state, _ = receipts.read_previous(receipts.receipt_path(config_record), config_record.language)
+            self.assertEqual(state[recovery.FIELD]['language'], config_record.language)
+            self.assertEqual(recovery.replay(config_record, state)['old_map']['Plain text.'], value)
+            self.assertEqual(pending.ticket(config_record).documents, ('x',))
+
+    def test_compact_structural_changes_use_conventional_compiler(self):
+        self.enable_recovery()
+        self.change('Generation B')
+        self.assertTrue(self.fast.compile().compact)
+        self.catalog.get('Plain text.').locations = [('manual/y.rst', 4)]
+        self.catalog.get('Add', context='Strip').flags.add('fuzzy')
+        entry = self.catalog.get('Paragraph 04')
+        del self.catalog['Paragraph 04']
+        self.catalog.obsolete[entry.id] = entry
+        self.write()
+        before = self.receipt()
+        self.assertIsNone(self.fast.compile())
+        self.assertEqual(self.receipt(), before)
+        self.compile()
+        self.assertNotIn(recovery.FIELD, self.receipt())
+        self.assertEqual(self.translations('y').gettext('Plain text.'), 'Generation B')
+        self.assertEqual(self.translations('y').pgettext('Strip', 'Add'), 'Add')
+        self.assertEqual(self.translations('x').gettext('Paragraph 04'), 'Paragraph 04')

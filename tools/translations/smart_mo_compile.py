@@ -648,7 +648,7 @@ def _msgid_to_locations(
 # ---------------------------------------------------------------------------
 
 
-def _write_po_snapshot(catalog, snapshot_path: Path) -> None:
+def _write_po_snapshot(catalog, snapshot_path: Path, *, durable=False) -> None:
     """Atomically persist `catalog` as a normalised .po reference.
 
     Uses sphinx_intl.catalog.dump_po(width=4096) so long msgid/msgstr lines
@@ -663,7 +663,12 @@ def _write_po_snapshot(catalog, snapshot_path: Path) -> None:
     os.close(fd)
     try:
         dump_po(tmp, snapshot_contexts(catalog), width=4096)
+        if durable:
+            with open(tmp, 'rb') as stream:
+                os.fsync(stream.fileno())
         os.replace(tmp, snapshot_path)
+        if durable:
+            _receipt.fsync_directory(snapshot_path.parent)
     except Exception:
         try:
             os.unlink(tmp)
@@ -673,8 +678,12 @@ def _write_po_snapshot(catalog, snapshot_path: Path) -> None:
 
 
 def _publish_po_snapshot(config_record, catalog, source_bytes: bytes | None) -> None:
+    receipt = _receipt.active()
+    durable = receipt is not None and receipt.replacing_recovery
     if source_bytes is None:
-        _write_po_snapshot(catalog, config_record.snapshot_path)
+        _write_po_snapshot(catalog, config_record.snapshot_path, durable=durable)
+    elif durable:
+        _atomic_write_bytes(config_record.snapshot_path, source_bytes, durable=True)
     else:
         _atomic_write_bytes(config_record.snapshot_path, source_bytes)
 
@@ -908,7 +917,10 @@ def _write_cache(cache_path: Path, payload: dict) -> None:
         if receipt is not None and cache_path == receipt.cfg.cache_path:
             payload = receipt.before_cache(payload)
         data = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
-        _atomic_write_bytes(cache_path, data)
+        if receipt is not None and receipt.replacing_recovery:
+            _atomic_write_bytes(cache_path, data, durable=True)
+        else:
+            _atomic_write_bytes(cache_path, data)
         if receipt is not None and cache_path == receipt.cfg.cache_path:
             receipt.committed = payload
     except Exception as exc:
@@ -2034,7 +2046,18 @@ def _main_shard(config_record: ShardRunConfig) -> int:
 
 def _shard_locked_body(config_record: ShardRunConfig) -> int:
     """Run and publish a compiler receipt while the existing lock is held."""
-    cache = _read_cache(config_record.cache_path, allow_legacy=True)
+    from translations import compiler_recovery as recovery
+
+    previous, _ = _receipt.read_previous(_receipt.receipt_path(config_record), config_record.language)
+    saved_recovery = (previous or {}).get(recovery.FIELD)
+    if saved_recovery is None and _receipt.RECOVERY_FORMAT not in (previous or {}):
+        cache = _read_cache(config_record.cache_path, allow_legacy=True)
+    else:
+        try:
+            cache = recovery.replay(config_record, previous, canonical=True)
+        except recovery.REPLAY_ERRORS as exc:
+            cache = None
+            print(f'smart_mo_compile: compiler recovery rejected: {exc}')
     # Reject malformed historical maps as a semantic baseline even when the
     # outer cache schema appears valid.
     if cache is not None and cache.get(CacheKey.VERSION) == _CACHE_VERSION:
@@ -2061,7 +2084,11 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
                 print(f"smart_mo_compile: reconciling {len(mismatch)} missing/stale shard(s)")
         status = _shard_locked_body_impl(config_record, cache)
         if status == 0:
-            receipt.finish(receipt.committed if receipt.committed is not None else baseline)
+            keep_recovery = baseline is not None and (receipt.committed is None or receipt.reused_recovery)
+            kept = saved_recovery if keep_recovery else None
+            receipt.finish(receipt.committed if receipt.committed is not None else baseline, recovery=kept)
+            if kept is None and (saved_recovery or _receipt.RECOVERY_FORMAT in (previous or {})):
+                recovery.discard_superseded(config_record, None)
         return status
 
 
@@ -2171,16 +2198,22 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
             print("smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)")
         return 0
 
-    source_bytes = config_record.po_path.read_bytes() if config_record.no_touch_rst else None
+    replacing_recovery = receipt is not None and receipt.replacing_recovery
+    source_bytes = config_record.po_path.read_bytes() if config_record.no_touch_rst or replacing_recovery else None
     raw_hash = (hashlib.sha256(source_bytes).hexdigest() if source_bytes is not None
                 else _sha256_file(config_record.po_path))
     if (not source_layout_changed and not config_record.force_rebuild
             and _shard_tier2_hit(config_record, cache, raw_hash)):
         assert cache is not None  # narrowed by _shard_tier2_hit
-        _write_cache(
-            config_record.cache_path,
-            _refresh_cache_stats(cache, po_mtime_ns, po_size),
-        )
+        refreshed = _refresh_cache_stats(cache, po_mtime_ns, po_size)
+        if replacing_recovery:
+            # Replay already proved the archived projection and affected MOs.
+            # The master has the same bytes with a new filesystem identity.
+            refreshed[_receipt.INPUT] = receipt.signature
+            receipt.committed = refreshed
+            receipt.reused_recovery = True
+        else:
+            _write_cache(config_record.cache_path, refreshed)
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 2: raw hash, shard)")
         return 0
@@ -2207,6 +2240,8 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         refreshed = _refresh_cache_stats(cache, po_mtime_ns, po_size)
         refreshed[CacheKey.RAW_HASH] = raw_hash
         refreshed[CacheKey.LAYOUT_HASH] = layout_hash
+        if replacing_recovery:
+            _publish_po_snapshot(config_record, catalog, source_bytes)
         _write_cache(config_record.cache_path, refreshed)
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard)")

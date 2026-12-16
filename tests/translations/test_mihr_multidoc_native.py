@@ -42,7 +42,12 @@ with TemporaryDirectory(prefix='.prewarmed-environment-', dir=lang.doctree_dir) 
     app = Sphinx(cfg.source_dir, cfg.source_dir, lang.output_dir, lang.doctree_dir, 'html',
                  confoverrides={'language': 'vi'}, parallel=1)
     mode = sys.argv[1]
-    if mode.startswith('exit-') and mode != 'exit-after':
+    if mode == 'exit-before-switch':
+        from translations import mihr_multi_render
+        def exit_before_switch(*args, **kwargs):
+            os._exit(83)
+        mihr_multi_render.serving_call = exit_before_switch
+    elif mode.startswith('exit-') and mode != 'exit-after':
         target = mode.removeprefix('exit-')
         original = os.replace
         def stop_at_next_file(source, destination):
@@ -330,11 +335,12 @@ def test_replacing_native_index_during_ack_preserves_pending_generation(workspac
     assert ticket(workspace.cfg).documents == ()
 
 
-def test_synchronized_native_recovery_after_first_page_replace(workspace, monkeypatch):
-    """A real renderer exit after visibility cannot expose mismatched pages."""
+@pytest.mark.parametrize('boundary', ['before-switch', 'after-switch'])
+def test_synchronized_native_recovery_after_first_page_replace(workspace, monkeypatch, boundary):
+    """A real renderer exit around visibility cannot expose mismatched pages."""
     from tempfile import TemporaryDirectory
 
-    from common.constants import ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, SearchField
+    from common.constants import ENV_INCREMENTAL_RECOVERY, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, SearchField
     from search.index_builder import _strip_tones, write_index
     from search.searchable_record import SearchRequest, SearchableRecord
     from shared_live_serving import ServingState, serving_control
@@ -360,25 +366,31 @@ def test_synchronized_native_recovery_after_first_page_replace(workspace, monkey
         with serving_control(endpoint, state):
             monkeypatch.setenv(ENV_MIHR_SYNC_FIND, '1')
             monkeypatch.setenv(ENV_SERVING_SOCKET, endpoint)
+            monkeypatch.setenv(ENV_INCREMENTAL_RECOVERY, '1')
+            assert workspace.compiler.prime()
             compiled = workspace.change(after)
-            pending = ticket(workspace.cfg)
+            assert compiled.compact
+            pending = ticket(workspace.cfg, require_persisted_cache=True)
             old = state.search_view('vi')
             state.prepare('vi', compiled.token[:3], compiled.changes)
-            workspace.render('exit-z.html', status=83)
+            mode = 'exit-before-switch' if boundary == 'before-switch' else 'exit-z.html'
+            workspace.render(mode, status=83)
 
             current = state.search_view('vi')
-            assert current.revision != old.revision
+            visible_change = boundary == 'after-switch'
+            assert (current.revision != old.revision) is visible_change
             assert ticket(workspace.cfg) == pending
             for doc, key in messages.items():
                 generation, _, body = state.page('vi', files[doc])
                 assert generation == current.revision
-                assert after[key].encode() in body
-                assert before[key].encode() not in body
+                assert (after if visible_change else before)[key].encode() in body
+                assert (before if visible_change else after)[key].encode() not in body
             assert before[messages['z']].encode() in files['z'].read_bytes()
             request = SearchRequest(query='Nội dung vừa cập nhật', regex=False,
                                     field=SearchField.MSGSTR, lang='vi')
             assert not list(old.index.search(request))
-            assert {item.msgstr for batch in current.index.search(request) for item in batch} == set(after.values())
+            observed = {item.msgstr for batch in current.index.search(request) for item in batch}
+            assert observed == (set(after.values()) if visible_change else set())
 
             state.native_begin('vi')
             workspace.render()

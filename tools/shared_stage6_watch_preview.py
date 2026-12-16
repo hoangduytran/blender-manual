@@ -21,7 +21,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
+from common.constants import (
+    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS,
+)
 from shared_live_serving import serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from shared_resource_only_preview import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
@@ -711,6 +713,8 @@ def run_live(args,config,launcher):
     synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
     if synchronized and not multidoc:
         raise ValueError('Synchronized Find requires managed multi-document authoritative MIHR')
+    if os.environ.get(ENV_INCREMENTAL_RECOVERY) == '1' and not synchronized:
+        raise ValueError('Incremental compiler recovery requires synchronized Find')
     with _locked_session(repo, config.build_root) as (root, descriptor), contextlib.ExitStack() as serving_stack:
         # Let active writers and HTTP readers drain before another session or
         # one-shot build can open this root after an abrupt watcher exit.
