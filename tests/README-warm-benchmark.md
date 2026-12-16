@@ -300,6 +300,8 @@ Run interruption and native route-lifecycle checks alongside the timing test.
 
 ## Incremental compiler recovery
 
+[Design revision 1.9](../docs/incremental-compiler-recovery/REVISION_1.9.md) · [Native acceptance report](../docs/incremental-compiler-recovery/native-acceptance.md).
+
 In a disposable synchronized Find root, enable
 `BF_LIVEHTML_INCREMENTAL_RECOVERY=1`. The compiler records the accepted
 change in the existing receipt after it syncs the affected MO files.
