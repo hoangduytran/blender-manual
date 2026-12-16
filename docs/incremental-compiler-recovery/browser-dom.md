@@ -33,3 +33,13 @@ Clear `BF_LIVEHTML_MIHR_DOM` and restart the disposable managed watcher. Existin
 ## Native browser result
 
 The five-paragraph Full Manual cohort reached 127.48 ms median from atomic PO save to the updated DOM and 141.48 ms to the measured presentation window. The conventional reload control reached 803.91 ms to corrected browser content. All eight partial-update tab observations used matching HTML and Find generations and there were zero complete reloads. Correct HTML and Find were available over HTTP in 128.61 ms and 128.23 ms median. A new query for the already-open Find panel finished in 201.98 ms median. [Native browser timings and verification](browser-dom-acceptance.md)
+
+## Qualification follow-up
+
+Before resource preparation can publish bytes, the coordinator records the previous reload generation for the affected language scope. It retains the obligation if copying, verification or a later step fails. A native HTML and Find publication can satisfy the resource reload. An intervening compatible paragraph patch leaves the resource reload pending. A second resource publication records its own baseline, so a retry can distinguish the two saves.
+
+The resident regex worker keeps recently used record slices in a bounded cache across query options and serving generations. A compiler change invalidates affected slices for every cached query. Repeated searches, including an open panel whose query is interleaved with other Find requests, reuse unchanged slices. This uses the same matcher, ordering, limits and generation pin as a fresh regex request. The browser continues to start the panel refresh after it applies the matching DOM generation.
+
+A page restored from the browser back-forward cache retains its own sidebar position. The Furo sidebar script restores the shared saved position on fresh loads. It leaves that position out of the retained-page lifecycle, where a sibling tab may have saved a different value.
+
+Find results belong to the applied browser generation and the exact query and options that produced them. A hidden panel invalidates its previous results when the page advances. Reopening an incomplete or outdated query starts a new generation-pinned request. Input edits invalidate the previous result links immediately. A request that loses its generation at HTTP admission leaves the panel waiting, and the next applied browser generation replays the query with its own pin.
