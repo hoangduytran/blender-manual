@@ -23,7 +23,7 @@ if __name__ == '__main__':
 
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
-from common.constants import ENV_BUILD_CONFIG
+from common.constants import ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
 )
@@ -361,6 +361,17 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile):
             sidebar.install()
         fragment = getattr(app, '_mihr_fragment', None)
         if fragment is not None and getattr(app, '_tracked_documents_installed', False):
+            if os.environ.get(ENV_MIHR_AUTHORITATIVE) == '1':
+                from translations.mihr_authoritative import reconcile_fragment
+
+                try:
+                    if reconcile_fragment(app, fragment, proof):
+                        print(f'MIHR authoritative document state published {cfg.language} '
+                              f'generation {fragment.proof.ticket.generation}', flush=True)
+                        return 0
+                except Exception as exc:
+                    print(f'MIHR authoritative reconciliation requires native recovery: {exc}', flush=True)
+                    return 1
             try:
                 if fragment.publish():
                     print(f'MIHR fragment published {cfg.language} generation {fragment.proof.ticket.generation}',

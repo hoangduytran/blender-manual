@@ -1,5 +1,6 @@
 """Early publication of one proven plain-text paragraph in a warm HTML page."""
 
+from dataclasses import dataclass
 from gettext import GNUTranslations
 from hashlib import sha256
 from pathlib import Path
@@ -56,6 +57,13 @@ class CaptureFragmentSource(SphinxTransform):
             fragment.capture(self.document)
 
 
+@dataclass(frozen=True)
+class FragmentUpdate:
+    doctree: nodes.document
+    node: nodes.paragraph
+    body: bytes
+
+
 class FragmentRender:
     """Use a durable native baseline and keep pending work until native reconciliation."""
 
@@ -105,39 +113,50 @@ class FragmentRender:
         self.native_paragraph = (paragraph.startswith(b'<p>') and encoded_body.count(paragraph) == 1
                                  and page.count(encoded_body) == 1 and page.count(paragraph) == 1)
 
-    def seed(self, outputs):
-        if self.native_paragraph and (self.published is None or self.matches_native):
-            return {'version': _BASE_VERSION, 'identity': self.change['identity'], 'value': self.change['after'],
+    def seed(self, outputs, *, direct=None, authoritative=False):
+        if authoritative or (self.native_paragraph and (self.published is None or self.matches_native)):
+            base = {'version': _BASE_VERSION, 'identity': self.change['identity'], 'value': self.change['after'],
                     'sources': self.proof.sources, 'outputs': outputs}
+            if direct is not None:
+                base['direct'] = direct
+            return base
         return None
 
-    def publish(self):
-        """Attempt one atomic HTML replacement inside the renderer's language lock."""
+    def prepare(self):
+        """Locate the source-owned node and assemble its full replacement page."""
         proof, entry = self.proof, self.change
-        if (entry is None or self.base != {
-                'version': _BASE_VERSION, 'identity': entry['identity'], 'value': entry['before'],
-                'sources': proof.sources, 'outputs': proof.before,
-            }):
-            return False
-        target = proof.outputs['html']
+        if (entry is None or not isinstance(self.base, dict)
+                or {key: value for key, value in self.base.items() if key != 'direct'} != {
+                    'version': _BASE_VERSION, 'identity': entry['identity'], 'value': entry['before'],
+                    'sources': proof.sources, 'outputs': proof.before,
+                }):
+            return None
         shard = proof.cfg.shard_lc_dir / (proof.doc + '.mo')
         with shard.open('rb') as stream:
-            if GNUTranslations(stream).gettext(entry['identity']) != entry['after']:
-                return False
-
+            if GNUTranslations(stream)._catalog.get(entry['identity']) != entry['after']:
+                return None
         doctree = self.app.env.get_doctree(proof.doc)
         node = _sole_paragraph(doctree, entry['identity'], self.source)
         if node is None or node.get('translated') is not True or node.astext() != entry['before']:
-            return False
+            return None
         builder = self.app.builder
         old = _paragraph_html(builder, entry['before'])
         new = _paragraph_html(builder, entry['after'])
         if old == new or not old.startswith(b'<p>') or not new.startswith(b'<p>'):
-            return False
-        body = target.read_bytes()
+            return None
+        body = proof.outputs['html'].read_bytes()
         if body.count(old) != 1:
-            return False
-        body = body.replace(old, new, 1)
+            return None
+        return FragmentUpdate(doctree, node, body.replace(old, new, 1))
+
+    def publish(self):
+        """Attempt one atomic HTML replacement inside the renderer's language lock."""
+        update = self.prepare()
+        return update is not None and self.publish_page(update.body)
+
+    def publish_page(self, body):
+        proof = self.proof
+        target = proof.outputs['html']
         with NamedTemporaryFile(dir=target.parent, prefix='.' + target.name + '.', delete=False) as stream:
             stage = Path(stream.name)
             try:

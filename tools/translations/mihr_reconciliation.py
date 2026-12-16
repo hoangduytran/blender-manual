@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 from stat import S_ISREG
 
+from common.constants import ENV_MIHR_AUTHORITATIVE
 from translations.compiler_receipt import (
     PENDING_MO, fsync_directory, input_signature, read_previous, receipt_path, safe_slug,
 )
@@ -167,8 +168,13 @@ class ReconciliationProof:
         for parent in parents:
             fsync_directory(parent)
         fragment = getattr(app, '_mihr_fragment', None)
+        direct = None
+        if fragment is not None and fragment.native_paragraph and os.environ.get(ENV_MIHR_AUTHORITATIVE) == '1':
+            from translations.mihr_authoritative import native_baseline
+
+            direct = native_baseline(app, dependent_html)
         self.file.write_text(json.dumps({
-            'fragment_base': fragment.seed(after) if fragment is not None else None,
+            'fragment_base': fragment.seed(after, direct=direct) if fragment is not None else None,
             'ticket': asdict(self.ticket), 'inputs': self.inputs, 'sources': self.sources,
             'outputs': after, 'dependent_html': dependent_html,
         }), encoding='utf-8')
@@ -191,6 +197,17 @@ def acknowledge_reconciled(cfg, directory, ticket, completed):
             current_dependents = {
                 doc: _version(cfg.record.output_dir / (doc + '.html')) for doc in dependent_html
             }
+            if 'native_index' in state:
+                from translations.mihr_authoritative import NATIVE_INDEX
+
+                index = state['native_index']
+                qa = state['qa']
+                if not isinstance(qa, dict) or not all(safe_slug(name) for name in qa):
+                    raise RuntimeError('Invalid authoritative MIHR QA proof')
+                out = cfg.record.output_dir
+                if (index is not None and index != _version(out / NATIVE_INDEX)
+                        or qa != {name: _version(out / name) for name in qa}):
+                    raise RuntimeError('Authoritative MIHR search or QA state changed before acknowledgement')
             if (dependent_html != current_dependents or state['outputs'] != outputs
                     or state['sources'] != _source_versions(cfg.srcdir, state['sources'])
                     or state['inputs'] != _inputs(cfg, ticket)):

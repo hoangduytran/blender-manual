@@ -184,3 +184,30 @@ those counts, the final page SHA-256, HTTP time, reload signal time, durable
 render acknowledgement, and search time. The native page bytes must match
 across modes. This workload measures a single Vietnamese paragraph on Align
 Objects. It qualifies only that safe class of edit.
+
+## Compare authoritative MIHR with native and early rendering
+
+Use the same disposable warm Manual checkout and build root for all three
+modes. Keep `BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1` set
+for the comparison. Refresh the managed warm receipt before switching modes.
+
+| Mode | Extra flags |
+| --- | --- |
+| Scoped native | `BF_LIVEHTML_MIHR_FRAGMENT=0 BF_LIVEHTML_MIHR_AUTHORITATIVE=0` |
+| Early fragment, native reconciliation | `BF_LIVEHTML_MIHR_FRAGMENT=1 BF_LIVEHTML_MIHR_AUTHORITATIVE=0` |
+| Authoritative fragment | `BF_LIVEHTML_MIHR_FRAGMENT=1 BF_LIVEHTML_MIHR_AUTHORITATIVE=1` |
+
+Run `tests/manual_warm_benchmark.py --fast-livehtml --mihr-paragraph` with
+the owned build root and configured languages. The first qualified native
+render seeds the paragraph, page proof, and native index version. In direct
+mode look for `MIHR authoritative document state published` followed by
+`MIHR durable document state acknowledged`. Exclude the cold seed pair
+when comparing warm repeats. Keep full-page byte, native search, managed
+Find, QA and later ordinary-build checks alongside timing observations.
+
+A direct save writes the changed doctree and the native environment atomically.
+It updates Sphinx's body-term search projection, while managed Find publishes
+through its existing independent acknowledgement. An unsupported page or an
+unproven artifact uses the existing native reconciliation path. Clear
+`BF_LIVEHTML_MIHR_AUTHORITATIVE` to return to the previous early fragment
+mode in the same checkout.
