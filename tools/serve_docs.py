@@ -338,13 +338,17 @@ def _make_search_ui_snippet(lang: str) -> str:
   var debTimer  = null;
   var total     = 0;
   var replayOptions = '';
+  var completedSearch = null;
 
   function generation() {{
     return document.documentElement.dataset.manualGeneration;
   }}
 
   document.addEventListener('manual-generation', function() {{
-    if (overlay.style.display === 'none' || !input.value.trim()) return;
+    if (overlay.style.display === 'none') {{
+      _invalidate();
+      return;
+    }}
     var focused = document.activeElement;
     _doSearch(input.value.trim(), {{
       scroll: results.scrollTop,
@@ -359,15 +363,16 @@ def _make_search_ui_snippet(lang: str) -> str:
 
   /* ---- open/close ---- */
   function open(q){{
-    overlay.style.display = 'flex';
     if (q !== undefined) input.value = q;
+    var query = input.value.trim();
+    if (completedSearch !== _searchUrl(query, generation())) _doSearch(query);
+    overlay.style.display = 'flex';
     input.focus();
     input.select();
-    if (q) _doSearch(q);
   }}
   function close(){{
     overlay.style.display = 'none';
-    _cancel();
+    if (completedSearch === null) _invalidate();
   }}
 
   // Global hook so search.html redirect and sidebar form can open us
@@ -426,7 +431,7 @@ def _make_search_ui_snippet(lang: str) -> str:
 
   /* ---- search ---- */
   input.addEventListener('input', function(){{
-    clearTimeout(debTimer);
+    _invalidate();
     debTimer = setTimeout(function(){{ _doSearch(input.value.trim()); }}, 300);
   }});
 
@@ -435,40 +440,50 @@ def _make_search_ui_snippet(lang: str) -> str:
     clearTimeout(debTimer);
   }}
 
-  function _doSearch(q, restore){{
+  function _invalidate(){{
     _cancel();
-    results.innerHTML = '';
+    completedSearch = null;
+    results.replaceChildren();
     total = 0;
-    if (!q){{ status.textContent = ''; return; }}
+    status.textContent = '';
+  }}
 
-    status.textContent = 'Searching…';
-    var url = '/api/search?q=' + encodeURIComponent(q)
-            + '&lang='  + encodeURIComponent(LANG)
-            + '&regex=' + (cbRegex.checked ? '1' : '0')
-            + '&cs='    + (cbCs.checked    ? '1' : '0')
-            + '&ww='    + (cbWw.checked    ? '1' : '0')
-            + (replayOptions ? '&' + replayOptions : '');
+  function _searchUrl(q, expected){{
+    return '/api/search?q=' + encodeURIComponent(q)
+         + '&lang='  + encodeURIComponent(LANG)
+         + '&regex=' + (cbRegex.checked ? '1' : '0')
+         + '&cs='    + (cbCs.checked    ? '1' : '0')
+         + '&ww='    + (cbWw.checked    ? '1' : '0')
+         + (replayOptions ? '&' + replayOptions : '')
+         + (expected ? '&generation=' + encodeURIComponent(expected) : '');
+  }}
+
+  function _doSearch(q, restore){{
+    _invalidate();
+    if (!q) return;
     var expected = generation();
-    if (expected) url += '&generation=' + encodeURIComponent(expected);
+    status.textContent = expected ? 'Searching this page version…' : 'Searching…';
+    var url = _searchUrl(q, expected);
     var es = new EventSource(url);
     currentES = es;
 
     es.onmessage = function(evt){{
       if (currentES !== es) return;
       var d = JSON.parse(evt.data);
-      if (expected && (d.generation !== expected || generation() !== expected)) {{
-        es.close(); currentES = null;
+      if (_searchUrl(input.value.trim(), generation()) !== url || (expected && d.generation !== expected)) {{
+        _invalidate();
         return;
       }}
       if (d.hits && d.hits.length){{
         d.hits.forEach(function(h){{ _appendHit(h); }});
       }}
       if (d.error){{
+        _invalidate();
         status.textContent = d.error;
-        es.close(); currentES = null;
         return;
       }}
       if (d.done){{
+        completedSearch = url;
         status.textContent = total ? total + ' result' + (total !== 1 ? 's' : '') : 'No results';
         if (!total) results.innerHTML = '<div id="ls-empty">No results for <strong>' + _esc(q) + '</strong></div>';
         if (restore) {{
@@ -486,8 +501,10 @@ def _make_search_ui_snippet(lang: str) -> str:
 
     es.onerror = function(){{
       if (currentES !== es) return;
-      status.textContent = 'Search error';
-      if (es){{ es.close(); currentES = null; }}
+      _invalidate();
+      // A generation may have expired at HTTP admission. Replay after the
+      // browser applies its next generation, using that token exclusively.
+      status.textContent = expected ? 'Waiting for Find for this page version…' : 'Search error';
     }};
   }}
 

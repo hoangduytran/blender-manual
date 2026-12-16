@@ -125,7 +125,7 @@ def server(tmp_path, fixture, *, dom=False):
     if dom:
         listener.dom_streams = DomStreams(state)
         listener.dom_script = (Path(_TOOLS) / "live_dom.js").read_bytes()
-        listener.dom_worker = b"/* test worker */"
+        listener.dom_worker = (Path(_TOOLS) / "live_dom_worker.js").read_bytes()
     worker = Thread(
         target=listener.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
     )
