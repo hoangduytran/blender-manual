@@ -597,3 +597,27 @@ def test_git_ack_rejects_artifact_replaced_after_proof(workspace, artifact):
     assert authority.read_pin(workspace.cfg) is None
     assert ticket(workspace.cfg) == wanted
     assert not native.exists()
+
+
+def test_interruption_after_receipt_commit_keeps_new_environment_authoritative(workspace, monkeypatch):
+    from translations import compiler_receipt
+
+    store, native = git_workspace(workspace)
+    changed = workspace.change({DISTINCT[0]: 'Đoạn văn được giữ sau khi đã xác nhận.'})
+    original = compiler_receipt.durable_json
+
+    def interrupt(path, receipt):
+        original(path, receipt)
+        if path == workspace.receipt and authority.RECEIPT_PIN in receipt:
+            raise RuntimeError('injected interruption after durable receipt update')
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(compiler_receipt, 'durable_json', interrupt)
+        with pytest.raises(ReconciliationError, match='after durable receipt'):
+            workspace.render('git-direct')
+    pin = authority.read_pin(workspace.cfg)
+    assert pin['revision'] == store._head()
+    assert not native.exists() and ticket(workspace.cfg).documents == ()
+    assert authority.prepare_native(workspace.cfg)
+    assert pickle.loads(native.read_bytes()).all_docs == store.recover(pin['revision']).all_docs
+    assert changed.persist()

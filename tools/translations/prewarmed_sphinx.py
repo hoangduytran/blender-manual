@@ -385,7 +385,7 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
             # This fork may contain speculative doctree and index state. A
             # fresh native process repairs the entire pending generation.
             return 1
-        if os.environ.get(ENV_SERVING_SOCKET):
+        if cfg.build.environment_git_authoritative or os.environ.get(ENV_SERVING_SOCKET):
             # Native fallback must protect the previous serving view first.
             return 1
         if len(app._translation_render_documents) != 1:
