@@ -548,8 +548,25 @@ class Coordinator:
                     self.invalidate_warm()
             if b.resources:
                 self.counters['resource_calls']+=1
+                scoped_resources = not retrying and not b.configuration and b.resources.issubset(modifications)
+                new_resource_versions = {}
+                if self.browser_endpoint is not None and self.reload is None:
+                    # Keep conservative reset intent if the resource copy succeeds
+                    # and a later verification or document publication fails.
+                    prior_resource_versions = self.pending_resource_reload.copy()
+                    new_resource_versions = serving_call(
+                        self.browser_endpoint, 'resource_versions', languages=sorted(self.router.codes))
+                    locale = self.router.repo / 'locale'
+                    relatives = [below(path, locale) for path in b.resources]
+                    possible = new_resource_versions.keys()
+                    if scoped_resources and all(
+                        path is not None and path.parts and path.parts[0] in possible for path in relatives
+                    ):
+                        possible = {path.parts[0] for path in relatives}
+                    self.pending_resource_reload.update(
+                        (code, new_resource_versions[code]) for code in possible)
                 report = None
-                if not retrying and not b.configuration and b.resources.issubset(modifications):
+                if scoped_resources:
                     if all(p.suffix.lower() in IMAGES for p in b.resources):
                         report = refresh_shared_images(self.router.repo, self.root, self.router.codes, b.resources)
                     else:
@@ -595,11 +612,12 @@ class Coordinator:
                         if marker.is_symlink():
                             raise ValueError('Linked resource reload marker')
                         marker.touch()
-                    if self.browser_endpoint is not None and codes:
-                        untracked = sorted(codes - self.pending_resource_reload.keys())
-                        if untracked:
-                            versions = serving_call(self.browser_endpoint, 'resource_versions', languages=untracked)
-                            self.pending_resource_reload.update(versions)
+                    if new_resource_versions:
+                        # A retry may discover no new writes. Keep the earlier
+                        # obligation unless this attempt actually changed resources.
+                        self.pending_resource_reload = prior_resource_versions
+                        self.pending_resource_reload.update(
+                            (code, new_resource_versions[code]) for code in codes)
             self.pending_full.update(b.documents)
             self.pending_po.update(b.po)
             for c in self.router.codes:

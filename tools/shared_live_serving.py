@@ -64,6 +64,7 @@ class LanguageView:
     fallback: NativeSnapshot | None = None
     tokens: dict = field(default_factory=dict)
     fragments: FragmentHistory | None = None
+    incompatible_revision: str | None = None
 
 
 def _resident_index(output, language):
@@ -231,6 +232,8 @@ class ServingState:
         """Advance HTML, Find and the browser journal under the same lock."""
         if state.fragments is not None:
             state.fragments.append(state.visible.revision, view.revision, patches)
+            if patches is None:
+                state.incompatible_revision = view.revision
         state.visible = view
         if state.fragments is not None:
             self.dom_changed.notify_all()
@@ -275,16 +278,19 @@ class ServingState:
 
     def resource_versions(self, languages):
         with self.lock:
-            return {language: self.languages[language].visible.revision for language in languages}
+            return {language: self.languages[language].incompatible_revision for language in languages}
 
     def resource_commit(self, languages, baseline=None):
         with self.lock:
             for language in languages:
                 state = self.languages[language]
-                already_published = baseline is not None and state.visible.revision != baseline[language]
-                if state.fragments is not None and not already_published:
-                    view = state.visible
-                    self._publish_view(state, self._view(view.index, view.key, view.pages))
+                reset_published = baseline is not None and state.incompatible_revision != baseline[language]
+                if state.fragments is None or reset_published:
+                    continue
+                if state.fallback is not None or state.prepared is not None:
+                    raise ValueError("Wait for the pending HTML and Find publication before resetting resources")
+                view = state.visible
+                self._publish_view(state, self._view(view.index, view.key, view.pages))
 
     def prepare(self, language, key, changes):
         state = self.languages[language]

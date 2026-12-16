@@ -409,6 +409,39 @@ class Stage6Tests(unittest.TestCase):
         self.assertGreater(resource_token(self.root, 'en'), 0)
         self.assertGreater(resource_token(self.root, 'vi'), vi_token)
 
+    def test_resource_reset_survives_failure_after_publication_and_a_po_retry(self):
+        asset = self.theme / 'theme.css'
+        asset.write_text('changed CSS')
+        versions = {'en': None, 'vi': 'previous-native'}
+        events = []
+
+        def control(endpoint, operation, **values):
+            self.assertEqual(endpoint, 'private')
+            if 'baseline' in values:
+                values['baseline'] = values['baseline'].copy()
+            events.append((operation, values))
+            if operation == 'resource_versions':
+                return versions
+
+        def failed_prepare():
+            events.append(('published CSS', {}))
+            self.prepare()
+            raise RuntimeError('interrupted after resource copy')
+
+        self.c.reload = None
+        self.c.browser_endpoint = 'private'
+        self.c.prepare = failed_prepare
+        with patch('shared_stage6_watch_preview.serving_call', side_effect=control):
+            self.event(asset, self.po)
+            self.assertEqual(self.c.pending_resource_reload, versions)
+            self.assertEqual([name for name, _ in events], ['resource_versions', 'published CSS'])
+            self.assertEqual((self.root/'shared/_static/theme.css').read_text(), 'changed CSS')
+            self.c.prepare = self.prepare
+            self.event(self.po)
+        self.assertEqual(self.builds, [('vi', [], True)])
+        self.assertEqual(events[-1], ('resource_commit', {'languages': ['en', 'vi'], 'baseline': versions}))
+        self.assertFalse(self.c.pending_resource_reload)
+
     def test_ignored_outputs_and_configuration(self):
         b=self.router.route([self.root/'en/index.html',self.repo/'locale/vi/LC_MESSAGES/a.mo',self.repo/'tools/__pycache__/foo.pyc'])
         self.assertFalse(b.resources or b.documents or b.po)

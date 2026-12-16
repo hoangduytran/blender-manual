@@ -684,6 +684,7 @@ def test_dom_events_use_the_published_html_find_generation_and_compose_bursts(tm
                 state.settle(language, key)
                 return generation
 
+            resource_baseline = state.resource_versions([language])
             middle = publish(1, old, "Bản chuyển tiếp.")
             latest = publish(2, "Bản chuyển tiếp.", "Bản dịch mới.")
 
@@ -706,9 +707,7 @@ def test_dom_events_use_the_published_html_find_generation_and_compose_bursts(tm
             assert sse_events(body)[0]["hits"][0]["msgstr"] == "Bản dịch mới."
             assert http.get("/__manual_dom.js")[0] == 200
 
-            # The native commit path and resource-only publication both add
-            # an incompatible edge. An existing client must reload.
-            resource_baseline = state.resource_versions([language])
+            # Compatible PO edges do not consume a pending resource reset.
             state.resource_commit([language], baseline=resource_baseline)
             reset = state.search_view(language).revision
             assert fetch(latest, reset) == (409, reset, {"generation": reset, "reload": True})
