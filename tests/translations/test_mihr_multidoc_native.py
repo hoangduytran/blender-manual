@@ -478,7 +478,7 @@ def test_git_commit_interruptions_keep_the_receipt_pin(workspace, boundary):
     assert store.recover(initial['revision']).all_docs['y'] > 0
 
 
-def test_missing_git_ref_forces_a_fresh_native_build(workspace):
+def test_missing_git_ref_forces_a_fresh_native_build(workspace, capsys):
     store, native = git_workspace(workspace)
     previous = native.read_bytes()
     update = workspace.change({DISTINCT[0]: 'Đây là nội dung chính xác sau khi phục hồi.'})
@@ -490,9 +490,88 @@ def test_missing_git_ref_forces_a_fresh_native_build(workspace):
     # Emulate a stale file left by an interrupted native invocation.
     native.write_bytes(previous)
     workspace.render()
-    assert 'requires a fresh native build' in workspace.log
+    assert 'requires a fresh native build' in capsys.readouterr().out
     assert '4 added' in workspace.log
     assert authority.read_pin(workspace.cfg) is None
     assert not authority.guarded(native.parent)
     assert native.read_bytes() != previous
     assert 'Đây là nội dung chính xác sau khi phục hồi.' in (workspace.record.output_dir / 'y.html').read_text()
+
+
+@pytest.mark.parametrize('boundary', ['before-replace', 'after-replace', 'maintenance'])
+def test_interrupted_materialization_and_pack_maintenance_leave_pin_recoverable(workspace, boundary):
+    store, native = git_workspace(workspace)
+    old_native = native.read_bytes()
+    update = workspace.change({DISTINCT[0]: 'Nội dung lưu trữ để kiểm tra gián đoạn.'})
+    workspace.render('git-direct')
+    assert update.persist()
+    pin = authority.read_pin(workspace.cfg)
+    script = """
+import os
+from pathlib import Path
+import sys
+from common.build_config import MultiLanguageBuildConfig
+from translations.environment_git import for_language
+from translations.environment_authority import read_pin
+from translations.smart_mo_compile import ShardRunConfig
+
+config = MultiLanguageBuildConfig.from_json(sys.argv[1])
+cfg = ShardRunConfig.from_build_config(config, 'vi')
+store = for_language(config, 'vi')
+boundary = sys.argv[2]
+if boundary == 'maintenance':
+    run_git = store._git
+    def interrupt(*args, **kwargs):
+        result = run_git(*args, **kwargs)
+        if args[:2] == ('multi-pack-index', 'write'):
+            os._exit(79)
+        return result
+    store._git = interrupt
+    store.maintain(minimum_packs=1)
+else:
+    replace = os.replace
+    def interrupt(source, destination):
+        if Path(destination).name == 'environment.pickle':
+            if boundary == 'after-replace':
+                replace(source, destination)
+            os._exit(79)
+        replace(source, destination)
+    os.replace = interrupt
+    store.materialize(read_pin(cfg)['revision'], cfg.doctree_dir / 'environment.pickle')
+"""
+    process = subprocess.run([sys.executable, '-B', '-c', script,
+                              str(workspace.config.invocation_snapshot_path), boundary])
+    assert process.returncode == 79
+    assert authority.read_pin(workspace.cfg) == pin
+    store.verify_authoritative(pin)
+    assert authority.guarded(native.parent)
+    if boundary == 'before-replace':
+        assert not native.exists()
+    elif boundary == 'after-replace':
+        assert native.exists()
+
+    # An arbitrary cached pickle still goes through the fresh-env loader
+    # while the receipt guard is active.
+    native.write_bytes(old_native)
+    from types import SimpleNamespace
+    app = SimpleNamespace(doctreedir=native.parent, _load_existing_env=lambda _: 'cached',
+                          _create_fresh_env=lambda: 'fresh')
+    authority.guard_sphinx(app, None)
+    assert app._load_existing_env(native) == 'fresh'
+    assert authority.prepare_native(workspace.cfg)
+    assert pickle.loads(native.read_bytes()).all_docs == store.recover(pin['revision']).all_docs
+
+
+def test_damaged_history_is_preserved_and_reanchored(workspace):
+    store, native = git_workspace(workspace)
+    update = workspace.change({DISTINCT[1]: 'Bản dịch đã xác thực sau khi tạo lại môi trường.'})
+    workspace.render('git-direct')
+    assert update.persist()
+    (store.repo / 'refs' / 'heads' / 'environment').write_text('invalid ref\n')
+    # Corrupt HEAD is independent of the valid receipt-pinned commit.
+    workspace.render()
+    assert authority.read_pin(workspace.cfg) is None
+    replacement, size = store.bootstrap(native, repair=True)
+    assert size and store._head() == replacement
+    assert any(store.build_dir.glob('.vi.git.damaged-*'))
+    assert 'Bản dịch đã xác thực' in (workspace.record.output_dir / 'z.html').read_text()

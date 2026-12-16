@@ -27,12 +27,12 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
     from translations import environment_authority as authority
 
     cfg = ShardRunConfig.from_build_config(config, code)
-    recovering = not prewarmed and authority.guarded(cfg.doctree_dir)
+    recovering = not prewarmed and authority.needs_native_preparation(cfg)
     if recovering:
         from common.build_commands import ENV_TRACKED_DOCUMENTS, ENV_SOURCE_EVENTS
         from translations.pending_invalidations import ticket as current_ticket
 
-        verified, _ = authority.prepare_native(cfg)
+        verified = authority.prepare_native(cfg)
         env = dict(env)
         if not current_ticket(cfg).documents:
             env.pop(MIHR_DURABLE_RENDER, None)

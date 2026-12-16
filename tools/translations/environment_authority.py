@@ -51,6 +51,15 @@ def guarded(folder):
     return os.path.lexists(folder / GUARD_FILE)
 
 
+def needs_native_preparation(cfg):
+    if guarded(cfg.doctree_dir):
+        return True
+    from translations.compiler_receipt import read_previous, receipt_path
+
+    previous, _ = read_previous(receipt_path(cfg), cfg.language)
+    return previous is not None and RECEIPT_PIN in previous
+
+
 def mark(folder):
     """Persist the native-cache guard before invalidating the old pickle."""
     from translations.compiler_receipt import durable_json
@@ -75,6 +84,7 @@ def prepare_native(cfg):
 
     path = cfg.doctree_dir / 'environment.pickle'
     with render_lock(cfg):
+        mark(cfg.doctree_dir)
         try:
             pin = read_pin(cfg)
             if pin is None:
@@ -82,11 +92,11 @@ def prepare_native(cfg):
             store = store_for_pin(cfg, pin)
             store.verify_authoritative(pin)
             store.materialize(pin['revision'], path)
-            return json.dumps(_version(path)), None
+            return json.dumps(_version(path))
         except Exception as exc:
             drop_native(path)
             print(f'MIHR Git environment requires a fresh native build for {cfg.language}: {exc}', flush=True)
-            return None, exc
+            return None
 
 
 def guard_sphinx(app, _config):
