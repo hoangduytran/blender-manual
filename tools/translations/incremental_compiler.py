@@ -193,25 +193,36 @@ class IncrementalCompiler:
             return None
         try:
             source, signature = _read_source(cfg.po_path)
-            change = self.state.inspect(source)
+            delta = self.state.inspect(source)
         except (Unsupported, UnicodeError, OSError):
             return None
-        if change is None or not all(compiler._is_effective_translation(entry)
-                                     for entry in (change.before, change.after)):
+        if delta is None:
             return None
-        identity = compiler._msgid_of(change.before)
-        old_value = compiler._msgstr_of(change.before)
-        new_value = compiler._msgstr_of(change.after)
-        docs = self.cache['msgid_to_docs'].get(identity)
-        if (not docs or old_value == new_value or self.cache['old_map'].get(identity) != old_value
-                or compiler._build_msgid_to_docs((change.before,), cfg).get(identity) != docs):
+        ownership = compiler._build_msgid_to_docs(tuple(change.before for change in delta.changes), cfg)
+        edits, by_document, changed_messages, values = [], {}, {}, {}
+        for change in delta.changes:
+            if not all(compiler._is_effective_translation(entry) for entry in (change.before, change.after)):
+                return None
+            identity = compiler._msgid_of(change.before)
+            old_value = compiler._msgstr_of(change.before)
+            new_value = compiler._msgstr_of(change.after)
+            docs = self.cache['msgid_to_docs'].get(identity)
+            if (not docs or old_value == new_value or self.cache['old_map'].get(identity) != old_value
+                    or ownership.get(identity) != docs):
+                return None
+            for slug in docs:
+                by_document.setdefault(slug, set()).add(identity)
+            edits.append({'identity': identity, 'before': old_value, 'after': new_value})
+            changed_messages[identity] = change.after
+            values[identity] = new_value
+        if len(edits) > 1 and len(by_document) != 1:
             return None
         shard_bytes, doc_hashes = {}, {}
-        updated_messages = ChainMap({identity: change.after}, self.messages)
-        for slug in sorted(docs):
+        updated_messages = ChainMap(changed_messages, self.messages)
+        for slug, changed_ids in sorted(by_document.items()):
             target = compiler._shard_target_path(cfg, slug)
             ids = self.cache['doc_to_msgids'].get(slug, ())
-            if (not receipts.safe_slug(slug) or identity not in ids
+            if (not receipts.safe_slug(slug) or not changed_ids.issubset(ids)
                     or not _owned_path(target, self.root) or not target.is_file()
                     or not compiler._rst_path_for_slug(cfg, slug).is_file()):
                 return None
@@ -223,26 +234,25 @@ class IncrementalCompiler:
             doc_hashes[slug] = compiler._hash_sub_catalog(updated)
 
         entries = self.cache[receipts.SEARCH_ENTRIES].copy()
-        entries[self.search_positions[identity]], = entries_from_catalog((change.after,))
+        for identity, entry in zip(changed_messages, entries_from_catalog(changed_messages.values()), strict=True):
+            entries[self.search_positions[identity]] = entry
         raw_hash = sha256(source).hexdigest()
         with receipts.transaction(cfg, self.cache, warm=True) as receipt:
             if receipt.interrupted or receipt.signature != signature:
                 return None
-            receipt.prepare(docs, 'incremental', raw_hash)
+            receipt.prepare(by_document, 'incremental', raw_hash)
             for target, body in shard_bytes.items():
                 compiler._write_shard_if_changed(target, body, durable=True)
             payload = {**self.cache, 'raw_hash': raw_hash, 'semantic_hash': None,
                        'po_size': signature[2], 'po_mtime_ns': signature[3],
-                       'old_map': {**self.cache['old_map'], identity: new_value},
+                       'old_map': {**self.cache['old_map'], **values},
                        'doc_hashes': {**self.cache['doc_hashes'], **doc_hashes},
                        receipts.INPUT: signature, receipts.SEARCH_ENTRIES: entries,
                        receipts.SEARCH_FINGERPRINT: None}
-            completed = receipt.finish(payload, scoped_change={
-                'identity': identity, 'before': old_value, 'after': new_value,
-            })
+            completed = receipt.finish(payload, scoped_changes=edits)
         state = completed[pending.FIELD]
         token = (state['epoch'], state['compiled_generation'], raw_hash, tuple(signature))
-        self.state.accept(change)
-        self.messages[identity] = change.after
+        self.state.accept(delta)
+        self.messages.update(changed_messages)
         self.cache, self.token = payload, token
         return DeferredCache(cfg, self.root, token, source, payload)

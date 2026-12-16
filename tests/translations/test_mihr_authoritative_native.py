@@ -44,9 +44,11 @@ record = configuration.for_language('vi')
 with patch_docutils(configuration.source_dir), docutils_namespace():
     app = Sphinx(configuration.source_dir, configuration.source_dir, record.output_dir,
                  record.doctree_dir, 'html', confoverrides={'language': 'vi'}, parallel=1)
-    if sys.argv[2] in {'exit', 'exit-index'}:
+    boundaries = {'exit': 'environment.pickle', 'exit-index': 'searchindex.js',
+                  'exit-html': 'y.html', 'exit-doctree': 'y.doctree'}
+    if sys.argv[2] in boundaries:
         replace = os.replace
-        interrupted_file = 'environment.pickle' if sys.argv[2] == 'exit' else 'searchindex.js'
+        interrupted_file = boundaries[sys.argv[2]]
         def interrupted_stage(stage, target):
             if Path(target).name == interrupted_file:
                 os._exit(83)
@@ -84,6 +86,7 @@ class AuthoritativeMIHRNativeTests(unittest.TestCase):
     compile = fixture.NativeIdentityTests.compile
     msgid = 'An independent paragraph uses simple words.'
     other_msgid = 'Another passage uses independent words.'
+    extra_paragraphs = ()
 
     def setUp(self):
         fixture.NativeIdentityTests.setUp(self)
@@ -95,8 +98,12 @@ class AuthoritativeMIHRNativeTests(unittest.TestCase):
             stream.write('\n.. toctree::\n\n   y\n')
         with (self.src / 'y.rst').open('a', encoding='utf-8') as stream:
             stream.write(f'\n{self.msgid}\n\n{self.other_msgid}\n')
+            for message, _ in self.extra_paragraphs:
+                stream.write(f'\n{message}\n')
         self.catalog.add(self.msgid, 'Nội dung văn bản trước.', locations=[('manual/y.rst', 6)])
         self.catalog.add(self.other_msgid, 'Một đoạn khác độc lập.', locations=[('manual/y.rst', 8)])
+        for index, (message, translation) in enumerate(self.extra_paragraphs):
+            self.catalog.add(message, translation, locations=[('manual/y.rst', 10 + index * 2)])
         self.source_before = {path.name: fixture.fingerprint(path) for path in self.src.glob('*.rst')}
         self.write()
         (self.src / 'conf.py').write_text(

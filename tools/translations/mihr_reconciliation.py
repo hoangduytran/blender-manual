@@ -14,9 +14,11 @@ from stat import S_ISREG
 
 from common.constants import ENV_MIHR_AUTHORITATIVE
 from translations.compiler_receipt import (
-    PENDING_MO, fsync_directory, input_signature, read_previous, receipt_path, safe_slug,
+    PENDING_MO, fsync_directory, input_signature, safe_slug,
 )
-from translations.pending_invalidations import acknowledge_locked, render_lock, ticket_locked
+from translations.pending_invalidations import (
+    FIELD, FRAGMENT_BASE, acknowledge_locked, render_lock, render_snapshot_locked,
+)
 
 
 MIHR_DURABLE_RENDER = 'BF_MIHR_DURABLE_RENDER'
@@ -70,9 +72,9 @@ def _document(ticket):
     return ticket.documents[0]
 
 
-def _inputs(cfg, ticket):
-    receipt, corrupt = read_previous(receipt_path(cfg), cfg.language)
-    if corrupt or receipt is None or ticket != ticket_locked(cfg):
+def _inputs(cfg, ticket, *, snapshot=None):
+    receipt, current = snapshot if snapshot is not None else render_snapshot_locked(cfg)
+    if ticket != current:
         raise RuntimeError('Stale or unavailable MIHR render ticket')
     po = input_signature(cfg.po_path)
     if receipt.get('input_signature') != po:
@@ -81,7 +83,8 @@ def _inputs(cfg, ticket):
     shard = _version(cfg.shard_lc_dir / (doc + '.mo'))
     if receipt.get(PENDING_MO) != {doc: shard}:
         raise RuntimeError('The MIHR MO shard no longer matches its compiler receipt')
-    return {'po': po, 'mo': shard}
+    changes = receipt.get('changed_effective_translations') if receipt.get('compilation_mode') == 'incremental' else None
+    return {'po': po, 'mo': shard, 'changes': changes}
 
 
 def _outputs(cfg, doc):
@@ -129,7 +132,11 @@ class ReconciliationProof:
         # Only a successful native load during this render counts as evidence.
         _translations.pop(self.catalogue_key, None)
         self.before = {key: _previous_version(path) for key, path in self.outputs.items()}
-        self.inputs = _inputs(cfg, ticket)
+        snapshot = render_snapshot_locked(cfg)
+        self.inputs = _inputs(cfg, ticket, snapshot=snapshot)
+        receipt, _ = snapshot
+        self.fragment_base = receipt.get(FRAGMENT_BASE)
+        self.previous_generation = receipt[FIELD]['rendered_generation']
         self.sources = _source_versions(cfg.srcdir, _source_names(app, cfg, self.doc))
         self.selected_pages = set()
         self.html_digests = {}
@@ -169,7 +176,8 @@ class ReconciliationProof:
             fsync_directory(parent)
         fragment = getattr(app, '_mihr_fragment', None)
         direct = None
-        if fragment is not None and fragment.native_paragraph and os.environ.get(ENV_MIHR_AUTHORITATIVE) == '1':
+        if (fragment is not None and (fragment.native_paragraph or fragment.native_group)
+                and os.environ.get(ENV_MIHR_AUTHORITATIVE) == '1'):
             from translations.mihr_authoritative import native_baseline
 
             direct = native_baseline(app, dependent_html)

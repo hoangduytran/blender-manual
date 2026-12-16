@@ -6,26 +6,21 @@ from hashlib import sha256
 from pathlib import Path
 import os
 from tempfile import NamedTemporaryFile
-from unicodedata import category
 
 from docutils import nodes
 from sphinx.transforms import SphinxTransform
 from sphinx.util.nodes import extract_messages
 
-from translations.compiler_receipt import read_previous, receipt_path
+from common.constants import ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED
+from translations.mihr_paragraph_group import (
+    MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_sentence,
+    native_paragraphs, paragraph_nodes, render_paragraph,
+)
 from translations.mihr_reconciliation import _inputs, _source_versions, _version
-from translations.pending_invalidations import FIELD, FRAGMENT_BASE
 
 
 _BASE_VERSION = 1
-
-
-def _sentence(text):
-    # Exclude RST syntax, smart punctuation, hints and whitespace ambiguity.
-    return (isinstance(text, str) and 1 < len(text) <= 768 and text[0].isalpha()
-            and text.endswith('.') and not text.endswith('..') and '..' not in text
-            and '  ' not in text and ' ' in text
-            and all(char in ' .,&' or category(char)[0] in 'LMN' for char in text))
+_GROUP_VERSION = 2
 
 
 def _sole_paragraph(doctree, msgid, source):
@@ -33,17 +28,7 @@ def _sole_paragraph(doctree, msgid, source):
     if len(occurrences) != 1:
         return None
     node, = occurrences
-    if (type(node) is not nodes.paragraph or type(node.parent) not in (nodes.section, nodes.document)
-            or len(node) != 1 or type(node[0]) is not nodes.Text or not node.source
-            or Path(node.source) != source or not node.line or any(
-                value for key, value in node.attributes.items() if key != 'translated'
-            )):
-        return None
-    return node
-
-
-def _paragraph_html(builder, text):
-    return builder.render_partial(nodes.paragraph('', text))['fragment'].encode('utf-8')
+    return node if is_plain_paragraph(node, source) else None
 
 
 class CaptureFragmentSource(SphinxTransform):
@@ -60,8 +45,9 @@ class CaptureFragmentSource(SphinxTransform):
 @dataclass(frozen=True)
 class FragmentUpdate:
     doctree: nodes.document
-    node: nodes.paragraph
     body: bytes
+    replacements: tuple[tuple[nodes.paragraph, str], ...]
+    paragraphs: dict | None = None
 
 
 class FragmentRender:
@@ -76,29 +62,43 @@ class FragmentRender:
         self.matches_native = False
         self.base = None
         self.change = None
-        receipt, corrupt = read_previous(receipt_path(proof.cfg), proof.cfg.language)
-        if corrupt or receipt is None or set(proof.sources) != {proof.doc + '.rst'}:
+        self.changes = {}
+        self.group_source = None
+        self.native_group = None
+        source_owned = set(proof.sources) == {proof.doc + '.rst'}
+        self.group_enabled = (source_owned and os.environ.get(ENV_MIHR_AUTHORITATIVE) == '1'
+                              and os.environ.get(ENV_MIHR_GROUPED) == '1')
+        if not source_owned:
             return
-        changed = receipt.get('changed_effective_translations')
-        if receipt.get('compilation_mode') != 'incremental' or not isinstance(changed, list) or len(changed) != 1:
+        changed = proof.inputs['changes']
+        if (not isinstance(changed, list)
+                or not 0 < len(changed) <= (MAX_CHANGES if self.group_enabled else 1)
+                or not all(isinstance(entry, dict)
+                           and all(is_sentence(entry.get(key)) for key in ('identity', 'before', 'after'))
+                           and entry['before'] != entry['after'] for entry in changed)):
             return
-        entry, = changed
-        if not isinstance(entry, dict) or not all(
-                _sentence(entry.get(key)) for key in ('identity', 'before', 'after')
-        ):
+        changes = {entry['identity']: entry for entry in changed}
+        if len(changes) != len(changed):
             return
-        self.change = entry
-        previous = receipt[FIELD]['rendered_generation']
-        if proof.ticket.generation == previous + 1:
-            self.base = receipt.get(FRAGMENT_BASE)
+        self.changes = changes
+        if len(changed) == 1:
+            self.change = changed[0]
+        if proof.ticket.generation == proof.previous_generation + 1:
+            self.base = proof.fragment_base
 
     def capture(self, doctree):
+        if self.group_enabled:
+            self.group_source = capture_source(doctree, self.source)
         if self.change is not None:
             msgid = self.change['identity']
             node = _sole_paragraph(doctree, msgid, self.source)
             self.captured = node is not None and node.astext() == msgid
 
     def confirm_native_paragraph(self, doctree, body, page):
+        if self.group_enabled:
+            self.native_group = native_paragraphs(
+                self.app.builder, doctree, self.source, self.group_source, body, page,
+            )
         if (not self.captured or not isinstance(body, str) or not body
                 or next(doctree.findall(nodes.raw), None) is not None):
             return
@@ -106,14 +106,18 @@ class FragmentRender:
         node = _sole_paragraph(doctree, self.change['identity'], self.source)
         if node is None or node.astext() != value:
             return
-        paragraph = _paragraph_html(self.app.builder, value)
+        paragraph = render_paragraph(self.app.builder, value)
         encoded_body = body.encode('utf-8')
         # Match the resolved paragraph in the rendered document body and verify
         # that the theme inserted that body without changing its boundaries.
         self.native_paragraph = (paragraph.startswith(b'<p>') and encoded_body.count(paragraph) == 1
                                  and page.count(encoded_body) == 1 and page.count(paragraph) == 1)
 
-    def seed(self, outputs, *, direct=None, authoritative=False):
+    def seed(self, outputs, *, direct=None, authoritative=False, paragraphs=None):
+        group = paragraphs if authoritative else self.native_group
+        if direct is not None and group:
+            return {'version': _GROUP_VERSION, 'paragraphs': group, 'sources': self.proof.sources,
+                    'outputs': outputs, 'direct': direct}
         if authoritative or (self.native_paragraph and (self.published is None or self.matches_native)):
             base = {'version': _BASE_VERSION, 'identity': self.change['identity'], 'value': self.change['after'],
                     'sources': self.proof.sources, 'outputs': outputs}
@@ -140,14 +144,56 @@ class FragmentRender:
         if node is None or node.get('translated') is not True or node.astext() != entry['before']:
             return None
         builder = self.app.builder
-        old = _paragraph_html(builder, entry['before'])
-        new = _paragraph_html(builder, entry['after'])
+        old = render_paragraph(builder, entry['before'])
+        new = render_paragraph(builder, entry['after'])
         if old == new or not old.startswith(b'<p>') or not new.startswith(b'<p>'):
             return None
         body = proof.outputs['html'].read_bytes()
         if body.count(old) != 1:
             return None
-        return FragmentUpdate(doctree, node, body.replace(old, new, 1))
+        return FragmentUpdate(doctree, body.replace(old, new, 1), ((node, entry['after']),))
+
+    def prepare_authoritative(self):
+        """Prove every requested leaf and prepare a single complete page."""
+        base = self.base
+        if not self.group_enabled or not isinstance(base, dict) or base.get('version') != _GROUP_VERSION:
+            return self.prepare()
+        proof = self.proof
+        paragraphs = base.get('paragraphs')
+        if (not self.changes or base.get('sources') != proof.sources or base.get('outputs') != proof.before
+                or not isinstance(paragraphs, dict) or not self.changes.keys() <= paragraphs.keys()):
+            return None
+
+        shard = proof.cfg.shard_lc_dir / (proof.doc + '.mo')
+        with shard.open('rb') as stream:
+            catalogue = GNUTranslations(stream)._catalog
+        doctree = self.app.env.get_doctree(proof.doc)
+        found = paragraph_nodes(doctree, self.source, self.changes)
+        if self.changes.keys() != found.keys():
+            return None
+
+        replacements, html_replacements = [], {}
+        for identity, entry in self.changes.items():
+            node = found[identity]
+            row = paragraphs[identity]
+            before, after = entry['before'], entry['after']
+            if (not isinstance(row, list) or row[:2] != [node.line, before]
+                    or catalogue.get(identity) != after or node.astext() != before
+                    or node.get('translated') is not True):
+                return None
+            old_html = render_paragraph(self.app.builder, before)
+            new_html = render_paragraph(self.app.builder, after)
+            if old_html == new_html or not (old_html.startswith(b'<p>') and new_html.startswith(b'<p>')):
+                return None
+            html_replacements[identity] = (after, old_html, new_html)
+            replacements.append((node, after))
+
+        page = proof.outputs['html'].read_bytes()
+        assembled = assemble_page(page, paragraphs, html_replacements)
+        if assembled is None:
+            return None
+        body, updated = assembled
+        return FragmentUpdate(doctree, body, tuple(replacements), updated)
 
     def publish(self):
         """Attempt one atomic HTML replacement inside the renderer's language lock."""

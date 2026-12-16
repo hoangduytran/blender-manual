@@ -1,4 +1,4 @@
-"""Recognize a single translation change using an authoritative Babel baseline."""
+"""Recognize a bounded group of translation changes against a Babel baseline."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,6 +9,7 @@ from babel.messages.catalog import Catalog, Message
 from babel.messages.pofile import PoFileParser, read_po
 
 _MAX_RECORD_BYTES = 256 * 1024
+MAX_CHANGES = 50
 _SEPARATOR = b'\n\n'
 _TRANSLATION = re.compile(rb'(?m)^msgstr(?:\[[0-9]+\])? ')
 _QUOTED = rb'"(?:[^"\\\r\n]|\\[^\r\n])*"[ \t]*'
@@ -41,28 +42,15 @@ def _signature(message: Message):
             message.flags, message.auto_comments, message.user_comments)
 
 
-def _matched_prefix(old: bytes, new: bytes) -> int:
-    known, limit = 0, min(len(old), len(new))
+def _matched_prefix(old: bytes, new: bytes, old_start: int, new_start: int) -> int:
+    known, limit = 0, min(len(old) - old_start, len(new) - new_start)
     view = memoryview(old)
     while known < limit:
         stop = (known + limit + 1) // 2
-        if new.startswith(view[known:stop], known):
+        if new.startswith(view[old_start+known:old_start+stop], new_start+known):
             known = stop
         else:
             limit = stop - 1
-    return known
-
-
-def _matched_suffix(old: bytes, new: bytes, prefix: int) -> int:
-    old_end, new_end = len(old), len(new)
-    known, limit = 0, min(old_end, new_end) - prefix
-    view = memoryview(old)
-    while known < limit:
-        length = (known + limit + 1) // 2
-        if new.endswith(view[old_end-length:old_end-known], new_end-length, new_end-known):
-            known = length
-        else:
-            limit = length - 1
     return known
 
 
@@ -82,12 +70,17 @@ def _forms(translation: bytes):
 
 
 @dataclass(frozen=True)
-class Delta:
-    baseline: bytes
-    source: bytes
+class Change:
     key: str | tuple[str, str]
     before: Message
     after: Message
+
+
+@dataclass(frozen=True)
+class Delta:
+    baseline: bytes
+    source: bytes
+    changes: tuple[Change, ...]
 
 
 @dataclass
@@ -110,30 +103,49 @@ class CatalogueState:
         return cls(source, source[:end], catalog)
 
     def inspect(self, current: bytes) -> Delta | None:
-        """Prove that only one existing record's translation is different."""
+        """Prove that only existing records' translation values are different."""
         old = self.source
         if old == current:
             return None
-        prefix = _matched_prefix(old, current)
-        if prefix <= len(self.header):
+        old_start = new_start = len(self.header) + len(_SEPARATOR)
+        if not current.startswith(old[:old_start]):
             raise Unsupported('header or first record boundary changed')
-        suffix = _matched_suffix(old, current, prefix)
-        boundary = old.rfind(_SEPARATOR, 0, prefix)
-        if boundary < 0:
-            raise Unsupported('header boundary changed')
-        begin = boundary + len(_SEPARATOR)
-        end = old.find(_SEPARATOR, max(begin, prefix-1))
-        if end < 0:
-            end = len(old)
-        new_end = end + len(current) - len(old)
-        if not (begin < end <= begin + _MAX_RECORD_BYTES
-                and begin < new_end <= begin + _MAX_RECORD_BYTES
-                and len(old) - suffix <= end + 1
-                and len(current) - suffix <= new_end + 1):
-            raise Unsupported('change spans records or exceeds local parse bound')
-        if old[end:end+2] != current[new_end:new_end+2]:
-            raise Unsupported('record separator changed')
-        before, after = old[begin:end], current[begin:new_end]
+        changes = []
+        keys = set()
+        while old_start < len(old) or new_start < len(current):
+            prefix = _matched_prefix(old, current, old_start, new_start)
+            old_diff, new_diff = old_start + prefix, new_start + prefix
+            at_old_end, at_new_end = old_diff == len(old), new_diff == len(current)
+            if at_old_end or at_new_end:
+                if at_old_end != at_new_end:
+                    raise Unsupported('record added or removed at EOF')
+                break
+            if len(changes) == MAX_CHANGES:
+                raise Unsupported('too many changed PO records')
+
+            previous_separator = old.rfind(_SEPARATOR, old_start, old_diff)
+            old_begin = previous_separator + len(_SEPARATOR) if previous_separator >= 0 else old_start
+            new_begin = new_start + (old_begin - old_start)
+            old_end = old.find(_SEPARATOR, old_begin, old_begin + _MAX_RECORD_BYTES + len(_SEPARATOR))
+            new_end = current.find(_SEPARATOR, new_begin, new_begin + _MAX_RECORD_BYTES + len(_SEPARATOR))
+            if (old_end < 0) != (new_end < 0):
+                raise Unsupported('record separator changed')
+            separator = 0 if old_end < 0 else len(_SEPARATOR)
+            if not separator:
+                old_end, new_end = len(old), len(current)
+            if (not old_begin <= old_diff <= old_end <= old_begin + _MAX_RECORD_BYTES
+                    or not new_begin <= new_diff <= new_end <= new_begin + _MAX_RECORD_BYTES):
+                raise Unsupported('changed PO record exceeds the parse bound')
+
+            change = self._inspect_record(old[old_begin:old_end], current[new_begin:new_end])
+            if change.key in keys:
+                raise Unsupported('same gettext identity changed more than once')
+            changes.append(change)
+            keys.add(change.key)
+            old_start, new_start = old_end + separator, new_end + separator
+        return Delta(old, current, tuple(changes))
+
+    def _inspect_record(self, before, after) -> Change:
         if any(_SEPARATOR in value or b'\r' in value for value in (before, after)):
             raise Unsupported('uncertain record boundaries')
         if before.count(b'\n') != after.count(b'\n'):
@@ -153,7 +165,7 @@ class CatalogueState:
                 or (previous.id, previous.context) != (candidate.id, candidate.context)):
             raise Unsupported('record does not uniquely match the authoritative catalogue')
         candidate.lineno = accepted.lineno
-        return Delta(old, current, key, accepted, candidate)
+        return Change(key, accepted, candidate)
 
     def _parse_record(self, record: bytes) -> Message:
         try:
@@ -168,7 +180,10 @@ class CatalogueState:
 
     def accept(self, delta: Delta):
         """Advance the trusted generation after the caller commits its work."""
-        if self.source is not delta.baseline or self.catalog._messages.get(delta.key) is not delta.before:
+        if self.source is not delta.baseline or any(
+            self.catalog._messages.get(change.key) is not change.before for change in delta.changes
+        ):
             raise Unsupported('stale candidate after a newer accepted generation')
-        self.catalog._messages[delta.key] = delta.after
+        for change in delta.changes:
+            self.catalog._messages[change.key] = change.after
         self.source = delta.source

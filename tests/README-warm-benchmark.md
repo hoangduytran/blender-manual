@@ -211,3 +211,32 @@ through its existing independent acknowledgement. An unsupported page or an
 unproven artifact uses the existing native reconciliation path. Clear
 `BF_LIVEHTML_MIHR_AUTHORITATIVE` to return to the previous early fragment
 mode in the same checkout.
+
+## Grouped authoritative MIHR
+
+Set `BF_LIVEHTML_MIHR_GROUPED=1` alongside the three MIHR flags for the
+authoritative mode. Use a disposable managed root. A native render records
+safe paragraph boundaries for the target document. Save an eligible
+selection a second time to measure the direct path. Use the prior
+authoritative mode with the grouped flag cleared as the single-message
+control.
+
+The grouped path requires 1–50 changed messages with the same document
+owner and a currently verified baseline. It checks all members before
+publishing one complete page and persisting the document and environment.
+A save containing an unsupported node, an uncertain PO record or a
+different document uses native reconciliation. The watcher log includes
+counts for changed fragments, updated nodes, HTML and doctree writes,
+environment serialization and native index replacement.
+
+Run the isolated native parity and recovery tests with the project's
+configured Python.
+
+```bash
+export PYTHONPATH="$PWD/tools:$PWD/build_files/extensions"
+python3 -B -m pytest -q tests/translations/test_mihr_grouped_native.py
+```
+
+Clear `BF_LIVEHTML_MIHR_GROUPED` to restore the previous single-paragraph
+authoritative mode. The next save can establish a native seed in that mode
+if the saved paragraph proof belongs to grouped mode.

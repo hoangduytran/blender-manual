@@ -17,7 +17,7 @@ from sphinx.transforms.i18n import _NodeUpdater, _publish_msgstr
 from sphinx.util.docutils import LoggingReporter, sphinx_domains
 from sphinx.util.i18n import format_date
 
-from translations.compiler_receipt import fsync_directory
+from translations.compiler_receipt import fsync_directory, safe_slug
 from translations.mihr_reconciliation import _inputs, _source_names, _source_versions, _version
 
 
@@ -87,29 +87,22 @@ def _baseline_current(app, baseline):
         return False
     out = Path(app.outdir)
     try:
+        dependents = baseline['dependent_html']
+        if not isinstance(dependents, dict) or not all(safe_slug(doc) for doc in dependents):
+            return False
         return (_supported(app) and baseline['footer'] == _footer(app)
-                and baseline['dependent_html'] == {
-                    doc: _version(out / (doc + '.html')) for doc in baseline['dependent_html']
-                }
+                and dependents == {doc: _version(out / (doc + '.html')) for doc in dependents}
                 and baseline['qa'] == {name: _version(out / name) for name in _qa_artifacts(app)}
                 and baseline['index'] == (_version(out / NATIVE_INDEX) if app.builder.search else None))
     except (OSError, KeyError, RuntimeError, ValueError):
         return False
 
 
-def _replace_leaf(app, update, source, translation, doc):
-    """Use the same parser and leaf updater as Sphinx's Locale transform."""
-    env = app.env
-    current = env.current_document
-    env.prepare_settings(doc)
-    try:
-        with sphinx_domains(env):
-            patch = _publish_msgstr(
-                translation, str(source), update.node.line, config=app.config, env=env,
-                registry=app.registry, settings=update.doctree.settings.copy(),
-            )
-    finally:
-        env.current_document = current
+def _parse_translated_paragraph(app, doctree, node, source, translation):
+    patch = _publish_msgstr(
+        translation, str(source), node.line, config=app.config, env=app.env,
+        registry=app.registry, settings=doctree.settings.copy(),
+    )
     # The native parser appends the project's RST epilog. It can emit an
     # informational message when a directive uses the English fallback.
     if (type(patch) is not nodes.paragraph or len(patch) != 1
@@ -117,12 +110,29 @@ def _replace_leaf(app, update, source, translation, doc):
             or any(node is not patch and type(node) is not nodes.substitution_definition
                    and not (type(node) is nodes.system_message and node['level'] == 1)
                    for node in patch.parent)):
+        return None
+    return patch
+
+
+def _replace_leaves(app, update, source, doc):
+    """Validate all native locale replacements before changing the doctree."""
+    env = app.env
+    current = env.current_document
+    env.prepare_settings(doc)
+    try:
+        with sphinx_domains(env):
+            patches = [(node, _parse_translated_paragraph(app, update.doctree, node, source, value))
+                       for node, value in update.replacements]
+    finally:
+        env.current_document = current
+    if any(patch is None for _, patch in patches):
         return False
-    _NodeUpdater(update.node, patch, update.doctree, noqa=False).update_leaves()
+    for node, patch in patches:
+        _NodeUpdater(node, patch, update.doctree, noqa=False).update_leaves()
     return True
 
 
-def _index_data(app, doc, doctree_bytes, stream):
+def _index_data(app, doc, tree, stream):
     """Replace only the changed document's native body terms."""
     builder, env = app.builder, app.env
     frozen = js_index.load(stream)
@@ -135,8 +145,8 @@ def _index_data(app, doc, doctree_bytes, stream):
     # needs just one document and must never persist its postings in env.
     for field in ('_titles', '_filenames', '_mapping', '_title_mapping', '_all_titles', '_index_entries'):
         setattr(indexer, field, {})
-    # Resolve a private tree so persisted references stay in native read form.
-    tree = pickle.loads(doctree_bytes)
+    # The caller has already serialized the read form. Resolve this same tree
+    # in memory to avoid deserializing a second copy for native search.
     tree.settings.env = env
     tree.reporter = LoggingReporter(str(env.doc2path(doc)))
     resolved = env.get_and_resolve_doctree(doc, builder, tags=builder.tags, doctree=tree)
@@ -216,8 +226,8 @@ def reconcile_fragment(app, fragment, directory):
     proof, env = fragment.proof, app.env
     if proof.doc == app.config.root_doc or not _baseline_current(app, baseline):
         return False
-    update = fragment.prepare()
-    if update is None or not _replace_leaf(app, update, fragment.source, fragment.change['after'], proof.doc):
+    update = fragment.prepare_authoritative()
+    if update is None or not _replace_leaves(app, update, fragment.source, proof.doc):
         return False
     read_time = time.time_ns() // 1_000
     if any(version[3] // 1_000 > read_time for version in (*proof.sources.values(), proof.inputs['mo'])):
@@ -238,11 +248,11 @@ def reconcile_fragment(app, fragment, directory):
     # Native Find publication is independent. Keep Sphinx's shipped search
     # index coherent as well, by recalculating only this document's body terms.
     after = {'html': fragment.published[0]}
-    index = None
+    index = index_data = None
     index_path = Path(app.outdir) / NATIVE_INDEX
     if baseline['index'] is not None:
         with index_path.open(encoding='utf-8') as stream:
-            index_data = _index_data(app, proof.doc, doctree_bytes, stream)
+            index_data = _index_data(app, proof.doc, update.doctree, stream)
         index = baseline['index'] if index_data is None else _write_owned(
             index_path, baseline['index'], lambda out: out.write(index_data))
     index_ready = time.perf_counter()
@@ -269,12 +279,18 @@ def reconcile_fragment(app, fragment, directory):
         'ticket': asdict(proof.ticket), 'inputs': proof.inputs, 'sources': proof.sources,
         'outputs': after, 'dependent_html': baseline['dependent_html'],
         'native_index': index, 'qa': baseline['qa'],
-        'fragment_base': fragment.seed(after, direct=direct, authoritative=True),
+        'fragment_base': fragment.seed(after, direct=direct, authoritative=True, paragraphs=update.paragraphs),
     }), encoding='utf-8')
     (directory / '0').touch()
     finished = time.perf_counter()
     usage = resource.getrusage(resource.RUSAGE_SELF)
     print('MIHR authoritative timings ' + json.dumps({
+        'fragment_count': len(update.replacements),
+        'node_update_count': len(update.replacements),
+        'html_publication_count': 1,
+        'doctree_write_count': 1,
+        'environment_serialization_count': 1,
+        'native_index_update_count': int(index_data is not None),
         'prepare_and_publish_ms': round((html_ready - start) * 1000, 1),
         'doctree_preparation_and_native_search_ms': round((index_ready - html_ready) * 1000, 1),
         'doctree_write_ms': round((env_started - index_ready) * 1000, 1),

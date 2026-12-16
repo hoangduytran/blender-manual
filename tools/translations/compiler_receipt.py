@@ -247,19 +247,19 @@ class Receipt:
             result[SEARCH_FINGERPRINT] = search_fingerprint(self.search_entries)
         return result
 
-    def finish(self, cache, *, scoped_change=None):
+    def finish(self, cache, *, scoped_changes=None):
         self.check_input()
         if not isinstance(cache,dict) or not cache.get('raw_hash') or cache.get('version') != 4:
             raise RuntimeError('Compiler cache unavailable after successful compilation')
         if cache.get(INPUT) != self.signature:
             raise RuntimeError('Compiler cache does not acknowledge the observed PO input')
-        if scoped_change is None:
+        if scoped_changes is None:
             old, new = cache_map(self.old,'old_map'), cache_map(cache,'old_map')
             changed = ([{'identity': k, 'before': old.get(k), 'after': new.get(k)}
                         for k in delta(old,new)] if self.old is not None else None)
             docs = document_delta(self.old, cache) if self.old is not None else None
         else:
-            changed = [scoped_change]
+            changed = scoped_changes
             docs = self.planned
         physical = set.union(*self.mutations.values()) - {ORPHAN}
         affected = (docs or set()) | physical | self.recovery
@@ -290,7 +290,7 @@ class Receipt:
             signature = self.pending_mo(document)
             if signature is not None:
                 rec[PENDING_MO] = {document: signature}
-        if scoped_change is not None:
+        if scoped_changes is not None:
             rec[CACHE_DEFERRED] = True
         durable_json(self.path, rec)
         print('COMPILER_RECEIPT '+json.dumps({'path':str(self.path), 'language':self.cfg.language,
