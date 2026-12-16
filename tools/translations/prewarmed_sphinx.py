@@ -491,14 +491,18 @@ def _work(code, channel):
             install_navigation(app)
         with lock(root/'.lock', shared=True):
             warm_resources(app)
-        try:
-            from translations.sidebar_cache import SidebarCache
-        except ModuleNotFoundError as exc:
-            if exc.name != 'translations.sidebar_cache':
-                raise
-            sidebar = None
-        else:
-            sidebar = SidebarCache(app)
+        sidebar = None
+        # Synchronized MIHR either publishes its verified fragments or hands
+        # the generation to a separate native process. Its fork never uses
+        # the per-page navigation cache of the legacy warm writer.
+        if not (config.environment_git_authoritative or os.environ.get(ENV_SERVING_SOCKET)):
+            try:
+                from translations.sidebar_cache import SidebarCache
+            except ModuleNotFoundError as exc:
+                if exc.name != 'translations.sidebar_cache':
+                    raise
+            else:
+                sidebar = SidebarCache(app)
         _send(channel, {'ready': True})
 
         for request in stream:
