@@ -11,6 +11,10 @@ from statistics import median
 from tempfile import TemporaryDirectory
 from time import monotonic_ns
 
+from docutils.nodes import Node
+from sphinx.domains.c import Symbol as CSymbol
+from sphinx.domains.cpp import Symbol as CppSymbol
+
 from translations.environment_git import EnvironmentGit, _stamp, write_native_environment
 
 
@@ -46,6 +50,17 @@ def measure(operation):
 def digest(file):
     with file.open('rb') as stream:
         return file_digest(stream, 'sha256').hexdigest()
+
+def semantic(value):
+    if isinstance(value, dict):
+        return {key: semantic(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [semantic(item) for item in value]
+    if isinstance(value, Node):
+        return value.pformat()
+    if isinstance(value, (CSymbol, CppSymbol)):
+        return value.dump(0)
+    return value
 
 
 def benchmark(source, language, repetitions, scratch):
@@ -109,7 +124,7 @@ def benchmark(source, language, repetitions, scratch):
                 rebuilt, original = pickle.load(candidate), pickle.load(control)
             for field in ('all_docs', 'dependencies', 'included', 'metadata', 'toctree_includes',
                           'files_to_rebuild', 'domaindata', 'repeatable_records', 'search_index_records'):
-                assert getattr(rebuilt, field, None) == getattr(original, field, None), field
+                assert semantic(getattr(rebuilt, field, None)) == semantic(getattr(original, field, None)), field
             assert {doc: title.astext() for doc, title in rebuilt.titles.items()} == {
                 doc: title.astext() for doc, title in original.titles.items()}
             row['byte_identical'] = digest(materialized) == digest(native)

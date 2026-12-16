@@ -323,6 +323,8 @@ class EnvironmentGit:
             if name != doc or type(timestamp) is not int:
                 raise ValueError(f'Incompatible timestamp for {doc}')
             env.all_docs[doc] = timestamp
+        if manifest['compiler'] is not None:
+            env.__dict__.pop('master_doctree', None)
         return env
 
     def materialize(self, revision, target):

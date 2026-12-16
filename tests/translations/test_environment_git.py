@@ -150,3 +150,37 @@ store.update(stamp, stamp, {"one": 3}, compiler={"generation": 1})
     assert pickle.loads(native.read_bytes()).all_docs['one'] == 1
     assert json.loads(store._git('show', f'{head}:manifest.json').stdout)['generation'] == int(after_publication)
     store._git('fsck', '--full', '--no-dangling')
+
+
+def test_native_sphinx_reuses_materialized_environment(tmp_path):
+    pytest.importorskip('sphinx')
+    checkout = tmp_path / 'checkout'
+    manual = checkout / 'manual'
+    build = checkout / 'build'
+    doctrees = build / 'doctrees'
+    manual.mkdir(parents=True)
+    (manual / 'conf.py').write_text("extensions = []\nproject = 'Snapshot recovery'\n")
+    (manual / 'index.rst').write_text("Index\n=====\n\n.. _item:\n\nEntry\n-----\n\n.. include:: sample.inc\n")
+    (manual / 'sample.inc').write_text('Native dependency. See :ref:`item`.\n')
+    command = [sys.executable, '-B', '-m', 'sphinx', '-b', 'html', '-d', str(doctrees),
+               str(manual), str(build / 'html')]
+    subprocess.run(command, check=True, capture_output=True)
+    native = doctrees / 'environment.pickle'
+    store = EnvironmentGit(tmp_path / 'private', checkout, build, 'en')
+    first, _ = store.bootstrap(native)
+    stamp = _stamp(native)
+    initial = store.recover(first)
+    revision, _ = store.update(stamp, stamp, {'index': initial.all_docs['index'] + 1},
+                               compiler={'generation': 1}, serving='shared')
+    store.materialize(revision, native)
+    result = subprocess.run(command, check=True, capture_output=True, text=True)
+    assert '0 added, 0 changed, 0 removed' in result.stdout
+    assert 'no targets are out of date' in result.stdout
+    assert 'Native dependency' in (build / 'html' / 'index.html').read_text()
+
+    # Rotating the ordinary build output preserves private history and
+    # gives the new build identity a separate namespace.
+    build.rename(checkout / 'retained-output')
+    build.mkdir()
+    replacement = EnvironmentGit(tmp_path / 'private', checkout, build, 'en')
+    assert replacement.repo != store.repo and store.recover(revision).all_docs['index'] > initial.all_docs['index']
