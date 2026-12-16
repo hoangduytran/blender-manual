@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import json
 
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, acknowledge_reconciled
+from translations.mihr_profile import RenderProfile
 from translations.pending_invalidations import RenderTicket, acknowledge
 
 
@@ -46,6 +47,7 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
 
     with TemporaryDirectory(prefix="manual-render-proof-") as temporary:
         directory = Path(temporary)
+        profile = RenderProfile(directory)
         status = run(argv, {**env, RENDER_PROOF_ENV: temporary}, check=False)
         if status:
             return status
@@ -62,13 +64,14 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
                      or (directory / f"{index}.retired").is_file()]
         if require_complete and len(completed) != len(ticket.documents):
             raise RuntimeError("Translated Sphinx build left requested documents pending")
-        if env.get(MIHR_DURABLE_RENDER) == '1':
-            acknowledge_reconciled(cfg, directory, ticket, completed, native_environment=recovering)
-            print(f'MIHR durable document state acknowledged {code} generation {ticket.generation}', flush=True)
-        elif completed or recovering:
-            acknowledge(cfg, ticket, completed, success=True, native_environment=recovering)
-        if recovering and not authority.retire_native_guard(cfg):
-            raise RuntimeError('Native recovery did not acknowledge the complete environment')
+        with profile.span('durable_receipt', generation=ticket.generation, language=code):
+            if env.get(MIHR_DURABLE_RENDER) == '1':
+                acknowledge_reconciled(cfg, directory, ticket, completed, native_environment=recovering)
+                print(f'MIHR durable document state acknowledged {code} generation {ticket.generation}', flush=True)
+            elif completed or recovering:
+                acknowledge(cfg, ticket, completed, success=True, native_environment=recovering)
+            if recovering and not authority.retire_native_guard(cfg):
+                raise RuntimeError('Native recovery did not acknowledge the complete environment')
         return 0
 
 

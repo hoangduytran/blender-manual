@@ -20,6 +20,7 @@ from translations.mihr_authoritative import (
 )
 from translations.mihr_multi_occurrences import prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, _versions
+from translations.mihr_profile import RenderProfile
 from translations.mihr_paragraph_group import MAX_CHANGES, is_sentence
 from translations.mihr_reconciliation import _previous_version, _version
 
@@ -114,11 +115,12 @@ def _sync(stream):
     os.fsync(stream.fileno())
 
 
-def _write_stage(path, destination, writer):
+def _write_stage(path, destination, writer, profile):
     with path.open('xb') as stream:
         os.fchmod(stream.fileno(), destination.stat().st_mode & 0o777)
         writer(stream)
-        _sync(stream)
+        with profile.span('sync_staged_file', kind=path.name, bytes=stream.tell() if profile.enabled else 0):
+            _sync(stream)
 
 
 def _publish(stage, target, before):
@@ -128,38 +130,47 @@ def _publish(stage, target, before):
     return _version(target)
 
 
-def _prepare_one(app, proof, doc, baseline, changes, stage, index, *, synchronized, browser):
+def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, synchronized, browser):
     paths = proof.routes[doc]
     update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths['html'],
-                              proof.cfg.shard_lc_dir / (doc + '.mo'), baseline['paragraphs'], changes, browser=browser)
-    if update is None or not _replace_leaves(app, update, app.env.doc2path(doc), doc):
-        raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
+                              proof.cfg.shard_lc_dir / (doc + '.mo'), baseline['paragraphs'], changes,
+                              browser=browser, profile=profile)
+    with profile.span('replace_doctree_leaves', doc=doc):
+        if update is None or not _replace_leaves(app, update, app.env.doc2path(doc), doc):
+            raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
     if 'repeatable_builder' in app.extensions:
         from repeatable_builder import _build_context, extract_repeatable_records
 
-        records = extract_repeatable_records(update.doctree, _build_context(app, doc))
-        if records != app.env.repeatable_records.get(doc):
-            raise RuntimeError(f'Native REPEAT output has changed for {doc}')
-    _write_stage(stage / 'page', paths['html'], lambda stream: stream.write(update.body))
+        with profile.span('verify_repeat', doc=doc):
+            records = extract_repeatable_records(update.doctree, _build_context(app, doc))
+            if records != app.env.repeatable_records.get(doc):
+                raise RuntimeError(f'Native REPEAT output has changed for {doc}')
+    with profile.span('stage_html', doc=doc):
+        _write_stage(stage / 'page', paths['html'], lambda stream: stream.write(update.body), profile)
     tree = update.doctree
     if index is not None:
-        _stage_native_tree(app, doc, paths, stage, index, tree)
+        _stage_native_tree(app, doc, paths, stage, index, tree, profile)
         tree = None
     digest = sha256(update.body).hexdigest() if synchronized else None
     return update.paragraphs, len(update.replacements), digest, tree, update.browser
 
 
-def _stage_native_tree(app, doc, paths, stage, index, tree):
-    _write_stage(stage / 'tree', paths['doctree'], lambda stream: _pickle_doctree(tree, stream))
-    index.add(app, doc, tree)
+def _stage_native_tree(app, doc, paths, stage, index, tree, profile):
+    with profile.span('stage_doctree', doc=doc):
+        _write_stage(stage / 'tree', paths['doctree'], lambda stream: _pickle_doctree(tree, stream), profile)
+    with profile.span('calculate_native_index_terms', doc=doc):
+        index.add(app, doc, tree)
     app.env._pickled_doctree_cache.pop(doc, None)
     app.env._write_doc_doctree_cache.pop(doc, None)
 
 
 def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
-                         authoritative=False, environment_seed=None):
+                         authoritative=False, environment_seed=None, profile=None):
     """Publish a fully staged generation; a failed attempt leaves its ticket pending."""
     started, cpu = time.perf_counter(), time.process_time()
+    profile = profile or RenderProfile(directory)
+    profile.point('reconcile_started', generation=proof.ticket.generation,
+                  language=proof.ticket.language, documents=len(proof.routes))
     baseline = proof.base
     parent_pin = authority.receipt_pin(proof.receipt) if authoritative else None
     if authoritative and (environment_git is None or parent_pin != environment_seed):
@@ -202,17 +213,19 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
     serving_revision = None
     browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == '1')
     single_early_page = bool(endpoint and len(proof.routes) == 1)
-    index = None if single_early_page else NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
+    with profile.span('load_native_index'):
+        index = None if single_early_page else NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
     retained, pending, digests, updated = dict(candidates), {}, {}, 0
     patches = {}
     for number, doc in enumerate(proof.routes):
         target_stage = staged / str(number)
         target_stage.mkdir()
         pending[doc] = target_stage
-        table, count, digest, deferred_tree, patch = _prepare_one(
-            app, proof, doc, candidates[doc], changes[doc], target_stage, index,
-            synchronized=bool(endpoint), browser=browser,
-        )
+        with profile.span('prepare_document', doc=doc):
+            table, count, digest, deferred_tree, patch = _prepare_one(
+                app, proof, doc, candidates[doc], changes[doc], target_stage, index, profile,
+                synchronized=bool(endpoint), browser=browser,
+            )
         if endpoint:
             digests[doc] = digest
         if patch is not None:
@@ -228,10 +241,11 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
                 raise RuntimeError('Find and MIHR occurrence scopes differ')
         # The serving process already prepared Find from this compiler delta.
         # Both become visible before the shared durable environment is written.
-        proof.check_inputs(app)
-        if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
-                or _previous_version(proof.environment) != proof.before_env):
-            raise RuntimeError('A target changed before synchronized publication')
+        with profile.span('validate_before_serving'):
+            proof.check_inputs(app)
+            if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
+                    or _previous_version(proof.environment) != proof.before_env):
+                raise RuntimeError('A target changed before synchronized publication')
         ticket = proof.ticket
         print(f'MIHR synchronized HTML staged {ticket.language} compiler generation '
               f'{ticket.generation} at {time.monotonic_ns()} '
@@ -242,18 +256,21 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
 
             if len(json.dumps(patches, ensure_ascii=True)) <= MAX_PROOF_BYTES:
                 browser_fields["patches"] = patches
-        serving_revision = serving_call(
-            endpoint, 'commit', language=ticket.language,
-            key=[ticket.epoch, ticket.generation, ticket.fingerprint],
-            files={doc: str(path / 'page') for doc, path in pending.items()},
-            digests=digests, **browser_fields)
+        with profile.span('publish_serving_generation'):
+            serving_revision = serving_call(
+                endpoint, 'commit', language=ticket.language,
+                key=[ticket.epoch, ticket.generation, ticket.fingerprint],
+                files={doc: str(path / 'page') for doc, path in pending.items()},
+                digests=digests, **browser_fields)
     if single_early_page:
         # Only the singleton path retains a tree. Larger generations still
         # stage and release each tree in turn to bound working memory.
-        index = NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
-        _stage_native_tree(app, doc, proof.routes[doc], target_stage, index, deferred_tree)
+        with profile.span('load_native_index'):
+            index = NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
+        _stage_native_tree(app, doc, proof.routes[doc], target_stage, index, deferred_tree, profile)
         del deferred_tree
-    indexed = index.stage(staged / 'index', index_path)
+    with profile.span('stage_native_index'):
+        indexed = index.stage(staged / 'index', index_path)
     index_loaded = index.frozen is not None
     del index
     app.env.all_docs.update({doc: read_time for doc in proof.routes})
@@ -274,7 +291,7 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
         pin = authority.make_pin(environment_git, revision, proof.ticket)
     else:
         _write_stage(staged / 'environment', proof.environment,
-                     lambda stream: pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL))
+                     lambda stream: pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL), profile)
     env_ready = time.perf_counter()
 
     proof.check_inputs(app)

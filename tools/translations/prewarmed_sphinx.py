@@ -25,6 +25,7 @@ if __name__ == '__main__':
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
 from common.constants import ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE
+from translations.mihr_profile import RenderProfile
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
 )
@@ -146,10 +147,12 @@ class PrewarmedRenderer:
                 raise RuntimeError('Prewarmed Sphinx failed to start')
             self.ready = True
         print('+ Prewarmed Sphinx', *argv[1:], flush=True)
+        profile = RenderProfile(env[RENDER_PROOF_ENV])
         with TemporaryDirectory(prefix='.prewarmed-environment-', dir=self.doctree_dir) as stage:
             try:
-                _send(self.socket, [env[RENDER_PROOF_ENV], stage, tracked, reconcile])
-                status = _receive(self.stream)['status']
+                with profile.span('coordinator_worker_request'):
+                    _send(self.socket, [env[RENDER_PROOF_ENV], stage, tracked, reconcile])
+                    status = _receive(self.stream)['status']
             except BaseException:
                 self.close()
                 raise
@@ -342,7 +345,8 @@ def _atomic_target_page(builder, document, proof, published, fragment=None):
     builder.handle_page = handle_page
 
 
-def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, environment_git, environment_seed):
+def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, environment_git, environment_seed,
+           profile):
     """Run the same Sphinx hooks and proof as a conventional translated build."""
     import gettext
     from sphinx import locale
@@ -367,7 +371,8 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
         if namespace == 'general' and catalog != 'sphinx':
             del locale.translators[namespace, catalog]
     try:
-        app.events.emit('builder-inited')
+        with profile.span('builder_inited'):
+            app.events.emit('builder-inited')
         multi = getattr(app, '_mihr_multi', None)
         if multi is not None:
             from translations.mihr_multi_render import reconcile_generation
@@ -376,7 +381,7 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
                 if (getattr(app, '_tracked_documents_installed', False)
                         and reconcile_generation(app, multi, proof, stage, environment_git=environment_git,
                                                  authoritative=cfg.build.environment_git_authoritative,
-                                                 environment_seed=environment_seed)):
+                                                 environment_seed=environment_seed, profile=profile)):
                     print(f'MIHR multi-document state published {cfg.language} '
                           f'generation {multi.ticket.generation}', flush=True)
                     return 0
@@ -502,23 +507,26 @@ def _work(code, channel):
                     or threading.active_count() != 1):
                 raise RuntimeError('The prewarmed Sphinx inputs changed')
             proof, stage, tracked, reconcile = json.loads(request)
+            profile = RenderProfile(proof)
+            profile.point('worker_received')
             sys.stdout.flush()
             sys.stderr.flush()
+            profile.point('fork_requested')
             pid = os.fork()
             if pid == 0:
                 status = 1
                 try:
-                    if reconcile:
-                        # The inherited environment lives until this child exits.
-                        # Keep it out of collections during serialization while
-                        # leaving objects allocated by this build collectible.
-                        gc.freeze()
-                    stream.close()
-                    # The renderer's own asset lock survives loss of the
-                    # coordinator until this child and its snapshot writer exit.
-                    with lock(root/'.lock', shared=True):
-                        status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile,
-                                        environment_git, environment_seed)
+                    profile.point('child_started')
+                    with profile.garbage_collection():
+                        if reconcile:
+                            # Keep objects inherited from the parent out of collections.
+                            with profile.span('freeze_inherited_gc'):
+                                gc.freeze()
+                        stream.close()
+                        # Keep the renderer's asset lock if the coordinator exits.
+                        with lock(root/'.lock', shared=True):
+                            status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile,
+                                            environment_git, environment_seed, profile)
                 except BaseException:
                     import traceback
                     traceback.print_exc()
@@ -526,7 +534,8 @@ def _work(code, channel):
                     sys.stdout.flush()
                     sys.stderr.flush()
                     os._exit(status)
-            status = _wait_with_owner(channel, pid)
+            with profile.span('worker_wait_child', child=pid):
+                status = _wait_with_owner(channel, pid)
             documents = ()
             evidence = {}
             if not status and sidebar is not None:
@@ -535,26 +544,32 @@ def _work(code, channel):
             if not status and config.environment_git_authoritative and reconcile:
                 evidence = json.loads((Path(proof) / _PROOF_FILE).read_bytes())
             _send(channel, {'status': status})
+            profile.point('worker_replied')
             if status:
                 return
             # Refresh the next seed after releasing the previous command's
             # response. Its native durable proof can be acknowledged in parallel.
-            stamp = _signature(environment)
-            environment_seed = evidence.get('environment_pin')
-            if environment_seed is not None:
-                for doc, fresh in evidence['environment_freshness'].items():
-                    app.env.all_docs[doc] = fresh
-                    app.env._pickled_doctree_cache.pop(doc, None)
-                    app.env._write_doc_doctree_cache.pop(doc, None)
-                app.env.__dict__.pop('master_doctree', None)
-            else:
-                updated = app._load_existing_env(environment)
-                if app.fresh_env_used or updated.config_status != CONFIG_OK or stamp != _signature(environment):
-                    raise RuntimeError('Could not refresh the prewarmed Sphinx environment')
-                app.env = app.builder.env = updated
-                app._post_init_env()
-            if sidebar is not None:
-                sidebar.warm(documents)
+            with profile.garbage_collection():
+                with profile.span('worker_refresh_environment'):
+                    stamp = _signature(environment)
+                    environment_seed = evidence.get('environment_pin')
+                    if environment_seed is not None:
+                        for doc, fresh in evidence['environment_freshness'].items():
+                            app.env.all_docs[doc] = fresh
+                            app.env._pickled_doctree_cache.pop(doc, None)
+                            app.env._write_doc_doctree_cache.pop(doc, None)
+                        app.env.__dict__.pop('master_doctree', None)
+                    else:
+                        updated = app._load_existing_env(environment)
+                        if app.fresh_env_used or updated.config_status != CONFIG_OK or stamp != _signature(environment):
+                            raise RuntimeError('Could not refresh the prewarmed Sphinx environment')
+                        app.env = app.builder.env = updated
+                        app._post_init_env()
+                if sidebar is not None:
+                    with profile.span('worker_warm_sidebar', documents=len(documents)) as observed:
+                        if profile.enabled:
+                            observed['cached_before'] = sum(doc in sidebar.entries for doc in documents)
+                        sidebar.warm(documents)
 
 
 if __name__ == '__main__':

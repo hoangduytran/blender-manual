@@ -159,33 +159,40 @@ def _splice(page, table, replacements):
     return b''.join(parts), dict(updated)
 
 
-def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, changes, *, browser=False):
+def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, changes, *, browser, profile):
     """Check the whole document and prepare a single page and tree in memory."""
-    if not _valid_table(table, sources) or not changes.keys() <= table.keys():
-        return None
-    with mo_path.open('rb') as stream:
+    with profile.span('validate_paragraph_table', doc=doc):
+        if not _valid_table(table, sources) or not changes.keys() <= table.keys():
+            return None
+    with profile.span('load_mo', doc=doc), mo_path.open('rb') as stream:
         catalogue = GNUTranslations(stream)._catalog
-    tree = app.env.get_doctree(doc)
-    found = _occurrences(tree, source_root, sources, changes)
+    with profile.span('load_doctree', doc=doc, byte_cache=doc in app.env._pickled_doctree_cache):
+        tree = app.env.get_doctree(doc)
+    with profile.span('discover_occurrences', doc=doc):
+        found = _occurrences(tree, source_root, sources, changes)
     if found.keys() != changes.keys():
         return None
     replacements, fragments = [], {}
-    for identity, (before, after) in changes.items():
-        occurrences = found[identity]
-        expected = table[identity]
-        if (catalogue.get(identity) != after or len(occurrences) != len(expected)
-                or any([source, line, before] != row[:3] or node.astext() != before
-                       or node.get('translated') is not True
-                       for (source, line, node), row in zip(occurrences, expected, strict=True))):
-            return None
-        old = render_paragraph(app.builder, before)
-        new = render_paragraph(app.builder, after)
-        if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):
-            return None
-        fragments[identity] = (after, old, new)
-        replacements.extend((node, after) for _, _, node in occurrences)
-    page = page_path.read_bytes()
-    assembled = _splice(page, table, fragments)
+    with profile.span('validate_and_render_fragments', doc=doc, messages=len(changes)):
+        for identity, (before, after) in changes.items():
+            occurrences = found[identity]
+            expected = table[identity]
+            if (catalogue.get(identity) != after or len(occurrences) != len(expected)
+                    or any([source, line, before] != row[:3] or node.astext() != before
+                           or node.get('translated') is not True
+                           for (source, line, node), row in zip(occurrences, expected, strict=True))):
+                return None
+            old = render_paragraph(app.builder, before)
+            new = render_paragraph(app.builder, after)
+            if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):
+                return None
+            fragments[identity] = (after, old, new)
+            replacements.extend((node, after) for _, _, node in occurrences)
+    with profile.span('read_html', doc=doc) as observed:
+        page = page_path.read_bytes()
+        observed['bytes'] = len(page)
+    with profile.span('splice_html', doc=doc):
+        assembled = _splice(page, table, fragments)
     if assembled is None:
         return None
     body, updated = assembled
@@ -193,5 +200,6 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
     if browser:
         from livehtml.fragments import native_patches
 
-        patch = native_patches(page, table, updated, fragments)
+        with profile.span('build_dom_patches', doc=doc):
+            patch = native_patches(page, table, updated, fragments)
     return FragmentUpdate(tree, body, tuple(replacements), updated, patch)
