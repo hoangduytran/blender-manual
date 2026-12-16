@@ -45,6 +45,7 @@ if _TOOLS_DIR not in sys.path:
 
 from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     DEFAULT_LANGUAGE,
+    ENV_MIHR_DOM,
     HTML_BUILDER_NAME,
     LC_MESSAGES,
     LOCALE_DIR,
@@ -56,6 +57,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
 from shared_live_serving import ExpiredGeneration, GENERATION_HEADER
+from live_dom_http import DomStreams, EVENTS_PATH, FRAGMENT_PATH, SCRIPT_PATH, WORKER_PATH
 
 _logger = _get_logger(__name__)
 
@@ -337,6 +339,19 @@ def _make_search_ui_snippet(lang: str) -> str:
   var total     = 0;
   var replayOptions = '';
 
+  function generation() {{
+    return document.documentElement.dataset.manualGeneration;
+  }}
+
+  document.addEventListener('manual-generation', function() {{
+    if (overlay.style.display === 'none' || !input.value.trim()) return;
+    var focused = document.activeElement;
+    _doSearch(input.value.trim(), {{
+      scroll: results.scrollTop,
+      hit: results.contains(focused) ? focused.dataset.findHit : null
+    }});
+  }});
+
   /* ---- option checkboxes: re-search on change ---- */
   [cbRegex, cbCs, cbWw].forEach(function(cb){{
     cb.addEventListener('change', function(){{ _doSearch(input.value.trim()); }});
@@ -420,7 +435,7 @@ def _make_search_ui_snippet(lang: str) -> str:
     clearTimeout(debTimer);
   }}
 
-  function _doSearch(q){{
+  function _doSearch(q, restore){{
     _cancel();
     results.innerHTML = '';
     total = 0;
@@ -433,12 +448,18 @@ def _make_search_ui_snippet(lang: str) -> str:
             + '&cs='    + (cbCs.checked    ? '1' : '0')
             + '&ww='    + (cbWw.checked    ? '1' : '0')
             + (replayOptions ? '&' + replayOptions : '');
+    var expected = generation();
+    if (expected) url += '&generation=' + encodeURIComponent(expected);
     var es = new EventSource(url);
     currentES = es;
 
     es.onmessage = function(evt){{
       if (currentES !== es) return;
       var d = JSON.parse(evt.data);
+      if (expected && (d.generation !== expected || generation() !== expected)) {{
+        es.close(); currentES = null;
+        return;
+      }}
       if (d.hits && d.hits.length){{
         d.hits.forEach(function(h){{ _appendHit(h); }});
       }}
@@ -450,6 +471,15 @@ def _make_search_ui_snippet(lang: str) -> str:
       if (d.done){{
         status.textContent = total ? total + ' result' + (total !== 1 ? 's' : '') : 'No results';
         if (!total) results.innerHTML = '<div id="ls-empty">No results for <strong>' + _esc(q) + '</strong></div>';
+        if (restore) {{
+          if (restore.hit && document.activeElement === document.body) {{
+            var next = Array.from(results.querySelectorAll('a')).find(function(link) {{
+              return link.dataset.findHit === restore.hit;
+            }});
+            (next || input).focus({{preventScroll: true}});
+          }}
+          results.scrollTop = restore.scroll;
+        }}
         es.close(); currentES = null;
       }}
     }};
@@ -479,6 +509,7 @@ def _make_search_ui_snippet(lang: str) -> str:
     var a = document.createElement('a');
     a.href = href;
     a.title = 'Open page and jump to section';
+    a.dataset.findHit = JSON.stringify([h.html_page, h.section_key, h.msgid, h.match_field]);
     a.textContent = pageLabel + (secLabel ? ' › ' + secLabel : '');
 
     // Breadcrumb: full URL path so the user can see exactly where it lives
@@ -507,7 +538,7 @@ def _make_search_ui_snippet(lang: str) -> str:
 """
 
 
-def _make_livereload_js(token: str, *, paired=False) -> str:
+def _make_livereload_js(token: str, *, paired=False, no_event_source=False) -> str:
     """Return the live-reload JS snippet injected just before </body>.
 
     `token` is the page's HTML mtime at serve time, baked in as a float. The
@@ -530,10 +561,12 @@ def _make_livereload_js(token: str, *, paired=False) -> str:
                     } else {
                         location.reload();
                     }"""
+    compatibility_gate = "if (typeof EventSource === 'function') return;" if no_event_source else ""
     return f"""
 <script>
 /* live-reload injected by tools/serve_docs.py */
 (function () {{
+    {compatibility_gate}
     var TOKEN = {token};
     var PATH = location.pathname;
     var DELAY = 1000;
@@ -584,7 +617,7 @@ class DocsHandler(BaseHTTPRequestHandler):
             return
         # Suppress the once-a-second live-reload polls so the console stays
         # readable; real page/asset/search requests are still logged.
-        if getattr(self, "path", "").startswith("/__livereload"):
+        if getattr(self, "path", "").startswith(("/__livereload", EVENTS_PATH, FRAGMENT_PATH)):
             return
         super().log_message(format, *args)
 
@@ -642,6 +675,10 @@ class DocsHandler(BaseHTTPRequestHandler):
         # Redirect root to default language
         if path in ("", "/"):
             self._redirect(f"/{self.default_lang}/")
+            return
+
+        if path in (EVENTS_PATH, FRAGMENT_PATH, SCRIPT_PATH, WORKER_PATH):
+            self._handle_live_dom(path, urllib.parse.parse_qs(parsed.query))
             return
 
         # Live-reload poll endpoint (used by the injected JS snippet)
@@ -730,6 +767,51 @@ class DocsHandler(BaseHTTPRequestHandler):
             self._serve_static(fs_path, ctype)
 
     # ------------------------------------------------------------------
+    def _handle_live_dom(self, path, query):
+        if self.serving is None or not self.serving.dom:
+            self._send_404()
+            return
+        if path == SCRIPT_PATH:
+            self._send_live_dom(200, self.server.dom_script, "text/javascript; charset=utf-8")
+            return
+        if path == WORKER_PATH:
+            self._send_live_dom(200, self.server.dom_worker, "text/javascript; charset=utf-8")
+            return
+        language = query.get("lang", [""])[0]
+        if language not in self.serving.languages and (path != EVENTS_PATH or language != "*"):
+            self._send_404()
+            return
+        if path == EVENTS_PATH:
+            previous = self.headers.get("Last-Event-ID") or query.get("generation", [""])[0]
+            self.dom_detached = self.server.dom_streams.attach(self, language, previous)
+            return
+
+        route = query.get("route", [""])[0]
+        route_language, page = self._url_to_fs(route)
+        if route_language != language:
+            self._send_404()
+            return
+        try:
+            status, body = self.serving.dom_fragment(
+                language, page, query.get("from", [""])[0], query.get("to", [""])[0])
+        except (KeyError, ValueError):
+            self._send_404()
+            return
+        if status == 200:
+            body["route"] = route
+        self._send_live_dom(status, json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                            "application/json; charset=utf-8", body.get("to") or body["generation"])
+
+    def _send_live_dom(self, status, data, mime, generation=None):
+        self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        if generation is not None:
+            self.send_header(GENERATION_HEADER, generation)
+        self.end_headers()
+        self.wfile.write(data)
+
     def _handle_livereload(self, qs: dict) -> None:
         """Reply with the current mtime of the page named in ?path=.
 
@@ -946,7 +1028,15 @@ class DocsHandler(BaseHTTPRequestHandler):
             snippet += _make_search_ui_snippet(lang)
         if resource_version is not None:
             token = max(token, resource_version)
-        snippet += _make_livereload_js(f"{token:.6f}", paired=generation is not None)
+        if generation is not None and self.serving.dom:
+            route = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+            snippet += (
+                f'<script defer src="{SCRIPT_PATH}" data-generation="{escape(generation, quote=True)}"'
+                f' data-language="{escape(lang, quote=True)}" data-route="{escape(route, quote=True)}"></script>'
+            )
+            snippet += _make_livereload_js(f"{token:.6f}", paired=True, no_event_source=True)
+        else:
+            snippet += _make_livereload_js(f"{token:.6f}", paired=generation is not None)
         idx = text.lower().rfind("</body>")
         if idx >= 0:
             text = text[:idx] + snippet + text[idx:]
@@ -985,6 +1075,11 @@ class ThreadedHTTPServer(HTTPServer):
         super().__init__(server_address, RequestHandlerClass)
         self.serving_owner = serving_owner
         self._pool = ThreadPoolExecutor(max_workers=max_workers)
+        self.dom_streams = None
+
+    def finish_request(self, request, client_address):
+        handler = self.RequestHandlerClass(request, client_address, self)
+        return getattr(handler, "dom_detached", False)
 
     def get_request(self):
         connection, address = super().get_request()
@@ -1010,12 +1105,19 @@ class ThreadedHTTPServer(HTTPServer):
         exc = future.exception() if isinstance(future, Future) else None  # type: ignore[union-attr]
         if exc:
             self.handle_error(request, client_address)  # type: ignore[arg-type]
-        self.shutdown_request(request)  # type: ignore[arg-type]
+        if not exc and isinstance(future, Future) and future.result():
+            # The SSE worker owns a duplicate socket. TCP shutdown would
+            # also terminate that stream, so release this descriptor only.
+            request.close()
+        else:
+            self.shutdown_request(request)  # type: ignore[arg-type]
 
     def server_close(self) -> None:
         super().server_close()
         # Let active requests release the search pool before shutting it down.
         self._pool.shutdown(wait=True)
+        if self.dom_streams is not None:
+            self.dom_streams.close()
 
 
 # ---------------------------------------------------------------------------
@@ -1175,6 +1277,7 @@ def main() -> None:
                            "Works on all platforms — no shell grep/cut needed."
                        ))
     args = ap.parse_args()
+    dom = bool(args.serving_socket and os.environ.get(ENV_MIHR_DOM) == "1")
     if args.serving_socket and args.serving_owner != os.getppid():
         ap.error("Synchronized Find must be started by its managed watcher")
 
@@ -1382,8 +1485,12 @@ def main() -> None:
 
         if not args.stage6_external_watch or not _SEARCH_AVAILABLE:
             raise RuntimeError("Synchronized Find requires the managed watcher and Find")
-        state = ServingState(Path(args.build_dir), {lang: lang_dirs[lang] for lang in built})
+        state = ServingState(Path(args.build_dir), {lang: lang_dirs[lang] for lang in built}, dom=dom)
         DocsHandler.serving = state
+        if dom:
+            server.dom_script = (Path(_TOOLS_DIR) / "live_dom.js").read_bytes()
+            server.dom_worker = (Path(_TOOLS_DIR) / "live_dom_worker.js").read_bytes()
+            server.dom_streams = DomStreams(state)
         with serving_control(args.serving_socket, state):
             _serve_until_stopped(server, reload_marker, args.no_search_html_rebuild, resident=True)
     else:

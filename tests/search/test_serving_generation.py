@@ -28,6 +28,7 @@ from common.semantic_identity import message_key  # noqa: E402
 from search.index_builder import _strip_tones, write_index  # noqa: E402
 from search.resident_index import ResidentIndex  # noqa: E402
 from search.searchable_record import SearchableRecord  # noqa: E402
+from live_dom_http import DomStreams  # noqa: E402
 from serve_docs import DocsHandler, ThreadedHTTPServer  # noqa: E402
 from shared_live_serving import GENERATION_HEADER, ServingState  # noqa: E402
 from shared_stage6_watch_preview import lock  # noqa: E402
@@ -96,7 +97,7 @@ def stage(root, lang, doc, body):
 
 
 @contextmanager
-def server(tmp_path, fixture):
+def server(tmp_path, fixture, *, dom=False):
     outputs = {}
     for lang, records in fixture.items():
         output = tmp_path / lang
@@ -108,7 +109,7 @@ def server(tmp_path, fixture):
             page.parent.mkdir(parents=True, exist_ok=True)
             page.write_bytes(html(entry.msgstr, entry.section_keys[0]))
         write_index(records, output / SEARCH_INDEX_FILENAME)
-    state = ServingState(tmp_path, outputs)
+    state = ServingState(tmp_path, outputs, dom=dom)
     handler = type(
         "TestHandler",
         (DocsHandler,),
@@ -121,6 +122,10 @@ def server(tmp_path, fixture):
         },
     )
     listener = ThreadedHTTPServer(("127.0.0.1", 0), handler, max_workers=6)
+    if dom:
+        listener.dom_streams = DomStreams(state)
+        listener.dom_script = (Path(_TOOLS) / "live_dom.js").read_bytes()
+        listener.dom_worker = b"/* test worker */"
     worker = Thread(
         target=listener.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
     )
@@ -618,3 +623,145 @@ with lock(Path(lease), nonblocking=True) as descriptor:
         if owner.poll() is None:
             owner.terminate()
             owner.wait(timeout=5)
+
+
+def test_dom_events_use_the_published_html_find_generation_and_compose_bursts(tmp_path):
+    identity, old = "A native paragraph.", "Bản dịch cũ."
+    fixture = {
+        "vi": [record(identity, old, "vi"), record("Other", "Khác", "vi", "other")],
+        "fr": [record(identity, "Traduction", "fr")],
+    }
+    language, route = "vi", "/vi/shapes.html"
+    with server(tmp_path, fixture, dom=True) as (state, http, port):
+        first = state.search_view(language).revision
+        french = state.search_view("fr").revision
+        path = tmp_path / language / "shapes.html"
+        events = HTTPConnection("127.0.0.1", port, timeout=3)
+        shared = HTTPConnection("127.0.0.1", port, timeout=3)
+        try:
+            events.request("GET", "/__manual_dom_events?" + urlencode({
+                "lang": language, "generation": first,
+            }))
+            stream = events.getresponse()
+            assert stream.status == 200
+            assert stream.readline().startswith(b"retry:")
+            assert stream.readline() == b": connected\n"
+            assert stream.readline() == b"\n"
+
+            shared.request("GET", "/__manual_dom_events?lang=*")
+            multiplexed = shared.getresponse()
+            assert multiplexed.status == 200
+            for _ in range(3):
+                multiplexed.readline()
+
+            def snapshots():
+                assert multiplexed.readline() == b"event: generations\n"
+                payload = json.loads(multiplexed.readline()[6:])
+                assert multiplexed.readline() == b"\n"
+                return payload["generations"]
+
+            assert snapshots() == {"vi": first, "fr": french}
+
+            def publish(sequence, before, after):
+                body = html(after)
+                key = ("epoch", sequence)
+                state.prepare(language, key, delta(identity, before, after, "shapes"))
+                fragment = f"<p>{after}</p>"
+                generation = state.commit(
+                    language, key, {"shapes": stage(tmp_path, language, "shapes", body)},
+                    {"shapes": sha256(body).hexdigest()},
+                    {"shapes": {"count": 1, "patches": [
+                        {"ordinal": 0, "before": before, "html": fragment,
+                         "offset": body.index(fragment.encode())},
+                    ]}},
+                )
+                assert stream.readline() == f"id: {generation}\n".encode()
+                assert stream.readline() == b"event: generation\n"
+                assert json.loads(stream.readline()[6:]) == {"generation": generation}
+                assert stream.readline() == b"\n"
+                assert snapshots() == {"vi": generation, "fr": french}
+                path.write_bytes(body)
+                state.settle(language, key)
+                return generation
+
+            middle = publish(1, old, "Bản chuyển tiếp.")
+            latest = publish(2, "Bản chuyển tiếp.", "Bản dịch mới.")
+
+            def fetch(source, target, page=route):
+                status, token, body = http.get("/__manual_dom_fragment?" + urlencode({
+                    "lang": language, "route": page, "from": source, "to": target,
+                }))
+                return status, token, json.loads(body)
+
+            assert fetch(first, middle) == (409, latest, {"generation": latest})
+            assert fetch(first, latest) == (
+                200, latest, {"from": first, "to": latest, "route": route, "count": 1,
+                              "patches": [{"ordinal": 0, "before": old, "html": "<p>Bản dịch mới.</p>"}]},
+            )
+            assert fetch(first, latest, "/vi/other.html")[2]["patches"] == []
+            assert state.search_view("fr").revision == french
+            assert http.get(route)[1] == latest
+            response, token, body = http.get(search_url(language, "dịch m[ớo]i", generation=latest))
+            assert response == 200 and token == latest
+            assert sse_events(body)[0]["hits"][0]["msgstr"] == "Bản dịch mới."
+            assert http.get("/__manual_dom.js")[0] == 200
+
+            # The native commit path and resource-only publication both add
+            # an incompatible edge. An existing client must reload.
+            resource_baseline = state.resource_versions([language])
+            state.resource_commit([language], baseline=resource_baseline)
+            reset = state.search_view(language).revision
+            assert fetch(latest, reset) == (409, reset, {"generation": reset, "reload": True})
+            state.resource_commit([language], baseline=resource_baseline)
+            assert state.search_view(language).revision == reset
+        finally:
+            events.close()
+            shared.close()
+
+
+def test_dom_fragment_proof_uses_native_ordinal_and_exact_staged_bytes():
+    from live_dom_fragments import native_patches, verified_patches
+
+    marker = b'<article role="main" id="furo-main-content">'
+    old = b"<p>Old &amp; title.</p>\n"
+    new = b"<p>New &amp; title.</p>\n"
+    page = b"<p>Header.</p>" + marker + b'<p class="example">Other.</p>' + old * 2 + b"</article>"
+    start = page.index(old)
+    end = start + len(old)
+    table = {"title": [[None, None, "Old & title.", start, end],
+                       [None, None, "Old & title.", end, end + len(old)]]}
+    proof = native_patches(page, table, table, {"title": ("New & title.", old, new)})
+    assert proof["count"] == 3
+    assert [item["ordinal"] for item in proof["patches"]] == [1, 2]
+    assert [item["before"] for item in proof["patches"]] == ["Old & title."] * 2
+    assert verified_patches(proof, page) is None
+    assert verified_patches(proof, page.replace(old, new))[1][2] == (
+        "Old & title.", new.decode(), "New & title.",
+    )
+
+
+
+def test_dom_history_is_bounded_and_cannot_cross_a_native_transition():
+    from live_dom_fragments import FragmentHistory, MAX_TRANSITIONS
+
+    history = FragmentHistory()
+    for number in range(MAX_TRANSITIONS + 1):
+        history.append(str(number), str(number + 1), {})
+    assert history.patches("0", str(MAX_TRANSITIONS + 1), "page.html") is None
+    assert history.patches("1", str(MAX_TRANSITIONS + 1), "page.html") == {
+        "count": None, "patches": [],
+    }
+    history.append(str(MAX_TRANSITIONS + 1), "native")
+    assert history.patches("1", "native", "page.html") is None
+
+
+
+def test_dom_endpoints_are_absent_without_opt_in(tmp_path):
+    fixture = {"vi": [record("Source", "Translation", "vi")]}
+    with server(tmp_path, fixture) as (_, client, _port):
+        for path in ("/__manual_dom.js", "/__manual_dom_worker.js",
+                     "/__manual_dom_events?lang=vi", "/__manual_dom_fragment?lang=vi"):
+            assert client.get(path)[0] == 404
+        status, generation, body = client.get("/vi/shapes.html")
+        assert status == 200 and generation and b"/__livereload" in body
+        assert b"__manual_dom" not in body

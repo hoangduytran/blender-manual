@@ -52,6 +52,7 @@ class FragmentUpdate:
     body: bytes
     replacements: tuple[tuple[nodes.paragraph, str], ...]
     paragraphs: dict | None = None
+    browser: dict | None = None
 
 
 class FragmentRender:

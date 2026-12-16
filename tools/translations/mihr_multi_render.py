@@ -11,7 +11,7 @@ import time
 
 from sphinx.search import js_index
 
-from common.constants import ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
+from common.constants import ENV_MIHR_DOM, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
 from shared_live_serving import serving_call
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
@@ -127,10 +127,10 @@ def _publish(stage, target, before):
     return _version(target)
 
 
-def _prepare_one(app, proof, doc, baseline, changes, stage, index, *, synchronized):
+def _prepare_one(app, proof, doc, baseline, changes, stage, index, *, synchronized, browser):
     paths = proof.routes[doc]
     update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths['html'],
-                              proof.cfg.shard_lc_dir / (doc + '.mo'), baseline['paragraphs'], changes)
+                              proof.cfg.shard_lc_dir / (doc + '.mo'), baseline['paragraphs'], changes, browser=browser)
     if update is None or not _replace_leaves(app, update, app.env.doc2path(doc), doc):
         raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
     if 'repeatable_builder' in app.extensions:
@@ -145,7 +145,7 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, *, synchroniz
         _stage_native_tree(app, doc, paths, stage, index, tree)
         tree = None
     digest = sha256(update.body).hexdigest() if synchronized else None
-    return update.paragraphs, len(update.replacements), digest, tree
+    return update.paragraphs, len(update.replacements), digest, tree, update.browser
 
 
 def _stage_native_tree(app, doc, paths, stage, index, tree):
@@ -191,19 +191,23 @@ def reconcile_generation(app, proof, directory, stage):
         return False
     index_path = Path(app.outdir) / NATIVE_INDEX
     endpoint = os.environ.get(ENV_SERVING_SOCKET)
+    browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == '1')
     single_early_page = bool(endpoint and len(proof.routes) == 1)
     index = None if single_early_page else NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
     retained, pending, digests, updated = dict(candidates), {}, {}, 0
+    patches = {}
     for number, doc in enumerate(proof.routes):
         target_stage = staged / str(number)
         target_stage.mkdir()
         pending[doc] = target_stage
-        table, count, digest, deferred_tree = _prepare_one(
+        table, count, digest, deferred_tree, patch = _prepare_one(
             app, proof, doc, candidates[doc], changes[doc], target_stage, index,
-            synchronized=bool(endpoint),
+            synchronized=bool(endpoint), browser=browser,
         )
         if endpoint:
             digests[doc] = digest
+        if patch is not None:
+            patches[doc] = patch
         updated += count
         retained[doc] = {'sources': proof.sources[doc], 'paragraphs': table}
     if endpoint:
@@ -223,10 +227,16 @@ def reconcile_generation(app, proof, directory, stage):
         print(f'MIHR synchronized HTML staged {ticket.language} compiler generation '
               f'{ticket.generation} at {time.monotonic_ns()} '
               f'({(time.perf_counter() - started) * 1000:.3f} ms)', flush=True)
+        browser_fields = {}
+        if browser:
+            from live_dom_fragments import MAX_PROOF_BYTES
+
+            if len(json.dumps(patches, ensure_ascii=True)) <= MAX_PROOF_BYTES:
+                browser_fields["patches"] = patches
         serving_call(endpoint, 'commit', language=ticket.language,
                      key=[ticket.epoch, ticket.generation, ticket.fingerprint],
                      files={doc: str(path / 'page') for doc, path in pending.items()},
-                     digests=digests)
+                     digests=digests, **browser_fields)
     if single_early_page:
         # Only the singleton path retains a tree. Larger generations still
         # stage and release each tree in turn to bound working memory.

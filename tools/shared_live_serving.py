@@ -15,11 +15,12 @@ import stat
 import sys
 from socketserver import StreamRequestHandler
 from tempfile import TemporaryDirectory
-from threading import RLock, Thread
+from threading import Condition, RLock, Thread
 from time import monotonic_ns, perf_counter, time
 from uuid import uuid4
 
 from common.constants import ENV_SERVING_SOCKET, SEARCH_INDEX_FILENAME
+from live_dom_fragments import FragmentHistory, verified_patches
 
 
 PROTOCOL_LIMIT = 2 * 1024 * 1024
@@ -62,6 +63,7 @@ class LanguageView:
     prepared: tuple | None = None
     fallback: NativeSnapshot | None = None
     tokens: dict = field(default_factory=dict)
+    fragments: FragmentHistory | None = None
 
 
 def _resident_index(output, language):
@@ -165,11 +167,14 @@ def _cleanup_abandoned_snapshots(root):
 class ServingState:
     """Serialize commits, while readers pin immutable records or complete page bytes."""
 
-    def __init__(self, root, outputs):
+    def __init__(self, root, outputs, *, dom=False):
         self.root = Path(root).resolve()
         _cleanup_abandoned_snapshots(self.root)
         self.prefix = uuid4().hex
         self.lock = RLock()
+        self.dom = dom
+        self.dom_changed = Condition(self.lock)
+        self.dom_stopping = False
         self.sequence = 0
         self.languages = {}
         for code, value in outputs.items():
@@ -177,7 +182,8 @@ class ServingState:
             if output.resolve() != output or not output.is_relative_to(self.root):
                 raise ValueError("Invalid managed language output")
             self.languages[code] = LanguageView(
-                output, self._view(_resident_index(output, code))
+                output, self._view(_resident_index(output, code)),
+                fragments=FragmentHistory() if dom else None,
             )
 
     def _view(self, index, key=(), pages=None):
@@ -221,6 +227,65 @@ class ServingState:
     def page_token(self, language, path):
         return self._page(language, path, None, False)[1]
 
+    def _publish_view(self, state, view, patches=None):
+        """Advance HTML, Find and the browser journal under the same lock."""
+        if state.fragments is not None:
+            state.fragments.append(state.visible.revision, view.revision, patches)
+        state.visible = view
+        if state.fragments is not None:
+            self.dom_changed.notify_all()
+
+    def wait_dom_generation(self, language, previous, timeout):
+        with self.dom_changed:
+            state = self.languages[language]
+            self.dom_changed.wait_for(
+                lambda: self.dom_stopping or state.visible.revision != previous, timeout)
+            return None if self.dom_stopping else state.visible.revision
+
+    def wait_dom_generations(self, previous, timeout):
+        # Every instant state change is visible through one condition and lock
+        # even when one browser connection multiplexes several languages.
+        with self.dom_changed:
+            def changed():
+                return self.dom_stopping or any(
+                    state.visible.revision != previous.get(language)
+                    for language, state in self.languages.items())
+
+            self.dom_changed.wait_for(changed, timeout)
+            if self.dom_stopping:
+                return None
+            return {language: state.visible.revision for language, state in self.languages.items()}
+
+    def stop_dom_streams(self):
+        with self.dom_changed:
+            self.dom_stopping = True
+            self.dom_changed.notify_all()
+
+    def dom_fragment(self, language, path, previous, requested):
+        with self.lock:
+            state = self.languages[language]
+            name = _page_name(state.output, path)
+            current = state.visible.revision
+            if requested != current:
+                return 409, {"generation": current}
+            data = state.fragments.patches(previous, current, name)
+            if data is None:
+                return 409, {"generation": current, "reload": True}
+            return 200, {"from": previous, "to": current, **data}
+
+    def resource_versions(self, languages):
+        with self.lock:
+            return {language: self.languages[language].visible.revision for language in languages}
+
+    def resource_commit(self, languages, baseline=None):
+        with self.lock:
+            for language in languages:
+                state = self.languages[language]
+                already_published = baseline is not None and state.visible.revision != baseline[language]
+                if state.fragments is not None and not already_published:
+                    view = state.visible
+                    self._publish_view(state, self._view(view.index, view.key, view.pages))
+
     def prepare(self, language, key, changes):
         state = self.languages[language]
         key = tuple(key)
@@ -240,7 +305,7 @@ class ServingState:
         print(f"MIHR synchronized Find prepared {language} compiler generation {key[1]} "
               f"at {monotonic_ns()} ({(perf_counter() - started) * 1000:.3f} ms)", flush=True)
 
-    def commit(self, language, key, files, digests=None):
+    def commit(self, language, key, files, digests=None, patches=None):
         state = self.languages[language]
         key = tuple(key)
         with self.lock:
@@ -251,6 +316,7 @@ class ServingState:
         if {_document_name(doc) for doc in files} != prepared[3]:
             raise ValueError("The staged page set differs from Find ownership")
         pages = {}
+        browser = {} if self.dom else None
         remaining = PAGE_LIMIT
         for document, file in files.items():
             name = _document_name(document)
@@ -274,13 +340,15 @@ class ServingState:
                 if anchor and f'id="{escape(anchor, quote=True)}"'.encode() not in body:
                     raise ValueError(f"Missing Find anchor in the staged page: {name}#{anchor}")
             pages[name] = body
+            if browser is not None:
+                browser[name] = verified_patches((patches or {}).get(document), body)
         with self.lock:
             if state.prepared is not prepared or state.visible.revision != prepared[1]:
                 raise ValueError("Serving generation was superseded")
             token = time()
             state.tokens.update(dict.fromkeys(pages, token))
             # This assignment is the only visibility point for both views.
-            state.visible = self._view(prepared[2], key, pages)
+            self._publish_view(state, self._view(prepared[2], key, pages), browser)
             published_at = monotonic_ns()
             state.prepared = None
             revision = state.visible.revision
@@ -391,7 +459,7 @@ class ServingState:
         with self.lock:
             state.fallback = None
             view = self._view(index)
-            state.visible = view
+            self._publish_view(state, view)
             state.tokens = tokens
         fallback.cleanup()
         print(f"MIHR synchronized native publication {language} generation {view.revision}", flush=True)
@@ -423,6 +491,8 @@ class _Control(StreamRequestHandler):
                 "settle": state.settle,
                 "native_begin": state.native_begin,
                 "native_commit": state.native_commit,
+                "resource_versions": state.resource_versions,
+                "resource_commit": state.resource_commit,
             }
             reply = {"result": commands[operation](**request)}
         except (KeyError, TypeError, ValueError, OSError, RuntimeError) as exc:
