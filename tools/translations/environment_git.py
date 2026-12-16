@@ -97,8 +97,9 @@ def write_native_environment(env, target):
 
 def _git_env():
     env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    # Receipt revisions identify the stored objects, even if replace refs exist.
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
-               GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1')
+               GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1')
     return env
 
 
