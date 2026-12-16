@@ -16,12 +16,28 @@ MAX_CHANGES = 50
 _PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 
 
+# Punctuation that stays one docutils Text node and that no Sphinx or
+# Manual transform rewrites after the Locale transform. Excluded on purpose:
+# quotes and backquotes (SmartQuotes, roles, literals), brackets and
+# parentheses (terminal reading hints and REPEAT records), ``*``, ``_``,
+# ``|``, ``\\``, ``<`` and ``>`` (inline markup, references, substitutions).
+_SENTENCE_PUNCTUATION = frozenset(' .,&;:!?%+=/#@~^$-\u2013\u2014\u00b7\u00a0')
+# SmartQuotes turns these into dashes or an ellipsis, and ``::`` introduces
+# a literal block. The fragment renderer does not run those transforms.
+_SENTENCE_SEQUENCES = ('..', '--', '::', '  ')
+_SENTENCE_ENDINGS = frozenset('.!?:')
+
+
 def is_sentence(text):
-    """Restrict grouped and single edits to the same plain sentence class."""
+    """Restrict grouped and single edits to plain prose that renders as one Text node.
+
+    The parser check in ``mihr_authoritative`` still proves that a new
+    translation parses as one paragraph holding exactly this text.
+    """
     return (isinstance(text, str) and 1 < len(text) <= 768 and text[0].isalpha()
-            and text.endswith('.') and not text.endswith('..') and '..' not in text
-            and '  ' not in text and ' ' in text
-            and all(char in ' .,&' or category(char)[0] in 'LMN' for char in text))
+            and (text[-1] in _SENTENCE_ENDINGS or text[-1].isalnum())
+            and ' ' in text and not any(sequence in text for sequence in _SENTENCE_SEQUENCES)
+            and all(char in _SENTENCE_PUNCTUATION or category(char)[0] in 'LMN' for char in text))
 
 
 def is_plain_paragraph(node, source):
