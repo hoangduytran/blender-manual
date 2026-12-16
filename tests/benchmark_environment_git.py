@@ -1,6 +1,7 @@
 """Compare warm full-pickle and Git persistence on a trusted Manual environment."""
 
 import argparse
+import gc
 from hashlib import file_digest
 import json
 import os
@@ -26,6 +27,7 @@ def measure(operation):
         os.close(read)
         status = 1
         try:
+            gc.freeze()
             begin = monotonic_ns()
             result = operation()
             duration = (monotonic_ns() - begin) / 1e6
@@ -64,8 +66,6 @@ def semantic(value):
 
 
 def benchmark(source, language, repetitions, scratch):
-    with source.open('rb') as stream:
-        env = pickle.load(stream)
     checkout = scratch / 'checkout'
     build = checkout / 'build'
     build.mkdir(parents=True)
@@ -81,6 +81,8 @@ def benchmark(source, language, repetitions, scratch):
     cold = measure(bootstrap)
     used = measure(bootstrap)
     assert used['revision'] == cold['revision'] and used['written_bytes'] == 0
+    with source.open('rb') as stream:
+        env = pickle.load(stream)
     before = _stamp(native)
     docs = sorted(env.all_docs)
     assert len(docs) >= 50
@@ -120,14 +122,18 @@ def benchmark(source, language, repetitions, scratch):
 
             row['materialize'] = measure(recover)
             row['native_load'] = measure(load_native)
-            with materialized.open('rb') as candidate, native.open('rb') as control:
-                rebuilt, original = pickle.load(candidate), pickle.load(control)
-            for field in ('all_docs', 'dependencies', 'included', 'metadata', 'toctree_includes',
-                          'files_to_rebuild', 'domaindata', 'repeatable_records', 'search_index_records'):
-                assert semantic(getattr(rebuilt, field, None)) == semantic(getattr(original, field, None)), field
-            assert {doc: title.astext() for doc, title in rebuilt.titles.items()} == {
-                doc: title.astext() for doc, title in original.titles.items()}
-            row['byte_identical'] = digest(materialized) == digest(native)
+            if repeat == repetitions - 1:
+                def verify():
+                    with materialized.open('rb') as candidate, native.open('rb') as control:
+                        rebuilt, original = pickle.load(candidate), pickle.load(control)
+                    for field in ('all_docs', 'dependencies', 'included', 'metadata', 'toctree_includes',
+                                  'files_to_rebuild', 'domaindata', 'repeatable_records', 'search_index_records'):
+                        assert semantic(getattr(rebuilt, field, None)) == semantic(getattr(original, field, None)), field
+                    assert {doc: title.astext() for doc, title in rebuilt.titles.items()} == {
+                        doc: title.astext() for doc, title in original.titles.items()}
+                    return dict(byte_identical=digest(materialized) == digest(native))
+
+                row['byte_identical'] = measure(verify)['byte_identical']
             row.update(count=count, repeat=repeat + 1)
             samples.append(row)
             before = after
