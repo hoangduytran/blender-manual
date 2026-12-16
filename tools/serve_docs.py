@@ -336,6 +336,8 @@ def _make_search_ui_snippet(lang: str) -> str:
 
   var currentES = null;
   var debTimer  = null;
+  var retryTimer = null;
+  var retryDelays = [250, 600];
   var total     = 0;
   var replayOptions = '';
   var completedSearch = null;
@@ -365,8 +367,8 @@ def _make_search_ui_snippet(lang: str) -> str:
   function open(q){{
     if (q !== undefined) input.value = q;
     var query = input.value.trim();
-    if (completedSearch !== _searchUrl(query, generation())) _doSearch(query);
     overlay.style.display = 'flex';
+    if (completedSearch !== _searchUrl(query, generation())) _doSearch(query);
     input.focus();
     input.select();
   }}
@@ -438,6 +440,7 @@ def _make_search_ui_snippet(lang: str) -> str:
   function _cancel(){{
     if (currentES){{ currentES.close(); currentES = null; }}
     clearTimeout(debTimer);
+    clearTimeout(retryTimer);
   }}
 
   function _invalidate(){{
@@ -458,7 +461,7 @@ def _make_search_ui_snippet(lang: str) -> str:
          + (expected ? '&generation=' + encodeURIComponent(expected) : '');
   }}
 
-  function _doSearch(q, restore){{
+  function _doSearch(q, restore, attempt = 0){{
     _invalidate();
     if (!q) return;
     var expected = generation();
@@ -502,9 +505,22 @@ def _make_search_ui_snippet(lang: str) -> str:
     es.onerror = function(){{
       if (currentES !== es) return;
       _invalidate();
-      // A generation may have expired at HTTP admission. Replay after the
-      // browser applies its next generation, using that token exclusively.
-      status.textContent = expected ? 'Waiting for Find for this page version…' : 'Search error';
+      if (!expected) {{
+        status.textContent = 'Search error';
+        return;
+      }}
+      if (attempt >= retryDelays.length) {{
+        status.textContent = 'Find unavailable for this page version. Reopen Find to retry.';
+        return;
+      }}
+      status.textContent = 'Waiting for Find for this page version… Retrying…';
+      // An expired generation and a broken connection both reach onerror.
+      // Never move to another generation until the DOM has applied it.
+      retryTimer = setTimeout(function() {{
+        if (overlay.style.display === 'flex' && _searchUrl(input.value.trim(), generation()) === url) {{
+          _doSearch(q, restore, attempt + 1);
+        }}
+      }}, retryDelays[attempt]);
     }};
   }}
 
