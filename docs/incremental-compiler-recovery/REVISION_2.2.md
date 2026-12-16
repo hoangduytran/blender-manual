@@ -78,6 +78,10 @@ See [private environment storage and feasibility](environment-git.md) for config
 
 The [authoritative Git qualification](environment-git-authoritative.md) uses a separate opt-in flag for eligible multi-document MIHR generations. It covers the compiler receipt contract, native materialization boundaries, recovery, retention and Full Manual comparison.
 
+## Checkpoint 4 · Worker latency and crash recovery
+
+The [worker latency and recovery qualification](environment-git-final-qualification.md) traces the cold multi-document outlier in both persistence modes, qualifies the synchronized worker change and exercises receipt-pinned recovery against interruption and modeled storage loss.
+
 ## Remaining measurements
 
 1. Re-run the same four saves for continuity, then collect repeated matched baseline and candidate runs with identical Sphinx, browser, language, and cache state. Record first-use work separately from warm runs. Report sample counts, median, p95, maximum, and the share under 150 ms. Include automatic save, restoration, and user-visible result checks in both runs.
