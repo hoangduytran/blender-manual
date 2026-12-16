@@ -122,15 +122,57 @@ The shared resource launcher is an opt-in path on the feature branch.
 Use `BF_SHARED_STAGE5D=1` for a managed one-shot build and
 `BF_SHARED_STAGE6=1` for the live coordinator.
 
+### Utility entry points
+
+From the checkout root, use `python tools/launcher.py` for managed commands
+and `python tools/serve_docs.py` for the HTTP server. These entry points
+resolve imports from the checkout. For a relocated standalone utility, put
+`tools` on Python's import path and run the packaged module.
+
 ```bash
-python -m unittest discover -s tests -p 'test_shared_*_preview.py'
-python -m unittest discover -s tests/translations -p 'test_stage7b_*_native.py'
+PYTHONPATH="$PWD/tools${PYTHONPATH:+:$PYTHONPATH}" python -m resources.sphinx_static_assets --help
+```
+
+| Modules under `resources` | Use |
+| --- | --- |
+| `images`, `static_assets`, `generated_assets`, `legacy_preparation`, `legacy_acceptance` | Historical preview and acceptance utilities. Each accepts `--help` and checks the required checkout branch before writing. |
+| `prepared_tree`, `sphinx_static_assets` | Standalone preparation utilities. Use a disposable checkout because these commands select their default output root. Use `launcher.py resources --build-root <root>` to select an explicit managed output root. |
+| `direct_urls`, `sphinx_guard`, `sphinx_static_guard` | Historical standalone probes. These take no options and require the historical feature branch and its preview fixtures. |
+
+Use the module forms in maintenance commands. The old top-level script
+paths for the relocated utilities have retired. The three historical Sphinx
+extension import names still resolve for existing environments.
+
+### Test discovery
+
+Use pytest for the relocated resource, LiveHTML, incremental and translation
+tests. Pytest collects both the existing `unittest.TestCase` classes and the
+plain pytest functions. The old stage-numbered `unittest discover` globs
+collect zero tests after relocation.
+
+```bash
+python -m pytest --collect-only -q tests
+python -m pytest -q tests
 ```
 
 Use an isolated checkout with its own build root for a cold acceptance run and
 for tests that edit a PO, source file or image override. Keep the original
 catalog, build output and compiler receipts in the development checkout for
 normal work.
+
+Run the opt-in native English Makefile matrix in a disposable checkout.
+It performs the cold build, an identical rerun, one reversible RST edit and
+a rerun with `BF_CHECK_REPEATABLE=0`.
+
+```bash
+BLENDER_MANUAL_BUILD_TESTS=1 python -m pytest -q -s tests/build_config/test_incremental_matrix.py
+```
+
+### Windows
+
+`make.bat` retains the native Sphinx targets. The managed resource and
+LiveHTML commands use Unix file locks. This qualification covers macOS
+and contains no native Windows run.
 
 ## Verify the managed acceptance criteria
 
