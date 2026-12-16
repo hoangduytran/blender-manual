@@ -227,6 +227,12 @@ def test_regex_result_cache_recomputes_only_affected_slices(monkeypatch):
     assert len(calls) > 2
 
     calls.clear()
+    another = replace(request, query="^Never$")
+    cached.prepare(another, base._ranges, [])
+    assert not list(resident_index._search(base._chunks, 4, base._ranges, another, cached))
+    assert len(calls) > 2
+
+    calls.clear()
     cached.prepare(request, updated._ranges, [(1, updated._chunks[1])])
     batches = list(resident_index._search(updated._chunks, 4, updated._ranges, request, cached))
     assert [hit.msgid for batch in batches for hit in batch] == ["6"]
@@ -236,11 +242,14 @@ def test_regex_result_cache_recomputes_only_affected_slices(monkeypatch):
     assert list(resident_index._search(updated._chunks, 4, updated._ranges, request, cached)) == batches
     assert not calls
 
-    another = replace(request, query="^Other$")
     cached.prepare(another, updated._ranges, [])
-    assert not cached._entries
-    assert list(resident_index._search(updated._chunks, 4, updated._ranges, another, cached))
-    assert calls
+    assert not list(resident_index._search(updated._chunks, 4, updated._ranges, another, cached))
+    assert calls == [("4", "5"), ("6", "7")]
+
+    calls.clear()
+    cached.prepare(request, updated._ranges, [])
+    assert list(resident_index._search(updated._chunks, 4, updated._ranges, request, cached)) == batches
+    assert not calls
 
 
 def test_stalled_regex_worker_is_stopped_and_can_rewarm(monkeypatch):

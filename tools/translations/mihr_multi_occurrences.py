@@ -159,7 +159,7 @@ def _splice(page, table, replacements):
     return b''.join(parts), dict(updated)
 
 
-def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, changes):
+def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, changes, *, browser=False):
     """Check the whole document and prepare a single page and tree in memory."""
     if not _valid_table(table, sources) or not changes.keys() <= table.keys():
         return None
@@ -184,8 +184,14 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
             return None
         fragments[identity] = (after, old, new)
         replacements.extend((node, after) for _, _, node in occurrences)
-    assembled = _splice(page_path.read_bytes(), table, fragments)
+    page = page_path.read_bytes()
+    assembled = _splice(page, table, fragments)
     if assembled is None:
         return None
     body, updated = assembled
-    return FragmentUpdate(tree, body, tuple(replacements), updated)
+    patch = None
+    if browser:
+        from live_dom_fragments import native_patches
+
+        patch = native_patches(page, table, updated, fragments)
+    return FragmentUpdate(tree, body, tuple(replacements), updated, patch)

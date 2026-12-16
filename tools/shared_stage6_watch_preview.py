@@ -22,7 +22,7 @@ from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
 from common.constants import (
-    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS,
+    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS,
 )
 from shared_live_serving import serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
@@ -430,7 +430,7 @@ class SearchUpdate:
 class Coordinator:
     def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None,
                  background_search=False, invalidate_warm=None, track_documents=False, refresh_checksums=None,
-                 source_inventory=None):
+                 source_inventory=None, browser_endpoint=None):
         self.router=router; self.root=router.build_root; self.prepare=prepare; self.build=build
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
         self.reload=reload
@@ -441,6 +441,8 @@ class Coordinator:
         self.source_updates = {}
         self.pending_events = {}
         self.refresh_checksums = refresh_checksums
+        self.browser_endpoint = browser_endpoint
+        self.pending_resource_reload = {}
         self.pending_search: dict[str, SearchUpdate] = {}
         self.maintenance = None
         self.batch_open = False
@@ -527,7 +529,7 @@ class Coordinator:
             self.track_documents = False
         if not (b.resources or b.documents or b.sources or b.po or b.configuration or self.pending_full
                 or any(self.pending_documents.values()) or any(self.pending_sources.values())
-                or self.pending_po or self.pending_geometry or self.pending_search):
+                or self.pending_po or self.pending_geometry or self.pending_search or self.pending_resource_reload):
             self.pending.clear()
             self.pending_events.clear()
             self.commit_sources()
@@ -546,8 +548,25 @@ class Coordinator:
                     self.invalidate_warm()
             if b.resources:
                 self.counters['resource_calls']+=1
+                scoped_resources = not retrying and not b.configuration and b.resources.issubset(modifications)
+                new_resource_versions = {}
+                if self.browser_endpoint is not None and self.reload is None:
+                    # Keep conservative reset intent if the resource copy succeeds
+                    # and a later verification or document publication fails.
+                    prior_resource_versions = self.pending_resource_reload.copy()
+                    new_resource_versions = serving_call(
+                        self.browser_endpoint, 'resource_versions', languages=sorted(self.router.codes))
+                    locale = self.router.repo / 'locale'
+                    relatives = [below(path, locale) for path in b.resources]
+                    possible = new_resource_versions.keys()
+                    if scoped_resources and all(
+                        path is not None and path.parts and path.parts[0] in possible for path in relatives
+                    ):
+                        possible = {path.parts[0] for path in relatives}
+                    self.pending_resource_reload.update(
+                        (code, new_resource_versions[code]) for code in possible)
                 report = None
-                if not retrying and not b.configuration and b.resources.issubset(modifications):
+                if scoped_resources:
                     if all(p.suffix.lower() in IMAGES for p in b.resources):
                         report = refresh_shared_images(self.router.repo, self.root, self.router.codes, b.resources)
                     else:
@@ -593,6 +612,12 @@ class Coordinator:
                         if marker.is_symlink():
                             raise ValueError('Linked resource reload marker')
                         marker.touch()
+                    if new_resource_versions:
+                        # A retry may discover no new writes. Keep the earlier
+                        # obligation unless this attempt actually changed resources.
+                        self.pending_resource_reload = prior_resource_versions
+                        self.pending_resource_reload.update(
+                            (code, new_resource_versions[code]) for code in codes)
             self.pending_full.update(b.documents)
             self.pending_po.update(b.po)
             for c in self.router.codes:
@@ -659,6 +684,10 @@ class Coordinator:
                     del self.pending_search[code]
             if search_failures:
                 raise RuntimeError(' | '.join(search_failures))
+            if self.pending_resource_reload:
+                serving_call(self.browser_endpoint, 'resource_commit', languages=sorted(self.pending_resource_reload),
+                             baseline=self.pending_resource_reload)
+                self.pending_resource_reload.clear()
             self.batch_open = False
             print('STAGE6 batch complete', flush=True)
             return True
@@ -711,6 +740,9 @@ def run_live(args,config,launcher):
     fast = managed and (mihr or os.environ.get('BF_LIVEHTML_FAST') == '1')
     multidoc = mihr and multidoc_enabled()
     synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
+    dom = os.environ.get(ENV_MIHR_DOM) == '1'
+    if dom and not synchronized:
+        raise ValueError('Live DOM updates require synchronized Find')
     if synchronized and not multidoc:
         raise ValueError('Synchronized Find requires managed multi-document authoritative MIHR')
     if os.environ.get(ENV_INCREMENTAL_RECOVERY) == '1' and not synchronized:
@@ -1081,6 +1113,7 @@ def run_live(args,config,launcher):
                 inventory = SourceInventory(config.source_dir, source_signatures) if verified and not source_links else None
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
                                           source_inventory=inventory,
+                                          browser_endpoint=endpoint if dom else None,
                                           publish_search=publish_search, background_search=fast and not synchronized,
                                           invalidate_warm=invalidate_warm if fast else None,
                                           track_documents=managed and verified and not source_links,
