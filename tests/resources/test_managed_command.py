@@ -176,6 +176,24 @@ class IntegrationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError): prepared(app)
             link=root/'vi/_images/p.svg'; link.unlink(); link.symlink_to(p)
             self.assertEqual(prepared(app)['_images/p.svg'],link)
+    def test_override_of_a_nested_test_layout_root_is_found_in_the_project(self):
+        # The test layout nests the managed root (build/tests) and keeps the
+        # locale overrides in the project, so root.parent is not the project.
+        from unittest.mock import patch
+        import resources.managed_sphinx_hook as hook
+        with tempfile.TemporaryDirectory() as t:
+            repo=Path(t).resolve(); flat=self.fixture(repo)
+            nested=repo/'build'/'tests'; nested.parent.mkdir(); flat.rename(nested)
+            for code in ('vi',):
+                for name in ['_images/p.svg','_static/theme.css']:
+                    link=nested/code/name; link.unlink(); link.symlink_to(nested/'shared'/name)
+            app=self.app(repo,nested,'vi')
+            p=repo/'locale/vi/_images/p.svg'; p.parent.mkdir(parents=True); p.write_text('override')
+            link=nested/'vi/_images/p.svg'; link.unlink(); link.symlink_to(p)
+            with patch.object(hook,'_managed_root_of_project',return_value=True), \
+                 patch.object(hook,'override_inventory',wraps=hook.override_inventory) as inventory:
+                self.assertEqual(prepared(app)['_images/p.svg'],link)
+            self.assertEqual({call.args[0] for call in inventory.call_args_list},{repo})
     def test_opt_in_scope(self):
         with tempfile.TemporaryDirectory() as t:
             repo=Path(t).resolve(); a=NS(command='html',build_root='build')

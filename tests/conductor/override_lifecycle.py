@@ -16,18 +16,27 @@ reports exactly which entries changed. Expected: only the overridden vi
 entries change, en/fr/shared never change, and unchanged builds change
 nothing.
 
-Usage: override_lifecycle.py PROJECT OUT_DIR
+With ``--livehtml`` it then repeats create / modify / remove while LiveHTML
+(``liveall``) is running and records, for each change, how long until the
+HTTP server serves the new bytes for vi, that en and fr keep serving the
+shared bytes, and which entries changed on disk.
+
+Usage: override_lifecycle.py PROJECT OUT_DIR [--livehtml]
 ``cleanup()`` removes only the two override files this script created and
 restores nothing else (it never touches catalogues).
 """
 
 import argparse
 import json
+from hashlib import sha256
 import os
 from pathlib import Path
+import signal
+import socket
 import subprocess
 import sys
 import time
+from urllib.request import urlopen
 
 LANGS = ('en', 'vi', 'fr')
 
@@ -123,7 +132,99 @@ class Lifecycle:
             print(json.dumps(steps[-1])[:600], flush=True)
         return dict(image=self.image, static=self.static_name, steps=steps)
 
+    # ----- LiveHTML -----------------------------------------------------------
+
+    def fetch(self, port, path):
+        try:
+            with urlopen(f'http://127.0.0.1:{port}{path}', timeout=10) as response:
+                return sha256(response.read()).hexdigest()[:16]
+        except OSError:
+            return None
+
+    def live(self):
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        log = (self.out / 'livehtml.log').open('w')
+        process = subprocess.Popen([sys.executable, '-B', 'tools/launcher.py', 'liveall', '--build-root', 'build/tests',
+                                    '--langs', 'en,vi,fr', '--jobs', 'auto', '--local', '--no-open', '--port',
+                                    str(port)], cwd=self.project, env={**os.environ, 'BF_MANAGED_BUILD': '1'},
+                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        self.process = process
+        image, css = f'_images/{self.image}', f'_static/{self.static_name}'
+        shared_image = sha256((self.root / 'shared' / image).read_bytes()).hexdigest()[:16]
+        shared_css = sha256((self.root / 'shared' / css).read_bytes()).hexdigest()[:16]
+
+        def served():
+            # English pages link the shared copies directly (../shared/...).
+            return {f'{lang}/{name}': self.fetch(port, f'/{"shared" if lang == "en" else lang}/{name}')
+                    for lang in LANGS for name in (image, css)}
+
+        def wait(expected, timeout=120):
+            started = time.monotonic()
+            while time.monotonic() - started < timeout:
+                if process.poll() is not None:
+                    raise RuntimeError(f'LiveHTML exited {process.returncode}')
+                current = served()
+                if all(current.get(key) == value for key, value in expected.items()):
+                    return round((time.monotonic() - started) * 1000), current
+                time.sleep(.05)
+            raise TimeoutError(f'LiveHTML did not serve {expected}: {served()}')
+
+        base = {f'{lang}/{name}': value for lang in LANGS for name, value in ((image, shared_image), (css, shared_css))}
+        started_at = time.monotonic()
+        wait(base, 1800)
+        steps = [dict(step='live-start', seconds=round(time.monotonic() - started_at, 2))]
+        source_image = (self.root / 'shared' / image).read_bytes()
+        source_css = (self.root / 'shared' / css).read_bytes()
+        for label, image_bytes, css_bytes in (('live-create', source_image + b'\0live-1', source_css + b'\n/* live 1 */\n'),
+                                              ('live-modify', source_image + b'\0live-2', source_css + b'\n/* live 2 */\n'),
+                                              ('live-remove', None, None)):
+            time.sleep(2)
+            before = snapshot(self.root)
+            offset = (self.out / 'livehtml.log').stat().st_size
+            if image_bytes is None:
+                for path in (self.image_override, self.static_override):
+                    path.unlink()
+                expected = base
+            else:
+                self.write(self.image_override, image_bytes)
+                self.write(self.static_override, css_bytes)
+                expected = dict(base, **{f'vi/{image}': sha256(image_bytes).hexdigest()[:16],
+                                         f'vi/{css}': sha256(css_bytes).hexdigest()[:16]})
+            ms, current = wait(expected)
+            time.sleep(2)
+            text = (self.out / 'livehtml.log').read_text(errors='replace')[offset:]
+            steps.append(dict(step=label, served_ms=ms, served=current, changed=diff(before, snapshot(self.root)),
+                              batches=text.count('STAGE6 batch started'),
+                              log=[line for line in text.splitlines() if line.strip()][:12]))
+            print(json.dumps(steps[-1])[:600], flush=True)
+        idle_offset = (self.out / 'livehtml.log').stat().st_size
+        before = snapshot(self.root)
+        time.sleep(10)
+        steps.append(dict(step='live-idle-10s', changed=diff(before, snapshot(self.root)),
+                          log_bytes=(self.out / 'livehtml.log').stat().st_size - idle_offset))
+        self.stop_live()
+        return steps
+
+    def stop_live(self):
+        process = getattr(self, 'process', None)
+        if process is None or process.poll() is not None:
+            return
+        os.killpg(process.pid, signal.SIGINT)
+        try:
+            process.wait(120)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait(30)
+
     def cleanup(self):
+        try:
+            self.stop_live()
+        finally:
+            self._remove_overrides()
+
+    def _remove_overrides(self):
         for path in self.created:
             if path.exists():
                 path.unlink()
@@ -138,6 +239,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('project', type=Path)
     parser.add_argument('out', type=Path)
+    parser.add_argument('--livehtml', action='store_true', help='also exercise the overrides under LiveHTML')
     opts = parser.parse_args()
     project = opts.project.resolve()
     if not (project / '.reduced-manual-owned').is_file():
@@ -146,6 +248,8 @@ def main():
     run = Lifecycle(project, opts.out)
     try:
         result = run.run()
+        if opts.livehtml:
+            result['livehtml'] = run.live()
     finally:
         run.cleanup()
     (opts.out / 'summary.json').write_text(json.dumps(result, indent=2))

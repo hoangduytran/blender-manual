@@ -9,11 +9,16 @@ from resources.urls import page_context
 from common.build_config import project_layout, project_root_for
 
 
+def _project_of(app):
+    """The checkout that owns the sources (its layout locates locale overrides)."""
+    srcdir = Path(app.srcdir).resolve()
+    return project_root_for(srcdir, srcdir.parent)
+
+
 def _managed_root_of_project(app, root):
     """*root* is a managed build root of the project that owns the sources
     (directly under the checkout, or the test layout's nested root)."""
-    srcdir = Path(app.srcdir).resolve()
-    repo = project_root_for(srcdir, srcdir.parent)
+    repo = _project_of(app)
     try:
         return managed_root(repo, root.resolve().relative_to(repo)) == root.resolve()
     except ValueError:
@@ -70,7 +75,9 @@ def prepared(app, *, deferred_images=None, published_overrides=None):
         if not isinstance(common, dict) or not common:
             raise RuntimeError(f'Missing resource manifest: {kind}')
         if published_overrides is None:
-            overrides = override_inventory(root.parent,code,kind)
+            # The project, not root.parent: the test layout nests the root
+            # (build/tests) and keeps its overrides under tests/locale.
+            overrides = override_inventory(_project_of(app),code,kind)
         else:
             overrides = published_overrides[kind]
         for name in common.keys() | overrides.keys():
