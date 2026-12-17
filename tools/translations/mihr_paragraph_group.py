@@ -16,12 +16,21 @@ MAX_CHANGES = 50
 _PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 
 
+# Punctuation a plain sentence may hold (CP-3 step 3). None of it is changed
+# by Sphinx's SmartQuotes transform (quotes, apostrophes, "--" and "..." are,
+# so they stay excluded) or starts reStructuredText markup inside a paragraph
+# that begins with a letter: roles need backquotes, references "_", "|" or
+# "[", literal blocks "::", and those characters remain excluded.
+SENTENCE_PUNCTUATION = ' .,&-()/;:'
+
+
 def is_sentence(text):
     """Restrict grouped and single edits to the same plain sentence class."""
     return (isinstance(text, str) and 1 < len(text) <= 768 and text[0].isalpha()
-            and text.endswith('.') and not text.endswith('..') and '..' not in text
+            and text.endswith(('.', ':')) and not text.endswith('..') and '..' not in text
+            and '--' not in text and '::' not in text
             and '  ' not in text and ' ' in text
-            and all(char in ' .,&' or category(char)[0] in 'LMN' for char in text))
+            and all(char in SENTENCE_PUNCTUATION or category(char)[0] in 'LMN' for char in text))
 
 
 # Containers whose paragraphs Sphinx's HTML writer emits as the same standalone

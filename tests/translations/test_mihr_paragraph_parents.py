@@ -59,3 +59,13 @@ def test_multi_line_source_paragraph_proves_its_gettext_message(tmp_path):
     assert source_message(node) == 'First line of one paragraph continues here.'
     captured = capture_source(tree, source)
     assert set(captured) == {'First line of one paragraph continues here.', 'Wrapped definition sentence.'}
+
+
+def test_sentence_class_admits_punctuation_smartquotes_leaves_alone():
+    from translations.mihr_paragraph_group import is_sentence  # pyright: ignore
+    for text in ('Use the X-axis (local) and/or Y; see below.', 'The options are:', 'Un réglage (local) : oui.'):
+        assert is_sentence(text), text
+    for text in ("It's done.", 'A "quoted" word.', 'Range 1--2.', 'Wait...', 'Literal block follows::',
+                 'Ends without a stop', '(Starts with a bracket.)', 'Link_ here.', 'Sub |x| here.', 'A [1] note.',
+                 'Une phrase : oui.'):
+        assert not is_sentence(text), text
