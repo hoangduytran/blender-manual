@@ -14,7 +14,7 @@ from sphinx.util.nodes import extract_messages
 from common.constants import ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED
 from translations.mihr_paragraph_group import (
     MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_sentence, source_message,
-    native_paragraphs, paragraph_nodes, render_paragraph,
+    native_paragraphs, paragraph_nodes, render_paragraph, shown,
 )
 from translations.mihr_reconciliation import _inputs, _source_versions, _version
 
@@ -109,7 +109,7 @@ class FragmentRender:
             return
         value = self.change['after']
         node = _sole_paragraph(doctree, self.change['identity'], self.source)
-        if node is None or node.astext() != value:
+        if node is None or node.astext() != shown(self.app, value):
             return
         paragraph = render_paragraph(self.app.builder, value)
         encoded_body = body.encode('utf-8')
@@ -146,7 +146,7 @@ class FragmentRender:
                 return None
         doctree = self.app.env.get_doctree(proof.doc)
         node = _sole_paragraph(doctree, entry['identity'], self.source)
-        if node is None or node.get('translated') is not True or node.astext() != entry['before']:
+        if node is None or node.get('translated') is not True or node.astext() != shown(self.app, entry['before']):
             return None
         builder = self.app.builder
         old = render_paragraph(builder, entry['before'])
@@ -182,15 +182,15 @@ class FragmentRender:
             node = found[identity]
             row = paragraphs[identity]
             before, after = entry['before'], entry['after']
-            if (not isinstance(row, list) or row[:2] != [node.line, before]
-                    or catalogue.get(identity) != after or node.astext() != before
+            if (not isinstance(row, list) or row[:2] != [node.line, shown(self.app, before)]
+                    or catalogue.get(identity) != after or node.astext() != shown(self.app, before)
                     or node.get('translated') is not True):
                 return None
             old_html = render_paragraph(self.app.builder, before)
             new_html = render_paragraph(self.app.builder, after)
             if old_html == new_html or not (old_html.startswith(b'<p>') and new_html.startswith(b'<p>')):
                 return None
-            html_replacements[identity] = (after, old_html, new_html)
+            html_replacements[identity] = (shown(self.app, after), old_html, new_html)
             replacements.append((node, after))
 
         page = proof.outputs['html'].read_bytes()

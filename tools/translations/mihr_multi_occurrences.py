@@ -10,7 +10,7 @@ from sphinx.util.nodes import extract_messages
 from translations.mihr_fragment import FragmentUpdate
 from translations.mihr_paragraph_group import (
     MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, is_plain_paragraph, is_sentence,
-    render_paragraph, source_message,
+    render_paragraph, shown, source_message,
 )
 
 
@@ -178,7 +178,7 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
             occurrences = found[identity]
             expected = table[identity]
             if (catalogue.get(identity) != after or len(occurrences) != len(expected)
-                    or any([source, line, before] != row[:3] or node.astext() != before
+                    or any([source, line, shown(app, before)] != row[:3] or node.astext() != shown(app, before)
                            or node.get('translated') is not True
                            for (source, line, node), row in zip(occurrences, expected, strict=True))):
                 return None
@@ -186,7 +186,7 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
             new = render_paragraph(app.builder, after)
             if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):
                 return None
-            fragments[identity] = (after, old, new)
+            fragments[identity] = (shown(app, after), old, new)
             replacements.extend((node, after) for _, _, node in occurrences)
     with profile.span('read_html', doc=doc) as observed:
         page = page_path.read_bytes()

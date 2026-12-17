@@ -95,7 +95,7 @@ class Oracle(harness.Soak):
                 text = harness.unescape(native.decode())
                 pages[doc] = dict(
                     body_identical=body(served) == body(native),
-                    edited_text_in_native=bool(expected) and all(value in text for value in expected),
+                    edited_text_in_native=bool(expected) and all(harness._shown(lang, value) in text for value in expected),
                     doctree_identical=doctree_text(mihr / '.doctrees' / lang / f'{doc}.doctree')
                     == doctree_text(oracle / '.doctrees' / lang / f'{doc}.doctree'))
                 if not pages[doc]['body_identical']:

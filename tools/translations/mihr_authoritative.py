@@ -14,7 +14,7 @@ from docutils import nodes
 from docutils.utils import DependencyList, new_document
 from sphinx.search import IndexBuilder, js_index
 from sphinx.transforms.i18n import _NodeUpdater, _publish_msgstr
-from translations.mihr_paragraph_group import smartquotes_unchanged
+from translations.mihr_paragraph_group import shown
 from sphinx.util.docutils import LoggingReporter, sphinx_domains
 from sphinx.util.i18n import format_date
 
@@ -109,10 +109,6 @@ def _baseline_current(app, baseline):
 
 
 def _parse_translated_paragraph(app, doctree, node, source, translation):
-    # The native reader applies SmartQuotes after translation; this parse does
-    # not, so a text it would change cannot be reproduced here (CP-3 step 4).
-    if not smartquotes_unchanged(app, translation):
-        return None
     patch = _publish_msgstr(
         translation, str(source), node.line, config=app.config, env=app.env,
         registry=app.registry, settings=doctree.settings.copy(),
@@ -125,6 +121,11 @@ def _parse_translated_paragraph(app, doctree, node, source, translation):
                    and not (type(node) is nodes.system_message and node['level'] == 1)
                    for node in patch.parent)):
         return None
+    # The native reader applies SmartQuotes after translation; this parse does
+    # not, so the Text node takes the same educated form here (CP-3 step 4).
+    educated = shown(app, translation)
+    if educated != translation:
+        patch[0] = nodes.Text(educated)
     return patch
 
 

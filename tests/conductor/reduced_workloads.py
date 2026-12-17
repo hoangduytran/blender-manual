@@ -31,7 +31,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from translations.mihr_paragraph_group import is_plain_paragraph, is_sentence, source_message  # noqa: E402
+from translations.mihr_paragraph_group import is_plain_paragraph, is_sentence, shown, source_message  # noqa: E402
+from types import SimpleNamespace as NS  # noqa: E402
 
 QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
 ENTRY = re.compile(r'(?m)^msgid (?P<msgid>' + QUOTED + r'(?:\n' + QUOTED + r')*)\n'
@@ -76,6 +77,12 @@ def baseline_table(project: Path, lang: str, doc: str, receipts: Path | None = N
     return set(base[doc]['paragraphs']) if doc in base else None
 
 
+def _html_app(language):
+    return NS(config=NS(language=language, smartquotes=True, smartquotes_action='qDe',
+                        smartquotes_excludes={'languages': ['ja', 'zh_CN', 'zh_TW'], 'builders': ['man', 'text']}),
+              builder=NS(name='html'), env=NS(settings={'language_code': language}))
+
+
 def qualified(project: Path, lang: str):
     po = project / 'tests' / 'locale' / lang / 'LC_MESSAGES' / 'blender_manual.po'
     html_root = project / 'build' / 'tests' / lang
@@ -87,7 +94,9 @@ def qualified(project: Path, lang: str):
         text = pages.setdefault(doc, unescape(page.read_text(encoding='utf-8')))
         if doc not in plain:
             plain[doc] = plain_paragraphs(project, lang, doc)
-        if text.count(entry['before']) == 1 and entry['before'] in plain[doc]:
+        # The page and doctree hold the text after Sphinx's SmartQuotes (CP-3 step 4).
+        before = shown(_html_app(lang), entry['before'])
+        if text.count(before) == 1 and before in plain[doc]:
             yield doc, entry
 
 

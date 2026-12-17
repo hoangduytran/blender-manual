@@ -49,6 +49,13 @@ FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_AUTH
 GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
 LANGS = ('vi', 'fr')
 MARKER = 'soak'
+
+
+def _shown(lang, text):
+    """A translated plain paragraph as the native HTML build shows it (SmartQuotes)."""
+    from reduced_workloads import _html_app
+    from translations.mihr_paragraph_group import shown
+    return shown(_html_app(lang), text)
 # The benchmark's primary page in both languages; its messages occur only there.
 PAGE = 'modeling/geometry_nodes/performance'
 PROFILE = 'MIHR phase profile '
@@ -245,9 +252,9 @@ class Soak:
                 missing = []
                 for doc, values in expected.items():
                     status, body = self.get(f'/{lang}/{doc}.html')
-                    # SmartQuotes may curl an apostrophe of the marker (fr native render).
-                    page = unescape(body.decode('utf-8')).replace('\u2019', "'")
-                    missing += [value for value in values.values() if value not in page] if status == 200 else [doc]
+                    # The page holds each value as Sphinx's SmartQuotes leaves it (fr curls quotes).
+                    page = unescape(body.decode('utf-8'))
+                    missing += [value for value in values.values() if _shown(lang, value) not in page] if status == 200 else [doc]
                 return not missing
 
             try:

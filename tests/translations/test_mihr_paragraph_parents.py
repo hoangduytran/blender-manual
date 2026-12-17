@@ -63,23 +63,31 @@ def test_multi_line_source_paragraph_proves_its_gettext_message(tmp_path):
 
 def test_sentence_class_admits_plain_punctuation_and_rejects_markup():
     from translations.mihr_paragraph_group import is_sentence  # pyright: ignore
-    for text in ('Use the X-axis (local) and/or Y; see below.', 'The options are:', 'Un réglage (local) : oui.'):
+    for text in ('Use the X-axis (local) and/or Y; see below.', 'The options are:', 'Un réglage (local) : oui.', 'Une phrase : oui.'):
         assert is_sentence(text), text
     for text in ('Range 1--2.', 'Wait...', 'Literal block follows::',
-                 'Ends without a stop', '(Starts with a bracket.)', 'Link_ here.', 'Sub |x| here.', 'A [1] note.',
-                 'Une phrase : oui.'):
+                 'Ends without a stop', '(Starts with a bracket.)', 'Link_ here.', 'Sub |x| here.', 'A [1] note.'):
         assert not is_sentence(text), text
 
 
-def test_quotes_are_admitted_only_where_smartquotes_leaves_them(tmp_path):
+def test_quotes_take_the_form_native_smartquotes_gives_them(tmp_path):
     from types import SimpleNamespace as NS
-    from translations.mihr_paragraph_group import is_sentence, render_paragraph, smartquotes_unchanged  # pyright: ignore
+    from translations.mihr_paragraph_group import is_sentence, render_paragraph, shown  # pyright: ignore
+
+    def app(language, **config):
+        options = dict(language=language, smartquotes=True, smartquotes_action='qDe',
+                       smartquotes_excludes={'languages': ['ja'], 'builders': ['text']})
+        options.update(config)
+        return NS(config=NS(**options), builder=NS(name='html'), env=NS(settings={'language_code': language}))
+
     assert is_sentence("It's the \"best\" one.")
-    vi = NS(config=NS(language='vi', smartquotes_action='qDe'))
-    fr = NS(config=NS(language='fr', smartquotes_action='qDe'))
-    assert smartquotes_unchanged(vi, "Đây là 'mẫu' của \"bạn\".")      # docutils has no Vietnamese quotes
-    assert not smartquotes_unchanged(fr, "L'objet est prêt.")          # becomes L’objet
-    assert smartquotes_unchanged(fr, 'Un objet (local) prêt.')
+    assert shown(app('vi'), "Đây là 'mẫu' của \"bạn\".") == "Đây là 'mẫu' của \"bạn\"."  # no Vietnamese quotes
+    assert shown(app('fr'), "L'objet \"x\" est prêt.") == 'L\u2019objet \u00ab\u00a0x\u00a0\u00bb est prêt.'
+    assert is_sentence(shown(app('fr'), "L'objet \"x\" est prêt."))
+    assert shown(app('fr', smartquotes=False), "L'objet.") == "L'objet."
+    assert shown(app('fr', smartquotes_excludes={'languages': ['fr']}), "L'objet.") == "L'objet."
+    fr = app('fr')
     builder = NS(app=fr, render_partial=lambda node: {'fragment': f'<p>{node.astext()}</p>\n'})
-    assert render_paragraph(builder, "L'objet est prêt.") == b''        # every caller then refuses
-    assert render_paragraph(builder, 'Un objet prêt.') == '<p>Un objet prêt.</p>\n'.encode()
+    assert render_paragraph(builder, "L'objet est prêt.") == '<p>L\u2019objet est prêt.</p>\n'.encode()
+    # The doctree text (already educated) renders the same bytes as its msgstr.
+    assert render_paragraph(builder, 'L\u2019objet est prêt.') == render_paragraph(builder, "L'objet est prêt.")
