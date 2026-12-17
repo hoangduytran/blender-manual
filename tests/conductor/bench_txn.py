@@ -163,9 +163,11 @@ class Fixture:
             return problems
         base = self.baseline()
         for path, data in self.unfinished():
-            alive = pid_alive(data.get('runner_pid'))
-            problems.append(f'unfinished run {data["run_id"]} ({data["state"]}, runner '
-                            f'{"alive" if alive else "dead"}): run `bench_txn.py recover {self.clone}`')
+            if pid_alive(data.get('runner_pid')):
+                problems.append(f'unfinished run {data["run_id"]} ({data["state"]}, runner alive): wait for it')
+            else:
+                problems.append(f'unfinished run {data["run_id"]} ({data["state"]}, runner dead): '
+                                f'run `bench_txn.py recover {self.clone}`')
         root = self.clone / ROOT
         if not root.is_dir() or identity(root) != base['root_identity']:
             problems.append(f'{root} is not the baseline warm root: run `bench_txn.py recover {self.clone}`')

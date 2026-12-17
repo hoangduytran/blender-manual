@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Sustained LiveHTML soak with authoritative Git persistence (disposable root only).
+
+Runs in a disposable checkout prepared by ``soak.sh``. Phases:
+
+1. start ``launcher.py liveall`` with MIHR, synchronized Find, DOM, profiling and
+   authoritative Git persistence; wait until every language is idle;
+2. idle window (resource sampler running) to measure idle CPU and disk I/O;
+3. *rounds* of saves. Most rounds write the Vietnamese and French catalogues
+   at the same moment (concurrent language saves); every fifth round saves one
+   language only. Rounds alternate edit/restore of the qualified real
+   workloads, one document group per round, and every round ends when each
+   saved language's compiler receipt shows a new rendered generation with
+   nothing pending and its page serves the expected text;
+4. a second idle window;
+5. restart LiveHTML (startup retention runs when more than 64 pins exist) and
+   verify that the receipt pins survive and pages are not rewritten;
+6. stop, then run a one-shot native build with Git disabled and verify the
+   native rollback (no out-of-date documents, pin and guard cleared).
+
+Every catalogue edit is restored before the restart. ``cleanup()`` stops the
+LiveHTML process it started and writes the original catalogues back if a run
+is interrupted; it never touches anything outside the disposable checkout and
+the evidence directory.
+"""
+
+import argparse
+from html import unescape
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+import statistics
+import subprocess
+import sys
+import threading
+import time
+from urllib.request import urlopen
+
+
+FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_AUTHORITATIVE',
+         'BF_LIVEHTML_MIHR_GROUPED', 'BF_LIVEHTML_MIHR_MULTIDOC', 'BF_LIVEHTML_MIHR_SYNC_FIND',
+         'BF_LIVEHTML_INCREMENTAL_RECOVERY', 'BF_LIVEHTML_MIHR_DOM', 'BF_LIVEHTML_MIHR_PROFILE',
+         'BF_LIVEHTML_FAST')
+GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
+LANGS = ('vi', 'fr')
+MARKER = 'soak'
+PROFILE = 'MIHR phase profile '
+
+
+class Soak:
+    def __init__(self, opts):
+        self.opts = opts
+        self.checkout = opts.checkout.resolve()
+        self.root = self.checkout / 'author-preview'
+        self.out = opts.out.resolve()
+        self.proc = None
+        self.log = None
+        self.po = {lang: self.checkout / 'locale' / lang / 'LC_MESSAGES' / 'blender_manual.po' for lang in LANGS}
+        self.original = {lang: path.read_bytes() for lang, path in self.po.items()}
+        self.modified = set()
+        self.saves = {}
+        spec = importlib.util.spec_from_file_location('grouped_mode', opts.bench / 'grouped-mode.py')
+        self.grouped = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(opts.bench))
+        spec.loader.exec_module(self.grouped)
+        groups = json.loads((opts.bench / 'qualified-real-workloads.json').read_text())
+        self.workloads = {group[0]['language']: group for group in groups}
+        self.env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1',
+                    'PYTHONDONTWRITEBYTECODE': '1'}
+        self.env.update(dict.fromkeys(FLAGS, '1'))
+        self.env.update(dict.fromkeys(GIT_FLAGS, '1'))
+        self.env['BF_PATH_FOR_PRIVATE_GIT_LIVEHTML'] = str(self.out / 'private')
+        self.events = (self.out / 'rounds.jsonl').open('a')
+
+    # ----- process control -------------------------------------------------
+
+    def start(self, label):
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            self.port = sock.getsockname()[1]
+        self.log = self.out / f'watcher-{label}.log'
+        stream = self.log.open('w')
+        command = [sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'liveall', '--build-root', 'author-preview',
+                   '--langs', 'en,vi,fr', '--jobs', 'auto', '--local', '--no-open', '--port', str(self.port)]
+        self.proc = subprocess.Popen(command, cwd=self.checkout, env=self.env, stdout=stream,
+                                     stderr=subprocess.STDOUT, start_new_session=True)
+        started = time.monotonic()
+        self.wait(self.ready, 3600, 'LiveHTML ready')
+        return time.monotonic() - started
+
+    def stop(self):
+        if self.proc is None:
+            return
+        if self.proc.poll() is None:
+            os.killpg(self.proc.pid, signal.SIGINT)
+            try:
+                self.proc.wait(120)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+                self.proc.wait(30)
+        self.proc = None
+
+    def text(self):
+        return self.log.read_text(errors='replace')
+
+    def wait(self, check, timeout, what):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self.proc is not None and self.proc.poll() is not None:
+                raise RuntimeError(f'LiveHTML exited {self.proc.returncode} while waiting for {what}')
+            if check():
+                return
+            time.sleep(.02)
+        raise TimeoutError(what)
+
+    def get(self, path):
+        with urlopen(f'http://127.0.0.1:{self.port}{path}', timeout=10) as response:
+            return response.status, response.read()
+
+    def receipt(self, lang):
+        return json.loads((self.root / '.translation_cache' / f'{lang}.compile-receipt.json').read_bytes())
+
+    def state(self, lang):
+        receipt = self.receipt(lang)
+        state = receipt['invalidation_state']
+        return dict(pending=bool(state['pending']), rendered=state['rendered_generation'],
+                    compiled=state['compiled_generation'], pin=(receipt.get('environment_git') or {}).get('revision'))
+
+    def idle(self):
+        log = self.text()
+        if log.rfind('STAGE6 batch started') > log.rfind('STAGE6 batch complete'):
+            return False
+        return all(not self.state(lang)['pending'] for lang in LANGS)
+
+    def ready(self):
+        try:
+            return self.get('/vi/index.html')[0] == 200 and self.idle()
+        except OSError:
+            return False
+
+    # ----- catalogue edits ----------------------------------------------------
+
+    def write_po(self, lang, data):
+        path = self.po[lang]
+        staging = path.with_name(f'.{path.name}.soak')
+        staging.write_bytes(data)
+        os.replace(staging, path)
+        self.modified.add(lang)
+
+    def payload(self, lang, round_index):
+        """Toggle *lang* between an edit of the next document group and the original."""
+        saves = self.saves.get(lang, 0)
+        self.saves[lang] = saves + 1
+        group = self.workloads[lang][(saves // 2) % len(self.workloads[lang])]
+        entries = {entry['msgid']: entry['before'] for entry in group['entries'][:5]}
+        if saves % 2:
+            return self.original[lang], group['doc'], entries, True
+        catalogue = self.grouped.Catalogue(self.original[lang], group['doc'], entries)
+        new = {key: f'{value.removesuffix(".")} {MARKER} {round_index}.' for key, value in entries.items()}
+        return catalogue.edit(new), group['doc'], new, False
+
+    def restore_all(self, index):
+        """Finish with an extra save for each language left edited."""
+        rows = []
+        for lang in LANGS:
+            if self.saves.get(lang, 0) % 2:
+                rows.append(self.round(index, (lang,)))
+                index += 1
+        return rows
+
+    def round(self, index, languages=None):
+        languages = languages or (LANGS if index % 5 != 4 else (LANGS[(index // 5) % 2],))
+        before = {lang: self.state(lang) for lang in languages}
+        plans = {lang: self.payload(lang, index) for lang in languages}
+        barrier = threading.Barrier(len(languages))
+        saved = {}
+
+        def save(lang):
+            barrier.wait()
+            saved[lang] = time.monotonic()
+            self.write_po(lang, plans[lang][0])
+
+        threads = [threading.Thread(target=save, args=(lang,)) for lang in languages]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        acked = {}
+
+        def done():
+            for lang in languages:
+                if lang in acked:
+                    continue
+                state = self.state(lang)
+                if not state['pending'] and state['rendered'] > before[lang]['rendered']:
+                    acked[lang] = time.monotonic()
+            return len(acked) == len(languages)
+
+        self.wait(done, 300, f'round {index} acknowledgement')
+        for lang in languages:
+            _, doc, values, restored = plans[lang]
+            status, body = self.get(f'/{lang}/{doc}.html')
+            page = unescape(body.decode('utf-8'))
+            missing = [value for value in values.values() if value not in page]
+            if status != 200 or missing:
+                raise RuntimeError(f'round {index} {lang}: page lacks {missing[:2]}')
+            if restored:
+                self.modified.discard(lang)
+        row = dict(round=index, languages=list(languages), concurrent=len(languages) > 1,
+                   ack_ms={lang: round((acked[lang] - saved[lang]) * 1000, 2) for lang in languages},
+                   pins={lang: self.state(lang)['pin'] for lang in languages}, time=time.time())
+        self.events.write(json.dumps(row) + '\n')
+        self.events.flush()
+        return row
+
+    # ----- phases ---------------------------------------------------------------
+
+    def idle_window(self, label):
+        offset = len(self.text())
+        start = time.time()
+        time.sleep(self.opts.idle)
+        log = self.text()[offset:]
+        return dict(label=label, start=start, end=time.time(),
+                    log_bytes=len(log), batches=log.count('STAGE6 batch started'))
+
+    def queue_ms(self):
+        callers, received = {}, {}
+        for line in self.text().splitlines():
+            if line.startswith(PROFILE):
+                event = json.loads(line[len(PROFILE):])
+                if event['phase'] == 'coordinator_worker_request':
+                    callers[event['request']] = event['start_ns']
+                elif event['phase'] == 'worker_received':
+                    received[event['request']] = event['start_ns']
+        return [(received[key] - callers[key]) / 1e6 for key in callers if key in received]
+
+    def run(self):
+        summary = dict(rounds=[], idle=[], restart={}, native_rollback={})
+        summary['startup_s'] = round(self.start('1'), 2)
+        summary['idle'].append(self.idle_window('after-startup'))
+        rows = [self.round(index) for index in range(self.opts.rounds)]
+        rows += self.restore_all(self.opts.rounds)
+        for lang in LANGS:
+            if self.po[lang].read_bytes() != self.original[lang]:
+                raise RuntimeError(f'{lang} catalogue was not restored by the last round')
+        summary['idle'].append(self.idle_window('after-rounds'))
+        summary['queue_ms'] = sorted(self.queue_ms())
+        pins = {lang: self.state(lang)['pin'] for lang in LANGS}
+        pages = {lang: self.get(f'/{lang}/modeling/geometry_nodes/performance.html')[1] for lang in LANGS}
+        self.stop()
+        summary['restart']['startup_s'] = round(self.start('2'), 2)
+        log = self.text()
+        summary['restart']['retention'] = re.findall(r'LiveHTML environment Git retention (\w+): (\{.*\})', log)
+        summary['restart']['unavailable'] = 'environment Git unavailable' in log
+        summary['restart']['pins_kept'] = {lang: self.state(lang)['pin'] == pins[lang] for lang in LANGS}
+        summary['restart']['pages_identical'] = {
+            lang: self.get(f'/{lang}/modeling/geometry_nodes/performance.html')[1] == pages[lang] for lang in LANGS}
+        summary['restart']['queue_ms_max'] = max(self.queue_ms(), default=None)
+        self.stop()
+        environment = {key: value for key, value in self.env.items()
+                       if key not in (*GIT_FLAGS, 'BF_PATH_FOR_PRIVATE_GIT_LIVEHTML')}
+        started = time.monotonic()
+        result = subprocess.run([sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'build', '--build-root', 'author-preview',
+                                 '--langs', 'en,vi,fr', '--jobs', 'auto', '--local'], cwd=self.checkout,
+                                env=environment, capture_output=True, text=True)
+        (self.out / 'native-rollback.log').write_text(result.stdout + result.stderr)
+        summary['native_rollback'] = dict(
+            status=result.returncode, seconds=round(time.monotonic() - started, 2),
+            no_targets_out_of_date=(result.stdout + result.stderr).count('no targets are out of date'),
+            pins_cleared={lang: 'environment_git' not in self.receipt(lang) for lang in LANGS},
+            guards_cleared={lang: not (self.root / '.doctrees' / lang / '.mihr-environment-git').exists()
+                            for lang in LANGS},
+            pending={lang: self.state(lang)['pending'] for lang in LANGS})
+        summary['rounds'] = summarize(rows)
+        return summary
+
+    def cleanup(self):
+        """Stop our LiveHTML process and put back any catalogue left edited."""
+        try:
+            self.stop()
+        finally:
+            for lang in sorted(self.modified):
+                self.write_po(lang, self.original[lang])
+            self.modified.clear()
+            self.events.close()
+
+
+def nearest_rank(values, fraction=.95):
+    ordered = sorted(values)
+    return ordered[math.ceil(fraction * len(ordered)) - 1] if ordered else None
+
+
+def summarize(rows):
+    def stats(values):
+        return dict(n=len(values), median=round(statistics.median(values), 1),
+                    p95=round(nearest_rank(values), 1), max=round(max(values), 1)) if values else None
+
+    result = {}
+    for mode in ('concurrent', 'single'):
+        selected = [row for row in rows if row['concurrent'] == (mode == 'concurrent')]
+        for lang in LANGS:
+            values = [row['ack_ms'][lang] for row in selected if lang in row['ack_ms']]
+            result[f'{mode}/{lang}'] = stats(values)
+    for lang in LANGS:
+        values = [row['ack_ms'][lang] for row in rows if lang in row['ack_ms']]
+        quarter = max(1, len(values) // 4)
+        result[f'drift/{lang}'] = dict(first_quarter=stats(values[:quarter]), last_quarter=stats(values[-quarter:]))
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('checkout', type=Path)
+    parser.add_argument('bench', type=Path)
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--rounds', type=int, default=200)
+    parser.add_argument('--idle', type=float, default=120)
+    opts = parser.parse_args()
+    if not (opts.checkout / '.conductor-soak-owned').is_file():
+        raise SystemExit('Refusing to run outside a marked disposable soak checkout')
+    soak = Soak(opts)
+    try:
+        summary = soak.run()
+    finally:
+        soak.cleanup()
+    (opts.out / 'summary.json').write_text(json.dumps(summary, indent=2))
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == '__main__':
+    main()
