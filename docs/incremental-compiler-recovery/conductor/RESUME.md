@@ -15,7 +15,7 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | --- | --- |
 | Publication rule | Every qualified increment is committed, pushed and verified on origin before it is reported, with full SHA + GitHub URL (permanent rule in CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md, 2026-12-17) |
 | Architectural principle | MIHR is a rendering optimization, not a language processor (permanent, all languages; CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md) |
-| Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-17 19:55 UTC) to contain every CP-3 increment: `1503e09a4`, `a807e4a4b`, `0077acf9e`, `c763a80b5`, `ab7da83dc`, `0f191b279` |
+| Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-17 19:55 UTC) to contain every CP-3 commit through the architectural correction `3ce6751af` |
 | Active stage | Checkpoint 3 (eligibility). Steps 1–2 structural (kept). Steps 3–5 superseded by the architectural correction (LEDGER P28, CHECKPOINT-3.md): MIHR treats text as opaque; Sphinx's `_publish_msgstr` decides plain text and Sphinx's `SphinxSmartQuotes` class does typography (`tools/translations/mihr_parse.py`). Projected Full Manual eligibility vi 20.59 %, fr 17.78 % |
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |

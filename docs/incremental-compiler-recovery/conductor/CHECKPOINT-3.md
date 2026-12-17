@@ -54,7 +54,7 @@ stored node's, or the parsed paragraph's), never from a raw msgstr.
 | 4a | Quotes where SmartQuotes leaves them (guard) | `c763a80b5` | superseded |
 | 4b | SmartQuotes reproduced in MIHR | `ab7da83dc` | superseded; carried the doctree defect below |
 | 5 | Dashes and ellipsis | `0f191b279` | superseded |
-| Correction | Opaque text, Sphinx parse + Sphinx SmartQuotes | see LEDGER P28 | verified on the Reduced Manual |
+| Correction | Opaque text, Sphinx parse + Sphinx SmartQuotes | `3ce6751af` | verified on the Reduced Manual |
 
 Projected Full Manual eligibility after the correction: vi 20.59 %, fr 17.78 %
 (baseline before CP-3: 1.74 % and 0.75 %). These are inventory projections,
