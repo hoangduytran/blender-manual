@@ -49,6 +49,8 @@ FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_AUTH
 GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
 LANGS = ('vi', 'fr')
 MARKER = 'soak'
+# The benchmark's primary page in both languages; its messages occur only there.
+PAGE = 'modeling/geometry_nodes/performance'
 PROFILE = 'MIHR phase profile '
 
 
@@ -162,7 +164,7 @@ class Soak:
         """
         saves = self.saves.get(lang, 0)
         self.saves[lang] = saves + 1
-        group = self.workloads[lang][0]
+        group = next(item for item in self.workloads[lang] if item['doc'] == PAGE)
         pool = group['entries']
         start = (saves // 2) * 5
         chosen = [pool[(start + offset) % len(pool)] for offset in range(min(5, len(pool)))]
