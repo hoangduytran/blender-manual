@@ -1,0 +1,155 @@
+# Checkpoint 2 · Persistence, retention, instrumentation and sustained operation
+
+Date: 17 December 2026. Branch `feature/new_make_for_foreign_languages`, from the accepted Checkpoint 1 at `c8346ed84`.
+
+- Runtime changes in this checkpoint: `48c561979` (bounded retention, loud authoritative startup failure), `16f54ae3b` and `1909c8e8d` (opt-in serving trace), `6506b7183` (temporary pack files removed by retention).
+- Report commit: the commit that adds this file. Pushed to `origin` for review; nothing merged into `main`.
+- Git persistence remains opt-in. No production configuration, service or cache was touched.
+- Preserved: the integrated checkout and its unrelated changes (`manual/getting_started/configuration/defaults.rst`, `build-managed/`), the shared fixture (`~/Downloads/BLENDER-LIVEHTML-20261215-131046`, restored once with approval and verified identical), every earlier evidence directory, and the Checkpoint 1 rollback references.
+
+## Instrumentation (B8)
+
+The user asked for better instrumentation, not a different publication mechanism. `tools/livehtml/serving_trace.py` (opt-in, `BF_LIVEHTML_SERVING_TRACE=<file>`) records on one monotonic clock:
+
+- every publication switch;
+- each HTML and Find request's admission, view selection and completion, by request id and server process;
+- which generation each request selected.
+
+`tests/conductor/serving_trace_report.py` joins the server trace to the observers and reports internal consistency (server only) separately from external readiness (observer). Readiness is split into polling (switch → request admitted), processing and transport.
+
+**Defect found in my own instrumentation and fixed (`1909c8e8d`).** The trace writer thread started on import. The prewarmed renderer refuses to fork with more than one thread, so every traced save fell back to native Sphinx. This also explains the overnight four-observer lane (81 of 81 saves native, ack about 14 s); I had earlier attributed it to observer load, which was wrong. Regression test: `test_enabled_trace_starts_no_thread_until_an_event` fails without the fix.
+
+### Overhead
+
+ABBA order (off, on, on, off), 16 cells, 20 saves per cell and condition, one observer per endpoint, nothing else running except one recorded contamination (below).
+
+| Comparison | Median over cells | Range |
+| --- | --- | --- |
+| Trace on − off, ack median | +1.9 ms | −26 … +21 ms |
+| Same, excluding the contaminated saves | +2.5 ms | −8 … +21 ms |
+| Off#2 − off#1 (repeat variation) | −2.7 ms | −26 … +36 ms |
+| On#2 − on#1 (repeat variation) | +5.9 ms | −81 … +20 ms |
+
+Verdict: the overhead cannot be distinguished from lane-to-lane variation. A positive bias of about 2 ms cannot be excluded (on > off in 10–11 of 16 cells). The request-path hook costs 2.4 µs enabled and 0.13 µs disabled.
+
+### Results
+
+Internal consistency: 328 switches and 176,407 traced requests; **0 selections inconsistent** with the recorded switch order. 15 requests were in flight during a switch; each selected the generation visible at its selection instant. HTML and Find switch at one instant (one assignment under one lock), so the internal gap is 0.
+
+External readiness, switch → first new response at the observer, 160 saves per lane, nearest-rank percentiles:
+
+| Measure | Lane on#1 median / P95 / max | Lane on#2 median / P95 / max |
+| --- | --- | --- |
+| HTML readiness | 7.3 / 15.6 / 22.7 ms | 7.2 / 14.4 / 17.5 ms |
+| Find readiness | 12.0 / 28.6 / 55.5 ms | 10.6 / 24.0 / 56.6 ms |
+| Processing of the first new Find request | 8.8 / 21.4 / 52.1 ms | 7.7 / 19.8 / 53.1 ms |
+| Polling HTML / Find (P50 / P95) | 2.1 / 8.8, 2.2 / 7.3 ms | 2.3 / 8.8, 2.5 / 7.1 ms |
+| Transport | < 0.4 ms P95 | < 0.4 ms P95 |
+| Per-save Find − HTML skew | median 2.85, P95 14.4, max 43.7 ms | median 2.79, P95 15.9, max 45.2 ms |
+| Saves with skew above 10 ms | 25 of 160 | 26 of 160 |
+
+**Bottleneck:** the first Find request on a new generation takes 8–9 ms median (P95 20–28 ms) against about 2 ms in steady state. **Root cause** (code reading of `tools/search/resident_index.py`): the regex worker receives the changed chunks lazily with the first query on the new view, drops its cached results for those chunks and searches them again, all on the request path after the switch.
+
+**Candidate fix, not implemented** (it keeps the single-assignment publication): transfer the changed chunks and re-run the worker's most recent query during `ServingState.prepare()`, which runs about 260 ms before the switch. The worker must keep the visible and prepared chunk sets apart so that old-view queries in between do not undo the transfer. This needs your go-ahead.
+
+**B8 stays OPEN.** Publication is atomic; the 10 ms target per save is not met as observed.
+
+## Sustained operation (soak)
+
+`tests/conductor/soak.sh` / `soak.py` on a disposable worktree of the Full Manual (APFS clone of the owned fixture) at `ce4178f38`, Git authoritative, private store outside the checkout. Attempt 6, 12:00–12:20 UTC:
+
+- 4 warm-up rounds, excluded by design (the first save after startup is native because the baseline does not yet cover the page).
+- 240 measured rounds: 192 concurrent vi + fr, 48 single-language; each round edits five rotating messages of `modeling/geometry_nodes/performance` or restores them, waits for an idle watcher and 2 s think time, and polls the page until it shows the new text.
+- One 180 s idle window after startup and one after the rounds.
+- Then a restart (startup retention), a Git-disabled native rollback, and retention killed mid-repack on copies of the real stores.
+
+| Cell | n | Ack median / P95 / max | Page current median / P95 / max | Native |
+| --- | --- | --- | --- | --- |
+| Concurrent vi | 192 | 519 / 859 / 1,259 ms | 874 / 1,190 / 1,532 ms | 0 |
+| Concurrent fr | 192 | 866 / 1,165 / 1,526 ms | 877 / 1,193 / 1,535 ms | 0 |
+| Single vi | 24 | 498 / 572 / 633 ms | 503 / 578 / 639 ms | 0 |
+| Single fr | 24 | 471 / 590 / 872 ms | 475 / 593 / 875 ms | 0 |
+
+- **Required target (save → correct HTTP below 1 s median and P95 per language):** met for single-language saves; **not met at P95 for concurrent saves** (page current P95 1,190 ms vi, 1,193 ms fr). In a concurrent round French is acknowledged after Vietnamese in the same batch, so its ack includes Vietnamese's render. Recorded, not relaxed.
+- Drift, first versus last quarter (n = 54 each): vi ack median 591 → 511 ms, fr 901 → 860 ms. No degradation.
+- Worker queue: n = 440, median 0.49 ms, max 0.92 ms. The sub-millisecond queue is preserved.
+- Memory (LiveHTML process group RSS, 137 samples over 694 s): first 1.78 GB, peak 1.97 GB, last 1.30 GB; first-quarter median 1.83 GB, last-quarter 1.59 GB. No growth.
+- CPU 35.6 s over 694 s of rounds. Idle windows: 0.5 s CPU, 0 log bytes, 0 batches, 0 bytes written each.
+- Storage: private parent 171.4 → 175.1 MB over the rounds (1,486 files before retention); after the restart's retention one pack per store, 33.8 MB vi and 26.7 MB fr. Bytes written by the process group (per-process OS counters, not device I/O): 8.7 GB, about 20 MB per save.
+
+Excluded, with reasons (kept in `attempt-1` … `attempt-5`, `debug-1` … `debug-7`): five earlier attempts and seven diagnostic runs were stopped because of mistakes in my soak driver, not the product. The first read the page before native publication. The next ones edited warm-up messages with a hyphen (outside MIHR's sentence class, so native by design), rotated pages (each first save of an uncovered page is native by design), and chose a French page outside the French baseline. The provisional finding P12 that blamed authoritative Git was withdrawn (ledger P13). The diagnosis came from instrumenting `reconcile_generation` in the disposable checkout; the instrumentation was removed afterwards.
+
+**Limitation:** this is one 20-minute session. A longer session is the next step (below).
+
+## Retention, pins and interrupted maintenance
+
+- **Startup retention on the soak's stores:** vi 259 packs and 223 pins → 1 pack and 64 pins; fr 257 / 224 → 1 / 64; 0 damaged copies. The last pins before the restart (`ae2ed90…` vi, `7be81fc…` fr) remain retained by exact SHA.
+- **Retention killed mid-repack** (`tests/conductor/maintenance_interrupt.py`, copies of those stores, keep 16): SIGKILL of the retention process group at 20, 50, 80 and 95 % of a reference run, per language (8 kills, 4 inside `git repack`). After every kill: `git fsck --full` clean, exact pin present, `verify_authoritative` passes, and the recovered environment's `all_docs` equals the reference. After completion: 16 pins, one pack.
+- **Defect found and fixed (`6506b7183`).** A kill inside `git repack` left a `tmp_pack_*` as large as the new pack (3–35 MB). No later retention removed it, so the 95 % case ended at 70.7 MB against a 35.4 MB reference. Retention now removes Git's temporary pack files under the store lock (every writer holds that lock, so such a file belongs to no running process) and reports the count. Regression test `test_temporary_pack_files_of_an_interrupted_repack_are_removed` fails before the fix and passes after. Rerun on the same stores: every completed store equals the reference size with 0 temporary files.
+- **Storage growth per pin:** dropping 48 of 64 pins did not shrink the pack (35.4 MB either way). Pins share almost all objects; growth is bounded by content, not by the pin count.
+
+## Restart and rollback
+
+- **Restart after MIHR saves (P14).** MIHR saves do not update the startup translation fingerprint (PO mtime). The next start therefore re-verifies vi and fr with native Sphinx (0 documents out of date) and re-anchors the store to a new native baseline commit. The receipt carries no pin until the next save. Startup took 70.6 s after the 240-round soak (including retention of 259 packs) against 23 s after a four-save run. Pages served before and after the restart are byte-identical except the DOM script's per-process generation id and reload token. Whether startup should accept a MIHR-advanced catalogue without native verification is a design question for you.
+- **Git-disabled rollback (P15).** A one-shot build with the Git flags off: `Managed build verified` in 0.6 s, pins and guards cleared, nothing pending. LiveHTML with Git off then started in 4.6 s; its first save was native (5.9 s, baseline), its second MIHR (486 ms) with no pin and no Git activity; the private store was byte- and mtime-identical afterwards.
+
+## Benchmark transactions and unattended operation
+
+Cause of the overnight stop: the desktop app's idle sweep ended my session after 61 minutes without a turn, and its teardown killed the benchmark's process group, so `matrix.sh` could not restore the displaced shared fixture. You approved the restoration; it was verified identical.
+
+`tests/conductor/bench_txn.py` now runs every benchmark as a recoverable transaction:
+
+- on an owned APFS clone (marker file), never the shared fixture;
+- with an fsynced manifest written before the first mutation and advanced at each step;
+- refusing to start over an unfinished run, a changed root or a changed fixture, with a start lock;
+- with an idempotent `recover` that moves aside only what it can verify, and a per-lane `resume`;
+- running detached (own session and process group) so a session teardown cannot reach it.
+
+`tests/conductor/test_bench_txn.py` (5: completion; SIGTERM and SIGKILL of the detached group, then refusal, recover and resume; crash before restore; lock refusal) passed three times. A real-fixture SIGTERM and recover left the runtime trees identical to the shared fixture. `cleanup()` routines remove nothing they did not create; neither they nor a `finally` block can handle SIGKILL, which is why recovery is a separate, manifest-driven step. [RESUME.md](RESUME.md) holds the active task, PID, outstanding cells and the exact continuation procedure.
+
+## B10 (native French distributed-10 ack)
+
+Native (Git disabled) French lane at `8640e1fa4`, profiled, one observer, run detached through `bench_txn.py` with nothing else running (12:30–12:42 UTC). 15 trials per cell, edit and restore, so n = 30 per cell. All 245 cases PASS.
+
+| Cell (native fr, `8640e1fa4`) | n | Ack median | P95 (nearest rank) | Max | Saves above 1,000 ms |
+| --- | --- | --- | --- | --- | --- |
+| concentrated-1 | 30 | 435 ms | 473 ms | 614 ms | 0 |
+| concentrated-5 | 30 | 439 ms | 499 ms | 810 ms | 0 |
+| concentrated-10 | 30 | 498 ms | 534 ms | 534 ms | 0 |
+| concentrated-50 | 30 | 757 ms | 786 ms | 796 ms | 0 |
+| distributed-1 | 30 | 440 ms | 468 ms | 469 ms | 0 |
+| distributed-5 | 30 | 550 ms | 595 ms | 652 ms | 0 |
+| distributed-10 | 30 | 659 ms | 691 ms | 706 ms | 0 |
+| distributed-50 | 30 | 815 ms | 937 ms | 940 ms | 0 |
+
+- The distributed-10 cell that produced the original 1,327 ms save: median 659 ms, P95 691 ms, max 706 ms. **Not reproduced in these 30 saves**, nor in the 30 matched saves of the earlier re-runs at `48c561979`.
+- The original observation stays on record and **B10 stays OPEN** as you asked. Its phase profile showed no single phase regressing: the whole save was about 1.5× slower, which points to machine load at that moment rather than the code, but that is an inference, not a measurement.
+- First attempt of this lane failed in 0.04 s and was recovered (`20261217T122759Z-a1c3da`): the verify worktree was still at `1909c8e8d` and `matrix.sh` refuses a HEAD that differs from the measured commit. Nothing ran; the clone was verified unchanged.
+
+## Correctness and recovery
+
+- Regression suite at `8c348734a` (bare `python3 -m pytest -q -n 6 tests`, alone on the machine): **623 passed, 1 skipped, 30 subtests passed** in 70 s (Checkpoint 1: 601 passed, 1 skipped, 30 subtests). Log: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-SUITE/regression-8c348734a.log`.
+- New tests this checkpoint: retention (8, including SIGKILL at three boundaries and temporary-pack removal), authoritative startup failure (4), serving trace (including the lazy-thread regression), benchmark transactions (5, run separately three times: 5/5 each).
+- Retention interrupted 8 times on real stores: 8/8 recovered with exact pins (above).
+- Rollback: Git-disabled build and LiveHTML on a Git-used Full Manual root (above). Checkpoint 1 rollback references (`daae19dc9`, `codex/mihr-r21-local-rollback`, `c8346ed84`) are unchanged.
+- Fault cases from Checkpoint 1 (49) are part of the suite count.
+
+## Remaining limitations
+
+- B8 (HTML–Find 10 ms) and B10 (the original 1,327 ms French save) stay OPEN.
+- Concurrent vi + fr saves miss the 1 s P95 page target by about 0.2 s; single-language saves meet it.
+- The soak is one 20-minute session; physical power loss and APFS journal replay remain unverified (simulated loss only).
+- Restart after MIHR saves costs a native verification (P14).
+- Decisions pending from you: retention window (64) and damaged-copy retention (P4), mirror mode (P9), the REPEAT exporter (Q3), the B8 candidate fix, and P14.
+
+## Next checkpoint
+
+NEXT_PLACEHOLDER
+
+## Evidence
+
+- B8: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-B8/evidence/` (`B8-SUMMARY.md`, `trace-report-3.json`, `trace-report-4.json`, `overhead-abba.md`, `CONTAMINATION.txt`).
+- Soak, retention, restart, rollback: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/` (`summary.json`, `rounds.jsonl`, `samples.jsonl`, `maintenance.out`, `maintenance-before-tmp-fix/`, `debug-6/`, `debug-7/`).
+- B10: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-B10/`.
+- Interrupted-run restoration and cause: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/restore/` (`why-stopped.txt`).
+- Contamination: trace analysis and a 3-test pytest at nice 10 ran during the on#2 vi lane (10:41:30–10:45 UTC); results are given with and without those saves.

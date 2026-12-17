@@ -2,14 +2,14 @@
 
 Read this first when continuing the multilingual Manual development. Then read [LEDGER.md](LEDGER.md) and the master design package.
 
-## Active work and continuation procedure (keep current; updated 2026-12-17 12:3x UTC)
+## Active work and continuation procedure (keep current; updated 2026-12-17 12:4x UTC)
 
 **Rule: an interrupted agent must be able to continue from this section alone.**
 
 | Item | Value |
 | --- | --- |
 | Branch / last local commit | `feature/new_make_for_foreign_languages` / see `git log -1`; origin is at `c8346ed84` until the CP2 push |
-| Active stage | Checkpoint 2 (priority 2). Done: B8 timing (`~/Downloads/BLENDER-CONDUCTOR-CP2-B8/evidence/B8-SUMMARY.md`); soak attempt 6 (`~/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/`: 240 rounds, 0 native fallbacks; ledger P4, P5, P13–P15); retention interrupts with the temporary-pack fix (`maintenance.out`; pre-fix run in `maintenance-before-tmp-fix/`). **Running since 12:28 UTC: B10 native French lane** `<owned clone>.conductor-bench/drivers/b10-native-fr.sh` at `8640e1fa4` (detached; run `20261217T122759Z-a1c3da`; output `~/Downloads/BLENDER-CONDUCTOR-CP2-B10/run.out`, `driver-status.txt` gets `native-fr exit N` when it ends). If interrupted: steps 1–2 below. Then: CHECKPOINT-2.md, rev 2.4 package (CP1 closure, CP2, ledger, resume, README, EVIDENCE, ACCEPTANCE, ZIP), push. |
+| Active stage | Checkpoint 2 (priority 2). Done: B8 (`~/Downloads/BLENDER-CONDUCTOR-CP2-B8/evidence/B8-SUMMARY.md`); soak attempt 6 (`~/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/`); retention interrupts with the temporary-pack fix; B10 native fr n = 30 per cell (`~/Downloads/BLENDER-CONDUCTOR-CP2-B10/cells.md`); suite 623 passed at `8c348734a`. **Running since 12:44 UTC: one-hour soak** `KEEP_CHECKOUT=1 tests/conductor/soak.sh 8c348734a <owned clone> <CP2-TRACE bench> ~/Downloads --rounds 1200 --idle 300` (detached, pid 87203; evidence `~/Downloads/BLENDER-CONDUCTOR-SOAK.22sILT/`, driver log `~/Downloads/BLENDER-CONDUCTOR-SOAK-long-driver.log`, which ends with `evidence: … (exit N)`). If interrupted: stop any `launcher.py liveall` whose cwd is that checkout, check its PO files against `fixture-po.sha256`, rerun with `SOAK_EVIDENCE=<that dir>`. Then: fill the long-soak section of CHECKPOINT-2.md, rev 2.4 ZIP, push. |
 | Benchmark fixture (owned clone, the only one benchmarks may displace) | `~/Downloads/BLENDER-CONDUCTOR-FIXTURE/manual-checkout` (marker `.conductor-fixture-owned`; transaction state beside it in `manual-checkout.conductor-bench/`) |
 | Shared fixture (never mutate) | `~/Downloads/BLENDER-LIVEHTML-20261215-131046/manual-checkout` — restored 2026-12-17 after the interrupted traced lane (`~/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/restore/`) |
 | Harness used by `bench_txn.py` | `~/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/bench` (trace ids, 1 observer per endpoint by default; never set `MANUAL_BENCH_OBSERVERS` above 1 for controlled latency) |
