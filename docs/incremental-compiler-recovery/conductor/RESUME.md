@@ -14,7 +14,7 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | Item | Value |
 | --- | --- |
 | Publication rule | Every qualified increment is committed, pushed and verified on origin before it is reported, with full SHA + GitHub URL (permanent rule in CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md, 2026-12-17) |
-| Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-17 19:25 UTC) to contain every CP-3 increment: `1503e09a4`, `a807e4a4b`, `0077acf9e`, `c763a80b5`, `ab7da83dc` |
+| Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-17 19:55 UTC) to contain every CP-3 increment: `1503e09a4`, `a807e4a4b`, `0077acf9e`, `c763a80b5`, `ab7da83dc`, `0f191b279` |
 | Active stage | Checkpoint 3 (eligibility). Done: step 1 definition-list bodies (`1503e09a4`), step 2 multi-line source paragraphs (`a807e4a4b`), step 3 punctuation SmartQuotes leaves alone (`0077acf9e`), step 4a quotes/apostrophes with the SmartQuotes guard (`c763a80b5`), step 4b French apostrophes with SmartQuotes reproduced in MIHR (`ab7da83dc`); step 5 dashes/ellipsis; projected Full Manual coverage vi 20.14 %, fr 17.26 % (LEDGER P22–P27) |
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
