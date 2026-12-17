@@ -520,7 +520,9 @@ class Receipt:
         print('COMPILER_RECEIPT '+json.dumps({'path':str(self.path), 'language':self.cfg.language,
             'status':'compiled','input_fingerprint':rec['input_fingerprint'],
             'affected_document_count':len(affected), 'mutations':{k:len(v) for k,v in self.mutations.items()},
-            'render_status':'not_tracked'}, sort_keys=True), flush=True)
+            'render_status':'not_tracked',
+            'unresolved_io':{k: rec['unresolved_source_references'][k]
+                             for k in ('serialized_bytes','read_bytes','written_bytes')}}, sort_keys=True), flush=True)
         return rec
 
 

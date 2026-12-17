@@ -803,6 +803,27 @@ def run_live(args,config,launcher):
             if store.maintain():
                 print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
 
+        compaction = {'thread': None}
+
+        def compact_environment_git_in_background():
+            """Start compaction off the coordinator thread; at most one run at a time.
+
+            Measured (CP-2 back-to-back lanes): run synchronously after a batch,
+            compaction of both stores (~240 ms) delayed the next save by up to
+            ~430 ms. In this thread the next save's compile and render proceed;
+            only its Git commit waits for the store lock if a repack still runs.
+            """
+            running = compaction['thread']
+            if running is not None and running.is_alive():
+                return
+            def run():
+                try:
+                    compact_environment_git()
+                except Exception as exc:  # noqa: BLE001 - upkeep never fails serving
+                    print(f'LiveHTML environment Git compaction failed: {exc}', flush=True)
+            compaction['thread'] = threading.Thread(target=run, name='environment-git-compaction', daemon=True)
+            compaction['thread'].start()
+
         def compact_environment_git():
             """Bound each store's pack count between renders (one pack per save)."""
             from translations.environment_authority import read_pin, store_for_pin
@@ -1205,7 +1226,7 @@ def run_live(args,config,launcher):
                                           invalidate_warm=invalidate_warm if fast else None,
                                           track_documents=options.managed and verified and not source_links,
                                           refresh_checksums=refresh_checksums if fast and verified and not source_links else None,
-                                          after_batch=compact_environment_git if config.environment_git
+                                          after_batch=compact_environment_git_in_background if config.environment_git
                                           and os.environ.get(ENV_ENVIRONMENT_GIT_COMPACT, '1') != '0' else None)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)

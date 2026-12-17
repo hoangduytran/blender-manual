@@ -96,6 +96,7 @@ def main():
     parser.add_argument('project', type=Path)
     parser.add_argument('out', type=Path, nargs='?')
     parser.add_argument('--page')
+    parser.add_argument('--minimum', type=int, default=5, help='qualifying messages needed per language')
     parser.add_argument('--langs', nargs='+', default=['vi', 'fr'])
     parser.add_argument('--baseline', action='store_true',
                         help='keep only messages in the stored MIHR paragraph table of --page')
@@ -119,8 +120,8 @@ def main():
             found[lang][opts.page] = [entry for entry in found[lang].get(opts.page, []) if entry['msgid'] in table]
     groups = [[dict(language=lang, doc=opts.page, count=len(found[lang].get(opts.page, [])),
                     entries=found[lang].get(opts.page, []))] for lang in opts.langs]
-    if any(group[0]['count'] < 5 for group in groups):
-        raise SystemExit(f'{opts.page}: fewer than five qualifying messages in some language')
+    if any(group[0]['count'] < opts.minimum for group in groups):
+        raise SystemExit(f'{opts.page}: fewer than {opts.minimum} qualifying messages in some language')
     opts.out.write_text(json.dumps(groups, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print({group[0]['language']: group[0]['count'] for group in groups})
     return 0
