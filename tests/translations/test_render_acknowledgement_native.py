@@ -403,5 +403,6 @@ class NativeRenderTests(unittest.TestCase):
         self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ("x", "y"))
         self.assertEqual(self.render(), 0)
         self.assertFalse(self.state()["pending"])
-        self.assertEqual(self.last_reads, ["x", "y"])
+        # Parallel reads may log documents in either order.
+        self.assertEqual(sorted(self.last_reads), ["x", "y"])
         self.assertIn("Văn bản dùng chung mới.", self.html("x").read_text())

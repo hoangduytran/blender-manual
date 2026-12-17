@@ -26,7 +26,7 @@ Living traceability ledger for every requirement in the master design (revision 
 | Git ancestry | `d43b97570` = `b4c5e16e6` + 19 commits (`9a25386fe`…`d43b97570`); fast-forwardable | `git log feature..codex/mihr-authoritative-qualification` |
 | Installed toolchain | Python 3.14.10 (pyenv_3140), Sphinx 9.1.0, Babel 2.18.0+blender.3 (patched), Furo 2025.12.19, Playwright importable | |
 
-Note: one `sudo: a password is required` line appeared in the suite output without failing any test; source not yet identified (L-OPS-2).
+Note: one `sudo: a password is required` line appeared in the suite output without failing any test. It comes from the agent shell profile, not from project code (L-OPS-2).
 
 ## A. Objectives (§1)
 
@@ -112,11 +112,15 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 | P1 | Native pickle remains default | VERIFIED | Git flags default False (`build_config`) | |
 | P2 | Exact receipt-SHA recovery, replace refs ignored | ISOLATED (on `d43b97570`) | `environment_git.py`, `environment_authority.py`; `GIT_NO_REPLACE_OBJECTS=1`; 49 fault cases | |
 | P3 | Damaged history retained; fresh native fallback | ISOLATED | `test_torn_pinned_storage_refuses_a_stale_pickle_and_reanchors` | No garbage/truncated `environment.pickle` test (F-REC-2) |
-| P4 | Retention / maintenance bounded | MISSING | Every commit pinned forever `refs/mihr/pin-<rev>`; no pruning; damaged copies kept forever | Retention policy honouring receipt pins (P-RET) — needs user decision on retention window |
+| P4 | Retention / maintenance bounded | MISSING | Every commit pinned forever `refs/mihr/pin-<rev>`; one pack per save (`fastimport.unpackLimit=0`, `gc.auto=0`); damaged copies kept forever; multi-pack index only at startup and only at ≥128 packs (CP-1 diff review) | Retention policy honouring receipt pins (P-RET) — needs user decision on retention window |
 | P5 | Long-run storage growth, CPU, memory, logical bytes | PARTIAL | Per-save logical bytes (Git 2.7–12.5 MB vs native 19–30 MB) | Sustained comparison (P-SOAK) |
 | P6 | Physical power loss / APFS journal replay | MISSING (unverifiable in software alone) | Simulated storage-loss model only | Declare as open limitation or schedule hardware test (DECISION) |
 | P7 | Activation of Git persistence | DECISION | Opt-in only | User authorizes separately |
-| P8 | Integration of `d43b97570` into the feature branch | DECISION | Fast-forward possible; attempted 2026-12-16 and blocked pending user approval | User approval |
+| P8 | Integration of `d43b97570` into the feature branch | VERIFIED (CP-1) | Fast-forwarded on user instruction; feature branch at `f50ba2ae6`, pushed for review. Suite 601 passed, 1 skipped, 30 subtests; 49/49 fault cases | Upgrade/rollback rehearsal `daae19dc9` ↔ `f50ba2ae6`: 0 out-of-date documents both ways ([CHECKPOINT-1](CHECKPOINT-1.md)) |
+| P9 | Native-plus-Git mirror mode (`ENVIRONMENT_GIT` without `AUTHORITATIVE`) | DECISION | Reachable but never read back; re-stores a full `baseline.pickle` after each native render whose stamp changed; errors swallowed (`mihr_multi_render.py:329-338`) | Retire or restrict to the benchmark |
+| P10 | Authoritative startup bootstrap fails loudly | PARTIAL | `watcher.py:816` broad `except` prints only; later commits fail closed | Fail loudly in authoritative mode |
+| P11 | Cross-version caches | PARTIAL | Extension names, config and MO names unchanged across rev 2.0 → `d43b97570`; one-time warm-fingerprint and heading-cache rescans; build-config snapshot gained 3 keys without a schema bump | Bump schema or tolerate unknown keys; test loading a pre-consolidation pickle |
+| P12 | Default-off guarantee (no Git, no guard, legacy sidebar, GC freeze only in fork children) | VERIFIED (code review + rehearsal CP-1: no Git repo or guard created with flags off) | Exception by design: a root whose receipt carries a pin runs native recovery through `git` with flags off (`render_acknowledgement.py:31`) | Git-disabled native recovery on Full Manual at `f50ba2ae6`: PASS 15.24 s, pages/doctrees untouched, pin and guard cleared ([CHECKPOINT-1](CHECKPOINT-1.md)) |
 
 ## H. Browser and Find (§11–§12.1)
 
@@ -129,7 +133,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 | B5 | Expired generation → 409 + refresh link | VERIFIED (unit) | `serve_docs._expired_result` | |
 | B6 | Open-panel refresh, missed-generation recovery | VERIFIED | `manual-generation` listener; `FragmentHistory.patches` | |
 | B7 | Server-side search cancellation mid-stream | PARTIAL | Hits batched, broken pipe only at write; regex 3 s timeout | Low priority |
-| B8 | 10 ms HTML/Find observable tolerance per save | UNDERQUALIFIED | Max gap 2.96–4.27 ms (rev 2.2 cohort); 24.3 ms in earlier matrix | Per-save distribution with observer resolution |
+| B8 | 10 ms HTML/Find observable tolerance per save | UNDERQUALIFIED — **not met** | Independent re-derivation of the 640 matched saves: endpoint skew median 4.87 ms, P95 19.78 ms, max 67.37 ms, 216/640 above 10 ms; header-bound skew median 12.44 ms, max 161.71 ms. Generation agreement holds on all 640. The previous `verify-results.py` hard-coded `synchronization='PASS'` | Decide whether the tolerance is a serving guarantee (same generation, already met) or an observer-latency target; measure with observer resolution |
 | B9 | Separate timing milestones reported | VERIFIED (method) | matched tables | |
 
 ## I. Stemmer retirement (§12)
@@ -168,6 +172,6 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 | ID | Requirement | Status | Remaining |
 | --- | --- | --- | --- |
 | L-OPS-1 | Reproducible test command | VERIFIED (CP1) | `tests/conftest.py` sets import path and `PYTHONPATH`; bare `python3 -m pytest -q -n 6 tests` → 560 passed, 1 skipped, 30 subtests |
-| L-OPS-2 | Unexplained `sudo` prompt during suite | OPEN (not reproduced) | Seen once in two runs; no `sudo` in tests/tools Python. Watch for recurrence |
+| L-OPS-2 | Unexplained `sudo` prompt during suite | VERIFIED not a project issue (CP-1) | Reproduced 2026-12-17 at the start of a background shell before any project code ran (`sudo: a terminal is required…` precedes the command's own output): it comes from the agent shell's profile initialisation, not from tests or tools | None |
 | D1 | Master design, README, source map current | PARTIAL | Package rev 2.1 lags code: retry/open-panel listed as outstanding; SOURCE_MAP has no file-level map. Rev 2.3 package to fix |
 | D2 | Production activation and rollback instructions | PARTIAL | Exists per checkpoint; consolidate |
