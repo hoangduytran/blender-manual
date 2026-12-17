@@ -79,7 +79,38 @@ External readiness, switch → first new response at the observer, 160 saves per
 
 Excluded, with reasons (kept in `attempt-1` … `attempt-5`, `debug-1` … `debug-7`): five earlier attempts and seven diagnostic runs were stopped because of mistakes in my soak driver, not the product. The first read the page before native publication. The next ones edited warm-up messages with a hyphen (outside MIHR's sentence class, so native by design), rotated pages (each first save of an uncovered page is native by design), and chose a French page outside the French baseline. The provisional finding P12 that blamed authoritative Git was withdrawn (ledger P13). The diagnosis came from instrumenting `reconcile_generation` in the disposable checkout; the instrumentation was removed afterwards.
 
-**Limitation:** this is one 20-minute session. A longer session is the next step (below).
+**Limitation:** this is one 20-minute session; see the one-hour soak below.
+
+### One-hour soak at `8c348734a` (includes the retention fix)
+
+Same driver, fresh disposable root, 13:05–14:04 UTC: 1,200 measured rounds (960 concurrent, 240 single), 2,160 saves, **0 native fallbacks**, two 300 s idle windows.
+
+| Cell | n | Ack median / P95 / max | Page current median / P95 / max |
+| --- | --- | --- | --- |
+| Concurrent vi | 960 | 551 / 752 / 1,802 ms | 946 / 1,193 / 1,807 ms |
+| Concurrent fr | 960 | 940 / 1,174 / 1,789 ms | 949 / 1,196 / 1,810 ms |
+| Single vi | 120 | 516 / 651 / 977 ms | 520 / 657 / 983 ms |
+| Single fr | 120 | 498 / 615 / 778 ms | 501 / 618 / 781 ms |
+
+Drift by 200 rounds (concurrent saves, nearest-rank P95):
+
+| Rounds | vi conc n | vi ack median / P95 | fr conc n | fr ack median / P95 | vi page P95 | fr page P95 | native |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0–199 | 160 | 525 / 860 | 160 | 861 / 1188 | 1196 | 1199 | 0 |
+| 200–399 | 160 | 511 / 612 | 160 | 870 / 980 | 985 | 988 | 0 |
+| 400–599 | 160 | 541 / 711 | 160 | 910 / 1123 | 1130 | 1132 | 0 |
+| 600–799 | 160 | 561 / 899 | 160 | 947 / 1232 | 1312 | 1315 | 0 |
+| 800–999 | 160 | 569 / 813 | 160 | 982 / 1247 | 1292 | 1295 | 0 |
+| 1000–1199 | 160 | 564 / 684 | 160 | 981 / 1120 | 1125 | 1128 | 0 |
+
+- **French acknowledgement drifts up within a session** (first vs last quarter median 856 → 976 ms, +14 %; per 100 rounds 869 → 1,045 ms at the worst point), then plateaus after about 800 rounds. Vietnamese: 514 → 562 ms. Profiled so far: the worker's wait for its child grows by 47 ms (294 → 341 ms median, first vs last 300 saves), matching the per-save Git commit growing 161 → 211 ms while one pack per save accumulates (2,172 packs; retention runs only at startup). French in a concurrent round waits for Vietnamese, so it carries both. This does not yet explain the whole French increase; the cause is being isolated on the Reduced Manual (ledger P16, OPEN).
+- Worker queue: n = 2,168, median 0.48 ms; **2 of 2,168 above 1 ms** (2.0 and 4.7 ms). Recorded; the sub-millisecond claim holds for 99.9 % of requests, not all.
+- Memory: RSS first-quarter median 1.79 GB, last-quarter 1.02 GB, peak 2.35 GB. No growth. CPU 186 s over 3,540 s. Bytes written by the group (OS counters, not device I/O): 43.7 GB, about 20 MB per save.
+- Restart: retention 1,086 packs and 1,083 pins → 1 pack and 64 pins per language, 0 temporary files, 0 damaged; startup 109 s. Pages identical except per-process ids.
+- Retention killed at 20/50/80/95 % on copies of these stores (the soak driver did not pass the last pins to this step, fixed afterwards; run by hand with `--pin`): 8/8 fsck clean, exact pin, recovered environment identical; the two kills inside `git repack` left 7.4 and 8.7 MB temporary packs, and completion removed them (0 temporary files, final size equal to the reference).
+- Git-disabled rollback and LiveHTML: as before (first save native 6.1 s, second MIHR 510 ms, private store untouched).
+
+**Limitation:** this is one hour, not overnight.
 
 ## Retention, pins and interrupted maintenance
 
@@ -138,18 +169,19 @@ Native (Git disabled) French lane at `8640e1fa4`, profiled, one observer, run de
 
 - B8 (HTML–Find 10 ms) and B10 (the original 1,327 ms French save) stay OPEN.
 - Concurrent vi + fr saves miss the 1 s P95 page target by about 0.2 s; single-language saves meet it.
-- The soak is one 20-minute session; physical power loss and APFS journal replay remain unverified (simulated loss only).
+- The longest soak is one hour; acks drift up within a session (P16, open); 2 of 2,168 queue waits exceeded 1 ms; physical power loss and APFS journal replay remain unverified (simulated loss only).
 - Restart after MIHR saves costs a native verification (P14).
 - Decisions pending from you: retention window (64) and damaged-copy retention (P4), mirror mode (P9), the REPEAT exporter (Q3), the B8 candidate fix, and P14.
 
 ## Next checkpoint
 
-NEXT_PLACEHOLDER
+On your 17 December instruction the next work moves to the **Reduced Manual** at `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (the Add-ons subtree with complete catalogues, `TEST_MODE` through the existing resolver). Testing levels from now on: unit fixtures for algorithms and faults, the Reduced Manual for routine integration, recovery, retention and soak, the Full Manual only for corpus-dependent performance and major acceptance. The French drift (P16) is investigated there first; one focused Full Manual experiment follows only if it does not reproduce.
 
 ## Evidence
 
 - B8: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-B8/evidence/` (`B8-SUMMARY.md`, `trace-report-3.json`, `trace-report-4.json`, `overhead-abba.md`, `CONTAMINATION.txt`).
-- Soak, retention, restart, rollback: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/` (`summary.json`, `rounds.jsonl`, `samples.jsonl`, `maintenance.out`, `maintenance-before-tmp-fix/`, `debug-6/`, `debug-7/`).
+- One-hour soak: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.22sILT/` (`summary.json`, `rounds.jsonl`, `drift-by-200.md`, `maintenance.out`, `watcher-1.log`).
+- 240-round soak, retention, restart, rollback: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/` (`summary.json`, `rounds.jsonl`, `samples.jsonl`, `maintenance.out`, `maintenance-before-tmp-fix/`, `debug-6/`, `debug-7/`).
 - B10: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-B10/`.
 - Interrupted-run restoration and cause: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/restore/` (`why-stopped.txt`).
 - Contamination: trace analysis and a 3-test pytest at nice 10 ran during the on#2 vi lane (10:41:30–10:45 UTC); results are given with and without those saves.

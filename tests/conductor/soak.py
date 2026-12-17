@@ -294,6 +294,9 @@ class Soak:
         summary['idle'].append(self.idle_window('after-rounds'))
         summary['queue_ms'] = sorted(self.queue_ms())
         pins = {lang: self.state(lang)['pin'] for lang in LANGS}
+        # The restart re-anchors the receipts natively, so the retention-kill
+        # step needs the last pins of the rounds explicitly.
+        (self.out / 'last-pins.txt').write_text(''.join(f'--pin {lang}={pin}\n' for lang, pin in pins.items() if pin))
         pages = {lang: self.get(f'/{lang}/modeling/geometry_nodes/performance.html')[1] for lang in LANGS}
         self.stop()
         summary['restart']['startup_s'] = round(self.start('2'), 2)

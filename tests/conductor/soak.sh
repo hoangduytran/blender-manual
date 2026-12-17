@@ -92,7 +92,7 @@ sampler=$!
 "$PY" "$REPO/tests/conductor/soak.py" "$CHECKOUT" "$BENCH" "$EVIDENCE" "$@" > "$EVIDENCE/soak.out" 2>&1
 # Interrupted maintenance and exact-SHA recovery on clones of the soak's real stores.
 "$PY" "$REPO/tests/conductor/maintenance_interrupt.py" "$EVIDENCE/private" "$EVIDENCE/receipts-before-rollback" \
-    "$EVIDENCE/maintenance" > "$EVIDENCE/maintenance.out" 2>&1
+    "$EVIDENCE/maintenance" $(cat "$EVIDENCE/last-pins.txt" 2>/dev/null) > "$EVIDENCE/maintenance.out" 2>&1
 du -sk "$CHECKOUT/author-preview" > "$EVIDENCE/root-size-after.txt"
 shasum -a 256 -c "$EVIDENCE/fixture-po.sha256" > "$EVIDENCE/fixture-po-after.log"
 (cd "$CHECKOUT" && shasum -a 256 locale/{vi,fr}/LC_MESSAGES/blender_manual.po) > "$EVIDENCE/clone-po-after.sha256"
