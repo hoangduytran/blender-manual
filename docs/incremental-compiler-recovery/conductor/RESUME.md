@@ -2,7 +2,7 @@
 
 Read this first when continuing the multilingual Manual development. Then read [LEDGER.md](LEDGER.md) and the master design package.
 
-## Active work and continuation procedure (keep current; updated 2026-12-17 18:00 UTC)
+## Active work and continuation procedure (keep current; updated 2026-12-17 19:00 UTC)
 
 **Rule: an interrupted agent must be able to continue from this section alone.**
 Standing instructions: `tests/project_files/CONDUCTOR-RESUME-PROGRAM.md` (program, Hoang's words) and
@@ -13,12 +13,12 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 
 | Item | Value |
 | --- | --- |
-| Branch / last verified commit | `feature/new_make_for_foreign_languages`, pushed through `0077acf9e` |
-| Active stage | Checkpoint 3 (eligibility). Done: step 1 definition-list bodies (`1503e09a4`), step 2 multi-line source paragraphs (`a807e4a4b`), step 3 punctuation SmartQuotes leaves alone (`0077acf9e`); projected Full Manual coverage vi 18.77 %, fr 6.81 % (LEDGER P22–P24) |
+| Branch / last verified commit | `feature/new_make_for_foreign_languages`, pushed through `c763a80b5` |
+| Active stage | Checkpoint 3 (eligibility). Done: step 1 definition-list bodies (`1503e09a4`), step 2 multi-line source paragraphs (`a807e4a4b`), step 3 punctuation SmartQuotes leaves alone (`0077acf9e`), step 4a quotes/apostrophes with the SmartQuotes guard (`c763a80b5`); projected Full Manual coverage vi 20.0 %, fr 7.06 % (LEDGER P22–P25) |
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
 | CP3A baseline | `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/eligibility-baseline.json` (Reduced Manual) and `eligibility-full-manual.json` (Full Manual doctrees): eligible now vi 841 / 48,372 translated (1.74 %), fr 331 / 44,005 (0.75 %); first blocking reason definition_list, stale_location, inline_markup, heading, admonition |
-| Next actions | 1 step 4 candidate: apostrophes/quotes — make MIHR's re-parse apply Sphinx's SmartQuotes for the language, prove byte equality with `oracle_check.py`; 2 then captions / list items (new fragment shapes); 3 measure realized (not projected) coverage on the Full Manual at the CP3 milestone; 4 CP3 report + ZIP. Qualification recipe per step: `BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/<step>/pick_workloads.py` (never name a helper `select.py`: it shadows the stdlib), seed workloads, `run-<step>.sh` (soak + oracle) |
+| Next actions | 1 step 4b: French apostrophes — educate the msgstr with SphinxSmartQuotes in MIHR's parse, store the educated text as the table value (sentence class must then admit ’ « » and U+00A0/U+202F), prove with `oracle_check.py --marker "l'essai"`; 2 then captions / list items (new fragment shapes); 3 measure realized (not projected) coverage on the Full Manual at the CP3 milestone; 4 CP3 report + ZIP. Qualification recipe per step: `BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/<step>/pick_workloads.py` (never name a helper `select.py`: it shadows the stdlib), seed workloads, `run-<step>.sh` (soak + oracle) |
 | Open items carried | 367 ms vi Git commit (P16); vi 404 for ≈180 ms while an override is removed under LiveHTML (P21); stale French locations (P18); queue outliers 2.0/4.7 ms; B8; B10 |
 | Outstanding user decisions | P4, P9, Q3, B8 fix, P14 (see LEDGER) |
 
