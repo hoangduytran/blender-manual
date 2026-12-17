@@ -54,9 +54,16 @@ mkdir "$EVIDENCE/private"
 ( cd "$CHECKOUT" && /usr/bin/time -p env BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 "$PY" -B tools/launcher.py build \
     --build-root author-preview --langs en,vi,fr --jobs auto --local ) > "$EVIDENCE/normalize.log" 2>&1
 
+# Walking the whole root every few seconds would itself load the machine: the
+# root's logical size is recorded once before and once after instead.
+du -sk "$CHECKOUT/author-preview" > "$EVIDENCE/root-size-before.txt"
 "$PY" "$REPO/tests/conductor/soak_sampler.py" "$EVIDENCE/samples.jsonl" "$EVIDENCE/sampler.stop" "$CHECKOUT" \
-    --interval 5 --measure "$EVIDENCE/private" --measure "$CHECKOUT/author-preview" &
+    --interval 5 --measure "$EVIDENCE/private" &
 sampler=$!
 "$PY" "$REPO/tests/conductor/soak.py" "$CHECKOUT" "$BENCH" "$EVIDENCE" "$@" > "$EVIDENCE/soak.out" 2>&1
+# Interrupted maintenance and exact-SHA recovery on clones of the soak's real stores.
+"$PY" "$REPO/tests/conductor/maintenance_interrupt.py" "$EVIDENCE/private" "$EVIDENCE/receipts-before-rollback" \
+    "$EVIDENCE/maintenance" > "$EVIDENCE/maintenance.out" 2>&1
+du -sk "$CHECKOUT/author-preview" > "$EVIDENCE/root-size-after.txt"
 shasum -a 256 -c "$EVIDENCE/fixture-po.sha256" > "$EVIDENCE/fixture-po-after.log"
 (cd "$CHECKOUT" && shasum -a 256 locale/{vi,fr}/LC_MESSAGES/blender_manual.po) > "$EVIDENCE/clone-po-after.sha256"

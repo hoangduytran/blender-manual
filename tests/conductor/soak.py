@@ -262,6 +262,11 @@ class Soak:
             lang: self.get(f'/{lang}/modeling/geometry_nodes/performance.html')[1] == pages[lang] for lang in LANGS}
         summary['restart']['queue_ms_max'] = max(self.queue_ms(), default=None)
         self.stop()
+        saved = self.out / 'receipts-before-rollback'
+        saved.mkdir()
+        for lang in LANGS:
+            name = f'{lang}.compile-receipt.json'
+            (saved / name).write_bytes((self.root / '.translation_cache' / name).read_bytes())
         environment = {key: value for key, value in self.env.items()
                        if key not in (*GIT_FLAGS, 'BF_PATH_FOR_PRIVATE_GIT_LIVEHTML')}
         started = time.monotonic()

@@ -1,7 +1,7 @@
 """Opt-in monotonic trace of serving-generation switches and request handling.
 
 Enabled only when ``BF_LIVEHTML_SERVING_TRACE`` names a file. Each event is
-one JSON line with ``time.monotonic_ns()`` (system-wide on macOS and Linux,
+one JSON line with ``time.monotonic_ns()`` (``t``) and the process id (``p``) (system-wide on macOS and Linux,
 so it can be aligned with external observers on the same machine):
 
 - ``publish``: a language's visible view changed (HTML, Find and the DOM
@@ -44,6 +44,7 @@ class _Tracer:
 
     def emit(self, **event):
         event['t'] = time.monotonic_ns()
+        event['p'] = os.getpid()
         with self.lock:
             self.events.append(event)
             if self.writer is None:

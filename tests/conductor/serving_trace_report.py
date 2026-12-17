@@ -44,22 +44,50 @@ def stats(values):
 
 
 def load(trace):
-    events = [json.loads(line) for line in Path(trace).read_text().splitlines() if line.strip()]
-    requests = defaultdict(dict)
-    publishes = defaultdict(list)
-    for event in events:
+    """Split the trace into server processes, each with its requests and switches.
+
+    Several LiveHTML servers append to one trace file over a run (one per
+    lane), and each numbers its requests from 1. Events carry ``p`` (process
+    id) since ``1909c8e8d``+1; older traces are split where request numbering
+    restarts.
+    """
+    segments, current, key = [], None, None
+    for line in Path(trace).read_text().splitlines():
+        if not line.strip():
+            continue
+        event = json.loads(line)
+        restart = ('p' in event and event['p'] != key) or (
+            'p' not in event and event['e'] == 'admit' and event['id'] == 1 and current and current[0])
+        if current is None or restart:
+            current = (defaultdict(dict), defaultdict(list))
+            segments.append(current)
+            key = event.get('p')
+        requests, publishes = current
         if event['e'] == 'publish':
             publishes[event['lang']].append(event)
         elif 'id' in event:
             requests[event['id']][event['e']] = event
-    for values in publishes.values():
-        values.sort(key=lambda event: event['t'])
-    return requests, publishes
+    for _, publishes in segments:
+        for values in publishes.values():
+            values.sort(key=lambda event: event['t'])
+    return segments
 
 
-def internal(requests, publishes):
+def internal(segments):
     inconsistent, classes = [], defaultdict(int)
     phases = defaultdict(list)
+    switches = defaultdict(int)
+    for requests, publishes in segments:
+        for language, values in publishes.items():
+            switches[language] += len(values)
+        _internal(requests, publishes, inconsistent, classes, phases)
+    return dict(servers=len(segments), switches=dict(switches), requests=sum(classes.values()), classes=dict(classes),
+                selection_inconsistencies=len(inconsistent), examples=inconsistent[:5],
+                internal_html_find_publication_gap_ms=0.0 if switches else None,
+                phases={key: stats(values) for key, values in sorted(phases.items())})
+
+
+def _internal(requests, publishes, inconsistent, classes, phases):
     for request in requests.values():
         admit, select = request.get('admit'), request.get('select')
         if not admit or not select:
@@ -82,20 +110,18 @@ def internal(requests, publishes):
             phases[f'{kind}/select_to_complete_ms'].append((request['complete']['t'] - select['t']) / 1e6)
         if 'computed' in request:
             phases[f'{kind}/select_to_computed_ms'].append((request['computed']['t'] - select['t']) / 1e6)
-    switches = {language: len(values) for language, values in publishes.items()}
-    return dict(switches=switches, requests=sum(classes.values()), classes=dict(classes),
-                selection_inconsistencies=len(inconsistent), examples=inconsistent[:5],
-                internal_html_find_publication_gap_ms=0.0 if switches else None,
-                phases={key: stats(values) for key, values in sorted(phases.items())})
 
 
-def external(requests, publishes, cases):
-    by_generation = {event['to']: event for values in publishes.values() for event in values}
-    by_client = {}
-    for request in requests.values():
-        admit = request.get('admit')
-        if admit and admit.get('client'):
-            by_client[admit['client']] = request
+def external(segments, cases):
+    by_generation, by_client = {}, {}
+    for index, (requests, publishes) in enumerate(segments):
+        for values in publishes.values():
+            for event in values:
+                by_generation[event['to']] = (index, event)
+        for request in requests.values():
+            admit = request.get('admit')
+            if admit and admit.get('client'):
+                by_client[index, admit['client']] = request
     parts = defaultdict(list)
     missing = 0
     for path in cases:
@@ -103,10 +129,10 @@ def external(requests, publishes, cases):
             case = json.loads(line)
             if case.get('layout') not in ('concentrated', 'distributed') or 'endpoints' not in case:
                 continue
-            switch = by_generation.get(case.get('new_generation'))
+            segment, switch = by_generation.get(case.get('new_generation'), (None, None))
             for name, endpoint in case['endpoints'].items():
                 sent, received = endpoint.get('first_new_requested_abs_ns'), endpoint.get('first_new_received_abs_ns')
-                request = by_client.get(endpoint.get('first_new_client'))
+                request = by_client.get((segment, endpoint.get('first_new_client')))
                 if switch is None or sent is None or request is None or 'complete' not in request:
                     missing += 1
                     continue
@@ -127,10 +153,10 @@ def cleanup():
 
 
 def main(arguments):
-    requests, publishes = load(arguments[0])
-    report = dict(internal=internal(requests, publishes))
+    segments = load(arguments[0])
+    report = dict(internal=internal(segments))
     if arguments[1:]:
-        report['external'] = external(requests, publishes, arguments[1:])
+        report['external'] = external(segments, arguments[1:])
     print(json.dumps(report, indent=2))
 
 
