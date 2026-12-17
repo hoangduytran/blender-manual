@@ -31,8 +31,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from translations.mihr_paragraph_group import is_plain_paragraph, is_sentence, shown, source_message  # noqa: E402
-from types import SimpleNamespace as NS  # noqa: E402
+from translations.mihr_paragraph_group import is_message, is_plain_paragraph  # noqa: E402
 
 QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
 ENTRY = re.compile(r'(?m)^msgid (?P<msgid>' + QUOTED + r'(?:\n' + QUOTED + r')*)\n'
@@ -55,32 +54,32 @@ def candidates(po: Path):
         if len(docs) != 1:
             continue
         msgid, msgstr = decoded(entry['msgid']), decoded(entry['msgstr'])
-        if msgstr and is_sentence(msgid) and is_sentence(msgstr):
+        if is_message(msgid) and is_message(msgstr):
             line = int(references[0].rsplit(':', 1)[1]) if references[0].rsplit(':', 1)[1].isdigit() else 0
             yield docs.pop(), dict(msgid=msgid, before=msgstr, line=line,
                                    po_string_lines=entry['msgstr'].count('\n') + 1)
 
 
-def plain_paragraphs(project: Path, lang: str, doc: str) -> set[str]:
+def plain_paragraphs(project: Path, lang: str, doc: str) -> dict[int, str]:
+    """Source line -> text of the translated plain paragraphs in *lang*'s doctree.
+
+    Text is opaque: the doctree holds whatever Sphinx made of the msgstr
+    (its parse and typography); messages are matched by source line.
+    """
     import pickle
     from docutils import nodes
 
     sys.path.insert(0, str(project / 'build_files' / 'extensions'))
     tree = pickle.loads((project / 'build' / 'tests' / '.doctrees' / lang / f'{doc}.doctree').read_bytes())
     source = project / 'tests' / 'manual' / f'{doc}.rst'
-    return {source_message(node) for node in tree.findall(nodes.paragraph) if is_plain_paragraph(node, source)}
+    return {node.line: node.astext() for node in tree.findall(nodes.paragraph)
+            if node.get('translated') is True and is_plain_paragraph(node, source)}
 
 
 def baseline_table(project: Path, lang: str, doc: str, receipts: Path | None = None) -> set[str] | None:
     receipt = (receipts or project / 'build' / 'tests' / '.translation_cache') / f'{lang}.compile-receipt.json'
     base = (json.loads(receipt.read_bytes()).get('mihr_fragment_base') or {}).get('documents') or {}
     return set(base[doc]['paragraphs']) if doc in base else None
-
-
-def _html_app(language):
-    return NS(config=NS(language=language, smartquotes=True, smartquotes_action='qDe',
-                        smartquotes_excludes={'languages': ['ja', 'zh_CN', 'zh_TW'], 'builders': ['man', 'text']}),
-              builder=NS(name='html'), env=NS(settings={'language_code': language}))
 
 
 def qualified(project: Path, lang: str):
@@ -94,9 +93,8 @@ def qualified(project: Path, lang: str):
         text = pages.setdefault(doc, unescape(page.read_text(encoding='utf-8')))
         if doc not in plain:
             plain[doc] = plain_paragraphs(project, lang, doc)
-        # The page and doctree hold the text after Sphinx's SmartQuotes (CP-3 step 4).
-        before = shown(_html_app(lang), entry['before'])
-        if text.count(before) == 1 and before in plain[doc]:
+        shown = plain[doc].get(entry['line'])
+        if shown is not None and text.count(shown) == 1:
             yield doc, entry
 
 

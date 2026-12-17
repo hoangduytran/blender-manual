@@ -3,7 +3,6 @@
 from collections import Counter
 import re
 from pathlib import Path
-from unicodedata import category
 
 from docutils import nodes
 from sphinx.util.nodes import extract_messages
@@ -16,27 +15,16 @@ MAX_CHANGES = 50
 _PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 
 
-# Punctuation a plain sentence may hold (CP-3 steps 3 and 4). None of it
-# starts reStructuredText markup inside a paragraph that begins with a letter:
-# roles need backquotes, references "_", "|" or "[", literal blocks "::", and
-# those characters remain excluded. Straight quotes and apostrophes (step 4)
-# are rewritten by Sphinx's SmartQuotes after translation in languages
-# docutils has quotes for (fr, en, …); shown() reproduces that rewrite, so
-# the curled forms it produces (’ ‘ “ ” « » and no-break spaces) are part of
-# the class too: they are what the native doctree and table values hold.
-# Step 5: "--", "---" and "..." are educated by the same transform (D and e
-# of smartquotes_action) into – — …, so they are admitted the same way; a
-# paragraph that begins with a letter cannot make them a comment, directive,
-# transition or option list.
-SENTENCE_PUNCTUATION = ' .,&-()/;:\'"\u2019\u2018\u201c\u201d\u00ab\u00bb\u00a0\u202f\u2013\u2014\u2026'
+# MIHR treats message text as opaque Unicode (CP-3 architectural correction,
+# 2026-12-17). Whether a msgstr is a plain paragraph is decided by Sphinx's own
+# parse and typographic transforms (mihr_parse); this only bounds the size of
+# the strings MIHR keeps in its tables and proofs.
+MAX_MESSAGE_CHARACTERS = 768
 
 
-def is_sentence(text):
-    """Restrict grouped and single edits to the same plain sentence class."""
-    return (isinstance(text, str) and 1 < len(text) <= 768 and text[0].isalpha()
-            and text.endswith(('.', ':', '\u2026')) and '::' not in text
-            and '  ' not in text and ' ' in text
-            and all(char in SENTENCE_PUNCTUATION or category(char)[0] in 'LMN' for char in text))
+def is_message(text):
+    """A non-empty, bounded message string. No linguistic or typographic test."""
+    return isinstance(text, str) and 0 < len(text) <= MAX_MESSAGE_CHARACTERS
 
 
 # Containers whose paragraphs Sphinx's HTML writer emits as the same standalone
@@ -67,46 +55,12 @@ def source_message(node):
     return node.astext().replace('\n', ' ').strip()
 
 
-def shown(app, text):
-    """The text of a translated plain paragraph as the native doctree holds it.
-
-    Sphinx's SmartQuotes transform (priority 750) runs after the Locale
-    transform and rewrites the Text node of a translated paragraph whenever
-    ``SphinxSmartQuotes.is_available`` holds; MIHR's parse does not run it.
-    This mirrors that availability test and the transform for a paragraph
-    with a single Text child (one ``plain`` token; is_sentence excludes the
-    backslashes that would need escape handling).
-    """
-    from docutils.utils import normalize_language_tag
-    from docutils.utils.smartquotes import educate_tokens, smartchars
-
-    config = getattr(app, 'config', None)
-    if config is None or not getattr(config, 'smartquotes', True):
-        return text
-    excludes = getattr(config, 'smartquotes_excludes', {}) or {}
-    builder = getattr(getattr(app, 'builder', None), 'name', None)
-    if config.language in excludes.get('languages', ()) or builder in excludes.get('builders', ()):
-        return text
-    settings = getattr(getattr(app, 'env', None), 'settings', {}) or {}
-    if settings.get('smart_quotes') is False:
-        return text
-    language = settings.get('language_code') or config.language or 'en'
-    if not any(tag in smartchars.quotes for tag in normalize_language_tag(language)):
-        return text
-    action = getattr(config, 'smartquotes_action', 'qDe')
-    return ''.join(educate_tokens([('plain', text)], attr=action, language=language))
-
-
 def render_paragraph(builder, text):
-    """The native HTML of a translated plain paragraph (raw msgstr or doctree text).
+    """The native HTML of a plain paragraph holding *text* as the doctree holds it.
 
-    Returns b'' when the shown text is not a fixed point of SmartQuotes, so a
-    caller can never render a form the native build would not produce.
+    *text* is always doctree text (a native node's, or one produced by
+    mihr_parse.translated_paragraph), never a raw msgstr.
     """
-    app = getattr(builder, 'app', None)
-    text = shown(app, text)
-    if shown(app, text) != text:
-        return b''
     return builder.render_partial(nodes.paragraph('', text))['fragment'].encode('utf-8')
 
 
@@ -122,7 +76,7 @@ def paragraph_nodes(doctree, source, identities=None):
         else:
             unique[identity] = node
     return {identity: node for identity, node in unique.items()
-            if is_sentence(identity) and is_plain_paragraph(node, source)}
+            if is_message(identity) and is_plain_paragraph(node, source)}
 
 
 def capture_source(doctree, source):
@@ -149,7 +103,7 @@ def native_paragraphs(builder, doctree, source, captured, body, page):
     characters = 0
     for identity, node in paragraph_nodes(doctree, source, captured).items():
         value = node.astext()
-        if node.get('translated') is not True or not is_sentence(value) or node.line != captured[identity]:
+        if node.get('translated') is not True or not is_message(value) or node.line != captured[identity]:
             continue
         size = len(identity) + len(value)
         if characters + size > MAX_BASELINE_CHARACTERS:
@@ -173,7 +127,7 @@ def assemble_page(page, paragraphs, replacements):
     if not isinstance(paragraphs, dict) or not 0 < len(paragraphs) <= MAX_PARAGRAPHS:
         return None
     if any(not isinstance(row, list) or len(row) != 4 or type(row[0]) is not int or row[0] < 1
-           or not is_sentence(row[1]) or type(row[2]) is not int or type(row[3]) is not int
+           or not is_message(row[1]) or type(row[2]) is not int or type(row[3]) is not int
            for row in paragraphs.values()):
         return None
     if not replacements.keys() <= paragraphs.keys():

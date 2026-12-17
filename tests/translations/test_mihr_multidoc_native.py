@@ -240,7 +240,11 @@ def test_mixed_generation_stages_without_publishing_before_native_fallback(works
     updates = {DISTINCT[0]: 'Một cập nhật an toàn.', DISTINCT[1]: '*Có định dạng* cần được giữ.'}
     workspace.change(updates)
     original = workspace.artifacts()
-    workspace.render('apply', status=84)
+    # Sphinx's own parse (not a character list) refuses the emphasised msgstr
+    # while z is prepared, after y was staged; the in-process refusal is an
+    # exception, which the prewarmed worker turns into native recovery.
+    workspace.render('apply', status=1)
+    assert 'needs native processing in z' in workspace.log
     assert workspace.artifacts() == original
     assert ticket(workspace.cfg).documents == ('y', 'z')
     workspace.render()

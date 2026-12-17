@@ -50,12 +50,6 @@ GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORI
 LANGS = ('vi', 'fr')
 MARKER = 'soak'
 
-
-def _shown(lang, text):
-    """A translated plain paragraph as the native HTML build shows it (SmartQuotes)."""
-    from reduced_workloads import _html_app
-    from translations.mihr_paragraph_group import shown
-    return shown(_html_app(lang), text)
 # The benchmark's primary page in both languages; its messages occur only there.
 PAGE = 'modeling/geometry_nodes/performance'
 PROFILE = 'MIHR phase profile '
@@ -193,7 +187,12 @@ class Soak:
             if saves % 2:
                 values[doc] = entries
                 continue
-            new = {key: f'{value.removesuffix(".")} {MARKER} {round_index}.' for key, value in entries.items()}
+            # An opaque ASCII token identifies this edit in the served page,
+            # whatever typography Sphinx applies to the rest of the text.
+            token = f'R{round_index}Z'
+            self.tokens = getattr(self, 'tokens', {})
+            self.tokens[lang] = token
+            new = {key: f'{value.removesuffix(".")} {MARKER} {token}.' for key, value in entries.items()}
             data = self.grouped.Catalogue(data, doc, entries).edit(new)
             values[doc] = new
         return (self.original[lang] if saves % 2 else data), values, bool(saves % 2)
@@ -250,11 +249,17 @@ class Soak:
             def current():
                 nonlocal missing
                 missing = []
+                token = getattr(self, 'tokens', {}).get(lang)
                 for doc, values in expected.items():
                     status, body = self.get(f'/{lang}/{doc}.html')
-                    # The page holds each value as Sphinx's SmartQuotes leaves it (fr curls quotes).
-                    page = unescape(body.decode('utf-8'))
-                    missing += [value for value in values.values() if _shown(lang, value) not in page] if status == 200 else [doc]
+                    if status != 200:
+                        missing.append(doc)
+                        continue
+                    # Text stays opaque: an edit is current when its token is
+                    # served once per edited message, a restore when it is gone.
+                    count = unescape(body.decode('utf-8')).count(token) if token else 0
+                    if (count != 0) if restored else (count != len(values)):
+                        missing.append(doc)
                 return not missing
 
             try:

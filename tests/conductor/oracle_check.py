@@ -39,6 +39,12 @@ def body(html):
     return match.group(1) if match else html
 
 
+def self_contained(path):
+    """No node of the pickled doctree refers to another document (pformat cannot show this)."""
+    tree = pickle.loads(path.read_bytes())
+    return all(getattr(node, '_document', None) in (None, tree) for node in tree.findall())
+
+
 def doctree_text(path):
     tree = pickle.loads(path.read_bytes())
     for node in tree.findall():
@@ -95,14 +101,17 @@ class Oracle(harness.Soak):
                 text = harness.unescape(native.decode())
                 pages[doc] = dict(
                     body_identical=body(served) == body(native),
-                    edited_text_in_native=bool(expected) and all(harness._shown(lang, value) in text for value in expected),
+                    edited_text_in_native=bool(expected) and text.count(self.tokens[lang]) == len(expected),
                     doctree_identical=doctree_text(mihr / '.doctrees' / lang / f'{doc}.doctree')
-                    == doctree_text(oracle / '.doctrees' / lang / f'{doc}.doctree'))
+                    == doctree_text(oracle / '.doctrees' / lang / f'{doc}.doctree'),
+                    doctree_self_contained=self_contained(mihr / '.doctrees' / lang / f'{doc}.doctree'))
+                sizes = [(path / '.doctrees' / lang / f'{doc}.doctree').stat().st_size for path in (mihr, oracle)]
+                pages[doc]['doctree_bytes'] = dict(mihr=sizes[0], native=sizes[1])
                 if not pages[doc]['body_identical']:
                     (self.out / f'diff-{lang}-{doc.replace("/", "_")}.body').write_bytes(
                         b'--- MIHR\n' + body(served) + b'\n--- native\n' + body(native))
             report['languages'][lang] = pages
-        report['ok'] = all(page['body_identical'] and page['doctree_identical']
+        report['ok'] = all(page['body_identical'] and page['doctree_identical'] and page['doctree_self_contained']
                            for pages in report['languages'].values() for page in pages.values())
         report['mihr_saves'] = sum(1 for row in rows[1:] for native in row['native'].values() if not native)
         return report

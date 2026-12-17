@@ -8,9 +8,10 @@ from docutils import nodes
 from sphinx.util.nodes import extract_messages
 
 from translations.mihr_fragment import FragmentUpdate
+from translations.mihr_parse import occurrence_copy, parsed_once
 from translations.mihr_paragraph_group import (
-    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, is_plain_paragraph, is_sentence,
-    render_paragraph, shown, source_message,
+    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, is_plain_paragraph, is_message,
+    render_paragraph, source_message,
 )
 
 
@@ -19,7 +20,7 @@ def _occurrences(tree, source_root, sources, identities=None):
     found = defaultdict(list)
     rejected = set()
     for node, identity in extract_messages(tree):
-        if (identities is not None and identity not in identities) or not is_sentence(identity):
+        if (identities is not None and identity not in identities) or not is_message(identity):
             continue
         source = Path(node.source) if node.source else None
         if source is None or not source.is_relative_to(source_root):
@@ -71,7 +72,7 @@ def native_occurrences(builder, tree, source_root, sources, captured, body, page
     occurrences = _occurrences(tree, source_root, sources, captured)
     eligible = {identity for identity, rows in occurrences.items()
                 if [[source, line] for source, line, _ in rows] == captured[identity]
-                and all(node.get('translated') is True and is_sentence(node.astext())
+                and all(node.get('translated') is True and is_message(node.astext())
                         for _, _, node in rows)}
     by_node = {id(node): (source, line) for identity in eligible
                for source, line, node in occurrences[identity]}
@@ -119,13 +120,13 @@ def _valid_table(table, sources):
         return False
     count = characters = 0
     for identity, rows in table.items():
-        if not is_sentence(identity) or not isinstance(rows, list) or not rows:
+        if not is_message(identity) or not isinstance(rows, list) or not rows:
             return False
         count += len(rows)
         if count > MAX_PARAGRAPHS:
             return False
         if not all(isinstance(row, list) and len(row) == 5 and isinstance(row[0], str)
-                   and row[0] in sources and type(row[1]) is int and is_sentence(row[2])
+                   and row[0] in sources and type(row[1]) is int and is_message(row[2])
                    and type(row[3]) is int and type(row[4]) is int for row in rows):
             return False
         characters += len(identity) + sum(len(row[0]) + len(row[2]) for row in rows)
@@ -177,17 +178,24 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
         for identity, (before, after) in changes.items():
             occurrences = found[identity]
             expected = table[identity]
-            if (catalogue.get(identity) != after or len(occurrences) != len(expected)
-                    or any([source, line, shown(app, before)] != row[:3] or node.astext() != shown(app, before)
+            if catalogue.get(identity) != after or len(occurrences) != len(expected) or not occurrences:
+                return None
+            # Sphinx's own parse and transforms give the text of both messages.
+            # One parse by Sphinx per changed message, reused (as copies) for
+            # every occurrence; the stored rows and doctree must agree.
+            patch = parsed_once(app, doc, tree, occurrences[0][2], app.env.doc2path(doc), after)
+            before_text = expected[0][2] if expected and isinstance(expected[0], list) else None
+            if (patch is None or before_text is None
+                    or any([source, line, before_text] != row[:3] or node.astext() != before_text
                            or node.get('translated') is not True
                            for (source, line, node), row in zip(occurrences, expected, strict=True))):
                 return None
-            old = render_paragraph(app.builder, before)
-            new = render_paragraph(app.builder, after)
+            old = render_paragraph(app.builder, before_text)
+            new = render_paragraph(app.builder, patch.astext())
             if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):
                 return None
-            fragments[identity] = (shown(app, after), old, new)
-            replacements.extend((node, after) for _, _, node in occurrences)
+            fragments[identity] = (patch.astext(), old, new)
+            replacements.extend((node, occurrence_copy(patch)) for _, _, node in occurrences)
     with profile.span('read_html', doc=doc) as observed:
         page = page_path.read_bytes()
         observed['bytes'] = len(page)

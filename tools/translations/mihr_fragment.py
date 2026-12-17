@@ -12,9 +12,10 @@ from sphinx.transforms import SphinxTransform
 from sphinx.util.nodes import extract_messages
 
 from common.constants import ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED
+from translations.mihr_parse import parsed_once, translated_text, translating
 from translations.mihr_paragraph_group import (
-    MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_sentence, source_message,
-    native_paragraphs, paragraph_nodes, render_paragraph, shown,
+    MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_message, source_message,
+    native_paragraphs, paragraph_nodes, render_paragraph,
 )
 from translations.mihr_reconciliation import _inputs, _source_versions, _version
 
@@ -79,7 +80,7 @@ class FragmentRender:
         if (not isinstance(changed, list)
                 or not 0 < len(changed) <= (MAX_CHANGES if self.group_enabled else 1)
                 or not all(isinstance(entry, dict)
-                           and all(is_sentence(entry.get(key)) for key in ('identity', 'before', 'after'))
+                           and all(is_message(entry.get(key)) for key in ('identity', 'before', 'after'))
                            and entry['before'] != entry['after'] for entry in changed)):
             return
         changes = {entry['identity']: entry for entry in changed}
@@ -99,6 +100,11 @@ class FragmentRender:
             node = _sole_paragraph(doctree, msgid, self.source)
             self.captured = node is not None and source_message(node) == msgid
 
+    def _translated(self, doctree, node, msgstr):
+        """The text native Sphinx gives *node* for *msgstr* (its own parse and transforms)."""
+        with translating(self.app, self.proof.doc):
+            return translated_text(self.app, doctree, node, self.source, msgstr)
+
     def confirm_native_paragraph(self, doctree, body, page):
         if self.group_enabled:
             self.native_group = native_paragraphs(
@@ -109,9 +115,11 @@ class FragmentRender:
             return
         value = self.change['after']
         node = _sole_paragraph(doctree, self.change['identity'], self.source)
-        if node is None or node.astext() != shown(self.app, value):
+        # The write-phase tree carries reduced settings; Sphinx's parse needs
+        # the read-phase settings the stored doctree keeps.
+        if node is None or node.astext() != self._translated(self.app.env.get_doctree(self.proof.doc), node, value):
             return
-        paragraph = render_paragraph(self.app.builder, value)
+        paragraph = render_paragraph(self.app.builder, node.astext())
         encoded_body = body.encode('utf-8')
         # Match the resolved paragraph in the rendered document body and verify
         # that the theme inserted that body without changing its boundaries.
@@ -146,17 +154,20 @@ class FragmentRender:
                 return None
         doctree = self.app.env.get_doctree(proof.doc)
         node = _sole_paragraph(doctree, entry['identity'], self.source)
-        if node is None or node.get('translated') is not True or node.astext() != shown(self.app, entry['before']):
+        if node is None or node.get('translated') is not True:
+            return None
+        patch = parsed_once(self.app, proof.doc, doctree, node, self.source, entry['after'])
+        if patch is None:
             return None
         builder = self.app.builder
-        old = render_paragraph(builder, entry['before'])
-        new = render_paragraph(builder, entry['after'])
+        old = render_paragraph(builder, node.astext())
+        new = render_paragraph(builder, patch.astext())
         if old == new or not old.startswith(b'<p>') or not new.startswith(b'<p>'):
             return None
         body = proof.outputs['html'].read_bytes()
         if body.count(old) != 1:
             return None
-        return FragmentUpdate(doctree, body.replace(old, new, 1), ((node, entry['after']),))
+        return FragmentUpdate(doctree, body.replace(old, new, 1), ((node, patch),))
 
     def prepare_authoritative(self):
         """Prove every requested leaf and prepare a single complete page."""
@@ -182,16 +193,19 @@ class FragmentRender:
             node = found[identity]
             row = paragraphs[identity]
             before, after = entry['before'], entry['after']
-            if (not isinstance(row, list) or row[:2] != [node.line, shown(self.app, before)]
-                    or catalogue.get(identity) != after or node.astext() != shown(self.app, before)
+            # The table row (bound to the native page at the last render) and
+            # the stored doctree must agree; the new text comes from Sphinx.
+            patch = parsed_once(self.app, proof.doc, doctree, node, self.source, after)
+            if (patch is None or not isinstance(row, list) or row[:2] != [node.line, node.astext()]
+                    or catalogue.get(identity) != after
                     or node.get('translated') is not True):
                 return None
-            old_html = render_paragraph(self.app.builder, before)
-            new_html = render_paragraph(self.app.builder, after)
+            old_html = render_paragraph(self.app.builder, node.astext())
+            new_html = render_paragraph(self.app.builder, patch.astext())
             if old_html == new_html or not (old_html.startswith(b'<p>') and new_html.startswith(b'<p>')):
                 return None
-            html_replacements[identity] = (shown(self.app, after), old_html, new_html)
-            replacements.append((node, after))
+            html_replacements[identity] = (patch.astext(), old_html, new_html)
+            replacements.append((node, patch))
 
         page = proof.outputs['html'].read_bytes()
         assembled = assemble_page(page, paragraphs, html_replacements)

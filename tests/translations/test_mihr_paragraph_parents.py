@@ -61,43 +61,42 @@ def test_multi_line_source_paragraph_proves_its_gettext_message(tmp_path):
     assert set(captured) == {'First line of one paragraph continues here.', 'Wrapped definition sentence.'}
 
 
-def test_sentence_class_admits_plain_punctuation_and_rejects_markup():
-    from translations.mihr_paragraph_group import is_sentence  # pyright: ignore
-    for text in ('Use the X-axis (local) and/or Y; see below.', 'The options are:', 'Un réglage (local) : oui.', 'Une phrase : oui.', 'Range 1--2.', 'Wait a bit...', 'A dash --- here.'):
-        assert is_sentence(text), text
-    for text in ('Literal block follows::',
-                 'Ends without a stop', '(Starts with a bracket.)', 'Link_ here.', 'Sub |x| here.', 'A [1] note.'):
-        assert not is_sentence(text), text
+def test_message_check_is_opaque_and_only_bounds_size():
+    from translations.mihr_paragraph_group import MAX_MESSAGE_CHARACTERS, is_message  # pyright: ignore
+    for text in ("L'objet « x » – est prêt…", 'Range 1--2.', 'A [1] note.', '(Bracket.)', 'x', 'Ends'):
+        assert is_message(text), text
+    for text in ('', None, 3, 'x' * (MAX_MESSAGE_CHARACTERS + 1)):
+        assert not is_message(text), text
 
 
-def test_quotes_take_the_form_native_smartquotes_gives_them(tmp_path):
-    from types import SimpleNamespace as NS
-    from translations.mihr_paragraph_group import is_sentence, render_paragraph, shown  # pyright: ignore
+def _translated(tmp_path, language, messages):
+    from sphinx.application import Sphinx
+    from translations.mihr_parse import occurrence_copy, translated_paragraph, translating  # pyright: ignore
 
-    def app(language, **config):
-        options = dict(language=language, smartquotes=True, smartquotes_action='qDe',
-                       smartquotes_excludes={'languages': ['ja'], 'builders': ['text']})
-        options.update(config)
-        return NS(config=NS(**options), builder=NS(name='html'), env=NS(settings={'language_code': language}))
+    source = tmp_path / language
+    source.mkdir()
+    (source / 'conf.py').write_text(f'language = {language!r}\n')
+    (source / 'index.rst').write_text('Title\n=====\n\nPlain English paragraph.\n')
+    app = Sphinx(source, source, tmp_path / f'{language}-out', tmp_path / f'{language}-doctrees', 'html',
+                 status=None, warning=None, freshenv=True, parallel=1)
+    app.build(force_all=True)
+    doctree = app.env.get_doctree('index')
+    node = next(n for n in doctree.findall(nodes.paragraph))
+    with translating(app, 'index'):
+        patches = {m: translated_paragraph(app, doctree, node, source / 'index.rst', m) for m in messages}
+    for patch in patches.values():
+        # No node may keep the scratch parse document (and its environment).
+        assert patch is None or all(child._document is None for child in patch.findall())
+        assert patch is None or all(child._document is None for child in occurrence_copy(patch).findall())
+    return {m: None if p is None else p.astext() for m, p in patches.items()}
 
-    assert is_sentence("It's the \"best\" one.")
-    assert shown(app('vi'), "Đây là 'mẫu' của \"bạn\".") == "Đây là 'mẫu' của \"bạn\"."  # no Vietnamese quotes
-    assert shown(app('fr'), "L'objet \"x\" est prêt.") == 'L\u2019objet \u00ab\u00a0x\u00a0\u00bb est prêt.'
-    assert is_sentence(shown(app('fr'), "L'objet \"x\" est prêt."))
-    assert shown(app('fr', smartquotes=False), "L'objet.") == "L'objet."
-    assert shown(app('fr', smartquotes_excludes={'languages': ['fr']}), "L'objet.") == "L'objet."
-    fr = app('fr')
-    builder = NS(app=fr, render_partial=lambda node: {'fragment': f'<p>{node.astext()}</p>\n'})
-    assert render_paragraph(builder, "L'objet est prêt.") == '<p>L\u2019objet est prêt.</p>\n'.encode()
-    # The doctree text (already educated) renders the same bytes as its msgstr.
-    assert render_paragraph(builder, 'L\u2019objet est prêt.') == render_paragraph(builder, "L'objet est prêt.")
 
-
-def test_dashes_and_ellipsis_take_the_native_smartquotes_form():
-    from types import SimpleNamespace as NS
-    from translations.mihr_paragraph_group import is_sentence, shown  # pyright: ignore
-    for language in ('fr', 'en'):
-        app = NS(config=NS(language=language, smartquotes=True, smartquotes_action='qDe', smartquotes_excludes={}),
-                 builder=NS(name='html'), env=NS(settings={'language_code': language}))
-        assert shown(app, 'Range 1--2, a --- b, wait...') == 'Range 1\u20132, a \u2014 b, wait\u2026'
-        assert is_sentence(shown(app, 'Range 1--2, a --- b, wait...'))
+def test_translated_text_comes_from_sphinx_parse_and_smartquotes(tmp_path):
+    messages = ["L'objet \"x\" -- prêt...", 'Un *mot* ici.', 'Lien_ ici.', '- une liste', 'Échappé \\* ici.']
+    fr = _translated(tmp_path, 'fr', messages)
+    # Sphinx's own SmartQuotes for French, applied by Sphinx's class (not MIHR rules).
+    assert fr[messages[0]] == 'L\u2019objet \u00ab\u00a0x\u00a0\u00bb \u2013 prêt\u2026'
+    # Markup, references, lists and escapes are not one plain Text paragraph.
+    assert [fr[m] for m in messages[1:]] == [None, None, None, None]
+    vi = _translated(tmp_path, 'vi', messages[:1])
+    assert vi[messages[0]] == messages[0]  # docutils has no Vietnamese quotes

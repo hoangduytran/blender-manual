@@ -21,7 +21,7 @@ from translations.mihr_authoritative import (
 from translations.mihr_multi_occurrences import prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, _versions
 from translations.mihr_profile import RenderProfile
-from translations.mihr_paragraph_group import MAX_CHANGES, is_sentence
+from translations.mihr_paragraph_group import MAX_CHANGES, is_message
 from translations.mihr_reconciliation import _previous_version, _version
 
 
@@ -31,7 +31,7 @@ def _changes(proof):
         return None
     grouped, unique = defaultdict(dict), set()
     for row in rows:
-        if not isinstance(row, dict) or not all(is_sentence(row.get(k)) for k in ('identity', 'before', 'after')):
+        if not isinstance(row, dict) or not all(is_message(row.get(k)) for k in ('identity', 'before', 'after')):
             return None
         identity, before, after = row['identity'], row['before'], row['after']
         owners = row.get('documents')

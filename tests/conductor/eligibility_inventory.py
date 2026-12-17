@@ -10,18 +10,18 @@ English doctrees are searched for its gettext occurrences (Sphinx's own
   heading, other:<node>),
 * properties: inline markup kinds (emphasis, strong, literal, role/xref,
   reference, other inline), multi-line source, repeated within a page,
-  shared across pages, included fragment, sentence class of msgid/msgstr,
+  shared across pages, included fragment, msgstr parses as one plain Text paragraph,
   markup-changing translation,
 * data-integrity findings, kept apart from structural limits: the catalogue's
   ``#:`` locations disagree with the doctree occurrences (stale), or no
   occurrence exists in this build (outside the build or obsolete),
-* ``eligible_now``: the current MIHR paragraph rule (plain sentence msgid and
-  msgstr, standalone paragraph directly under a section or document, one Text
+* ``eligible_now``: the current MIHR paragraph rule (msgstr parses as plain
+  text, standalone paragraph directly under a section or document, one Text
   node, no attributes, single-line source, owned by the page's own source,
   catalogue locations current), and the first blocking reason otherwise.
 
 ``eligible_now`` reproduces the static part of the rule in
-``translations.mihr_paragraph_group`` (``is_sentence``, ``is_plain_paragraph``,
+``translations.mihr_paragraph_group`` (``is_message``, ``is_plain_paragraph``,
 the single-line capture of ``capture_source``); the rendered-fragment check
 (exact ``<p>`` in the page) is runtime evidence and is reported separately by
 ``reduced_workloads.py --baseline``.
@@ -46,15 +46,15 @@ from docutils import nodes  # noqa: E402
 from sphinx import addnodes  # noqa: E402
 from sphinx.util.nodes import extract_messages  # noqa: E402
 
-from translations.mihr_paragraph_group import is_plain_paragraph, is_sentence, shown  # noqa: E402
-from types import SimpleNamespace as NS  # noqa: E402
+from translations.mihr_paragraph_group import is_message, is_plain_paragraph  # noqa: E402
+from docutils.core import publish_doctree  # noqa: E402
 
 QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
 FIELD = re.compile(r'(?m)^(msgctxt|msgid|msgstr) (' + QUOTED + r'(?:\n' + QUOTED + r')*)')
 MARKUP = re.compile(r'(\*\*?[^*\s]|`|:[a-z]+:|\|[^|\s]+\||\[\d+\]_|_\b)')
 REASONS = ('stale_location', 'not_in_build', 'heading', 'caption', 'table', 'admonition', 'definition_list',
            'nested_list', 'list_item', 'other_node', 'inline_markup', 'included_fragment', 'multi_line',
-           'markup_changing', 'not_sentence', 'repeated_or_shared', 'node_attributes')
+           'markup_changing', 'not_plain_text', 'repeated_or_shared', 'node_attributes')
 
 
 def _decode(value):
@@ -153,11 +153,19 @@ def occurrences(project, srcdir, doctrees=None):
     return found
 
 
-def html_app(language):
-    """The parts of a Sphinx HTML application shown() reads (default smartquotes config)."""
-    return NS(config=NS(language=language, smartquotes=True, smartquotes_action='qDe',
-                        smartquotes_excludes={'languages': ['ja', 'zh_CN', 'zh_TW'], 'builders': ['man', 'text']}),
-              builder=NS(name='html'), env=NS(settings={'language_code': language}))
+def parses_as_plain_text(text):
+    """Projection only: docutils parses *text* as one paragraph whose single Text is *text*.
+
+    MIHR itself decides with Sphinx's ``_publish_msgstr`` (mihr_parse); Sphinx
+    roles are unknown to plain docutils and become problematic nodes here, so
+    the projection never counts markup as plain text. Typography is not
+    examined: Sphinx's own SmartQuotes runs inside MIHR.
+    """
+    tree = publish_doctree(text, settings_overrides={
+        'report_level': 5, 'halt_level': 5, 'warning_stream': False,
+        'file_insertion_enabled': False, 'raw_enabled': False, 'smart_quotes': False})
+    return (len(tree) == 1 and type(tree[0]) is nodes.paragraph and len(tree[0]) == 1
+            and type(tree[0][0]) is nodes.Text and tree[0].astext() == text)
 
 
 def classify(msgid, entry, rows, srcdir_name, language=None):
@@ -166,8 +174,7 @@ def classify(msgid, entry, rows, srcdir_name, language=None):
                  multi_line=any(row['multi_line'] for row in rows),
                  included=any(row['included'] for row in rows),
                  pages=len({row['doc'] for row in rows}), occurrences=len(rows),
-                 sentence=is_sentence(msgid) and is_sentence(entry['msgstr'])
-                 and is_sentence(shown(html_app(language), entry['msgstr'])),
+                 plain_text=is_message(entry['msgstr']) and parses_as_plain_text(entry['msgstr']),
                  markup_changing=bool(MARKUP.findall(entry['msgstr'])) != bool(MARKUP.findall(msgid))
                  or sorted(MARKUP.findall(entry['msgstr'])) != sorted(MARKUP.findall(msgid)))
     referenced = {ref.split(f'{srcdir_name}/', 1)[-1] for ref in entry['references'] if f'{srcdir_name}/' in ref}
@@ -195,8 +202,8 @@ def classify(msgid, entry, rows, srcdir_name, language=None):
         reasons.append('multi_line')
     if facts['markup_changing']:
         reasons.append('markup_changing')
-    if not facts['sentence']:
-        reasons.append('not_sentence')
+    if not facts['plain_text']:
+        reasons.append('not_plain_text')
     if facts['occurrences'] > 1:
         reasons.append('repeated_or_shared')
     if rows and not reasons and not all(row['plain'] for row in rows):

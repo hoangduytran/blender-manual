@@ -13,9 +13,9 @@ import time
 from docutils import nodes
 from docutils.utils import DependencyList, new_document
 from sphinx.search import IndexBuilder, js_index
-from sphinx.transforms.i18n import _NodeUpdater, _publish_msgstr
-from translations.mihr_paragraph_group import shown
-from sphinx.util.docutils import LoggingReporter, sphinx_domains
+from sphinx.transforms.i18n import _NodeUpdater
+from translations.mihr_parse import translated_paragraph, translating
+from sphinx.util.docutils import LoggingReporter
 from sphinx.util.i18n import format_date
 
 from translations.compiler_receipt import fsync_directory, safe_slug
@@ -108,38 +108,14 @@ def _baseline_current(app, baseline):
         return False
 
 
-def _parse_translated_paragraph(app, doctree, node, source, translation):
-    patch = _publish_msgstr(
-        translation, str(source), node.line, config=app.config, env=app.env,
-        registry=app.registry, settings=doctree.settings.copy(),
-    )
-    # The native parser appends the project's RST epilog. It can emit an
-    # informational message when a directive uses the English fallback.
-    if (type(patch) is not nodes.paragraph or len(patch) != 1
-            or type(patch[0]) is not nodes.Text or patch.astext() != translation
-            or any(node is not patch and type(node) is not nodes.substitution_definition
-                   and not (type(node) is nodes.system_message and node['level'] == 1)
-                   for node in patch.parent)):
-        return None
-    # The native reader applies SmartQuotes after translation; this parse does
-    # not, so the Text node takes the same educated form here (CP-3 step 4).
-    educated = shown(app, translation)
-    if educated != translation:
-        patch[0] = nodes.Text(educated)
-    return patch
-
-
 def _replace_leaves(app, update, source, doc):
     """Validate all native locale replacements before changing the doctree."""
-    env = app.env
-    current = env.current_document
-    env.prepare_settings(doc)
-    try:
-        with sphinx_domains(env):
-            patches = [(node, _parse_translated_paragraph(app, update.doctree, node, source, value))
-                       for node, value in update.replacements]
-    finally:
-        env.current_document = current
+    # Prepared paths hand over the paragraph Sphinx's parse already produced
+    # (one parse per changed message); a plain msgstr is parsed here.
+    with translating(app, doc):
+        patches = [(node, value if isinstance(value, nodes.paragraph)
+                    else translated_paragraph(app, update.doctree, node, source, value))
+                   for node, value in update.replacements]
     if any(patch is None for _, patch in patches):
         return False
     for node, patch in patches:
