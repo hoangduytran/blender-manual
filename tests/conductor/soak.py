@@ -64,7 +64,12 @@ class Soak:
         self.opts = opts
         self.checkout = opts.checkout.resolve()
         self.root = self.checkout / opts.build_root
-        self.page = opts.page
+        # One page (an author working on one page), or several pages edited in
+        # one save ("a,b"): one PO save with independently eligible messages in
+        # different documents (MIHR multi-document route).
+        self.pages = [page for page in opts.page.split(',') if page]
+        self.page = self.pages[0]
+        self.per_page = opts.per_page or (5 if len(self.pages) == 1 else 2)
         self.out = opts.out.resolve()
         self.proc = None
         self.log = None
@@ -161,25 +166,30 @@ class Soak:
         self.modified.add(lang)
 
     def payload(self, lang, round_index):
-        """Toggle *lang* between an edit of five messages of one page and the original.
+        """Toggle *lang* between an edit of messages of the selected pages and the original.
 
-        The page stays the same (an author working on one page): MIHR's
-        baseline covers the documents of the last native render, so the first
-        save of any other page is native by design. The five edited messages
-        rotate through the page's qualified messages.
+        The pages stay the same across rounds: MIHR's baseline covers the
+        documents of the last render, so the first save of any other page set
+        is native by design. The edited messages rotate through each page's
+        qualified messages (*per_page* per page per save). Returns
+        (catalogue bytes, {doc: {msgid: expected text}}, restored).
         """
         saves = self.saves.get(lang, 0)
         self.saves[lang] = saves + 1
-        group = next(item for item in self.workloads[lang] if item['doc'] == self.page)
-        pool = group['entries']
-        start = (saves // 2) * 5
-        chosen = [pool[(start + offset) % len(pool)] for offset in range(min(5, len(pool)))]
-        entries = {entry['msgid']: entry['before'] for entry in chosen}
-        if saves % 2:
-            return self.original[lang], group['doc'], entries, True
-        catalogue = self.grouped.Catalogue(self.original[lang], group['doc'], entries)
-        new = {key: f'{value.removesuffix(".")} {MARKER} {round_index}.' for key, value in entries.items()}
-        return catalogue.edit(new), group['doc'], new, False
+        data, values = self.original[lang], {}
+        for doc in self.pages:
+            group = next(item for item in self.workloads[lang] if item['doc'] == doc)
+            pool = group['entries']
+            start = (saves // 2) * self.per_page
+            chosen = [pool[(start + offset) % len(pool)] for offset in range(min(self.per_page, len(pool)))]
+            entries = {entry['msgid']: entry['before'] for entry in chosen}
+            if saves % 2:
+                values[doc] = entries
+                continue
+            new = {key: f'{value.removesuffix(".")} {MARKER} {round_index}.' for key, value in entries.items()}
+            data = self.grouped.Catalogue(data, doc, entries).edit(new)
+            values[doc] = new
+        return (self.original[lang] if saves % 2 else data), values, bool(saves % 2)
 
     def restore_all(self, index):
         """Finish with an extra save for each language left edited."""
@@ -227,20 +237,22 @@ class Soak:
         # save publishes after it, so the page is polled until it is current.
         served = {}
         for lang in languages:
-            _, doc, values, restored = plans[lang]
+            _, expected, restored = plans[lang]
             missing = None
 
             def current():
                 nonlocal missing
-                status, body = self.get(f'/{lang}/{doc}.html')
-                page = unescape(body.decode('utf-8'))
-                missing = [value for value in values.values() if value not in page]
-                return status == 200 and not missing
+                missing = []
+                for doc, values in expected.items():
+                    status, body = self.get(f'/{lang}/{doc}.html')
+                    page = unescape(body.decode('utf-8'))
+                    missing += [value for value in values.values() if value not in page] if status == 200 else [doc]
+                return not missing
 
             try:
-                self.wait(current, 60, f'round {index} {lang} page')
+                self.wait(current, 60, f'round {index} {lang} pages')
             except TimeoutError:
-                raise RuntimeError(f'round {index} {lang}: page lacks {missing[:2]}') from None
+                raise RuntimeError(f'round {index} {lang}: pages lack {missing[:2]}') from None
             served[lang] = time.monotonic()
             if restored:
                 self.modified.discard(lang)
@@ -249,6 +261,11 @@ class Soak:
                    ack_ms={lang: round((acked[lang] - saved[lang]) * 1000, 2) for lang in languages},
                    page_current_ms={lang: round((served[lang] - saved[lang]) * 1000, 2) for lang in languages},
                    native={lang: f'native snapshot {lang}:' in log for lang in languages},
+                   # Compaction of the previous batch still running when this save
+                   # arrived (its line precedes this round's batch start), and any
+                   # compaction this round's batches ran afterwards.
+                   compaction_before_batch=_compactions(log.split('STAGE6 batch started', 1)[0]),
+                   compaction_after_batch=_compactions(log.split('STAGE6 batch started', 1)[-1]),
                    pins={lang: self.state(lang)['pin'] for lang in languages}, time=time.time())
         self.events.write(json.dumps(row) + '\n')
         self.events.flush()
@@ -369,6 +386,11 @@ class Soak:
             self.events.close()
 
 
+def _compactions(text):
+    return [json.loads(m[2]) | {'language': m[1]} for m in
+            re.finditer(r'LiveHTML environment Git compaction (\w+): (\{.*\})', text)]
+
+
 def nearest_rank(values, fraction=.95):
     ordered = sorted(values)
     return ordered[math.ceil(fraction * len(ordered)) - 1] if ordered else None
@@ -407,7 +429,8 @@ def main():
     # Reduced Manual (tools/reduced_manual/fixture.py): build/tests, tests/locale, its own workloads.
     parser.add_argument('--build-root', default='author-preview')
     parser.add_argument('--locale-dir', default='locale')
-    parser.add_argument('--page', default=PAGE)
+    parser.add_argument('--page', default=PAGE, help='DOC, or DOC,DOC,... edited together in one save')
+    parser.add_argument('--per-page', type=int, default=0, help='messages per page per save (default 5 for one page, 2 for several)')
     parser.add_argument('--workloads', type=Path, help='default: BENCH/qualified-real-workloads.json')
     opts = parser.parse_args()
     if not any((opts.checkout / name).is_file() for name in ('.conductor-soak-owned', '.reduced-manual-owned')):

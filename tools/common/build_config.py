@@ -51,6 +51,7 @@ from common.constants import (  # type: ignore[import-not-found]
     TEST_LOCALE_DIR,
     TEST_MODE,
     TEST_SOURCE_DIRS,
+    TEST_SOURCE_INVENTORY,
     AUTOBUILD_IGNORE_PATTERNS,
     BUILD_CONFIG_SCHEMA_VERSION,
     BUILD_CONFIG_SNAPSHOT_FILENAME,
@@ -247,6 +248,7 @@ _SETTING_DEFAULTS = {
     "TEST_SOURCE_DIRS": TEST_SOURCE_DIRS,
     "TEST_BUILD_DIR": TEST_BUILD_DIR,
     "TEST_LOCALE_DIR": TEST_LOCALE_DIR,
+    "TEST_SOURCE_INVENTORY": TEST_SOURCE_INVENTORY,
 }
 
 
@@ -265,6 +267,8 @@ class ProjectLayout:
     locale_root: Path
     default_build_root: Path
     test_source_dirs: tuple[str, ...]
+    # Test mode only: the full Manual's source inventory (may not exist yet).
+    source_inventory: Path | None = None
 
 
 def _project_settings(root: Path) -> dict[str, Any]:
@@ -346,7 +350,8 @@ def _cached_layout(root: Path, test_mode: bool | None) -> ProjectLayout:
         for production in (root / RST_SOURCE_DIR, root / LOCALE_DIR):
             if writable == production or writable.is_relative_to(production) or production.is_relative_to(writable):
                 raise BuildConfigError(f"test-mode path {writable} overlaps the production tree {production}")
-    return ProjectLayout(root, True, source, locale, build, tuple(settings["TEST_SOURCE_DIRS"]))
+    inventory = _inside(Path(settings["TEST_SOURCE_INVENTORY"]), root)
+    return ProjectLayout(root, True, source, locale, build, tuple(settings["TEST_SOURCE_DIRS"]), inventory)
 
 
 def detect_available_languages(locale_root: Path, domain: str = PO_CATALOG_NAME) -> tuple[str, ...]:

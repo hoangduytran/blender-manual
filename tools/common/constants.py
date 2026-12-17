@@ -49,6 +49,10 @@ TEST_DATA_DIR: str = "tests/manual"
 TEST_SOURCE_DIRS: tuple[str, ...] = ("addons",)
 TEST_BUILD_DIR: str = "tests/build"
 TEST_LOCALE_DIR: str = "tests/locale"
+# Every source file of the full Manual the reduced tree was cut from (written by
+# tools/reduced_manual/fixture.py). Lets diagnostics tell "excluded by the
+# reduced scope" from "missing everywhere".
+TEST_SOURCE_INVENTORY: str = "tests/full_source_inventory.json"
 PROJECT_SETTINGS_FILENAME: str = "config.py"
 ENV_TEST_MODE: str = "BF_TEST_MODE"
 PO_CATALOG_NAME: str = "blender_manual"   # gettext_compact value in conf.py

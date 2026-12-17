@@ -2,9 +2,27 @@
 
 Read this first when continuing the multilingual Manual development. Then read [LEDGER.md](LEDGER.md) and the master design package.
 
-## Active work and continuation procedure (keep current; updated 2026-12-17 12:4x UTC)
+## Active work and continuation procedure (keep current; updated 2026-12-17 15:40 UTC)
 
 **Rule: an interrupted agent must be able to continue from this section alone.**
+Standing instructions: `tests/project_files/CONDUCTOR-RESUME-PROGRAM.md` (program, Hoang's words) and
+`tests/project_files/CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md` (execute all checkpoints sequentially,
+report without stopping); progress table `tests/project_files/CONDUCTOR-PROGRAM.md`.
+All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence lives under
+`/Volumes/1TB_BK/hoangduytran/Downloads/`.
+
+| Item | Value |
+| --- | --- |
+| Branch / last verified commit | `feature/new_make_for_foreign_languages` / `5d65532cc` (local; origin at `f31f0944d` — `3e1598d5c`, `a456280b7`, `bf7fe6266`, `5d65532cc` unpushed) |
+| Uncommitted implementation | receipt: per-process verified-identity reuse (no serialize/hash/read of unchanged diagnostics), classes `in_scope/excluded/missing/invalid/uncertain` against `tests/full_source_inventory.json` (`TEST_SOURCE_INVENTORY`, `ProjectLayout.source_inventory`), retirement keeps the previous receipt's record; fixture writes the inventory; `soak.py --page a,b --per-page`, compaction fields per round; `tests/conductor/lane_compare.py`; tests `tests/translations/test_unresolved_record.py` (not yet run) |
+| Active stage | Checkpoint 2 close-out (program §2.1–2.5), then Checkpoint 3 |
+| Running (detached) | `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/run-lanes.sh` (pid 66999; verify the command line, not the pid): lane `lane-compact-off` done (300 rounds), `lane-compact-on` running; writes `lanes.DONE`. Frozen inputs: blender-manual-test synced at 15:07Z from `5d65532cc` — do **not** sync or change the fixture until `lanes.DONE` exists |
+| Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`; `tools/reduced_manual/fixture.py restore-catalogues` restores them) |
+| Next actions | 1 after `lanes.DONE`: `lane_compare.py lane-compact-off lane-compact-on`; 2 run targeted tests then the suite; 3 `fixture.py sync`; 4 burst lanes (`--pause 0`, compaction off/on) for the after-batch delay; 5 multi-document runs (`--page A,B`) and a shared-message fixture extension; 6 `override_lifecycle.py`; 7 commit, ledger/CHECKPOINT-2/REDUCED-MANUAL/design/rev 2.4 ZIP, push, report; 8 CP3 |
+| Outstanding user decisions | P4, P9, Q3, B8 fix, P14 (see LEDGER) |
+
+### Earlier Checkpoint 2 record (12:4x UTC; historical)
+
 
 | Item | Value |
 | --- | --- |

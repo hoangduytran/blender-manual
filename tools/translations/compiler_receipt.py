@@ -69,74 +69,138 @@ def durable_json(path, value):
 
 
 UNRESOLVED_RECORD_VERSION = 1
-UNRESOLVED_CLASSES = ('outside_scope', 'missing', 'no_location', 'invalid')
+UNRESOLVED_CLASSES = ('in_scope', 'excluded', 'missing', 'invalid', 'uncertain')
+SOURCE_SUFFIXES = ('.rst', '.inc', '.txt', '.frag')
+# One verified summary per language and process: unchanged rows (the same list
+# object carried from the previous cache) are neither serialized nor hashed
+# nor read again while the record's file identity is unchanged.
+_UNRESOLVED_MEMO = {}
 
 
-def classify_reference(reference, srcdir_name, selected_roots, partial):
-    """Classify one unresolved catalogue reference.
+class ReferenceScope:
+    """What one build can say about a catalogue reference's document.
 
-    ``no_location``: the message has no ``#:`` source (ownership uncertain:
-    conservative invalidation applies). ``invalid``: the path does not name a
-    document of the source tree (no ``<srcdir>/`` component, not ``.rst``).
-    ``outside_scope``: the build declares a partial scope and the document lies
-    outside its selected roots; such a document is intentionally absent, not
-    broken. ``missing``: anything else, i.e. a document of the full build, or of
-    a partial build's selected roots, that does not exist: a real diagnostic.
+    *sources*: every source file of this build (relative POSIX paths under the
+    source directory, supporting documents and includes included). *inventory*:
+    every source file of the full Manual, for a build that declares a partial
+    scope; ``None`` when that is unknown. *roots*: the partial scope's selected
+    top-level directories, which are copied whole.
     """
-    if not reference:
-        return 'no_location'
-    parts = PurePosixPath(reference).parts
-    if srcdir_name not in parts or not reference.endswith(('.rst', '.inc', '.txt', '.frag')):
-        return 'invalid'
-    tail = parts[len(parts) - 1 - parts[::-1].index(srcdir_name) + 1:]
-    if not tail or '..' in tail:
-        return 'invalid'
-    if partial and tail[0] not in selected_roots:
-        return 'outside_scope'
-    return 'missing'
+
+    def __init__(self, srcdir_name, sources, partial, inventory, roots=()):
+        self.srcdir_name, self.sources, self.partial, self.inventory = srcdir_name, sources, partial, inventory
+        self.roots = frozenset(roots)
+
+    def classify(self, reference):
+        """``in_scope``: the file exists in this build (it is no document owner, such
+        as an include). ``excluded``: a partial build left out a file that exists in
+        the full Manual: intentionally absent, not broken. ``missing``: the file
+        exists nowhere (a real diagnostic). ``invalid``: the path names no source
+        file. ``uncertain``: no ``#:`` location, or a partial build without the full
+        inventory; conservative invalidation applies."""
+        if not reference:
+            return 'uncertain'
+        parts = PurePosixPath(reference).parts
+        if self.srcdir_name not in parts or not reference.endswith(SOURCE_SUFFIXES):
+            return 'invalid'
+        tail = parts[len(parts) - 1 - parts[::-1].index(self.srcdir_name) + 1:]
+        if not tail or '..' in tail:
+            return 'invalid'
+        relative = '/'.join(tail)
+        if relative in self.sources:
+            return 'in_scope'
+        if not self.partial or tail[0] in self.roots:
+            # A full build, or a selected root (copied whole): absent means missing.
+            return 'missing'
+        if self.inventory is None:
+            return 'uncertain'
+        return 'excluded' if relative in self.inventory else 'missing'
 
 
-def _reference_scope(cfg):
-    """(srcdir name, selected roots, partial) for this build; never raises."""
+def _source_files(srcdir):
+    root = Path(srcdir)
+    if not root.is_dir():
+        return frozenset()
+    return frozenset(path.relative_to(root).as_posix() for path in root.rglob('*')
+                     if path.suffix in SOURCE_SUFFIXES and path.is_file())
+
+
+def reference_scope(cfg):
+    """This build's :class:`ReferenceScope`; never raises."""
     srcdir = getattr(cfg, 'srcdir', None)
     if srcdir is None:
-        return 'manual', (), False
+        return ReferenceScope('manual', frozenset(), False, None)
+    sources = _source_files(srcdir)
     try:
         from common.build_config import project_layout, project_root_for
 
         layout = project_layout(project_root_for(srcdir, Path(srcdir).parent))
-    except Exception:  # noqa: BLE001 - classification only; default to "missing"
-        return Path(srcdir).name, (), False
+    except Exception:  # noqa: BLE001 - classification only; never blocks a receipt
+        return ReferenceScope(Path(srcdir).name, sources, False, None)
     partial = bool(layout.test_mode and layout.test_source_dirs)
-    return Path(srcdir).name, tuple(layout.test_source_dirs), partial
+    inventory = None
+    if partial and layout.source_inventory is not None:
+        try:
+            data = json.loads(layout.source_inventory.read_text(encoding='utf-8'))
+            inventory = frozenset(data['files'])
+        except (OSError, ValueError, KeyError, TypeError):
+            inventory = None
+    return ReferenceScope(Path(srcdir).name, sources, partial, inventory, layout.test_source_dirs)
 
 
 def unresolved_record_name(language, digest):
     return f'{language}.unresolved-{digest[:32]}.json'
 
 
+def _file_identity(path):
+    st = path.lstat()
+    return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns] if stat.S_ISREG(st.st_mode) else None
+
+
 def write_unresolved(cfg, rows):
     """Store the unresolved-reference diagnostics apart from the receipt.
 
-    The record is content addressed: an unchanged list is not serialized or
-    written again (only hashed). The receipt keeps a summary with the record's
-    name, SHA-256 and per-class counts; :func:`load_unresolved` verifies it.
+    The record is content addressed and written only when its content is new.
+    Within one process, the same unchanged rows (the list carried over from the
+    previous cache) reuse the summary verified when it was written, while the
+    record's file identity (device, inode, size, mtime) is unchanged: no
+    serialization, hashing or reading per save. The receipt keeps a summary
+    with the record's name, SHA-256 and per-class counts, and
+    :func:`load_unresolved` verifies the content whenever recovery reads it.
     """
-    srcdir_name, roots, partial = _reference_scope(cfg)
+    key = (cfg.language, str(cfg.cache_dir))
+    memo = _UNRESOLVED_MEMO.get(key)
+    if memo is not None and memo[0] is rows:
+        summary = memo[1]
+        try:
+            identity = _file_identity(cfg.cache_dir / summary['record'])
+        except OSError:
+            identity = None
+        if identity is not None and identity == summary['identity']:
+            return dict(summary, reused=True, serialized_bytes=0, read_bytes=0, written_bytes=0)
+    scope = reference_scope(cfg)
     counts = dict.fromkeys(UNRESOLVED_CLASSES, 0)
     for row in rows:
-        counts[classify_reference(row['reference'], srcdir_name, roots, partial)] += 1
+        counts[scope.classify(row['reference'])] += 1
     data = (json.dumps({'version': UNRESOLVED_RECORD_VERSION, 'rows': rows}, ensure_ascii=True,
                        sort_keys=True, separators=(',', ':')) + '\n').encode()
     digest = hashlib.sha256(data).hexdigest()
     name = unresolved_record_name(cfg.language, digest)
     path = cfg.cache_dir / name
-    reused = path.is_file() and not path.is_symlink() and path.stat().st_size == len(data) \
-        and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    read = 0
+    reused = False
+    if path.is_file() and not path.is_symlink() and path.stat().st_size == len(data):
+        existing = path.read_bytes()
+        read = len(existing)
+        reused = hashlib.sha256(existing).hexdigest() == digest
     if not reused:
         _durable_bytes(path, data)
-    return {'record': name, 'sha256': digest, 'count': len(rows), 'bytes': len(data),
-            'classes': counts, 'partial_scope': partial, 'reused': reused}
+    summary = {'record': name, 'sha256': digest, 'count': len(rows), 'bytes': len(data),
+               'classes': counts, 'partial_scope': scope.partial,
+               'full_inventory': scope.inventory is not None, 'identity': _file_identity(path)}
+    _UNRESOLVED_MEMO[key] = (rows, summary)
+    return dict(summary, reused=reused, serialized_bytes=len(data), read_bytes=read,
+                written_bytes=0 if reused else len(data))
 
 
 def load_unresolved(cache_dir, summary):
@@ -156,10 +220,15 @@ def load_unresolved(cache_dir, summary):
 
 
 def retire_unresolved(cfg, keep):
-    """Remove this language's superseded records once the receipt naming *keep* is durable."""
+    """Remove this language's superseded records once the receipt naming *keep* is durable.
+
+    *keep* is a name or a set of names: the live receipt's record and any record
+    still named by retained recovery state. Nothing else reads these records.
+    """
+    keep = {keep} if isinstance(keep, str) else set(keep)
     prefix = f'{cfg.language}.unresolved-'
     for path in cfg.cache_dir.glob(prefix + '*.json'):
-        if path.name != keep and not path.is_symlink() and path.is_file():
+        if path.name not in keep and not path.is_symlink() and path.is_file():
             path.unlink()
 
 
@@ -243,6 +312,10 @@ class Receipt:
         self.fragment_base = (previous or {}).get(pending.FRAGMENT_BASE)
         from translations.environment_authority import RECEIPT_PIN
         self.environment_pin = (previous or {}).get(RECEIPT_PIN)
+        summary = (previous or {}).get('unresolved_source_references')
+        # The previous receipt's record stays until a later receipt supersedes
+        # this one: a reader holding the previous receipt can still verify it.
+        self.previous_unresolved = summary.get('record') if isinstance(summary, dict) else None
         self.search_entries = None
         self.recovery = set((previous or {}).get('recovery_documents', []))
         # Checkpoint 02 has no render acknowledgement API. Preserve earlier
@@ -443,7 +516,7 @@ class Receipt:
         elif scoped_changes is not None:
             rec[CACHE_DEFERRED] = True
         durable_json(self.path, rec)
-        retire_unresolved(self.cfg, rec['unresolved_source_references']['record'])
+        retire_unresolved(self.cfg, {rec['unresolved_source_references']['record'], self.previous_unresolved} - {None})
         print('COMPILER_RECEIPT '+json.dumps({'path':str(self.path), 'language':self.cfg.language,
             'status':'compiled','input_fingerprint':rec['input_fingerprint'],
             'affected_document_count':len(affected), 'mutations':{k:len(v) for k,v in self.mutations.items()},

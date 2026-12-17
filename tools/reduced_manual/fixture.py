@@ -288,6 +288,28 @@ def _sync_implementation(production: Path, target: Path, dry_run=False) -> dict:
     return dict(changed=changed, moved_aside=removed)
 
 
+INVENTORY = "tests/full_source_inventory.json"  # TEST_SOURCE_INVENTORY default
+INVENTORY_SUFFIXES = (".rst", ".inc", ".txt", ".frag")
+
+
+def write_source_inventory(manual: Path, path: Path) -> bool:
+    """Record every source file of the full Manual (relative to ``manual/``).
+
+    Lets the compiler tell a reference the reduced scope left out from one that
+    exists nowhere. Rewritten only when the file list changes.
+    """
+    files = sorted(source.relative_to(manual).as_posix() for source in manual.rglob("*")
+                   if source.suffix in INVENTORY_SUFFIXES and source.is_file())
+    text = json.dumps(dict(schema=1, source="manual", files=files), indent=1) + "\n"
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
+    return True
+
+
 def _sync_sources(production: Path, target: Path, selection: dict) -> list[str]:
     manual, test_manual = production / "manual", target / "tests" / "manual"
     changed = []
@@ -313,6 +335,8 @@ def _sync_sources(production: Path, target: Path, selection: dict) -> list[str]:
         if copy_if_changed(manual / name, test_manual / name):
             changed.append(name)
     selection["pruned_toctree_entries"] = pruned
+    if write_source_inventory(manual, target / INVENTORY):
+        changed.append(INVENTORY)
     index = test_manual / "index.rst"
     text = root_index(selection)
     if not index.is_file() or index.read_text(encoding="utf-8") != text:
@@ -358,7 +382,7 @@ def prepare(args) -> dict:
                     total_rst=len(selection["selected"]) + len(selection["supporting"]) + 1,
                     images=len(selection["images"]), includes=len(selection["includes"])),
         selection=selection, catalogues=catalogues,
-        generated=["config.py", "sync_from_production.py", "tests/manual/index.rst", MANIFEST, MARKER],
+        generated=["config.py", "sync_from_production.py", "tests/manual/index.rst", INVENTORY, MANIFEST, MARKER],
         implementation_files=len(implementation["changed"]),
         seconds=round(time.monotonic() - started, 2),
     )

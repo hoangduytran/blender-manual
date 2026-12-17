@@ -71,6 +71,8 @@ def test_prepare_copies_complete_catalogues_and_sync_never_touches_them(tmp_path
     assert manifest["catalogues"]["vi"]["entries"] == 1
     assert "TEST_MODE = True" in (target / "config.py").read_text()
     assert manifest["selection"]["pruned_toctree_entries"]
+    inventory = json.loads((target / "tests" / "full_source_inventory.json").read_text())
+    assert "editors/preferences/index.rst" in inventory["files"] and "addons/node.rst" in inventory["files"]
     # A test edit to the catalogue survives a sync; an implementation change arrives.
     po.write_text(po.read_text() + "\n# test edit\n")
     (root / "tools" / "common" / "build_config.py").write_text("# resolver v2\n")

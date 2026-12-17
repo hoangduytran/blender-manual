@@ -104,7 +104,7 @@ class NativeReceiptTests(unittest.TestCase):
         self.assertEqual(c['affected_documents'],[])
         self.assertFalse(c['effective_document_translations_changed'])
         self.assertIn({'identity':'Orphan','reference':''},self.unresolved(c))
-        self.assertEqual(c['unresolved_source_references']['classes']['no_location'],1)
+        self.assertEqual(c['unresolved_source_references']['classes']['uncertain'],1)
         self.catalog.delete('Orphan');self.write();d=self.compile_read()
         self.assertEqual(d['mo_shards']['removed'],['__orphan__'])
         self.assertEqual(d['affected_documents'],[])
