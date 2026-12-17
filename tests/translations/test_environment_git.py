@@ -37,6 +37,16 @@ def test_configuration_is_checkout_relative_and_round_trips(tmp_path, monkeypatc
                                             path_for_private_git_livehtml='inside-checkout')
 
 
+@pytest.mark.parametrize('live', [False, True])
+def test_git_persistence_is_off_unless_explicitly_requested(tmp_path, live):
+    """Git persistence is opt-in: no variable, or an explicit 0, keeps the native pickle."""
+    checkout = tmp_path / 'manual'
+    checkout.mkdir()
+    for environ in ({}, {'BF_LIVEHTML_ENVIRONMENT_GIT': '0', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE': '0'}):
+        config = MultiLanguageBuildConfig.from_environment(environ, checkout, live=live)
+        assert config.environment_git is False and config.environment_git_authoritative is False
+
+
 def workspace(tmp_path, *, checkout='checkout', build='build', language='vi'):
     source = tmp_path / checkout
     output = source / build
