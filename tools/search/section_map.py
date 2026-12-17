@@ -31,16 +31,21 @@ SectionMap = dict[str, list[SectionRange]]
 
 
 def heading_to_anchor(title: str) -> str:
-    """Replicate Sphinx's heading-to-anchor slug algorithm.
+    """The ``id=`` Sphinx writes for a section with this title.
 
-    Normalises unicode to NFKD, lowercases, then replaces runs of
-    non-word characters with hyphens.  Matches the ``id=`` attribute Sphinx
-    writes into the built HTML so our section_keys are deep-linkable.
+    Sphinx assigns section ids with docutils' ``make_id`` (ASCII-folded,
+    lower-case, runs of anything but letters and digits — underscores and
+    dots included — become one hyphen, leading digits and hyphens dropped),
+    so this calls it instead of approximating it. The earlier approximation
+    kept underscores and non-ASCII letters, so 33 of 472 section links in the
+    Reduced Manual (e.g. ``limbs.super_palm``) named anchors absent from the
+    page; MIHR's synchronized publication refused such pages (CP-2).
+    Titles holding inline markup still differ (the source text is not the
+    rendered title).
     """
-    slug = unicodedata.normalize(UnicodeNormForm.NFKD, title).lower()
-    slug = re.sub(RST_ANCHOR_NONWORD_RE, HYPHEN, slug, flags=re.UNICODE)
-    slug = slug.strip(HYPHEN)
-    return slug
+    from docutils.nodes import make_id
+
+    return make_id(title)
 
 
 def _is_underline(line: str, title_len: int) -> bool:

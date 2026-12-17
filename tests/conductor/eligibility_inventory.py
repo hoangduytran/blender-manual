@@ -127,10 +127,10 @@ def _inline(node):
     return kinds
 
 
-def occurrences(project, srcdir):
+def occurrences(project, srcdir, doctrees=None):
     """msgid -> [(doc, source_relative, line, node facts)] from the English doctrees."""
     found = defaultdict(list)
-    doctrees = project / 'build' / 'tests' / '.doctrees' / 'en'
+    doctrees = doctrees or project / 'build' / 'tests' / '.doctrees' / 'en'
     if not doctrees.is_dir():
         doctrees = project / 'build' / '.doctrees' / 'en'
     for path in sorted(doctrees.rglob('*.doctree')):
@@ -201,10 +201,11 @@ def main():
     parser.add_argument('--langs', nargs='+', default=['vi', 'fr'])
     parser.add_argument('--locale-dir', default='tests/locale')
     parser.add_argument('--source-dir', default='tests/manual')
+    parser.add_argument('--doctrees', type=Path, help='English doctree directory (default build/tests/.doctrees/en)')
     options = parser.parse_args()
     project = options.project.resolve()
     srcdir = project / options.source_dir
-    found = occurrences(project, srcdir)
+    found = occurrences(project, srcdir, options.doctrees)
     report = dict(project=str(project), english_messages_in_build=len(found), languages={})
     for lang in options.langs:
         entries = catalogue(project / options.locale_dir / lang / 'LC_MESSAGES' / 'blender_manual.po')
@@ -212,6 +213,7 @@ def main():
         first, any_reason, categories, inline, eligible_pages = Counter(), Counter(), Counter(), Counter(), Counter()
         samples = defaultdict(list)
         blocked_only = Counter()
+        shared = []
         for msgid, entry in entries.items():
             if entry['context']:
                 totals['context_entries'] += 1
@@ -249,13 +251,17 @@ def main():
             # What lifting one category (or a pair) alone would add.
             if facts['reasons']:
                 blocked_only['+'.join(sorted(set(facts['reasons'])))] += 1
+            if facts['reasons'] == ['repeated_or_shared']:
+                # Eligible in every other respect: candidates for the shared-message route.
+                shared.append(dict(msgid=msgid, msgstr=entry['msgstr'],
+                                   occurrences=[[row['doc'], row['source'], row['line']] for row in rows]))
         in_build = totals['translated_in_build'] or 1
         report['languages'][lang] = dict(
             totals=dict(totals), coverage_now=round(totals['eligible_now'] / in_build, 4),
             first_blocking_reason=dict(first.most_common()), any_blocking_reason=dict(any_reason.most_common()),
             categories=dict(categories.most_common()), inline_kinds=dict(inline.most_common()),
             eligible_by_page=dict(eligible_pages.most_common(20)),
-            blocked_only_by=dict(blocked_only.most_common(25)), samples=samples)
+            blocked_only_by=dict(blocked_only.most_common(25)), shared_candidates=shared, samples=samples)
     options.out.write_text(json.dumps(report, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     print(json.dumps({lang: dict(coverage_now=data['coverage_now'], totals=data['totals'],
                                  first=data['first_blocking_reason'],
