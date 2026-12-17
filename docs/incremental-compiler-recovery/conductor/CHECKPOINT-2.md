@@ -157,6 +157,70 @@ Native (Git disabled) French lane at `8640e1fa4`, profiled, one observer, run de
 - The original observation stays on record and **B10 stays OPEN** as you asked. Its phase profile showed no single phase regressing: the whole save was about 1.5× slower, which points to machine load at that moment rather than the code, but that is an inference, not a measurement.
 - First attempt of this lane failed in 0.04 s and was recovered (`20261217T122759Z-a1c3da`): the verify worktree was still at `1909c8e8d` and `matrix.sh` refuses a HEAD that differs from the measured commit. Nothing ran; the clone was verified unchanged.
 
+## Close-out on the Reduced Manual (program §2.1–2.5, 17 December 2026)
+
+All runs below are on the Reduced Manual (`/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test`), vi and fr, authoritative Git persistence on (opt-in, test fixture only), one benchmark at a time, nothing else running. Percentiles are nearest-rank. Catalogue checksums were verified unchanged after every run.
+
+### 2.1 Compaction
+
+| Lane (commit) | vi median / P95 / max | fr median / P95 / max | Git commit first → last quarter |
+| --- | --- | --- | --- |
+| 300 rounds, 2 s pause, off (`5d65532cc`) | 484 / 559 / 647 ms | 861 / 971 / 1,090 ms | vi 144 → 174, fr 140 → 167 ms |
+| 300 rounds, 2 s pause, on | 469 / 561 / 814 ms | 833 / 940 / 1,561 ms | vi 141 → 154, fr 138 → 147 ms |
+| 160 rounds back-to-back, off (`39145044a`) | 337 / 413 / 495 ms | 589 / 686 / 809 ms | grows |
+| 160 back-to-back, compaction synchronous | 339 / 444 / 765 ms | 589 / 753 / 1,013 ms | flat |
+| 160 back-to-back, compaction in background (`c6a4e40ac`) | 339 / 412 / 458 ms | 592 / 682 / 931 ms | flat |
+
+- **Bottleneck:** the environment Git commit grows with the pack count (one pack per save). **Fix:** geometric repack once 16 packs exist, after each completed batch (`bf7fe6266`).
+- **Measured side effect, fixed:** run synchronously, the after-batch compaction delayed the next save by 160–430 ms whenever both stores compacted. Since `c6a4e40ac` it runs on a background thread, one at a time. Rounds that overlapped a compaction peaked at vi 412 / fr 775 ms. The fr 931 ms save overlapped none.
+- **Kept open:** one vi Git commit of 367 ms in the 300-round on-lane, with no compaction before it. It is not attributed.
+- Packs never exceeded 16 (1–4 after each run). Every lane had 0 idle batches. Restart retention, interrupted maintenance (fsck and identical recovery) and native rollback all passed. 0 native saves.
+
+### 2.2 Receipt
+
+- Before → after: receipt 9.9 MB → 28–44 KB; durable receipt step 106.5 → 27.6 ms (median); validation before serving 25.6 → 1.1 ms; single MIHR ack vi 650 → 483 ms, fr 653 → 478 ms.
+- Per-save I/O: 62 of 64 saves serialized, read and wrote 0 bytes of diagnostics. The first save of each language per process serializes and reads the 9 MB record once and writes 0 bytes.
+- Classification against the full source inventory: vi 61,721 excluded, 1,952 missing, 0 uncertain; fr 57,414 excluded, 2,150 missing. "Missing" references point at files that do not exist in the full Manual either. They are real catalogue diagnostics and are reported.
+- Evidence: `receipt-before-after.json`.
+
+### 2.3 Locale override lifecycle
+
+- **Defect found and fixed (`25921de5b`):** the first override created in the test layout failed the build ("Incorrect resource link"). Stage 5D looked for overrides beside the build root instead of in the project.
+- Clean repeat, one-shot managed builds, entries changed per step (shared / en / vi / fr):
+  - unchanged: 0/0/0/0, 3.0 s;
+  - create: 0/0/2/0;
+  - modify: 0/0/0/0 (the link already points at the override; served bytes changed);
+  - remove: 0/0/2/0, links back to `shared/`;
+  - unchanged: 0/0/0/0, 0.15 s ("build stages skipped").
+- Every build reported "zero native static copies" and "zero native image copies". English and French always served the shared bytes.
+- **LiveHTML** (`--livehtml`), time until the HTTP server served the new vi bytes:
+  - create 239 ms;
+  - modify 4 ms;
+  - remove 179 ms;
+  - 1 batch per change; idle 10 s: 0 log bytes, 0 entries changed.
+- **New finding, open:** during removal the vi image and stylesheet returned 404 for up to about 180 ms, until LiveHTML relinked them to `shared/`. Nothing was copied in that window; the link points at the removed file.
+
+### 2.4 MIHR qualification
+
+- **Defect found and fixed (`b27eb5b2d`):** Find wrote section anchors with its own approximation of Sphinx's ids, which kept underscores and accented letters. In the Reduced Manual, 35 of 472 section links named anchors absent from the page. MIHR's synchronized publication correctly refused those pages, so every save touching `rig_types/limbs` fell back to native. Find now calls docutils `make_id`: 470 of 472 links match, and none that matched before was lost. The remaining 2 headings contain a `:doc:` link.
+- **One save, several documents:** 2 messages on each of `bone_positioning`, `rig_types/limbs` and `bone_roll`, 30 rounds, vi + fr.
+  - 0 native saves. All 62 MIHR batches: 3 documents, 6 fragments, 3 HTML publications, 3 doctree writes.
+  - Concurrent ack vi 367 / 422 / 467 ms, fr 665 / 711 / 739 ms. Single vi 397, fr 380 ms.
+  - First → last quarter vi 368 → 366, fr 666 → 640 ms.
+  - Restart pages identical; rollback verified.
+- **Shared message:** the Reduced Manual had no shared message MIHR can patch.
+  - The smallest real set, found on the Full Manual, is `modeling/curves/selecting` + `modeling/curves_new/selecting`: 3 shared plain sentences, +3 supporting docs, +16 images. They were added with the new `fixture.py --add-document` (`2f5ad5b0d`). No eligibility rule changed.
+  - 30 rounds, 0 native saves. All 62 batches: 2 documents, 4 fragments, 2 publications.
+  - Concurrent ack vi 362 / 438 / 472, fr 629 / 762 / 788 ms. Single vi 384, fr 379 ms.
+- **Equivalence with conventional Sphinx** (`tests/conductor/oracle_check.py`, `f13fe77aa`): after MIHR saves, the same sources and edited catalogues were built with the project's ordinary build. Article HTML was compared byte for byte, and doctrees after removing the `translated` marker.
+  - Multi-document: 6 of 6 pages identical.
+  - Shared message: 4 of 4 identical. The edited text was present on both pages in both languages.
+- Browser DOM patches and Find were verified by the existing synchronized checks on every MIHR save. A refusal would have forced native, and none occurred.
+
+### 2.5 Regression
+
+- `25921de5b`: 668 passed, 1 skipped, 30 subtests (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp2-regression.log`), run after the benchmarks.
+
 ## Correctness and recovery
 
 - Regression suite at `8c348734a` (bare `python3 -m pytest -q -n 6 tests`, alone on the machine): **623 passed, 1 skipped, 30 subtests passed** in 70 s (Checkpoint 1: 601 passed, 1 skipped, 30 subtests). Log: `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-SUITE/regression-8c348734a.log`.
@@ -169,7 +233,7 @@ Native (Git disabled) French lane at `8640e1fa4`, profiled, one observer, run de
 
 - B8 (HTML–Find 10 ms) and B10 (the original 1,327 ms French save) stay OPEN.
 - Concurrent vi + fr saves miss the 1 s P95 page target by about 0.2 s; single-language saves meet it.
-- The longest soak is one hour; acks drift up within a session (P16, open); 2 of 2,168 queue waits exceeded 1 ms; physical power loss and APFS journal replay remain unverified (simulated loss only).
+- The longest soak is one hour. The in-session drift (P16) is fixed by compaction on the Reduced Manual; the Full Manual hour was not repeated. One unattributed 367 ms Git commit; brief 404 while a locale override is removed under LiveHTML; French source locations stale on five pages (P18); 2 of 2,168 queue waits exceeded 1 ms; physical power loss and APFS journal replay remain unverified (simulated loss only).
 - Restart after MIHR saves costs a native verification (P14).
 - Decisions pending from you: retention window (64) and damaged-copy retention (P4), mirror mode (P9), the REPEAT exporter (Q3), the B8 candidate fix, and P14.
 

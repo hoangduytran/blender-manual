@@ -65,10 +65,11 @@ and 39 static links plus 9 language-generated static files; no duplicated physic
 
 ## Known differences that make it unrepresentative
 
-1. **Unresolved source references in every receipt** (finding P17): 63,673 catalogue references name
-   pages outside the reduced set; the compiler stores them in each receipt (9.9 MB vs 57 KB), and the
-   durable receipt step takes 105 ms vs 28 ms per save. Single MIHR saves: vi 650 / fr 653 ms vs
-   Full Manual 516 / 498 ms.
+1. **Unresolved source references** (finding P17, fixed): 63,673 catalogue references name pages
+   outside the reduced set. They used to be stored in every receipt (9.9 MB); since `5d65532cc` they
+   live in one content-addressed record beside it, classified against `tests/full_source_inventory.json`
+   (the fixture writes it), and are reused without I/O within a process. Durable receipt step 27.6 ms;
+   single MIHR saves vi 483 / fr 478 ms.
 2. **French catalogue locations are stale for 5 pages** (it was extracted against older RST):
    node_wrangler 151/166 reference sets, scene_gltf2 287/306, vr_scene_inspection 94/107,
    rigify/metarigs 12/65, rigify/rig_types/spines 16/34. MIHR's synchronized Find check correctly
@@ -78,3 +79,17 @@ and 39 static links plus 9 language-generated static files; no duplicated physic
    eligible.
 
 Native-fallback attribution, run by run: `~/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/native-fallback-attribution.md`.
+
+## Adding real documents (`--add-document`)
+
+`fixture.py prepare|sync --add-document DOC` adds one Manual document, with the same direct-dependency
+closure as the selected subtrees; the manifest keeps the list, so later syncs keep them. Used in CP-2 for
+the shared-message case: `modeling/curves/selecting` and `modeling/curves_new/selecting` (3 shared plain
+sentences; +3 supporting documents, +16 images). Catalogues are never touched.
+
+## Conventional-build oracle
+
+`tests/conductor/oracle_check.py CHECKOUT BENCH OUT --page A,B --workloads W.json` saves through LiveHTML
+(the last save is MIHR), then builds the same sources and edited catalogues with the project's ordinary
+build into `build/oracle` and compares each page's article HTML byte for byte and its doctree. It
+restores the catalogues in `cleanup()`.
