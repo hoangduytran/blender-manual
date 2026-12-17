@@ -75,8 +75,8 @@ def workspace(tmp_path):
     (harness / 'matrix.sh').write_text(FAKE_MATRIX.replace('REPLACED', 'never-used'))
     clone = tmp_path / 'clone'
     bench_txn.prepare_fixture(original, clone)
-    origin = json.loads((clone / bench_txn.STATE_DIR / 'origin.json').read_text())
-    bench_txn.write_json(clone / bench_txn.STATE_DIR / 'baseline.json',
+    origin = json.loads((bench_txn.state_dir(clone) / 'origin.json').read_text())
+    bench_txn.write_json(bench_txn.state_dir(clone) / 'baseline.json',
                          dict(origin, **bench_txn.snapshot(clone), clone=str(clone)))
     return original, clone, harness
 

@@ -11,8 +11,10 @@ How:
 * ``prepare-fixture ORIGINAL CLONE`` makes an owned APFS clone of the shared
   fixture once. Benchmarks only ever displace the clone; the shared fixture is
   never mutated. Run one native build in the clone afterwards to re-anchor it
-  (``normalize`` does that and then records the baseline).
-* Every run first writes a manifest under ``CLONE/.conductor-bench/runs/``
+  (``normalize`` does that and then records the baseline). Transaction state
+  lives beside the clone in ``<clone>.conductor-bench/`` because the harness
+  refuses to write output inside the checkout it benchmarks.
+* Every run first writes a manifest under ``<clone>.conductor-bench/runs/``
   (atomic write and fsync) recording the clone's root identity, PO checksums,
   RST digest and the run's lanes, *before* the first mutation, and advances it
   after each lane.
@@ -48,7 +50,12 @@ import sys
 import time
 import uuid
 
-STATE_DIR = '.conductor-bench'
+STATE_SUFFIX = '.conductor-bench'  # sibling of the clone: the harness refuses output inside its checkout
+
+
+def state_dir(clone: Path) -> Path:
+    clone = Path(clone).resolve()
+    return clone.parent / (clone.name + STATE_SUFFIX)
 OWNED = '.conductor-fixture-owned'
 FINAL = {'finished', 'recovered'}
 ROOT = 'author-preview'
@@ -132,7 +139,7 @@ def root_locked(root: Path) -> str | None:
 class Fixture:
     def __init__(self, clone: Path):
         self.clone = clone.resolve()
-        self.state = self.clone / STATE_DIR
+        self.state = state_dir(self.clone)
         self.runs = self.state / 'runs'
 
     @property
@@ -188,7 +195,7 @@ def prepare_fixture(original: Path, clone: Path):
     clone.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(['cp', '-c', '-R', '-P', str(original), str(clone)], check=True)
     (clone / OWNED).write_text(f'Owned by Conductor; APFS clone of {original}\n')
-    write_json(clone / STATE_DIR / 'origin.json', dict(original=str(original), original_root_identity=identity(original / ROOT),
+    write_json(state_dir(clone) / 'origin.json', dict(original=str(original), original_root_identity=identity(original / ROOT),
                                                          prepared=time.time()))
     print(f'cloned {original} -> {clone}; now run: bench_txn.py normalize {clone}')
 
@@ -196,17 +203,17 @@ def prepare_fixture(original: Path, clone: Path):
 def normalize(clone: Path):
     """One native build at the clone's path, then record the baseline."""
     clone = clone.resolve()
-    origin = json.loads((clone / STATE_DIR / 'origin.json').read_text())
+    origin = json.loads((state_dir(clone) / 'origin.json').read_text())
     env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
     for name in list(env):
         if name.startswith('BF_LIVEHTML_'):
             env.pop(name)
-    log = clone / STATE_DIR / 'normalize.log'
+    log = state_dir(clone) / 'normalize.log'
     with open(log, 'w') as stream:
         subprocess.run([sys.executable, '-B', 'tools/launcher.py', 'build', '--build-root', ROOT,
                         '--langs', 'en,vi,fr', '--jobs', 'auto', '--local'],
                        cwd=clone, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
-    write_json(clone / STATE_DIR / 'baseline.json', dict(origin, **snapshot(clone), clone=str(clone), recorded=time.time()))
+    write_json(state_dir(clone) / 'baseline.json', dict(origin, **snapshot(clone), clone=str(clone), recorded=time.time()))
     print(f'baseline recorded for {clone}')
 
 
