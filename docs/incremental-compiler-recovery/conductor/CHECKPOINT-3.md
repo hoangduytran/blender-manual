@@ -55,8 +55,9 @@ stored node's, or the parsed paragraph's), never from a raw msgstr.
 | 4b | SmartQuotes reproduced in MIHR | `ab7da83dc` | superseded; carried the doctree defect below |
 | 5 | Dashes and ellipsis | `0f191b279` | superseded |
 | Correction | Opaque text, Sphinx parse + Sphinx SmartQuotes | `3ce6751af` | verified on the Reduced Manual |
+| 6 | Paragraphs in admonition bodies (structural) | this commit (LEDGER P29) | verified on the Reduced Manual |
 
-Projected Full Manual eligibility after the correction: vi 20.59 %, fr 17.78 %
+Projected Full Manual eligibility after the correction: vi 20.59 %, fr 17.78 %; after step 6: vi 21.52 %, fr 18.65 %
 (baseline before CP-3: 1.74 % and 0.75 %). These are inventory projections,
 not measured coverage.
 

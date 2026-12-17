@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from translations.mihr_paragraph_group import is_message, is_plain_paragraph  # noqa: E402
+from eligibility_inventory import parses_as_plain_text  # noqa: E402
 
 QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
 ENTRY = re.compile(r'(?m)^msgid (?P<msgid>' + QUOTED + r'(?:\n' + QUOTED + r')*)\n'
@@ -54,8 +55,10 @@ def candidates(po: Path):
         if len(docs) != 1:
             continue
         msgid, msgstr = decoded(entry['msgid']), decoded(entry['msgstr'])
-        if is_message(msgid) and is_message(msgstr):
-            line = int(references[0].rsplit(':', 1)[1]) if references[0].rsplit(':', 1)[1].isdigit() else 0
+        # Structural pre-filter only (docutils parse); MIHR itself asks Sphinx.
+        if is_message(msgid) and is_message(msgstr) and parses_as_plain_text(msgstr):
+            tail = references[0].rpartition(':')[2]
+            line = int(tail) if ':' in references[0] and tail.isdigit() else 0
             yield docs.pop(), dict(msgid=msgid, before=msgstr, line=line,
                                    po_string_lines=entry['msgstr'].count('\n') + 1)
 

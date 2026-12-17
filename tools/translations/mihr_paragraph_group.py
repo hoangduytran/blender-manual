@@ -29,14 +29,22 @@ def is_message(text):
 
 # Containers whose paragraphs Sphinx's HTML writer emits as the same standalone
 # ``<p>…</p>\n`` a partial render produces (no compact or list-item form).
-# CP-3: a definition-list body (``<dd>``) is the first extension; terms,
-# list items, admonitions, tables and captions stay excluded.
+# CP-3: a definition-list body (``<dd>``) is the first extension; step 6
+# adds admonition bodies (every ``nodes.Admonition``: note, warning, tip,
+# seealso, …), whose paragraphs follow the admonition title as the same
+# ``<p>…</p>\n``. Terms, list items, tables and captions stay excluded. This
+# is a structural precondition only: a paragraph is bound only where its
+# rendered bytes occur exactly once in the native page.
 PARAGRAPH_PARENTS = (nodes.section, nodes.document, nodes.definition)
+
+
+def _plain_parent(parent):
+    return type(parent) in PARAGRAPH_PARENTS or isinstance(parent, nodes.Admonition)
 
 
 def is_plain_paragraph(node, source):
     """Check a standalone paragraph's shape and owning RST source."""
-    return (type(node) is nodes.paragraph and type(node.parent) in PARAGRAPH_PARENTS
+    return (type(node) is nodes.paragraph and _plain_parent(node.parent)
             and len(node) == 1 and type(node[0]) is nodes.Text and node.source
             and Path(node.source) == source and node.line and not any(
                 value for key, value in node.attributes.items() if key != 'translated'

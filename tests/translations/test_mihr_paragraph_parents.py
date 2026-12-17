@@ -30,19 +30,19 @@ def _paragraphs(path):
     return {node.astext(): node for node in tree.findall(nodes.paragraph)}
 
 
-def test_definition_bodies_are_plain_paragraphs_lists_and_admonitions_are_not(tmp_path):
+def test_definition_and_admonition_bodies_are_plain_paragraphs_lists_are_not(tmp_path):
     source = tmp_path / 'x.rst'
     found = _paragraphs(source)
     assert nodes.definition in PARAGRAPH_PARENTS
     plain = {text for text, node in found.items() if is_plain_paragraph(node, Path(source))}
-    assert plain == {'Body sentence.', 'Definition sentence.', 'Second definition sentence.'}
+    assert plain == {'Body sentence.', 'Definition sentence.', 'Second definition sentence.', 'Note sentence.'}
 
 
 def test_definition_paragraph_html_is_the_standalone_fragment():
     # The HTML writer Sphinx's translator inherits emits a <dd> paragraph exactly
     # like a standalone one, so the native byte span and the partial render agree.
     body = publish_parts(SOURCE, writer='html5', settings_overrides={'report_level': 5})['body']
-    for text in ('Body sentence.', 'Definition sentence.', 'Second definition sentence.'):
+    for text in ('Body sentence.', 'Definition sentence.', 'Second definition sentence.', 'Note sentence.'):
         assert body.count(f'<p>{text}</p>\n') == 1
     assert '<p>Item sentence.</p>\n' not in body  # list items are compact: excluded
 
