@@ -29,6 +29,9 @@ class NativeReceiptTests(unittest.TestCase):
         print('NATIVE receipt '+json.dumps(data,ensure_ascii=True,sort_keys=True))
         return data
 
+    def unresolved(self, record):
+        return receipt.load_unresolved(self.cfg.cache_dir, record['unresolved_source_references'])
+
     def compile_read(self):
         self.compile(); result=self.read()
         self.assertEqual(result['status'],'compiled')
@@ -68,10 +71,15 @@ class NativeReceiptTests(unittest.TestCase):
         self.assertEqual({k for k in before if before[k]!=after[k]},{'x.mo','z.mo'})
         key=message_key('Add','Brush')
         self.assertEqual(b['changed_effective_translations'],[{'identity':key,'before':'brush','after':'brush B'}])
-        self.assertIn({'identity':key,'reference':'manual/missing.rst'},b['unresolved_source_references'])
+        rows=self.unresolved(b)
+        self.assertIn({'identity':key,'reference':'manual/missing.rst'},rows)
+        # A full build: a missing document is a real diagnostic, not "outside scope".
+        self.assertEqual(b['unresolved_source_references']['classes']['missing'],1)
         self.assertEqual(self.translations('x').pgettext('Brush','Add'),'brush B')
         self.assertEqual(self.translations('y').pgettext('Strip','Add'),'strip')
-        self.assertEqual(self.compile_read()['unresolved_source_references'],b['unresolved_source_references'])
+        again=self.compile_read()['unresolved_source_references']
+        self.assertEqual(again['sha256'],b['unresolved_source_references']['sha256'])
+        self.assertTrue(again['reused'])
 
     def test_comment_reference_move_and_fuzzy(self):
         self.compile_read();before=self.mo_state()
@@ -95,7 +103,8 @@ class NativeReceiptTests(unittest.TestCase):
         self.assertEqual(c['mo_shards']['created'],['__orphan__'])
         self.assertEqual(c['affected_documents'],[])
         self.assertFalse(c['effective_document_translations_changed'])
-        self.assertIn({'identity':'Orphan','reference':''},c['unresolved_source_references'])
+        self.assertIn({'identity':'Orphan','reference':''},self.unresolved(c))
+        self.assertEqual(c['unresolved_source_references']['classes']['no_location'],1)
         self.catalog.delete('Orphan');self.write();d=self.compile_read()
         self.assertEqual(d['mo_shards']['removed'],['__orphan__'])
         self.assertEqual(d['affected_documents'],[])

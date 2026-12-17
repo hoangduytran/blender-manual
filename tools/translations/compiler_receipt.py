@@ -68,6 +68,115 @@ def durable_json(path, value):
         Path(name).unlink(missing_ok=True)
 
 
+UNRESOLVED_RECORD_VERSION = 1
+UNRESOLVED_CLASSES = ('outside_scope', 'missing', 'no_location', 'invalid')
+
+
+def classify_reference(reference, srcdir_name, selected_roots, partial):
+    """Classify one unresolved catalogue reference.
+
+    ``no_location``: the message has no ``#:`` source (ownership uncertain:
+    conservative invalidation applies). ``invalid``: the path does not name a
+    document of the source tree (no ``<srcdir>/`` component, not ``.rst``).
+    ``outside_scope``: the build declares a partial scope and the document lies
+    outside its selected roots; such a document is intentionally absent, not
+    broken. ``missing``: anything else, i.e. a document of the full build, or of
+    a partial build's selected roots, that does not exist: a real diagnostic.
+    """
+    if not reference:
+        return 'no_location'
+    parts = PurePosixPath(reference).parts
+    if srcdir_name not in parts or not reference.endswith(('.rst', '.inc', '.txt', '.frag')):
+        return 'invalid'
+    tail = parts[len(parts) - 1 - parts[::-1].index(srcdir_name) + 1:]
+    if not tail or '..' in tail:
+        return 'invalid'
+    if partial and tail[0] not in selected_roots:
+        return 'outside_scope'
+    return 'missing'
+
+
+def _reference_scope(cfg):
+    """(srcdir name, selected roots, partial) for this build; never raises."""
+    srcdir = getattr(cfg, 'srcdir', None)
+    if srcdir is None:
+        return 'manual', (), False
+    try:
+        from common.build_config import project_layout, project_root_for
+
+        layout = project_layout(project_root_for(srcdir, Path(srcdir).parent))
+    except Exception:  # noqa: BLE001 - classification only; default to "missing"
+        return Path(srcdir).name, (), False
+    partial = bool(layout.test_mode and layout.test_source_dirs)
+    return Path(srcdir).name, tuple(layout.test_source_dirs), partial
+
+
+def unresolved_record_name(language, digest):
+    return f'{language}.unresolved-{digest[:32]}.json'
+
+
+def write_unresolved(cfg, rows):
+    """Store the unresolved-reference diagnostics apart from the receipt.
+
+    The record is content addressed: an unchanged list is not serialized or
+    written again (only hashed). The receipt keeps a summary with the record's
+    name, SHA-256 and per-class counts; :func:`load_unresolved` verifies it.
+    """
+    srcdir_name, roots, partial = _reference_scope(cfg)
+    counts = dict.fromkeys(UNRESOLVED_CLASSES, 0)
+    for row in rows:
+        counts[classify_reference(row['reference'], srcdir_name, roots, partial)] += 1
+    data = (json.dumps({'version': UNRESOLVED_RECORD_VERSION, 'rows': rows}, ensure_ascii=True,
+                       sort_keys=True, separators=(',', ':')) + '\n').encode()
+    digest = hashlib.sha256(data).hexdigest()
+    name = unresolved_record_name(cfg.language, digest)
+    path = cfg.cache_dir / name
+    reused = path.is_file() and not path.is_symlink() and path.stat().st_size == len(data) \
+        and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    if not reused:
+        _durable_bytes(path, data)
+    return {'record': name, 'sha256': digest, 'count': len(rows), 'bytes': len(data),
+            'classes': counts, 'partial_scope': partial, 'reused': reused}
+
+
+def load_unresolved(cache_dir, summary):
+    """The verified rows of a receipt's unresolved-reference summary."""
+    if isinstance(summary, list):  # receipts written before the separate record
+        return summary
+    if not isinstance(summary, dict) or not safe_slug(summary.get('record', '')) or '/' in summary['record']:
+        raise RuntimeError('Invalid unresolved-reference summary')
+    path = Path(cache_dir) / summary['record']
+    data = path.read_bytes()
+    if path.is_symlink() or hashlib.sha256(data).hexdigest() != summary.get('sha256'):
+        raise RuntimeError(f'Unresolved-reference record does not match its receipt: {path}')
+    record = json.loads(data)
+    if record.get('version') != UNRESOLVED_RECORD_VERSION or len(record['rows']) != summary.get('count'):
+        raise RuntimeError(f'Unresolved-reference record does not match its receipt: {path}')
+    return record['rows']
+
+
+def retire_unresolved(cfg, keep):
+    """Remove this language's superseded records once the receipt naming *keep* is durable."""
+    prefix = f'{cfg.language}.unresolved-'
+    for path in cfg.cache_dir.glob(prefix + '*.json'):
+        if path.name != keep and not path.is_symlink() and path.is_file():
+            path.unlink()
+
+
+def _durable_bytes(path, data):
+    if path.is_symlink():
+        raise RuntimeError(f'Linked compiler record refused: {path}')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            f.write(data); f.flush(); os.fsync(f.fileno())
+        os.replace(name, path)
+        fsync_directory(path.parent)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
 def fsync_directory(path):
     fd = os.open(path, os.O_RDONLY)
     try:
@@ -320,7 +429,7 @@ class Receipt:
                    affected_documents=sorted(affected),
                    unconsumed_intent_documents=sorted(state['pending']),
                    mo_shards={k:sorted(v) for k,v in self.mutations.items()},
-                   unresolved_source_references=cache.get(UNRESOLVED,[]),
+                   unresolved_source_references=write_unresolved(self.cfg, cache.get(UNRESOLVED, [])),
                    recovery_status='reconciled_interruption' if self.interrupted else ('baseline_unknown' if self.old is None else 'normal'),
                    reconciliation_required=bool(self.recovery or self.old is None))
         if self.track_pending_mo and self.fragment_base is not None and not self.interrupted:
@@ -334,6 +443,7 @@ class Receipt:
         elif scoped_changes is not None:
             rec[CACHE_DEFERRED] = True
         durable_json(self.path, rec)
+        retire_unresolved(self.cfg, rec['unresolved_source_references']['record'])
         print('COMPILER_RECEIPT '+json.dumps({'path':str(self.path), 'language':self.cfg.language,
             'status':'compiled','input_fingerprint':rec['input_fingerprint'],
             'affected_document_count':len(affected), 'mutations':{k:len(v) for k,v in self.mutations.items()},

@@ -48,7 +48,10 @@ class CompilerReceiptTests(unittest.TestCase):
         self.assertEqual(result['affected_documents'],['x','y'])
         self.assertEqual(result['semantic_changed_documents'],['x','y'])
         self.assertEqual(result['changed_effective_translations'],[{'identity':'brush','before':'A','after':'B'}])
-        self.assertEqual(result['unresolved_source_references'],[{'identity':'brush','reference':'missing.rst'}])
+        summary=result['unresolved_source_references']
+        self.assertEqual(r.load_unresolved(self.cfg.cache_dir,summary),[{'identity':'brush','reference':'missing.rst'}])
+        self.assertEqual((summary['count'],summary['classes']['invalid'],summary['reused']),(1,1,False))
+        self.assertNotIn('rows',self.read()['unresolved_source_references'])
         self.assertEqual(result['render_status'],'not_tracked')
         self.assertNotIn('rendered_generation',result)
         self.assertIsNone(r.active())
