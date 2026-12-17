@@ -51,7 +51,8 @@ def test_keeps_newest_pins_protected_receipt_and_head(tmp_path):
     pins = _history(store, native, 6)
     protected = pins[1]
     report = store.retain({protected['revision']}, keep=2, minimum_packs=1000)
-    assert report == dict(pins_before=6, pins_dropped=3, packs_before=7, packs_after=1, damaged_copies=0)
+    assert report == dict(pins_before=6, pins_dropped=3, packs_before=7, packs_after=1, damaged_copies=0,
+                       temporary_files_removed=0)
     kept = {protected['revision'], pins[-1]['revision'], pins[-2]['revision']}
     assert _pin_refs(store) == kept
     for pin in pins:
@@ -132,3 +133,24 @@ def test_interrupted_retention_keeps_the_protected_and_newest_commits(tmp_path, 
     # A later startup completes the interrupted retention.
     assert store.retain({pins[0]['revision']}, keep=1, minimum_packs=1)['packs_after'] == 1
     assert _pin_refs(store) == {pins[0]['revision'], pins[-1]['revision']}
+
+
+def test_temporary_pack_files_of_an_interrupted_repack_are_removed(tmp_path):
+    """A repack killed while writing leaves a tmp_pack_* as large as the new pack;
+    the next retention removes it (the soak measured up to 35 MB per store)."""
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 3)
+    packs = store.repo / 'objects' / 'pack'
+    pack = next(packs.glob('pack-*.pack'))
+    (packs / 'tmp_pack_X1').write_bytes(pack.read_bytes())
+    (packs / 'tmp_idx_X1').write_bytes(b'partial')
+    report = store.retain({pins[0]['revision']}, keep=8, minimum_packs=1)
+    assert report['temporary_files_removed'] == 2
+    assert not list(packs.glob('tmp_*'))
+    for pin in pins:
+        store.verify_authoritative(pin)
+    store._git('fsck', '--full', '--no-dangling')
+    # Below the thresholds retention still removes them and changes nothing else.
+    (packs / 'tmp_pack_X2').write_bytes(b'partial')
+    assert store.retain({pins[0]['revision']}, keep=8, minimum_packs=100) is None
+    assert not list(packs.glob('tmp_*')) and _pin_refs(store) == {pin['revision'] for pin in pins}

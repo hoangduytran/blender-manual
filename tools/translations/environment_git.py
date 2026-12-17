@@ -422,8 +422,18 @@ class EnvironmentGit:
         so an interruption leaves either the old or the new pack set readable.
         Objects reachable only from deleted pins are dropped. Damaged copies are
         reported, never deleted. Call only while no renderer reads the store.
+
+        Git's temporary pack files (``tmp_pack_*``, ``tmp_idx_*``...) left by an
+        interrupted repack or save are removed: every writer holds this lock, so
+        under it such a file belongs to no running process, and Git never reads
+        one (an interrupted repack leaves the old packs complete).
         """
         with self._locked():
+            temporary = [path for path in (self.repo / 'objects' / 'pack').glob('tmp_*') if path.is_file()]
+            for path in temporary:
+                path.unlink()
+            if temporary:
+                _sync(self.repo / 'objects' / 'pack', directory=True)
             protected = {self._oid(revision) for revision in protected}
             listed = self._git('for-each-ref', '--format=%(refname) %(objectname)', 'refs/mihr/').stdout.decode()
             pins = {}
@@ -455,7 +465,8 @@ class EnvironmentGit:
                     self._manifest(revision)
             damaged = sorted(self.build_dir.glob(f'.{self.repo.name}.damaged-*'))
             return dict(pins_before=len(pins), pins_dropped=len(dropped), packs_before=pack_count,
-                        packs_after=len(list(packs.glob('pack-*.pack'))), damaged_copies=len(damaged))
+                        packs_after=len(list(packs.glob('pack-*.pack'))), damaged_copies=len(damaged),
+                        temporary_files_removed=len(temporary))
 
     def maintain(self, *, minimum_packs=128):
         """Refresh the pack lookup table at startup without retiring history."""

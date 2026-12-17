@@ -51,6 +51,8 @@ store = EnvironmentGit.__new__(EnvironmentGit)
 repo = Path(sys.argv[2])
 store.parent, store.checkout_dir, store.build_dir = repo.parents[2], repo.parents[1], repo.parent
 store.repo, store.lock_file = repo, repo.parent / f'.{repo.name.removesuffix(".git")}.lock'
+manifest = json.loads(next(iter(store._blobs(sys.argv[3], ['manifest.json']))))
+store.identity = {key: manifest[key] for key in ('schema', 'checkout', 'build', 'language')}
 print(json.dumps(store.retain({sys.argv[3]}, keep=int(sys.argv[4]), minimum_packs=1)), flush=True)
 '''
 
@@ -59,6 +61,12 @@ def store_at(repo: Path):
     store = EnvironmentGit.__new__(EnvironmentGit)
     store.parent, store.checkout_dir, store.build_dir = repo.parents[2], repo.parents[1], repo.parent
     store.repo, store.lock_file = repo, repo.parent / f'.{repo.name.removesuffix(".git")}.lock'
+    # The store's identity (schema, checkout, build root, language) as the
+    # pinned commit records it; EnvironmentGit derives the same from paths.
+    head = store._git('rev-parse', 'HEAD', check=False).stdout.decode().strip()
+    if head:
+        manifest = json.loads(next(iter(store._blobs(head, ['manifest.json']))))
+        store.identity = {key: manifest[key] for key in ('schema', 'checkout', 'build', 'language')}
     return store
 
 
@@ -73,7 +81,9 @@ def facts(store, pin):
     size = sum(path.stat().st_size for path in store.repo.rglob('*') if path.is_file())
     exact = store._git('show-ref', '--verify', '--hash', 'refs/mihr/pin-' + pin['revision'],
                        check=False).stdout.decode().strip() == pin['revision']
-    return dict(pins=len(refs), packs=len(packs), bytes=size, receipt_pin_exact=exact)
+    temporary = [path for path in (store.repo / 'objects' / 'pack').glob('tmp_*') if path.is_file()]
+    return dict(pins=len(refs), packs=len(packs), bytes=size, receipt_pin_exact=exact,
+                temporary_files=len(temporary), temporary_bytes=sum(path.stat().st_size for path in temporary))
 
 
 def recovered_state(store, pin):
@@ -108,7 +118,11 @@ def main():
     parser.add_argument('out', type=Path)
     parser.add_argument('--keep', type=int, default=16)
     parser.add_argument('--fractions', default='0.2,0.5,0.8,0.95')
+    parser.add_argument('--pin', action='append', default=[], metavar='LANG=REVISION',
+                        help='protect this retained commit instead of the receipt pin (for example the last '
+                             'pin of a run whose receipt a later native build replaced)')
     opts = parser.parse_args()
+    explicit = dict(item.split('=', 1) for item in opts.pin)
     parent = opts.parent.resolve()
     opts.out.mkdir(parents=True, exist_ok=True)
     report = {}
@@ -116,6 +130,9 @@ def main():
         language = repo.name.removesuffix('.git')
         receipt_path = opts.receipts / f'{language}.compile-receipt.json'
         pin = json.loads(receipt_path.read_text()).get('environment_git') if receipt_path.is_file() else None
+        if language in explicit:
+            manifest = json.loads(next(iter(store_at(repo)._blobs(explicit[language], ['manifest.json']))))
+            pin = dict(revision=explicit[language], compiler=manifest['compiler'])
         if not pin or not facts(store_at(repo), pin)['receipt_pin_exact']:
             continue  # this store is not the one the receipt pins (another root, or no Git pin)
         relative = repo.relative_to(parent)
