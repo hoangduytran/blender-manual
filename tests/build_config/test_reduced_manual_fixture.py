@@ -89,3 +89,18 @@ def test_prepare_refuses_a_target_inside_production(tmp_path):
     root = _production(tmp_path / "p")
     with pytest.raises(SystemExit):
         fixture.main(["prepare", "--production", str(root), "--target", str(root / "inside")])
+
+
+def test_added_documents_join_the_selection_and_survive_a_sync(tmp_path):
+    root = _production(tmp_path / "p")
+    target = tmp_path / "t"
+    assert fixture.main(["prepare", "--production", str(root), "--target", str(target), "--languages", "vi",
+                         "--add-document", "editors/preferences/addons"]) == 0
+    manifest = json.loads((target / fixture.MANIFEST).read_text())
+    assert "editors/preferences/addons" in manifest["selection"]["selected"]
+    assert manifest["documents"] == ["editors/preferences/addons"]
+    assert fixture.main(["sync", "--target", str(target)]) == 0
+    manifest = json.loads((target / fixture.MANIFEST).read_text())
+    assert "editors/preferences/addons" in manifest["selection"]["selected"]
+    with pytest.raises(SystemExit):
+        fixture.main(["sync", "--target", str(target), "--add-document", "no/such/page"])

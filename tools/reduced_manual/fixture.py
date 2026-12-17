@@ -137,16 +137,22 @@ def _references(manual: Path, doc: str, labels: dict[str, str]):
     return documents, missing, images, includes
 
 
-def select(manual: Path, source_dirs=SOURCE_DIRS) -> dict:
+def select(manual: Path, source_dirs=SOURCE_DIRS, documents=()) -> dict:
     """The selected subtrees plus their direct semantic dependencies.
 
+    *documents* adds individual Manual documents to the selection (with the
+    same dependency closure), e.g. the smallest set of real pages that share
+    a message, for cases the selected subtrees do not contain.
     Direct ``:doc:`` and ``:ref:`` targets of the selected documents are kept
     as supporting documents; their own references are deliberately out of
     scope (Sphinx reports them as unresolved in those supporting pages only).
     """
     labels = _labels(manual)
-    selected = sorted(p.relative_to(manual).with_suffix("").as_posix()
-                      for d in source_dirs for p in (manual / d).rglob("*.rst"))
+    missing_documents = [doc for doc in documents if not (manual / f"{doc}.rst").is_file()]
+    if missing_documents:
+        raise SystemExit(f"documents not in the Manual: {missing_documents}")
+    selected = sorted({p.relative_to(manual).with_suffix("").as_posix()
+                       for d in source_dirs for p in (manual / d).rglob("*.rst")} | set(documents))
     supporting, missing, images, includes = set(), set(), set(), set()
     for doc in selected:
         documents, unresolved, pictures, included = _references(manual, doc, labels)
@@ -165,7 +171,8 @@ def select(manual: Path, source_dirs=SOURCE_DIRS) -> dict:
         includes |= included
         out_of_scope |= {d for d in documents if d not in selected and d not in supporting}
     supporting = {d for d in supporting if (manual / f"{d}.rst").is_file()}
-    return dict(selected=selected, supporting=sorted(supporting), includes=sorted(includes),
+    return dict(selected=selected, documents=sorted(documents), supporting=sorted(supporting),
+                includes=sorted(includes),
                 images=sorted(i for i in images if (manual / i).is_file()),
                 missing_images=sorted(i for i in images if not (manual / i).is_file()),
                 unresolved_in_selection=sorted(missing), out_of_scope_references=sorted(out_of_scope))
@@ -231,7 +238,7 @@ def root_index(selection: dict) -> str:
              ".. toctree::", "   :maxdepth: 1", ""]
     lines += [f"   {doc}.rst" for doc in roots]
     lines += ["", ".. toctree::", "   :hidden:", ""]
-    lines += [f"   {doc}.rst" for doc in selection["supporting"]]
+    lines += [f"   {doc}.rst" for doc in sorted(set(selection["supporting"]) | set(selection.get("documents", ())))]
     return "\n".join(lines) + "\n"
 
 
@@ -355,7 +362,7 @@ def prepare(args) -> dict:
     (target / MARKER).write_text("Reduced Manual test project prepared by tools/reduced_manual/fixture.py\n")
     started = time.monotonic()
     implementation = _sync_implementation(production, target)
-    selection = select(production / "manual")
+    selection = select(production / "manual", documents=tuple(args.add_document))
     sources = _sync_sources(production, target, selection)
     (target / "config.py").write_text(SETTINGS, encoding="utf-8")
     (target / "sync_from_production.py").write_text(SYNC_WRAPPER, encoding="utf-8")
@@ -377,7 +384,7 @@ def prepare(args) -> dict:
     manifest = dict(
         schema=1, prepared=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         production=str(production), production_commit=_commit(production), target=str(target),
-        settings=SETTINGS, source_dirs=list(SOURCE_DIRS), build_root=BUILD_DIR,
+        settings=SETTINGS, source_dirs=list(SOURCE_DIRS), documents=list(args.add_document), build_root=BUILD_DIR,
         counts=dict(selected=len(selection["selected"]), supporting=len(selection["supporting"]),
                     total_rst=len(selection["selected"]) + len(selection["supporting"]) + 1,
                     images=len(selection["images"]), includes=len(selection["includes"])),
@@ -410,9 +417,10 @@ def sync(args) -> dict:
     implementation = _sync_implementation(production, target, dry_run=args.dry_run)
     if args.dry_run:
         return dict(dry_run=True, **implementation)
-    selection = select(production / "manual", tuple(manifest["source_dirs"]))
+    documents = tuple(sorted(set(manifest.get("documents", [])) | set(args.add_document)))
+    selection = select(production / "manual", tuple(manifest["source_dirs"]), documents)
     sources = _sync_sources(production, target, selection)
-    manifest.update(selection=selection, production_commit=_commit(production),
+    manifest.update(selection=selection, documents=list(documents), production_commit=_commit(production),
                     synced=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     manifest["counts"].update(selected=len(selection["selected"]), supporting=len(selection["supporting"]),
                               total_rst=len(selection["selected"]) + len(selection["supporting"]) + 1,
@@ -474,6 +482,9 @@ def main(argv=None):
             command.add_argument("--catalogue", action="append", default=[], metavar="CODE=LOCALE_DIR")
         if name == "sync":
             command.add_argument("--dry-run", action="store_true")
+        if name in ("prepare", "sync"):
+            command.add_argument("--add-document", action="append", default=[], metavar="DOC",
+                                 help="add one Manual document (and its direct dependencies) to the selection")
     args = parser.parse_args(argv)
     if args.command == "status":
         manifest = _load(args.target.resolve())
