@@ -175,6 +175,11 @@ class Soak:
 
     def round(self, index, languages=None, warmup=False):
         languages = languages or (LANGS if index % 5 != 4 else (LANGS[(index // 5) % 2],))
+        # Think time: after a native save the watcher re-primes its renderer
+        # in the background; a save arriving before that finishes is rendered
+        # natively again (ledger P13), so rounds are spaced like an author's saves.
+        time.sleep(self.opts.pause)
+        self.wait(self.idle, 300, f'round {index} idle')
         log_offset = len(self.text())
         before = {lang: self.state(lang) for lang in languages}
         plans = {lang: self.payload(lang, index) for lang in languages}
@@ -351,6 +356,7 @@ def main():
     parser.add_argument('--rounds', type=int, default=200)
     parser.add_argument('--idle', type=float, default=120)
     parser.add_argument('--warmup', type=int, default=4)
+    parser.add_argument('--pause', type=float, default=5.0, help='seconds between rounds')
     opts = parser.parse_args()
     if not (opts.checkout / '.conductor-soak-owned').is_file():
         raise SystemExit('Refusing to run outside a marked disposable soak checkout')
