@@ -153,11 +153,20 @@ class Soak:
         self.modified.add(lang)
 
     def payload(self, lang, round_index):
-        """Toggle *lang* between an edit of the next document group and the original."""
+        """Toggle *lang* between an edit of five messages of one page and the original.
+
+        The page stays the same (an author working on one page): MIHR's
+        baseline covers the documents of the last native render, so the first
+        save of any other page is native by design. The five edited messages
+        rotate through the page's qualified messages.
+        """
         saves = self.saves.get(lang, 0)
         self.saves[lang] = saves + 1
-        group = self.workloads[lang][(saves // 2) % len(self.workloads[lang])]
-        entries = {entry['msgid']: entry['before'] for entry in group['entries'][:5]}
+        group = self.workloads[lang][0]
+        pool = group['entries']
+        start = (saves // 2) * 5
+        chosen = [pool[(start + offset) % len(pool)] for offset in range(min(5, len(pool)))]
+        entries = {entry['msgid']: entry['before'] for entry in chosen}
         if saves % 2:
             return self.original[lang], group['doc'], entries, True
         catalogue = self.grouped.Catalogue(self.original[lang], group['doc'], entries)
