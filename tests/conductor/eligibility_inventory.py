@@ -180,7 +180,9 @@ def classify(msgid, entry, rows, srcdir_name):
         reasons.append('inline_markup')
     if facts['included']:
         reasons.append('included_fragment')
-    if facts['multi_line']:
+    # CP-3 step 2: a paragraph written over several source lines is compared
+    # as gettext joins it (source_message); multi_line stays a recorded fact.
+    if facts['multi_line'] and not all(row['category'] == 'paragraph' for row in rows):
         reasons.append('multi_line')
     if facts['markup_changing']:
         reasons.append('markup_changing')

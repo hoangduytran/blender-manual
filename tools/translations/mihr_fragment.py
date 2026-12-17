@@ -13,7 +13,7 @@ from sphinx.util.nodes import extract_messages
 
 from common.constants import ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED
 from translations.mihr_paragraph_group import (
-    MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_sentence,
+    MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_sentence, source_message,
     native_paragraphs, paragraph_nodes, render_paragraph,
 )
 from translations.mihr_reconciliation import _inputs, _source_versions, _version
@@ -97,7 +97,7 @@ class FragmentRender:
         if self.change is not None:
             msgid = self.change['identity']
             node = _sole_paragraph(doctree, msgid, self.source)
-            self.captured = node is not None and node.astext() == msgid
+            self.captured = node is not None and source_message(node) == msgid
 
     def confirm_native_paragraph(self, doctree, body, page):
         if self.group_enabled:

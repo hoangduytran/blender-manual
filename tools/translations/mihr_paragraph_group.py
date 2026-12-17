@@ -40,6 +40,18 @@ def is_plain_paragraph(node, source):
             ))
 
 
+def source_message(node):
+    """The gettext message of an untranslated paragraph's text.
+
+    A paragraph written over several source lines keeps its line breaks in
+    the doctree; gettext joins them with spaces (``extract_messages``). CP-3
+    step 2 compares the English text the same way, so a multi-line source
+    paragraph proves its msgid like a single-line one. Every other rule
+    (plain sentence, one Text child, exact native HTML span) is unchanged.
+    """
+    return node.astext().replace('\n', ' ').strip()
+
+
 def render_paragraph(builder, text):
     return builder.render_partial(nodes.paragraph('', text))['fragment'].encode('utf-8')
 
@@ -61,7 +73,7 @@ def paragraph_nodes(doctree, source, identities=None):
 
 def capture_source(doctree, source):
     return {identity: node.line for identity, node in paragraph_nodes(doctree, source).items()
-            if node.astext() == identity}
+            if source_message(node) == identity}
 
 
 def native_paragraphs(builder, doctree, source, captured, body, page):

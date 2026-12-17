@@ -107,6 +107,20 @@ class Oracle(harness.Soak):
         report['mihr_saves'] = sum(1 for row in rows[1:] for native in row['native'].values() if not native)
         return report
 
+    def cleanup(self):
+        """Restore the catalogues, then rebuild the managed root from them.
+
+        LiveHTML stops with the last edit rendered; without a rebuild the root
+        would keep serving it, and a workload selection made afterwards would
+        miss exactly the messages edited here.
+        """
+        super().cleanup()
+        env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
+        result = subprocess.run([sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'build',
+                                 '--build-root', self.opts.build_root, '--langs', 'en,vi,fr', '--jobs', 'auto',
+                                 '--local'], cwd=self.checkout, env=env, capture_output=True, text=True)
+        (self.out / 'restore-build.log').write_text(result.stdout + result.stderr)
+
     def payload(self, lang, round_index):
         data, values, restored = super().payload(lang, round_index)
         self.expected = getattr(self, 'expected', {})

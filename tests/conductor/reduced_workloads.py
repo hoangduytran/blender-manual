@@ -31,7 +31,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from translations.mihr_paragraph_group import is_plain_paragraph, is_sentence  # noqa: E402
+from translations.mihr_paragraph_group import is_plain_paragraph, is_sentence, source_message  # noqa: E402
 
 QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
 ENTRY = re.compile(r'(?m)^msgid (?P<msgid>' + QUOTED + r'(?:\n' + QUOTED + r')*)\n'
@@ -67,7 +67,7 @@ def plain_paragraphs(project: Path, lang: str, doc: str) -> set[str]:
     sys.path.insert(0, str(project / 'build_files' / 'extensions'))
     tree = pickle.loads((project / 'build' / 'tests' / '.doctrees' / lang / f'{doc}.doctree').read_bytes())
     source = project / 'tests' / 'manual' / f'{doc}.rst'
-    return {node.astext() for node in tree.findall(nodes.paragraph) if is_plain_paragraph(node, source)}
+    return {source_message(node) for node in tree.findall(nodes.paragraph) if is_plain_paragraph(node, source)}
 
 
 def baseline_table(project: Path, lang: str, doc: str, receipts: Path | None = None) -> set[str] | None:

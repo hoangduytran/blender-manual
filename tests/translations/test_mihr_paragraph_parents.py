@@ -45,3 +45,17 @@ def test_definition_paragraph_html_is_the_standalone_fragment():
     for text in ('Body sentence.', 'Definition sentence.', 'Second definition sentence.'):
         assert body.count(f'<p>{text}</p>\n') == 1
     assert '<p>Item sentence.</p>\n' not in body  # list items are compact: excluded
+
+
+def test_multi_line_source_paragraph_proves_its_gettext_message(tmp_path):
+    from sphinx.util.nodes import extract_messages
+    from translations.mihr_paragraph_group import capture_source, source_message  # pyright: ignore
+    source = tmp_path / 'x.rst'
+    text = "Title\n=====\n\nFirst line of one\nparagraph continues here.\n\nTerm\n   Wrapped definition\n   sentence.\n"
+    tree = publish_doctree(text, source_path=str(source), settings_overrides={'report_level': 5})
+    messages = {msg: node for node, msg in extract_messages(tree)}
+    node = messages['First line of one paragraph continues here.']
+    assert node.astext() != 'First line of one paragraph continues here.'  # the doctree keeps the break
+    assert source_message(node) == 'First line of one paragraph continues here.'
+    captured = capture_source(tree, source)
+    assert set(captured) == {'First line of one paragraph continues here.', 'Wrapped definition sentence.'}

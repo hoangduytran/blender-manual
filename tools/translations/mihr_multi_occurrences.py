@@ -10,7 +10,7 @@ from sphinx.util.nodes import extract_messages
 from translations.mihr_fragment import FragmentUpdate
 from translations.mihr_paragraph_group import (
     MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, is_plain_paragraph, is_sentence,
-    render_paragraph,
+    render_paragraph, source_message,
 )
 
 
@@ -38,7 +38,7 @@ def capture_occurrences(tree, source_root, sources):
     """Record the original native gettext occurrences before translation."""
     return {identity: [[source, line] for source, line, _ in rows]
             for identity, rows in _occurrences(tree, source_root, sources).items()
-            if all(node.astext() == identity for _, _, node in rows)}
+            if all(source_message(node) == identity for _, _, node in rows)}
 
 
 def _native_positions(page, body):
