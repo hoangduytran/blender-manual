@@ -14,6 +14,10 @@ Read this first when continuing the multilingual Manual development. Then read [
 | Latest prior evidence | `~/Downloads/BLENDER-MIHR-QUAL.91KDOr/` |
 | Rollback references | `codex/mihr-r21-local-rollback` (`daae19dc9`), `codex/mihr-r20-local-rollback`, `codex/mihr-r19-local-rollback`, `codex/mihr-stable-rollback`; `b4c5e16e6` is the rev 2.1 consolidation |
 
+## Shell hazard
+
+The interactive zsh profile on this Mac aliases `sleep` to `sudo pmset sleepnow`. Agents must call `/bin/sleep`, never bare `sleep`.
+
 ## Test commands
 
 ```bash
@@ -58,3 +62,5 @@ Checkpoint 1 restrictions: no eligibility expansion, no search redesign, no new 
 - 2026-12-16 Eligibility expansion committed then reverted (`805f76095`) on the user's consolidate-first order.
 - 2026-12-16 Checkpoint 1: fast-forwarded and pushed `f50ba2ae6`; suite 601/1 skip/30 subtests; 49/49 fault cases; 640 saves re-derived independently (0 generation problems, 0 eligible reloads, queue outlier gone; 10 ms skew not met). Diff review of `daae19dc9..d43b97570`: no blockers with flags off; should-fix items P9–P11 and P4.
 - 2026-12-17 Checkpoint 1 complete: upgrade/rollback rehearsal (0 out-of-date both ways), Git-on Full Manual vi saves + Git-disabled native recovery PASS at `f50ba2ae6`, flaky read-order test fixed. Disposable leftovers awaiting deletion approval: `~/Downloads/BLENDER-CONDUCTOR-REHEARSAL.99bNqt/checkout` (git worktree) and `~/Downloads/BLENDER-CONDUCTOR-CP1-GIT.cTZ0WM/bench/full-manual.kjds0I/chrome-retained-root`.
+- 2026-12-17 Cleanup (user-approved): moved to the Trash via Finder `~/Downloads/BLENDER-CONDUCTOR-REHEARSAL.99bNqt/checkout` (detached worktree at `daae19dc9`, no tracked changes; only cloned `build-managed`, cloned `locale`, marker; worktree registration pruned) and `~/Downloads/BLENDER-CONDUCTOR-CP1-GIT.cTZ0WM/bench/full-manual.kjds0I/chrome-retained-root` (post-run lane root). Logical size 3.9 GB + 4.1 GB; both were APFS clones, so physical space is released only for their unshared blocks, and only after the Trash is emptied (disk free 173 GiB before and after). All logs, inventories, cases and reports kept.
+- 2026-12-17 Checkpoint 1 accepted by the user as the consolidated foundation (`c8346ed84`), not as performance acceptance: B8 and B10 stay open.
