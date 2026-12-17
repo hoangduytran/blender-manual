@@ -173,8 +173,9 @@ class Soak:
                 index += 1
         return rows
 
-    def round(self, index, languages=None):
+    def round(self, index, languages=None, warmup=False):
         languages = languages or (LANGS if index % 5 != 4 else (LANGS[(index // 5) % 2],))
+        log_offset = len(self.text())
         before = {lang: self.state(lang) for lang in languages}
         plans = {lang: self.payload(lang, index) for lang in languages}
         barrier = threading.Barrier(len(languages))
@@ -202,17 +203,32 @@ class Soak:
             return len(acked) == len(languages)
 
         self.wait(done, 300, f'round {index} acknowledgement')
+        # MIHR publishes HTML before the durable acknowledgement; a native
+        # save publishes after it, so the page is polled until it is current.
+        served = {}
         for lang in languages:
             _, doc, values, restored = plans[lang]
-            status, body = self.get(f'/{lang}/{doc}.html')
-            page = unescape(body.decode('utf-8'))
-            missing = [value for value in values.values() if value not in page]
-            if status != 200 or missing:
-                raise RuntimeError(f'round {index} {lang}: page lacks {missing[:2]}')
+            missing = None
+
+            def current():
+                nonlocal missing
+                status, body = self.get(f'/{lang}/{doc}.html')
+                page = unescape(body.decode('utf-8'))
+                missing = [value for value in values.values() if value not in page]
+                return status == 200 and not missing
+
+            try:
+                self.wait(current, 60, f'round {index} {lang} page')
+            except TimeoutError:
+                raise RuntimeError(f'round {index} {lang}: page lacks {missing[:2]}') from None
+            served[lang] = time.monotonic()
             if restored:
                 self.modified.discard(lang)
-        row = dict(round=index, languages=list(languages), concurrent=len(languages) > 1,
+        log = self.text()[log_offset:]
+        row = dict(round=index, languages=list(languages), concurrent=len(languages) > 1, warmup=warmup,
                    ack_ms={lang: round((acked[lang] - saved[lang]) * 1000, 2) for lang in languages},
+                   page_current_ms={lang: round((served[lang] - saved[lang]) * 1000, 2) for lang in languages},
+                   native={lang: f'native snapshot {lang}:' in log for lang in languages},
                    pins={lang: self.state(lang)['pin'] for lang in languages}, time=time.time())
         self.events.write(json.dumps(row) + '\n')
         self.events.flush()
@@ -242,6 +258,12 @@ class Soak:
     def run(self):
         summary = dict(rounds=[], idle=[], restart={}, native_rollback={})
         summary['startup_s'] = round(self.start('1'), 2)
+        # The disposable root was re-anchored by a one-shot build, whose
+        # environment the live configuration (served CSS/JS) does not match,
+        # so each language's first save is native. Warm-up rounds absorb that
+        # and are excluded from the statistics (kept in rounds.jsonl).
+        warmup = [self.round(-1 - index, LANGS, warmup=True) for index in range(self.opts.warmup)]
+        summary['warmup'] = [dict(ack_ms=row['ack_ms'], native=row['native']) for row in warmup]
         summary['idle'].append(self.idle_window('after-startup'))
         rows = [self.round(index) for index in range(self.opts.rounds)]
         rows += self.restore_all(self.opts.rounds)
@@ -311,6 +333,9 @@ def summarize(rows):
         for lang in LANGS:
             values = [row['ack_ms'][lang] for row in selected if lang in row['ack_ms']]
             result[f'{mode}/{lang}'] = stats(values)
+            pages = [row['page_current_ms'][lang] for row in selected if lang in row['ack_ms']]
+            result[f'{mode}/{lang}/page_current'] = stats(pages)
+            result[f'{mode}/{lang}/native_saves'] = sum(row['native'][lang] for row in selected if lang in row['ack_ms'])
     for lang in LANGS:
         values = [row['ack_ms'][lang] for row in rows if lang in row['ack_ms']]
         quarter = max(1, len(values) // 4)
@@ -325,6 +350,7 @@ def main():
     parser.add_argument('out', type=Path)
     parser.add_argument('--rounds', type=int, default=200)
     parser.add_argument('--idle', type=float, default=120)
+    parser.add_argument('--warmup', type=int, default=4)
     opts = parser.parse_args()
     if not (opts.checkout / '.conductor-soak-owned').is_file():
         raise SystemExit('Refusing to run outside a marked disposable soak checkout')
