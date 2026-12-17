@@ -15,6 +15,10 @@ Requests carry the client's ``X-Serving-Trace`` header value when present.
 Events are appended to memory and written by one background thread, so the
 request path only takes a short in-process lock. Disabled, every call is a
 single attribute check.
+
+The writer thread starts on the first event, never on import: processes
+that import this module without serving (the prewarmed Sphinx worker
+requires ``threading.active_count() == 1``) must stay single-threaded.
 """
 
 import atexit
@@ -36,14 +40,16 @@ class _Tracer:
         self.ids = count(1)
         self.local = threading.local()
         self.stop = threading.Event()
-        self.writer = threading.Thread(target=self._drain, name='serving-trace', daemon=True)
-        self.writer.start()
-        atexit.register(self.flush)
+        self.writer = None
 
     def emit(self, **event):
         event['t'] = time.monotonic_ns()
         with self.lock:
             self.events.append(event)
+            if self.writer is None:
+                self.writer = threading.Thread(target=self._drain, name='serving-trace', daemon=True)
+                self.writer.start()
+                atexit.register(self.flush)
 
     def flush(self):
         with self.lock:

@@ -77,3 +77,22 @@ def test_disabled_trace_records_nothing(tmp_path):
     result = subprocess.run([sys.executable, '-B', '-c', code, str(tests.parent / 'tools')],
                             env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
+
+
+def test_enabled_trace_starts_no_thread_until_an_event(tmp_path):
+    """The prewarmed Sphinx worker imports serving code and requires a single thread.
+
+    Starting the writer on import made every prewarmed worker refuse, so each
+    save fell back to a native rebuild (17 Dec 2026 traced lanes).
+    """
+    tests = Path(__file__).resolve().parents[1]
+    trace = tmp_path / 'trace.jsonl'
+    env = {**os.environ, 'BF_LIVEHTML_SERVING_TRACE': str(trace)}
+    code = ('import sys, threading; sys.path[:0] = sys.argv[1:3]; from livehtml import serving_trace as t; '
+            'import livehtml.serving; assert t.enabled() and threading.active_count() == 1, threading.enumerate(); '
+            't.publish("vi", "a", "b"); assert threading.active_count() == 2')
+    result = subprocess.run([sys.executable, '-B', '-c', code, str(tests.parent / 'tools'),
+                             str(tests.parent / 'build_files' / 'extensions')],
+                            env=env, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(trace.read_text())['e'] == 'publish'  # flushed at exit
