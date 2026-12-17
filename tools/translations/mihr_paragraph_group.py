@@ -24,14 +24,17 @@ _PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 # docutils has quotes for (fr, en, …); shown() reproduces that rewrite, so
 # the curled forms it produces (’ ‘ “ ” « » and no-break spaces) are part of
 # the class too: they are what the native doctree and table values hold.
-SENTENCE_PUNCTUATION = ' .,&-()/;:\'"\u2019\u2018\u201c\u201d\u00ab\u00bb\u00a0\u202f'
+# Step 5: "--", "---" and "..." are educated by the same transform (D and e
+# of smartquotes_action) into – — …, so they are admitted the same way; a
+# paragraph that begins with a letter cannot make them a comment, directive,
+# transition or option list.
+SENTENCE_PUNCTUATION = ' .,&-()/;:\'"\u2019\u2018\u201c\u201d\u00ab\u00bb\u00a0\u202f\u2013\u2014\u2026'
 
 
 def is_sentence(text):
     """Restrict grouped and single edits to the same plain sentence class."""
     return (isinstance(text, str) and 1 < len(text) <= 768 and text[0].isalpha()
-            and text.endswith(('.', ':')) and not text.endswith('..') and '..' not in text
-            and '--' not in text and '::' not in text
+            and text.endswith(('.', ':', '\u2026')) and '::' not in text
             and '  ' not in text and ' ' in text
             and all(char in SENTENCE_PUNCTUATION or category(char)[0] in 'LMN' for char in text))
 
