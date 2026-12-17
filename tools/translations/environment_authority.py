@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import sys
 
 from translations.environment_git import EnvironmentGit, _sync
 
@@ -45,6 +46,30 @@ def read_pin(cfg):
 
     previous, _ = read_previous(receipt_path(cfg), cfg.language)
     return receipt_pin(previous)
+
+
+BOOTSTRAP_REMEDY = ('To continue without Git persistence, stop LiveHTML, unset BF_LIVEHTML_ENVIRONMENT_GIT '
+                    'and BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE, and run a native build. It restores the '
+                    'receipt-pinned environment when it verifies, or rebuilds the language natively.')
+
+
+class EnvironmentGitStartupError(RuntimeError):
+    """Authoritative Git persistence cannot start for a language."""
+
+
+def report_bootstrap_failure(config, code, exc, *, startup):
+    """Refuse an authoritative start on unusable storage; warn on stderr otherwise.
+
+    Authoritative mode keeps acknowledged translations only in the private
+    Git store, so starting with a store that cannot be verified or prepared
+    would leave every later commit failing closed behind a single log line.
+    """
+    message = f'LiveHTML environment Git unavailable for {code}: {exc}'
+    if config.environment_git_authoritative and startup:
+        raise EnvironmentGitStartupError(f'{message}. {BOOTSTRAP_REMEDY}') from exc
+    level = 'ERROR' if config.environment_git_authoritative else 'WARNING'
+    print(f'{level}: {message}', file=sys.stderr, flush=True)
+    print(message, flush=True)
 
 
 def guarded(folder):

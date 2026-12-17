@@ -22,6 +22,9 @@ ZERO = '0' * 40
 OID = re.compile(r'[0-9a-f]{40}')
 PACK = re.compile(rb'pack-[0-9a-f]{40}\.pack(?=:)')
 SCHEMA = 1
+# Startup retention: receipt pins kept, and pack count that forces a rewrite.
+RETAINED_PINS = 64
+RETENTION_PACKS = 128
 _NATIVE_IMPORT_LOCK = RLock()
 
 
@@ -408,6 +411,51 @@ class EnvironmentGit:
         """Create a native pickle on demand, synchronizing its file and directory."""
         with self._locked():
             write_native_environment(self.recover(revision), target)
+
+    def retain(self, protected=(), *, keep=RETAINED_PINS, minimum_packs=RETENTION_PACKS):
+        """Bound retained history at startup while keeping every protected commit.
+
+        Keeps the newest *keep* receipt pins by environment generation, every
+        revision in *protected* (the live receipt pin) and HEAD. Older pin refs
+        are deleted, then all packs are rewritten into one. ``git repack -a -d``
+        writes and syncs the new pack before it deletes the packs it replaces,
+        so an interruption leaves either the old or the new pack set readable.
+        Objects reachable only from deleted pins are dropped. Damaged copies are
+        reported, never deleted. Call only while no renderer reads the store.
+        """
+        with self._locked():
+            protected = {self._oid(revision) for revision in protected}
+            listed = self._git('for-each-ref', '--format=%(refname) %(objectname)', 'refs/mihr/').stdout.decode()
+            pins = {}
+            for line in listed.splitlines():
+                name, revision = line.split()
+                if name.startswith('refs/mihr/pin-'):
+                    pins[name] = self._oid(revision)
+            head = self._head()
+            missing = protected - set(pins.values()) - {head}
+            if missing:
+                raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
+            packs = self.repo / 'objects' / 'pack'
+            pack_count = len(list(packs.glob('pack-*.pack')))
+            if len(pins) <= keep and pack_count < minimum_packs:
+                return None
+            ordered = sorted(pins.items(), key=lambda item: self._manifest(item[1])['generation'], reverse=True)
+            kept = {name for name, revision in ordered[:keep]}
+            kept |= {name for name, revision in pins.items() if revision in protected}
+            dropped = [(name, revision) for name, revision in pins.items() if name not in kept]
+            for name, revision in dropped:
+                self._git('update-ref', '--no-deref', '-d', name, revision)
+            if dropped:
+                _sync(self.repo / 'refs' / 'mihr', directory=True)
+            self._git('repack', '-a', '-d', '-q', '--no-write-bitmap-index')
+            (packs / 'multi-pack-index').unlink(missing_ok=True)
+            _sync(packs, directory=True)
+            for revision in protected | {head}:
+                if revision != ZERO:
+                    self._manifest(revision)
+            damaged = sorted(self.build_dir.glob(f'.{self.repo.name}.damaged-*'))
+            return dict(pins_before=len(pins), pins_dropped=len(dropped), packs_before=pack_count,
+                        packs_after=len(list(packs.glob('pack-*.pack'))), damaged_copies=len(damaged))
 
     def maintain(self, *, minimum_packs=128):
         """Refresh the pack lookup table at startup without retiring history."""

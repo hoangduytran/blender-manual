@@ -781,6 +781,13 @@ def run_live(args,config,launcher):
         completed_po_inputs = {}
         asset_checksums = {}
 
+        def retain_environment_git(store, code, protected):
+            report = store.retain(protected)
+            if report is not None:
+                print(f'LiveHTML environment Git retention {code}: {json.dumps(report, sort_keys=True)}', flush=True)
+            if store.maintain():
+                print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
+
         def bootstrap_environment_git(code):
             from sphinx.application import ENV_PICKLE_FILENAME
             from translations.environment_authority import guarded, read_pin, store_for_pin
@@ -796,8 +803,8 @@ def run_live(args,config,launcher):
                     if pin is not None:
                         store = store_for_pin(shard, pin)
                         store.verify_authoritative(pin)
-                        if startup_search and store.maintain():
-                            print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
+                        if startup_search:
+                            retain_environment_git(store, code, {pin['revision']})
                     return
                 store = for_language(config, code)
                 native = record.doctree_dir / ENV_PICKLE_FILENAME
@@ -810,10 +817,12 @@ def run_live(args,config,launcher):
                 action = 'prepared' if size else 'reused'
                 elapsed = (time.monotonic() - started) * 1000
                 print(f'LiveHTML environment Git {action} {code} {revision} ({elapsed:.1f} ms)', flush=True)
-                if startup_search and store.maintain():
-                    print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
+                if startup_search:
+                    retain_environment_git(store, code, ())
             except Exception as exc:
-                print(f'LiveHTML environment Git unavailable for {code}: {exc}', flush=True)
+                from translations.environment_authority import report_bootstrap_failure
+
+                report_bootstrap_failure(config, code, exc, startup=startup_search)
 
         def refresh_checksums():
             from resources.managed_sphinx_hook import published_stylesheet_checksums
