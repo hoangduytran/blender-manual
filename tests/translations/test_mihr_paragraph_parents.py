@@ -61,11 +61,25 @@ def test_multi_line_source_paragraph_proves_its_gettext_message(tmp_path):
     assert set(captured) == {'First line of one paragraph continues here.', 'Wrapped definition sentence.'}
 
 
-def test_sentence_class_admits_punctuation_smartquotes_leaves_alone():
+def test_sentence_class_admits_plain_punctuation_and_rejects_markup():
     from translations.mihr_paragraph_group import is_sentence  # pyright: ignore
     for text in ('Use the X-axis (local) and/or Y; see below.', 'The options are:', 'Un réglage (local) : oui.'):
         assert is_sentence(text), text
-    for text in ("It's done.", 'A "quoted" word.', 'Range 1--2.', 'Wait...', 'Literal block follows::',
+    for text in ('Range 1--2.', 'Wait...', 'Literal block follows::',
                  'Ends without a stop', '(Starts with a bracket.)', 'Link_ here.', 'Sub |x| here.', 'A [1] note.',
                  'Une phrase : oui.'):
         assert not is_sentence(text), text
+
+
+def test_quotes_are_admitted_only_where_smartquotes_leaves_them(tmp_path):
+    from types import SimpleNamespace as NS
+    from translations.mihr_paragraph_group import is_sentence, render_paragraph, smartquotes_unchanged  # pyright: ignore
+    assert is_sentence("It's the \"best\" one.")
+    vi = NS(config=NS(language='vi', smartquotes_action='qDe'))
+    fr = NS(config=NS(language='fr', smartquotes_action='qDe'))
+    assert smartquotes_unchanged(vi, "Đây là 'mẫu' của \"bạn\".")      # docutils has no Vietnamese quotes
+    assert not smartquotes_unchanged(fr, "L'objet est prêt.")          # becomes L’objet
+    assert smartquotes_unchanged(fr, 'Un objet (local) prêt.')
+    builder = NS(app=fr, render_partial=lambda node: {'fragment': f'<p>{node.astext()}</p>\n'})
+    assert render_paragraph(builder, "L'objet est prêt.") == b''        # every caller then refuses
+    assert render_paragraph(builder, 'Un objet prêt.') == '<p>Un objet prêt.</p>\n'.encode()

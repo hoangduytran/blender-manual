@@ -140,7 +140,10 @@ def main():
     parser.add_argument('--page', required=True)
     parser.add_argument('--per-page', type=int, default=2)
     parser.add_argument('--workloads', type=Path, required=True)
+    parser.add_argument('--marker', default=harness.MARKER,
+                        help="text appended by each edit (e.g. \"l'essai\": an apostrophe SmartQuotes rewrites in French)")
     opts = parser.parse_args()
+    harness.MARKER = opts.marker
     if not (opts.checkout / '.reduced-manual-owned').is_file():
         raise SystemExit('Refusing to run outside the marked Reduced Manual')
     opts.out.mkdir(parents=True, exist_ok=True)

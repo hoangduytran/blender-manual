@@ -16,12 +16,15 @@ MAX_CHANGES = 50
 _PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 
 
-# Punctuation a plain sentence may hold (CP-3 step 3). None of it is changed
-# by Sphinx's SmartQuotes transform (quotes, apostrophes, "--" and "..." are,
-# so they stay excluded) or starts reStructuredText markup inside a paragraph
-# that begins with a letter: roles need backquotes, references "_", "|" or
-# "[", literal blocks "::", and those characters remain excluded.
-SENTENCE_PUNCTUATION = ' .,&-()/;:'
+# Punctuation a plain sentence may hold (CP-3 steps 3 and 4). None of it
+# starts reStructuredText markup inside a paragraph that begins with a letter:
+# roles need backquotes, references "_", "|" or "[", literal blocks "::", and
+# those characters remain excluded. Straight quotes and apostrophes (step 4)
+# are rewritten by Sphinx's SmartQuotes in languages it supports (fr, en, …),
+# so render_paragraph() refuses any text SmartQuotes would change for the
+# current language: only languages without smart quotes (vi) gain them, and
+# a French save that adds an apostrophe stays native.
+SENTENCE_PUNCTUATION = ' .,&-()/;:\'"'
 
 
 def is_sentence(text):
@@ -61,7 +64,28 @@ def source_message(node):
     return node.astext().replace('\n', ' ').strip()
 
 
+def smartquotes_unchanged(app, text):
+    """True when Sphinx's SmartQuotes would leave *text* as it is.
+
+    Conservative: it educates with the project's language whenever docutils
+    knows quotes for it, even where configuration might disable the
+    transform, so it can refuse a safe text but never accept a changed one.
+    """
+    from docutils.utils import normalize_language_tag
+    from docutils.utils.smartquotes import educate_tokens, smartchars
+
+    config = getattr(app, 'config', None)
+    language = getattr(config, 'language', None) or 'en'
+    if not any(tag in smartchars.quotes for tag in normalize_language_tag(language)):
+        return True
+    action = getattr(config, 'smartquotes_action', 'qDe')
+    return ''.join(educate_tokens([('plain', text)], attr=action, language=language)) == text
+
+
 def render_paragraph(builder, text):
+    """The native HTML of a translated plain paragraph, or b'' when MIHR must not render it."""
+    if not smartquotes_unchanged(getattr(builder, 'app', None), text):
+        return b''
     return builder.render_partial(nodes.paragraph('', text))['fragment'].encode('utf-8')
 
 

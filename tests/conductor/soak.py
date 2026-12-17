@@ -245,7 +245,8 @@ class Soak:
                 missing = []
                 for doc, values in expected.items():
                     status, body = self.get(f'/{lang}/{doc}.html')
-                    page = unescape(body.decode('utf-8'))
+                    # SmartQuotes may curl an apostrophe of the marker (fr native render).
+                    page = unescape(body.decode('utf-8')).replace('\u2019', "'")
                     missing += [value for value in values.values() if value not in page] if status == 200 else [doc]
                 return not missing
 

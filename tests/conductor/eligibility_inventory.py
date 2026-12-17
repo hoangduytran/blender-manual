@@ -46,7 +46,8 @@ from docutils import nodes  # noqa: E402
 from sphinx import addnodes  # noqa: E402
 from sphinx.util.nodes import extract_messages  # noqa: E402
 
-from translations.mihr_paragraph_group import is_plain_paragraph, is_sentence  # noqa: E402
+from translations.mihr_paragraph_group import is_plain_paragraph, is_sentence, smartquotes_unchanged  # noqa: E402
+from types import SimpleNamespace as NS  # noqa: E402
 
 QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
 FIELD = re.compile(r'(?m)^(msgctxt|msgid|msgstr) (' + QUOTED + r'(?:\n' + QUOTED + r')*)')
@@ -152,13 +153,14 @@ def occurrences(project, srcdir, doctrees=None):
     return found
 
 
-def classify(msgid, entry, rows, srcdir_name):
+def classify(msgid, entry, rows, srcdir_name, language=None):
     facts = dict(categories=sorted({row['category'] for row in rows}),
                  inline=sorted({kind for row in rows for kind in row['inline']}),
                  multi_line=any(row['multi_line'] for row in rows),
                  included=any(row['included'] for row in rows),
                  pages=len({row['doc'] for row in rows}), occurrences=len(rows),
-                 sentence=is_sentence(msgid) and is_sentence(entry['msgstr']),
+                 sentence=is_sentence(msgid) and is_sentence(entry['msgstr'])
+                 and smartquotes_unchanged(NS(config=NS(language=language)), entry['msgstr']),
                  markup_changing=bool(MARKUP.findall(entry['msgstr'])) != bool(MARKUP.findall(msgid))
                  or sorted(MARKUP.findall(entry['msgstr'])) != sorted(MARKUP.findall(msgid)))
     referenced = {ref.split(f'{srcdir_name}/', 1)[-1] for ref in entry['references'] if f'{srcdir_name}/' in ref}
@@ -230,7 +232,7 @@ def main():
             rows = found.get(msgid, [])
             if not rows and not any(f'{srcdir.name}/' in ref for ref in entry['references']):
                 totals['no_location'] += 1
-            facts = classify(msgid, entry, rows, srcdir.name)
+            facts = classify(msgid, entry, rows, srcdir.name, lang)
             if not rows:
                 totals['translated_not_in_build'] += 1
                 continue
