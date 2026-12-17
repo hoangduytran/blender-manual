@@ -39,6 +39,18 @@ DEFAULT_LANGUAGE: str = "en"
 LOCALE_DIR: str = "locale"
 LC_MESSAGES: str = "LC_MESSAGES"
 RST_SOURCE_DIR: str = "manual"
+
+# Reduced Manual test mode (tools/common/build_config.py: project_layout).
+# Defaults; a project's root config.py may set any of them, and BF_TEST_MODE
+# (0/1) overrides TEST_MODE for one invocation. Test mode changes which RST
+# and catalogues are built, never the implementation.
+TEST_MODE: bool = False
+TEST_DATA_DIR: str = "tests/manual"
+TEST_SOURCE_DIRS: tuple[str, ...] = ("addons",)
+TEST_BUILD_DIR: str = "tests/build"
+TEST_LOCALE_DIR: str = "tests/locale"
+PROJECT_SETTINGS_FILENAME: str = "config.py"
+ENV_TEST_MODE: str = "BF_TEST_MODE"
 PO_CATALOG_NAME: str = "blender_manual"   # gettext_compact value in conf.py
 PO_FILENAME: str = "blender_manual.po"
 

@@ -18,6 +18,7 @@ from resources.images import atomic_copy, inventory, signature
 from resources.generated_assets import language_codes, GENERATED
 from resources.static_assets import collect, package_roots, validate_names, real_dir, reconcile, link_tree
 from resources.legacy_preparation import sync_shared, load_manifest, save_manifest, image_links
+from common.build_config import project_layout
 
 ROOT = 'build-resource-preview-independent'
 MARKER = '.resource-only-v1'
@@ -41,11 +42,29 @@ STABLE_LAYOUT = '.stable-image-links-v1'
 
 
 def managed_root(repo, requested=None):
-    """Resolve an owned output directory directly under the checkout."""
+    """Resolve an owned output directory inside the checkout.
+
+    Production roots sit directly under the checkout (``build``). In Reduced
+    Manual test mode the layout's default root may be nested (``build/tests``);
+    any root must stay out of every source, catalogue and tool tree, and no
+    directory on its path may be hidden or a symbolic link.
+    """
     repo = Path(repo).resolve()
-    root = repo / (ROOT if requested is None else Path(requested))
-    if (root.parent != repo or root.name.startswith('.') or root.is_symlink()
-            or root.name in {'manual', 'locale', 'build_files', 'tools', 'tests'}):
+    layout = project_layout(repo)
+    root = repo / (layout.default_build_root.relative_to(repo) if requested is None and layout.test_mode
+                   else ROOT if requested is None else Path(requested))
+    try:
+        steps = root.relative_to(repo).parts
+    except ValueError:
+        steps = ()
+    protected = {repo/'manual', repo/'locale', repo/'build_files', repo/'tools', repo/'tests',
+                 layout.source_dir, layout.locale_root}
+    chain = [repo.joinpath(*steps[:i]) for i in range(1, len(steps) + 1)]
+    if (not steps or '..' in steps or (len(steps) > 1 and not layout.test_mode)
+            or any(part.startswith('.') for part in steps) or any(p.is_symlink() for p in chain)
+            or any(root == q or q.is_relative_to(root) or root.is_relative_to(q)
+                   for q in protected if not (layout.test_mode and q == repo/'tests'))
+            or (layout.test_mode and root == repo/'tests')):
         raise ValueError(f'Invalid managed build root: {root}')
     marker = root / MARKER
     if root.exists() and (not root.is_dir() or not marker.is_file() or marker.is_symlink()):
@@ -70,7 +89,7 @@ def override_inventory(repo, code, kind):
     """Support both historical locale image directory spellings, never merge collisions."""
     sources = {}
     for name in (('_images','images') if kind=='_images' else (kind,)):
-        src = repo/'locale'/code/name
+        src = project_layout(repo).locale_root/code/name
         if any(p.is_symlink() for p in (src,src.parent,src.parent.parent)):
             raise ValueError(f'Linked override root: {src}')
         incoming = inventory(src, flatten=False)
@@ -93,7 +112,7 @@ def _verify_shared_files(directory, sources, manifest):
 
 def refresh_shared_images(repo, root, codes, paths):
     """Publish a content-only edit to an existing shared image."""
-    return _refresh_shared(repo, root, codes, paths, repo/'manual'/'images', '_images')
+    return _refresh_shared(repo, root, codes, paths, project_layout(repo).source_dir/'images', '_images')
 
 
 def refresh_shared_static(repo, root, codes, paths):
@@ -181,10 +200,11 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
         raise ValueError(f'Refusing unmarked or linked resource root: {root}')
     if shared_readonly and not marker.is_file():
         raise ValueError('Prepare the shared resources before rendering a translated language')
-    for source in (repo/'manual', repo/'manual/images', repo/'build_files', repo/'build_files/theme'):
+    source_dir = project_layout(repo).source_dir
+    for source in (source_dir, source_dir/'images', repo/'build_files', repo/'build_files/theme'):
         if source.is_symlink():
             raise ValueError(f'Linked project source root: {source}')
-    images = inventory(repo/'manual/images', flatten=True)
+    images = inventory(project_layout(repo).source_dir/'images', flatten=True)
     if not images:
         raise ValueError('No source images')
     static = collect([*(package_roots() if roots is None else roots), repo/'build_files/theme'])

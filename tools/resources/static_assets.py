@@ -13,6 +13,7 @@ from time import perf_counter
 
 from resources.images import (BRANCH, LANG, atomic_copy, atomic_json,
                                       inventory, signature, set_link)
+from common.build_config import project_layout
 
 MARKER = '.static-preview-v1'
 GENERATED = {'documentation_options.js', 'language_data.js', 'translations.js',
@@ -137,7 +138,8 @@ def prepare(repo, root, languages, roots=None):
     if any(not LANG.fullmatch(c) or c.casefold() == 'shared' for c in languages) or len({c.casefold() for c in languages}) != len(languages):
         raise ValueError('Invalid language codes')
     sources = collect([*(package_roots() if roots is None else roots), repo / 'build_files/theme'])
-    own = {c: inventory(repo / 'locale' / c / '_static', flatten=False) for c in languages}
+    locale_root = project_layout(repo).locale_root
+    own = {c: inventory(locale_root / c / '_static', flatten=False) for c in languages}
     for files in own.values():
         if any(n in GENERATED or n.endswith(('.jinja', '_t')) for n in files):
             raise ValueError('Generated/template override needs separate policy')

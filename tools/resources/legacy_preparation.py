@@ -25,6 +25,7 @@ from resources.static_assets import (collect, package_roots, validate_names,
     real_dir, reconcile, link_tree, PACKAGES)
 from resources.generated_assets import (GENERATED, REQUIRED, language_codes,
     generate_language, run_sphinx, validate_language, cleanup)
+from common.build_config import project_layout
 
 ROOT_NAME = 'build-resource-preview-unified'
 MARKER = '.unified-preview-v1'
@@ -172,7 +173,8 @@ def prepare(repo, root, languages, *, version='5.4', roots=None,
     guard(repo, root)
     root = root.parent.resolve() / root.name
     codes = language_codes(languages)
-    images = inventory(repo / 'manual/images', flatten=True)
+    layout = project_layout(repo)
+    images = inventory(layout.source_dir / 'images', flatten=True)
     if not images:
         raise ValueError('No images in manual/images')
     static = collect([*(package_roots() if roots is None else roots), repo / 'build_files/theme'])
@@ -181,8 +183,8 @@ def prepare(repo, root, languages, *, version='5.4', roots=None,
         raise ValueError("Static source conflicts with generated asset ownership")
     own = {}
     for code in codes:
-        im = inventory(repo / 'locale' / code / '_images', flatten=False)
-        st = inventory(repo / 'locale' / code / '_static', flatten=False)
+        im = inventory(layout.locale_root / code / '_images', flatten=False)
+        st = inventory(layout.locale_root / code / '_static', flatten=False)
         if any('/' in n for n in im):
             raise ValueError(f'{code}: nested image override needs explicit mapping')
         if any(n.split('/')[0].casefold() in reserved or n.endswith(('.jinja', '_t')) for n in st):

@@ -24,6 +24,7 @@ from resources.prepared_tree import (ACTUAL_MANIFEST, ACTUAL_GENERATED,
     generated_names, native_stemmers, owned_generated, prepare, managed_root)
 from resources.static_assets import package_roots
 from resources.legacy_preparation import load_manifest, save_manifest
+from common.build_config import project_layout
 
 REQUIRED = {'basic.css','copybutton.js','documentation_options.js','language_data.js','pygments.css'}
 
@@ -47,10 +48,11 @@ def input_key(repo, values, roots):
     # No RST or PO content is opened while checking the preparation key. Stat template and configuration inputs,
     # and include installed distribution versions. A package modified in place
     # outside these roots requires --refresh-generated.
-    inputs = [Path(__file__), repo/'manual/conf.py', repo/'tools/translations/sphinx_ui.py',
-              repo/'locale'/values['language']/'LC_MESSAGES/sphinx.po', *native_stemmers()]
+    layout = project_layout(repo)
+    inputs = [Path(__file__), layout.source_dir/'conf.py', repo/'tools/translations/sphinx_ui.py',
+              layout.locale_root/values['language']/'LC_MESSAGES/sphinx.po', *native_stemmers()]
     for base in [repo/'build_files/extensions', repo/'build_files/templates',
-                 repo/'manual/_templates', repo/'build_files/theme',
+                 layout.source_dir/'_templates', repo/'build_files/theme',
                  repo/'tools/common', *roots, *(p.parent for p in roots if p.parent != repo)]:
         if not base.is_dir():
             continue
@@ -252,7 +254,7 @@ def worker(repo, scratch, code, physical_file):
     physical=json.loads(physical_file.read_text())
     out=scratch/code; static=out/'_static'; doctrees=scratch/'.doctrees'/code
     install_audit(scratch)
-    app=Sphinx(srcdir=str(repo/'manual'),confdir=str(repo/'manual'),outdir=str(out),
+    app=Sphinx(srcdir=str(project_layout(repo).source_dir),confdir=str(project_layout(repo).source_dir),outdir=str(out),
                doctreedir=str(doctrees),buildername='html',
                confoverrides={'language':code,'shared_assets_enabled':False,'intersphinx_mapping':{}},
                status=sys.stderr,warning=sys.stderr,freshenv=True,warningiserror=True,

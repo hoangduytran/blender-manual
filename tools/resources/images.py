@@ -14,6 +14,7 @@ import re
 import shutil
 import tempfile
 from time import perf_counter
+from common.build_config import project_layout
 
 MARKER = '.shared-resource-preview-v1'
 BRANCH = 'feature/new_make_for_foreign_languages'
@@ -112,10 +113,11 @@ def prepare(repo: Path, root: Path, languages: list[str]) -> dict:
         raise ValueError('Invalid language code')
     if len({code.casefold() for code in languages}) != len(languages):
         raise ValueError('Case-colliding language codes')
-    sources = inventory(repo / 'manual/images', flatten=True)
+    layout = project_layout(repo)
+    sources = inventory(layout.source_dir / 'images', flatten=True)
     if not sources:
         raise ValueError('No source images found in manual/images')
-    overrides = {code: inventory(repo / 'locale' / code / '_images', flatten=False) for code in languages}
+    overrides = {code: inventory(layout.locale_root / code / '_images', flatten=False) for code in languages}
     for code, files in overrides.items():
         keys = {name.casefold(): name for name in sources}
         for name in files:

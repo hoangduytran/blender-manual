@@ -16,8 +16,21 @@ import sys
 
 from sphinx import version_info as sphinx_version
 
-sys.path.insert(0, os.path.abspath(os.path.join("..", "build_files", "extensions")))
-sys.path.insert(0, os.path.abspath(os.path.join("..", "tools")))
+# The project root is the nearest ancestor holding tools/common/build_config.py:
+# ``..`` for the production Manual (manual/conf.py), ``../..`` for the Reduced
+# Manual (tests/manual/conf.py). Every root-relative value below is written
+# through _UP, so the production values stay byte-identical.
+_CONF_DIR = os.path.dirname(os.path.abspath(__file__))
+_candidate = os.path.dirname(_CONF_DIR)
+while not os.path.isfile(os.path.join(_candidate, "tools", "common", "build_config.py")):
+    if os.path.dirname(_candidate) == _candidate:
+        raise RuntimeError(f"no project root (tools/common/build_config.py) above {_CONF_DIR}")
+    _candidate = os.path.dirname(_candidate)
+_ROOT = _candidate
+_UP = os.path.relpath(_ROOT, _CONF_DIR).replace(os.sep, "/")
+
+sys.path.insert(0, os.path.join(_ROOT, "build_files", "extensions"))
+sys.path.insert(0, os.path.join(_ROOT, "tools"))
 
 # -- Canonical build configuration -------------------------------------------
 #
@@ -36,7 +49,7 @@ sys.path.insert(0, os.path.abspath(os.path.join("..", "tools")))
 from common.build_config import sphinx_config_for_this_process  # noqa: E402
 
 _build_config, _language_config, _sv = sphinx_config_for_this_process(
-    os.environ, os.path.abspath("..")
+    os.environ, _ROOT
 )
 
 # Sphinx errors out on single threaded builds see T86621
@@ -136,7 +149,7 @@ if "latex" in sys.argv:
     image_converter = "magick"
 
 # Add any paths that contain templates here, relative to this directory.
-templates_path = ["../build_files/templates"]
+templates_path = [f"{_UP}/build_files/templates"]
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
@@ -188,7 +201,7 @@ language = _sv["language"]
 # `sphinx-build -b gettext` invocations need to add it manually.
 if tags.has("legacy_gettext"):  # noqa: F821 (`tags` is injected by Sphinx)
     # Translator workflow: emit a monolithic blender_manual.pot.
-    locale_dirs = ["../locale/"]
+    locale_dirs = [os.path.relpath(_build_config.locale_root, _CONF_DIR).replace(os.sep, "/") + "/"]
     gettext_compact = "blender_manual"
 else:
     # Runtime build: shards win, canonical locale/ is a fallback.
@@ -306,12 +319,12 @@ html_baseurl = "https://docs.blender.org/manual/en/latest/"
 # or URL that points an image file for the logo.
 #
 # Socket logo from: https://www.blender.org/about/logo
-html_logo = "../build_files/theme/blender-logo.svg"
+html_logo = f"{_UP}/build_files/theme/blender-logo.svg"
 
 # If given, this must be the name of an image file
 # (path relative to the configuration directory) that is the favicon of
 # the docs, or URL that points an image file for the favicon.
-html_favicon = "../build_files/theme/favicon.png"
+html_favicon = f"{_UP}/build_files/theme/favicon.png"
 
 html_js_files = ["js/reading_hints.js"]
 
@@ -331,7 +344,7 @@ if html_theme == "furo":
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ["../build_files/theme"]
+html_static_path = [f"{_UP}/build_files/theme"]
 
 # Shared-assets policy: image localization is handled by same-path files under
 # locale/<lang>/_images, not by Sphinx's foo.<lang>.png convention. This keeps

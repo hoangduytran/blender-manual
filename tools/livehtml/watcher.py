@@ -21,7 +21,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
-from common.build_config import ManagedBuildOptions
+from common.build_config import ManagedBuildOptions, project_layout
 from common.constants import (
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS,
 )
@@ -91,17 +91,19 @@ class Batch:
 class Routing:
     def __init__(self, repo, codes, roots, *, build_root=None):
         self.repo, self.codes, self.roots = repo, codes, tuple(roots)
-        self.image_roots = {repo/'manual/images':None}
+        layout = project_layout(repo)
+        self.source, self.locale = layout.source_dir, layout.locale_root
+        self.image_roots = {self.source/'images':None}
         self.static_roots = [repo/'build_files/theme', *roots]
         self.config_roots = [p.parent for p in roots]
         spec = importlib.util.find_spec('sphinx')
         if spec and spec.origin: self.config_roots.append(Path(spec.origin).resolve().parent/'locale')
         for c in codes:
-            self.image_roots.update({repo/'locale'/c/'images':c, repo/'locale'/c/'_images':c})
-            self.static_roots.append(repo/'locale'/c/'_static')
+            self.image_roots.update({self.locale/c/'images':c, self.locale/c/'_images':c})
+            self.static_roots.append(self.locale/c/'_static')
         self.build_root = repo / ROOT if build_root is None else build_root
         self.control = self.build_root / CONTROL
-        candidates = {p for p in (repo/'manual',repo/'locale',repo/'build_files',repo/'tools',self.control,*self.config_roots,*roots) if p.is_dir()}
+        candidates = {p for p in (self.source,self.locale,repo/'build_files',repo/'tools',self.control,*self.config_roots,*roots) if p.is_dir()}
         self.watch_roots = sorted(p for p in candidates if not any(q!=p and below(p,q) is not None for q in candidates))
 
     def route(self, paths, *, modifications=()):
@@ -132,31 +134,36 @@ class Routing:
             rel = below(p,self.repo)
             if rel is None: continue
             parts=rel.parts
-            if parts and parts[0]=='locale' and len(parts)>=3 and parts[1] in self.codes and p.suffix=='.po':
-                if parts[2:] == ('LC_MESSAGES', 'sphinx.po'):
+            # Source and catalogue names are relative to the layout's roots
+            # (manual/ and locale/, or the Reduced Manual's test roots).
+            source = below(p, self.source)
+            locale = below(p, self.locale)
+            if locale is not None and len(locale.parts)>=2 and locale.parts[0] in self.codes and p.suffix=='.po':
+                if locale.parts[1:] == ('LC_MESSAGES', 'sphinx.po'):
                     b.resources.add(p)
-                    b.documents.add(parts[1])
+                    b.documents.add(locale.parts[0])
                 else:
-                    b.po.add(parts[1])
+                    b.po.add(locale.parts[0])
                 continue
-            if parts and parts[0]=='manual' and p.suffix in {'.rst','.txt','.inc','.frag'}:
-                b.sources.add(Path(*parts[1:]).as_posix()); continue
-            if parts in {('manual',), ('locale',), ('build_files',), ('tools',)}:
+            if source is not None and source.parts and p.suffix in {'.rst','.txt','.inc','.frag'}:
+                b.sources.add(source.as_posix()); continue
+            if p in {self.source, self.locale} or parts in {('build_files',), ('tools',)}:
                 b.configuration = True
                 b.resources.add(p)
                 b.documents.update(self.codes)
                 continue
-            if len(parts) > 1 and parts[0] == 'manual' and p not in modifications and (
+            if source is not None and source.parts and p not in modifications and (
                 p.is_dir() or (not p.suffix and not p.exists())
             ):
-                b.sources.add(Path(*parts[1:]).as_posix() + '/')
+                b.sources.add(source.as_posix() + '/')
                 continue
-            if parts and parts[0] in {'manual','tools','build_files'} and p.suffix in {'.py','.jinja','.html','.xml','.rst','.txt','.inc'}:
+            if ((source is not None and source.parts) or (parts and parts[0] in {'tools','build_files'})) \
+                    and p.suffix in {'.py','.jinja','.html','.xml','.rst','.txt','.inc'}:
                 b.configuration=True; b.resources.add(p); b.documents.update(self.codes)
                 continue
-            if len(parts) > 1 and parts[0] == 'manual':
+            if source is not None and source.parts:
                 # Includes and literalincludes can reference arbitrary suffixes.
-                b.sources.add(Path(*parts[1:]).as_posix())
+                b.sources.add(source.as_posix())
         return b
 
 
@@ -273,7 +280,7 @@ def save_geometry_changes(root,router,paths,images):
     for owner,name in wanted:
         key=geometry_key(owner,name)
         if owner is None: path=root/'shared/_images'/name
-        else: path=next((router.repo/'locale'/owner/k/name for k in ('_images','images') if (router.repo/'locale'/owner/k/name).is_file()),None)
+        else: path=next((router.locale/owner/k/name for k in ('_images','images') if (router.locale/owner/k/name).is_file()),None)
         if path is None or not path.is_file(): new.pop(key,None)
         else:
             geom=images.get((owner,name))
@@ -297,7 +304,7 @@ def image_delta(router, paths, previous, *, published_images=None):
         for n in names:
             if code is not None:
                 # Respect both accepted alias directories on removal/rename.
-                candidates=[router.repo/'locale'/code/k/n for k in ('_images','images')]
+                candidates=[router.locale/code/k/n for k in ('_images','images')]
                 p=next((p for p in candidates if p.is_file()),None)
             elif published_images is not None:
                 p = published_images / n
@@ -512,7 +519,7 @@ class Coordinator:
         exact_sources = False
         if typed and self.source_inventory is not None and b.sources:
             try:
-                structural = {name for name in b.sources if self.router.repo / 'manual' / name not in modifications}
+                structural = {name for name in b.sources if self.router.source / name not in modifications}
                 b.sources, updates = self.source_inventory.classify(b.sources, self.source_updates, structural)
             except (OSError, ValueError) as exc:
                 print(f'STAGE6 using native Sphinx discovery: source inventory uncertain ({exc})', flush=True)
@@ -523,7 +530,7 @@ class Coordinator:
                 self.source_updates.update(updates)
                 exact_sources = True
         if self.track_documents and any(
-            name.endswith('/') or (self.router.repo/'manual'/name).is_symlink() for name in b.sources
+            name.endswith('/') or (self.router.source/name).is_symlink() for name in b.sources
         ):
             # A moved tree or linked source may have unwatched dependencies.
             # Restart verification establishes a new trusted inventory.
@@ -557,7 +564,7 @@ class Coordinator:
                     prior_resource_versions = self.pending_resource_reload.copy()
                     new_resource_versions = serving_call(
                         self.browser_endpoint, 'resource_versions', languages=sorted(self.router.codes))
-                    locale = self.router.repo / 'locale'
+                    locale = self.router.locale
                     relatives = [below(path, locale) for path in b.resources]
                     possible = new_resource_versions.keys()
                     if scoped_resources and all(
@@ -605,7 +612,7 @@ class Coordinator:
                     if isinstance(generated, dict):
                         codes.update(code for code, info in generated.items() if info['generated_writes'])
                     for path in b.resources:
-                        relative = below(path, self.router.repo/'locale')
+                        relative = below(path, self.router.locale)
                         if relative is not None and relative.parts and relative.parts[0] in self.router.codes:
                             codes.add(relative.parts[0])
                     for code in sorted(codes):
@@ -628,7 +635,7 @@ class Coordinator:
             scoped_source = (not retrying and not (b.resources or b.configuration or b.documents)
                              and (exact_sources and bool(b.sources) or (
                                  not b.po and len(b.sources) == 1
-                                 and all(name.endswith('.rst') and self.router.repo/'manual'/name in modifications
+                                 and all(name.endswith('.rst') and self.router.source/name in modifications
                                          for name in b.sources)
                              )))
 

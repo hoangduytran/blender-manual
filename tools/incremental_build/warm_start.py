@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from resources.legacy_preparation import load_manifest, save_manifest
+from common.build_config import project_layout
 
 RECEIPT = '.warm-start-v1.json'
 DEPENDENCIES = '.external-dependencies-v1.json'
@@ -83,7 +84,7 @@ def inputs(config, codes, package_roots, *, source_links=None, source_signatures
             except metadata.PackageNotFoundError:
                 records.append((package, None))
         for base in (config.source_dir, repo/'build_files', repo/'tools',
-                     *(repo/'locale'/code for code in codes), *sorted(package_roots)):
+                     *(project_layout(repo).locale_root/code for code in codes), *sorted(package_roots)):
             if base.exists():
                 tree = _tree(base, source_links=source_links if base == config.source_dir else None)
                 if base == config.source_dir and source_signatures is not None:

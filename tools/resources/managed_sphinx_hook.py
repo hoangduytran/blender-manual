@@ -6,6 +6,7 @@ from resources.prepared_tree import MARKER, owned_generated, override_inventory
 from resources.legacy_preparation import load_manifest
 from resources.images import signature
 from resources.urls import page_context
+from common.build_config import project_layout, project_root_for
 
 
 def scope(app):
@@ -117,7 +118,7 @@ def resource_layout(out):
 def _published_overrides(out):
     try:
         record = load_manifest(out / '.prepared-overrides.json')
-        source = out.parent.parent / 'locale' / out.name
+        source = project_layout(project_root_for(out, out.parent.parent)).locale_root / out.name
         overrides = {}
         for kind in ('_images', '_static'):
             roots = (source / kind, source / 'images') if kind == '_images' else (source / kind,)

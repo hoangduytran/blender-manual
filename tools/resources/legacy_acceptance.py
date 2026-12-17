@@ -20,6 +20,7 @@ from resources.images import BRANCH, atomic_copy, atomic_json, set_link
 from resources.static_assets import collect, package_roots
 from resources.sphinx_guard import digest
 from resources.legacy_sphinx_hook import RECEIPT
+from common.build_config import project_layout
 
 ROOTS = ('build-resource-stage5-native', 'build-resource-stage5-managed')
 MARKER = '.stage5-manual-v1'
@@ -148,7 +149,7 @@ def run(repo, languages):
         raise ValueError(f'Expected {BRANCH}, found {branch}')
     for code in codes:
         for kind in ('_images','_static'):
-            if any(p.is_file() or p.is_symlink() for p in (repo/'locale'/code/kind).rglob('*')):
+            if any(p.is_file() or p.is_symlink() for p in (project_layout(repo).locale_root/code/kind).rglob('*')):
                 raise ValueError(f'Override present: {code}/{kind}; Stage 5A baseline comparison cannot use it yet')
     native,managed=(marked_root(repo,n) for n in ROOTS)
     # Fresh output is mandatory: native builds must not write through old links.

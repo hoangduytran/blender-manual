@@ -13,6 +13,7 @@ from sphinx_intl.catalog import load_po
 
 from common.constants import I18N_SHARDS_DIRNAME, LOCALE_DIR
 from resources.prepared_tree import managed_root
+from common.build_config import project_layout, project_root_for
 
 
 def _source_version(source):
@@ -57,8 +58,8 @@ def _initialize(app, original):
         return original(app)
 
     srcdir = Path(app.srcdir)
-    repo = srcdir.parent
-    source_root = repo / "locale"
+    repo = project_root_for(srcdir, srcdir.parent)
+    source_root = project_layout(repo).locale_root
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", code):
         raise ValueError(f"Invalid Sphinx language: {code}")
     source = source_root / code / "LC_MESSAGES" / "sphinx.po"

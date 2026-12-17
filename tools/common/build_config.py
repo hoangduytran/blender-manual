@@ -34,6 +34,7 @@ Design and the evidence behind every decision:
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hashlib
 import json
 import os
@@ -43,6 +44,13 @@ from pathlib import Path
 from typing import Any
 
 from common.constants import (  # type: ignore[import-not-found]
+    ENV_TEST_MODE,
+    PROJECT_SETTINGS_FILENAME,
+    TEST_BUILD_DIR,
+    TEST_DATA_DIR,
+    TEST_LOCALE_DIR,
+    TEST_MODE,
+    TEST_SOURCE_DIRS,
     AUTOBUILD_IGNORE_PATTERNS,
     BUILD_CONFIG_SCHEMA_VERSION,
     BUILD_CONFIG_SNAPSHOT_FILENAME,
@@ -228,6 +236,118 @@ def _jsonable(value: Any) -> Any:
 # ---------------------------------------------------------------------------
 # Language discovery and normalisation (the single implementation)
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Project layout: production Manual or Reduced Manual test mode
+# ---------------------------------------------------------------------------
+
+_SETTING_DEFAULTS = {
+    "TEST_MODE": TEST_MODE,
+    "TEST_DATA_DIR": TEST_DATA_DIR,
+    "TEST_SOURCE_DIRS": TEST_SOURCE_DIRS,
+    "TEST_BUILD_DIR": TEST_BUILD_DIR,
+    "TEST_LOCALE_DIR": TEST_LOCALE_DIR,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectLayout:
+    """Where one project's RST, catalogues and default build root live.
+
+    The only place that decides between the production Manual and the
+    Reduced Manual. Every tool that needs ``manual/`` or ``locale/`` asks
+    :func:`project_layout` instead of joining the names itself.
+    """
+
+    root: Path
+    test_mode: bool
+    source_dir: Path
+    locale_root: Path
+    default_build_root: Path
+    test_source_dirs: tuple[str, ...]
+
+
+def _project_settings(root: Path) -> dict[str, Any]:
+    """Literal assignments of the TEST_* names in ``<root>/config.py``.
+
+    Read with :mod:`ast`, never executed: the file supplies values, it does
+    not become a second configuration authority.
+    """
+    import ast
+
+    settings = dict(_SETTING_DEFAULTS)
+    path = root / PROJECT_SETTINGS_FILENAME
+    if not path.is_file():
+        return settings
+    tree = ast.parse(path.read_text(encoding=FILE_ENCODING), filename=str(path))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id
+            if name in settings:
+                value = ast.literal_eval(node.value)
+                settings[name] = tuple(value) if name == "TEST_SOURCE_DIRS" else value
+    return settings
+
+
+def _inside(path: Path, root: Path) -> Path:
+    resolved = (root / path).resolve()
+    if not resolved.is_relative_to(root):
+        raise BuildConfigError(f"test-mode path {path} must stay inside the project root {root}")
+    return resolved
+
+
+def project_layout(
+    project_root: str | os.PathLike[str],
+    environ: Mapping[str, str] | None = None,
+    *,
+    test_mode: bool | None = None,
+) -> ProjectLayout:
+    """Resolve the layout of *project_root*.
+
+    *test_mode* (a stored build input) wins, then ``BF_TEST_MODE`` in
+    *environ*, then ``TEST_MODE`` in the root's ``config.py``; the default is
+    the production layout, unchanged.
+    """
+    root = Path(project_root).resolve()
+    if test_mode is None:
+        raw = (os.environ if environ is None else environ).get(ENV_TEST_MODE)
+        return _cached_layout(root, None if raw is None or not raw.strip() else _flag({"v": raw}, "v", False))
+    return _cached_layout(root, bool(test_mode))
+
+
+def project_root_for(path: str | os.PathLike[str], default: str | os.PathLike[str] | None = None) -> Path:
+    """The nearest ancestor of *path* (inclusive) that holds this tool tree.
+
+    *default* is returned for a tree without ``tools/`` (unit-test fixtures
+    that lay out only ``manual/`` and ``locale/``).
+    """
+    candidate = Path(path).resolve()
+    for folder in (candidate, *candidate.parents):
+        if (folder / "tools" / "common" / "build_config.py").is_file():
+            return folder
+    if default is not None:
+        return Path(default).resolve()
+    raise BuildConfigError(f"no project root (tools/common/build_config.py) above {path}")
+
+
+@functools.lru_cache(maxsize=32)
+def _cached_layout(root: Path, test_mode: bool | None) -> ProjectLayout:
+    """Resolved once per root and mode for the life of the process."""
+    settings = _project_settings(root)
+    if test_mode is None:
+        test_mode = bool(settings["TEST_MODE"])
+    if not test_mode:
+        return ProjectLayout(root, False, root / RST_SOURCE_DIR, root / LOCALE_DIR,
+                             root / DEFAULT_BUILD_ROOT, ())
+    source = _inside(Path(settings["TEST_DATA_DIR"]), root)
+    locale = _inside(Path(settings["TEST_LOCALE_DIR"]), root)
+    build = _inside(Path(settings["TEST_BUILD_DIR"]), root)
+    for writable in (build, locale):
+        for production in (root / RST_SOURCE_DIR, root / LOCALE_DIR):
+            if writable == production or writable.is_relative_to(production) or production.is_relative_to(writable):
+                raise BuildConfigError(f"test-mode path {writable} overlaps the production tree {production}")
+    return ProjectLayout(root, True, source, locale, build, tuple(settings["TEST_SOURCE_DIRS"]))
+
 
 def detect_available_languages(locale_root: Path, domain: str = PO_CATALOG_NAME) -> tuple[str, ...]:
     """English plus every ``<locale_root>/<code>/LC_MESSAGES/<domain>.po``, sorted.
@@ -487,6 +607,7 @@ class MultiLanguageBuildConfig:
     environment_git: bool = False
     environment_git_authoritative: bool = False
     path_for_private_git_livehtml: Path = Path(DEFAULT_PRIVATE_GIT_LIVEHTML)
+    test_mode: bool = False
 
     # ----- construction ---------------------------------------------------
 
@@ -511,13 +632,17 @@ class MultiLanguageBuildConfig:
         environment_git: bool = False,
         environment_git_authoritative: bool = False,
         path_for_private_git_livehtml: str | os.PathLike[str] = DEFAULT_PRIVATE_GIT_LIVEHTML,
+        test_mode: bool | None = None,
         _available_languages: Sequence[str] | None = None,
         _po_stats: Mapping[str, tuple[int, int] | None] | None = None,
     ) -> "MultiLanguageBuildConfig":
         """Resolve explicit inputs into the record. The only constructor path
         besides ``from_json`` (which calls this with the stored inputs)."""
         root = Path(project_root).resolve()
-        source_dir = root / RST_SOURCE_DIR
+        layout = project_layout(root, test_mode=test_mode)
+        source_dir = layout.source_dir
+        if layout.test_mode and Path(build_root) == Path(DEFAULT_BUILD_ROOT):
+            build_root = layout.default_build_root
         build_dir = Path(build_root)
         build_dir = (build_dir if build_dir.is_absolute() else root / build_dir).resolve()
         private_git = Path(path_for_private_git_livehtml)
@@ -528,7 +653,7 @@ class MultiLanguageBuildConfig:
             for protected in (root, build_dir)
         ):
             raise BuildConfigError("Private LiveHTML Git storage must be separate from the checkout and build root.")
-        locale_root = root / LOCALE_DIR
+        locale_root = layout.locale_root
         available = (
             tuple(_available_languages)
             if _available_languages is not None
@@ -582,6 +707,7 @@ class MultiLanguageBuildConfig:
             environment_git=bool(environment_git),
             environment_git_authoritative=bool(environment_git_authoritative),
             path_for_private_git_livehtml=private_git,
+            test_mode=layout.test_mode,
         )
 
     @classmethod
@@ -617,6 +743,7 @@ class MultiLanguageBuildConfig:
             "path_for_private_git_livehtml": _text(
                 environ, "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML", DEFAULT_PRIVATE_GIT_LIVEHTML),
         }
+        inputs["test_mode"] = project_layout(project_root, environ).test_mode
         inputs.update(overrides)
         return cls.from_inputs(project_root, **inputs)
 
@@ -872,6 +999,8 @@ class MultiLanguageBuildConfig:
             "environment_git": self.environment_git,
             "environment_git_authoritative": self.environment_git_authoritative,
             "path_for_private_git_livehtml": str(self.path_for_private_git_livehtml),
+            # Stored only in test mode, so production snapshots stay byte-identical.
+            **({"test_mode": True} if self.test_mode else {}),
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -930,6 +1059,7 @@ class MultiLanguageBuildConfig:
                 f"expected {BUILD_CONFIG_SCHEMA_VERSION}"
             )
         inputs = dict(data["inputs"])
+        inputs.setdefault("test_mode", False)
         available = inputs.pop("available_languages")
         po_stats = {code: (tuple(v) if v else None) for code, v in inputs.pop("po_stats", {}).items()}
         return cls.from_inputs(
