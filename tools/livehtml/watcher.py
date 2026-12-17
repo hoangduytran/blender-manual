@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
 from common.build_config import ManagedBuildOptions, project_layout
 from common.constants import (
+    ENV_ENVIRONMENT_GIT_COMPACT,
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS,
 )
 from livehtml.serving import serving_call, verified_search_seed
@@ -52,7 +53,7 @@ def below(path, parent):
 def marked_root(repo, build_root=None):
     root = managed_root(repo, build_root)
     if not root.exists():
-        root.mkdir(); (root/MARKER).touch()
+        root.mkdir(parents=True); (root/MARKER).touch()  # nested only in test mode (managed_root)
     return root
 
 
@@ -438,8 +439,9 @@ class SearchUpdate:
 class Coordinator:
     def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None,
                  background_search=False, invalidate_warm=None, track_documents=False, refresh_checksums=None,
-                 source_inventory=None, browser_endpoint=None):
+                 source_inventory=None, browser_endpoint=None, after_batch=None):
         self.router=router; self.root=router.build_root; self.prepare=prepare; self.build=build
+        self.after_batch = after_batch
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
         self.reload=reload
         self.publish_search = publish_search
@@ -698,6 +700,12 @@ class Coordinator:
                 self.pending_resource_reload.clear()
             self.batch_open = False
             print('STAGE6 batch complete', flush=True)
+            if self.after_batch is not None:
+                # Idle-point upkeep (no render in flight); never fails the batch.
+                try:
+                    self.after_batch()
+                except Exception as exc:  # noqa: BLE001
+                    print(f'STAGE6 after-batch upkeep failed: {exc}', flush=True)
             return True
         except Exception as exc:
             self.counters['failed_batches']+=1
@@ -794,6 +802,25 @@ def run_live(args,config,launcher):
                 print(f'LiveHTML environment Git retention {code}: {json.dumps(report, sort_keys=True)}', flush=True)
             if store.maintain():
                 print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
+
+        def compact_environment_git():
+            """Bound each store's pack count between renders (one pack per save)."""
+            from translations.environment_authority import read_pin, store_for_pin
+            from translations.environment_git import for_language
+            from translations.smart_mo_compile import ShardRunConfig
+
+            for code in codes:
+                if not config.for_language(code).is_translated:
+                    continue
+                shard = ShardRunConfig.from_build_config(config, code)
+                pin = read_pin(shard)
+                store = store_for_pin(shard, pin) if pin is not None else for_language(config, code)
+                if not store.repo.is_dir():
+                    continue
+                report = store.compact()
+                if report is not None:
+                    print(f'LiveHTML environment Git compaction {code}: {json.dumps(report, sort_keys=True)}',
+                          flush=True)
 
         def bootstrap_environment_git(code):
             from sphinx.application import ENV_PICKLE_FILENAME
@@ -1177,7 +1204,9 @@ def run_live(args,config,launcher):
                                           publish_search=publish_search, background_search=fast and not synchronized,
                                           invalidate_warm=invalidate_warm if fast else None,
                                           track_documents=options.managed and verified and not source_links,
-                                          refresh_checksums=refresh_checksums if fast and verified and not source_links else None)
+                                          refresh_checksums=refresh_checksums if fast and verified and not source_links else None,
+                                          after_batch=compact_environment_git if config.environment_git
+                                          and os.environ.get(ENV_ENVIRONMENT_GIT_COMPACT, '1') != '0' else None)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
                 argv = [*argv, '--stage6-external-watch']

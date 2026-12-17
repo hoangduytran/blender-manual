@@ -63,11 +63,12 @@ class Soak:
     def __init__(self, opts):
         self.opts = opts
         self.checkout = opts.checkout.resolve()
-        self.root = self.checkout / 'author-preview'
+        self.root = self.checkout / opts.build_root
+        self.page = opts.page
         self.out = opts.out.resolve()
         self.proc = None
         self.log = None
-        self.po = {lang: self.checkout / 'locale' / lang / 'LC_MESSAGES' / 'blender_manual.po' for lang in LANGS}
+        self.po = {lang: self.checkout / opts.locale_dir / lang / 'LC_MESSAGES' / 'blender_manual.po' for lang in LANGS}
         self.original = {lang: path.read_bytes() for lang, path in self.po.items()}
         self.modified = set()
         self.saves = {}
@@ -75,7 +76,7 @@ class Soak:
         self.grouped = importlib.util.module_from_spec(spec)
         sys.path.insert(0, str(opts.bench))
         spec.loader.exec_module(self.grouped)
-        groups = json.loads((opts.bench / 'qualified-real-workloads.json').read_text())
+        groups = json.loads((opts.workloads or opts.bench / 'qualified-real-workloads.json').read_text())
         self.workloads = {group[0]['language']: group for group in groups}
         self.env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1',
                     'PYTHONDONTWRITEBYTECODE': '1'}
@@ -92,7 +93,7 @@ class Soak:
             self.port = sock.getsockname()[1]
         self.log = self.out / f'watcher-{label}.log'
         stream = self.log.open('w')
-        command = [sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'liveall', '--build-root', 'author-preview',
+        command = [sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'liveall', '--build-root', self.opts.build_root,
                    '--langs', 'en,vi,fr', '--jobs', 'auto', '--local', '--no-open', '--port', str(self.port)]
         self.proc = subprocess.Popen(command, cwd=self.checkout, env=self.env, stdout=stream,
                                      stderr=subprocess.STDOUT, start_new_session=True)
@@ -169,7 +170,7 @@ class Soak:
         """
         saves = self.saves.get(lang, 0)
         self.saves[lang] = saves + 1
-        group = next(item for item in self.workloads[lang] if item['doc'] == PAGE)
+        group = next(item for item in self.workloads[lang] if item['doc'] == self.page)
         pool = group['entries']
         start = (saves // 2) * 5
         chosen = [pool[(start + offset) % len(pool)] for offset in range(min(5, len(pool)))]
@@ -297,14 +298,14 @@ class Soak:
         # The restart re-anchors the receipts natively, so the retention-kill
         # step needs the last pins of the rounds explicitly.
         (self.out / 'last-pins.txt').write_text(''.join(f'--pin {lang}={pin}\n' for lang, pin in pins.items() if pin))
-        pages = {lang: self.get(f'/{lang}/modeling/geometry_nodes/performance.html')[1] for lang in LANGS}
+        pages = {lang: self.get(f'/{lang}/{self.page}.html')[1] for lang in LANGS}
         self.stop()
         summary['restart']['startup_s'] = round(self.start('2'), 2)
         log = self.text()
         summary['restart']['retention'] = re.findall(r'LiveHTML environment Git retention (\w+): (\{.*\})', log)
         summary['restart']['unavailable'] = 'environment Git unavailable' in log
         summary['restart']['pins_kept'] = {lang: self.state(lang)['pin'] == pins[lang] for lang in LANGS}
-        after = {lang: self.get(f'/{lang}/modeling/geometry_nodes/performance.html')[1] for lang in LANGS}
+        after = {lang: self.get(f'/{lang}/{self.page}.html')[1] for lang in LANGS}
         for lang in LANGS:
             (self.out / f'page-{lang}-before-restart.html').write_bytes(pages[lang])
             (self.out / f'page-{lang}-after-restart.html').write_bytes(after[lang])
@@ -323,7 +324,7 @@ class Soak:
         environment = {key: value for key, value in self.env.items()
                        if key not in (*GIT_FLAGS, 'BF_PATH_FOR_PRIVATE_GIT_LIVEHTML')}
         started = time.monotonic()
-        result = subprocess.run([sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'build', '--build-root', 'author-preview',
+        result = subprocess.run([sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'build', '--build-root', self.opts.build_root,
                                  '--langs', 'en,vi,fr', '--jobs', 'auto', '--local'], cwd=self.checkout,
                                 env=environment, capture_output=True, text=True)
         (self.out / 'native-rollback.log').write_text(result.stdout + result.stderr)
@@ -403,8 +404,13 @@ def main():
     parser.add_argument('--idle', type=float, default=120)
     parser.add_argument('--warmup', type=int, default=4)
     parser.add_argument('--pause', type=float, default=2.0, help='seconds between rounds')
+    # Reduced Manual (tools/reduced_manual/fixture.py): build/tests, tests/locale, its own workloads.
+    parser.add_argument('--build-root', default='author-preview')
+    parser.add_argument('--locale-dir', default='locale')
+    parser.add_argument('--page', default=PAGE)
+    parser.add_argument('--workloads', type=Path, help='default: BENCH/qualified-real-workloads.json')
     opts = parser.parse_args()
-    if not (opts.checkout / '.conductor-soak-owned').is_file():
+    if not any((opts.checkout / name).is_file() for name in ('.conductor-soak-owned', '.reduced-manual-owned')):
         raise SystemExit('Refusing to run outside a marked disposable soak checkout')
     soak = Soak(opts)
     try:

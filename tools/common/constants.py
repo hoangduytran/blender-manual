@@ -83,6 +83,9 @@ ENV_SHARED_ROOT: str = "BF_SHARED_ROOT"
 ENV_SHARED_OVERRIDE_ROOT: str = "BF_SHARED_OVERRIDE_ROOT"
 ENV_LIVE: str = "BF_LIVE"
 ENV_LIVEHTML_MIHR: str = "BF_LIVEHTML_MIHR"
+# In-session environment Git compaction after each batch; on by default whenever
+# environment Git is enabled. "0" disables it (comparison runs only).
+ENV_ENVIRONMENT_GIT_COMPACT: str = "BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT"
 ENV_MIHR_FRAGMENT: str = "BF_LIVEHTML_MIHR_FRAGMENT"
 ENV_MIHR_AUTHORITATIVE: str = "BF_LIVEHTML_MIHR_AUTHORITATIVE"
 ENV_MIHR_GROUPED: str = "BF_LIVEHTML_MIHR_GROUPED"

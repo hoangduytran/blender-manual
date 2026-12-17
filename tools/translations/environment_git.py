@@ -25,6 +25,9 @@ SCHEMA = 1
 # Startup retention: receipt pins kept, and pack count that forces a rewrite.
 RETAINED_PINS = 64
 RETENTION_PACKS = 128
+# In-session compaction threshold (CP-2 Git policy comparison: every 16 saves kept the
+# per-save cost flat at ~100 ms over 1,200 saves; each run ~100 ms, max 133 ms).
+COMPACT_PACKS = 16
 _NATIVE_IMPORT_LOCK = RLock()
 
 
@@ -467,6 +470,40 @@ class EnvironmentGit:
             return dict(pins_before=len(pins), pins_dropped=len(dropped), packs_before=pack_count,
                         packs_after=len(list(packs.glob('pack-*.pack'))), damaged_copies=len(damaged),
                         temporary_files_removed=len(temporary))
+
+    def compact(self, *, minimum_packs=COMPACT_PACKS):
+        """Bound the pack count during a session without retiring history.
+
+        Every save adds one pack, and each Git process's cost grows with the
+        number of packs (measured: +69 ms per save after 1,200 saves). Once
+        *minimum_packs* packs exist, ``git repack --geometric=2 -d`` rolls the
+        small packs into larger ones, so each run touches little data, and
+        ``--write-midx`` refreshes the pack lookup table. No ref is deleted and
+        rolled-up packs keep all their objects, so every pinned revision stays
+        readable. Git writes and syncs the new pack before deleting the packs
+        it replaces; an interrupted run leaves the old packs complete plus
+        temporary files, which this method (and :meth:`retain`) removes under
+        the store lock. Call between renders: it holds the store lock.
+        """
+        started = time.perf_counter()
+        with self._locked():
+            packs = self.repo / 'objects' / 'pack'
+            temporary = [path for path in packs.glob('tmp_*') if path.is_file()]
+            for path in temporary:
+                path.unlink()
+            before = len(list(packs.glob('pack-*.pack')))
+            if before < minimum_packs:
+                if temporary:
+                    _sync(packs, directory=True)
+                return None
+            self._git('repack', '--geometric=2', '-d', '-q', '--write-midx', '--no-write-bitmap-index')
+            _sync(packs, directory=True)
+            head = self._head()
+            if head != ZERO:
+                self._manifest(head)
+            return dict(packs_before=before, packs_after=len(list(packs.glob('pack-*.pack'))),
+                        temporary_files_removed=len(temporary),
+                        ms=round((time.perf_counter() - started) * 1000, 1))
 
     def maintain(self, *, minimum_packs=128):
         """Refresh the pack lookup table at startup without retiring history."""

@@ -2,11 +2,22 @@
 import os
 from pathlib import Path, PurePosixPath
 from stat import S_ISLNK, S_ISREG
-from resources.prepared_tree import MARKER, owned_generated, override_inventory
+from resources.prepared_tree import MARKER, managed_root, owned_generated, override_inventory
 from resources.legacy_preparation import load_manifest
 from resources.images import signature
 from resources.urls import page_context
 from common.build_config import project_layout, project_root_for
+
+
+def _managed_root_of_project(app, root):
+    """*root* is a managed build root of the project that owns the sources
+    (directly under the checkout, or the test layout's nested root)."""
+    srcdir = Path(app.srcdir).resolve()
+    repo = project_root_for(srcdir, srcdir.parent)
+    try:
+        return managed_root(repo, root.resolve().relative_to(repo)) == root.resolve()
+    except ValueError:
+        return False
 
 
 def scope(app):
@@ -15,7 +26,7 @@ def scope(app):
     code = app.config.language or 'en'
     if (root.is_symlink() or out.is_symlink()
             or out.name != code or app.builder.name != 'html'
-            or root.parent.resolve() != Path(app.srcdir).resolve().parent
+            or not _managed_root_of_project(app, root)
             or not (root/MARKER).is_file() or (root/MARKER).is_symlink()
             or getattr(app.config, 'shared_assets_enabled', True)):
         raise RuntimeError('Stage 5D refused unmarked, linked or legacy-enabled output')
