@@ -78,9 +78,7 @@ else
         --build-root author-preview --langs en,vi,fr --jobs auto --local ) > "$EVIDENCE/normalize.log" 2>&1
 fi
 # As the benchmark harness does before every lane: a one-shot build with the
-# live configuration, so the environment the renderer loads matches the
-# LiveHTML configuration (otherwise every save falls back to native; see
-# ledger P12). Git is disabled here, so it also clears earlier pins.
+# MIHR and fast-path flags (Git disabled, so it also clears earlier pins).
 ( cd "$CHECKOUT" && /usr/bin/time -p env BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1 BF_LIVEHTML_FAST=1 \
     "$PY" -B tools/launcher.py build --build-root author-preview --langs en,vi,fr --jobs auto --local ) \
     > "$EVIDENCE/warm-build.log" 2>&1
