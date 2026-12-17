@@ -143,7 +143,8 @@ def occurrences(project, srcdir, doctrees=None):
                 srcdir.resolve()) else None
             found[msgid].append(dict(
                 doc=doc, source=relative, line=node.line, included=source != own,
-                category=_category(node), inline=sorted(_inline(node)),
+                category='paragraph' if source and is_plain_paragraph(node, source) else _category(node),
+                inline=sorted(_inline(node)),
                 multi_line='\n' in (node.rawsource or ''),
                 plain=bool(source and is_plain_paragraph(node, source)),
                 attributes=any(v for k, v in node.attributes.items()

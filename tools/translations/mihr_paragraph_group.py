@@ -24,9 +24,16 @@ def is_sentence(text):
             and all(char in ' .,&' or category(char)[0] in 'LMN' for char in text))
 
 
+# Containers whose paragraphs Sphinx's HTML writer emits as the same standalone
+# ``<p>…</p>\n`` a partial render produces (no compact or list-item form).
+# CP-3: a definition-list body (``<dd>``) is the first extension; terms,
+# list items, admonitions, tables and captions stay excluded.
+PARAGRAPH_PARENTS = (nodes.section, nodes.document, nodes.definition)
+
+
 def is_plain_paragraph(node, source):
     """Check a standalone paragraph's shape and owning RST source."""
-    return (type(node) is nodes.paragraph and type(node.parent) in (nodes.section, nodes.document)
+    return (type(node) is nodes.paragraph and type(node.parent) in PARAGRAPH_PARENTS
             and len(node) == 1 and type(node[0]) is nodes.Text and node.source
             and Path(node.source) == source and node.line and not any(
                 value for key, value in node.attributes.items() if key != 'translated'
