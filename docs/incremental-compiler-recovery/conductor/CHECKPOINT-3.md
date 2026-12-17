@@ -84,3 +84,15 @@ served page instead of predicting typography.
 Structural rendering boundaries: captions, list items, definition terms,
 admonitions, tables, headings and inline markup, each through the
 authoritative renderer, with fallback to the next boundary or native Sphinx.
+
+
+## Direction change, 2026-12-17: marker-based rendering
+
+At Hoang's request the structure-by-structure sequence stops after step 6
+(admonitions, `4b5eed461`). The generic marker mechanism is verified at Full
+Manual scale (see `MARKER-INVESTIGATION.md`, LEDGER P30). The remaining CP-3
+work follows the marker plan there: M1 live marker path for the current scope,
+M2 any node with its own marked element (with the dependency gate), M3 inline
+markup through Sphinx's own node update, M4 Selection/Page/All partitioning.
+The qualified fragment path stays until M1 is shown at least as fast and equally
+correct.

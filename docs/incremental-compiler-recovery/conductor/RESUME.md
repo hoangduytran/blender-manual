@@ -2,7 +2,7 @@
 
 Read this first when continuing the multilingual Manual development. Then read [LEDGER.md](LEDGER.md) and the master design package.
 
-## Active work and continuation procedure (keep current; updated 2026-12-17 21:35 UTC)
+## Active work and continuation procedure (keep current; updated 2026-12-17 23:40 UTC)
 
 **Rule: an interrupted agent must be able to continue from this section alone.**
 Standing instructions: `tests/project_files/CONDUCTOR-RESUME-PROGRAM.md` (program, Hoang's words) and
@@ -16,11 +16,11 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | Publication rule | Every qualified increment is committed, pushed and verified on origin before it is reported, with full SHA + GitHub URL (permanent rule in CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md, 2026-12-17) |
 | Architectural principle | MIHR is a rendering optimization, not a language processor (permanent, all languages; CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md) |
 | Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-17 21:35 UTC) to contain every CP-3 commit through step 6 `4b5eed461` |
-| Active stage | Checkpoint 3 (eligibility). Steps 1–2 structural (kept). Steps 3–5 superseded by the architectural correction (LEDGER P28, CHECKPOINT-3.md): MIHR treats text as opaque; Sphinx's `_publish_msgstr` decides plain text and Sphinx's `SphinxSmartQuotes` class does typography (`tools/translations/mihr_parse.py`). Step 6 admonition bodies (`4b5eed461`, P29). Projected Full Manual eligibility vi 21.52 %, fr 18.65 % |
+| Active stage | Checkpoint 3 (eligibility). Steps 1–2 structural and step 6 admonitions (`4b5eed461`) qualified; architectural correction P28 in force. 2026-12-17: structure-by-structure work stopped at Hoang's request; generic marker-based rendering investigated and verified at Full Manual scale (LEDGER P30, `MARKER-INVESTIGATION.md`), not yet live. Permanent rule added: marker identity (policy). |
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
 | CP3A baseline | `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/eligibility-baseline.json` (Reduced Manual) and `eligibility-full-manual.json` (Full Manual doctrees): eligible now vi 841 / 48,372 translated (1.74 %), fr 331 / 44,005 (0.75 %); first blocking reason definition_list, stale_location, inline_markup, heading, admonition |
-| Next actions | 1 structural boundaries: list items (simple lists end `</p></li>`: needs a list-level boundary), captions, definition terms, tables, headings, inline markup — each rendered by the authoritative renderer, falling back to the next boundary or native; 2 measure realized coverage on the Full Manual at the CP3 milestone; 3 CP3 report + cumulative design ZIP. Principle: no linguistic/typographic logic in MIHR (policy, permanent). Oracle must report body, doctree and `doctree_self_contained` identical |
+| Next actions | M1 live marker path for the current scope behind a switch, qualified against the fragment path (soak, oracle, acknowledgement latency); M2 any node with its own marked element plus the dependency gate; M3 inline markup via Sphinx's own node update; M4 Selection/Page/All partitioning (only semantically changed messages; per-document fallback). Keep the fragment path until M1 qualifies. |
 | Open items carried | 367 ms vi Git commit (P16); vi 404 for ≈180 ms while an override is removed under LiveHTML (P21); stale French locations (P18); queue outliers 2.0/4.7 ms; B8; B10 |
 | Outstanding user decisions | P4, P9, Q3, B8 fix, P14 (see LEDGER) |
 
