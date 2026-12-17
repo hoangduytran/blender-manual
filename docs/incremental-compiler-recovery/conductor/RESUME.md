@@ -10,7 +10,7 @@ Read this first when continuing the multilingual Manual development. Then read [
 | --- | --- |
 | Branch / last local commit | `feature/new_make_for_foreign_languages` / see `git log -1`; origin is at `c8346ed84` until the CP2 push |
 | Active stage | Checkpoint 2 (priority 2): corrected HTML–Find timing, then the Git soak |
-| Benchmark fixture (owned clone, the only one benchmarks may displace) | `~/Downloads/BLENDER-CONDUCTOR-FIXTURE/manual-checkout` (marker `.conductor-fixture-owned`, state in `.conductor-bench/`) |
+| Benchmark fixture (owned clone, the only one benchmarks may displace) | `~/Downloads/BLENDER-CONDUCTOR-FIXTURE/manual-checkout` (marker `.conductor-fixture-owned`; transaction state beside it in `manual-checkout.conductor-bench/`) |
 | Shared fixture (never mutate) | `~/Downloads/BLENDER-LIVEHTML-20261215-131046/manual-checkout` — restored 2026-12-17 after the interrupted traced lane (`~/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/restore/`) |
 | Harness used by `bench_txn.py` | `~/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/bench` (trace ids, 1 observer per endpoint by default; never set `MANUAL_BENCH_OBSERVERS` above 1 for controlled latency) |
 | Verify worktree | `/Volumes/1TB_BK/mini_sequoia/.codex/worktrees/conductor-verify/blender-manual` (detached; `matrix.sh` requires HEAD = the measured commit) |
@@ -20,7 +20,7 @@ Continuation:
 1. `python3 tests/conductor/bench_txn.py status ~/Downloads/BLENDER-CONDUCTOR-FIXTURE/manual-checkout` — shows every run, its lanes and whether its runner is alive.
 2. If a run is unfinished and its runner is dead: `bench_txn.py recover <clone>` (idempotent, moves nothing it cannot verify), then `bench_txn.py resume <clone> <run_id> --detach` to finish only the lanes not done.
 3. If the runner is alive, wait; do not start another benchmark (it will be refused).
-4. Completed lanes' results are under `<clone>/.conductor-bench/runs/<run_id>/bench/full-manual.*/timed-<lang>/cases.jsonl`.
+4. Completed lanes' results are under `<clone>.conductor-bench/runs/<run_id>/bench/full-manual.*/timed-<lang>/cases.jsonl`.
 
 Unattended operation (established 2026-12-17): the desktop app stops an agent session after about 60 minutes without a conversation turn ("idle sweep"), and its teardown kills every process in the session's process group. Long jobs therefore run detached (`bench_txn.py run|resume --detach`, own session and process group) with their state in the manifest. Never run the regression suite or another benchmark while a controlled latency lane runs; intentional contention is a separately labelled test.
 
