@@ -20,6 +20,7 @@ from time import monotonic_ns, perf_counter, time
 from uuid import uuid4
 
 from common.constants import ENV_SERVING_SOCKET, SEARCH_INDEX_FILENAME
+from livehtml import serving_trace
 from livehtml.fragments import FragmentHistory, verified_patches
 
 
@@ -199,6 +200,7 @@ class ServingState:
     def search_view(self, language, requested=None):
         with self.lock:
             view = self.languages[language].visible
+            serving_trace.select(language, view.revision)
             self._check(view, requested)
             return view
 
@@ -206,6 +208,8 @@ class ServingState:
         with self.lock:
             state = self.languages[language]
             view = state.visible
+            if read:
+                serving_trace.select(language, view.revision)
             self._check(view, requested)
             name = _page_name(state.output, path)
             token = state.tokens.get(name)
@@ -234,6 +238,9 @@ class ServingState:
             state.fragments.append(state.visible.revision, view.revision, patches)
             if patches is None:
                 state.incompatible_revision = view.revision
+        if serving_trace.enabled():
+            language = next(code for code, item in self.languages.items() if item is state)
+            serving_trace.publish(language, state.visible.revision, view.revision)
         state.visible = view
         if state.fragments is not None:
             self.dom_changed.notify_all()

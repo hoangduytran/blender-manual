@@ -56,6 +56,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
+from livehtml import serving_trace
 from livehtml.serving import ExpiredGeneration, GENERATION_HEADER
 from livehtml.browser_http import DomStreams, EVENTS_PATH, FRAGMENT_PATH, SCRIPT_PATH, WORKER_PATH
 
@@ -723,7 +724,12 @@ class DocsHandler(BaseHTTPRequestHandler):
         # PO-based search SSE endpoint — language-agnostic route
         if path == "/api/search":
             qs = urllib.parse.parse_qs(parsed.query)
-            self._handle_api_search(qs)
+            traced = serving_trace.admit("find", qs.get("lang", [""])[0], self.path,
+                                         self.headers.get("X-Serving-Trace"))
+            try:
+                self._handle_api_search(qs)
+            finally:
+                serving_trace.complete(traced, None)
             return
 
         # Detect language from URL prefix
@@ -770,24 +776,11 @@ class DocsHandler(BaseHTTPRequestHandler):
                 self._send_404()
                 return
             qs = urllib.parse.parse_qs(parsed.query)
+            traced = serving_trace.admit("html", lang, path, self.headers.get("X-Serving-Trace"))
             try:
-                generation, token, raw = self.serving.page(lang, fs_path, qs.get("generation", [None])[0])
-            except ExpiredGeneration:
-                self._expired_result(lang, qs.get("find-query", [""])[0],
-                                     qs.get("find-options", [""])[0])
-                return
-            except ValueError:
-                self._send_404()
-                return
-            if not self._watcher_alive():
-                self.send_error(503, "Managed preview is restarting")
-                return
-            if raw is None:
-                self.send_response(404)
-                self.send_header(GENERATION_HEADER, generation)
-                self.end_headers()
-                return
-            self._serve_html(fs_path, lang, ctype, page=(generation, token, raw))
+                self._serve_managed_page(lang, fs_path, ctype, qs)
+            finally:
+                serving_trace.complete(traced, None)
             return
 
         if not os.path.isfile(fs_path):
@@ -798,6 +791,26 @@ class DocsHandler(BaseHTTPRequestHandler):
             self._serve_html(fs_path, lang, ctype)
         else:
             self._serve_static(fs_path, ctype)
+
+    def _serve_managed_page(self, lang, fs_path, ctype, qs) -> None:
+        try:
+            generation, token, raw = self.serving.page(lang, fs_path, qs.get("generation", [None])[0])
+        except ExpiredGeneration:
+            self._expired_result(lang, qs.get("find-query", [""])[0],
+                                 qs.get("find-options", [""])[0])
+            return
+        except ValueError:
+            self._send_404()
+            return
+        if not self._watcher_alive():
+            self.send_error(503, "Managed preview is restarting")
+            return
+        if raw is None:
+            self.send_response(404)
+            self.send_header(GENERATION_HEADER, generation)
+            self.end_headers()
+            return
+        self._serve_html(fs_path, lang, ctype, page=(generation, token, raw))
 
     # ------------------------------------------------------------------
     def _handle_live_dom(self, path, query):
@@ -972,6 +985,7 @@ class DocsHandler(BaseHTTPRequestHandler):
                     seen_urls.add(key)
                     deduped.append(h)
 
+            serving_trace.mark_current("computed", hits=len(deduped))
             payload = [
                 {
                     "msgid":       h.msgid,
