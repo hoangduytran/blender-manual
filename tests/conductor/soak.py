@@ -54,6 +54,11 @@ PAGE = 'modeling/geometry_nodes/performance'
 PROFILE = 'MIHR phase profile '
 
 
+def _without_process_ids(page):
+    page = re.sub(rb'data-generation="[^"]*"', b'data-generation=""', page)
+    return re.sub(rb'var TOKEN = [0-9.]+;', b'var TOKEN = 0;', page)
+
+
 class Soak:
     def __init__(self, opts):
         self.opts = opts
@@ -296,8 +301,15 @@ class Soak:
         summary['restart']['retention'] = re.findall(r'LiveHTML environment Git retention (\w+): (\{.*\})', log)
         summary['restart']['unavailable'] = 'environment Git unavailable' in log
         summary['restart']['pins_kept'] = {lang: self.state(lang)['pin'] == pins[lang] for lang in LANGS}
-        summary['restart']['pages_identical'] = {
-            lang: self.get(f'/{lang}/modeling/geometry_nodes/performance.html')[1] == pages[lang] for lang in LANGS}
+        after = {lang: self.get(f'/{lang}/modeling/geometry_nodes/performance.html')[1] for lang in LANGS}
+        for lang in LANGS:
+            (self.out / f'page-{lang}-before-restart.html').write_bytes(pages[lang])
+            (self.out / f'page-{lang}-after-restart.html').write_bytes(after[lang])
+        summary['restart']['pages_identical'] = {lang: after[lang] == pages[lang] for lang in LANGS}
+        # The DOM-update script carries the serving process's generation id and
+        # reload token; everything else must be byte-identical.
+        summary['restart']['pages_identical_except_process_ids'] = {
+            lang: _without_process_ids(after[lang]) == _without_process_ids(pages[lang]) for lang in LANGS}
         summary['restart']['queue_ms_max'] = max(self.queue_ms(), default=None)
         self.stop()
         saved = self.out / 'receipts-before-rollback'
@@ -318,7 +330,27 @@ class Soak:
             pins_cleared={lang: 'environment_git' not in self.receipt(lang) for lang in LANGS},
             guards_cleared={lang: not (self.root / '.doctrees' / lang / '.mihr-environment-git').exists()
                             for lang in LANGS},
-            pending={lang: self.state(lang)['pending'] for lang in LANGS})
+            pending={lang: self.state(lang)['pending'] for lang in LANGS},
+            managed_build_verified='Managed build verified' in result.stdout + result.stderr)
+        # Then LiveHTML itself with Git disabled: it starts, renders an edit and
+        # its restoration, and leaves the private store untouched.
+        store = self.out / 'private'
+        before = sorted((str(path), path.stat().st_size, path.stat().st_mtime_ns)
+                        for path in store.rglob('*') if path.is_file())
+        self.env = environment
+        disabled = dict(startup_s=round(self.start('3'), 2))
+        saves = [self.round(9100 + index, ['vi'], warmup=True) for index in range(2)]
+        log = self.text()
+        disabled.update(
+            saves=[dict(ack_ms=row['ack_ms'], page_current_ms=row['page_current_ms'], native=row['native'],
+                        pins=row['pins']) for row in saves],
+            git_mentioned='environment Git' in log,
+            private_store_unchanged=before == sorted((str(path), path.stat().st_size, path.stat().st_mtime_ns)
+                                                     for path in store.rglob('*') if path.is_file()))
+        self.stop()
+        if self.po['vi'].read_bytes() != self.original['vi']:
+            raise RuntimeError('vi catalogue was not restored after the Git-disabled saves')
+        summary['git_disabled_livehtml'] = disabled
         summary['rounds'] = summarize(rows)
         return summary
 
