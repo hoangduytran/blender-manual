@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Compare MIHR's output for an edited catalogue with conventional Sphinx.
+
+On the Reduced Manual (or another marked disposable checkout):
+
+1. start LiveHTML (the soak harness, same flags), save edit / restore / edit of
+   the selected pages' messages so the last save is a MIHR save (the first is
+   native and seeds MIHR's baseline);
+2. stop LiveHTML and copy each affected page's HTML and doctree per language;
+3. build the same sources and the same edited catalogues with a one-shot,
+   conventional ``sphinx-build`` (no LiveHTML, no MIHR, no managed hooks) into
+   ``OUT/oracle/<lang>``;
+4. compare per page: the article body of the HTML byte for byte, and the
+   doctree (``pformat``) after the same ``translated`` normalisation;
+5. ``cleanup()``: put the original catalogues back (checksums verified) and
+   leave the build root to the next managed build to re-anchor.
+
+Usage: oracle_check.py CHECKOUT BENCH OUT --page A,B --workloads W.json [soak options]
+Writes OUT/oracle-report.json.
+"""
+
+import json
+import os
+from pathlib import Path
+import pickle
+import re
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import soak as harness  # noqa: E402
+
+BODY = re.compile(rb'<article role="main" id="furo-main-content">(.*?)</article>', re.S)
+
+
+def body(html):
+    match = BODY.search(html)
+    return match.group(1) if match else html
+
+
+def doctree_text(path):
+    tree = pickle.loads(path.read_bytes())
+    for node in tree.findall():
+        if hasattr(node, 'attributes'):
+            node.attributes.pop('translated', None)
+    return tree.pformat()
+
+
+class Oracle(harness.Soak):
+    def check(self):
+        report: dict = dict(pages=self.pages, languages={})
+        # Re-anchor the managed root first, as the soak driver does (a root left
+        # by an earlier run is otherwise refused at LiveHTML startup).
+        env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1', 'BF_LIVEHTML_MIHR': '1',
+               'BF_LIVEHTML_FAST': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
+        warm = subprocess.run([sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'build',
+                               '--build-root', self.opts.build_root, '--langs', 'en,vi,fr', '--jobs', 'auto',
+                               '--local'], cwd=self.checkout, env=env, capture_output=True, text=True)
+        (self.out / 'warm-build.log').write_text(warm.stdout + warm.stderr)
+        if warm.returncode:
+            raise RuntimeError('warm managed build failed')
+        self.start('oracle')
+        rows = [self.round(index, harness.LANGS, warmup=index == 0) for index in range(3)]
+        report['rounds'] = [dict(ack_ms=row['ack_ms'], native=row['native']) for row in rows]
+        self.wait(self.idle, 300, 'idle before stop')
+        self.stop()
+        mihr = self.out / 'mihr'
+        for lang in harness.LANGS:
+            for doc in self.pages:
+                for source, target in ((self.root / lang / f'{doc}.html', mihr / lang / f'{doc}.html'),
+                                       (self.root / '.doctrees' / lang / f'{doc}.doctree',
+                                        mihr / '.doctrees' / lang / f'{doc}.doctree')):
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, target)
+            (mihr / f'{lang}.po').write_bytes(self.po[lang].read_bytes())
+        # Conventional build: the project's own build command into a separate
+        # build root, without LiveHTML or MIHR (same sources, same edited catalogues).
+        oracle_root = 'build/oracle'
+        oracle = self.checkout / oracle_root
+        env = {key: value for key, value in os.environ.items() if not key.startswith('BF_LIVEHTML')}
+        env.update(BF_MANAGED_BUILD='1', BF_NO_TOUCH_RST='1', PYTHONDONTWRITEBYTECODE='1')
+        command = [sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'build', '--build-root',
+                   oracle_root, '--langs', 'en,vi,fr', '--jobs', 'auto', '--local']
+        result = subprocess.run(command, cwd=self.checkout, env=env, capture_output=True, text=True)
+        (self.out / 'oracle-build.log').write_text(result.stdout + result.stderr)
+        if result.returncode:
+            raise RuntimeError('conventional build failed')
+        for lang in harness.LANGS:
+            pages = {}
+            for doc in self.pages:
+                served = (mihr / lang / f'{doc}.html').read_bytes()
+                native = (oracle / lang / f'{doc}.html').read_bytes()
+                expected = list(self.expected[lang].get(doc, {}).values())
+                text = harness.unescape(native.decode())
+                pages[doc] = dict(
+                    body_identical=body(served) == body(native),
+                    edited_text_in_native=bool(expected) and all(value in text for value in expected),
+                    doctree_identical=doctree_text(mihr / '.doctrees' / lang / f'{doc}.doctree')
+                    == doctree_text(oracle / '.doctrees' / lang / f'{doc}.doctree'))
+                if not pages[doc]['body_identical']:
+                    (self.out / f'diff-{lang}-{doc.replace("/", "_")}.body').write_bytes(
+                        b'--- MIHR\n' + body(served) + b'\n--- native\n' + body(native))
+            report['languages'][lang] = pages
+        report['ok'] = all(page['body_identical'] and page['doctree_identical']
+                           for pages in report['languages'].values() for page in pages.values())
+        report['mihr_saves'] = sum(1 for row in rows[1:] for native in row['native'].values() if not native)
+        return report
+
+    def payload(self, lang, round_index):
+        data, values, restored = super().payload(lang, round_index)
+        self.expected = getattr(self, 'expected', {})
+        self.expected[lang] = values
+        return data, values, restored
+
+
+def main():
+    parser = harness.argparse.ArgumentParser(description=__doc__)
+    for name in ('checkout', 'bench', 'out'):
+        parser.add_argument(name, type=Path)
+    for name, default in (('--rounds', 0), ('--idle', 0), ('--warmup', 0)):
+        parser.add_argument(name, type=int, default=default)
+    parser.add_argument('--pause', type=float, default=1.0)
+    parser.add_argument('--build-root', default='build/tests')
+    parser.add_argument('--locale-dir', default='tests/locale')
+    parser.add_argument('--page', required=True)
+    parser.add_argument('--per-page', type=int, default=2)
+    parser.add_argument('--workloads', type=Path, required=True)
+    opts = parser.parse_args()
+    if not (opts.checkout / '.reduced-manual-owned').is_file():
+        raise SystemExit('Refusing to run outside the marked Reduced Manual')
+    opts.out.mkdir(parents=True, exist_ok=True)
+    # Doctrees reference the project's Sphinx extensions; unpickling needs them importable.
+    sys.path[:0] = [str(opts.checkout / 'build_files' / 'extensions'), str(opts.checkout / 'tools')]
+    oracle = Oracle(opts)
+    try:
+        report = oracle.check()
+    finally:
+        oracle.cleanup()
+    (opts.out / 'oracle-report.json').write_text(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2))
+    return 0 if report['ok'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
