@@ -2,6 +2,28 @@
 
 Read this first when continuing the multilingual Manual development. Then read [LEDGER.md](LEDGER.md) and the master design package.
 
+## Active work and continuation procedure (keep current; updated 2026-12-17 09:5x UTC)
+
+**Rule: an interrupted agent must be able to continue from this section alone.**
+
+| Item | Value |
+| --- | --- |
+| Branch / last local commit | `feature/new_make_for_foreign_languages` / see `git log -1`; origin is at `c8346ed84` until the CP2 push |
+| Active stage | Checkpoint 2 (priority 2): corrected HTML–Find timing, then the Git soak |
+| Benchmark fixture (owned clone, the only one benchmarks may displace) | `~/Downloads/BLENDER-CONDUCTOR-FIXTURE/manual-checkout` (marker `.conductor-fixture-owned`, state in `.conductor-bench/`) |
+| Shared fixture (never mutate) | `~/Downloads/BLENDER-LIVEHTML-20261215-131046/manual-checkout` — restored 2026-12-17 after the interrupted traced lane (`~/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/restore/`) |
+| Harness used by `bench_txn.py` | `~/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/bench` (trace ids, 1 observer per endpoint by default; never set `MANUAL_BENCH_OBSERVERS` above 1 for controlled latency) |
+| Verify worktree | `/Volumes/1TB_BK/mini_sequoia/.codex/worktrees/conductor-verify/blender-manual` (detached; `matrix.sh` requires HEAD = the measured commit) |
+
+Continuation:
+
+1. `python3 tests/conductor/bench_txn.py status ~/Downloads/BLENDER-CONDUCTOR-FIXTURE/manual-checkout` — shows every run, its lanes and whether its runner is alive.
+2. If a run is unfinished and its runner is dead: `bench_txn.py recover <clone>` (idempotent, moves nothing it cannot verify), then `bench_txn.py resume <clone> <run_id> --detach` to finish only the lanes not done.
+3. If the runner is alive, wait; do not start another benchmark (it will be refused).
+4. Completed lanes' results are under `<clone>/.conductor-bench/runs/<run_id>/bench/full-manual.*/timed-<lang>/cases.jsonl`.
+
+Unattended operation (established 2026-12-17): the desktop app stops an agent session after about 60 minutes without a conversation turn ("idle sweep"), and its teardown kills every process in the session's process group. Long jobs therefore run detached (`bench_txn.py run|resume --detach`, own session and process group) with their state in the manifest. Never run the regression suite or another benchmark while a controlled latency lane runs; intentional contention is a separately labelled test.
+
 ## Where things are (updated 2026-12-16)
 
 | Item | Location / value |
@@ -64,3 +86,5 @@ Checkpoint 1 restrictions: no eligibility expansion, no search redesign, no new 
 - 2026-12-17 Checkpoint 1 complete: upgrade/rollback rehearsal (0 out-of-date both ways), Git-on Full Manual vi saves + Git-disabled native recovery PASS at `f50ba2ae6`, flaky read-order test fixed. Disposable leftovers awaiting deletion approval: `~/Downloads/BLENDER-CONDUCTOR-REHEARSAL.99bNqt/checkout` (git worktree) and `~/Downloads/BLENDER-CONDUCTOR-CP1-GIT.cTZ0WM/bench/full-manual.kjds0I/chrome-retained-root`.
 - 2026-12-17 Cleanup (user-approved): moved to the Trash via Finder `~/Downloads/BLENDER-CONDUCTOR-REHEARSAL.99bNqt/checkout` (detached worktree at `daae19dc9`, no tracked changes; only cloned `build-managed`, cloned `locale`, marker; worktree registration pruned) and `~/Downloads/BLENDER-CONDUCTOR-CP1-GIT.cTZ0WM/bench/full-manual.kjds0I/chrome-retained-root` (post-run lane root). Logical size 3.9 GB + 4.1 GB; both were APFS clones, so physical space is released only for their unshared blocks, and only after the Trash is emptied (disk free 173 GiB before and after). All logs, inventories, cases and reports kept.
 - 2026-12-17 Checkpoint 1 accepted by the user as the consolidated foundation (`c8346ed84`), not as performance acceptance: B8 and B10 stay open.
+- 2026-12-17 01:21–02:23 Traced HTML–Find lane with 4 observers per endpoint: invalid (observer load raised ack median from ≈0.45 s to 14.4 s). Killed at 02:23 by the app's idle sweep (session idle 61 min), which left the shared fixture displaced. 09:2x restored with owner approval and verified (inventory identical, 0 changed entries); cause in `~/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/restore/why-stopped.txt`. Fix: `bench_txn.py` (owned clone, manifest, recover, detach, resume), tested by SIGTERM/SIGKILL/crash on a small fixture.
+- 2026-12-17 Contaminated observations kept: native vi trials 4–5 of `CP2-ACKP…/bench/full-manual.ycPckm` overlapped Conductor's own regression run (`evidence/native-vi-contamination.txt`); they stay in `cases.jsonl` and are excluded from controlled comparisons.
