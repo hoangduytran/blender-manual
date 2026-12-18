@@ -1,0 +1,3 @@
+CatalogueState.load 277 ms
+1 edits: po_delta.inspect 1.14 ms (1 changes); git diff blobs 40.2 ms; git diff --no-index 68.4 ms
+10 edits: po_delta.inspect 3.80 ms (10 changes); git diff blobs 62.0 ms; git diff --no-index 89.7 ms

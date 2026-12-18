@@ -433,6 +433,28 @@ in a capture thread beside the compiler's read. The gain is I/O and memory
 traffic, about 19 MB less read per language per save, not latency. Byte
 counts are sizes as Python sees them, not physical disk I/O.
 
+### Git diff against the in-memory byte comparison (P61, owner 16:31 note 4)
+
+`scripts/gitdiff_vs_po_delta.py` on the Reduced Manual vi catalogue
+(19 MB), one character inserted into 1 or 10 translations spread over the
+file; medians of 9 (`data/gitdiff-vs-po-delta.txt`):
+
+| Change discovery | 1 edit | 10 edits |
+| --- | --- | --- |
+| `po_delta` `CatalogueState.inspect` (resident bytes, in memory) | 1.1 ms | 3.8 ms |
+| `git diff --unified=0` of two blobs already in the repository | 40.2 ms | 62.0 ms |
+| `git diff --no-index --unified=0` of two files | 68.4 ms | 89.7 ms |
+| Full `CatalogueState.load` (the fallback) | 277 ms | 277 ms |
+
+Git diff costs 35–60 times the byte comparison for the value edits
+`po_delta` already handles, before any record parsing or index update, so
+it does not replace it (the note requires this measurement first). Git
+diff, with a resident line index, could only pay off for the changes
+`po_delta` refuses today (records added or removed, rewrapping), which now
+fall back to the 277 ms reload. That extension is not built: no workload
+has shown those changes to be frequent, and the note asks not to add
+indexing without a demonstrated benefit.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain
