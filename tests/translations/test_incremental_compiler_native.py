@@ -84,6 +84,33 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.assertEqual(base.fingerprint(self.mo('y')), untouched)
         self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.old_source)
 
+    def test_private_git_keeps_no_full_catalogue_copy(self):
+        """With private Git the repository holds the catalogue: no copy is written, a stale one is retired."""
+        self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.old_source)  # Git-off baseline
+        config = base.MultiLanguageBuildConfig.from_inputs(self.root, languages=['vi'], build_root='build',
+                                                           no_intersphinx=True, live=True, environment_git=True)
+        cfg = compiler.ShardRunConfig.from_build_config(config, 'vi')
+        self.assertTrue(cfg.catalogue_in_git and not self.cfg.catalogue_in_git)
+        fast = IncrementalCompiler(cfg)
+        self.assertTrue(fast.prime())
+        self.change('Generation in Git')
+        compiled = fast.compile()
+        ticket = pending.ticket(cfg)
+        self.assertTrue(pending.acknowledge(cfg, ticket, ticket.documents, success=True))
+        self.assertTrue(compiled.persist())
+        self.assertFalse(cfg.snapshot_path.exists())
+        self.assertNotEqual(cfg.cache_path.read_bytes(), self.old_cache)  # the derived cache is still written
+        self.assertEqual(self.translations('x').gettext('Plain text.'), 'Generation in Git')
+        # The conventional compile writes none either.
+        self.change('Conventional generation in Git')
+        with patch('sys.stdout'):
+            self.assertEqual(compiler._main_shard(cfg), 0)
+        self.assertFalse(cfg.snapshot_path.exists())
+        # Without private Git the copy is the baseline again.
+        self.change('Generation without Git')
+        self.compile()
+        self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.po.read_bytes())
+
     def test_grouped_noncontiguous_save_and_restore_publish_one_shard(self):
         baseline = self.mo_state()
         chosen = (0, 1, 3, 8, 14, 50)

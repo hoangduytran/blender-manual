@@ -67,6 +67,35 @@ fr 2,756 ms median; live9 vi 428 / fr 444 ms.
 - live9 ran from 11:08 to 11:10 UTC and native3 from 11:12 to 11:15 UTC.
   live8 ran at 10:51 UTC and live3b at 10:18 UTC.
 
+### Per-document fallback, increment 2 (partition2; rounds 12:09–12:12 UTC on, 12:13–12:16 UTC off, 2026-12-18)
+
+A different lane from the table above: the pickled environment (authoritative
+Git environment off, `--non-authoritative`) and edits to one page
+(`interface/undo_redo`) that carry an external link, which MIHR must refuse,
+beside two pages it can render. Every one of those rounds therefore needs
+native Sphinx. Partition on (`BF_LIVEHTML_MIHR_PARTITION=1`) publishes the two
+eligible pages through MIHR and lets native Sphinx render the refused one;
+partition off declines the whole generation to native Sphinx. Concurrent
+rounds, n = 24 per language, milliseconds:
+
+| Lane | vi ack median | vi ack P95 | fr ack median | fr ack P95 | rounds partitioned |
+|---|---|---|---|---|---|
+| partition on | 1,649 | 2,615 | 1,577 | 2,515 | 24 / 24 |
+| partition off (whole native) | 1,846 | 2,354 | 1,667 | 1,965 | 0 |
+
+Correctness: both conventional-build oracles `"ok": true`; pages identical
+across a restart; native rollback clean; both catalogue checksums unchanged.
+
+Reading: the median acknowledgement is 11% (vi) and 5% (fr) lower with
+partition, but the P95 is 11% (vi) and 28% (fr) higher, so this run does
+not show a performance gain. The soak measures when the whole generation is
+acknowledged, not when the eligible pages become visible, so the benefit the
+increment is for (eligible pages before the refused one) is not measured
+here. Increment 2 is qualified for correctness only. It stays off by default
+and gets its own independent review before it is switched on. The oracle
+reports 0 MIHR saves in this lane because every oracle round contains the
+refused page.
+
 **Checks that passed in every MIHR run:** the conventional-build oracle (the
 page HTML and doctree byte-identical to an ordinary build of the same
 sources: `oracle-*.out`, `"ok": true`). Pages identical across a restart.

@@ -49,7 +49,9 @@ FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_AUTH
 GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
 LANGS = ('vi', 'fr')
 MARKER = 'soak'
-AUTHORITATIVE_FLAGS = ('BF_LIVEHTML_MIHR_AUTHORITATIVE', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
+# The authoritative Git environment (not BF_LIVEHTML_MIHR_AUTHORITATIVE, which
+# multi-document MIHR and synchronized Find need).
+GIT_AUTHORITATIVE_FLAG = 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE'
 # A named hyperlink in a translation: Sphinx gives it a document-wide target
 # name, so MIHR refuses the page and native Sphinx must render it.
 REFUSED_MARKER = '`soak {token} <https://example.org/{token}>`_'
@@ -103,7 +105,7 @@ class Soak:
         if opts.non_authoritative and not opts.native:
             # Per-document fallback increment 2 runs only with the pickled
             # environment; the authoritative Git environment is increment 3.
-            self.env.update(dict.fromkeys(AUTHORITATIVE_FLAGS, '0'))
+            self.env[GIT_AUTHORITATIVE_FLAG] = '0'
         self.env['BF_PATH_FOR_PRIVATE_GIT_LIVEHTML'] = str(self.out / 'private')
         self.events = (self.out / 'rounds.jsonl').open('a')
 
@@ -463,7 +465,7 @@ def add_lane_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--native', action='store_true',
                         help='native lane: MIHR and environment Git off, every save rendered by native Sphinx')
     parser.add_argument('--non-authoritative', action='store_true',
-                        help='MIHR with the pickled environment (authoritative Git environment off)')
+                        help='MIHR with the pickled environment (authoritative Git environment off; Git mirror stays on)')
     parser.add_argument('--refuse-page', default='', type=lambda value: set(filter(None, value.split(','))),
                         help='DOC,...: edits on these pages carry a named hyperlink, which MIHR refuses')
 

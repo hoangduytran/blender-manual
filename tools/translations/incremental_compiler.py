@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import ChainMap
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from hashlib import sha256
 import os
@@ -109,17 +109,20 @@ class DeferredCache:
                             and tuple(receipts.input_signature(self.cfg.po_path)) == self.token[3])
                 except recovery.REPLAY_ERRORS:
                     return False
-        paths = self.cfg.snapshot_path, self.cfg.cache_path
-        if not _managed_paths(self.root, self.cfg.lock_path, *paths):
+        # With private Git the repository holds the catalogue; only the derived cache is written.
+        copy = not self.cfg.catalogue_in_git
+        paths = (self.cfg.snapshot_path, self.cfg.cache_path) if copy else (self.cfg.cache_path,)
+        if not _managed_paths(self.root, self.cfg.lock_path, self.cfg.snapshot_path, self.cfg.cache_path):
             raise ValueError('Unsafe managed compiler cache path')
         payload = self.payload.copy()
         payload['semantic_hash'] = semantic_digest(payload['old_map'].items(),
                                                    metadata=payload['runtime_metadata'])
         payload[receipts.SEARCH_FINGERPRINT] = receipts.search_fingerprint(payload[receipts.SEARCH_ENTRIES])
         body = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
-        with (_staged_file(paths[0], self.source) as source_file,
-              _staged_file(paths[1], body) as cache_file,
-              pending.render_lock(self.cfg)):
+        with ExitStack() as stack:
+            staged = [stack.enter_context(_staged_file(path, data))
+                      for path, data in zip(paths, (self.source, body) if copy else (body,))]
+            stack.enter_context(pending.render_lock(self.cfg))
             current, token = _generation(self.cfg)
             if token != self.token or tuple(receipts.input_signature(self.cfg.po_path)) != self.token[3]:
                 return False
@@ -127,8 +130,10 @@ class DeferredCache:
                 return True
             if not _managed_paths(self.root, *paths):
                 raise ValueError('Unsafe managed compiler cache destination')
-            os.replace(source_file, paths[0])
-            os.replace(cache_file, paths[1])
+            for temporary, path in zip(staged, paths):
+                os.replace(temporary, path)
+            if not copy:
+                compiler.retire_po_snapshot(self.cfg)
             receipts.fsync_directory(self.cfg.cache_dir)
             if tuple(receipts.input_signature(self.cfg.po_path)) != self.token[3]:
                 return False

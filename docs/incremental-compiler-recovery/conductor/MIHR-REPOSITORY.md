@@ -161,7 +161,8 @@ migration of the per-language stores, including recovery from an
 interrupted migration, and the stores made by that development (Reduced
 Manual evidence copies and any developer installation that enabled Git
 persistence before P44) still exist. It is not dead code: the retention
-tests migrate a per-language store and resume an interrupted migration.
+tests migrate a per-language store and resume an interrupted migration
+(section 9.3).
 
 Removal condition: remove the method, the two constants and their tests
 together in one commit once (1) no supported installation has a
@@ -207,35 +208,88 @@ included): 1.9–3.2 s against 0.7 s for a per-language store, and only when
 its thresholds are reached. An environment commit on its own costs the same
 in either layout (about 87 ms median, `envbench` probe).
 
-## 10. The full catalogue copies (`<lang>.po.snapshot`): investigated, kept
+### 9.3 Recovery is scoped to what is damaged (owner review of P44, 2026-12-18)
 
-What they are: the compiler's last accepted catalogue bytes, in
+Before P49, a damaged environment history renamed the whole shared
+repository aside and started an empty one, so one language's damage hid every
+language's environment history and every source snapshot. Now:
+
+- **A history that does not read, in a repository that validates**
+  (`git fsck --full` passes, but the language's HEAD names no readable
+  environment commit): `EnvironmentGit._set_aside_history` moves only that
+  language's refs to `refs/damaged/<build>/<lang>/<stamp>/` (kept, never
+  deleted) and that language re-anchors to native Sphinx. Nothing else moves.
+- **Damaged objects** (`fsck` fails): `MihrRepository.salvage` renames the
+  repository aside (kept, never deleted), initializes a new one and fetches
+  every ref from the old one separately, with `fetch.fsckObjects` and
+  `transfer.fsckObjects`. The receiving side re-hashes each object, so a ref
+  is kept exactly when its whole history validates. Healthy languages, build
+  roots and source snapshots stay available, and the refs that failed are
+  reported and remain in the set-aside copy.
+- **Wrong ownership or layout** (a check failed before anything was read):
+  the repository is set aside and nothing is read from it, as before.
+
+Objects kept alive by `refs/damaged/` are never collected by retention; the
+owner removes them.
+
+Interrupted migration: if a stop falls between the fetch into the single
+repository and the rename of the old store, the next open compares the two.
+When the single repository holds exactly the old store's refs at the same
+commits, the rename is completed (resumed, idempotent). Any difference is
+refused with both histories left as they are; neither is chosen.
+
+Tests (`tests/translations/test_environment_git_retention.py`):
+`test_corruption_in_one_language_keeps_the_other_histories`,
+`test_an_unreadable_language_history_is_set_aside_without_touching_the_repository`,
+`test_an_interrupted_migration_resumes_when_both_histories_match`,
+`test_an_interrupted_migration_with_differing_histories_is_refused`.
+
+## 10. The full catalogue copies (`<lang>.po.snapshot`): none with private Git (P49)
+
+What they were: the compiler's last accepted catalogue bytes, in
 `<build>/.translation_cache/<lang>.po.snapshot` (19.6 MB vi, 18.4 MB fr on
-the Reduced Manual, which uses the full catalogues). Written by the
-conventional compile (`smart_mo_compile._publish_po_snapshot`) and by the
-incremental compiler's `DeferredCache.persist` only when its bounded
-recovery chain (16 generations, 128 KB) starts again; read only by the
-conventional compile's semantic comparison (`_touch_rsts_for_snapshot_diff`).
-Between those points, saves record a 128 KB-bounded delta chain in the
-receipt, not a copy.
+the Reduced Manual). Written by the conventional compile
+(`smart_mo_compile._publish_po_snapshot`) and by the incremental compiler's
+`DeferredCache.persist` when its bounded recovery chain restarts; read only
+by the conventional compile's RST touch step
+(`_touch_rsts_for_snapshot_diff`), which `no_touch_rst` disables. LiveHTML
+requires `no_touch_rst`, so in LiveHTML the copy was written and never read.
 
-Measured on the Vietnamese catalogue (probe on a copy of the live7
-repository):
+P46 kept the copies because writing the catalogue into Git measured 233 ms
+against 8 ms for the copy. The owner's review of P44 asked for one
+authoritative persisted source snapshot instead. No second write is needed:
+LiveHTML already captures the catalogue's exact bytes before each render
+and commits them as the build's published snapshot
+(`refs/sources/published/<build>/<lang>`), and publishes only when the
+working file still has the signature it was read under.
 
-| Operation | Copy file | Git object in `mihr.git` |
+Now `ShardRunConfig.catalogue_in_git` (LiveHTML, private Git and
+`no_touch_rst`) makes both writers skip the copy and retire a stale one
+left by an earlier build without Git, so a later run without Git can never
+diff against an out-of-date baseline. Builds without private Git (the
+default, and every conventional build) keep writing and reading the copy
+exactly as before.
+
+Derived data that stays: the compiler cache (`<lang>.cache`, the semantic
+map and shard layout) and the recovery baselines
+(`<lang>.recovery-baseline-*.pkl`). Both are projections of the catalogue,
+not copies of it, and both are reconstructible: without them the compiler
+does a full compile from the working catalogue. They are kept because they
+make a save an incremental compile instead of a full one (P42: incremental
+compile of one save in tens of milliseconds against seconds for a full one).
+
+The owner's guarantees, and where each is held:
+
+| Guarantee | Held by | Test |
 |---|---|---|
-| Durable write | 8.3 ms median, 10.3 P95 | 233 ms median, 282 P95 (`hash-object -w`, compression) |
-| Read | 1.0 ms | 29 ms (`cat-file`) |
-| Storage per version | 19.6 MB, one version kept | 5.5 MB loose until repacked, then a delta |
-
-Finding: keep the copies. Writing the bytes into Git instead would add about
-225 ms to every chain restart and conventional compile. Reusing the blob
-that the source snapshot already publishes would avoid that, but the
-compiler persists its generation before the asynchronous durable record
-exists, so a stop in between would leave the compiler with no baseline, and
-Git-disabled builds (the default) need the copy regardless. The cost of
-keeping it is about 38 MB of disk per build root for two languages. This is
-recorded for the standards audit, not changed.
+| The published blob is exactly the catalogue the published generation used | Bytes captured before the render; publish only if the file signature is unchanged after it became visible | `test_live_snapshots_publish_exactly_the_captured_inputs` |
+| Rapid saves cannot pair a newer catalogue with an older generation | Same signature check: a save during the render leaves the snapshot observed, not published | `test_live_snapshots_never_publish_a_newer_working_catalogue` |
+| A failed render leaves its changes detectable | `abandon` records observed only; `observed != published` | `test_live_snapshots_failed_batch_stays_pending_and_restart_recovers`, `test_failed_render_keeps_the_change_pending_across_restart` |
+| Restart reconstructs pending work | The published ref names the older generation; the startup render re-establishes the newer one | same tests; Reduced Manual restart check in every soak |
+| Unchanged content makes no commit or snapshot write | `commit_snapshot` reuses the tree; no copy is written | `test_unchanged_content_makes_no_commit`, `test_private_git_keeps_no_full_catalogue_copy` |
+| Inactive languages stay untouched | Per-language refs and indexes | `test_successive_sessions_share_one_repository` |
+| Operation without Git works independently | `catalogue_in_git` is false; the copy is written and read as before | `test_private_git_keeps_no_full_catalogue_copy` (last step), every Git-off test |
+| The translator's working PO is never overwritten | The repository reads the checkout through `--work-tree` and never checks out; the retired copy is in the build root, never the working catalogue | `test_private_git_keeps_no_full_catalogue_copy` |
 
 ## 11. Qualification across successive sessions (increment 5, P45)
 

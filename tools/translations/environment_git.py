@@ -126,13 +126,16 @@ class EnvironmentGit:
             with owned_lock(self.lock_file, fcntl.LOCK_EX):
                 try:
                     self._check_layout()
-                    if repair:
-                        self._git('fsck', '--full', '--no-dangling')
                 except (OSError, ValueError, RuntimeError):
                     if not repair:
                         raise
-                    self._preserve_damaged()
+                    # Ownership or layout is wrong: nothing is read from it.
+                    self.store.salvage(readable=False)
                     self._check_layout()
+                else:
+                    if repair and self._git('fsck', '--full', '--no-dangling', check=False).returncode:
+                        self.store.salvage()
+                        self._check_layout()
                 self._migrate_legacy()
                 yield
 
@@ -152,29 +155,62 @@ class EnvironmentGit:
         are unchanged, so receipts stay valid), then renames the old store
         aside; it is never deleted.
 
+        Resumable: if a run was interrupted after the fetch and before the
+        rename, both histories exist. When the single repository holds
+        exactly the old store's refs at the same commits, the rename is
+        completed. Any difference is refused, never resolved by choosing one.
+
         Transitional: removed with :data:`LEGACY_HEAD` and :data:`LEGACY_PIN`
         once no supported installation has a per-language store and the owner
         approves (MIHR-REPOSITORY.md section 9.1).
         """
         if not self.legacy.is_dir() or self.legacy.is_symlink():
             return
-        if self._git('show-ref', '--exists', self.head_ref, check=False).returncode == 0:
-            raise ValueError(f'Both {self.legacy} and {self.head_ref} hold environment history')
-        listed = run_git(self.legacy, ('for-each-ref', '--format=%(refname)'))
-        names = listed.stdout.decode().split()
-        refspecs = [f'+{LEGACY_HEAD}:{self.head_ref}'] if LEGACY_HEAD in names else []
-        if any(name.startswith(LEGACY_PIN) for name in names):
+        expected = self._migrated_names(self._refs(self.legacy, LEGACY_HEAD, LEGACY_PIN))
+        current = self._refs(self.repo, self.head_ref, self.ref_prefix)
+        if current:
+            if current != expected:
+                raise ValueError(f'Both {self.legacy} and {self.head_ref} hold environment history, and they '
+                                 f'differ ({len(expected)} and {len(current)} refs); refusing to choose one')
+            self._retire_legacy(len(expected), resumed=True)
+            return
+        refspecs = [f'+{LEGACY_HEAD}:{self.head_ref}'] if self.head_ref in expected else []
+        if len(expected) > len(refspecs):
             refspecs.append(f'+{LEGACY_PIN}*:{self.ref_prefix}{PIN}*')
         if refspecs:
             self._git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-auto-gc',
                       str(self.legacy), *refspecs, config=('protocol.file.allow=always',),
                       env={'GIT_ALLOW_PROTOCOL': 'file'})
             self._sync_refs(pins=True)
+        if self._refs(self.repo, self.head_ref, self.ref_prefix) != expected:
+            raise RuntimeError(f'Migrating {self.legacy} did not reproduce its refs; the old store is kept')
+        self._retire_legacy(len(expected), resumed=False)
+
+    @staticmethod
+    def _refs(git_dir: Path, *prefixes: str) -> dict[str, str]:
+        """``{ref name: commit}`` of the refs in *git_dir* whose names start with one of *prefixes*."""
+        listed = run_git(git_dir, ('for-each-ref', '--format=%(refname) %(objectname)'))
+        refs = dict(line.split(' ', 1) for line in listed.stdout.decode().splitlines())
+        return {name: commit for name, commit in refs.items() if name.startswith(prefixes)}
+
+    def _migrated_names(self, legacy: dict[str, str]) -> dict[str, str]:
+        """The old store's refs under the names they get in the single repository."""
+        named = {}
+        for name, commit in legacy.items():
+            if name == LEGACY_HEAD:
+                named[self.head_ref] = commit
+            elif name.startswith(LEGACY_PIN):
+                named[self.ref_prefix + PIN + name[len(LEGACY_PIN):]] = commit
+        return named
+
+    def _retire_legacy(self, count: int, *, resumed: bool) -> None:
+        """Rename the migrated old store aside (never deleted) and sync its directory."""
         saved = self.legacy.with_name(f'.{self.legacy.name}.migrated-{uuid.uuid4().hex}')
         os.rename(self.legacy, saved)
         fsync_path(self.build_dir, directory=True)
-        print(f'LiveHTML environment Git migrated {self.legacy} into {self.repo} ({len(names)} refs); '
-              f'kept {saved}', flush=True)
+        verb = 'resumed migration of' if resumed else 'migrated'
+        print(f'LiveHTML environment Git {verb} {self.legacy} into {self.repo} ({count} refs); kept {saved}',
+              flush=True)
 
     def _sync_refs(self, *, pins=False):
         """Sync the HEAD ref file and its directory (and the pin directory)."""
@@ -186,13 +222,28 @@ class EnvironmentGit:
         if pins and pin_directory.exists():
             fsync_path(pin_directory, directory=True)
 
-    def _preserve_damaged(self):
-        # Called with the repository lock held exclusively.
-        saved = self.repo.with_name(f'.{self.repo.name}.damaged-{uuid.uuid4().hex}')
-        os.rename(self.repo, saved)
-        fsync_path(self.checkout_dir, directory=True)
-        self.store.initialize()
-        print(f'LiveHTML preserved damaged environment history at {saved}', flush=True)
+    def _set_aside_history(self) -> None:
+        """Move this language's unreadable environment history aside, leaving every other history alone.
+
+        Called with the repository lock held exclusively, after the repository
+        itself validated. The refs are renamed under
+        ``refs/damaged/<build>/<lang>/<stamp>/`` (kept, never deleted), so
+        bootstrap re-anchors this language to native Sphinx. If the refs
+        cannot be moved, the repository is salvaged instead.
+        """
+        stamp = uuid.uuid4().hex
+        aside = f'refs/damaged/{self.ref_prefix.removeprefix("refs/mihr/")}{stamp}/'
+        try:
+            for name, commit in self._refs(self.repo, self.head_ref, self.ref_prefix).items():
+                self._git('update-ref', aside + name.removeprefix('refs/'), commit, ZERO)
+                self._git('update-ref', '-d', name, commit)
+            if self._git('show-ref', '--exists', self.head_ref, check=False).returncode != 2:
+                raise RuntimeError(f'{self.head_ref} could not be moved aside')
+        except RuntimeError:
+            self.store.salvage()
+            return
+        self._sync_refs(pins=True)
+        print(f'LiveHTML set aside the {self.language} environment history under {aside}', flush=True)
 
     def _head(self):
         result = self._git('show-ref', '--verify', '--hash', self.head_ref, check=False)
@@ -308,7 +359,7 @@ class EnvironmentGit:
             except (RuntimeError, ValueError):
                 if not repair:
                     raise
-                self._preserve_damaged()
+                self._set_aside_history()
                 parent, prior = ZERO, None
             stamp = _stamp(native_path)
             if prior and prior['native_signature'] == stamp:

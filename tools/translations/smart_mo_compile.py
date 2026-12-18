@@ -422,6 +422,18 @@ class ShardRunConfig:
         return self.build.translation.no_touch_rst
 
     @property
+    def catalogue_in_git(self) -> bool:
+        """The private MIHR repository holds the persisted catalogue; no full copy is kept.
+
+        True for LiveHTML with private Git and ``no_touch_rst`` (owner review of
+        P44): LiveHTML captures the catalogue's exact bytes before each render
+        and commits them as the build's published snapshot, and the only reader
+        of the copy (the RST touch step) is disabled by ``no_touch_rst``.
+        Otherwise the copy at :attr:`snapshot_path` is the baseline.
+        """
+        return self.build.live and self.build.environment_git and self.no_touch_rst
+
+    @property
     def verbose(self) -> bool:
         return self.build.translation.verbose
 
@@ -677,7 +689,23 @@ def _write_po_snapshot(catalog, snapshot_path: Path, *, durable=False) -> None:
         raise
 
 
+def retire_po_snapshot(config_record: ShardRunConfig) -> None:
+    """Remove a full catalogue copy left by an earlier build without private Git.
+
+    With :attr:`ShardRunConfig.catalogue_in_git` the copy is no longer
+    updated, so a stale one must not survive to be diffed against later.
+    It is derived data (a copy of a catalogue the repository also holds).
+    """
+    path = config_record.snapshot_path
+    if path.is_file() and not path.is_symlink():
+        path.unlink()
+        _receipt.fsync_directory(path.parent)
+
+
 def _publish_po_snapshot(config_record, catalog, source_bytes: bytes | None) -> None:
+    if config_record.catalogue_in_git:
+        retire_po_snapshot(config_record)
+        return
     receipt = _receipt.active()
     durable = receipt is not None and receipt.replacing_recovery
     if source_bytes is None:

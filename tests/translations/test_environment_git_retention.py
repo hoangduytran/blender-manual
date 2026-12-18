@@ -202,3 +202,85 @@ def test_migration_refuses_two_histories_for_one_store(tmp_path):
     subprocess.run(['git', 'init', '-q', '--bare', '--template=', str(legacy)], check=True)
     with pytest.raises(ValueError, match='Both'):
         store.bootstrap(native)
+
+
+def _fetch_legacy_without_rename(store, legacy):
+    """Do the migration's fetch and stop before the rename (an interrupted migration)."""
+    expected = store._migrated_names(store._refs(legacy, LEGACY_HEAD, LEGACY_PIN))
+    for name, commit in expected.items():
+        store._git('fetch', '--quiet', '--no-tags', str(legacy), commit, config=('protocol.file.allow=always',),
+                   env={'GIT_ALLOW_PROTOCOL': 'file'})
+        store._git('update-ref', name, commit)
+    return expected
+
+
+def test_an_interrupted_migration_resumes_when_both_histories_match(tmp_path):
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 3)
+    head = store._head()
+    legacy = _make_legacy_store(store)
+    expected = _fetch_legacy_without_rename(store, legacy)
+    assert legacy.is_dir() and store._refs(store.repo, store.head_ref, store.ref_prefix) == expected
+    reopened = EnvironmentGit(store.parent, tmp_path / 'checkout', tmp_path / 'checkout' / 'build', 'vi')
+    reopened.verify_authoritative(pins[-1])  # opening the store resumes the migration
+    assert reopened._head() == head and _pin_refs(reopened) == {pin['revision'] for pin in pins}
+    assert not legacy.exists() and len(list(legacy.parent.glob('.vi.git.migrated-*'))) == 1
+
+
+def test_an_interrupted_migration_with_differing_histories_is_refused(tmp_path):
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 3)
+    legacy = _make_legacy_store(store)
+    _fetch_legacy_without_rename(store, legacy)
+    # The single repository's HEAD moved on after the interruption: never choose one.
+    store._git('update-ref', store.head_ref, pins[0]['revision'])
+    with pytest.raises(ValueError, match='differ'):
+        store.bootstrap(native)
+    assert legacy.is_dir() and not list(legacy.parent.glob('.vi.git.migrated-*'))
+
+
+def _two_languages(tmp_path):
+    """French then Vietnamese environment histories and a source snapshot in one repository."""
+    french, french_native = workspace(tmp_path, language='fr')
+    french_native.write_bytes(french_native.read_bytes() + b'fr')
+    french_pins = _history(french, french_native, 2)
+    (tmp_path / 'checkout' / 'page.rst').write_text('Page\n', encoding='utf-8')
+    source, _ = french.store.record('fr', ['page.rst'])
+    store, native = workspace(tmp_path)
+    packs = store.repo / 'objects' / 'pack'
+    before = set(packs.glob('pack-*.pack'))
+    _history(store, native, 2)
+    return store, native, french, french_pins, source, set(packs.glob('pack-*.pack')) - before
+
+
+def test_corruption_in_one_language_keeps_the_other_histories(tmp_path):
+    store, native, french, french_pins, source, vietnamese_packs = _two_languages(tmp_path)
+    french_head = french._head()
+    for pack in vietnamese_packs:
+        pack.chmod(0o600)
+        with pack.open('r+b') as stream:
+            stream.truncate(17)
+    reopened = EnvironmentGit(store.parent, tmp_path / 'checkout', tmp_path / 'checkout' / 'build', 'vi')
+    baseline, size = reopened.bootstrap(native, repair=True)
+    assert size and reopened._head() == baseline
+    # The damaged repository is kept aside; the French history and the source snapshot validated and remain.
+    assert len(list(store.checkout_dir.glob('.mihr.git.damaged-*'))) == 1
+    french = EnvironmentGit(store.parent, tmp_path / 'checkout', tmp_path / 'checkout' / 'build', 'fr')
+    assert french._head() == french_head
+    french.verify_authoritative(french_pins[-1])
+    assert french.store.state('fr')[0] == source
+    assert french._git('fsck', '--full', '--no-dangling', check=False).returncode == 0
+
+
+def test_an_unreadable_language_history_is_set_aside_without_touching_the_repository(tmp_path):
+    store, native, french, french_pins, source, _ = _two_languages(tmp_path)
+    french_head = french._head()
+    # A valid object that is not an environment commit: the repository validates, the history does not.
+    store._git('update-ref', store.head_ref, source)
+    baseline, size = store.bootstrap(native, repair=True)
+    assert size and store._head() == baseline
+    assert not list(store.checkout_dir.glob('.mihr.git.damaged-*'))
+    aside = store._git('for-each-ref', '--format=%(objectname)', 'refs/damaged/').stdout.decode().split()
+    assert source in aside
+    assert french._head() == french_head
+    french.verify_authoritative(french_pins[-1])

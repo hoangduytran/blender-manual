@@ -30,10 +30,12 @@ from pathlib import Path
 import re
 import tempfile
 import time
+import uuid
 
 from translations.git_commands import GIT_TIMEOUT_SECONDS, run_git
 from translations.private_git import (
-    KEY, OID, PRIVATE_DIRECTORY_MODE, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory, owned_lock, short_key,
+    KEY, OID, PRIVATE_DIRECTORY_MODE, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory,
+    owned_lock, short_key,
 )
 
 
@@ -52,6 +54,9 @@ GLOB_MAGIC = ':(glob)'
 EXCLUDE_MAGIC = ':(exclude,glob)'
 # Snapshot commands read the checkout's files byte for byte.
 SNAPSHOT_CONFIG = ('core.autocrlf=false', 'core.safecrlf=false', 'core.quotePath=false')
+# A ref is salvaged from a damaged repository only if the receiving side
+# re-hashes and checks every object it reaches.
+SALVAGE_CONFIG = ('protocol.file.allow=always', 'fetch.fsckObjects=true', 'transfer.fsckObjects=true')
 IDENTITY = dict(GIT_AUTHOR_NAME='MIHR', GIT_AUTHOR_EMAIL='mihr@localhost',
                 GIT_COMMITTER_NAME='MIHR', GIT_COMMITTER_EMAIL='mihr@localhost')
 
@@ -165,6 +170,36 @@ class MihrRepository:
                 fsync_path(prepared / folder, directory=True)
             os.rename(prepared, self.repo)
             fsync_path(self.home, directory=True)
+
+    def salvage(self, *, readable: bool = True) -> dict:
+        """Set the damaged repository aside and rebuild it from every ref that still validates.
+
+        Called with the exclusive repository lock held. The damaged repository
+        is renamed aside (never deleted) and a new one initialized. When
+        *readable* (its layout and ownership were verified, only its contents
+        failed), every ref is fetched from it one at a time with object
+        checking on, so a ref is kept exactly when its whole history
+        re-hashes; healthy languages, build roots and source snapshots stay
+        available. A ref that fails is reported, and kept in the set-aside copy.
+        """
+        saved = self.repo.with_name(f'.{self.repo.name}.damaged-{uuid.uuid4().hex}')
+        os.rename(self.repo, saved)
+        fsync_path(self.home, directory=True)
+        self.initialize()
+        kept, dropped = [], []
+        listed = run_git(saved, ('for-each-ref', '--format=%(refname)'), check=False) if readable else None
+        names = listed.stdout.decode().split() if listed is not None and not listed.returncode else []
+        for name in names:
+            fetched = run_git(self.repo, ('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-auto-gc',
+                                          str(saved), f'+{name}:{name}'), config=SALVAGE_CONFIG,
+                              env={'GIT_ALLOW_PROTOCOL': 'file'}, check=False)
+            (dropped if fetched.returncode else kept).append(name)
+        if kept:
+            fsync_path(self.packs, directory=True)
+            fsync_path(self.repo / 'refs', directory=True)
+        print(f'MIHR repository damaged: kept {saved}; salvaged {len(kept)} refs, '
+              f'{len(dropped)} did not validate', flush=True)
+        return dict(saved=str(saved), kept=kept, dropped=dropped)
 
     @staticmethod
     def _pathspecs(paths) -> list[str]:
