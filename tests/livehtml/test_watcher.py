@@ -154,6 +154,44 @@ class Stage6Tests(unittest.TestCase):
         self.assertEqual(coordinator.counters['failed_batches'], 1)
         self.assertEqual(coordinator.pending_po, {'vi'})
 
+    class _Snapshots:
+        def __init__(self):
+            self.calls = []
+
+        def begin(self, codes):
+            self.calls.append(('begin', list(codes)))
+            return {code: code for code in codes}
+
+        def published(self, handles, codes):
+            self.calls.append(('published', [code for code in codes if code in handles]))
+            for code in codes:
+                handles.pop(code, None)
+
+        def abandon(self, handles):
+            self.calls.append(('abandon', sorted(handles)))
+            handles.clear()
+
+    def test_repository_snapshots_are_published_after_a_successful_batch(self):
+        snapshots = self._Snapshots()
+        coordinator = Coordinator(self.router, self.prepare, lambda *args, **kwargs: None,
+                                  initial_images=self.c.images, snapshots=snapshots)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(coordinator.process({self.po}))
+        self.assertEqual(snapshots.calls, [('begin', ['vi']), ('published', ['vi'])])
+
+    def test_repository_snapshots_stay_observed_after_a_failed_batch(self):
+        snapshots = self._Snapshots()
+
+        def build(*args, **kwargs):
+            raise RuntimeError('fixture failure')
+
+        coordinator = Coordinator(self.router, self.prepare, build, initial_images=self.c.images,
+                                  snapshots=snapshots)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(coordinator.process({self.po}))
+        self.assertEqual(snapshots.calls, [('begin', ['vi']), ('abandon', ['vi'])])
+        self.assertEqual(coordinator.pending_po, {'vi'})
+
     def test_failure_recovery_without_idle_retry(self):
         old=self.c.prepare; self.c.prepare=Mock(side_effect=RuntimeError('fixture failure'))
         self.event(self.a,self.rst);self.assertFalse(self.builds);self.assertEqual(self.c.counters['failed_batches'],1)

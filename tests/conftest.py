@@ -21,3 +21,7 @@ for _path in reversed(_PATHS):
 _existing = [p for p in os.environ.get('PYTHONPATH', '').split(os.pathsep) if p]
 os.environ['PYTHONPATH'] = os.pathsep.join(
     _PATHS + [p for p in _existing if p not in _PATHS])
+
+
+# Shared fixtures for the private MIHR repository tests (tests/mihr_fixture.py).
+pytest_plugins = ['mihr_fixture']

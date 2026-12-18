@@ -1,0 +1,205 @@
+"""LiveHTML's use of the single private MIHR repository.
+
+Captures each language's exact inputs before it renders and records them
+durably after the generation is visible (see :class:`LiveSnapshots`). The
+repository itself is :mod:`translations.mihr_repository`.
+"""
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+import stat
+import time
+
+from translations.mihr_repository import COMPACT_LOOSE, SESSION_COMPACT_LOOSE, MihrRepository, build_key
+
+
+# Source folders and binary suffixes left to the resource watcher.
+EXCLUDED_SOURCE_FOLDERS = ('images', '__pycache__')
+BINARY_SUFFIXES = ('png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'mp4', 'webm', 'ogg', 'blend', 'pyc', 'zip')
+STABLE_READ_ATTEMPTS = 3
+CAPTURE_WORKERS = 4
+
+
+def source_paths(config) -> list[str]:
+    """Checkout-relative pathspecs of the English sources every language renders from.
+
+    Every text input under the source directory (RST, includes, ``conf.py``,
+    fragments and other non-binary dependencies). Images and other binary
+    resources stay with the resource watcher and are never imported.
+    """
+    root = Path(config.project_root)
+    source = Path(config.source_dir).relative_to(root).as_posix()
+    excluded = [f':(exclude,glob){source}/{folder}/**' for folder in EXCLUDED_SOURCE_FOLDERS]
+    excluded += [f':(exclude,glob){source}/**/*.{suffix}' for suffix in BINARY_SUFFIXES]
+    return [f'{source}/**', *excluded]
+
+
+def catalogue_path(config, code) -> str | None:
+    """Checkout-relative path of *code*'s catalogue, ``None`` for English."""
+    record = config.for_language(code)
+    if not record.is_translated:
+        return None
+    return Path(record.po_path).relative_to(Path(config.project_root)).as_posix()
+
+
+def _file_signature(path: Path) -> tuple[int, ...]:
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f'Linked or non-regular catalogue: {path}')
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def read_stable(path: Path) -> tuple[bytes, tuple[int, ...]]:
+    """Read *path* with a file signature that held for the whole read."""
+    for _ in range(STABLE_READ_ATTEMPTS):
+        before = _file_signature(path)
+        data = path.read_bytes()
+        if _file_signature(path) == before:
+            return data, before
+    raise RuntimeError(f'Catalogue kept changing while it was read: {path}')
+
+
+@dataclass(frozen=True)
+class Staged:
+    """The exact inputs of one language's render, captured before it starts.
+
+    ``index`` holds the English sources (a private index copy); ``data`` is
+    the catalogue's exact bytes and ``signature`` the file identity they were
+    read under. They stay in memory until the snapshot is durably recorded.
+    """
+
+    code: str
+    index: Path
+    catalogue: str | None
+    data: bytes | None
+    signature: tuple[int, ...] | None
+    started: float
+
+
+class LiveSnapshots:
+    """LiveHTML's use of the repository (opt-in with the private Git store).
+
+    Contract (P41 review): before a language renders, :meth:`begin` captures
+    its exact inputs (sources staged in a private index, catalogue bytes in
+    memory). After the generation is visible, :meth:`published` queues the
+    durable record: the snapshot is committed as observed and, only if the
+    working inputs still match what was captured (so the render consumed
+    exactly them), the build's published ref moves to it. The log line
+    ``MIHR durable acknowledgement`` marks that moment. A failed batch
+    (:meth:`abandon`) records the snapshot as observed only. If the process
+    stops before the durable record, the published ref still names the older
+    generation and the startup render re-establishes the newer one, so
+    nothing is claimed that was not rendered.
+
+    Synchronization strategy: each language has one single-thread queue, so
+    its snapshots are committed in batch order; languages proceed
+    concurrently and the repository's per-language locks keep their indexes
+    and refs apart. ``begin``/``published``/``abandon``/``close`` are called
+    from the coordinator thread only. A Git failure is logged and never fails
+    a batch; the coordinator's pending state stays authoritative.
+    """
+
+    def __init__(self, config, repository: MihrRepository | None = None, log=print):
+        # ``print`` is this tooling's log channel: watcher output is parsed by
+        # the acceptance tools.
+        self.config = config
+        self.repository = repository or MihrRepository(config.path_for_private_git_livehtml, config.project_root)
+        self.build = build_key(config.build_root)
+        self.sources = source_paths(config)
+        self.log = log
+        self.capture = ThreadPoolExecutor(CAPTURE_WORKERS, thread_name_prefix='mihr-capture')
+        self.queues: dict[str, ThreadPoolExecutor] = {}
+
+    def begin(self, codes) -> dict[str, Staged]:
+        """Capture each language's exact inputs; call before rendering."""
+        futures = {code: self.capture.submit(self._stage, code) for code in codes}
+        handles = {}
+        for code, future in futures.items():
+            try:
+                handles[code] = future.result()
+            except Exception as exc:  # noqa: BLE001 - a record, never a batch failure
+                self.log(f'MIHR repository could not capture {code}: {exc}', flush=True)
+        return handles
+
+    def _stage(self, code: str) -> Staged:
+        started = time.perf_counter()
+        catalogue = catalogue_path(self.config, code)
+        data = signature = None
+        if catalogue is not None:
+            data, signature = read_stable(Path(self.config.project_root) / catalogue)
+        index = self.repository.stage(code, self.sources)
+        return Staged(code, index, catalogue, data, signature, started)
+
+    def published(self, handles: dict[str, Staged], codes) -> None:
+        """Queue the durable record of languages whose generation is visible."""
+        visible = time.perf_counter()
+        for code in codes:
+            if code in handles:
+                self._queue(handles.pop(code), visible)
+
+    def abandon(self, handles: dict[str, Staged]) -> None:
+        """A failed batch: record its snapshots as observed, not published."""
+        for staged in handles.values():
+            self._queue(staged, None)
+        handles.clear()
+
+    def _queue(self, staged: Staged, visible: float | None) -> None:
+        queue = self.queues.get(staged.code)
+        if queue is None:
+            queue = self.queues[staged.code] = ThreadPoolExecutor(1, thread_name_prefix=f'mihr-{staged.code}')
+        queue.submit(self._persist, staged, visible)
+
+    def _inputs_unchanged(self, staged: Staged) -> bool:
+        if staged.catalogue is not None:
+            try:
+                current = _file_signature(Path(self.config.project_root) / staged.catalogue)
+            except OSError:
+                return False
+            if current != staged.signature:
+                return False
+        return self.repository.unchanged(staged.index, self.sources)
+
+    def _persist(self, staged: Staged, visible: float | None) -> None:
+        code = staged.code
+        try:
+            is_exact = visible is not None and self._inputs_unchanged(staged)
+            blobs = {staged.catalogue: staged.data} if staged.catalogue is not None else None
+            commit, created = self.repository.commit_snapshot(code, staged.index, blobs)
+            if not is_exact:
+                reason = 'render failed' if visible is None else 'inputs changed during render'
+                self.log(f'MIHR repository observed {code} {commit[:12]} created={created}; '
+                         f'not published ({reason})', flush=True)
+                return
+            if self.repository.state(code, self.build)[1] != commit:
+                self.repository.publish(code, commit, build=self.build)
+            done = time.perf_counter()
+            self.log(f'MIHR durable acknowledgement {code} {commit[:12]} created={created} '
+                     f'visible_to_durable_ms={(done - visible) * 1000:.1f} '
+                     f'capture_to_durable_ms={(done - staged.started) * 1000:.1f}', flush=True)
+            self._compact(SESSION_COMPACT_LOOSE)
+        except Exception as exc:  # noqa: BLE001 - logged; the change stays pending
+            self.log(f'MIHR repository could not record {code}: {exc}', flush=True)
+        finally:
+            staged.index.unlink(missing_ok=True)
+
+    def _compact(self, minimum_loose: int) -> None:
+        try:
+            compacted = self.repository.compact(minimum_loose=minimum_loose)
+        except Exception as exc:  # noqa: BLE001 - maintenance; history stays readable
+            self.log(f'MIHR repository compaction failed: {exc}', flush=True)
+            return
+        if compacted is not None:
+            self.log(f'MIHR repository compacted {compacted}', flush=True)
+
+    def drain(self) -> None:
+        """Wait until every queued snapshot is durably recorded."""
+        for queue in list(self.queues.values()):
+            queue.submit(lambda: None).result()
+
+    def close(self) -> None:
+        """Finish queued records, stop the workers, then compact (session end)."""
+        self.capture.shutdown(wait=True)
+        for queue in self.queues.values():
+            queue.shutdown(wait=True)
+        self._compact(COMPACT_LOOSE)

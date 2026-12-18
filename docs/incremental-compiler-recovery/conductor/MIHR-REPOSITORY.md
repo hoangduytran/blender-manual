@@ -111,3 +111,24 @@ page is acknowledged, not before.
    concurrent saves, English changes, interrupted commits, restart, rollback,
    unchanged content. Measure storage, commit latency, lock contention,
    semantic comparison cost and end-to-end latency.
+
+## 8. Durable recording contract (P41 review, implemented in P43)
+
+| Moment | Meaning | Where |
+|---|---|---|
+| Capture | Before a language renders: English sources staged into a private index copy, catalogue bytes read under a stable file signature and kept in memory | `LiveSnapshots.begin` |
+| Visible | The generation is served (HTTP, and Find for the synchronous path) | coordinator batch end |
+| Durable | The captured snapshot is committed as observed and the build's published ref moved to it; log `MIHR durable acknowledgement` | per-language queue, `_persist` |
+
+The published ref moves only if the working inputs still match the capture
+after the render (catalogue signature unchanged, sources unchanged by
+`git diff-files`), so a newer working catalogue is never attributed to an
+older generation; otherwise the snapshot is recorded as observed and stays
+pending. A failed batch records observed only. A stop before the durable
+record leaves the older published ref; the next startup renders and records
+the working state. Published refs are `refs/sources/published/<build>/<lang>`.
+
+Measured (Reduced Manual, 3-page concurrent saves, `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/mihr-repo/live3/`):
+ack median 467 / P95 548 ms (without the repository 445 / 524), visible→durable
+median 627 / P95 944 ms, 12 MB repository after the session-end repack.
+Repacking is not done between saves (it cost 1.2–2.7 s each, `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/mihr-repo/live2/`).

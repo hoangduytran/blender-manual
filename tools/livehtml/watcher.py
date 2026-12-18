@@ -6,6 +6,7 @@ commands. No idle scans, checksums or resource-manager invocations.
 """
 from __future__ import annotations
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import importlib.util
 import fcntl
@@ -29,6 +30,7 @@ from common.constants import (
 )
 from livehtml.serving import serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
+from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
 from resources.images import inventory, signature
 from resources.generated_assets import language_codes
@@ -440,9 +442,10 @@ class SearchUpdate:
 class Coordinator:
     def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None,
                  background_search=False, invalidate_warm=None, track_documents=False, refresh_checksums=None,
-                 source_inventory=None, browser_endpoint=None, after_batch=None):
+                 source_inventory=None, browser_endpoint=None, after_batch=None, snapshots=None):
         self.router=router; self.root=router.build_root; self.prepare=prepare; self.build=build
         self.after_batch = after_batch
+        self.snapshots = snapshots
         self.images=initial_images if initial_images is not None else image_state(router.repo,self.root,router.codes)
         self.reload=reload
         self.publish_search = publish_search
@@ -549,6 +552,7 @@ class Coordinator:
         if not self.batch_open:
             self.batch_open = True
             print('STAGE6 batch started', flush=True)
+        snapshot_handles = {}
         try:
             if b.resources or b.documents or b.sources or b.configuration:
                 if self.maintenance is not None:
@@ -653,6 +657,10 @@ class Coordinator:
                 if files is None:
                     sources = sorted(set(sources) | {f"{doc}.rst" for doc in doc_changes})
                 plans.append((c, files, sources, doc_changes))
+            if self.snapshots is not None:
+                # Record what each language renders from while it renders.
+                snapshot_handles = self.snapshots.begin([c for c, *_ in plans])
+            rendered = []
 
             def run(c, files, sources, doc_changes):
                 self.verify_sources(sources)
@@ -681,6 +689,7 @@ class Coordinator:
                     self.pending_search[c] = SearchUpdate(paths, update.cache, update.resident, versions or None)
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
+                rendered.append(c)
 
             parallel = (os.environ.get(ENV_PARALLEL_LANGUAGES) == '1' and scope_po and len(plans) > 1
                         and all(files == [] and not sources for _, files, sources, _ in plans))
@@ -689,8 +698,6 @@ class Coordinator:
                 # the same time (each in its own renderer process). Results are
                 # applied in language order; a failure is raised after the
                 # languages that succeeded have been recorded.
-                from concurrent.futures import ThreadPoolExecutor
-
                 with ThreadPoolExecutor(len(plans), thread_name_prefix='language-build') as pool:
                     futures = [(c, sources, pool.submit(run, c, files, sources, doc_changes))
                                for c, files, sources, doc_changes in plans]
@@ -712,6 +719,8 @@ class Coordinator:
                 save_geometry_changes(self.root, self.router, self.pending_geometry, self.images)
                 self.pending_geometry.clear()
             if self.maintenance is not None:
+                if self.snapshots is not None:
+                    self.snapshots.published(snapshot_handles, rendered)
                 self.poll_maintenance(retry=True)
                 return True
             search_failures = []
@@ -733,6 +742,8 @@ class Coordinator:
                              baseline=self.pending_resource_reload)
                 self.pending_resource_reload.clear()
             self.batch_open = False
+            if self.snapshots is not None:
+                self.snapshots.published(snapshot_handles, rendered)
             print('STAGE6 batch complete', flush=True)
             if self.after_batch is not None:
                 # Idle-point upkeep (no render in flight); never fails the batch.
@@ -743,6 +754,8 @@ class Coordinator:
             return True
         except Exception as exc:
             self.counters['failed_batches']+=1
+            if self.snapshots is not None and snapshot_handles:
+                self.snapshots.abandon(snapshot_handles)
             print(f'STAGE6 failed batch; retained for next source event: {exc}',flush=True)
             if os.environ.get(ENV_MIHR_SYNC_FIND) == '1':
                 import traceback
@@ -1186,6 +1199,8 @@ def run_live(args,config,launcher):
             return True
         server=None
         coordinator = None
+        snapshots = None
+        startup_snapshots = {}
         startup_search = True
         try:
             # Watch before initial work to avoid missing edits during startup.
@@ -1193,6 +1208,11 @@ def run_live(args,config,launcher):
             # normal debounce limit still applies to a burst of notifications.
             with EventStream(routing, step=25 if fast else 50) as events:
                 import incremental_build.warm_start as warm
+                if config.environment_git:
+                    # One private MIHR repository per installation: capture
+                    # the exact startup inputs before anything renders.
+                    snapshots = LiveSnapshots(config)
+                    startup_snapshots = snapshots.begin(codes)
                 source_links = set()
                 source_signatures = {}
                 source = warm.inputs(config, codes, roots, source_links=source_links,
@@ -1244,6 +1264,8 @@ def run_live(args,config,launcher):
                 if config.environment_git:
                     for code in codes:
                         bootstrap_environment_git(code)
+                    # The startup generation is visible: record it durably.
+                    snapshots.published(startup_snapshots, codes)
                 startup_search = False
                 if fast:
                     if verified and not source_links:
@@ -1261,7 +1283,8 @@ def run_live(args,config,launcher):
                                           track_documents=options.managed and verified and not source_links,
                                           refresh_checksums=refresh_checksums if fast and verified and not source_links else None,
                                           after_batch=compact_environment_git_in_background if config.environment_git
-                                          and os.environ.get(ENV_ENVIRONMENT_GIT_COMPACT, '1') != '0' else None)
+                                          and os.environ.get(ENV_ENVIRONMENT_GIT_COMPACT, '1') != '0' else None,
+                                          snapshots=snapshots)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
                 argv = [*argv, '--stage6-external-watch']
@@ -1305,6 +1328,9 @@ def run_live(args,config,launcher):
             try:
                 if coordinator is not None:
                     coordinator.close()
+                if snapshots is not None:
+                    snapshots.abandon(startup_snapshots)  # startup never became visible
+                    snapshots.close()
             finally:
                 try:
                     invalidate_warm()
