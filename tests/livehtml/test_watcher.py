@@ -120,6 +120,40 @@ class Stage6Tests(unittest.TestCase):
         self.builds.clear();self.event(self.po)
         self.assertEqual(self.builds,[('vi',[],True)]);self.assertEqual(len(self.reports),1)
         self.assertEqual(self.source_builds[-1],('vi',[]))
+    def _two_catalogues(self, build):
+        fr = self.repo/'locale/fr/LC_MESSAGES/a.po'; fr.parent.mkdir(parents=True); fr.write_text('po')
+        router = Routing(self.repo, ['en', 'vi', 'fr'], [])
+        coordinator = Coordinator(router, self.prepare, build, initial_images=self.c.images)
+        return coordinator, fr
+
+    def test_parallel_languages_render_a_catalogue_only_batch_at_the_same_time(self):
+        barrier = threading.Barrier(2, timeout=5)
+        seen = []
+
+        def build(code, docs, po, sources):
+            seen.append((code, docs, po))
+            barrier.wait()          # both languages are inside build at once, or this times out
+
+        coordinator, fr = self._two_catalogues(build)
+        with patch.dict('os.environ', {'BF_LIVEHTML_PARALLEL_LANGUAGES': '1'}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(coordinator.process({self.po, fr}))
+        self.assertEqual(sorted(seen), [('fr', [], True), ('vi', [], True)])
+        self.assertEqual(coordinator.counters['failed_batches'], 0)
+        self.assertFalse(coordinator.pending_po)
+
+    def test_parallel_languages_keep_only_the_failed_language_pending(self):
+        def build(code, docs, po, sources):
+            if code == 'vi':
+                raise RuntimeError('fixture failure: vi')
+
+        coordinator, fr = self._two_catalogues(build)
+        with patch.dict('os.environ', {'BF_LIVEHTML_PARALLEL_LANGUAGES': '1'}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(coordinator.process({self.po, fr}))
+        self.assertEqual(coordinator.counters['failed_batches'], 1)
+        self.assertEqual(coordinator.pending_po, {'vi'})
+
     def test_failure_recovery_without_idle_retry(self):
         old=self.c.prepare; self.c.prepare=Mock(side_effect=RuntimeError('fixture failure'))
         self.event(self.a,self.rst);self.assertFalse(self.builds);self.assertEqual(self.c.counters['failed_batches'],1)

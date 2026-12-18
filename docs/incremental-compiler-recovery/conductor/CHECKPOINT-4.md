@@ -99,3 +99,29 @@ indexes. The change was reverted the same hour; evidence
 `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp4/index-reverted-title-terms/`
 (all saves native, oracle identical). The unit test added with it, which
 compares the live search index with native's, is kept.
+
+## Increment 3: languages rendered at the same time (opt-in)
+
+A batch's languages were rendered one after the other, so when Vietnamese
+and French were saved together French waited for the whole Vietnamese
+generation. Switch `BF_LIVEHTML_PARALLEL_LANGUAGES=1` (off by default):
+a catalogue-only batch (no source, resource or configuration change)
+renders its languages at the same time, each in its own renderer process;
+results are applied in language order, and a failure is raised after the
+languages that succeeded are recorded (only the failed one stays pending).
+Tests: both languages are inside the build at once; a Vietnamese failure
+leaves only Vietnamese pending.
+
+Reduced Manual, marker path, concurrent vi+fr saves (median / P95 ms):
+
+| Workload | Switch | Ack vi | Ack fr | Page current fr |
+|---|---|---|---|---|
+| 3 pages, 6 records (CP-3 M3) | off | 408 / 469 | 705 / 783 | — |
+| same (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp4/parallel-small/`) | on | 445 / 524 | 447 / 525 | 461 / 529 |
+| 24 pages, 48 records (P37) | off | 1,024 / 1,102 | 1,965 / 2,099 | 1,996 / 2,130 |
+| same (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp4/parallel/`) | on | 1,151 / 1,232 | 1,181 / 1,266 | 1,212 / 1,298 |
+
+Vietnamese is 40–130 ms slower (both renderers share the CPU); French no
+longer waits. 0 native saves, oracle identical, restart, rollback and PO
+checks pass in both runs. Small saves now meet the 1-second target in both
+languages (P95 525 ms); 24-page saves do not (about 1.2 s).

@@ -24,7 +24,8 @@ from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUM
 from common.build_config import ManagedBuildOptions, project_layout
 from common.constants import (
     ENV_ENVIRONMENT_GIT_COMPACT,
-    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS,
+    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
+    MAX_MIHR_DOCUMENTS,
 )
 from livehtml.serving import serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
@@ -642,6 +643,7 @@ class Coordinator:
                              )))
 
             scope_po = not (retrying or b.resources or b.configuration or b.documents or b.sources)
+            plans = []
             for c in self.router.codes:
                 sources = sorted(self.pending_sources[c])
                 if c not in self.pending_full and c not in self.pending_po and not self.pending_documents[c] and not sources: continue
@@ -650,6 +652,9 @@ class Coordinator:
                 files = None if sources or c in self.pending_full or (c in self.pending_po and doc_changes) else doc_changes
                 if files is None:
                     sources = sorted(set(sources) | {f"{doc}.rst" for doc in doc_changes})
+                plans.append((c, files, sources, doc_changes))
+
+            def run(c, files, sources, doc_changes):
                 self.verify_sources(sources)
                 build = self.build
                 if self.source_inventory is not None and any(name in self.source_updates for name in sources):
@@ -661,6 +666,9 @@ class Coordinator:
                 else:
                     update = build(c, files, c in self.pending_po, sources)
                 self.verify_sources(sources)
+                return update
+
+            def finish(c, sources, update):
                 if self.publish_search is not None and update is not None:
                     previous = self.pending_search.get(c)
                     versions = {name: self.source_updates[name] for name in sources if name in self.source_updates}
@@ -673,6 +681,32 @@ class Coordinator:
                     self.pending_search[c] = SearchUpdate(paths, update.cache, update.resident, versions or None)
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
+
+            parallel = (os.environ.get(ENV_PARALLEL_LANGUAGES) == '1' and scope_po and len(plans) > 1
+                        and all(files == [] and not sources for _, files, sources, _ in plans))
+            if parallel:
+                # CP-4 (opt-in): a catalogue-only batch renders its languages at
+                # the same time (each in its own renderer process). Results are
+                # applied in language order; a failure is raised after the
+                # languages that succeeded have been recorded.
+                from concurrent.futures import ThreadPoolExecutor
+
+                with ThreadPoolExecutor(len(plans), thread_name_prefix='language-build') as pool:
+                    futures = [(c, sources, pool.submit(run, c, files, sources, doc_changes))
+                               for c, files, sources, doc_changes in plans]
+                failure = None
+                for c, sources, future in futures:
+                    try:
+                        update = future.result()
+                    except Exception as exc:  # noqa: BLE001 - re-raised below, in language order
+                        failure = failure or exc
+                        continue
+                    finish(c, sources, update)
+                if failure is not None:
+                    raise failure
+            else:
+                for c, files, sources, doc_changes in plans:
+                    finish(c, sources, run(c, files, sources, doc_changes))
             self.commit_sources()
             if self.pending_geometry:
                 save_geometry_changes(self.root, self.router, self.pending_geometry, self.images)
