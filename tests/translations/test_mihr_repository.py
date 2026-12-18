@@ -1,5 +1,7 @@
+import os
 import shutil
 import threading
+import time
 
 import pytest
 
@@ -161,3 +163,25 @@ def test_git_failures_name_the_subcommand(setup):
         repo._git('cat-file', 'blob', '0' * 40)
     with pytest.raises(ValueError, match='subcommand'):
         repo._git('--no-pager', 'status')
+
+
+def test_a_language_records_again_after_its_history_was_salvaged_away(setup):
+    """Salvage resets the per-language indexes, so unchanged files are re-hashed into the new repository."""
+    checkout, _, repo = setup
+    # Files older than the index are not racily clean: Git trusts their cached hashes.
+    old = time.time() - 3600
+    for path in checkout.rglob('*'):
+        if path.is_file() and '.git' not in path.parts:
+            os.utime(path, (old, old))
+    vi, _ = repo.record('vi', paths('vi'), build=BUILD)
+    page = repo._git('rev-parse', f'{vi}:manual/a/page.rst').stdout.decode().strip()
+    # Damage one blob the Vietnamese history needs: its refs no longer validate.
+    loose = repo.repo / 'objects' / page[:2] / page[2:]
+    loose.chmod(0o600)
+    loose.write_bytes(b'damaged')
+    with repo.locked(exclusive=True):
+        report = repo.salvage()
+    assert f'{OBSERVED}vi' in report['dropped'] and not (repo.indexes / 'vi').exists()
+    again, created = repo.record('vi', paths('vi'), build=BUILD)
+    assert created and repo._git('rev-parse', f'{again}:manual/a/page.rst').stdout.decode().strip() == page
+    assert repo._git('fsck', '--full', '--no-dangling', check=False).returncode == 0

@@ -264,9 +264,15 @@ and commits them as the build's published snapshot
 working file still has the signature it was read under.
 
 Now `ShardRunConfig.catalogue_in_git` (LiveHTML, private Git and
-`no_touch_rst`) makes both writers skip the copy and retire a stale one
-left by an earlier build without Git, so a later run without Git can never
-diff against an out-of-date baseline. Builds without private Git (the
+`no_touch_rst`) makes both writers skip the copy, and the incremental
+compiler retires a stale one left by an earlier build without Git when it
+starts (`IncrementalCompiler.prime`), so a later run without Git can never
+diff against an out-of-date baseline. (The first version retired it only
+when a compile wrote; the live12 soak, whose session compiled nothing that
+persisted, kept the stale copies throughout.) The first conventional build
+with RST touching after such a session finds no copy; it skips the
+copy-based touch step only when its document-hash comparison is also
+unavailable, the same as a first build. Builds without private Git (the
 default, and every conventional build) keep writing and reading the copy
 exactly as before.
 

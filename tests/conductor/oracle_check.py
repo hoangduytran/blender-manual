@@ -19,6 +19,7 @@ Usage: oracle_check.py CHECKOUT BENCH OUT --page A,B --workloads W.json [soak op
 Writes OUT/oracle-report.json.
 """
 
+import gzip
 import json
 import os
 from pathlib import Path
@@ -80,6 +81,9 @@ class Oracle(harness.Soak):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(source, target)
             (mihr / f'{lang}.po').write_bytes(self.po[lang].read_bytes())
+            for name in FIND_FILES:
+                if (self.root / lang / name).is_file():
+                    shutil.copy2(self.root / lang / name, mihr / lang / name)
         # Conventional build: the project's own build command into a separate
         # build root, without LiveHTML or MIHR (same sources, same edited catalogues).
         oracle_root = 'build/oracle'
@@ -112,9 +116,12 @@ class Oracle(harness.Soak):
                     (self.out / f'diff-{lang}-{doc.replace("/", "_")}.body').write_bytes(
                         b'--- MIHR\n' + body(served) + b'\n--- native\n' + body(native))
             report['languages'][lang] = pages
+            report.setdefault('find', {})[lang] = compare_find(mihr / lang, oracle / lang)
         report['ok'] = all(page['body_identical'] and page['doctree_identical'] and page['doctree_self_contained']
                            for pages in report['languages'].values() for page in pages.values())
         report['mihr_saves'] = sum(1 for row in rows[1:] for native in row['native'].values() if not native)
+        # Rounds in which MIHR published the eligible pages and native Sphinx only the refused ones.
+        report['partition_saves'] = sum(1 for row in rows[1:] for done in row.get('partition', {}).values() if done)
         return report
 
     def cleanup(self):
@@ -136,6 +143,29 @@ class Oracle(harness.Soak):
         self.expected = getattr(self, 'expected', {})
         self.expected[lang] = values
         return data, values, restored
+
+
+FIND_FILES = ('searchindex.pkl.gz', 'searchindex.js')
+
+
+def find_records(path: Path) -> list[str] | None:
+    """The Find records of one language's index, order-independent (``None`` if there is none)."""
+    if not path.is_file():
+        return None
+    with gzip.open(path, 'rb') as stream:
+        return sorted(repr(record) for record in pickle.load(stream))
+
+
+def compare_find(served: Path, native: Path) -> dict:
+    """Compare the served Find state with a conventional build's (records, and Sphinx's own index)."""
+    mine, theirs = find_records(served / FIND_FILES[0]), find_records(native / FIND_FILES[0])
+    sphinx = [(path / FIND_FILES[1]).read_bytes() if (path / FIND_FILES[1]).is_file() else None
+              for path in (served, native)]
+    return dict(records_identical=mine is not None and mine == theirs,
+                records=dict(served=len(mine or ()), native=len(theirs or ()),
+                             only_served=len(set(mine or ()) - set(theirs or ())),
+                             only_native=len(set(theirs or ()) - set(mine or ()))),
+                sphinx_index_identical=sphinx[0] is not None and sphinx[0] == sphinx[1])
 
 
 def main():

@@ -25,6 +25,8 @@
 | Not listed: wasted work | After `11d69a198`, a refused page no longer stopped the work: every other page was still bound and prepared, then the generation was declined |
 | D3 names one duplicate (the two Git builders) | There were seven: also the lock-file checks, the language check, the build key, the parent validation, three `count-objects` parsers and two timeouts (90 and 120 s) |
 | D5 names one sleep | There were three more, in `tests/conductor/repository_sessions.py:121, 130` and `maintenance_interrupt.py:118` |
+| The progress report for this commit said three rules passed after correction (owner review, 11:21 UTC) | Six rows below are marked "Pass after correction": rules 2, 3, 4, 7, 8 and 11. The errata above show that rules 2, 3 and 4 did not in fact pass |
+| Test counts: 354 here, 359 in the progress report | 354 is the run recorded in this report: `pytest -n 6` over `tests/translations` and `tests/livehtml` at `11d69a198`. The 359 in the progress report came from a later run of the working tree that also included `tests/conductor`. Its output was not kept, so only the 354 is evidence. Every later count names its directories (`../LEDGER.md` P47 onwards) |
 | Not noticed: `11d69a198` broke `tests/conductor/oracle_check.py` | `soak.py --native` added `opts.native`, but the oracle builds its own options, so the oracle stopped with `AttributeError`. Found in the live10 run and fixed (`parser.set_defaults(native=False)`). The live9 oracle results predate the break |
 
 ---

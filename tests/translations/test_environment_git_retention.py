@@ -277,8 +277,8 @@ def test_an_unreadable_language_history_is_set_aside_without_touching_the_reposi
     french_head = french._head()
     # A valid object that is not an environment commit: the repository validates, the history does not.
     store._git('update-ref', store.head_ref, source)
-    baseline, size = store.bootstrap(native, repair=True)
-    assert size and store._head() == baseline
+    baseline, _ = store.bootstrap(native, repair=True)
+    assert store._head() == baseline and baseline != source
     assert not list(store.checkout_dir.glob('.mihr.git.damaged-*'))
     aside = store._git('for-each-ref', '--format=%(objectname)', 'refs/damaged/').stdout.decode().split()
     assert source in aside

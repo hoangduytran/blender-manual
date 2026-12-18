@@ -1,0 +1,2 @@
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/vi/LC_MESSAGES/blender_manual.po: OK
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/fr/LC_MESSAGES/blender_manual.po: OK

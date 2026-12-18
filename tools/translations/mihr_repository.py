@@ -181,11 +181,18 @@ class MihrRepository:
         checking on, so a ref is kept exactly when its whole history
         re-hashes; healthy languages, build roots and source snapshots stay
         available. A ref that fails is reported, and kept in the set-aside copy.
+        The per-language indexes are reset, so the next snapshot re-hashes
+        every file into the new repository.
         """
         saved = self.repo.with_name(f'.{self.repo.name}.damaged-{uuid.uuid4().hex}')
         os.rename(self.repo, saved)
         fsync_path(self.home, directory=True)
         self.initialize()
+        # The per-language indexes are stat caches: they may name blobs the new
+        # repository does not have, and Git would not re-hash unchanged files.
+        for index in self.indexes.iterdir() if self.indexes.is_dir() else ():
+            if LANGUAGE.fullmatch(index.name) and index.is_file() and not index.is_symlink():
+                index.unlink()
         kept, dropped = [], []
         listed = run_git(saved, ('for-each-ref', '--format=%(refname)'), check=False) if readable else None
         names = listed.stdout.decode().split() if listed is not None and not listed.returncode else []

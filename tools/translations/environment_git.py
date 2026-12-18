@@ -327,7 +327,10 @@ class EnvironmentGit:
                                    f'--export-pack-edges={edges}', data=b''.join(body))
                 revision = self._oid(result.stdout.decode().strip())
                 pack_names = PACK.findall(edges.read_bytes())
-                if not pack_names:
+                # No pack: every object already existed (an identical commit made in the
+                # same second, such as a re-anchor after its history was set aside).
+                if not pack_names and self._git('cat-file', '-e', f'{revision}^{{commit}}',
+                                                check=False).returncode:
                     raise RuntimeError('Git did not report the pack containing the environment commit')
                 packs = self.repo / 'objects' / 'pack'
                 payload_bytes = 0

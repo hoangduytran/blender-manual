@@ -166,6 +166,9 @@ class IncrementalCompiler:
             return False
         try:
             with pending.render_lock(cfg):
+                if cfg.catalogue_in_git:
+                    # The session starts with the repository as the only persisted catalogue.
+                    compiler.retire_po_snapshot(cfg)
                 previous, token = _generation(cfg)
                 if not token or previous.get(receipts.CACHE_DEFERRED):
                     return False

@@ -39,6 +39,7 @@ Concurrent rounds (vi and fr saved together), milliseconds, n = 24 each:
 | live9 | `11d69a198` (P46 increment 1) | MIHR | 461 | 539 | 462 | 564 | 0 |
 | live10 | audit corrections (P47; see note) | MIHR | 482 | 547 | 471 | 547 | 0 |
 | live11 | `058b81649` exactly | MIHR | 487 | 565 | 486 | 568 | 0 |
+| live12 | `f5a0fcf30` (no catalogue copy with Git) | MIHR | 509 | 574 | 495 | 599 | 0 |
 
 Single-language rows (n = 4 per language, too few for a P95; these four
 include the two catalogue-restore rounds, 30 and 31): native3 vi 2,781 /
@@ -87,11 +88,47 @@ Correctness: both conventional-build oracles `"ok": true`; pages identical
 across a restart; native rollback clean; both catalogue checksums unchanged.
 
 Reading: the median acknowledgement is 11% (vi) and 5% (fr) lower with
-partition, but the P95 is 11% (vi) and 28% (fr) higher, so this run does
-not show a performance gain. The soak measures when the whole generation is
-acknowledged, not when the eligible pages become visible, so the benefit the
-increment is for (eligible pages before the refused one) is not measured
-here. Increment 2 is qualified for correctness only. It stays off by default
+partition, and the P95 is 11% (vi) and 28% (fr) higher. The independent
+review of `f5a0fcf30` traced the P95 to one event: rounds 16 and 17 of the
+`on` lane (vi 4,266 and 2,615 ms, fr 3,927 and 2,515 ms). Without them the
+slowest `on` round is 1,928 ms (vi), below the `off` lane's P95. With one run
+per lane and no watcher log kept, the stall cannot be explained, so the run
+shows neither a gain nor a loss at the P95.
+
+Corrected statement: eligible pages do not become visible before the refused
+one, and cannot by design. The served view is held from `native_begin` until
+`native_commit`, so the generation appears at once (asserted in
+`test_mihr_partition.py`). What partition can save is native work: native
+Sphinx re-reads only the refused page ("0 added, 1 changed") instead of
+every changed page, which would show in the acknowledgement time. Each
+partitioned save also pays for `native_begin`'s copy of the language's
+served HTML. Partition applies only to the pickled-environment lane; it
+never runs with the Git-authoritative environment. Reruns with watcher logs,
+alternating the lanes twice, are in `data/partition3-*`.
+Increment 2 is qualified for correctness only.
+
+**Reruns (partition3, 2026-12-18, lanes alternating on-a, off-a, on-b, off-b,
+watcher logs kept, `data/partition3-*`).** Same workload and code as above
+plus the review fixes; n = 24 per language per run:
+
+| Run | vi median | vi P95 | fr median | fr P95 | partitioned | oracle | Find records |
+|---|---|---|---|---|---|---|---|
+| on-a | 1,565 | 1,807 | 1,478 | 1,692 | 24 / 24 | ok, 4 partitioned | identical |
+| off-a | 1,810 | 2,128 | 1,661 | 1,865 | 0 | ok | identical |
+| on-b | 1,538 | 1,781 | 1,455 | 1,571 | 24 / 24 | ok, 4 partitioned | identical |
+| off-b | 1,803 | 2,081 | 1,640 | 1,900 | 0 | ok | identical |
+
+With partition, both runs are faster than both whole-native runs at the
+median (vi about 14%, fr about 11%) and at the P95 (vi about 15%, fr 9 to
+17%). No stall like partition2's rounds 16 and 17 recurred, so that event
+looks like a one-off; its cause remains unknown. The gain comes from native
+Sphinx re-reading only the refused page. Find: the served index's records
+equal the conventional build's in every run (`compare_find`, 4,001 vi and
+3,824 fr records). Sphinx's own `searchindex.js` differs from the
+conventional build's in every run, with partition on and off alike, so that
+difference belongs to LiveHTML generally, not to partition; it is recorded
+for CP6, where Find is in scope. Restart, rollback and catalogue checks pass
+in all four runs. It stays off by default
 and gets its own independent review before it is switched on. The oracle
 reports 0 MIHR saves in this lane because every oracle round contains the
 refused page.
