@@ -15,7 +15,7 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | --- | --- |
 | Publication rule | Every qualified increment is committed, pushed and verified on origin before it is reported, with full SHA + GitHub URL (permanent rule in CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md, 2026-12-17) |
 | Architectural principle | MIHR is a rendering optimization, not a language processor (permanent, all languages; CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md) |
-| Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-18 01:45 UTC) to contain CP-3 M2 `2f6071713` and every earlier commit |
+| Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-18 01:29 UTC) to contain CP-3 M2b `542d6a0a5` and every earlier commit |
 | Active stage | Checkpoint 3 (eligibility). Steps 1–2 structural and step 6 admonitions (`4b5eed461`) qualified; architectural correction P28 in force. 2026-12-17: structure-by-structure work stopped at Hoang's request; generic marker-based rendering investigated and verified at Full Manual scale (LEDGER P30, `MARKER-INVESTIGATION.md`), not yet live. Permanent rule added: marker identity (policy). |
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
