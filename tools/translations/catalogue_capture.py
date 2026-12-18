@@ -45,8 +45,16 @@ class Capture:
 
     def racy(self) -> bool:
         """The file may have changed since the read without changing its identity."""
+        return self.ambiguous_at(self.read_ns)
+
+    def ambiguous_at(self, read_ns: int) -> bool:
+        """A read of the file at *read_ns* (nanoseconds) may predate these bytes.
+
+        On a whole-second file system a save in the same tick as that read
+        keeps a modification time that is not later than the read.
+        """
         modified = self.signature[3]
-        return modified % 1_000_000_000 == 0 and self.read_ns - modified < COARSE_TICK_NS
+        return modified % 1_000_000_000 == 0 and read_ns - modified < COARSE_TICK_NS
 
 
 _LOCK = Lock()

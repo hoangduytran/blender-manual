@@ -219,3 +219,61 @@ def test_the_next_save_of_a_published_paragraph_is_published_too(built):
     second = edit(source, 'Last paragraph, edited once.', 'Last paragraph.')
     assert publish(root, first, second).paragraphs == 1
     assert (root / 'html' / 'page.html').read_bytes() == native_page(source.read_text(encoding='utf-8'))
+
+
+def test_an_old_capture_in_the_same_second_as_sphinx_read_is_refused(built):
+    """On a whole-second volume a save in the tick of Sphinx's read is not later than the read time."""
+    import dataclasses
+
+    root, source, before = built
+    read_us = app_for(root).env.all_docs['page']
+    whole_second = read_us * 1_000 - read_us * 1_000 % 1_000_000_000
+    signature = (*before.signature[:3], whole_second, *before.signature[4:])
+    # Captured long after the read, so the capture alone does not look racy.
+    old = dataclasses.replace(before, signature=signature, read_ns=whole_second + 10 * 1_000_000_000)
+    assert not old.racy()
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    with pytest.raises(Refused, match='may not be'):
+        publish(root, old, after)
+
+
+def test_a_page_other_pages_include_is_refused(tmp_path):
+    """The including pages would keep the old paragraph (the manual has no exclude_patterns)."""
+    source = make(tmp_path, PAGE)
+    (source / 'index.rst').write_text(INDEX + '   other\n', encoding='utf-8')
+    (source / 'other.rst').write_text('Other\n=====\n\n.. include:: page.rst\n', encoding='utf-8')
+    app_for(tmp_path, fresh=True).build(force_all=True)
+    page = source / 'page.rst'
+    before = catalogue_capture.read(page)
+    after = edit(page, 'Last paragraph.', 'Last paragraph, edited.')
+    with pytest.raises(Refused, match='included by other pages'):
+        publish(tmp_path, before, after)
+    assert b'Last paragraph, edited.' not in (tmp_path / 'html' / 'page.html').read_bytes()
+
+
+def test_the_english_find_index_equals_a_native_build_of_the_edited_source(tmp_path):
+    """The resident Find reads ``searchindex.pkl.gz`` at the native commit: it must hold the new text."""
+    import gzip
+    import pickle
+
+    extensions = Path(__file__).resolve().parents[2] / 'build_files' / 'extensions'
+    conf = (f"import sys\nsys.path.insert(0, {str(extensions)!r})\nproject = 'p'\n"
+            "html_last_updated_fmt = None\nextensions = ['search_index_builder']\n")
+
+    def build(root, page):
+        source = make(root, page)
+        (source / 'conf.py').write_text(conf, encoding='utf-8')
+        app_for(root, fresh=True).build(force_all=True)
+        return source / 'page.rst'
+
+    def records(root):
+        with gzip.open(root / 'html' / 'searchindex.pkl.gz') as stream:
+            return [vars(record) for record in pickle.load(stream)]
+
+    page = build(tmp_path / 'warm', PAGE)
+    before = catalogue_capture.read(page)
+    after = edit(page, 'Last paragraph.', 'Last paragraph, edited for Find.')
+    publish(tmp_path / 'warm', before, after)
+    build(tmp_path / 'native', page.read_text(encoding='utf-8'))
+    assert any(r['msgid'] == 'Last paragraph, edited for Find.' for r in records(tmp_path / 'warm'))
+    assert records(tmp_path / 'warm') == records(tmp_path / 'native')

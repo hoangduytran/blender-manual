@@ -25,9 +25,10 @@ from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUM
 from common.build_config import ManagedBuildOptions, project_layout
 from common.constants import (
     ENV_ENVIRONMENT_GIT_COMPACT,
-    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_ENGLISH, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
+    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
 )
+from livehtml import english_edits
 from livehtml.serving import render_settled, serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from livehtml.source_snapshots import LiveSnapshots
@@ -807,8 +808,7 @@ def run_live(args,config,launcher):
     mihr = options.managed and os.environ.get(ENV_LIVEHTML_MIHR) == '1'
     fast = options.managed and (mihr or options.fast)
     multidoc = mihr and multidoc_enabled()
-    # English RST adapter (ENGLISH-RST.md): a warm English renderer; off until qualified.
-    english = mihr and fast and os.environ.get(ENV_MIHR_ENGLISH) == '1'
+    english = english_edits.enabled(os.environ, mihr=mihr, fast=fast)
     if config.environment_git_authoritative and not multidoc:
         raise ValueError('Authoritative environment Git requires managed multi-document MIHR')
     synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
@@ -979,16 +979,8 @@ def run_live(args,config,launcher):
 
             needs_prime.discard(code)
             if not config.for_language(code).is_translated:
-                if english and code not in renderers:
-                    from translations.prewarmed_sphinx import EnglishRenderer
-                    try:
-                        from resources.managed_sphinx_hook import TARGETED_RESOURCES
-
-                        env = launcher.commands.child_environment(config, code)
-                        env[TARGETED_RESOURCES] = '1'
-                        renderers[code] = EnglishRenderer(config, env)
-                    except Exception as exc:
-                        print(f'STAGE6 English renderer unavailable: {exc}', flush=True)
+                if english and code not in renderers and (renderer := english_edits.start(config, launcher, code)):
+                    renderers[code] = renderer
                 return
             if code not in compilers:
                 try:
@@ -1007,25 +999,6 @@ def run_live(args,config,launcher):
                     renderers[code] = PrewarmedRenderer(config, code, env, pass_fds=descriptors)
                 except Exception as exc:
                     print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
-
-        def publish_english(code, sources, before_ack):
-            """A writer's one-page paragraph-text edit from the warm English renderer, or None."""
-            if len(sources) != 1 or not sources[0].endswith('.rst'):
-                print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
-                return None
-            if endpoint and not startup_search:
-                # Hold the served view so the page and Find appear together.
-                serving_call(endpoint, 'native_begin', language=code)
-            try:
-                status = renderers[code].publish(sources[0][:-len('.rst')])
-            except Exception as exc:
-                print(f'STAGE6 English renderer fallback: {exc}', flush=True)
-                return None
-            if status:
-                return None
-            if before_ack is not None:
-                before_ack()
-            return 0
 
         def build(code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None):
             from translations.compiler_receipt import SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path
@@ -1167,7 +1140,9 @@ def run_live(args,config,launcher):
                             print(f'STAGE6 prewarmed render accepted {code}', flush=True)
                     if status is None and english and not record.is_translated:
                         if code in renderers:
-                            status = publish_english(code, sources, before_ack)
+                            hold = (partial(serving_call, endpoint, 'native_begin', language=code)
+                                    if endpoint and not startup_search else None)
+                            status = english_edits.publish(renderers[code], sources, hold=hold, before_ack=before_ack)
                         else:
                             print('MIHR English edit not attempted: no warm English renderer', flush=True)
                     if status != 0:

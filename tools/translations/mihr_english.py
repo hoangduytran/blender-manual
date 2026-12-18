@@ -10,9 +10,10 @@ environment's read time is read again.
 Order (``ENGLISH-RST.md`` §6):
 
 1. stage the doctree, the page (written by Sphinx's own HTML writer from
-   the patched doctree) and the native search index;
-2. replace the doctree, then the page, then the index, and fsync their
-   directories;
+   the patched doctree), the native search index and the English Find
+   index;
+2. replace the doctree, then the page, then the two indexes, and fsync
+   their directories;
 3. replace the environment last, with the page's read time set to the new
    source capture's modification time (never a later clock).
 
@@ -33,6 +34,7 @@ from pathlib import Path
 import pickle
 import time
 
+from common.constants import SEARCH_INDEX_FILENAME
 from translations import catalogue_capture
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import NATIVE_INDEX, gains_reading_hint, pickle_doctree
@@ -89,6 +91,34 @@ def _check_repeat(app, doc: str, tree) -> None:
         raise Refused(f'Native REPEAT output would change for {doc}')
 
 
+def _included_by_others(env, doc: str, source: Path) -> bool:
+    """Another page includes *doc* (``.. include::`` of a document, or a recorded dependency)."""
+    if any(doc in included for other, included in env.included.items() if other != doc):
+        return True
+    source = source.resolve()
+    return any(Path(env.srcdir, dependency).resolve() == source
+               for other, dependencies in env.dependencies.items() if other != doc
+               for dependency in dependencies)
+
+
+def _stage_find(app, doc: str, tree, target: Path) -> bool:
+    """Stage the English Find index (``search_index_builder``) with *doc*'s new records.
+
+    Returns False when the build writes no such index.
+    """
+    if 'search_index_builder' not in app.extensions:
+        return False
+    from search_index_builder import document_records
+
+    records = document_records(app, doc, tree)
+    if records is None:
+        return False
+    from search.index_builder import write_index
+
+    write_index(records, target)
+    return True
+
+
 def _write_page(app, doc: str, tree, target: Path) -> None:
     """Sphinx's own writer, from *tree*, into *target* instead of the page."""
     from sphinx.util.docutils import LoggingReporter
@@ -131,8 +161,13 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     read_us = env.all_docs.get(doc)
     # Sphinx's own rule (``_last_modified_time``: microseconds rounded up):
     # the cached doctree is current only if the old source is not newer.
-    if read_us is None or -(old.signature[3] // -1_000) > read_us:
+    if read_us is None or -(old.signature[3] // -1_000) > read_us or old.ambiguous_at(read_us * 1_000):
+        # The second test: on a whole-second volume a save in the same tick
+        # as Sphinx's read is not later than the read time.
         raise Refused(f'The cached doctree of {doc} may not be the captured source')
+    if _included_by_others(env, doc, source):
+        # Pages that include this one would keep the old paragraph.
+        raise Refused(f'{doc} is included by other pages')
     if catalogue_capture.signature(source) != new.signature:
         raise Refused(f'{doc} changed again')
     # Moving the read time forward would also hide a dependency (an include,
@@ -160,7 +195,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
 
     out = Path(app.outdir)
     targets = {'tree': Path(app.doctreedir) / f'{doc}.doctree', 'page': Path(builder_page(app, doc)),
-               'index': out / NATIVE_INDEX, 'environment': environment}
+               'index': out / NATIVE_INDEX, 'find': out / SEARCH_INDEX_FILENAME, 'environment': environment}
     before = {name: _stat(path) for name, path in targets.items()}
     if before['tree'] is None or before['environment'] is None:
         raise Refused(f'{doc} has no cached doctree or environment')
@@ -174,6 +209,8 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         index.add(app, doc, pickle.loads(serialized))
         if not index.stage(stage / 'index', targets['index']):
             index = None
+    # The resident Find reads this index at the native commit.
+    find = before['find'] is not None and _stage_find(app, doc, pickle.loads(serialized), stage / 'find')
     # The environment records the page as read at the new capture's
     # modification time, in Sphinx's own unit (microseconds rounded up, as
     # ``sphinx.util.osutil._last_modified_time``), never a later clock: a save
@@ -190,6 +227,8 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     _replace(stage / 'page', targets['page'], before['page'])
     if index is not None:
         _replace(stage / 'index', targets['index'], before['index'])
+    if find:
+        _replace(stage / 'find', targets['find'], before['find'])
     for directory in {targets['tree'].parent, targets['page'].parent, out}:
         fsync_directory(directory)
     _replace(stage / 'environment', environment, before['environment'])

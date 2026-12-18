@@ -319,17 +319,55 @@ The publication itself takes 123–139 ms in the fork. vi and fr are still
 native (point 6, next); they are faster than the baseline because the
 English render no longer holds them up.
 
-Checks under the managed configuration (`english-run11`): every run ends
-with the original source restored by the last save, published by MIHR;
-the English page and `searchindex.js` are then byte-identical to the
-native warm build's (`en-final.log`), and a native English build
-afterwards finds "no targets are out of date" (`after-build.log`). RST
-and both catalogues unchanged (`rst-status.log`, `po-final.log`).
+Checks under the managed configuration (`english-run11`, `english-run13`),
+stated precisely: they cover the **final restored state only**. Each run
+ends with the last save restoring the original source, and MIHR publishes
+that save. For **one page** (`interface/selecting.html`) **plus
+`searchindex.js`**, MIHR's publication of the original text is then
+byte-identical to the native warm build of the same text. The sha256 files
+are taken before the run (`en-native.sha256`) and checked after it
+(`en-final.log`). A native English build afterwards finds "no targets are
+out of date" (`after-build.log`). RST and both catalogues are unchanged
+(`rst-status.log`, `po-final.log`). The intermediate, edited states are
+not compared live; for those the evidence is the fixture tests in
+`tests/translations/test_mihr_english.py`, which compare the page, both
+search indexes and a following native build with native Sphinx.
 
-Not yet shown: Find answering the edited English text together with the
-page (the serving hold is in place; Find for English is refreshed at
-`native_commit`, as for a native English render), and an interrupted
-publication under LiveHTML.
+The run logs are committed with a `.txt` suffix (`en-final.log.txt` and so
+on), because the repository ignores `*.log`; that is why the reviewer
+could not find them in deb3e66d2.
+
+## 6d. Third review (deb3e66d2) and Find for English (P70)
+
+Findings, each with correction and test:
+
+| Finding | Correction | Test |
+| --- | --- | --- |
+| Pages that include the edited page keep the old paragraph (the manual has no `exclude_patterns`; `_common/other.rst` is included 12 times) | `publish_edit` refuses a page that another page includes (`env.included`, or another page's recorded dependency) | `test_a_page_other_pages_include_is_refused` |
+| The old capture can predate Sphinx's read on a whole-second volume when the renderer starts more than 2 s after the save | `Capture.ambiguous_at(read_ns)`; `publish_edit` refuses an old capture ambiguous at Sphinx's read time (`racy()` is now `ambiguous_at(read_ns)`) | `test_an_old_capture_in_the_same_second_as_sphinx_read_is_refused` |
+| Byte-identity evidence not committed; claim broader than shown | the three files are committed (`data/english-run11`, `data/english-run13`); claim reworded above | — |
+| TD-1: ~55 lines in `watcher.py`; `_work_english` ~110 lines; duplicate import; magic timeout | `livehtml/english_edits.py` (`enabled`, `start`, `publish`); `_work_english` split into `_EnglishInputs`, `_start_english`, `_publish_english_in_fork`; `RENDERER_TIMEOUT_SECONDS` | existing suite |
+
+Found by my own live check (`english-run12`, stopped after 5 rounds): Find
+never answered English text that MIHR published. The resident Find reads
+`searchindex.pkl.gz` (`search_index_builder`), which only a native build
+wrote. `publish_edit` now stages that index too: the new public
+`search_index_builder.document_records(app, doc, doctree)` replaces the
+page's records in the environment's store and returns the aggregate, which
+is written next to the native index and replaced before the environment.
+Test: `test_the_english_find_index_equals_a_native_build_of_the_edited_source`
+(records equal to a native build's).
+
+Live (`english-run13`, 7 rounds after warm-up, 14 of 16 saves through
+MIHR): en visible median 504 ms, Find answering the new text at a median
+of 622 ms; vi 2,824 ms and fr 2,968 ms (native). The publication now takes
+165–170 ms in the fork (was ~125 ms; the Find index costs ~45 ms here).
+
+Open: the page becomes visible about 121 ms before Find answers. The same
+gap appears on the native English path (round 0: 1,581 ms page, 1,709 ms
+Find). The English page is served from disk; the hold covers the resident
+Find view, not the page file. Not yet fixed; recorded as an open item.
+Also open: an interrupted publication under LiveHTML.
 
 ## 7. Next increments
 

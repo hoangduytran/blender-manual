@@ -1,0 +1,13 @@
+{
+  "catalogues": "untouched",
+  "implementation_changed": [
+    "tools/livehtml/english_edits.py",
+    "tools/livehtml/watcher.py",
+    "tools/translations/catalogue_capture.py",
+    "tools/translations/mihr_english.py",
+    "tools/translations/prewarmed_sphinx.py",
+    "build_files/extensions/search_index_builder.py"
+  ],
+  "moved_aside": [],
+  "sources_changed": []
+}

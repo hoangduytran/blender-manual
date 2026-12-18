@@ -83,11 +83,20 @@ class EnglishEdit:
         saved = time.monotonic()
         self.write('\n'.join(lines).encode('utf-8'))
         self.edited = True
-        visible = {}
-        while len(visible) < len(LANGUAGES) and time.monotonic() - saved < 120:
+        visible, found = {}, {}
+        while (len(visible) < len(LANGUAGES) or 'en' not in found and time.monotonic() - saved < 30) and time.monotonic() - saved < 120:
             for lang in LANGUAGES:
                 if lang not in visible and self.served(lang, token):
                     visible[lang] = round((time.monotonic() - saved) * 1000, 1)
+            if 'en' not in found:
+                try:
+                    places = self.soak.served_places('en', token)
+                except (OSError, ValueError):
+                    places = []
+                if places:
+                    found['en'] = round((time.monotonic() - saved) * 1000, 1)
+                    # Find before the page would be a torn view.
+                    found['page_first'] = 'en' in visible
             time.sleep(.01)
         self.soak.wait(self.soak.idle, 300, f'round {index} idle')
         log = self.soak.text()[offset:]
@@ -98,7 +107,7 @@ class EnglishEdit:
         while any(self.served(lang, token) for lang in LANGUAGES) and time.monotonic() - restored < 120:
             time.sleep(.01)
         self.soak.wait(self.soak.idle, 300, f'round {index} restore idle')
-        return dict(round=index, visible_ms=visible,
+        return dict(round=index, visible_ms=visible, find_ms=found,
                     renders=re.findall(r'STAGE6 render acknowledged (\w+)', log),
                     mihr=len(re.findall(r'MIHR (?:durable|multi-document) .*?acknowledged', log)),
                     native_snapshots=re.findall(r'MIHR synchronized native snapshot (\w+)', log),

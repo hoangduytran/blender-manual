@@ -243,6 +243,22 @@ def on_env_merge_info(app, env, docnames, other) -> None:
             dst[dn] = src[dn]
 
 
+def document_records(app, docname: str, doctree):
+    """Replace *docname*'s records with those of *doctree*: the whole index's records.
+
+    For a publication outside a build (the English MIHR edit). None when this
+    build writes no index (not the source language, or nothing recorded).
+    """
+    if not _is_source_language(app) or getattr(app.builder, "format", "") != "html":
+        return None
+    store = getattr(app.env, _ENV_ATTR, None)
+    if not store:
+        return None
+    lang = app.config.language or DEFAULT_LANGUAGE
+    store[docname] = extract_occurrences(doctree, docname, lang, _rel_source_factory(app))
+    return aggregate([occ for occs in store.values() for occ in occs])
+
+
 def on_build_finished(app, exception) -> None:
     """Write the aggregated index once the build completes (source lang only)."""
     if exception is not None:

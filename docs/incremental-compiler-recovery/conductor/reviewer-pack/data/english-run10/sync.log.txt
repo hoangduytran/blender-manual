@@ -1,0 +1,8 @@
+{
+  "catalogues": "untouched",
+  "implementation_changed": [
+    "tools/translations/mihr_rst_edit.py"
+  ],
+  "moved_aside": [],
+  "sources_changed": []
+}
