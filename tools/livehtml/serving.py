@@ -541,7 +541,11 @@ def render_settled(config, language):
     A session killed in the middle of a generation leaves its documents
     pending in the receipt; until they are rendered, the pages on disk may
     mix the old and the new catalogue, so nothing may be served from them.
+    No receipt (or a corrupt one) is not settled either: startup renders,
+    which writes one.
     """
+    # Imported here, as in verified_search_seed: the HTTP server imports this
+    # module and must not load the compiler and Babel at its own startup.
     from translations.compiler_receipt import read_previous, receipt_path
     from translations.pending_invalidations import FIELD
     from translations.smart_mo_compile import ShardRunConfig

@@ -114,3 +114,17 @@ def test_detecting_a_change_never_writes_the_working_catalogue(po: Path):
     state.inspect(po.read_bytes().replace(b'Th\xc3\xaam', b'Th\xc3\xaam m\xe1\xbb\x9bi'))
     after = po.stat()
     assert (after.st_mtime_ns, after.st_size, after.st_ino) == (before.st_mtime_ns, before.st_size, before.st_ino)
+
+
+def test_a_duplicate_identity_is_detected_where_load_po_merges_it_silently(tmp_path: Path):
+    """The reason po_delta's startup parse uses Babel's parser classes (Hoang, 16:36 UTC, 2026-12-18)."""
+    duplicate = b'#: ../../manual/c.rst:9\nmsgid "Plain."\nmsgstr "Kh\xc3\xa1c."\n'
+    path = tmp_path / 'vi.po'
+    path.write_bytes(catalogue_bytes(*RECORDS, duplicate))
+    merged = load_po(str(path))
+    assert merged.get('Plain.').string == 'Bình thường.'  # first string kept, no signal
+    state = CatalogueState.load(path.read_bytes())
+    assert state.catalog.duplicates == {'Plain.'}
+    records = list(RECORDS) + [duplicate.replace(b'Kh\xc3\xa1c.', b'M\xe1\xbb\x9bi.')]
+    with pytest.raises(Unsupported):
+        state.inspect(catalogue_bytes(*records))

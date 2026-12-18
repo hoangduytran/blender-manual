@@ -220,6 +220,40 @@ recovers the exact pinned environment (`maintenance-interrupt.json`). In
 live3b that file is empty (`{}`): the check did not run there, so live3b
 gives no evidence for it.
 
+### Per-document fallback with the authoritative Git environment (P55, partition-auth run 5, 2026-12-18 17:0x UTC)
+
+Same workload as partition3 (three pages, `interface/undo_redo` refused, two
+messages per page, vi and fr concurrently, markers and parallel languages on,
+partition on), but with `BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE=1`. Nothing
+else ran on the machine during the rounds (run 4 was discarded because the
+regression suite overlapped its first rounds). Save to durable acknowledgement, ms:
+
+| Lane | vi median | vi P95 | fr median | fr P95 | partitioned | oracle | served Find |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| authoritative Git (run 5) | 1,897 | 2,173 | 1,741 | 1,940 | 24 / 24 | ok, 4 partitioned | identical |
+| pickled environment (partition3 on-a) | 1,565 | 1,807 | 1,478 | 1,692 | 24 / 24 | ok, 4 partitioned | identical |
+
+The authoritative lane costs about 330 ms (vi) and 260 ms (fr) more per
+partitioned save. That is the expected cost of committing the eligible part
+to Git, then materializing that pin for the native part. Restart, Git-off
+rollback (`git_disabled_livehtml`: start 2.7 s, private store unchanged) and
+catalogue checksums all pass. No traceback appears in any watcher log. There
+is no performance claim: the one-second target is still open (item 5).
+
+**Kill and restart, authoritative.** `partition_interrupt.py --kill all` was
+run at all nine points (`data/partition-auth-run5/interrupt`). It was
+consistent at every point, at first answer and when idle, in both languages,
+with 3 to 8 descendants killed per point. Restart to first answer:
+- 7–13 s where a pin or a settled receipt exists;
+- 25–29 s at `partition_decided`, `served_view_held` and `eligible_published`.
+  There the guard was marked before any pin, so startup rebuilds the
+  language's environment natively. This is the fresh-environment path of P55.
+
+Runs that failed and led to fixes (kept):
+- `data/partition-auth-attempt1`: the eligible pin was refused.
+- `data/partition-auth-run2-pin-check`: the pin check accepted only finished generations.
+- `data/partition-auth-run3-restart-failure`: guard without a pin, then the durable MIHR proof was requested from a fresh environment.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain

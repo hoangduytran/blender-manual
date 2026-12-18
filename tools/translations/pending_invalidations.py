@@ -196,13 +196,19 @@ def ticket(cfg, *, require_persisted_cache=False):
 
 
 def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
-                       environment_pin=None, native_environment=False):
+                       environment_pin=None, native_environment=False, partial=False):
     """A failed render acknowledges nothing; never erase newer generations.
 
     Caller must provide the exact successfully rendered ticket documents.
     The rendered watermark advances only after a complete successful ticket.
     Partial success can clear explicitly acknowledged old documents but does
     not assert that the complete generation rendered.
+
+    An environment pin normally covers a state with nothing pending. With
+    *partial* (per-document fallback, decision 3) it covers the eligible part
+    of the current generation; the documents still pending are the refused
+    ones of that generation, which native Sphinx renders next from this pin
+    (and, after a restart, startup recovery does).
     """
     if success is not True:
         return False
@@ -220,7 +226,8 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
         raise RuntimeError('Render ticket fingerprint mismatch')
     if environment_pin is not None and (token.generation != state['compiled_generation']
                                          or done != set(token.documents)
-                                         or set(state['pending']) != done):
+                                         or not done <= set(state['pending'])
+                                         or not partial and set(state['pending']) != done):
         raise RuntimeError('Git environment proof was superseded')
     for doc in done:
         if state['pending'].get(doc, token.generation+1) <= token.generation:

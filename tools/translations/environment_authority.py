@@ -35,7 +35,12 @@ def receipt_pin(receipt):
     rendered = receipt[FIELD]
     expected = dict(epoch=rendered['epoch'], generation=rendered['rendered_generation'],
                     fingerprint=rendered['rendered_fingerprint'])
-    if (not isinstance(pin, dict) or pin.get('compiler') != expected
+    # A partial pin (per-document fallback): the eligible part of the compiled
+    # generation, its refused documents still pending for native Sphinx.
+    partial = dict(epoch=rendered['epoch'], generation=rendered['compiled_generation'],
+                   fingerprint=rendered['compiled_fingerprint'])
+    if (not isinstance(pin, dict)
+            or pin.get('compiler') not in ((expected, partial) if rendered.get('pending') else (expected,))
             or not isinstance(pin.get('revision'), str) or not isinstance(pin.get('parent'), str)):
         raise ValueError('The environment pin does not identify the acknowledged generation')
     EnvironmentGit._oid(pin['revision'])

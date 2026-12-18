@@ -59,7 +59,10 @@ def export(db, out):
             flags = ("fuzzy",) if str(fuzzy).strip() in ("fuzzy", "1") else ()
             catalog.add(msgid, msgstr or "", locations=[_location(r) for r in (ref or "").split()],
                         flags=flags, user_comments=[comment] if comment else [], context=ctxt or None)
-        dump_po(os.path.join(out, f"{t}.po"), catalog, width=PO_WIDTH_UNWRAPPED)
+        # The installed dump_po writes in place: write a sibling, then replace.
+        target = os.path.join(out, f"{t}.po")
+        dump_po(target + ".tmp", catalog, width=PO_WIDTH_UNWRAPPED)
+        os.replace(target + ".tmp", target)
         print(f"{t}: {len(catalog)} entries"
               + (f", {dup} duplicate msgid/msgctxt dropped" if dup else ""))
 

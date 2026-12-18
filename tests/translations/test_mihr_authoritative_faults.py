@@ -332,3 +332,22 @@ def test_maintenance_preserves_historical_and_current_receipt_commits(workspace)
     _recover_natively(workspace, native)
     assert NEWER in (workspace.record.output_dir / 'y.html').read_text()
     assert pending.persist()
+
+
+def test_a_guard_without_a_pin_renders_pending_pages_from_a_fresh_environment(workspace, capsys):
+    """A session killed after marking the guard but before pinning (partition-interrupt, partition_decided).
+
+    The fresh native environment cannot prove MIHR document state (it learns
+    each document's dependencies only by reading it), so the durable MIHR
+    request is dropped and the generation is acknowledged natively.
+    """
+    store, native = git_workspace(workspace)
+    authority.mark(native.parent)
+    assert authority.read_pin(workspace.cfg) is None
+    workspace.change({DISTINCT[0]: NEWER})
+    assert ticket(workspace.cfg).documents
+    workspace.render()  # durable=True: the watcher asks for MIHR document state
+    assert 'requires a fresh native build' in capsys.readouterr().out
+    assert ticket(workspace.cfg).documents == ()
+    assert not authority.guarded(native.parent) and native.is_file()
+    assert NEWER in (workspace.record.output_dir / 'y.html').read_text()

@@ -47,6 +47,10 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
         if verified:
             env[authority.NATIVE_SEED] = verified
         else:
+            # A fresh environment knows no document's dependencies before it
+            # reads them, so it cannot prove MIHR document state; it renders
+            # every page and acknowledges natively.
+            env.pop(MIHR_DURABLE_RENDER, None)
             env.pop(authority.NATIVE_SEED, None)
             env.pop(ENV_TRACKED_DOCUMENTS, None)
             env.pop(ENV_SOURCE_EVENTS, None)
@@ -90,7 +94,7 @@ def acknowledge_partition(cfg: 'ShardRunConfig', directory: Path, code: str, pro
 
     part = read_partition(directory)
     with profile.span('durable_receipt_partition', generation=part.generation, language=code):
-        acknowledge_reconciled(cfg, directory, part, part.documents)
+        acknowledge_reconciled(cfg, directory, part, part.documents, partial=True)
     print(f'MIHR durable eligible pages acknowledged {code} generation {part.generation}: '
           f'{len(part.documents)} pages', flush=True)
 

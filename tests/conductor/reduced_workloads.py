@@ -25,7 +25,6 @@ import argparse
 from html import unescape
 import json
 from pathlib import Path
-import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,35 +32,25 @@ sys.path.insert(0, str(ROOT / 'tools'))
 
 from translations.mihr_paragraph_group import is_marked_paragraph, is_message, is_plain_paragraph  # noqa: E402
 from eligibility_inventory import parses_as_plain_text  # noqa: E402
-
-QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
-ENTRY = re.compile(r'(?m)^msgid (?P<msgid>' + QUOTED + r'(?:\n' + QUOTED + r')*)\n'
-                   r'msgstr (?P<msgstr>' + QUOTED + r'(?:\n' + QUOTED + r')*)\n?\Z')
-REFERENCE = re.compile(r'^#: (.+)$', re.M)
-
-
-def decoded(text):
-    return ''.join(json.loads(line) for line in text.splitlines())
-
+from sphinx_intl.catalog import load_po  # noqa: E402
 
 def candidates(po: Path):
-    for block in po.read_text(encoding='utf-8').split('\n\n'):
-        if '\nmsgctxt ' in block or block.startswith('msgctxt ') or re.search(r'^#,.*fuzzy', block, re.M):
+    """(doc, workload entry) for every single-document, context-free, non-fuzzy, singular plain message.
+
+    The catalogue is read with ``sphinx_intl.catalog.load_po`` (one PO reader for the project).
+    """
+    for message in load_po(str(po)):
+        if (not message.id or message.context is not None or message.fuzzy or message.pluralizable
+                or not message.locations):
             continue
-        if not (entry := ENTRY.search(block)):
-            continue
-        references = [ref for line in REFERENCE.findall(block) for ref in line.split()]
-        docs = {ref.rsplit(':', 1)[0].removeprefix('../../manual/').removesuffix('.rst') for ref in references}
+        docs = {name.removeprefix('../../manual/').removesuffix('.rst') for name, _ in message.locations}
         if len(docs) != 1:
             continue
-        msgid, msgstr = decoded(entry['msgid']), decoded(entry['msgstr'])
+        msgid, msgstr = message.id, message.string
         # Structural pre-filter only (docutils parse); MIHR itself asks Sphinx.
         # Both sides: an occurrence is captured from the untranslated (msgid) doctree.
         if is_message(msgid) and is_message(msgstr) and parses_as_plain_text(msgid) and parses_as_plain_text(msgstr):
-            tail = references[0].rpartition(':')[2]
-            line = int(tail) if ':' in references[0] and tail.isdigit() else 0
-            yield docs.pop(), dict(msgid=msgid, before=msgstr, line=line,
-                                   po_string_lines=entry['msgstr'].count('\n') + 1)
+            yield docs.pop(), dict(msgid=msgid, before=msgstr, line=message.locations[0][1] or 0)
 
 
 def plain_paragraphs(project: Path, lang: str, doc: str, marked: bool = False) -> dict[int, str]:

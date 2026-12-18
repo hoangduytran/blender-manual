@@ -77,12 +77,14 @@ REACH_TIMEOUT_SECONDS = 120
 # last of them has stopped after the watcher was killed.
 SESSION_LOCK = '.stage6-session.lock'
 ORPHAN_TIMEOUT_SECONDS = 300
+PS_TIMEOUT_SECONDS = 30
 
 
 class Interrupt(harness.Soak):
     def descendants(self) -> list[int]:
         """Process ids of every descendant of the watcher, in whatever session they run."""
-        listing = subprocess.run(['ps', '-axo', 'pid=,ppid='], capture_output=True, text=True, check=True).stdout
+        listing = subprocess.run(['ps', '-axo', 'pid=,ppid='], capture_output=True, text=True, check=True,
+                                 timeout=PS_TIMEOUT_SECONDS).stdout
         children: dict[int, list[int]] = {}
         for line in listing.splitlines():
             pid, ppid = map(int, line.split())
@@ -95,7 +97,12 @@ class Interrupt(harness.Soak):
         return found
 
     def kill(self) -> int:
-        """SIGKILL the watcher's process group and, with ``--kill all``, every descendant; returns how many died."""
+        """SIGKILL the watcher's process group and, with ``--kill all``, every descendant.
+
+        Returns how many descendant processes were targeted (renderers and the
+        HTTP server; some may already have exited). A process forked between
+        the listing and the kill escapes it; the window is a few milliseconds.
+        """
         victims = self.descendants() if self.opts.kill == 'all' else []
         os.killpg(self.proc.pid, signal.SIGKILL)
         for pid in victims:
@@ -144,7 +151,7 @@ class Interrupt(harness.Soak):
         killed = self.kill()
         lines = [line for line in tail.splitlines() if not line.startswith(harness.PROFILE)]
         return plans, dict(reached_ms=reached, partitioned='MIHR partition vi ' in tail, languages=list(languages),
-                           renderers_killed=killed, last_lines=lines[-4:])
+                           descendants_killed=killed, last_lines=lines[-4:])
 
     def start_first_answer(self, label: str) -> float:
         """Start LiveHTML and return as soon as HTTP answers (not when it is idle)."""

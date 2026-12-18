@@ -227,8 +227,13 @@ def _apply_to_file(filename: str, table_compiled) -> int:
     if has_changes:
         if last_end != len(text_src):
             text_dst.append(text_src[last_end:])  # verbatim tail after last block
-        with open(filename, "w", encoding="utf-8") as f:
+        # Atomic: a reader (LiveHTML, the compiler) never sees a half-written catalogue.
+        staged = filename + ".po_shortcuts.tmp"
+        with open(staged, "w", encoding="utf-8") as f:
             f.write("".join(text_dst))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(staged, filename)
 
     return n_total
 

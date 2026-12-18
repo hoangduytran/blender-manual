@@ -196,8 +196,11 @@ class ReconciliationProof:
         }), encoding='utf-8')
 
 
-def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environment=False):
-    """Consume a successful native proof under the same lock as the compiler."""
+def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environment=False, partial=False):
+    """Consume a successful native proof under the same lock as the compiler.
+
+    *partial*: the eligible part of a per-document-fallback generation (multi-document proofs only).
+    """
     try:
         if tuple(completed) != ticket.documents:
             raise RuntimeError('Missing native HTML proof for the MIHR ticket')
@@ -205,11 +208,14 @@ def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environm
         expected = {**asdict(ticket), 'documents': list(ticket.documents)}
         if state['ticket'] != expected:
             raise RuntimeError('MIHR document state proof belongs to a different ticket')
+        if partial and state.get('format') != 'multi':
+            raise RuntimeError('Only a multi-document generation can be acknowledged in part')
         with render_lock(cfg):
             if state.get('format') == 'multi':
                 from translations.mihr_multi_proof import acknowledge_multi_locked
 
-                acknowledge_multi_locked(cfg, ticket, completed, state, native_environment=native_environment)
+                acknowledge_multi_locked(cfg, ticket, completed, state, native_environment=native_environment,
+                                         partial=partial)
                 return
             outputs = {key: _version(path) for key, path in _outputs(cfg, _document(ticket)).items()}
             dependent_html = state['dependent_html']

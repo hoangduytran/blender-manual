@@ -312,7 +312,10 @@ def test_full_catalogue_rewrap_remains_native_and_exact(workspace):
 
     po = workspace.po
     before = workspace.mo_state()
-    dump_po(str(po), fixture.snapshot_contexts(workspace.catalog), width=38)
+    # The installed dump_po writes in place: a sibling, then an atomic replace (as a translator's editor saves).
+    staged = po.with_suffix('.staged')
+    dump_po(str(staged), fixture.snapshot_contexts(workspace.catalog), width=38)
+    staged.replace(po)
     assert workspace.compiler.compile() is None
     workspace.compile()
     assert workspace.mo_state() == before
@@ -322,7 +325,8 @@ def test_full_catalogue_rewrap_remains_native_and_exact(workspace):
                     DISTINCT[1]: 'Nội dung mới tại trang thứ hai.'}
     for identity, text in replacements.items():
         workspace.catalog.get(identity).string = text
-    dump_po(str(po), fixture.snapshot_contexts(workspace.catalog), width=51)
+    dump_po(str(staged), fixture.snapshot_contexts(workspace.catalog), width=51)
+    staged.replace(po)
     assert workspace.compiler.compile() is None
     workspace.compile()
     assert ticket(workspace.cfg).documents == ('y', 'z')

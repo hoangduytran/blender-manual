@@ -212,7 +212,7 @@ class MultiDocumentProof:
         self.write(outputs, environment, dependents, base=base, artifacts=artifacts)
 
 
-def acknowledge_multi_locked(cfg, ticket, completed, state, *, native_environment=False):
+def acknowledge_multi_locked(cfg, ticket, completed, state, *, native_environment=False, partial=False):
     """Verify every published file before acknowledging the whole generation."""
     routes = _routes(cfg, ticket.documents)
     root = cfg.record.output_dir
@@ -258,4 +258,4 @@ def acknowledge_multi_locked(cfg, ticket, completed, state, *, native_environmen
                 or qa != {name: _version(root / name) for name in qa}):
             raise RuntimeError('Native search or QA changed before multi-document acknowledgement')
     acknowledge_locked(cfg, ticket, completed, success=True, fragment_base=state.get('fragment_base'),
-                       environment_pin=pin, native_environment=native_environment)
+                       environment_pin=pin, native_environment=native_environment, partial=partial)

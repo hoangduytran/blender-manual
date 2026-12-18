@@ -1,0 +1,818 @@
+{
+  "points": {
+    "mihr_preparation": {
+      "reached_ms": 386.3,
+      "partitioned": false,
+      "languages": [
+        "vi",
+        "fr"
+      ],
+      "descendants_killed": 6,
+      "last_lines": [
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]\u001b[39;49;00m",
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/files/blend/open_save.rst:264:<translated>:1: WARNING: unknown document: '/editors/preferences/file_paths' [ref.doc]\u001b[39;49;00m",
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]\u001b[39;49;00m",
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]\u001b[39;49;00m"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": true
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 8.99,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 2125.28,
+          "fr": 1826.68
+        },
+        "native": {
+          "vi": true,
+          "fr": true
+        }
+      }
+    },
+    "partition_decided": {
+      "reached_ms": 352.0,
+      "partitioned": true,
+      "languages": [
+        "vi",
+        "fr"
+      ],
+      "descendants_killed": 7,
+      "last_lines": [
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]\u001b[39;49;00m",
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]\u001b[39;49;00m",
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]\u001b[39;49;00m",
+        "MIHR partition vi generation 3876 eligible=[\"files/blend/open_save\", \"interface/selecting\"] refused={\"interface/undo_redo\": \"At least one occurrence needs native processing in interface/undo_redo\"}"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": true
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 26.1,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 1740.08,
+          "fr": 1587.6
+        },
+        "native": {
+          "vi": true,
+          "fr": true
+        }
+      }
+    },
+    "served_view_held": {
+      "reached_ms": 409.0,
+      "partitioned": true,
+      "languages": [
+        "vi",
+        "fr"
+      ],
+      "descendants_killed": 8,
+      "last_lines": [
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]\u001b[39;49;00m",
+        "\u001b[91m/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]\u001b[39;49;00m",
+        "MIHR partition vi generation 3880 eligible=[\"files/blend/open_save\", \"interface/selecting\"] refused={\"interface/undo_redo\": \"At least one occurrence needs native processing in interface/undo_redo\"}",
+        "MIHR synchronized native snapshot vi: 59 pages in 9.9 ms"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": true
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 28.69,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 1873.88,
+          "fr": 1754.46
+        },
+        "native": {
+          "vi": true,
+          "fr": true
+        }
+      }
+    },
+    "eligible_published": {
+      "reached_ms": 632.3,
+      "partitioned": true,
+      "languages": [
+        "vi",
+        "fr"
+      ],
+      "descendants_killed": 6,
+      "last_lines": [
+        "MIHR multi-document eligible pages published fr generation 3712",
+        "LiveHTML environment Git committed vi 24b6065a909d18f60608632c911709e34ebb28a8 (3568 bytes, 167.0 ms)",
+        "MIHR multi-document timings {\"document_count\": 2, \"fragment_count\": 4, \"node_update_count\": 4, \"html_publication_count\": 2, \"doctree_write_count\": 2, \"environment_serialization_count\": 0, \"environment_git_count\": 1, \"environment_git_bytes\": 3568, \"environment_git_cpu_ms\": 63.2, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 167.0, \"elapsed_ms\": 294.6, \"cpu_ms\": 131.6, \"peak_rss_os_units\": 62783488}",
+        "MIHR multi-document eligible pages published vi generation 3884"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": true
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 24.65,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 1816.01,
+          "fr": 1666.51
+        },
+        "native": {
+          "vi": true,
+          "fr": true
+        }
+      }
+    },
+    "eligible_acknowledged": {
+      "reached_ms": 600.5,
+      "partitioned": true,
+      "languages": [
+        "vi",
+        "fr"
+      ],
+      "descendants_killed": 3,
+      "last_lines": [
+        "MIHR multi-document timings {\"document_count\": 2, \"fragment_count\": 4, \"node_update_count\": 4, \"html_publication_count\": 2, \"doctree_write_count\": 2, \"environment_serialization_count\": 0, \"environment_git_count\": 1, \"environment_git_bytes\": 3559, \"environment_git_cpu_ms\": 56.2, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 172.8, \"elapsed_ms\": 279.0, \"cpu_ms\": 111.0, \"peak_rss_os_units\": 62406656}",
+        "MIHR multi-document eligible pages published vi generation 3888",
+        "MIHR durable eligible pages acknowledged fr generation 3716: 2 pages",
+        "MIHR durable eligible pages acknowledged vi generation 3888: 2 pages"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": true
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 7.62,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 1980.51,
+          "fr": 1785.95
+        },
+        "native": {
+          "vi": true,
+          "fr": true
+        }
+      }
+    },
+    "native_reading": {
+      "reached_ms": 1361.1,
+      "partitioned": true,
+      "languages": [
+        "vi"
+      ],
+      "descendants_killed": 4,
+      "last_lines": [
+        "done",
+        "building [html]: targets for 0 source files that are out of date",
+        "updating environment: 0 added, 1 changed, 0 removed",
+        "reading sources... [100%] interface/undo_redo"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": true
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 7.71,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 1784.76
+        },
+        "native": {
+          "vi": true
+        }
+      }
+    },
+    "native_writing": {
+      "reached_ms": 1379.8,
+      "partitioned": true,
+      "languages": [
+        "vi"
+      ],
+      "descendants_killed": 4,
+      "last_lines": [
+        "copying extra files... ",
+        "copying extra files: done",
+        "copying assets: done",
+        "writing output... [ 50%] index"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": false
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 6.85,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 1553.91
+        },
+        "native": {
+          "vi": true
+        }
+      }
+    },
+    "native_acknowledged": {
+      "reached_ms": 1589.4,
+      "partitioned": true,
+      "languages": [
+        "vi",
+        "fr"
+      ],
+      "descendants_killed": 4,
+      "last_lines": [
+        "build succeeded, 11 warnings.",
+        "",
+        "The HTML pages are in build/tests/vi.",
+        "MIHR durable document state acknowledged vi generation 3900"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": false
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 13.23,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 1812.25,
+          "fr": 1710.34
+        },
+        "native": {
+          "vi": true,
+          "fr": true
+        }
+      }
+    },
+    "published": {
+      "reached_ms": 2531.1,
+      "partitioned": true,
+      "languages": [
+        "vi",
+        "fr"
+      ],
+      "descendants_killed": 3,
+      "last_lines": [
+        "SEARCH inputs reused from compiler",
+        "MIHR synchronized native publication vi generation a9e7e9ad090d48a39d116c0a89222e3e-10",
+        "STAGE6 deferred cache installed fr 3728",
+        "+ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/search/index_builder.py --po /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/fr/LC_MESSAGES/blender_manual.po --rst /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual --build /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/fr --lang fr --index-filename=searchindex.pkl.gz --compiled"
+      ],
+      "seed_round_partitioned": {
+        "vi": true,
+        "fr": true
+      },
+      "seed_restore_native": {
+        "vi": true,
+        "fr": true
+      },
+      "children_stopped_s": 0.0,
+      "restart_answer_s": 6.99,
+      "first_answer": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "when_idle": {
+        "vi": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/vi/files/blend/open_save.html",
+            "/vi/interface/selecting.html",
+            "/vi/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        },
+        "fr": {
+          "pages": {
+            "files/blend/open_save": "new",
+            "interface/selecting": "new",
+            "interface/undo_redo": "new"
+          },
+          "find_pages": [
+            "/fr/files/blend/open_save.html",
+            "/fr/interface/selecting.html",
+            "/fr/interface/undo_redo.html"
+          ],
+          "find_previous_token": [],
+          "consistent": true
+        }
+      },
+      "ok": true,
+      "restore_after_recovery": {
+        "ack_ms": {
+          "vi": 1802.3,
+          "fr": 1665.38
+        },
+        "native": {
+          "vi": true,
+          "fr": true
+        }
+      }
+    }
+  },
+  "ok": true,
+  "reached": {
+    "mihr_preparation": true,
+    "partition_decided": true,
+    "served_view_held": true,
+    "eligible_published": true,
+    "eligible_acknowledged": true,
+    "native_reading": true,
+    "native_writing": true,
+    "native_acknowledged": true,
+    "published": true
+  }
+}

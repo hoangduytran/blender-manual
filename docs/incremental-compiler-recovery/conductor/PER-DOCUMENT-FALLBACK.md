@@ -77,9 +77,38 @@ still behind the same snapshot, so nothing partial is ever visible.
 ### 2.4 Authoritative Git environment
 
 With `environment_git_authoritative`, MIHR records the environment in Git
-and a pin must cover the whole ticket. Step 2 then records M under a pin,
-and step 3 re-anchors the native environment exactly as native recovery
-does today (`native_environment=True`). This is increment 3.
+and, before increment 3, a pin had to cover the whole ticket. The first
+attempt (`partition-auth/run1.failed-native-part-unpinned`) showed why that
+fails: the eligible acknowledgement was refused ("Git environment proof was
+superseded"), so no pin was written and the native part rebuilt everything.
+
+Increment 3 (implemented) reuses the existing pin, guard and native
+recovery; there is no new state:
+
+| State | Receipt | Environment |
+| --- | --- | --- |
+| N, verified | `rendered = compiled = N`, pin of N or none (native pickle) | Git revision of N, or the pickle |
+| Intermediate (after step 2) | `compiled = N+1`, `rendered = N`, R pending; **partial pin** naming generation N+1 | Git revision: N plus M |
+| N+1 (after step 3) | `rendered = compiled = N+1`, nothing pending, pin removed | native pickle, guard retired |
+
+- `acknowledge_locked(..., partial=True)` accepts a pin when the acknowledged
+  documents are pending and the rest stay pending (`not done <= pending` is
+  refused). The rendered generation does not advance, so the intermediate
+  state is recoverable and is never taken for a completed generation (the
+  startup gate refuses to serve while R is pending).
+- `receipt_pin` accepts a pin naming the compiled generation only while
+  documents are pending.
+- Step 3 is native recovery as it already existed: `needs_native_preparation`
+  sees the pin, `prepare_native` materializes it, native Sphinx renders R
+  against it, and `native_environment=True` removes the pin and the guard.
+  MIHR and native Sphinx therefore contribute to one environment generation.
+- A restart after the guard is marked but before a pin exists (killed at
+  `partition_decided`) builds a fresh native environment. That environment
+  cannot prove MIHR document state, because it learns each document's
+  dependencies only by reading it. The durable MIHR request is dropped and
+  the generation is acknowledged natively
+  (`test_a_guard_without_a_pin_renders_pending_pages_from_a_fresh_environment`).
+  Found by the kill-and-restart check, run 3.
 
 ## 3. Increments
 

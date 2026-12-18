@@ -51,18 +51,19 @@ class Reconciliation(Enum):
 PARTITION_FILE = 'partition.json'
 
 
-def partition_possible(endpoint: str | None, authoritative: bool, single_early_page: bool) -> bool:
+def partition_possible(endpoint: str | None, single_early_page: bool) -> bool:
     """Whether this generation may be split between MIHR and native Sphinx (decision 3).
 
     It needs the switch, a serving process to hide the eligible pages until
     native Sphinx finishes, and the native index (the singleton early path
     has none, so the refused pages' search terms could not be left
-    untouched). The authoritative Git environment is the next increment.
-    When it is not possible, the first refusal declines the generation
+    untouched). With the authoritative Git environment (increment 3) the
+    eligible part is committed and pinned when it is acknowledged (a partial
+    pin: the refused documents stay pending), and native Sphinx materializes
+    that pin for the refused pages, as for any native render. When it is not possible, the first refusal declines the generation
     before any further page is bound or prepared (no wasted work).
     """
-    return bool(endpoint and not authoritative and not single_early_page
-                and os.environ.get(ENV_MIHR_PARTITION) == '1')
+    return bool(endpoint and not single_early_page and os.environ.get(ENV_MIHR_PARTITION) == '1')
 
 
 def write_partition(directory: Path, ticket: RenderTicket) -> None:
@@ -451,7 +452,7 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
     endpoint = os.environ.get(ENV_SERVING_SOCKET)
     browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == '1')
     single_early_page = bool(endpoint and len(proof.routes) == 1)
-    partition = partition_possible(endpoint, authoritative, single_early_page)
+    partition = partition_possible(endpoint, single_early_page)
     plan = _plan(app, proof, changes, stage, authoritative, profile, partition=partition)
     if plan is None:
         return Reconciliation.DECLINED

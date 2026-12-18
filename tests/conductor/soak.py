@@ -103,8 +103,8 @@ class Soak:
         self.env.update(dict.fromkeys(FLAGS, enabled))
         self.env.update(dict.fromkeys(GIT_FLAGS, enabled))
         if opts.non_authoritative and not opts.native:
-            # Per-document fallback increment 2 runs only with the pickled
-            # environment; the authoritative Git environment is increment 3.
+            # The pickled-environment lane (per-document fallback increment 2,
+            # and the comparison with the authoritative lane of increment 3).
             self.env[GIT_AUTHORITATIVE_FLAG] = '0'
         self.env['BF_PATH_FOR_PRIVATE_GIT_LIVEHTML'] = str(self.out / 'private')
         self.events = (self.out / 'rounds.jsonl').open('a')
