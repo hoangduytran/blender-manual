@@ -150,6 +150,57 @@ plain-paragraph edit (review of 6fb3e49aa); the record and rewrite checks
 do: with the reconciliation disabled, three of the four cases fail on them
 (P59; the changed-source case re-reads the page through its source event).
 
+### 2.5 Why native continuation commits a complete environment (owner 17:19 UTC, investigation)
+
+**Question.** After the native part of a split save, the watcher commits
+the whole native environment (`bootstrap`, the completed pin): 5.9 MB
+submitted, about 0.65 MB stored, 160–195 ms of `git fast-import` per save
+(run 9). Could it be an incremental update against the partial pin, reusing
+the existing environment delta?
+
+**The existing delta cannot express it.** The environment history stores
+one native baseline pickle plus one freshness record per document
+(`[doc, timestamp]`). A MIHR commit (`commit_authoritative`, `update`)
+changes only freshness records, because MIHR's eligibility proves that the
+document's structure is unchanged: text is opaque, so titles, tables of
+contents, labels, dependencies and domain data stay as they were. The
+native part exists precisely for the documents that proof refused; Sphinx
+reads them again and may change any of that structure, as well as
+environment-wide data. A record-only delta would describe a refused page by
+its old structure, which is the inconsistency P58 fixed in recovery. So the
+native part must persist real environment data, and the store has one
+representation for that: the baseline pickle.
+
+**Measured: consecutive baselines are almost identical, but the per-save
+write cannot use that.** Two consecutive vi baselines from run 9 differ in
+11,833 of 5,875,340 bytes; Git's delta between them is 4,186 bytes
+compressed (`pack-objects`, scratch repository). But `git fast-import`
+deltas only against objects in the pack it is writing, so each completed
+commit stores the full compressed pickle (verified: re-submitting the
+previous baseline in the same stream, or giving it as the parent, with
+`--depth=50`, still writes 649,191 bytes). Git packs must be
+self-contained, so a thin pack fixed for storage would append the base
+again. Storage is reduced only when compaction repacks (retained baselines
+in run 9: stored as deltas of 0.55–0.65 MB each, against poorly matched
+bases, not 4 KB).
+
+**Options, without a new persistence mechanism and without removing a
+durability operation:**
+
+1. Lower compression for the baseline blob only (`core.compression`
+   for that `fast-import`): in a scratch repository level 1 takes 37 ms
+   against 78 ms at the default, for 0.79 MB instead of 0.65 MB.
+   Compaction recompresses later.
+2. Skip the 24 ms unpickle (P95 243 ms) in `bootstrap`: it loads the whole
+   environment only to list `all_docs` for the freshness records.
+3. Take the commit off the publication path. Tried in P59 and reverted:
+   it consumed the idle second in which the discarded prewarmed renderer
+   is primed again, so every later save in the run fell back to full
+   native rendering. It needs the renderer prime decoupled first.
+4. A smaller environment representation (per-document environment data,
+   or a binary delta between pickles) would be a new persistence format.
+   Not proposed without the owner's approval.
+
 ## 3. Increments
 
 1. Classification in `reconcile_generation`, logged as
