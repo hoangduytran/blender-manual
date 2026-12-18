@@ -16,6 +16,7 @@ from livehtml.serving import serving_call
 from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
+    gains_reading_hint,
     NATIVE_INDEX, _baseline_current, _index_terms, _pickle_doctree, _replace_leaves,
 )
 from translations.mihr_multi_occurrences import prepare_document
@@ -140,6 +141,14 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
             raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
     if 'repeatable_builder' in app.extensions:
         from repeatable_builder import _build_context, extract_repeatable_records
+
+        # The project's doctree-read annotation (reading hints) runs once per
+        # read; a live translation must not be one it would now annotate.
+        # It is asked on a copy of each updated node (its decision depends
+        # only on the node, its msgid and its text), so the tree is untouched.
+        with profile.span('verify_reading_hints', doc=doc):
+            if any(gains_reading_hint(node) for node, _ in update.replacements):
+                raise RuntimeError(f'A new translation gains a reading hint in {doc}')
 
         with profile.span('verify_repeat', doc=doc):
             records = extract_repeatable_records(update.doctree, _build_context(app, doc))

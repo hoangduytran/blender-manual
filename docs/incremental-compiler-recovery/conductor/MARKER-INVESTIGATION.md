@@ -295,6 +295,7 @@ Reduced Manual, 3 pages (list items, field bodies, a table cell), 6 fragments,
 
 Different pages from M1, so not an A/B; same order of cost per batch.
 Restart identical, rollback verified, idle [0,0], PO checksums unchanged.
+(Correction: the M2 commit's remote-state record says 01:45 UTC; the push was at about 01:02 UTC.)
 New end-to-end test against native Sphinx (list item, field body, table
 cell, paragraph on one page). Suite 686 passed (switch off), translation and
 LiveHTML 319 passed (switch on). Evidence `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m2/`, run 1 in
@@ -303,3 +304,47 @@ LiveHTML 319 passed (switch on). Evidence `/Volumes/1TB_BK/hoangduytran/Download
 Remaining for M2b: headings, captions and terms (they feed the table of
 contents, numbering and the glossary, so they need the dependency gate),
 then realized coverage on the Reduced Manual.
+
+
+## 11. M2b result (2026-12-18): captions, terms, and the reading-hint gate
+
+Dependency analysis (what else can show the text):
+
+| Node | Shown elsewhere? | Decision |
+|---|---|---|
+| Figure caption, figure without a name/label | no (its automatic id and "Fig. N" do not depend on the text) | eligible |
+| Figure caption, labelled/named figure | yes: `:ref:`/`:numref:` link text on other pages | native |
+| Definition-list term without ids | no | eligible (shape) |
+| Glossary term / term with ids | yes: anchor and `:term:` links | native |
+| Field name | docutils records no source line, so it cannot be matched to its catalogue reference | native |
+| Section title | yes: sidebar and contents on other pages, search titles | native until M4 (multi-page) |
+
+Safety gap found and closed (all paths, not only markers): the manual's
+`reading_hint_metadata.mark_document` annotates short translated labels at
+doctree read. A live update did not run it, so a new translation it would
+annotate could have been published without the annotation. Every updated
+node is now checked with the project's own function on a copy
+(`gains_reading_hint`); if it would be annotated the save goes native. On the
+93 translated nodes of a sample page the copy check reproduced the native
+decision exactly.
+
+Terms in practice: almost every term is a REPEAT message (short label). Its
+REPEAT records change with the translation, so the existing REPEAT check
+sends the save native (soak `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m2c/`: fr terms, 30 rounds, every fr save
+native for that reason, vi 0 native, oracle identical). Terms therefore add
+no realized coverage until CP-8 (REPEAT).
+
+Captions soak (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m2b/`, 3 pages, 30 rounds vi+fr): 0 native, oracle
+identical and self-contained; ack median vi 389 ms, fr 685 ms; batch 214 ms.
+
+Coverage on the Reduced Manual (`tests/conductor/marker_coverage.py`,
+translated messages whose every occurrence in a page is eligible):
+
+| | vi | fr |
+|---|---|---|
+| Fragment path | 816 / 4,226 (19.3 %) | 1,017 / 3,982 (25.5 %) |
+| Marker path, shape | 1,085 (25.7 %) | 1,814 (45.6 %) |
+| Marker path, excluding REPEAT messages | 1,074 (25.4 %) | 1,336 (33.6 %) |
+
+The largest remaining groups: paragraphs with inline markup (M3), section
+titles (M4), terms and other REPEAT labels (CP-8).

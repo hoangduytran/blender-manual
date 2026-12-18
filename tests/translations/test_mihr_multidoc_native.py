@@ -103,6 +103,7 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         super().setUp()
         (self.src / 'x.rst').write_text('Index\n=====\n\n.. toctree::\n\n   y\n   z\n   w\n', encoding='utf-8')
         (self.src / 'shared.rst.frag').write_text(INCLUDED + '\n', encoding='utf-8')
+        self.extra_files()
         for doc, msgid, repeat in zip(('y', 'z', 'w'), DISTINCT, (2, 1, 1), strict=True):
             heading = doc.upper() + '\n=\n\n'
             text = heading + msgid + '\n\n' + (SHARED + '\n\n') * repeat + '.. include:: shared.rst.frag\n'
@@ -142,6 +143,9 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         self.receipt = receipt_path(self.cfg)
         base = json.loads(self.receipt.read_bytes()).get(FRAGMENT_BASE)
         assert base and set(base['documents']) == {'y', 'z', 'w'}, base
+
+    def extra_files(self):
+        """Hook for subclasses: more source files before the first build."""
 
     def change(self, values):
         for key, value in values.items():

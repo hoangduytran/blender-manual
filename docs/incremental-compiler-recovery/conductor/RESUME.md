@@ -20,7 +20,7 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
 | CP3A baseline | `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/eligibility-baseline.json` (Reduced Manual) and `eligibility-full-manual.json` (Full Manual doctrees): eligible now vi 841 / 48,372 translated (1.74 %), fr 331 / 44,005 (0.75 %); first blocking reason definition_list, stale_location, inline_markup, heading, admonition |
-| Next actions | M2 done (LEDGER P32). M2b: headings, numbered captions, terms through the marker path with a dependency gate (TOC, numbering, glossary); then realized coverage on the Reduced Manual. Then M3 inline markup, M4 Selection/Page/All partitioning. Reduced Manual only. |
+| Next actions | M2b done (LEDGER P33). M3: paragraphs with inline markup through the marker path (Sphinx parses the msgstr; references resolved by Sphinx; dependency gate for references and targets). Then M4 Selection/Page/All partitioning, including section titles across pages. Reduced Manual only. |
 | Open items carried | 367 ms vi Git commit (P16); vi 404 for ≈180 ms while an override is removed under LiveHTML (P21); stale French locations (P18); queue outliers 2.0/4.7 ms; B8; B10 |
 | Outstanding user decisions | P4, P9, Q3, B8 fix, P14 (see LEDGER) |
 

@@ -214,6 +214,21 @@ def _pickle_doctree(tree, stream):
     pickle.dump(tree, stream, pickle.HIGHEST_PROTOCOL)
 
 
+def gains_reading_hint(node):
+    """Whether the project's reading-hint annotation would mark this updated node.
+
+    The annotation (``reading_hint_metadata.mark_document``) runs at doctree
+    read; its decision depends only on the node, its msgid and its text, so
+    it is asked on a copy and the tree is left untouched.
+    """
+    from reading_hint_metadata import _has_marker, mark_document
+
+    probe = node.deepcopy()
+    mark_document(probe)
+    return _has_marker(probe)
+
+
+
 def reconcile_fragment(app, fragment, directory):
     """Complete document-owned artifacts while the compiler ticket is pending."""
     start = time.perf_counter()
@@ -231,6 +246,8 @@ def reconcile_fragment(app, fragment, directory):
     if 'repeatable_builder' in app.extensions:
         from repeatable_builder import _build_context, extract_repeatable_records
 
+        if any(gains_reading_hint(node) for node, _ in update.replacements):
+            return False
         records = extract_repeatable_records(update.doctree, _build_context(app, proof.doc))
         if records != env.repeatable_records.get(proof.doc):
             return False

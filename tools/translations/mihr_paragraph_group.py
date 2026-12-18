@@ -51,6 +51,31 @@ def is_plain_paragraph(node, source):
             ))
 
 
+def _unreferenced_caption(node):
+    """CP-3 M2b: a figure caption nothing else can show.
+
+    A labelled or named figure can be the target of ``:ref:``/``:numref:``,
+    whose link text elsewhere is the caption; such captions stay native.
+    An unnamed figure's automatic id (``id1``...) cannot be referenced, and
+    neither it nor the numbering ("Fig. N") depends on the caption text.
+    """
+    figure = node.parent
+    return (type(node) is nodes.caption and type(figure) is nodes.figure
+            and not figure['names'])
+
+
+def _plain_label(node):
+    """CP-3 M2b: a definition-list term nothing else can show.
+
+    A term with ids (a glossary entry, an explicit target) is an anchor and
+    can be link text elsewhere; it stays native. Section titles stay native
+    too: they feed other pages' navigation (M4). Field names are not
+    eligible: docutils records no source line for them, so an occurrence
+    cannot be matched to its catalogue reference.
+    """
+    return type(node) is nodes.term and not node['ids'] and not node['names']
+
+
 def is_marked_paragraph(node, source):
     """CP-3 M2: a plain-text paragraph under any parent (list item, table cell, field body, ...).
 
@@ -58,7 +83,7 @@ def is_marked_paragraph(node, source):
     for the node, so the parent no longer matters; a paragraph whose visitor
     writes no tag of its own (compact lists) is refused when it is bound.
     """
-    return (type(node) is nodes.paragraph
+    return ((type(node) is nodes.paragraph or _unreferenced_caption(node) or _plain_label(node))
             and len(node) == 1 and type(node[0]) is nodes.Text and node.source
             and Path(node.source) == source and node.line and not any(
                 value for key, value in node.attributes.items() if key != 'translated'
