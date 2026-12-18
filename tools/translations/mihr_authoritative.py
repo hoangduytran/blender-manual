@@ -123,11 +123,33 @@ def _replace_leaves(app, update, source, doc):
     return True
 
 
+# CP-5: one stem memo per search language object kind, shared by every
+# document of a generation. Sphinx memoises stems per ``feed`` call only; the
+# stemmers are pure functions of the word, so sharing changes no result.
+_STEMS: dict = {}
+
+
+def _shared_stems(lang):
+    key = (type(lang).__module__, type(lang).__qualname__, lang.lang)
+    memo = _STEMS.setdefault(key, {})
+    stem = lang.stem
+
+    def cached(word):
+        try:
+            return memo[word]
+        except KeyError:
+            memo[word] = value = stem(word)
+            return value
+
+    lang.stem = cached
+
+
 def _index_terms(app, doc, tree, frozen):
     """Read the native title and body term sets from one updated document."""
     builder, env = app.builder, app.env
     indexer = IndexBuilder(env, app.config.html_search_language or app.config.language,
                            app.config.html_search_options, app.config.html_search_scorer)
+    _shared_stems(indexer.lang)
     if frozen['envversion'] != indexer._env_version:
         raise ValueError('Native search inventory version changed')
     # The constructor aliases the environment's maps. This local collector

@@ -144,3 +144,12 @@ parallel native read above the limit. So the limit now depends on the path:
 64 on the marker path (which binds pages on demand and rarely falls back),
 12 otherwise (`mihr_document_limit()`). This also returns the default
 (markers off) to the 12 pages it had before increment 2.
+
+## CP-5: search-term stems shared across the pages of a save
+
+Sphinx memoises word stems for one `feed` call (one page). The stemmers are
+pure functions of the word, so the MIHR term collector now shares one memo per
+search language across the pages of a generation. 47-page "All" saves,
+median of 26 generations: search-term time 418 → 251 ms, page preparation
+924 → 769 ms; page current vi 1,749 → 1,581 ms, fr 1,775 → 1,607 ms. 0 native,
+oracle identical, restart, rollback, PO checks pass (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp5/stems/run/`).
