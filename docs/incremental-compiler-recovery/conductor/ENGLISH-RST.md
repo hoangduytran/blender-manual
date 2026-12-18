@@ -68,7 +68,35 @@ page's index takes 0.23 ms median, 1.54 ms at most. Tests:
 definition paragraphs; table cell left out; edits within, across a
 boundary, on a heading; another revision refused; included content).
 
-## 4. Next increments
+## 4. Does Sphinx's own paragraph parse reproduce each English paragraph? (P65)
+
+`scripts/rst_paragraph_reparse.py` opens a Sphinx application on a copy of
+the English doctrees (an unmanaged scratch output, `build/rst-reparse` of
+the Reduced Manual checkout) and, for every indexed paragraph, parses the
+paragraph's own RST text with the parse MIHR already uses for translations
+(`mihr_parse.parsed_once`: Sphinx's `_publish_msgstr`, then
+`SphinxSmartQuotes`, inline markup allowed, cross-references kept). The
+result is compared with the cached node, both printed by docutils'
+`pformat` (`data/rst-paragraph-reparse.txt`, 2.9 s for the whole Reduced
+Manual):
+
+| Indexed paragraphs | Identical | Refused by the parse | Different |
+| --- | --- | --- | --- |
+| 2,702 | 2,662 (98.5 %) | 38 | 2 |
+
+The 2 different paragraphs carry `ids`/`names` that a preceding
+`.. _label:` target moved onto them; the parse alone cannot know that, so
+an English text edit of such a paragraph keeps the old node's `ids` and
+`names` or renders natively (to be decided with a test against a native
+read). The 38 refused (definitions, sections, table cells, notes) render
+natively. So, for an English paragraph-text edit inside an identical
+paragraph, the parse that MIHR already trusts for translations produces
+the same node as native Sphinx does for the unedited text: the RST adapter
+needs no parser of its own.
+
+## 4b. Next increments
+
+
 
 
 
