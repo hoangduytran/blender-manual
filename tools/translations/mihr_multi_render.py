@@ -11,7 +11,7 @@ import time
 
 from sphinx.search import js_index
 
-from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
+from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL
 from livehtml.serving import serving_call
 from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
@@ -349,10 +349,11 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
     proof.check_inputs(app)
     if not _baseline_current(app, direct) or _versions(proof.routes) != after or _previous_version(proof.environment) != environment:
         raise RuntimeError('Files changed before multi-document verification')
-    if len(retained) > MAX_MIHR_DOCUMENTS:
+    if len(retained) > MAX_MIHR_POOL:
         # Keep this generation's pages and the most recently bound others.
         others = [doc for doc in retained if doc not in proof.routes]
-        keep = others[len(others) - (MAX_MIHR_DOCUMENTS - len(proof.routes)):] if len(proof.routes) < MAX_MIHR_DOCUMENTS else []
+        room = max(MAX_MIHR_POOL - len(proof.routes), 0)
+        keep = others[len(others) - room:] if room else []
         retained = {doc: retained[doc] for doc in (*keep, *proof.routes)}
     base = {'version': MULTI_VERSION, 'environment': environment, 'documents': retained, 'direct': direct}
     if pin is not None:

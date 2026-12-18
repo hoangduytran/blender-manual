@@ -65,3 +65,24 @@ Run 1's native saves had two causes, both fixed and covered by tests:
 
 The refusal reason of the node boundary is now printed
 (`MIHR marker boundary refused in <doc>: <reason>`).
+
+## Increment 2: up to 32 pages in one save
+
+`MAX_MIHR_DOCUMENTS` (pages one generation may update) 12 → 32; the retained
+pool of bound tables is a separate bound, `MAX_MIHR_POOL` = 12 (a generation's
+own pages are always retained). Native seeding of 13–32 pages now reads
+serially (`jobs=1`, as for every MIHR-tracked save): slower than a parallel
+native build if such a save falls back.
+
+Reduced Manual, marker path, one save edits 24 pages (48 records):
+
+| | Native saves | Ack median vi / fr | Page current median vi / fr | Batch median |
+|---|---|---|---|---|
+| Limit 12 (before; test copy only, `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp4/pages12-native/`) | all | 4,299 / 8,296 ms | 8,924 / 9,261 ms | native |
+| Limit 32 (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp4/pages32/`) | 0 of 36 | 1,024 / 1,965 ms | 1,982 / 1,996 ms | 723 ms |
+
+Single-language saves at limit 32: vi 1,001 ms, fr 1,103 ms. Concurrent
+French waits for the Vietnamese generation. Oracle identical for all 24
+pages (two runs), restart and rollback pass, PO checksums unchanged. The
+1-second target is not met for 24-page saves; per-page cost is about 30 ms
+of the batch.
