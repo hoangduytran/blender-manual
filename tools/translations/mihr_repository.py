@@ -34,7 +34,7 @@ import tempfile
 import time
 
 from translations.private_git import (
-    OID, ZERO, _create_parents, _git_env, _identity, _json, _owned_directory, _sync,
+    OID, ZERO, _create_parents, _git_env, _identity, _json, _owned_directory, _sync, timed_flock,
 )
 
 
@@ -123,7 +123,7 @@ class MihrRepository:
             info = os.fstat(handle.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
                 raise ValueError(f'Unsafe MIHR repository lock: {path}')
-            fcntl.flock(handle, mode)
+            timed_flock(handle, mode, path.name)
             yield
 
     @contextmanager
@@ -349,9 +349,22 @@ class MihrRepository:
         with self.locked():
             return self._git('cat-file', 'blob', f'{revision}:{Path(path).as_posix()}').stdout
 
+    def _loose(self) -> int:
+        counts = dict(line.split(': ', 1) for line in self._git('count-objects', '-v').stdout.decode().splitlines())
+        return int(counts['count'])
+
     def compact(self, *, minimum_loose: int = COMPACT_LOOSE) -> dict | None:
-        """Pack loose snapshot objects for every language (one policy)."""
+        """Pack loose snapshot objects for every language (one policy).
+
+        The loose count is read under the shared lock first: the exclusive
+        lock waits for every writer, and taking it after each save only to
+        find nothing to do delayed durable records by up to 1.9 s (sessions
+        qualification).
+        """
         started = time.perf_counter()
+        with self.locked():
+            if self._loose() < minimum_loose:
+                return None
         with self.locked(exclusive=True):
             counts = dict(line.split(': ', 1) for line in
                           self._git('count-objects', '-v').stdout.decode().splitlines())

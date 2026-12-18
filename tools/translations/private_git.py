@@ -4,14 +4,18 @@ Ownership checks, durable syncs and the sanitized Git environment used by
 :mod:`translations.mihr_repository` and :mod:`translations.environment_git`.
 """
 
+import fcntl
 import json
 import os
 import re
 import stat
+import time
 
 
 ZERO = '0' * 40
 OID = re.compile(r'[0-9a-f]{40}')
+# Lock waits at least this long are logged (lock contention evidence).
+LOCK_WAIT_REPORT_MS = 10
 
 
 def _json(value):
@@ -62,3 +66,14 @@ def _git_env():
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
                GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1')
     return env
+
+
+def timed_flock(handle, mode, label):
+    """``flock`` *handle*; log the wait when it reaches :data:`LOCK_WAIT_REPORT_MS`."""
+    started = time.perf_counter()
+    fcntl.flock(handle, mode)
+    waited = (time.perf_counter() - started) * 1000
+    if waited >= LOCK_WAIT_REPORT_MS:
+        kind = 'exclusive' if mode & fcntl.LOCK_EX else 'shared'
+        print(f'MIHR repository lock wait {label} {kind} {waited:.1f} ms', flush=True)
+    return waited

@@ -168,3 +168,63 @@ Startup retention now repacks the whole repository (sources and catalogues
 included): 1.9–3.2 s against 0.7 s for a per-language store, and only when
 its thresholds are reached. An environment commit on its own costs the same
 in either layout (about 87 ms median, `envbench` probe).
+
+## 10. The full catalogue copies (`<lang>.po.snapshot`): investigated, kept
+
+What they are: the compiler's last accepted catalogue bytes, in
+`<build>/.translation_cache/<lang>.po.snapshot` (19.6 MB vi, 18.4 MB fr on
+the Reduced Manual, which uses the full catalogues). Written by the
+conventional compile (`smart_mo_compile._publish_po_snapshot`) and by the
+incremental compiler's `DeferredCache.persist` only when its bounded
+recovery chain (16 generations, 128 KB) starts again; read only by the
+conventional compile's semantic comparison (`_touch_rsts_for_snapshot_diff`).
+Between those points, saves record a 128 KB-bounded delta chain in the
+receipt, not a copy.
+
+Measured on the Vietnamese catalogue (probe on a copy of the live7
+repository):
+
+| Operation | Copy file | Git object in `mihr.git` |
+|---|---|---|
+| Durable write | 8.3 ms median, 10.3 P95 | 233 ms median, 282 P95 (`hash-object -w`, compression) |
+| Read | 1.0 ms | 29 ms (`cat-file`) |
+| Storage per version | 19.6 MB, one version kept | 5.5 MB loose until repacked, then a delta |
+
+Finding: keep the copies. Writing the bytes into Git instead would add about
+225 ms to every chain restart and conventional compile. Reusing the blob
+that the source snapshot already publishes would avoid that, but the
+compiler persists its generation before the asynchronous durable record
+exists, so a stop in between would leave the compiler with no baseline, and
+Git-disabled builds (the default) need the copy regardless. The cost of
+keeping it is about 38 MB of disk per build root for two languages. This is
+recorded for the standards audit, not changed.
+
+## 11. Qualification across successive sessions (increment 5, P45)
+
+`tests/conductor/repository_sessions.py` runs seven LiveHTML sessions on one
+private parent and reads the repository after each: vi; en,vi,fr (English
+file edited afterwards, while no session runs); fr; fr again; vi (English
+file restored afterwards); vi with Git disabled; vi. English is registered
+in every session (it is a dependency of every language). Checks, all true in
+three runs (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/mihr-repo/sessions1/`, `sessions2/`, `sessions3/`):
+
+- the first session registers vi (and English) and not fr; the next registers fr;
+- unchanged content makes no commit, also on restart;
+- an English change made while vi is inactive is recorded for fr and English
+  only, and vi records it when it is next active;
+- every active language's published ref equals its observed snapshot;
+- a Git-disabled session leaves the repository byte-for-byte unchanged in
+  refs, commits and size;
+- no failed records; one repository (`mihr.git`) and no other store;
+- sources and catalogues are byte-identical at the end.
+
+Lock waits of 10 ms or more are now logged (`MIHR repository lock wait`).
+The first runs found the exclusive lock taken before checking for work
+(after every durable record, by startup retention and by pack lookup
+upkeep): waits of 0.2-1.9 s. Each now decides under the shared lock and
+takes the exclusive lock only when there is work; sessions3 logged no
+exclusive wait. Storage: 6.2 MB after the first session, 12.4 MB with three
+languages, 14.9 MB after seven sessions and two English changes.
+Startup records (capture before the first build, durable after it) take
+1.0-2.2 s from visibility for a catalogue's first or changed snapshot,
+0.1-0.9 s when unchanged.

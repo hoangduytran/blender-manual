@@ -18,7 +18,7 @@ import uuid
 
 from translations.mihr_repository import MihrRepository
 from translations.private_git import (
-    OID, ZERO, _git_env, _identity, _json, _owned_directory, _sync,
+    OID, ZERO, _git_env, _identity, _json, _owned_directory, _sync, timed_flock,
 )
 
 
@@ -145,7 +145,7 @@ class EnvironmentGit:
                 info = os.fstat(handle.fileno())
                 if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
                     raise ValueError(f'Unsafe environment lock: {self.lock_file}')
-                fcntl.flock(handle, fcntl.LOCK_EX)
+                timed_flock(handle, fcntl.LOCK_EX, self.lock_file.name)
                 try:
                     self._check_layout()
                     if repair:
@@ -419,6 +419,26 @@ class EnvironmentGit:
         with self._locked():
             write_native_environment(self.recover(revision), target)
 
+    def _pins(self):
+        listed = self._git('for-each-ref', '--format=%(refname) %(objectname)', self.ref_prefix).stdout.decode()
+        pins = {}
+        for line in listed.splitlines():
+            name, revision = line.split()
+            if name.startswith(self.ref_prefix + 'pin-'):
+                pins[name] = self._oid(revision)
+        return pins
+
+    def _retention_needed(self, protected, keep, minimum_packs):
+        """Under the shared lock: check the protected commits; is there anything to retire or remove?"""
+        with self._locked():
+            pins = self._pins()
+            missing = {self._oid(revision) for revision in protected} - set(pins.values()) - {self._head()}
+            if missing:
+                raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
+            packs = self.repo / 'objects' / 'pack'
+            return (len(pins) > keep or len(list(packs.glob('pack-*.pack'))) >= minimum_packs
+                    or any(path.is_file() for path in packs.glob('tmp_*')))
+
     def retain(self, protected=(), *, keep=RETAINED_PINS, minimum_packs=RETENTION_PACKS):
         """Bound retained history at startup while keeping every protected commit.
 
@@ -434,7 +454,14 @@ class EnvironmentGit:
         interrupted repack or save are removed: every writer holds this lock, so
         under it such a file belongs to no running process, and Git never reads
         one (an interrupted repack leaves the old packs complete).
+
+        Whether there is work is decided first under the shared lock; the
+        exclusive lock, which waits for every writer of the shared repository,
+        is taken only when there is (sessions qualification: unconditional
+        exclusive locking delayed startup by up to 1.9 s).
         """
+        if not self._retention_needed(protected, keep, minimum_packs):
+            return None
         with self._locked(exclusive=True):
             temporary = [path for path in (self.repo / 'objects' / 'pack').glob('tmp_*') if path.is_file()]
             for path in temporary:
@@ -442,12 +469,7 @@ class EnvironmentGit:
             if temporary:
                 _sync(self.repo / 'objects' / 'pack', directory=True)
             protected = {self._oid(revision) for revision in protected}
-            listed = self._git('for-each-ref', '--format=%(refname) %(objectname)', self.ref_prefix).stdout.decode()
-            pins = {}
-            for line in listed.splitlines():
-                name, revision = line.split()
-                if name.startswith(self.ref_prefix + 'pin-'):
-                    pins[name] = self._oid(revision)
+            pins = self._pins()
             head = self._head()
             missing = protected - set(pins.values()) - {head}
             if missing:
@@ -531,7 +553,7 @@ class EnvironmentGit:
 
     def maintain(self, *, minimum_packs=128):
         """Refresh the pack lookup table at startup without retiring history."""
-        with self._locked(exclusive=True):
+        with self.store.maintenance():
             packs = self.repo / 'objects' / 'pack'
             pack_times = [path.stat().st_mtime_ns for path in packs.glob('pack-*.idx')]
             if len(pack_times) < minimum_packs:
