@@ -1,0 +1,93 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: TEST_SMALL\n"
+"PO-Revision-Date: 2026-12-18 12:14\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Ability"
+msgstr "Khả năng"
+
+msgid "Absorption"
+msgstr "Độ Hấp Thụ"
+
+msgid "Accelerate"
+msgstr "Tăng Tốc"
+
+msgid "Access"
+msgstr "Truy cập"
+
+msgid "Accounts"
+msgstr "Quyết Toán"
+
+msgid "Accumulated"
+msgstr "Chồng Chất/Tích Tụ/Lũy"
+
+msgid "Accuracy"
+msgstr "Độ Chính Xác"
+
+msgid "Adaptive"
+msgstr "Tùy Ứng"
+
+msgid "Add-on"
+msgstr "Trình Bổ Sung"
+
+msgid "Add-ons"
+msgstr "Các Trình Bổ Sung"
+
+msgid "Adjacent"
+msgstr "Kề Cạnh"
+
+msgid "Adjust"
+msgstr "Điều Chỉnh"
+
+msgid "Adjusting"
+msgstr "Điều Chỉnh"
+
+msgid "Adjusts"
+msgstr "Điều Chỉnh"
+
+msgid "Advanced"
+msgstr "Cao Cấp"
+
+msgid "Affect"
+msgstr "Tác Động"
+
+msgid "Affects"
+msgstr "Ảnh Hưởng"
+
+msgid "Air"
+msgstr "Không Khí"
+
+msgid "Airflow"
+msgstr "Dòng Khí"
+
+msgid "Algorithm"
+msgstr "Thuật Toán"
+
+msgid "Altering"
+msgstr "Thay Đổi"
+
+msgid "Ambient"
+msgstr "Môi Trường"
+
+msgid "Amplitude"
+msgstr "Biên Độ"
+
+msgid "Anaglyph"
+msgstr "Ảnh Nổi Màu Bổ Sung"
+
+msgid "Animate"
+msgstr "Hoạt Họa"
+
+msgid "Animating"
+msgstr "Hoạt Họa"
+
+msgid "Animation"
+msgstr "Hoạt Họa"
+
+msgid "Animations"
+msgstr "Hoạt Họa"

@@ -1,0 +1,201 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: KEYBOARD\n"
+"PO-Revision-Date: 2026-12-18 12:14\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# Keyboard: WheelUp
+msgid "WheelUp"
+msgstr "Lăn Bánh Xe về Trước"
+
+# Keyboard: WheelDown
+msgid "WheelDown"
+msgstr "Lăn Bánh Xe về Sau"
+
+# Keyboard: Wheel
+msgid "Wheel"
+msgstr "Bánh Xe"
+
+# Keyboard: NumpadPlus
+msgid "NumpadPlus"
+msgstr "Dấu Cộng (+) Bàn Số"
+
+# Keyboard: NumpadMinus
+msgid "NumpadMinus"
+msgstr "Dấu Trừ (-) Bàn Số"
+
+# Keyboard: Minus
+msgid "Minus"
+msgstr "Dấu Trừ (-)"
+
+# Keyboard: NumpadSlash
+msgid "NumpadSlash"
+msgstr "Dấu Chéo (/) Bàn Số"
+
+# Keyboard: Slash
+msgid "Slash"
+msgstr "Dấu Chéo (/)"
+
+# Keyboard: Backslash
+msgid "Backslash"
+msgstr "Dấu Chéo Ngược (\\)"
+
+# Keyboard: NumpadDelete
+msgid "NumpadDelete"
+msgstr "Dấu Xóa/Del Bàn Số"
+
+# Keyboard: NumpadPeriod
+msgid "NumpadPeriod"
+msgstr "Dấu Chấm (.) Bàn Số"
+
+# Keyboard: Period
+msgid "Period"
+msgstr "Dấu Chấm"
+
+# Keyboard: Numpad0
+msgid "Numpad0"
+msgstr "Số 0 Bàn Số"
+
+# Keyboard: Numpad1
+msgid "Numpad1"
+msgstr "Số 1 Bàn Số"
+
+# Keyboard: Numpad2
+msgid "Numpad2"
+msgstr "Số 2 Bàn Số"
+
+# Keyboard: Numpad3
+msgid "Numpad3"
+msgstr "Số 3 Bàn Số"
+
+# Keyboard: Numpad4
+msgid "Numpad4"
+msgstr "Số 4 Bàn Số"
+
+# Keyboard: Numpad5
+msgid "Numpad5"
+msgstr "Số 5 Bàn Số"
+
+# Keyboard: Numpad6
+msgid "Numpad6"
+msgstr "Số 6 Bàn Số"
+
+# Keyboard: Numpad7
+msgid "Numpad7"
+msgstr "Số 7 Bàn Số"
+
+# Keyboard: Numpad8
+msgid "Numpad8"
+msgstr "Số 8 Bàn Số"
+
+# Keyboard: Numpad9
+msgid "Numpad9"
+msgstr "Số 9 Bàn Số"
+
+# Keyboard: Spacebar
+msgid "Spacebar"
+msgstr "Dấu Cách"
+
+# Keyboard: AccentGrave
+msgid "AccentGrave"
+msgstr "Dấu Huyền"
+
+# Keyboard: Down
+msgid "Down"
+msgstr "Xuống"
+
+# Keyboard: drag
+msgid "drag"
+msgstr "kéo rê"
+
+# Keyboard: Up
+msgid "Up"
+msgstr "Lên"
+
+# Keyboard: Comma
+msgid "Comma"
+msgstr "Dấu Phẩy"
+
+# Keyboard: Plus
+msgid "Plus"
+msgstr "Dấu Cộng"
+
+# Keyboard: Left
+msgid "Left"
+msgstr "Trái"
+
+# Keyboard: Right
+msgid "Right"
+msgstr "Phải"
+
+# Keyboard: Equals
+msgid "Equals"
+msgstr "Dấu Bằng"
+
+# Keyboard: Back Space
+msgid "Back Space"
+msgstr "Phím Lùi"
+
+# Keyboard: BackSpace
+msgid "BackSpace"
+msgstr "Phím Lùi"
+
+# Keyboard: Shift
+msgid "Shift"
+msgstr "Shift"
+
+# Keyboard: Delete
+msgid "Delete"
+msgstr "Xóa"
+
+# Keyboard: PageDown
+msgid "PageDown"
+msgstr "Trang Xuống"
+
+# Keyboard: PageUp
+msgid "PageUp"
+msgstr "Trang Lên"
+
+# Keyboard: PgDown
+msgid "PgDown"
+msgstr "Trang Xuống"
+
+# Keyboard: PgUp
+msgid "PgUp"
+msgstr "Trang Lên"
+
+# Keyboard: OSKey
+msgid "OSKey"
+msgstr "Phím Hệ Điều Hành"
+
+# Keyboard: MMB
+msgid "MMB"
+msgstr "NCG"
+
+# Keyboard: LMB
+msgid "LMB"
+msgstr "NCT"
+
+# Keyboard: RMB
+msgid "RMB"
+msgstr "NCP"
+
+# Keyboard: Pen
+msgid "Pen"
+msgstr "Bút"
+
+# Keyboard: Mouse
+msgid "Mouse"
+msgstr "Chuột"
+
+# Keyboard: NumpadAsterisk
+msgid "NumpadAsterisk"
+msgstr "Dấu Sao Bàn Số"
+
+# Keyboard: NDOFMenu
+msgid "NDOFMenu"
+msgstr "Trình Đơn NDOF"

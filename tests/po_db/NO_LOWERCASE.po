@@ -1,0 +1,279 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: NO_LOWERCASE\n"
+"PO-Revision-Date: 2026-12-18 12:14\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# spatial_directional
+msgid "Above"
+msgstr "Bên Trên"
+
+msgid "Top Surface"
+msgstr "Mặt Trên"
+
+msgid "Topmost"
+msgstr "Trên Cùng"
+
+msgid "Above (Upper Side)"
+msgstr "Phía Trên"
+
+msgid "Move Up"
+msgstr "Lên Trên"
+
+msgid "Drop Onto"
+msgstr "Thả Trên"
+
+msgid "Below"
+msgstr "Phía Dưới"
+
+msgid "Bottommost"
+msgstr "Dưới Cùng"
+
+msgid "Page Down"
+msgstr "Trang Xuống"
+
+msgid "Scroll Page Down"
+msgstr "Xuống Trang"
+
+msgid "Inside"
+msgstr "Bên Trong"
+
+msgid "Internal"
+msgstr "Nội Trong"
+
+msgid "Transparent"
+msgstr "Trong Suốt"
+
+msgid "Crystal Clear"
+msgstr "Trong Vắt"
+
+msgid "Translucent"
+msgstr "Trong Mờ"
+
+msgid "Within Range"
+msgstr "Trong Khoảng"
+
+msgid "Outside"
+msgstr "Bên Ngoài"
+
+msgid "Input"
+msgstr "Đầu Vào"
+
+msgid "Pull In"
+msgstr "Thu Vào"
+
+msgid "Slide In"
+msgstr "Gạt Vào"
+
+msgid "Flow Into"
+msgstr "Chảy Vào"
+
+msgid "Output"
+msgstr "Đầu Ra"
+
+msgid "Open"
+msgstr "Mở Ra"
+
+msgid "Bulge Out"
+msgstr "Lồi Ra"
+
+msgid "Stick Out"
+msgstr "Nhô Ra"
+
+msgid "Overflow Out"
+msgstr "Tràn Ra"
+
+msgid "Spill Out"
+msgstr "Vãi Ra"
+
+msgid "Exit"
+msgstr "Thoát Ra"
+
+msgid "Emit"
+msgstr "Phát Ra"
+
+msgid "In and Out"
+msgstr "Vào Ra"
+
+msgid "Toggle In/Out"
+msgstr "Gạt Vào/Ra"
+
+# aspect_result_process
+msgid "Passive"
+msgstr "Bị Động"
+
+msgid "Not Allowed"
+msgstr "Không Được"
+
+msgid "Work"
+msgstr "Làm Việc"
+
+msgid "Smooth"
+msgstr "Làm Mịn"
+
+msgid "Round Down"
+msgstr "Làm Tròn Xuống"
+
+msgid "Clean"
+msgstr "Làm Sạch"
+
+msgid "Sharpen"
+msgstr "Làm Sắc Nét"
+
+msgid "Become"
+msgstr "Trở Thành"
+
+msgid "Complete"
+msgstr "Hoàn Thành"
+
+msgid "Generate"
+msgstr "Sinh Tạo"
+
+msgid "Exist"
+msgstr "Tồn Tại"
+
+# logical_discourse_comparison
+msgid "Better"
+msgstr "Hay Hơn"
+
+msgid "Interesting"
+msgstr "Hay Ho"
+
+msgid "Logical NOR"
+msgstr "Phủ Định Hoặc"
+
+msgid "Logical NAND"
+msgstr "Phủ Định Và"
+
+msgid "Pursue"
+msgstr "Theo Đuổi"
+
+msgid "Monitor"
+msgstr "Theo Dõi"
+
+msgid "Track By"
+msgstr "Giám Sát Theo"
+
+msgid "Relative To"
+msgstr "Tương Đối Với"
+
+msgid "Default Is"
+msgstr "Mặc Định Là"
+
+# human_object_nouns
+msgid "User"
+msgstr "Người Dùng"
+
+msgid "Children"
+msgstr "Con Cái"
+
+msgid "Letter"
+msgstr "Chữ Cái"
+
+msgid "Usage"
+msgstr "Cách Dùng"
+
+msgid "Thumb"
+msgstr "Ngón Cái"
+
+msgid "Thumb Finger"
+msgstr "Ngón Tay Cái"
+
+msgid "Big Toe"
+msgstr "Ngón Chân Cái"
+
+msgid "Upper Body"
+msgstr "Thân Trên"
+
+msgid "Lower Body"
+msgstr "Thân Dưới"
+
+msgid "Device"
+msgstr "Thiết Bị"
+
+msgid "Object"
+msgstr "Đối Tượng"
+
+# abstract_technical_lexicalized
+msgid "Criminal"
+msgstr "Hình Sự"
+
+msgid "Image"
+msgstr "Hình Ảnh"
+
+msgid "Success"
+msgstr "Thành Công"
+
+msgid "City"
+msgstr "Thành Phố"
+
+msgid "Element"
+msgstr "Thành Tố"
+
+msgid "Color"
+msgstr "Màu Sắc"
+
+msgid "Density"
+msgstr "Mật Độ"
+
+msgid "Coordinate"
+msgstr "Tọa Độ"
+
+msgid "Normal"
+msgstr "Pháp Tuyến"
+
+msgid "Materials"
+msgstr "Nguyên Vật Liệu"
+
+msgid "Variant"
+msgstr "Biến Thể"
+
+msgid "Conversion"
+msgstr "Chuyển Đổi"
+
+msgid "Simulation"
+msgstr "Mô Phỏng"
+
+msgid "Construct"
+msgstr "Kiến Tạo"
+
+msgid "Static"
+msgstr "Tĩnh Tại"
+
+# ui_motion_effect
+msgid "Enable"
+msgstr "Bật Lên"
+
+msgid "Download"
+msgstr "Tải Về"
+
+msgid "Display"
+msgstr "Hiển Thị"
+
+msgid "Under"
+msgstr "Bên Dưới"
+
+msgid "Fade In"
+msgstr "Phai Mờ Dần Vào"
+
+msgid "Ease In"
+msgstr "Chậm Rãi Vào"
+
+msgid "Ease Out"
+msgstr "Chậm Rãi Ra"
+
+msgid "Reverse Direction"
+msgstr "Xoay Chiều"
+
+msgid "Inner Overlay"
+msgstr "Lớp Phủ Trong"
+
+msgid "Inner Gloss Coat"
+msgstr "Tráng Bóng Trong"
+
+msgid "Downloading"
+msgstr "Đang Tải Xuống"

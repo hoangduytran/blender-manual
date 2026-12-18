@@ -1,0 +1,30 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: BLENDER_MAN\n"
+"PO-Revision-Date: 2026-12-18 12:14\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "lattices"
+msgstr "lưới giào"
+
+msgid "lights"
+msgstr "đèn/nguồn sáng"
+
+msgid "linestyles"
+msgstr "kiểu đường nét"
+
+msgid "masks"
+msgstr "màn chắn"
+
+msgid "metaballs"
+msgstr "siêu cầu"
+
+msgid "meshes"
+msgstr "khung lưới"
+
+msgid "movieclips"
+msgstr "đoạn phim"

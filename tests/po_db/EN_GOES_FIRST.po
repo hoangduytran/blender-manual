@@ -1,0 +1,4427 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: EN_GOES_FIRST\n"
+"PO-Revision-Date: 2026-12-18 12:14\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " \"BLENDER_USER_RESOURCES\""
+msgstr ""
+
+msgid "\"Bone.004\""
+msgstr ""
+
+# RefGA
+msgid "#blender-coders"
+msgstr "#lập trình viên của blender"
+
+# RefGA
+msgid "#declare"
+msgstr "#tuyên bố"
+
+# RefGA
+msgid "#docs"
+msgstr "#tài liệu"
+
+# RefGA
+msgid "#frame"
+msgstr "#khung hình"
+
+# RefGA
+msgid "#include"
+msgstr "#bao gồm"
+
+# RefWithExternalLink
+msgid "#python"
+msgstr ""
+
+# RefWithExternalLink
+msgid "#today"
+msgstr "#hôm nay"
+
+# RefGA
+msgid "$XDG_CACHE_HOME"
+msgstr "$XDG_BỘ ĐỆM NHỚ_GỐC"
+
+# RefGA
+msgid "$XDG_CONFIG_HOME"
+msgstr "Thư_Mục_Cấu Hình_Nhà_của_XDG"
+
+# RefGA
+msgid "(LW)POLYGON"
+msgstr "(LW):abbr:`POLYGON (ĐA GIÁC)`"
+
+# RefGA
+msgid "(LW)POLYLINE"
+msgstr "(LW):abbr:`POLYLINE (ĐƯỜNG ĐA GIÁC)`"
+
+# RefTextBracketted
+msgid "(Min + Max)/2"
+msgstr "(:abbr:`Tối Thiểu (Min)` + :abbr:`Tối Đa (Max)`)/2"
+
+# RefGA
+msgid "--addons"
+msgstr "--các trình bổ sung"
+
+# RefGA
+msgid "--app-template"
+msgstr "--mẫu trình ứng dụng"
+
+# RefGA
+msgid "--cycles-device CPU"
+msgstr "--thiết bị bộ xử lý cho cycles"
+
+# RefGA
+msgid "--cycles-print-stats"
+msgstr "--in các thống kê của cycles"
+
+# RefGA
+msgid "--debug-all"
+msgstr "--điều tra lỗi toàn bộ"
+
+# RefGA
+msgid "--debug-cycles"
+msgstr "--điều tra lỗi của cycles"
+
+# RefGA
+msgid "--debug-depsgraph"
+msgstr "--điều tra lỗi đồ thị phụ thuộc"
+
+# RefGA
+msgid "--debug-depsgraph-build"
+msgstr "--điều tra lỗi xây dựng đồ thị phụ thuộc"
+
+# RefGA
+msgid "--debug-depsgraph-eval"
+msgstr "--điều tra lỗi tính toán đồ thị phụ thuộc"
+
+# RefGA
+msgid "--debug-depsgraph-no-threads"
+msgstr "--điều tra lỗi đồ thị phụ thuộc-không sử dụng luồng"
+
+# RefGA
+msgid "--debug-depsgraph-pretty"
+msgstr "--điều tra lỗi đồ thị phụ thuộc-đẹp đẽ"
+
+# RefGA
+msgid "--debug-depsgraph-tag"
+msgstr "--điều tra lỗi đồ thị phụ thuộc-thẻ đánh dấu"
+
+# RefGA
+msgid "--debug-depsgraph-time"
+msgstr "--điều tra lỗi đồ thị phụ thuộc-thời gian"
+
+# RefGA
+msgid "--debug-depsgraph-uuid"
+msgstr "--điều tra lỗi đồ thị phụ thuộc-định danh duy nhất toàn cầu"
+
+# RefGA
+msgid "--debug-events"
+msgstr "--điều tra lỗi-sự kiện"
+
+# RefGA
+msgid "--debug-exit-on-error"
+msgstr "--điều tra lỗi-thoát ra khi có lỗi xảy ra"
+
+# RefGA
+msgid "--debug-ffmpeg"
+msgstr "-điều tra lỗi của ffmpeg"
+
+# RefGA
+msgid "--debug-fpe"
+msgstr "--điều tra lỗi tính toán số thực dấu phẩy động"
+
+# RefGA
+msgid "--debug-freestyle"
+msgstr "--điều tra lỗi phong cách tự do"
+
+# RefGA
+msgid "--debug-ghost"
+msgstr "--điều tra lỗi của Ghost (Linux)"
+
+# RefGA
+msgid "--debug-gpu"
+msgstr "--điều tra lỗi của đơn vị xử lý đồ họa"
+
+# RefGA
+msgid "--debug-gpu-disable-ssbo"
+msgstr "--điều tra lỗi của đơn vị xử lý đồ họa - tắt các đối tượng lưu đệm tô bóng."
+
+# RefGA
+msgid "--debug-gpu-force-workarounds"
+msgstr "--điều tra lỗi của đơn vị xử lý đồ họa-bắt buộc sử dụng các phương pháp giải quyết tránh né"
+
+# RefGA
+msgid "--debug-handlers"
+msgstr "--điều tra lỗi các trình xử lý sự kiện"
+
+# RefGA
+msgid "--debug-io"
+msgstr "--điều tra lỗi-đọc viết"
+
+# RefGA
+msgid "--debug-jobs"
+msgstr "--điều tra lỗi các công vụ"
+
+# RefGA
+msgid "--debug-libmv"
+msgstr "--điều tra lỗi thư viện libmv"
+
+# RefGA
+msgid "--debug-memory"
+msgstr "--điều tra lỗi-bộ nhớ"
+
+# RefGA
+msgid "--debug-python"
+msgstr "--điều tra lỗi python"
+
+# RefGA
+msgid "--debug-value"
+msgstr "--đặt giá trị điều tra lỗi"
+
+# RefGA
+msgid "--debug-wintab"
+msgstr "--điều tra lỗi-wintab"
+
+# RefGA
+msgid "--debug-wm"
+msgstr "--điều tra lỗi-quản lý cửa sổ"
+
+# RefGA
+msgid "--debug-xr"
+msgstr "--điều tra lỗi kết xuất thực tế ảo"
+
+# RefGA
+msgid "--debug-xr-time"
+msgstr "--điều tra thời gian kết xuất thực tế ảo"
+
+# RefGA
+msgid "--disable-abort-handler"
+msgstr "--tắt trình xử lý hủy bỏ"
+
+# RefGA
+msgid "--disable-autoexec"
+msgstr "--tắt tự động thi hành"
+
+# RefGA
+msgid "--disable-crash-handler"
+msgstr "--tắt trình xử lý đổ vỡ"
+
+# RefGA
+msgid "--enable-autoexec"
+msgstr "--cho phép-tự động thi hành"
+
+# RefGA
+msgid "--enable-event-simulate"
+msgstr "--cho phép mô phỏng sự kiện"
+
+# RefGA
+msgid "--env-system-datafiles"
+msgstr "--biến môi trường về các tập tin dữ liệu hệ thống"
+
+# RefGA
+msgid "--env-system-python"
+msgstr "--biến môi trường hệ thống về python"
+
+# RefGA
+msgid "--env-system-scripts"
+msgstr "--biến môi trường về các tập lệnh hệ thống"
+
+# RefGA
+msgid "--factory-startup"
+msgstr "--khởi động với sắp đặt của xưởng sản xuất"
+
+# RefGA
+msgid "--factory-startup --debug-all"
+msgstr "--khởi động với sắp đặt của nhà sản xuất --điều tra lỗi toàn bộ"
+
+# RefGA
+msgid "--frame-end"
+msgstr "--khung hình-kết thúc"
+
+# RefGA
+msgid "--frame-jump"
+msgstr "--nhảy cách-khung hình"
+
+# RefGA
+msgid "--frame-start"
+msgstr "--khung hình-khởi đầu"
+
+# RefGA
+msgid "--gpu-backend"
+msgstr "--đơn vị xử lý đồ họa nền phụ trợ"
+
+# RefGA
+msgid "--log"
+msgstr "--ghi nhật ký"
+
+# RefGA
+msgid "--log \"*,^wm.operator.*\""
+msgstr "--ghi nhật ký toàn bộ ngoại trừ những cái từ thao tác trình quản lý cửa sổ"
+
+# RefGA
+msgid "--log \"*undo*\""
+msgstr "-ghi nhật ký các thông điệp liên quan hành động hoàn tác"
+
+# RefGA
+msgid "--log \"wm.*\""
+msgstr "--ghi nhật ký các thông điệp của trình quản lý cửa sổ"
+
+# RefGA
+msgid "--log-file"
+msgstr "--tập tin-ghi nhật ký"
+
+# RefGA
+msgid "--log-level"
+msgstr "--mức chi tiết nhật ký"
+
+# RefGA
+msgid "--log-show-backtrace"
+msgstr "--nhật ký-hiển thị-điều tra lỗi-ngược dòng lịch sử"
+
+# RefGA
+msgid "--log-show-basename"
+msgstr "--nhật ký-hiển thị-tên cơ sở mà thôi"
+
+# RefGA
+msgid "--log-show-timestamp"
+msgstr "--nhật ký-hiển thị-mã thời gian"
+
+# RefGA
+msgid "--no-native-pixels"
+msgstr "--không sử dụng kích thước điểm ảnh bản địa"
+
+# RefGA
+msgid "--no-window-focus"
+msgstr "--mở-không-tập trung vào cửa sổ"
+
+# RefGA
+msgid "--open-last"
+msgstr "--mở-cái gần nhất trước đây"
+
+# RefGA
+msgid "--python"
+msgstr ""
+
+# RefGA
+msgid "--python-console"
+msgstr "--bàn giao tiếp-python"
+
+# RefGA
+msgid "--python-exit-code"
+msgstr "--mã-thoát-python"
+
+# RefGA
+msgid "--python-expr"
+msgstr "--biểu thức-python"
+
+# RefGA
+msgid "--python-text"
+msgstr "--khối văn bản lệnh python"
+
+# RefGA
+msgid "--python-use-system-env"
+msgstr "--python sử dụng các biến môi trường của hệ thống"
+
+# RefGA
+msgid "--render-anim"
+msgstr "--kết xuất-hoạt họa"
+
+# RefGA
+msgid "--render-format"
+msgstr "--định dạng-kết xuất"
+
+# RefGA
+msgid "--render-frame"
+msgstr "--kết xuất-khung hình"
+
+# RefGA
+msgid "--render-frame 1"
+msgstr "--kết xuất-khung hình 1"
+
+# RefGA
+msgid "--render-output"
+msgstr "--đầu ra-kết xuất"
+
+# RefGA
+msgid "--use-extension"
+msgstr "--sử dụng-đuôi định dạng"
+
+# RefGA
+msgid "--verbose"
+msgstr "--dài dòng"
+
+# RefGA
+msgid "--window-border"
+msgstr "--cửa sổ-đường viền"
+
+# RefGA
+msgid "--window-fullscreen"
+msgstr "--cửa sổ-toàn màn hình"
+
+# RefGA
+msgid "--window-geometry"
+msgstr "--hình học-cửa sổ"
+
+# RefGA
+msgid "--window-maximized"
+msgstr "--tối đa hóa-cửa sổ"
+
+# RefGA
+msgid "-noaudio"
+msgstr "-không có âm thanh"
+
+# RefGA
+msgid "-setaudio"
+msgstr "-đặt âm thanh"
+
+msgid "...@bone_name"
+msgstr "...@tên_xương"
+
+# RefGA
+msgid "./datafiles/locale/{language}/"
+msgstr "./tập tin dữ liệu/cục bộ/{ngôn ngữ}/"
+
+# term-kind: identifier
+msgid ".L"
+msgstr ".Left: Bên Trái"
+
+# term-kind: identifier
+msgid ".R"
+msgstr ".Righ: Bên Phải"
+
+msgid ".Top"
+msgstr ""
+
+msgid ".app"
+msgstr ".trình ứng dụng"
+
+msgid ".bashrc"
+msgstr ""
+
+msgid ".blend"
+msgstr ""
+
+msgid ".right"
+msgstr ""
+
+msgid ".rst"
+msgstr "restructuredtext: tái cấu trúc văn bản"
+
+# RefGA
+msgid "2 / Width"
+msgstr "2 / Chiều rộng"
+
+msgid "25T 20mm gear"
+msgstr "bánh răng cưa 20mm 25T"
+
+# :src: Add-ons' categories
+# :src: bpy.types.BVH_PT_export_animation
+# :src: bpy.types.BVH_PT_import_animation
+# :src: bpy.types.CLIP_MT_track_animation
+# :src: bpy.types.EXPORT_SCENE_OT_gltf.ui_tab:'ANIMATION'
+# :src: bpy.types.EXPORT_SCENE_OT_obj.use_animation
+# :src: bpy.types.FBX_PT_import_animation
+# :src: bpy.types.GLTF_PT_export_animation
+# :src: bpy.types.GLTF_PT_export_animation_export
+# :src: bpy.types.Itasc.mode:'ANIMATION'
+# :src: bpy.types.MASK_MT_animation
+# :src: bpy.types.Preferences.active_section:'ANIMATION'
+# :src: bpy.types.RENDER_OT_opengl.animation
+# :src: bpy.types.RENDER_OT_render.animation
+# :src: bpy.types.SCREEN_OT_userpref_show.section:'ANIMATION'
+# :src: bpy.types.SVGExport.mode:'ANIMATION'
+# :src: bpy.types.VIEW3D_MT_gpencil_animation
+# :src: bpy.types.VIEW3D_MT_object_animation
+# :src: bpy.types.VIEW3D_PT_copy_global_transform
+# :src: bpy.types.VIEW3D_PT_pose_library
+# :src: bpy.types.WM_OT_usd_export.export_animation
+# :src: source/blender/blenloader/intern/versioning_defaults.c:69
+# :src: source/blender/blenloader/intern/versioning_defaults.c:70
+# :src: source/blender/editors/io/io_obj.c:130
+# :src: source/blender/editors/space_outliner/tree/tree_element_anim_data.cc:25
+msgid "2D_Animation"
+msgstr "Hoạt Họa 2D"
+
+# UpperCasePhrase
+msgid "3-point"
+msgstr "3 điểm"
+
+# UpperCasePhrase
+msgid "30-frame"
+msgstr "30 khung hình"
+
+# UpperCasePhrase
+msgid "30fps"
+msgstr "30 khung hình/giây"
+
+# UpperCasePhrase
+msgid "30px"
+msgstr "30 điểm ảnh"
+
+msgid "3D Printing"
+msgstr "In Ấn 3D"
+
+msgid "3D-RGB"
+msgstr "Red, Green, Blue: Đỏ, Lục, Lam-3D"
+
+# RefGA
+msgid "3DFACE"
+msgstr "mặt 3d"
+
+# RefGA
+msgid "3DSOLID"
+msgstr "Lập Thể 3D"
+
+# RefTextRepeat
+msgid "3DView"
+msgstr "Góc Nhìn 3D"
+
+msgid "4 / Narrowness"
+msgstr "4 / Độ Hẹp"
+
+msgid ":linenos:"
+msgstr ":số dòng:"
+
+msgid "<UDIM>"
+msgstr "Bố Trí các Hình Ảnh Chất Liệu cho Uv thành các Ô như Ô Cờ"
+
+msgid "<UVTILE>"
+msgstr "Ô-UV"
+
+msgid "<addon(s)>"
+msgstr "<(các) trình bổ sung>"
+
+msgid "<cache_memory>"
+msgstr "<bộ nhớ đệm>"
+
+msgid "<code>"
+msgstr "<mã>"
+
+msgid "<file(s)>"
+msgstr "<(các) tập tin>"
+
+msgid "<fps-base>"
+msgstr "<cơ sở khung hình/giây>"
+
+msgid "<instance_node>"
+msgstr "<nút thực thể>"
+
+msgid "<path of original footage>/BL_proxy/<clip name>"
+msgstr "<đường dẫn của đoạn phim quay gốc>/BL_đại diện/<tên đoạn phim quay>"
+
+msgid "<polylist>"
+msgstr "<danh sách đa giác>"
+
+msgid "<verbose>"
+msgstr "<dài dòng>"
+
+msgid "A.N.T."
+msgstr "Another Noise Tool: Một Công Cụ Nhiễu Khác."
+
+msgid "AA"
+msgstr "Anti-Aliasing: Khử Răng Cưa"
+
+msgid "AAC"
+msgstr "Advanced Audio Coding: Mã Hóa Âm Thanh Cao Cấp"
+
+msgid "ABC"
+msgstr "Định Dạng Alembic"
+
+msgid "ABF"
+msgstr "Angle Based Flattening: Làm Phẳng Dựa Trên Góc"
+
+msgid "ACES"
+msgstr "Các Mặt"
+
+msgid "ACES2065-1"
+msgstr "Academy Color Encoding System: Hệ Thống Mã Hóa Màu Của Học Viện, 2065-1"
+
+msgid "ACIS"
+msgstr "Alan, Charles, Ian's System: Hệ thống của Alan, Charles, Ian"
+
+msgid "ACIS-Sat"
+msgstr ":abbr:`ACIS (Alan Grayer, Charles Lang, Ian Braid, Dick Sowar)` - :abbr:`Sat (Standard ACIS Text: Văn Bản ACIS Tiêu Chuẩn)`"
+
+msgid "AI"
+msgstr ":abbr:`AI (Artificial Intelligence: Trí Tuệ Nhân Tạo)`"
+
+msgid "AMD"
+msgstr "ADVANCED MICRO DEVICES: THIẾT BỊ VI MÔ TIÊN TIẾN"
+
+# UpperCasePhrase
+msgid "AMD GPU Rendering"
+msgstr "Kết Xuất :abbr:`GPU (Graphics Processing Unit: Đơn Vị Xử Lý Đồ Họa)` của :abbr:`AMD (Advanced Micro Devices: Thiết Bị Vi Mô Tiên Tiến)`"
+
+msgid "AMD GPUs"
+msgstr ":abbr:`GPUs (Graphics Processing Units: Đơn Vị Xử Lý Đồ Họa)` của :abbr:`AMD (Advanced Micro Devices: Thiết Bị Vi Mô Tiên Tiến)`"
+
+msgid "AMD HIP"
+msgstr ":abbr:`HIP (Heterogeneous-compute Interface for Portability: Giao diện tính toán không đồng nhất cho Tính Di Động)` của :abbr:`AMD (Advanced Micro Devices: Thiết Bị Vi Mô Tiên Tiến)`"
+
+msgid "AMD and Intel"
+msgstr "Advanced Micro Devices: Thiết Bị Vi Mô Tiên Tiến và Intel"
+
+msgid "AND"
+msgstr "Lang Thang"
+
+msgid "ANSI"
+msgstr "American National Standards Institute: Viện Tiêu Chuẩn Quốc Gia Hoa Kỳ"
+
+msgid "ANSI/SMPTE"
+msgstr ":abbr:`ANSI (American National Standards Institute: Viện Tiêu Chuẩn Quốc Gia Hoa Kỳ)`/:abbr:`SMPTE (Society of Motion Picture and Television Engineers: Hiệp Hội Kỹ Sư Truyền Hình và Điện Ảnh)`"
+
+# :src: source/blender/nodes/shader/nodes/node_shader_ambient_occlusion.cc:16
+msgid "AO"
+msgstr ":abbr:`AO (Ambient Occlusions: Tính Hấp Thụ Môi Trường, Viết Tắt là THTMT)`"
+
+msgid "AOV"
+msgstr ":abbr:`AO (Ambient Occlusions: Tính Hấp Thụ Môi Trường, Viết Tắt là THTMT)`"
+
+# UpperCasePhrase
+msgid "AOV Output Node"
+msgstr "Nút Đầu Ra AOV"
+
+msgid "AOVs"
+msgstr ":abbr:`AOVs (Arbitrary Output Variables: Các Biến Số Đầu Ra Tùy Ý)`"
+
+msgid "AP0"
+msgstr "Academy Color Encoding System, Primaries 0: Hệ Thống Mã Hóa Màu Sắc Hàn Lâm, Các Màu Cơ Bản Số 0"
+
+msgid "AP1"
+msgstr "Academy Color Encoding System, Primaries 1: Hệ Thống Mã Hóa Màu Sắc Hàn Lâm, Các Màu Cơ Bản Số 1"
+
+msgid "API"
+msgstr "Application Programming Interface: Giao Diện Lập Trình Ứng Dụng"
+
+msgid "API GE"
+msgstr ":abbr:`API (Application Programming Interface: Giao Diện Lập Trình Ứng Dụng)` :abbr:`GE (Game Engine: Máy Động Cơ Trò Chơi)`"
+
+# 'term', 'physics/fluid/type/domain/settings'
+msgid "APIC"
+msgstr "Chọn"
+
+msgid "APIs"
+msgstr "Application Programming Interfaces: Các Giao Diện Lập Trình Ứng Dụng"
+
+msgid "APUs"
+msgstr "Accelerated Processing Unit: Đơn Vị Xử Lý Tăng Tốc"
+
+msgid "ASC-CDL"
+msgstr "American Society of Cinematographers-Color Decision List: Hiệp Hội các Nhà Điện Ảnh Hoa Kỳ-Danh Sách Quyết Định Màu Sắc"
+
+msgid "ASCII"
+msgstr "American Standard Code For Information Interchange: Mã Tiêu Chuẩn Trao Đổi Thông Tin Hoa Kỳ"
+
+msgid "ASCII/binary"
+msgstr ":abbr:`ASCII (American Standard Code for Information Interchange: Mã Tiêu Chuẩn Trao Đổi Thông Tin Hoa Kỳ)`/:abbr:`nhị phân (binary)`"
+
+msgid "ASE"
+msgstr "Atomic Simulation Environment: Môi Trường Mô Phỏng Nguyên Tử"
+
+msgid "ATV"
+msgstr "All-Terrain Vehicle: Xe Cho Toàn Bộ Các Địa Hình"
+
+# Verified abbreviation: Blender open video codec; AOMedia's official expansion.
+#: manual/files/media/video_formats.rst:102
+msgid "AV1"
+msgstr "Alliance for Open Media Video 1: Video 1 của Liên Minh Truyền Thông Mở"
+
+msgid "AVI"
+msgstr "Audio Video Interleave: Âm Thanh Video Xen Kẽ"
+
+msgid "AVI JPEG"
+msgstr "Audio Video Interleave - Joint Photographic Experts Group: Âm Thanh Video Xen Kẽ - Nhóm Chuyên Gia Chụp Ảnh Hợp Tác"
+
+msgid "AVIJPEG"
+msgstr "Audio Video Interleave-Joint Photographic Experts Group: Âm Thanh Video Xen Kẽ-Nhóm Chuyên Gia Nhiếp Ảnh Hợp Tác"
+
+msgid "AVIRAW"
+msgstr "Audio Video Interleave Raw: Âm Thanh Video Xen Kẽ Dạng Thô"
+
+# UpperCasePhrase
+msgid "Active"
+msgstr "Tổng Quát"
+
+msgid "Activity Monitor"
+msgstr "Giám Sát Hoạt Động"
+
+msgid "Adding/Subtracting"
+msgstr "Cộng Thêm/Khấu Trừ"
+
+msgid "Adds/Removes"
+msgstr "Cộng Thêm/Xóa"
+
+# :src: bpy.types.CyclesRenderSettings.denoising_input_passes:'RGB_ALBEDO'
+# :src: bpy.types.CyclesRenderSettings.preview_denoising_input_passes:'RGB_ALBEDO'
+# :src: source/blender/nodes/composite/nodes/node_composite_denoise.cc:24
+msgid "Albedo"
+msgstr "Suất Phản Chiếu"
+
+# UpperCasePhrase
+msgid "Ambient Occlusion"
+msgstr "Ambient Occlusion"
+
+# :src: bpy.types.Stereo3dDisplay.display_mode:'ANAGLYPH'
+# :src: bpy.types.Stereo3dFormat.display_mode:'ANAGLYPH'
+# :src: bpy.types.WM_OT_set_stereo_3d.display_mode:'ANAGLYPH'
+msgid "Anaglyph"
+msgstr "Ảnh Nổi Màu Bổ Sung"
+
+msgid "Analemma"
+msgstr "Tiếng Hy-Lạp nghĩa là 'hỗ trợ', một biểu đồ hiển thị độ lệch của Mặt Trời từ chuyển động trung bình của nó trên bầu trời, được quan sát từ một vị trí cố định trên trái đất"
+
+# :src: bpy.types.WM_OT_collada_export.prop_bc_export_ui_section:'animation'
+msgid "Anim"
+msgstr "hoạt hình"
+
+# :src: Generated operator category
+msgctxt "Operator"
+msgid "Anim"
+msgstr "Hoạt Họa"
+
+# term-kind: identifier
+msgid "AnimData"
+msgstr "Dữ Liệu Hoạt Họa"
+
+# term-kind: identifier
+msgid "AnimStacks"
+msgstr "Ngăn Xếp Hoạt Họa"
+
+msgid "Animall"
+msgstr "Hoạt Họa Toàn Bộ"
+
+# UpperCasePhrase
+msgid "Animation"
+msgstr "Animation"
+
+# UpperCasePhrase
+msgid "Anti-Aliasing"
+msgstr "Khử Răng Cưa"
+
+msgid "Apple Metal"
+msgstr "Metal của Apple"
+
+msgid "Apple Silicon"
+msgstr "Silicon của Apple"
+
+msgid "Apricot"
+msgstr "Quả Mơ"
+
+msgid "ArcGIS"
+msgstr "Aeronautical Reconnaissance Coverage Geographic Information System: Hệ Thống Thông Tin Địa Lý Phủ Sóng Trinh Sát Hàng Không"
+
+msgid "Archimedean"
+msgstr "Ac-Si-Mét"
+
+msgid "Archimesh"
+msgstr "Khung Lưới Kiến Trúc"
+
+msgid "Atlanta"
+msgstr "Atlanta: Thủ Đô của tiểu bang Georgia ở Mỹ"
+
+msgid "AutoMerge"
+msgstr "Tự Động Hợp Nhất"
+
+# term-kind: identifier
+msgid "AutoName"
+msgstr "Tự Động Đặt Tên"
+
+# :src: scripts/startup/bl_ui/space_console.py:108
+# :src: scripts/startup/bl_ui/space_console.py:140
+msgctxt "Operator"
+msgid "Autocomplete"
+msgstr "Tự động Hoàn Chỉnh"
+
+# :src: bpy.types.VIEW3D_MT_sculpt_automasking_pie
+msgid "Automasking"
+msgstr "Tự Động Chắn Lọc"
+
+# :src: bpy.types.MovieTrackingStabilization.use_autoscale
+msgid "Autoscale"
+msgstr "Tự Động Đổi Tỷ Lệ"
+
+msgid "Autosmooth"
+msgstr "Tự Động Mịn Hóa"
+
+# :src: bpy.types.SoftBodySettings.collision_type:'MINMAX'
+msgid "AvMinMax"
+msgstr "TrungBình_Tối_Đa/Thiểu"
+
+msgid "B-Bone"
+msgstr "Bendy Bones: Xương-dẻo"
+
+msgid "B-frames"
+msgstr "Bi-Directionally Predicted Frame: Khung Dự Đoán Hai Chiều"
+
+msgid "BIX"
+msgstr "Giao cắt phân đôi hai đường thẳng"
+
+msgid "BLENDER_SYSTEM_*"
+msgstr "Hệ Thống Blender_*"
+
+msgid "BLENDER_SYSTEM_DATAFILES"
+msgstr ":abbr:`BLENDER_SYSTEM_DATAFILES (tập tin dữ liệu hệ thống của Blender)`"
+
+msgid "BLENDER_SYSTEM_PYTHON"
+msgstr ":abbr:`BLENDER_SYSTEM_PYTHON (đường dẫn Đến thư viện Python của hệ thống cho Blender)`"
+
+msgid "BLENDER_SYSTEM_RESOURCES"
+msgstr ":abbr:`BLENDER_SYSTEM_RESOURCES (Tài Nguyên Hệ Thống của Blender)`"
+
+msgid "BLENDER_SYSTEM_SCRIPTS"
+msgstr ":abbr:`BLENDER_SYSTEM_SCRIPTS (Các tập lệnh hệ thống của Blender)`"
+
+msgid "BLENDER_USER_*"
+msgstr "Người Dùng Blender_*"
+
+msgid "BLENDER_USER_CONFIG"
+msgstr ":abbr:`BLENDER_USER_CONFIG (Cấu Hình Người Dùng của Blender)`"
+
+msgid "BLENDER_USER_RESOURCES"
+msgstr ":abbr:`BLENDER_USER_RESOURCES (Tài Nguyên của Người Dùng Blender)`"
+
+msgid "BLENDER_USER_SCRIPTS"
+msgstr ":abbr:`BLENDER_USER_SCRIPTS (Tập Lệnh Người Dùng của Blender)`"
+
+# term-kind: identifier
+msgid "BLENDER_VERSION"
+msgstr "phiên bản blender"
+
+msgid "BMP"
+msgstr "Bitmap: Bản Đồ Bit"
+
+msgid "BMesh"
+msgstr "Khung Lưới-B"
+
+msgid "BRDF"
+msgstr "Bidirectional Reflectance Distribution Function: Hàm Phân Phối Phản Xạ Hai Chiều"
+
+msgid "BSDF"
+msgstr "Bidirectional Scattering Distribution Function: Hàm Phân Bổ Tán Xạ Hai Chiều"
+
+msgid "BSDF's"
+msgstr "Bidirectional Reflectance Distribution Function: Hàm Phân Phối Phản Xạ Hai Chiều"
+
+msgid "BSDFs"
+msgstr "Bidirectional Reflectance Distribution Function: Hàm Phân Phối Phản Xạ Hai Chiều"
+
+msgid "BSP"
+msgstr "Binary Space Partitioning: Phân Đôi Không Gian"
+
+msgid "BSSRDF"
+msgstr "Bidirectional Scattering Surface Reflectance Distribution Function: Hàm Phân Phối Phản Xạ Bề Mặt Tán Xạ Hai Chiều"
+
+# :src: bpy.types.Lattice.interpolation_type_u:'KEY_BSPLINE'
+# :src: bpy.types.Lattice.interpolation_type_v:'KEY_BSPLINE'
+# :src: bpy.types.Lattice.interpolation_type_w:'KEY_BSPLINE'
+# :src: bpy.types.ShapeKey.interpolation:'KEY_BSPLINE'
+# :src: bpy.types.Spline.radius_interpolation:'BSPLINE'
+# :src: bpy.types.Spline.tilt_interpolation:'BSPLINE'
+msgid "BSpline"
+msgstr "Chốt Trục Cơ Sở"
+
+msgid "BTracer"
+msgstr "Bytecode Tracer: Trình Truy Nguyên-B"
+
+msgid "BVH"
+msgstr ":abbr:`BVH (Bounding Volume Hierarchy: Cây Phân Cấp Giới Hạn Thể Tích)`"
+
+msgid "BVH's"
+msgstr "Bounding Volume Hierarchy: Cây Phân Cấp Giới Hạn Thể Tích"
+
+msgid "Base64"
+msgstr "Nền tảng 64"
+
+msgid "Bcon"
+msgstr "Beacon: Dấu Mốc/Thời Điểm/Giai Đoạn"
+
+msgid "Bcon1"
+msgstr "Beacon-1: Giai Đoạn 1"
+
+msgid "Bcon2"
+msgstr "Beacon: Giai Đoạn 2"
+
+msgid "Bcon3"
+msgstr "Beacon-3: Giai Đoạn 3"
+
+msgid "Bcon4"
+msgstr "Beacon-4: Giai Đoạn 4"
+
+msgid "Bcon5"
+msgstr "Beacon: Giai Đoạn 5"
+
+msgid "Bcon6"
+msgstr "Beacon: Giai Đoạn 6"
+
+msgid "BeOS"
+msgstr "Be Operating System: Hệ Điều Hành của công ty Be"
+
+# :src: bpy.types.ShaderNodeBsdfAnisotropic.distribution:'BECKMANN'
+# :src: bpy.types.ShaderNodeBsdfGlass.distribution:'BECKMANN'
+# :src: bpy.types.ShaderNodeBsdfGlossy.distribution:'BECKMANN'
+# :src: bpy.types.ShaderNodeBsdfRefraction.distribution:'BECKMANN'
+msgid "Beckmann"
+msgstr "Beckman"
+
+msgid "Bends"
+msgstr "Uốn Cong"
+
+# term-kind: identifier
+msgid "BevelCurve"
+msgstr "Đường Cong Bo Tròn"
+
+# :src: source/blender/editors/curve/editcurve_add.c:57
+msgctxt "Curve"
+msgid "BezierCircle"
+msgstr "Đường Tròn Bezier"
+
+msgid "Bisecting Edge"
+msgstr "Cạnh Phân Đôi"
+
+msgid "Bitflag"
+msgstr "Cờ Bit: Dùng bit - một đơn vị nhỏ nhất của bộ nhớ, làm cờ hiệu và chỉ có thể biểu thị 2 trạng thái, bật/tắt, mà thôi"
+
+msgid "Bitflags"
+msgstr "Cờ Bit: Dùng bit - một đơn vị nhỏ nhất của bộ nhớ, làm cờ hiệu và chỉ có thể biểu thị 2 trạng thái, bật/tắt, mà thôi"
+
+msgid "Blender API"
+msgstr "Blender Application Programming Interface: Giao Diện Lập Trình Ứng Dụng của Blender"
+
+msgid "Blinn"
+msgstr "James F. Blinn: Nhà khoa học máy tính người Mỹ, làm việc tại Phòng thí nghiệm Động cơ phản lực của NASA (NASA's Jet Propulsion Laboratory), nghiên cứu về Mô Hình Phản Quang Blinn-Phong (Blinn–Phong reflection model)"
+
+msgid "Blob Sphere"
+msgstr ":abbr:`Blob Sphere (Viên Tròn Hình Cầu)`"
+
+msgid "Bmesh"
+msgstr "Khung Lưới-B"
+
+msgid "BoltFactory"
+msgstr "Xưởng Sản Xuất Bu-Lông"
+
+msgid "Bone"
+msgstr "Bone"
+
+msgid "Bone 1"
+msgstr "Xương 1"
+
+msgid "Bone 2"
+msgstr "Xương 2"
+
+# term-kind: identifier
+msgid "Bone.001"
+msgstr "Xương.001"
+
+# term-kind: identifier
+msgid "Bone.002"
+msgstr "Xương.002"
+
+# term-kind: identifier
+msgid "Bone.003"
+msgstr "Xương.003"
+
+# term-kind: identifier
+msgid "Bone.004"
+msgstr "Xương.004"
+
+msgid "Bone.004's"
+msgstr "của Xương.004"
+
+# term-kind: identifier
+msgid "Bone.005"
+msgstr "Xương.005"
+
+# term-kind: identifier
+msgid "Bone.006"
+msgstr "Xương.006"
+
+# term-kind: identifier
+msgid "Bone.007"
+msgstr "Xương.007"
+
+msgid "CAD"
+msgstr "Computer-Aided Design: Thiết kế được sự hỗ trợ của máy tính"
+
+msgid "CC BY"
+msgstr "Creative Commons Attribution licence: Giấy Phép Ghi Công Sáng Tạo Chung"
+
+msgid "CC BY-SA"
+msgstr "Creative Commons Attribution-ShareAlike: Giấy Phép Ghi Công Sáng Tạo Chung Chia Sẻ Tương Đồng"
+
+msgid "CC-BY-SA"
+msgstr "Creative Commons Attribution-ShareAlike: Giấy Phép Ghi Công Sáng Tạo Chung Chia Sẻ Tương Đồng"
+
+msgid "CC0"
+msgstr "Creative Commons Zero: Giấy Phép Sáng Tạo Chung - cho phép người sáng tạo từ bỏ bản quyền và đưa tác phẩm của họ vào phạm vi công cộng trên toàn thế giới"
+
+msgid "CCD"
+msgstr "Charge-Coupled Device: Linh Kiện Tích Điện Kép - chuyển đổi hình ảnh quang học sang tín hiệu điện"
+
+msgid "CCEN"
+msgstr "Circle Centers: Tâm đường tròn"
+
+msgid "CCW"
+msgstr "Counter-Clock-Wise: Ngược Chiều Kim Đồng Hồ"
+
+msgid "CDF"
+msgstr "Catalog Definition File: Tập Tin Định Nghĩa Danh Mục"
+
+msgid "CG"
+msgstr "Computer Graphics: Đồ Họa Máy Tính"
+
+msgid "CGI"
+msgstr "Computer-Generated Imagery: Mô Phỏng Hình Ảnh Bằng Máy Tính"
+
+msgid "CIE"
+msgstr "Commission Internationale de l'Éclairage, hay International Commission on Illumination: Ủy ban Chiếu sáng Quốc tế"
+
+msgid "CMOS"
+msgstr "Complementary Metal–Oxide–Semiconductor: Chất Bán Dẫn Oxit Kim Loại Bổ Sung"
+
+msgid "COG"
+msgstr "Center of Gravity: Trung Tâm của Lực Hấp Dẫn"
+
+msgid "COLLADA"
+msgstr "Collaborative Design Activity: Hoạt Động Thiết Kế Hợp Tác"
+
+msgid "COM"
+msgstr "Center Of Mass: Tâm Khối"
+
+msgid "COR"
+msgstr "CORrective bone: Xương điều chỉnh, sửa sai"
+
+msgid "CPU"
+msgstr "CENTRAL PROCESSING UNIT: BỘ XỬ LÝ TRUNG TÂM của MÁY TÍNH"
+
+msgid "CPUs"
+msgstr "Central Processing Unit: Bộ Xử Lý Trung Tâm của Máy Tính"
+
+msgid "CSG"
+msgstr "Constructive Solid Geometry: Hình Học Cấu Trúc Khối Rắn"
+
+msgid "CUDA"
+msgstr "Compute Unified Device Architecture: Kiến Trúc Thiết Bị Thống Nhất Vi Tính"
+
+# :src: scripts/startup/bl_ui/properties_paint_common.py:1351
+msgid "CW"
+msgstr "Clock Wise: Thuận Chiều KĐH"
+
+# :src: source/blender/nodes/composite/nodes/node_composite_sepcomb_ycca.cc:17
+# :src: source/blender/nodes/composite/nodes/node_composite_sepcomb_ycca.cc:49
+# :src: source/blender/nodes/composite/nodes/node_composite_sepcomb_ycca.cc:50
+msgid "Cb"
+msgstr "Kênh Cb"
+
+# :src: bpy.types.CompositorNodeMath.operation:'CEIL'
+# :src: bpy.types.ShaderNodeMath.operation:'CEIL'
+# :src: bpy.types.ShaderNodeVectorMath.operation:'CEIL'
+# :src: bpy.types.TextureNodeMath.operation:'CEIL'
+msgid "Ceil"
+msgstr "Làm Tròn Lên"
+
+# :src: bpy.types.FunctionNodeFloatToInt.rounding_mode:'CEILING'
+msgid "Ceiling"
+msgstr "Làm Tròn lên"
+
+msgid "Chan"
+msgstr "Channel: Kênh"
+
+# term-kind: identifier
+msgid "ChannelBlue"
+msgstr "Kênh-Lam"
+
+# term-kind: identifier
+msgid "ChannelRed"
+msgstr "Kênh-Đỏ"
+
+# :src: bpy.types.KeyMapItem.key_modifier:'OSKEY'
+# :src: bpy.types.KeyMapItem.type:'OSKEY'
+# :src: source/blender/windowmanager/intern/wm_keymap.c:1091
+msgid "Cmd"
+msgstr "Lệnh"
+
+# :src: bpy.types.ImageFormatSettings.exr_codec
+# :src: bpy.types.ImageFormatSettings.jpeg2k_codec
+# :src: bpy.types.SOUND_OT_mixdown.codec
+msgid "Codec"
+msgstr "Bộ Hóa Giải Mã"
+
+msgid "Cogwheel"
+msgstr ""
+
+msgid "Collada"
+msgstr "Collaborative Design Activity: Hoạt Động Thiết Kế Hợp Tác"
+
+# :src: source/blender/nodes/shader/nodes/node_shader_mix_rgb.cc:15
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_brick.cc:16
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_checker.cc:11
+# :src: source/blender/nodes/texture/nodes/node_texture_checker.c:12
+# :src: source/blender/nodes/texture/nodes/node_texture_mixRgb.c:13
+# :src: source/blender/nodes/texture/nodes/node_texture_texture.c:13
+msgid "Color1"
+msgstr "Màu1"
+
+msgid "Color1, Color 2"
+msgstr "Màu 1, Màu 2"
+
+# :src: source/blender/nodes/shader/nodes/node_shader_mix_rgb.cc:16
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_brick.cc:17
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_checker.cc:12
+# :src: source/blender/nodes/texture/nodes/node_texture_checker.c:13
+# :src: source/blender/nodes/texture/nodes/node_texture_mixRgb.c:14
+# :src: source/blender/nodes/texture/nodes/node_texture_texture.c:14
+msgid "Color2"
+msgstr "Màu2"
+
+# :src: bpy.types.CompositorNodeValToRGB
+# :src: bpy.types.ShaderNodeValToRGB
+# :src: bpy.types.TextureNodeValToRGB
+msgid "ColorRamp"
+msgstr "Dốc Màu"
+
+msgid "Context Property"
+msgstr "Tính Chất Ngữ Cảnh"
+
+msgid "CoreAudio"
+msgstr "Core Audio: Âm Thanh Cốt Lõi"
+
+# :src: bpy.types.SEQUENCER_OT_change_effect_type.type:'CROSS'
+# :src: bpy.types.SEQUENCER_OT_effect_strip_add.type:'CROSS'
+msgid "Crossfade"
+msgstr "Chuyển Tiếp Mờ Dần"
+
+# :src: bpy.types.CYCLES_RENDER_PT_passes_crypto
+# :src: bpy.types.CompositorNodeCryptomatteV2
+# :src: bpy.types.VIEWLAYER_PT_layer_passes_cryptomatte
+msgid "Cryptomatte"
+msgstr "Lớp Vẽ Lồng Bí Mật"
+
+# RefGA
+# term-kind: identifier
+msgid "Cube.location.x"
+msgstr "Khối Lập Phương.vị trí.x"
+
+# :src: bpy.types.FieldSettings.guide_kink_type:'CURL'
+# :src: bpy.types.FieldSettings.texture_mode:'CURL'
+# :src: bpy.types.ParticleSettings.kink:'CURL'
+msgid "Curl"
+msgstr "Uốn Quăn"
+
+# :src: source/blender/editors/object/object_add.cc:814
+msgctxt "Object"
+msgid "CurveGuide"
+msgstr "Hướng Dẫn Theo Đường Cong"
+
+# :src: source/blender/editors/curve/editcurve_add.c:59
+msgctxt "Curve"
+msgid "CurvePath"
+msgstr "Đường Dẫn Đường Cong"
+
+msgid "Cycloid"
+msgstr "Xycloit: Trong hình học, đường Xycloit là đường cong được vẽ bởi một điểm trên đường tròn khi nó lăn dọc theo một đường thẳng mà không bị trượt. Xycloit là một dạng Trocoit và là một ví dụ của Rulet, một đường cong được tạo ra bởi một đường cong lăn trên một đường cong khá"
+
+msgid "D. -3.0000 (3.0000) Global"
+msgstr "D. -3.0000 (3.0000) Toàn Cầu"
+
+msgid "DCT"
+msgstr "Discrete Cosine Transform: Biến Hóa Cô-Xin Rời Rạc"
+
+msgid "DDS"
+msgstr "DirectDraw Surface: Bề Mặt Vẽ Trực Tiếp"
+
+msgid "DEF"
+msgstr "Deformation Bone: Xương Biến Dạng"
+
+msgid "DLS"
+msgstr "Damped Least Square: Giảm Chấn Bình Phương Tối Thiểu"
+
+msgid "DMG"
+msgstr "Disk Image: Hình Ảnh Đĩa"
+
+msgid "DNA"
+msgstr "Deoxyribonucleic: Vật Liệu Di Truyền Của Tế Bào"
+
+msgid "DPI"
+msgstr "Dots per inch: Số Điểm Mỗi In-Sơ Anh"
+
+msgid "DPX"
+msgstr "Digital Picture Exchange: Trao Đổi Hình Ảnh Kỹ Thuật Số"
+
+msgid "DTP"
+msgstr "DeskTop Publishing: Xuất Bản Nền Vi Tính"
+
+msgid "DVD"
+msgstr "Đĩa Video Kỹ Thuật Số"
+
+msgid "DWAA"
+msgstr "DreamWorks Animation A: Hoạt Họa DreamWorks A"
+
+msgid "DWAB"
+msgstr "DreamWorks Animation B: Hoạt Họa DreamWorks B"
+
+msgid "DXF"
+msgstr "Drawing Interchange Format: Định Dạng Trao Đổi Họa Bản"
+
+msgid "Delaunay"
+msgstr "Trì Hoãn"
+
+# :src: bpy.types.WM_OT_demo_mode
+msgctxt "Operator"
+msgid "Demo"
+msgstr "Trình Diễn Giới Thiệu"
+
+# :src: source/blender/editors/space_file/fsmenu.c:718
+# :src: source/blender/editors/space_file/fsmenu.c:790
+msgid "Desktop"
+msgstr "máy tính để bàn"
+
+# Added from Clipboard
+msgid "Developer"
+msgstr "Nhà Phát Triển"
+
+msgid "DoF"
+msgstr "Depth Of Field: Độ Sâu Trường Ảnh"
+
+# :src: bpy.types.Attribute.domain
+# :src: bpy.types.CURVES_OT_set_selection_domain.domain
+# :src: bpy.types.FluidDomainSettings.guide_source:'DOMAIN'
+# :src: bpy.types.FluidModifier.fluid_type:'DOMAIN'
+# :src: bpy.types.GEOMETRY_OT_attribute_add.domain
+# :src: bpy.types.GEOMETRY_OT_attribute_convert.domain
+# :src: bpy.types.GEOMETRY_OT_color_attribute_add.domain
+# :src: bpy.types.GeometryNodeAccumulateField.domain
+# :src: bpy.types.GeometryNodeAttributeStatistic.domain
+# :src: bpy.types.GeometryNodeAttributeTransfer.domain
+# :src: bpy.types.GeometryNodeCaptureAttribute.domain
+# :src: bpy.types.GeometryNodeDeleteGeometry.domain
+# :src: bpy.types.GeometryNodeDuplicateElements.domain
+# :src: bpy.types.GeometryNodeFieldAtIndex.domain
+# :src: bpy.types.GeometryNodeFieldOnDomain.domain
+# :src: bpy.types.GeometryNodeScaleElements.domain
+# :src: bpy.types.GeometryNodeSeparateGeometry.domain
+# :src: bpy.types.GeometryNodeStoreNamedAttribute.domain
+# :src: bpy.types.PAINT_OT_add_texture_paint_slot.domain
+msgid "Domain"
+msgstr "Phạm Vi"
+
+msgid "Doodads"
+msgstr "Những công cụ hoặc những đối tượng mà tên của chúng chưa được biết đến hoặc không thể gợi nhớ được, vật vô danh"
+
+# term-kind: identifier
+msgid "DoubleSided"
+msgstr "Hai Mặt"
+
+# :src: Generated operator category
+msgctxt "Operator"
+msgid "Dpaint"
+msgstr "Sơn Động Lực"
+
+# :src: bpy.types.SCULPT_OT_sample_detail_size.mode:'DYNTOPO'
+# :src: bpy.types.VIEW3D_PT_sculpt_dyntopo
+msgid "Dyntopo"
+msgstr "Cấu Trúc Động"
+
+msgid "EBU"
+msgstr "European Broadcasting Union: Liên Hiệp Phát Sóng Châu Âu"
+
+msgid "EPS"
+msgstr "Encapsulated PostScript: PostScript Đóng Gói"
+
+msgid "EPUB"
+msgstr "Electronic Publication: Xuất Bản Điện Tử"
+
+msgid "EXR"
+msgstr "Extended Dynamic Range: Dải Động Mở Rộng"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "EXT_mesh_gpu_instancing"
+msgstr "Tính Năng Mở Rộng: thực thể hóa dùng đơn vị xử lý đồ họa"
+
+# :src: Generated operator category
+msgctxt "Operator"
+msgid "Ed"
+msgstr "Biên Soạn"
+
+msgid "Eevee"
+msgstr "Extra Easy Virtual Environment Engine: Công Cụ Môi Trường Ảo Cực Kỳ Dễ Dàng"
+
+msgid "End-L"
+msgstr "Cuối-Trái"
+
+msgid "End-R"
+msgstr "Cuối-Phải"
+
+msgid "EveHair Inforything"
+msgstr ""
+
+msgid "FBX"
+msgstr "Filmbox: Hộp Phim"
+
+# Verified abbreviation: Lossless intra-frame format linked by Blender's FFmpeg video codec #1 label.
+#: manual/files/media/video_formats.rst:123
+msgid "FFV1"
+msgstr "FF Video 1: Định Dạng Video FF 1"
+
+msgid "FFmpeg"
+msgstr "Fast Forward Moving Picture Experts Group: Nhóm Chuyên Gia về Hình Ảnh Chuyển Động Tiến Trước Nhanh"
+
+msgid "FK"
+msgstr ":abbr:`FK (Forward Kinematics: Động Học Thuận)`"
+
+msgid "FLIP"
+msgstr "Đảo Lật"
+
+msgid "FOV"
+msgstr "Field of View: Trường Ảnh"
+
+msgid "FPS"
+msgstr ":abbr:`FPS (Khung Hình/Giây)`"
+
+# :src: source/blender/nodes/composite/nodes/node_composite_alpha_over.cc:18
+# :src: source/blender/nodes/composite/nodes/node_composite_color_spill.cc:21
+# :src: source/blender/nodes/composite/nodes/node_composite_colorbalance.cc:48
+# :src: source/blender/nodes/composite/nodes/node_composite_curves.cc:20
+# :src: source/blender/nodes/composite/nodes/node_composite_curves.cc:92
+# :src: source/blender/nodes/composite/nodes/node_composite_despeckle.cc:18
+# :src: source/blender/nodes/composite/nodes/node_composite_filter.cc:18
+# :src: source/blender/nodes/composite/nodes/node_composite_hue_sat_val.cc:27
+# :src: source/blender/nodes/composite/nodes/node_composite_huecorrect.cc:15
+# :src: source/blender/nodes/composite/nodes/node_composite_invert.cc:18
+# :src: source/blender/nodes/composite/nodes/node_composite_mixrgb.cc:15
+# :src: source/blender/nodes/composite/nodes/node_composite_val_to_rgb.cc:17
+# :src: source/blender/nodes/shader/nodes/node_shader_attribute.cc:14
+# :src: source/blender/nodes/shader/nodes/node_shader_color_ramp.cc:18
+# :src: source/blender/nodes/shader/nodes/node_shader_curves.cc:129
+# :src: source/blender/nodes/shader/nodes/node_shader_curves.cc:14
+# :src: source/blender/nodes/shader/nodes/node_shader_fresnel.cc:11
+# :src: source/blender/nodes/shader/nodes/node_shader_hueSatVal.cc:16
+# :src: source/blender/nodes/shader/nodes/node_shader_ies_light.cc:14
+# :src: source/blender/nodes/shader/nodes/node_shader_invert.cc:13
+# :src: source/blender/nodes/shader/nodes/node_shader_mix_rgb.cc:14
+# :src: source/blender/nodes/shader/nodes/node_shader_mix_shader.cc:9
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_brick.cc:42
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_checker.cc:19
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_gradient.cc:15
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_magic.cc:17
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_musgrave.cc:28
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_noise.cc:30
+# :src: source/blender/nodes/shader/nodes/node_shader_tex_wave.cc:27
+# :src: source/blender/nodes/shader/nodes/node_shader_wireframe.cc:13
+# :src: source/blender/nodes/texture/nodes/node_texture_valToRgb.c:13
+msgid "Fac"
+msgstr "Hệ Số"
+
+msgid "Filmic"
+msgstr "Giống Phim"
+
+# :src: bpy.types.CurveMapping.tone:'FILMLIKE'
+msgid "Filmlike"
+msgstr "Tựa Phim"
+
+msgid "Find File"
+msgstr "Lùng Tìm Tập Tin"
+
+msgid "Fisheye"
+msgstr "Mắt Cá"
+
+msgid "Follow Preferences"
+msgstr "Theo Cấu Hình"
+
+# :src: bpy.types.ACTION_OT_handle_type.type:'FREE'
+# :src: bpy.types.BezierSplinePoint.handle_left_type:'FREE'
+# :src: bpy.types.BezierSplinePoint.handle_right_type:'FREE'
+# :src: bpy.types.CURVE_OT_handle_type_set.type:'FREE_ALIGN'
+# :src: bpy.types.FieldSettings.guide_free
+# :src: bpy.types.GPENCIL_OT_stroke_editcurve_set_handle_type.type:'FREE'
+# :src: bpy.types.GRAPH_OT_handle_type.type:'FREE'
+# :src: bpy.types.GeometryNodeCurveHandleTypeSelection.handle_type:'FREE'
+# :src: bpy.types.GeometryNodeCurveSetHandles.handle_type:'FREE'
+# :src: bpy.types.Keyframe.handle_left_type:'FREE'
+# :src: bpy.types.Keyframe.handle_right_type:'FREE'
+# :src: bpy.types.MASK_OT_handle_type_set.type:'FREE'
+# :src: bpy.types.MaskSplinePoint.handle_left_type:'FREE'
+# :src: bpy.types.MaskSplinePoint.handle_right_type:'FREE'
+# :src: bpy.types.MaskSplinePoint.handle_type:'FREE'
+# :src: bpy.types.OBJECT_OT_ocean_bake.free
+# :src: bpy.types.POSE_OT_blend_to_neighbor.axis_lock:'FREE'
+# :src: bpy.types.POSE_OT_breakdown.axis_lock:'FREE'
+# :src: bpy.types.POSE_OT_push.axis_lock:'FREE'
+# :src: bpy.types.POSE_OT_push_rest.axis_lock:'FREE'
+# :src: bpy.types.POSE_OT_relax.axis_lock:'FREE'
+# :src: bpy.types.POSE_OT_relax_rest.axis_lock:'FREE'
+# :src: bpy.types.PreferencesEdit.keyframe_new_handle_type:'FREE'
+# :src: bpy.types.PreferencesInput.ndof_view_navigate_method:'FREE'
+# :src: bpy.types.VIEW3D_OT_interactive_add.plane_aspect_base:'FREE'
+# :src: bpy.types.VIEW3D_OT_interactive_add.plane_aspect_depth:'FREE'
+msgid "Free"
+msgstr "Tự Do"
+
+msgid "FreeStyle"
+msgstr "Phong Cách Tự Do"
+
+msgid "French"
+msgstr "Pháp"
+
+msgid "GE"
+msgstr "Game Engine: Bộ Máy Trò Chơi"
+
+msgid "GEO"
+msgstr "Geometry bone: Xương hình học"
+
+msgid "GI"
+msgstr "Global Illumination: Chiếu Sáng Toàn Cầu"
+
+# 'field_name', 'editors/preferences/viewport'
+msgid "GLSL"
+msgstr ":abbr:`GLSL (Graphics Library Shading Language: Ngôn Ngữ Tô Bóng của Thư Viện Đồ Họa)`"
+
+msgid "GLTF"
+msgstr "Graphics Library Transmission Format: Định Dạng Truyền Thông Thư Viện Đồ Họa"
+
+msgid "GNU"
+msgstr "Gnu'S Not Unix: Linh Dương Đầu Bò, Không Phải là Unix"
+
+msgid "GPL"
+msgstr ":abbr:`GPL (GNU General Public License: Giấy Phép Công Chứng Phổ Thông GNU)`"
+
+msgid "GPL'd"
+msgstr "General Public Licensed: Đã được cấp Giấy Phép Công Chúng Phổ Thông GNU"
+
+# 'field_name', 'compositing/sidebar'
+# 'term', 'getting_started/help'
+msgid "GPU"
+msgstr "Graphical Processing Unit: Đơn Vị Xử Lý Họa"
+
+msgid "GTAO"
+msgstr "Ground Truth Ambient Occlusion: Tính Hấp Thụ Quang Xạ Môi Trường Chân Thực"
+
+msgid "GUI"
+msgstr "Graphical User Interface: Giao Diện Người Dùng"
+
+# :src: bpy.types.SCULPT_OT_expand.falloff_type:'GEODESIC'
+msgid "Geodesic"
+msgstr "Geodesic"
+
+# :src: bpy.types.WM_OT_collada_export.prop_bc_export_ui_section:'geometry'
+msgid "Geom"
+msgstr "Hình Học"
+
+# :src: bpy.types.GizmoGroup
+msgctxt "Operator"
+msgid "GizmoGroup"
+msgstr "Nhóm Gizmo"
+
+# :src: scripts/startup/bl_ui/space_toolsystem_toolbar.py:347
+# :src: scripts/startup/bl_ui/space_toolsystem_toolbar.py:349
+msgid "Gizmos"
+msgstr ":abbr:`Gizmos (Phụ Tùng Nhỏ)`"
+
+msgid "HC"
+msgstr "Humphrey's Classes"
+
+msgid "HD"
+msgstr "High Definition: Độ Phân Giải Cao"
+
+msgid "HDMI"
+msgstr "Giao Diện Truyền Thông Độ Nét Cao"
+
+# Verified abbreviation: High-dynamic-range image and video output in Blender.
+#: manual/files/media/image_formats.rst:362; manual/files/media/video_formats.rst:103,110,275-288
+msgid "HDR"
+msgstr "High Dynamic Range: Dải Động Cao"
+
+msgid "HDR's"
+msgstr "High Dynamic Range: Phạm Vi Động Lý Rộng"
+
+msgid "HDRI"
+msgstr "High Dynamic Range Image: Hình Ảnh có Tầm Phơi Sáng Động Cao"
+
+msgid "HDTV"
+msgstr "High Definition Television: Truyền Hình Độ Nét Cao"
+
+msgid "HELIX"
+msgstr "Tiếng Hy-Lạp: Hình xoắn ốc; đường xoắn ốc, đường đinh ốc"
+
+msgid "HIP"
+msgstr "Heterogeneous-compute Interface for Portability: Giao diện tính toán không đồng nhất cho Tính Di Động"
+
+msgid "HIP RT (Experimental)"
+msgstr "Heterogeneous-compute Interface for Portability: Giao diện tính toán không đồng nhất cho Tính Di Động Thời Gian Thực (Thử Nghiệm)"
+
+msgid "HMD"
+msgstr "Head-Mounted Displays: Bộ Hiển Thị Gắn trên Đầu"
+
+msgid "HMDs"
+msgstr "Head-Mounted Displays: Bộ Hiển Thị Gắn trên Đầu"
+
+# 'field_name', 'compositing/types/color/mix/combine_color'
+# 'field_name', 'compositing/types/color/mix/separate_color'
+# 'field_name', 'editors/texture_node/types/color/combine_color'
+# 'field_name', 'editors/texture_node/types/color/separate_color'
+# 'term', 'glossary/index'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/combine_color'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/separate_color'
+# 'field_name', 'render/shader_nodes/converter/combine_color'
+# 'field_name', 'render/shader_nodes/converter/separate_color'
+msgid "HSL"
+msgstr ":abbr:`HSL (Hue, Saturation, Lightness: Sắc Màu, Độ Bão Hòa, Độ Sáng)`"
+
+# 'field_name', 'compositing/types/color/mix/combine_color'
+# 'field_name', 'compositing/types/color/mix/separate_color'
+# 'field_name', 'editors/texture_node/types/color/combine_color'
+# 'field_name', 'editors/texture_node/types/color/separate_color'
+# 'term', 'glossary/index'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/combine_color'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/separate_color'
+# 'field_name', 'render/shader_nodes/converter/combine_color'
+# 'field_name', 'render/shader_nodes/converter/separate_color'
+msgid "HSV"
+msgstr ":abbr:`HSV (Hue, Saturation, Value: Sắc Màu, Độ Bão Hòa, Giá Trị)`"
+
+msgid "HTML"
+msgstr "Hypertext Markup Language: Ngôn Ngữ Đánh Dấu Siêu Văn Bản"
+
+msgid "Hatches"
+msgstr "tô bóng bằng nét gạch gạch"
+
+# :src: source/blender/blenkernel/intern/unit.c:218
+msgid "Hectograms"
+msgstr "Héc-tô-gam (100 gam)"
+
+msgid "Hedron"
+msgstr "Số Diện"
+
+msgid "Height Field"
+msgstr ":abbr:`Height Field (Trường Chiều Cao)`"
+
+msgid "Helix"
+msgstr "Tiếng Hy-Lạp: Hình xoắn ốc; đường xoắn ốc, đường đinh ốc"
+
+msgid "Hex"
+msgstr "Hệ(16)"
+
+# Added from Clipboard
+msgid "Hi-DPI"
+msgstr ":abbr:`DPI (Dots Per Inch: Số Điểm Mỗi In-Sơ Anh)` Cao"
+
+msgid "Hyperlinks"
+msgstr "Siêu Kết Nối"
+
+msgid "I/O"
+msgstr "Input/Output: Đầu Vào/Ra"
+
+# :src: bpy.types.Depsgraph.ids
+msgid "IDs"
+msgstr "Các Chỉ Danh/ID"
+
+msgid "IES"
+msgstr "Illuminating Engineering Society: Hiệp Hội Kỹ Sư Về Sự Chiếu Sáng"
+
+#: source/blender/blenkernel/intern/constraint.c:1403
+msgid "IK"
+msgstr "IK"
+
+msgid "IK/FK"
+msgstr ":abbr:`IK (Inverse Kinemactic: Động Học Nghịch)`/:abbr:`FK (Forward Kinematics: Động Học Thuận)`"
+
+msgid "IME"
+msgstr "Input Method Editors: Trình Biên Soạn Phương Thức Nhập Liệu"
+
+msgid "IMEs"
+msgstr "Input Method Editors: Trình Biên Soạn Phương Thức Nhập Liệu"
+
+msgid "INSTALLDIR"
+msgstr "Thư Mục Cài Đặt"
+
+msgid "IO"
+msgstr "Input/Output: Đầu Vào/Đầu Ra"
+
+msgid "IOR"
+msgstr "Index Of Refraction: Chỉ Số Khúc Xạ"
+
+msgid "IPO"
+msgstr "Interpolated: Nội Suy"
+
+msgid "Icosphere"
+msgstr "Nhị Thập Diện Cầu Tam Giác Đều"
+
+msgid "Import Method"
+msgstr "Phương Pháp Nhập Khẩu"
+
+msgid "Indirect Only"
+msgstr "Duy Gián Tiếp"
+
+msgid "Iridescence"
+msgstr "Óng Ánh Ngũ Sắc"
+
+# :src: bpy.types.Image.file_format:'IRIS'
+# :src: bpy.types.ImageFormatSettings.file_format:'IRIS'
+msgid "Iris"
+msgstr "Iris/Tròng Mắt"
+
+msgid "IrisGL"
+msgstr "Integrated Raster Imaging System Graphics Library: Thư Viện Đồ Họa Hệ Thống Hình Ảnh Quét Mành Tích Hợp"
+
+# :src: source/blender/editors/object/object_add.cc:739
+msgctxt "Light"
+msgid "IrradianceVolume"
+msgstr "ThểTíchTỏaSáng"
+
+msgid "JONSWAP"
+msgstr "Joint North Sea Wave Project: Dự Án Hợp Tác Quan Sát Sóng Biển Bắc"
+
+msgid "JPEG"
+msgstr "Joint Photographic Experts Group: Nhóm Hội Hiệp Chuyên Gia Nhiếp Ảnh"
+
+msgid "JSON"
+msgstr ":abbr:`JSON (JavaScript Object Notation: Ký Hiệu Đối Tượng JavaScript)`"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_draco_mesh_compression"
+msgstr "Nén khung lưới draco của KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_lights_punctual"
+msgstr "Nguồn sáng điểm chấm KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_anisotropy"
+msgstr "Tính Dị Hướng của Nguyên Vật Liệu KHRonos"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_clearcoat"
+msgstr "lớp tráng bóng trong của nguyên vật liệu KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_emissive_strength"
+msgstr "Cường độ phát xạ của nguyên vật liệu KHR (Khronos Group)"
+
+# Added from Clipboard
+msgid "KHR_materials_ior"
+msgstr "Chỉ số khúc xạ của nguyên vật liệu KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_pbrSpecularGlossiness"
+msgstr "nguyên vật liệu KHR về Ánh bóng loáng_phản xạ chuẩn_Cơ Sở Vật Lý"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_sheen"
+msgstr "Nước láng bóng của nguyên vật liệu KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_specular"
+msgstr "Phản Xạ Chuẩn của Nguyên vật liệu KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_transmission"
+msgstr "Tính Truyền Xạ của Nguyên Vật Liệu KHRonos"
+
+# Added from Clipboard
+msgid "KHR_materials_unlit"
+msgstr "nguyên vật liệu không chiếu sáng KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_variants"
+msgstr "Biến thể nguyên vật liệu KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_materials_volume"
+msgstr "Thể Tích của nguyên vật liệu KHR"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_mesh_quantization"
+msgstr "Lượng tử hóa khung lưới KHRonos"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "KHR_texture_transform"
+msgstr "Biến hóa chất liệu KHR"
+
+# :src: bpy.types.KeyConfigurations
+msgid "KeyConfigs"
+msgstr "Cấu Hình Phím"
+
+# :src: bpy.types.USERPREF_MT_keyconfigs
+msgid "KeyPresets"
+msgstr "Sắp Đặt Sẵn của Bàn Phím"
+
+# :src: source/blender/blenkernel/intern/anim_sys.c:135
+# :src: source/blender/blenkernel/intern/anim_sys.c:136
+# :src: source/blender/blenkernel/intern/anim_sys.c:149
+# :src: source/blender/blenkernel/intern/anim_sys.c:150
+msgid "KeyingSet"
+msgstr "bộ phím"
+
+msgid "L"
+msgstr "Left: Bên Trái"
+
+msgid "LAN"
+msgstr "Local Area Network: Mạng Lưới Máy Tính Nội Bộ"
+
+msgid "LDR"
+msgstr "Low Dynamic Range: Tầm Phơi Sáng Động Thấp"
+
+# df.ABBR_WITH_PRE_POST_QUOTES
+msgid "LED"
+msgstr "Light-Emitting Diode: Đèn Điôt Phát Quang"
+
+# Added from Clipboard
+msgid "LFS"
+msgstr "Git với Large File Storage: Kho Lưu Trữ Tập Tin Lớn"
+
+msgid "LSCM"
+msgstr "Least Squares Conformal Mapping: Ánh Xạ Bảo Giác Bình Phương Tối Thiểu"
+
+# df.ABBR_WITH_PRE_POST_QUOTES
+msgid "LTS"
+msgstr "Long-Term-Support: Hỗ Trợ Kỹ Thuật Dài Hạn"
+
+# Added from Clipboard
+msgid "LWPOLYLINE"
+msgstr "Lightweight POLYLINE: Đường Đa Giác Hạng Nhẹ"
+
+msgid "Lagrangian"
+msgstr "Joseph-Louis Lagrange: Nhà toán học, nhà vật lý và nhà thiên văn học người Ý"
+
+msgid "Lambertian"
+msgstr "Johann Heinrich Lambert: một học giả đến từ Cộng hòa Mulhouse, thường được xác định là người Thụy Sĩ hoặc người Pháp, người đã có những đóng góp quan trọng cho các môn toán học, vật lý (đặc biệt là quang học), triết học, thiên văn học và phép chiếu bản đồ."
+
+msgid "Landscape"
+msgstr "Phong Cảnh"
+
+msgid "Laplace"
+msgstr "Pierre-Simon, Marquis de Laplace: một học giả và nhà bác học người Pháp có đóng góp quan trọng đối với sự phát triển của kỹ thuật, toán học, thống kê, vật lý, thiên văn học và triết học"
+
+# :src: bpy.types.Brush.smooth_deform_type:'LAPLACIAN'
+# :src: bpy.types.ToolSettings.uv_relax_method:'LAPLACIAN'
+msgid "Laplacian"
+msgstr "Laplace"
+
+msgid "Leader"
+msgstr "Thực thể LEADER (Dây Dẫn) (trực thuộc DXF) biểu thị bằng một đường gạch với chấm tròn hình con trỏ, được tạo thành từ một hoặc nhiều điểm đỉnh (hoặc các điểm khớp nối của đường chốt trục) và một đầu mũi tên. Nhãn hiệu, hoặc nội dung khác, mà Dây Dẫn gắn vào sẽ được lưu trữ dưới dạng một thực thể riêng biệt, và không phải là một phần của Dây Dẫn."
+
+msgid "Lennard-Jones"
+msgstr "John Edward Lennard-Jones: một nhà toán học người Anh và giáo sư vật lý lý thuyết tại Đại học Bristol, sau đó là khoa học lý thuyết tại Đại học Cambridge. Ông là người tiên phong quan trọng trong việc phát triển hóa học tính toán hiện đại và hóa học lý thuyết"
+
+# :src: bpy.types.COLLECTION_PT_lineart_collection
+# :src: bpy.types.GpencilModifier.type:'GP_LINEART'
+# :src: bpy.types.MATERIAL_PT_lineart
+# :src: bpy.types.OBJECT_OT_gpencil_modifier_add.type:'GP_LINEART'
+# :src: bpy.types.OBJECT_PT_lineart
+# :src: bpy.types.Object.lineart
+# :src: source/blender/editors/object/object_add.cc:1351
+msgctxt "GPencil"
+msgid "LineArt"
+msgstr "Mỹ Thuật Đường Nét"
+
+msgid "LocRotScale"
+msgstr "VịTrí_XoayChiều_TỷLệ"
+
+msgid "Logo"
+msgstr "Hình Biểu Trưng"
+
+msgid "MCH"
+msgstr "Mechanism Bone: Xương Cơ Chế"
+
+msgid "MDD"
+msgstr "Motion Designer Document: Tài liệu Thiết Kế Chuyển Động, một định dạng tập tin Bộ Nhớ Đệm (Lightwave Point Cache file format)"
+
+msgid "MEL"
+msgstr "Maya Embedded Language: Ngôn Ngữ Nhúng Maya"
+
+msgid "MEncoder"
+msgstr "MPlayer's Movie Encoder: Bộ Mã Hóa Phim của MPlayer"
+
+msgid "MIP"
+msgstr ":abbr:`MIP (Multum In Parvo: Vô Số trong Một Không Gian Nhỏ)`"
+
+msgid "MIS"
+msgstr ":abbr:`MIS (Multiple Importance Sampling: Lấy Mẫu Đa Cân Trọng)`"
+
+msgid "MNEE"
+msgstr "Manifold Next Event Estimation: Ước Tính Sự Kiện Tiếp Theo Đa Tạp"
+
+# Verified abbreviation: MPEG-1 Layer III lossy audio codec option in Blender.
+#: manual/files/media/video_formats.rst:263
+msgid "MP3"
+msgstr "MPEG-1 Audio Layer III: Âm Thanh MPEG-1 Tầng III"
+
+msgid "MPEG"
+msgstr "Moving Picture Experts Group: Nhóm Chuyên Gia Về Hình Ảnh Chuyển Động"
+
+# Verified abbreviation: MPEG-1 container/codec family; 1 is the standard number, not 'Phase 1'.
+#: manual/files/media/video_formats.rst:130
+msgid "MPEG-1"
+msgstr "Moving Picture Experts Group 1: Nhóm Chuyên Gia Hình Ảnh Chuyển Động 1"
+
+# Verified abbreviation: MPEG-2 container/codec family; 2 is the standard number, not 'Phase 2'.
+#: manual/files/media/video_formats.rst:132
+msgid "MPEG-2"
+msgstr "Moving Picture Experts Group 2: Nhóm Chuyên Gia Hình Ảnh Chuyển Động 2"
+
+# Verified abbreviation: MPEG-4 codec family used by Blender's MPEG-4 (DivX) choice.
+#: manual/files/media/video_formats.rst:134
+msgid "MPEG-4"
+msgstr "Moving Picture Experts Group 4: Nhóm Chuyên Gia Hình Ảnh Chuyển Động 4"
+
+msgid "MTL"
+msgstr "Material Template Library: Thư Viện Mẫu Nguyên Vật Liệu"
+
+# :src: bpy.types.TEXTURE_PT_magic
+# :src: bpy.types.Texture.type:'MAGIC'
+# :src: bpy.types.TextureNodeTexMagic
+msgid "Magic"
+msgstr "Ảo Thuật"
+
+msgid "MatCap"
+msgstr "Vật Liệu Bắt"
+
+# :src: Generated operator category
+msgctxt "Operator"
+msgid "Mathvis"
+msgstr "Diễn Họa Toán Học"
+
+msgid "Matrix(...)"
+msgstr "Ma Trận(...)"
+
+# :src: bpy.types.NODE_MT_category_CMP_MATTE
+# :src: source/blender/nodes/composite/node_composite_tree.cc:59
+# :src: source/blender/nodes/composite/nodes/node_composite_channel_matte.cc:22
+# :src: source/blender/nodes/composite/nodes/node_composite_chroma_matte.cc:23
+# :src: source/blender/nodes/composite/nodes/node_composite_color_matte.cc:21
+# :src: source/blender/nodes/composite/nodes/node_composite_cryptomatte.cc:230
+# :src: source/blender/nodes/composite/nodes/node_composite_diff_matte.cc:21
+# :src: source/blender/nodes/composite/nodes/node_composite_distance_matte.cc:21
+# :src: source/blender/nodes/composite/nodes/node_composite_keying.cc:29
+# :src: source/blender/nodes/composite/nodes/node_composite_luma_matte.cc:20
+msgid "Matte"
+msgstr "Matte"
+
+# term-kind: identifier
+msgid "MaxGradient"
+msgstr "Độ Dốc Tối Đa"
+
+# :src: Generated operator category
+msgctxt "Operator"
+msgid "Mball"
+msgstr "Siêu Cầu"
+
+msgid "MeasureIt"
+msgstr "Đo Lường Nó"
+
+# term-kind: identifier
+msgid "Mesh_Sodium"
+msgstr "Khug_Lưới_Natri"
+
+msgid "Message"
+msgstr "Cách Sử Dụng"
+
+# term-kind: identifier
+msgid "MetaPlane"
+msgstr "Siêu Bình Diện"
+
+# :src: bpy.types.PARTICLE_PT_physics_boids_misc
+msgid "Misc"
+msgstr "Linh Tinh"
+
+# :src: bpy.types.ShaderNodeMixRGB
+msgid "MixRGB"
+msgstr "Hòa Trộn RGB"
+
+# :src: bpy.types.SOUND_OT_mixdown
+msgctxt "Operator"
+msgid "Mixdown"
+msgstr "Hòa Trộn"
+
+msgid "Moiré"
+msgstr "Nhiễu Moire: tiếng Pháp"
+
+msgid "Montage"
+msgstr "Montage"
+
+msgid "Multires"
+msgstr "Đa Phân Giải"
+
+msgid "N.U.R.B.S."
+msgstr "Non-uniform rational B-spline: Chốt Trục với Nền Tảng Không Đồng Nhất Hợp Lý"
+
+msgid "NAND"
+msgstr "Phủ Định Và"
+
+msgid "NEQV"
+msgstr "Phủ Định Tương Đồng"
+
+msgid "NIMPLY"
+msgstr "Phủ Định Ngụ Ý"
+
+# 'title', 'animation/actions'
+msgid "NLA"
+msgstr "Hoạt Họa Phi Tuyến Tính"
+
+msgid "NOR"
+msgstr "Phủ Định Hoặc"
+
+msgid "NPR"
+msgstr "Non-Photorealistic: Không Thực Như Ảnh Chụp"
+
+msgid "NTSC"
+msgstr "National Television Standards Committee: Ủy Ban Tiêu Chuẩn Truyền Hình Quốc Gia"
+
+# 'term', 'glossary/index'
+# 'field_name', 'grease_pencil/modes/edit/stroke_menu'
+# 'title', 'modeling/curves/properties/active_spline'
+# 'title', 'modeling/curves/structure'
+# 'field_name', 'modeling/geometry_nodes/curve/write/set_spline_type'
+msgid "NURBS"
+msgstr "NURBS"
+
+msgid "NVidia GPU"
+msgstr ":abbr:`NVidia GPU (Graphics Processing Unit NVidia: Đơn Vị Xử Lý Đồ Họa NVidia)`"
+
+msgid "NaN"
+msgstr "Not A Number: Không Phải là Một Con Số"
+
+# :src: bpy.types.ParticleSettings.physics_type:'NEWTON'
+msgid "Newtonian"
+msgstr "Newton"
+
+msgid "Ngon"
+msgstr "Đa Giác"
+
+# :src: source/blender/blenkernel/intern/nla.c:1680
+msgid "NlaStrip"
+msgstr "Rãnh NLA"
+
+# :src: source/blender/blenkernel/intern/nla.c:389
+msgid "NlaTrack"
+msgstr "Rãnh NLA"
+
+# :src: bpy.types.UI_OT_override_type_set_button.type:'NOOP'
+msgid "NoOp"
+msgstr "Không Có Thao Tác"
+
+msgid "NodeGroup"
+msgstr "Nhóm Nút"
+
+# :src: source/blender/editors/space_node/node_add.cc:817
+msgid "NodeTree"
+msgstr "cây nút"
+
+msgid "Nomenclature"
+msgstr "Phương Pháp Đặt Tên/Danh Pháp"
+
+msgid "Nth"
+msgstr "Thứ N"
+
+# :src: source/blender/editors/curve/editcurve_add.c:69
+msgctxt "Curve"
+msgid "NurbsCircle"
+msgstr "Hình Tròn Nurbs"
+
+# :src: source/blender/editors/curve/editcurve_add.c:67
+msgctxt "Curve"
+msgid "NurbsCurve"
+msgstr "Đường Cong Nurbs"
+
+# :src: source/blender/editors/curve/editcurve_add.c:71
+msgctxt "Curve"
+msgid "NurbsPath"
+msgstr "Đường Dẫn Nurbs"
+
+msgid "OBJ"
+msgstr "Object: Đối Tượng"
+
+# 'field_name', 'advanced/command_line/arguments'
+msgid "OCIO"
+msgstr "Open Color Input/Output: Đầu Vào, Đầu Ra của Màu Sắc Nguồn Mở"
+
+# :src: source/blender/windowmanager/intern/wm_keymap.c:2052
+msgid "OFF"
+msgstr "Tắt"
+
+# :src: source/blender/editors/sculpt_paint/sculpt_dyntopo.c:347
+# :src: source/blender/windowmanager/intern/wm_operators.c:1462
+# :src: source/blender/windowmanager/intern/wm_operators.c:1463
+msgid "OK"
+msgstr "Chấp Nhận"
+
+# :src: source/blender/windowmanager/intern/wm_keymap.c:2052
+msgid "ON"
+msgstr "BẬT"
+
+msgid "OR"
+msgstr "Hoặc"
+
+msgid "ORG"
+msgstr "Original/Reference Bone: Xương Gốc từ Giàn Điều Khiển Mẫu/Tham Chiếu"
+
+# :src: source/blender/windowmanager/intern/wm_keymap.c:1096
+msgid "OS"
+msgstr "Operating System: Hệ Điều Hành"
+
+msgid "OSA"
+msgstr "Oversampling: Lấy Dư Mẫu Vật"
+
+# 'field_name', 'editors/preferences/input'
+msgid "OSKey"
+msgstr "Phím Hệ Điều Hành"
+
+msgid "OSL"
+msgstr "Open Shading Language: Ngôn Ngữ Tô Bóng Mở"
+
+# Added from Clipboard
+msgid "Oculus Link"
+msgstr "Kết Nối Oculus"
+
+msgid "Open Folder"
+msgstr "Mở Thư Mục"
+
+msgid "OpenColorIO"
+msgstr "Vòng Mạch Mở"
+
+msgid "OpenEXR"
+msgstr "Sử dụng định dạng `OpenEXR <https://en.wikipedia.org/wiki/OpenEXR>`__"
+
+msgid "OpenType"
+msgstr "Kiểu Chữ Nguồn Mở"
+
+msgid "OpenVDB"
+msgstr "Tập Tin OpenVDB"
+
+msgid "OpenXR"
+msgstr "Open Mixed Reality: Thực Tế Hỗn Hợp"
+
+msgid "OptiX"
+msgstr ":abbr:`OptiX (Optical Techniques: Kỹ Thuật Quang Học, và là một API cho Application Acceleration Engine: Động Cơ Tăng Tốc Ứng Dụng)`"
+
+msgid "Oren-Nayar"
+msgstr "Michael Oren và Shree K. Nayar"
+
+msgid "PBR"
+msgstr "Physically-Based Rendering: Kết Xuất Cơ Sở Vật Lý"
+
+# Added from Clipboard
+msgid "PC"
+msgstr "Máy Tính Cá Nhân"
+
+msgid "PC2"
+msgstr "Point Cache: Bộ Nhớ Đệm Điểm, Một Định Dạng Tập Tin Bộ Nhớ Đệm"
+
+# Added from Clipboard
+msgid "PCT"
+msgstr "Percent: Phần Trăm"
+
+msgid "PDT"
+msgstr "Precision Drawing Tools: Công Cụ Vẽ Chính Xác"
+
+# Verified abbreviation: Lossless frame/image format in Blender video output.
+#: manual/files/media/video_formats.rst:141
+msgid "PNG"
+msgstr "Portable Network Graphics: Đồ Họa Mạng Di Động"
+
+msgid "PO"
+msgstr "P, O: tên của hai điểm, điểm O, và điểm P, điểm O vuông góc với chiều hướng góc nhìn, P là một điểm trong không gian 3D, một đường thẳng sẽ nối hai điểm này, thành đường PO"
+
+msgid "POV"
+msgstr "Point Of View: Điểm Nhìn"
+
+msgid "POV-Ray"
+msgstr "Persistence Of Vision Raytracer: Dò Tia Thị Giác"
+
+msgid "PP"
+msgstr "Pivot Point: Điểm Tựa"
+
+msgid "PPC"
+msgstr "PowerPC = Performance Optimization With Enhanced Reduced Instruction Set Computer: Tối Ưu Hóa Hiệu Suất Với Máy Tính Tập Lệnh Rút Gọn Nâng Cao"
+
+# :src: bpy.types.CompositorNodeCryptomatteV2.layer:'PLACEHOLDER'
+# :src: bpy.types.CompositorNodeImage.layer:'PLACEHOLDER'
+# :src: bpy.types.CompositorNodeRLayers.layer:'PLACEHOLDER'
+# :src: bpy.types.EXPORT_SCENE_OT_gltf.export_materials:'PLACEHOLDER'
+msgid "Placeholder"
+msgstr "Giữ Chỗ"
+
+# :src: bpy.types.RenderSettings.use_placeholder
+msgid "Placeholders"
+msgstr "Giữ Chỗ"
+
+# :src: source/blender/editors/interface/interface_templates.c:3609
+# :src: source/blender/editors/interface/interface_templates.c:3637
+# :src: source/blender/editors/interface/interface_templates.c:3640
+# :src: source/blender/editors/interface/interface_templates.c:3668
+# :src: source/blender/editors/interface/interface_templates.c:3699
+msgid "Pos"
+msgstr "Vị Trí"
+
+# Added from Clipboard
+msgid "Positioning the Nets on Pages"
+msgstr "Bố Trí Mạng Lưới trên các Trang"
+
+msgid "Premul"
+msgstr "Viết Tắt của Premultiply, Nghĩa là Nhân Trước"
+
+# :src: bpy.types.WM_OT_demo_mode_control.mode:'PREV'
+msgid "Prev"
+msgstr "Trước"
+
+# :src: source/blender/editors/space_graph/graph_buttons.c:758
+# :src: source/blender/editors/space_graph/graph_buttons.c:759
+msgid "Prop"
+msgstr "Tính Chất"
+
+msgid "PulseAudio"
+msgstr ":abbr:`PulseAudio (Pulse Audio: Âm Thanh Xung)`"
+
+msgid "QCD"
+msgstr "Quick Content Display System: Hệ Thống Hiển Thị Nội Dung Nhanh"
+
+msgid "QVT"
+msgstr "Quick View Toggles: Bật Tắt Duyệt Lướt"
+
+# :src: bpy.types.DriverTarget.rotation_mode:'QUATERNION'
+# :src: bpy.types.IMPORT_ANIM_OT_bvh.rotate_mode:'QUATERNION'
+# :src: bpy.types.TransformConstraint.from_rotation_mode:'QUATERNION'
+msgid "Quaternion"
+msgstr "Quaternion"
+
+msgid "Quaternion(...)"
+msgstr "Quatenion(...)"
+
+msgid "R"
+msgstr "Red: Đỏ"
+
+msgid "R/D Photoreceptor"
+msgstr "Tế Bào Cảm Nhận Ánh Sáng - R/D"
+
+msgid "R/G/B/A"
+msgstr ":abbr:`R/G/B/A (Đỏ, Lục, Lam, Alpha)`"
+
+msgid "RAM"
+msgstr "Random Access Memory: bộ nhớ truy nhập ngẫu nhiên"
+
+msgid "RCSB"
+msgstr "Research Collaboratory For Structural Bioinformatics: Viện Hợp Tác Nghiên Cứu Tin Sinh Học Cấu Trúc"
+
+msgid "README"
+msgstr "Đọc Tôi"
+
+msgid "RGB"
+msgstr "Red, Green, Blue: Đỏ, Lục, Lam"
+
+msgid "ROT"
+msgstr "Rotation: Xoay Chiều"
+
+msgid "RSL"
+msgstr "RenderMan Shading Language: Ngôn Ngữ Tô Bóng cho RenderMan"
+
+msgid "RST"
+msgstr "Restructuredtext: Tái Cấu Trúc Văn Bản"
+
+msgid "Right(X-Y)"
+msgstr ""
+
+msgid "Right(Y-Z)"
+msgstr ""
+
+# :src: source/blender/nodes/shader/nodes/node_shader_bsdf_hair.cc:18
+msgid "RoughnessU"
+msgstr "Độ Ráp/Rối U"
+
+# :src: source/blender/nodes/shader/nodes/node_shader_bsdf_hair.cc:23
+msgid "RoughnessV"
+msgstr "Độ Ráp/Rối V"
+
+msgid "SAE"
+msgstr "Society of Automobile Engineers: Hội Hiệp Kỹ Sư Ô Tô Hoa Kỳ"
+
+msgid "SDL"
+msgstr ":abbr:`SDL (Simple Directmedia Layer: Tầng Lớp Truyền Thông Trực Tiếp Đơn Giản)`"
+
+# UpperCasePhrase
+msgid "SMPTE"
+msgstr "Society of Motion Picture and Television Engineers: Hiệp Hội Kỹ Sư Truyền Hình và Điện Ảnh"
+
+msgid "SPH"
+msgstr "Smoothed-Particle Hydrodynamics: Thủy Động Lực Học dùng Hệ Thống Hạt Mịn"
+
+msgid "SSAO"
+msgstr "Screen Space Ambient Occlusion: Tính Hấp Thụ Quang Xạ Môi Trường của Không Gian Màn Hình"
+
+msgid "SSLT"
+msgstr "Subsurface Light Transport: Sự Vận Chuyển của Ánh Sáng Bên Dưới Bề Mặt"
+
+msgid "SSR"
+msgstr "Screen Space Reflection: Phản Quang trong Không Gian Màn Hình"
+
+msgid "SSS"
+msgstr ":abbr:`SSS (Sub-Surface Scattering: Tán Xạ Dưới Bề Mặt)`"
+
+msgid "STL"
+msgstr ":abbr:`STL (Stereolithography: Khắc Đá Lập Thể, còn được gọi là thiết bị in li-tô Lập Thể, chế tạo quang học, đông đặc quang học hoặc in nhựa. STL là định dạng tập tin có nguồn gốc từ phần mềm CAD li-tô Lập Thể, được tạo bởi các hệ thống 3D)`"
+
+msgid "SYSTEM"
+msgstr "hệ thống"
+
+# :src: Generated operator category
+# term-kind: identifier
+msgctxt "Operator"
+msgid "Safe_areas"
+msgstr "Vùng An Toàn"
+
+# :src: KM_HIERARCHY.SEQUENCE_EDITOR
+msgctxt "WindowManager"
+msgid "SequencerCommon"
+msgstr "Trình Phối Hình Phổ Thông"
+
+# :src: KM_HIERARCHY.SEQUENCE_EDITOR.SEQUENCE_EDITOR
+msgctxt "WindowManager"
+msgid "SequencerPreview"
+msgstr "Xem Trước Phối Hình"
+
+# :src: bpy.types.CompositorNodeMath.operation:'SINE'
+# :src: bpy.types.FModifierFunctionGenerator.function_type:'SIN'
+# :src: bpy.types.ShaderNodeMath.operation:'SINE'
+# :src: bpy.types.ShaderNodeTexWave.wave_profile:'SIN'
+# :src: bpy.types.ShaderNodeVectorMath.operation:'SINE'
+# :src: bpy.types.TextureNodeMath.operation:'SINE'
+# :src: bpy.types.WoodTexture.noise_basis_2:'SIN'
+msgid "Sine"
+msgstr "Sin"
+
+# :src: bpy.types.ACTION_OT_interpolation_type.type:'SINE'
+# :src: bpy.types.GRAPH_OT_interpolation_type.type:'SINE'
+# :src: bpy.types.Keyframe.interpolation:'SINE'
+# :src: bpy.types.PreferencesEdit.keyframe_new_interpolation_type:'SINE'
+msgctxt "Action"
+msgid "Sinusoidal"
+msgstr "Sin"
+
+# :src: bpy.types.Brush.blend:'PINLIGHT'
+# :src: bpy.types.ColorMixSequence.blend_effect:'PIN_LIGHT'
+# :src: bpy.types.Sequence.blend_type:'PIN_LIGHT'
+# :src: source/blender/editors/gpencil/gpencil_add_monkey.c:797
+msgid "Skin_Light"
+msgstr "Ánh Sáng Da"
+
+# :src: bpy.types.CompositorNodeFilter.filter_type:'SHADOW'
+# :src: bpy.types.CyclesRenderSettings.bake_type:'SHADOW'
+# :src: bpy.types.CyclesView3DShadingSettings.render_pass:'SHADOW'
+# :src: bpy.types.CyclesVisibilitySettings.shadow
+# :src: bpy.types.DATA_PT_EEVEE_shadow
+# :src: bpy.types.OBJECT_OT_bake.type:'SHADOW'
+# :src: bpy.types.ObjectDisplay.show_shadows
+# :src: bpy.types.RenderLayer.use_pass_shadow
+# :src: bpy.types.TextSequence.use_shadow
+# :src: bpy.types.View3DShading.render_pass:'SHADOW'
+# :src: bpy.types.View3DShading.show_shadows
+# :src: bpy.types.ViewLayer.use_pass_shadow
+# :src: scripts/addons/cycles/ui.py:1263
+# :src: scripts/startup/bl_ui/properties_object.py:213
+# :src: scripts/startup/bl_ui/space_sequencer.py:1571
+# :src: scripts/startup/bl_ui/space_view3d.py:6027
+# :src: source/blender/editors/gpencil/gpencil_add_monkey.c:803
+msgid "Skin_Shadow"
+msgstr "Bóng Tối Da"
+
+# term-kind: identifier
+msgid "Sodium_atom"
+msgstr "Nguyên_Tử_Natri"
+
+# term-kind: identifier
+msgid "Sodium_ball"
+msgstr "Hình_Cầu_Natri"
+
+# term-kind: identifier
+msgid "Sodium_mesh"
+msgstr "Khung_Lưới_Natri"
+
+# :src: bpy.types.SpaceDopeSheetEditor.cache_softbody
+# :src: source/blender/modifiers/intern/MOD_softbody.c:88
+msgid "Softbody"
+msgstr "Thân Mềm"
+
+# :src: source/blender/editors/object/object_add.cc:2000
+msgid "SoundTrack"
+msgstr "RãnhÂmThanh"
+
+# Added from Clipboard
+msgid "SteamVR"
+msgstr ":abbr:`SteamVR (Thực Tế Ảo Steam)`"
+
+# :src: source/blender/blenkernel/intern/unit.c:229
+msgid "Stones"
+msgstr "Đá"
+
+msgid "Storypencil"
+msgstr ":abbr:`Storypencil (Kể Chuyện bằng Bút Chì Dầu)`"
+
+msgid "Subdiv"
+msgstr "Subdiv"
+
+# :src: source/blender/editors/curve/editcurve_add.c:86
+msgctxt "Curve"
+msgid "SurfCircle"
+msgstr "Hình Tròn Surf"
+
+# :src: source/blender/editors/curve/editcurve_add.c:84
+msgctxt "Curve"
+msgid "SurfCurve"
+msgstr "Đường Cong Surf"
+
+# :src: bpy.types.CastModifier.cast_type:'CYLINDER'
+# :src: bpy.types.GeometryNodeMeshCylinder
+# :src: bpy.types.Object.display_bounds_type:'CYLINDER'
+# :src: bpy.types.RIGIDBODY_OT_shape_change.type:'CYLINDER'
+# :src: bpy.types.RigidBodyObject.collision_shape:'CYLINDER'
+# :src: bpy.types.VIEW3D_OT_interactive_add.primitive_type:'CYLINDER'
+# :src: source/blender/editors/curve/editcurve_add.c:90
+msgctxt "Curve"
+msgid "SurfCylinder"
+msgstr "Hình Trụ Surf"
+
+# :src: source/blender/editors/curve/editcurve_add.c:88
+msgctxt "Curve"
+msgid "SurfPatch"
+msgstr "Mặt Phẳng Surf"
+
+# :src: source/blender/editors/curve/editcurve_add.c:90
+# :src: source/blender/editors/curve/editcurve_add.c:92
+msgctxt "Curve"
+msgid "SurfSphere"
+msgstr "Hình Cầu Surf"
+
+# :src: source/blender/editors/curve/editcurve_add.c:92
+# :src: source/blender/editors/curve/editcurve_add.c:94
+msgctxt "Curve"
+msgid "SurfTorus"
+msgstr "Hình Xuyến Surf"
+
+# :src: bpy.types.SCREEN_OT_animation_play.sync
+# :src: scripts/startup/bl_ui/space_time.py:235
+# :src: scripts/startup/bl_ui/space_time.py:237
+msgid "Sync"
+msgstr "sync"
+
+msgid "TEMP"
+msgstr "nhiệt độ"
+
+msgid "TMA"
+msgstr "Third-Order Modulation Amplitude: Biên độ Điều chế Bậc Ba"
+
+msgid "TMP"
+msgstr "Temporary: Tạm Thời"
+
+msgid "TOC"
+msgstr "Table Of Content: Bảng Mục Lục"
+
+# term-kind: identifier
+msgid "TaperCurve"
+msgstr "Đường Cong Vuốt Thon"
+
+msgid "Todo"
+msgstr "Nội Dung Cần Viết Thêm"
+
+# :src: bpy.types.CURVE_OT_extrude.mode:'TRACKBALL'
+# :src: bpy.types.GRAPH_OT_duplicate.mode:'TRACKBALL'
+# :src: bpy.types.NLA_OT_duplicate.mode:'TRACKBALL'
+# :src: bpy.types.OBJECT_OT_duplicate.mode:'TRACKBALL'
+# :src: bpy.types.PreferencesInput.ndof_view_rotate_method:'TRACKBALL'
+# :src: bpy.types.PreferencesInput.view_rotate_method:'TRACKBALL'
+# :src: bpy.types.TRANSFORM_OT_transform.mode:'TRACKBALL'
+msgid "Trackball"
+msgstr "Trackball"
+
+# :src: bpy.types.MarbleTexture.noise_basis_2:'TRI'
+# :src: bpy.types.WoodTexture.noise_basis_2:'TRI'
+msgid "Tri"
+msgstr "Hình Tam Giác"
+
+msgid "UDIM"
+msgstr "U-Dimension: Bố Trí các Hình Ảnh Chất Liệu cho Uv thành các Ô như Ô Cờ"
+
+msgid "UDIMs"
+msgstr "U-Dimension: Chiều U$"
+
+msgid "UDK"
+msgstr "Unreal Development Kit: Bộ Phát Triển Unreal"
+
+msgid "UI"
+msgstr "User Interface: Giao Diện Người Dùng"
+
+# Added from Clipboard
+msgid "UK"
+msgstr "United Kingdom: Nước Anh"
+
+msgid "URL"
+msgstr "địa chỉ"
+
+# Added from Clipboard
+msgid "US"
+msgstr "United States: Nước Mỹ"
+
+msgid "USD"
+msgstr "Universal Scene Description: Miêu Tả Cảnh Phổ Quát"
+
+msgid "USDView"
+msgstr ""
+
+# UpperCasePhrase line_number:6374
+msgid "USDZ"
+msgstr ":abbr:`USDZ (Zipped Universal Scene Description: Miêu Tả Cảnh Phổ Quát Nén)`"
+
+msgid "USER"
+msgstr "người dùng"
+
+msgid "UTC"
+msgstr "Coordinated Universal Time: Giờ Phối Hợp Quốc Tế"
+
+msgid "UTF-8"
+msgstr "Unicode Transformation Format 8: Định Dạng Chuyển Đổi Unicode 8"
+
+msgid "UUID"
+msgstr "UUID"
+
+# :src: bpy.types.Modifier.type:'UV_PROJECT'
+# :src: bpy.types.OBJECT_OT_modifier_add.type:'UV_PROJECT'
+# :src: source/blender/modifiers/intern/MOD_uvproject.c:351
+msgid "UVProject"
+msgstr "Phóng Chiếu UV"
+
+# :src: bpy.types.Modifier.type:'UV_WARP'
+# :src: bpy.types.OBJECT_OT_modifier_add.type:'UV_WARP'
+# :src: source/blender/modifiers/intern/MOD_uvwarp.c:310
+msgid "UVWarp"
+msgstr "Kéo UV"
+
+msgid "Unicode"
+msgstr "Mã Thống Nhất"
+
+msgid "VBO"
+msgstr "Vertex Buffer Object: Đối Tượng Đệm Điểm Đỉnh"
+
+msgid "VBR"
+msgstr "Variable Bit Rate: Tốc Độ Bit Thay Đổi"
+
+msgid "VDM"
+msgstr "Vector Displacement Maps: Ánh Xạ Dịch Hình Vector"
+
+#: source/blender/blenloader/intern/versioning_defaults.cc:73
+msgid "VFX"
+msgstr "VFX"
+
+msgid "VIS"
+msgstr "Visual bone: Xương trực quan"
+
+# :src: bpy.types.VIEW3D_PT_vr_actionmaps
+# :src: bpy.types.VIEW3D_PT_vr_landmarks
+# :src: bpy.types.VIEW3D_PT_vr_session
+# :src: bpy.types.VIEW3D_PT_vr_session_view
+# :src: bpy.types.VIEW3D_PT_vr_viewport_feedback
+msgid "VR"
+msgstr "Virtual Reality: Thực Tế Ảo"
+
+msgid "VX"
+msgstr "Visual Effects: Hiệu Ứng Trực Quan"
+
+# :src: source/blender/nodes/composite/nodes/node_composite_val_to_rgb.cc:51
+# :src: source/blender/nodes/shader/nodes/node_shader_rgb_to_bw.cc:16
+# :src: source/blender/nodes/texture/nodes/node_texture_valToNor.c:11
+# :src: source/blender/nodes/texture/nodes/node_texture_valToRgb.c:65
+msgid "Val"
+msgstr "Giá Trị"
+
+# Added from Clipboard
+msgid "VdW"
+msgstr "Van der Waals"
+
+msgid "Vector(...)"
+msgstr "Véctơ(...)"
+
+# term-kind: identifier
+msgid "Vertex_Coordinates"
+msgstr "Tọa Độ Điểm Đỉnh"
+
+# :src: bpy.types.Preferences.active_section:'EDITING'
+# :src: bpy.types.SCREEN_OT_userpref_show.section:'EDITING'
+# :src: source/blender/blenloader/intern/versioning_defaults.c:69
+# :src: source/blender/blenloader/intern/versioning_defaults.c:70
+msgid "Video_Editing"
+msgstr "Biên Soạn Video"
+
+# :src: bpy.types.Region.view2d
+msgid "View2D"
+msgstr "Khung Nhìn 2D"
+
+# :src: Generated operator category
+msgctxt "Operator"
+msgid "View2d"
+msgstr "Khung Nhìn 2D"
+
+# :src: Generated operator category
+msgctxt "Operator"
+msgid "View3d"
+msgstr "Khung Nhìn 3D"
+
+# RefGA line_number:12445
+# term-kind: identifier
+msgid "ViewEdge"
+msgstr "Cạnh Quan Sát"
+
+# RefGA line_number:15794
+# term-kind: identifier
+msgid "ViewEdgeIterator"
+msgstr "Biến Lặp Cạnh Quan Sát"
+
+# term-kind: identifier
+msgid "ViewEdges"
+msgstr "Cạnh Quan Sát"
+
+# df.ABBR_WITH_PRE_POST_QUOTES
+msgid "WDAS"
+msgstr "Walt Disney Animation Studios: Xưởng Phim Hoạt Họa Walt Disney"
+
+msgid "WEBp"
+msgstr "Web Picture format: định dạng Hình Ảnh Mạng"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "WGT-"
+msgstr "Widget: Thành Tố Điều Khiển"
+
+# :src: bpy.types.PHYSICS_PT_dp_canvas_output_wetmaps
+msgid "Wetmaps"
+msgstr "Ánh Xạ Độ Ướt"
+
+msgid "WheelDown"
+msgstr "Lăn Bánh Xe về Sau"
+
+msgid "WheelUp"
+msgstr "Ctrl-Lăn Bánh Xe về Trước"
+
+# Added from Clipboard
+msgid "Wiki"
+msgstr "bách khoa toàn thư wiki"
+
+msgid "Wintab"
+msgstr "Bảng Vẽ Cửa Sổ"
+
+# :src: Generated operator category
+msgctxt "Operator"
+msgid "Wm"
+msgstr "Quản Lý Cửa Sổ"
+
+# UpperCasePhrase
+msgid "Workbench"
+msgstr "bàn máy"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "XCURSOR_SIZE"
+msgstr "Kích Thước Con Trỏ X"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "XCURSOR_THEME"
+msgstr "Kiểu Mẫu Con Trỏ X"
+
+msgid "[True, False, True]"
+msgstr "[Đúng, Sai, Đúng]"
+
+msgid "_concave_"
+msgstr "_lõm_"
+
+msgid "_convex_"
+msgstr "_lồi_"
+
+# term-kind: identifier
+msgid "_left"
+msgstr "Left: Bên Trái"
+
+# Added from Clipboard
+msgid "_page<number>.svg"
+msgstr "_trang<số>.svg"
+
+# term-kind: identifier
+msgid "_right"
+msgstr "Righ: Bên Phải"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "_sep"
+msgstr "_tách phân"
+
+# Added from Clipboard
+msgid "`_page<number>.svg"
+msgstr "_trang<số>.svg"
+
+msgid "``bpy.context.mode``"
+msgstr "bpy.ngữ cảnh.chế độ"
+
+msgid "``bpy.context.selected_objects``"
+msgstr "bpy.ngữ cảnh.các đối tượng đã chọn"
+
+msgid "addons/"
+msgstr "các trình bổ sung/"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "angle_y"
+msgstr "góc_y"
+
+# RefGA
+# term-kind: identifier
+msgid "bind_mat"
+msgstr "bind-pose matrix: ma trận tư thế kết buộc"
+
+msgid "bis"
+msgstr "Bisect: Phân đôi"
+
+# RefGA
+msgid "blendcache_[filename]"
+msgstr "bộ đệm nhớ blend_[tên tập tin]"
+
+# Added from Clipboard
+msgid "blender-manual"
+msgstr "bản hướng dẫn sử dụng blender"
+
+msgid "bpy.context"
+msgstr ":abbr:`bpy.context (bpy.ngữ cảnh)`"
+
+msgid "bpy.context.mode"
+msgstr "bpy.ngữ cảnh.chế độ"
+
+msgid "bpy.context.selected_objects"
+msgstr "bpy.ngữ cảnh.các đối tượng đã chọn"
+
+msgid "bpy.data"
+msgstr ":abbr:`bpy.data (bpy.dữ liệu)`"
+
+msgid "bpy.ops"
+msgstr ":abbr:`bpy.ops (bpy.các thao tác)`"
+
+# term-kind: identifier
+msgid "brow"
+msgstr "ông mày"
+
+# RefQuotedText
+# term-kind: identifier
+msgid "brow.b"
+msgstr "lông mày dưới"
+
+msgid "cP"
+msgstr "centiPoise: độ nhớt động lực học, nước ở nhiệt độ 20°C có độ nhớt 1.002 Centipoise, 1.00 Pa.s = 10 Poise = 1000 Centipoise"
+
+msgid "cadre"
+msgstr "khung hình, nguyên bắt nguồn từ la-tinh, quadrus: hình vuông"
+
+# Added from Clipboard
+msgid "camera_for_shot_ZXY_36x24.chan"
+msgstr "máy quay phim cho cú quay ZXY_36x24.chan"
+
+msgid "cell"
+msgstr "tế bào"
+
+# Added from Clipboard
+msgid "cp30"
+msgstr "cursor placement 30%: định vị con trỏ 30%"
+
+# term-kind: identifier
+msgid "data_path"
+msgstr "đường dẫn dữ liệu"
+
+msgid "diurnal"
+msgstr "Thuộc về ban ngày"
+
+msgid "dxfgrabber"
+msgstr "túm nắm dxf"
+
+# Added from Clipboard
+# term-kind: identifier
+msgid "emissiveFactor"
+msgstr "Hệ Số Phát Xạ"
+
+msgid "enum"
+msgstr "Bảng liệt kê"
+
+msgid "etf"
+msgstr "Edge to face: Cạnh tới bề mặt"
+
+# RefTextBracketted
+msgid "favorites"
+msgstr "các mục ưa thích"
+
+# Added from Clipboard
+msgid "file_01.blend"
+msgstr "tập tin_01.blend"
+
+# Added from Clipboard
+msgid "file_02.blend"
+msgstr "tập tin_02.blend"
+
+msgid "float"
+msgstr ":abbr:`float (số thực dấu phẩy động)`"
+
+msgid "forcing borderless windows under Gnome-Shell"
+msgstr "bắt buộc các cửa sổ Gnome-Shell không có đường viền"
+
+# RefQuotedText
+# term-kind: identifier
+msgid "ft.a"
+msgstr "font.a: Phông chữ a"
+
+# RefQuotedText
+# term-kind: identifier
+msgid "ft.b"
+msgstr "font.b: Phông chữ b"
+
+# RefGA
+msgid "getmessage"
+msgstr "nhận tin nhắn"
+
+# Added from Clipboard
+msgid "git clone"
+msgstr "git rập khuôn"
+
+# term-kind: identifier
+msgid "group_name"
+msgstr "Tên_nhóm"
+
+# RefGA
+# term-kind: identifier
+msgid "guide_curve_index"
+msgstr "chỉ số đường cong hướng dẫn"
+
+# RefValidAmatureNaming line_number:18
+msgid "hand LEFT"
+msgstr "bàn tay Trái"
+
+# RefValidAmatureNaming line_number:18
+msgid "hand RIGHT"
+msgstr "bàn tay Phải"
+
+# term-kind: identifier
+msgid "handL"
+msgstr "Tay Bên Trái"
+
+# term-kind: identifier
+msgid "handLeft"
+msgstr "Bàn Tay Trái"
+
+# term-kind: identifier
+msgid "handR"
+msgstr "Tay Bên Phải"
+
+# term-kind: identifier
+msgid "handRight"
+msgstr "Bàn Tay Phải"
+
+# RefValidAmatureNaming line_number:22
+msgid "hand\\ **-**\\l"
+msgstr "bàn tay\\ **-**\\Trái"
+
+# RefValidAmatureNaming line_number:22
+msgid "hand\\ **-**\\r"
+msgstr "bàn tay\\ **-**\\Phải"
+
+# RefValidAmatureNaming line_number:26
+msgid "hand\\ **.**\\l"
+msgstr "bàn tay\\ **.**\\Trái"
+
+# RefValidAmatureNaming line_number:26
+msgid "hand\\ **.**\\r"
+msgstr "bàn tay\\ **.**\\Phải"
+
+# term-kind: identifier
+msgid "handle_left"
+msgstr "Tay cầm bên trái"
+
+# term-kind: identifier
+msgid "handle_right"
+msgstr "Tay cầm bên phải"
+
+# RefGA
+# term-kind: identifier
+msgid "held_object"
+msgstr "vật nắm giữ"
+
+msgid "iTaSC"
+msgstr ":abbr:`iTaSC (instantaneous Task Specification using Constraints: Đặc Tả Tác Vụ tức thời bằng cách sử dụng các Ràng Buộc)`"
+
+msgid "id"
+msgstr "chỉ danh"
+
+# RefGA
+msgid "injected"
+msgstr "tiêm vào"
+
+# RefGA
+msgid "injected,held_object"
+msgstr "tiêm vào, vật nắm giữ"
+
+msgid "intra_only"
+msgstr "Duy bản thân khung hình"
+
+# RefAST
+msgid "j2V"
+msgstr "join 2 Verts: nối 2 Điểm Đỉnh"
+
+msgid "kPa"
+msgstr "kilopascal: Kilopascal là một đơn vị áp lực. 1 kPa là xấp xỉ áp suất gây ra bởi khối lượng 10 g nằm trên diện tích 1cm vuông"
+
+# RefGA
+msgid "lerp"
+msgstr "nội suy tuyến tính"
+
+# RefQuotedText
+# term-kind: identifier
+msgid "lid.t"
+msgstr "mí mắt trên"
+
+# RefGA
+msgid "limbs.arm"
+msgstr "chi thể.cánh_tay"
+
+# RefGA
+#: ../../manual/addons/rigging/rigify/rig_types/limbs.rst:176
+msgid "limbs.front_paw"
+msgstr "các chi thể.bàn_chân_trước_của_thú_vật"
+
+# RefGA
+msgid "limbs.leg"
+msgstr "chi thể.chân"
+
+# RefGA
+#: ../../manual/addons/rigging/rigify/rig_types/limbs.rst:149
+msgid "limbs.paw"
+msgstr "chi thể.chân thú vật"
+
+# RefGA
+msgid "limbs.rear_paw"
+msgstr "các chi thể.bàn_chân_sau_của_thú_vật"
+
+# RefGA
+msgid "limbs.simple_tentacle"
+msgstr "chi thể.xúc_tu_đơn_giản"
+
+# RefGA
+msgid "limbs.super_finger"
+msgstr "chi thể.ngón_tay_cao cấp"
+
+# RefGA
+#: ../../manual/addons/rigging/rigify/rig_types/limbs.rst:71
+msgid "limbs.super_limb"
+msgstr "chi thể.chi_thể_cao cấp"
+
+# RefGA
+#: ../../manual/addons/rigging/rigify/rig_types/limbs.rst:205
+msgid "limbs.super_palm"
+msgstr "các chi thể.lòng bàn tay_cao cấp"
+
+#: source/blender/editors/transform/transform_orientations.c:738
+msgid "local"
+msgstr "Cục Bộ"
+
+# RefGA
+# term-kind: identifier
+msgid "location.x"
+msgstr "vị trí.x"
+
+# RefGA
+msgid "location[0]"
+msgstr "vị trí[0]"
+
+# term-kind: identifier
+msgid "material_index"
+msgstr "Chỉ số nguyên vật liệu"
+
+msgid "mathutils"
+msgstr "Công cụ toán học"
+
+# RefGA
+msgid "meter"
+msgstr "mét"
+
+msgid "meters"
+msgstr ""
+
+msgid "modules/"
+msgstr "Mô-Đun/"
+
+msgid "msgstr"
+msgstr "Message string: Văn bản của thông điệp, tức dòng dành cho văn bản phiên dịch"
+
+# RefGA line_number:15387
+msgid "my_app_template"
+msgstr "mẫu ứng dụng của tôi"
+
+# RefGA line_number:9877
+msgid "my_scripts"
+msgstr "các tập lệnh của tôi"
+
+# term-kind: identifier
+msgid "new_length"
+msgstr "Chiều dài mới"
+
+# RefGA
+msgid "new_length = real_length / speed_factor"
+msgstr "chiều dài mới = chiều dài thực / hệ số tốc độ"
+
+# RefGA
+# term-kind: identifier
+msgid "normal_mode"
+msgstr "chế độ trực giao"
+
+# RefGA
+# term-kind: identifier
+msgid "opacityThreshold"
+msgstr "ngưỡng Độ Đục"
+
+msgid "otc"
+msgstr "Origin to cursor: Tọa độ gốc đến vị trí của con trỏ"
+
+msgid "pic"
+msgstr "phần đầu của từ: 'picture' = 'hình ảnh'"
+
+msgid "pip"
+msgstr "Preferred installer program: Trình lắp đặt ưa thích"
+
+# Added from Clipboard
+msgid "pip3"
+msgstr "Preferred installer program 3: Trình lắp đặt ưa thích cho python phiên bản 3"
+
+# Added from Clipboard
+msgid "pointcache"
+msgstr "bộ đệm nhớ điểm"
+
+# RefGA
+# ^\s*((Poedit)|(PIP)|(pip[\d]?)|(pot)|(print\(\)))\s*$
+# ignoring by: RefConfigRecord
+msgid "pot"
+msgstr "portable object template: mẫu đối tượng di động"
+
+# :src: Preset from sss
+# :src: bpy.types.BRUSH_OT_stencil_control.mode:'ROTATION'
+# :src: bpy.types.CURVE_OT_extrude.mode:'ROTATION'
+# :src: bpy.types.CURVE_OT_primitive_bezier_circle_add.rotation
+# :src: bpy.types.CURVE_OT_primitive_bezier_curve_add.rotation
+# :src: bpy.types.CURVE_OT_primitive_nurbs_circle_add.rotation
+# :src: bpy.types.CURVE_OT_primitive_nurbs_curve_add.rotation
+# :src: bpy.types.CURVE_OT_primitive_nurbs_path_add.rotation
+# :src: bpy.types.CameraBackgroundImage.rotation
+# :src: bpy.types.CameraDOFSettings.aperture_rotation
+# :src: bpy.types.CompositorNodeBoxMask.rotation
+# :src: bpy.types.CompositorNodeEllipseMask.rotation
+# :src: bpy.types.EXPORT_ANIM_OT_bvh.rotate_mode
+# :src: bpy.types.FieldSettings.apply_to_rotation
+# :src: bpy.types.FieldSettings.guide_kink_type:'ROTATION'
+# :src: bpy.types.GPENCIL_OT_transform_fill.rotation
+# :src: bpy.types.GPencilLayer.rotation
+# :src: bpy.types.GRAPH_OT_duplicate.mode:'ROTATION'
+# :src: bpy.types.IMPORT_ANIM_OT_bvh.rotate_mode
+# :src: bpy.types.IMPORT_IMAGE_OT_to_plane.rotation
+# :src: bpy.types.KinematicConstraint.use_rotation
+# :src: bpy.types.MBALL_OT_select_similar.type:'ROTATION'
+# :src: bpy.types.MESH_OT_primitive_circle_add.rotation
+# :src: bpy.types.MESH_OT_primitive_cone_add.rotation
+# :src: bpy.types.MESH_OT_primitive_cube_add.rotation
+# :src: bpy.types.MESH_OT_primitive_cube_add_gizmo.rotation
+# :src: bpy.types.MESH_OT_primitive_cylinder_add.rotation
+# :src: bpy.types.MESH_OT_primitive_grid_add.rotation
+# :src: bpy.types.MESH_OT_primitive_ico_sphere_add.rotation
+# :src: bpy.types.MESH_OT_primitive_monkey_add.rotation
+# :src: bpy.types.MESH_OT_primitive_plane_add.rotation
+# :src: bpy.types.MESH_OT_primitive_torus_add.rotation
+# :src: bpy.types.MESH_OT_primitive_uv_sphere_add.rotation
+# :src: bpy.types.MaterialGPencilStyle.alignment_rotation
+# :src: bpy.types.MetaElement.rotation
+# :src: bpy.types.NLA_OT_duplicate.mode:'ROTATION'
+# :src: bpy.types.OBJECT_OT_add.rotation
+# :src: bpy.types.OBJECT_OT_armature_add.rotation
+# :src: bpy.types.OBJECT_OT_camera_add.rotation
+# :src: bpy.types.OBJECT_OT_collection_external_asset_drop.rotation
+# :src: bpy.types.OBJECT_OT_collection_instance_add.rotation
+# :src: bpy.types.OBJECT_OT_curves_empty_hair_add.rotation
+# :src: bpy.types.OBJECT_OT_curves_random_add.rotation
+# :src: bpy.types.OBJECT_OT_data_instance_add.rotation
+# :src: bpy.types.OBJECT_OT_drop_named_image.rotation
+# :src: bpy.types.OBJECT_OT_duplicate.mode:'ROTATION'
+# :src: bpy.types.OBJECT_OT_effector_add.rotation
+# :src: bpy.types.OBJECT_OT_empty_add.rotation
+# :src: bpy.types.OBJECT_OT_gpencil_add.rotation
+# :src: bpy.types.OBJECT_OT_light_add.rotation
+# :src: bpy.types.OBJECT_OT_lightprobe_add.rotation
+# :src: bpy.types.OBJECT_OT_metaball_add.rotation
+# :src: bpy.types.OBJECT_OT_pointcloud_add.rotation
+# :src: bpy.types.OBJECT_OT_randomize_transform.rot
+# :src: bpy.types.OBJECT_OT_speaker_add.rotation
+# :src: bpy.types.OBJECT_OT_text_add.rotation
+# :src: bpy.types.OBJECT_OT_transform_apply.rotation
+# :src: bpy.types.OBJECT_OT_transforms_to_deltas.mode:'ROT'
+# :src: bpy.types.OBJECT_OT_volume_add.rotation
+# :src: bpy.types.OBJECT_OT_volume_import.rotation
+# :src: bpy.types.ObjectScatterProperties.rotation
+# :src: bpy.types.OffsetGpencilModifier.rotation
+# :src: bpy.types.PARTICLE_PT_rotation
+# :src: bpy.types.POSE_OT_blend_to_neighbor.channels:'ROT'
+# :src: bpy.types.POSE_OT_breakdown.channels:'ROT'
+# :src: bpy.types.POSE_OT_push.channels:'ROT'
+# :src: bpy.types.POSE_OT_push_rest.channels:'ROT'
+# :src: bpy.types.POSE_OT_relax.channels:'ROT'
+# :src: bpy.types.POSE_OT_relax_rest.channels:'ROT'
+# :src: bpy.types.Particle.rotation
+# :src: bpy.types.ParticleInstanceModifier.rotation
+# :src: bpy.types.ParticleKey.rotation
+# :src: bpy.types.ParticleSettings.tangent_phase
+# :src: bpy.types.ParticleSettings.use_rotation_instance
+# :src: bpy.types.Rotation
+# :src: bpy.types.SEQUENCER_OT_strip_transform_clear.property:'ROTATION'
+# :src: bpy.types.SURFACE_OT_primitive_nurbs_surface_circle_add.rotation
+# :src: bpy.types.SURFACE_OT_primitive_nurbs_surface_curve_add.rotation
+# :src: bpy.types.SURFACE_OT_primitive_nurbs_surface_cylinder_add.rotation
+# :src: bpy.types.SURFACE_OT_primitive_nurbs_surface_sphere_add.rotation
+# :src: bpy.types.SURFACE_OT_primitive_nurbs_surface_surface_add.rotation
+# :src: bpy.types.SURFACE_OT_primitive_nurbs_surface_torus_add.rotation
+# :src: bpy.types.SequenceTransform.rotation
+# :src: bpy.types.ShaderFxBlur.rotation
+# :src: bpy.types.ShaderFxGlow.rotation
+# :src: bpy.types.ShaderFxShadow.rotation
+# :src: bpy.types.TRANSFORM_OT_transform.mode:'ROTATION'
+# :src: bpy.types.TexMapping.rotation
+# :src: bpy.types.TextureGpencilModifier.alignment_rotation
+# :src: bpy.types.TransformConstraint.map_from:'ROTATION'
+# :src: bpy.types.TransformConstraint.map_to:'ROTATION'
+# :src: bpy.types.TransformSequence.rotation_start
+# :src: bpy.types.UVWarpModifier.rotation
+# :src: bpy.types.WM_OT_xr_navigation_reset.rotation
+# :src: scripts/addons/cycles/ui.py:2194
+# :src: scripts/startup/bl_ui/properties_constraint.py:135
+# :src: scripts/startup/bl_ui/properties_constraint.py:593
+# :src: scripts/startup/bl_ui/properties_constraint.py:947
+# :src: scripts/startup/bl_ui/properties_data_bone.py:305
+# :src: scripts/startup/bl_ui/properties_data_bone.py:67
+# :src: scripts/startup/bl_ui/properties_data_bone.py:75
+# :src: scripts/startup/bl_ui/properties_data_bone.py:84
+# :src: scripts/startup/bl_ui/properties_material_gpencil.py:201
+# :src: scripts/startup/bl_ui/properties_material_gpencil.py:214
+# :src: scripts/startup/bl_ui/properties_object.py:102
+# :src: scripts/startup/bl_ui/properties_object.py:51
+# :src: scripts/startup/bl_ui/properties_object.py:59
+# :src: scripts/startup/bl_ui/properties_object.py:68
+# :src: scripts/startup/bl_ui/properties_object.py:98
+# :src: scripts/startup/bl_ui/properties_physics_common.py:300
+# :src: scripts/startup/bl_ui/properties_physics_field.py:126
+# :src: scripts/startup/bl_ui/properties_physics_rigidbody.py:252
+# :src: scripts/startup/bl_ui/properties_scene.py:71
+# :src: scripts/startup/bl_ui/space_clip.py:997
+# :src: scripts/startup/bl_ui/space_sequencer.py:1466
+# :src: scripts/startup/bl_ui/space_sequencer.py:2086
+# :src: scripts/startup/bl_ui/space_userpref.py:1714
+# :src: scripts/startup/bl_ui/space_view3d.py:2728
+# :src: scripts/startup/bl_ui/space_view3d.py:5655
+# :src: scripts/startup/bl_ui/space_view3d.py:5657
+# :src: scripts/startup/bl_ui/space_view3d.py:5659
+# :src: scripts/startup/bl_ui/space_view3d.py:5884
+# :src: scripts/startup/bl_ui/space_view3d.py:5916
+# :src: scripts/startup/bl_ui/space_view3d.py:5941
+# :src: source/blender/editors/space_view3d/view3d_buttons.c:1497
+# :src: source/blender/editors/space_view3d/view3d_buttons.c:1521
+# :src: source/blender/editors/space_view3d/view3d_buttons.c:1545
+# :src: source/blender/gpencil_modifiers/intern/MOD_gpencilarray.c:413
+# :src: source/blender/gpencil_modifiers/intern/MOD_gpenciloffset.c:208
+# :src: source/blender/nodes/function/nodes/node_fn_align_euler_to_vector.cc:17
+# :src: source/blender/nodes/function/nodes/node_fn_align_euler_to_vector.cc:24
+# :src: source/blender/nodes/function/nodes/node_fn_rotate_euler.cc:22
+# :src: source/blender/nodes/function/nodes/node_fn_rotate_euler.cc:31
+# :src: source/blender/nodes/geometry/nodes/node_geo_curve_to_points.cc:36
+# :src: source/blender/nodes/geometry/nodes/node_geo_distribute_points_on_faces.cc:61
+# :src: source/blender/nodes/geometry/nodes/node_geo_input_instance_rotation.cc:8
+# :src: source/blender/nodes/geometry/nodes/node_geo_instance_on_points.cc:31
+# :src: source/blender/nodes/geometry/nodes/node_geo_object_info.cc:22
+# :src: source/blender/nodes/geometry/nodes/node_geo_rotate_instances.cc:12
+# :src: source/blender/nodes/geometry/nodes/node_geo_transform.cc:181
+# :src: source/blender/nodes/shader/nodes/node_shader_bsdf_anisotropic.cc:19
+# :src: source/blender/nodes/shader/nodes/node_shader_mapping.cc:25
+# :src: source/blender/nodes/shader/nodes/node_shader_particle_info.cc:17
+# :src: source/blender/nodes/shader/nodes/node_shader_vector_rotate.cc:25
+msgid "potato"
+msgstr "Khoai tây"
+
+# RefGA
+msgid "pow"
+msgstr "power: mũ"
+
+msgid "presets/"
+msgstr "Sắp Đặt Sẵn/"
+
+msgid "principled_hair(N, absorption, roughness, radial_roughness, coat, offset, IOR)"
+msgstr "tóc/lông_nguyên tắc(N, độ hấp thụ, độ nhám, độ nhám tỏa tròn, lớp tráng bóng, độ lệch, chỉ số khúc xạ)"
+
+# :src: bpy.types.MovieTrackingCamera.units:'PIXELS'
+msgid "px"
+msgstr "điểm ảnh"
+
+# RefAbbr line_number:15147
+msgid "pydrivers"
+msgstr "các trình điều vận Python"
+
+# term-kind: identifier
+msgid "real_length"
+msgstr "Chiều dài thực"
+
+msgid "register-allusers"
+msgstr "đăng ký toàn bộ người dùng"
+
+# RefGA
+# term-kind: identifier
+msgid "render.resolution_x"
+msgstr "kết xuất.độ phân giải_x"
+
+# RefGA
+# term-kind: identifier
+msgid "render.resolution_y"
+msgstr "kết xuất.độ phân giải_y"
+
+# Added from Clipboard
+msgid "requirements.txt"
+msgstr "phần mềm đòi hỏi, lệ thuộc"
+
+# :src: bpy.types.FluidDomainSettings.domain_resolution
+msgid "res"
+msgstr "độ phân giải"
+
+# RefGA
+# term-kind: identifier
+msgid "resolution_x"
+msgstr "độ phân giải_x"
+
+# RefGA
+# term-kind: identifier
+msgid "rest_mat"
+msgstr "rest-pose matrix: ma trận tư thế nghỉ"
+
+# term-kind: identifier
+msgid "rest_position"
+msgstr "Vị Trí Nghỉ"
+
+# RefGA
+# ^\s*((rig_ui)|(roaoao)|(rotation_[xyz])|(resolution_[xyz])(rest_mat)|(rst)|)\s*$
+# ignoring by: RefConfigRecord
+# term-kind: identifier
+msgid "rotation_x"
+msgstr "xoay chiều_x"
+
+# RefGA
+# ^\s*((rig_ui)|(roaoao)|(rotation_[xyz])|(resolution_[xyz])(rest_mat)|(rst)|)\s*$
+# ignoring by: RefConfigRecord
+# term-kind: identifier
+msgid "rotation_y"
+msgstr "xoay chiều_y"
+
+# RefGA
+# ^\s*((rig_ui)|(roaoao)|(rotation_[xyz])|(resolution_[xyz])(rest_mat)|(rst)|)\s*$
+# ignoring by: RefConfigRecord
+# term-kind: identifier
+msgid "rotation_z"
+msgstr "xoay chiều_z"
+
+msgid "sRGB"
+msgstr "standard Red, Green, Blue: Đỏ, Lục, Lam tiêu chuẩn"
+
+# RefAST
+# term-kind: identifier
+msgid "scene_linear"
+msgstr "cảnh_tuyến tính"
+
+# RefQuotedText
+msgid "screw hardware example.blend"
+msgstr "ví dụ ốc vít phần cứng.blend"
+
+# RefQuotedText
+msgid "screw spring example.blend"
+msgstr "ví dụ ốc vít lò xo.blend"
+
+# RefGA
+# term-kind: identifier
+msgid "search_path"
+msgstr "đường dẫn lùng tìm"
+
+# RefGA
+msgid "self"
+msgstr "bản thân"
+
+# RefGA
+msgid "setmessage"
+msgstr "thiết lập tin nhắn"
+
+# term-kind: identifier
+msgid "shade_smooth"
+msgstr "Tô bóng mịn màng"
+
+# RefGA
+# term-kind: identifier
+msgid "sharp_face"
+msgstr "bề mặt sắc cạnh"
+
+# :src: Preset from sss
+# :src: bpy.types.VIEW3D_PT_mask
+msgid "skin1"
+msgstr "Da1"
+
+# :src: Preset from sss
+# :src: bpy.types.VIEW3D_PT_mask
+msgid "skin2"
+msgstr "Da2"
+
+# RefGA
+msgid "smoothstep"
+msgstr "phân bước mịn màng"
+
+# Added from Clipboard
+msgid "sp30"
+msgstr "split edge at 30%: tách chia cạnh ở vị trí 30%"
+
+# term-kind: identifier
+msgid "speed_factor"
+msgstr "Hệ số tốc độ"
+
+msgid "spider-script"
+msgstr "tập lệnh-con nhện"
+
+# RefGA
+# ^(([A-Za-z][\w\_\-\.]*)[\({](([^\,\s\(\)]+)(((,\s?))([^\,\s\(\)]+))*)*[\)}])$
+# ignoring by: RefConfigRecord
+msgid "square(frame)"
+msgstr "mũ hai(khung hình)"
+
+# RefGA
+msgid "start-console"
+msgstr "khởi động-bàn giao tiếp"
+
+msgid "startup/"
+msgstr "Khởi Động/"
+
+msgid "subversion"
+msgstr "Svn: Phần mềm quản lý các thay đổi trong mã nguồn"
+
+# term-kind: identifier
+msgid "surface_uv_coordinate"
+msgstr "Tọa độ UV của bề mặt"
+
+# RefQuotedText
+# term-kind: identifier
+msgid "sword.L"
+msgstr "kiếm.Trái"
+
+# RefQuotedText
+# term-kind: identifier
+msgid "sword.R"
+msgstr "kiếm.Phải"
+
+# RefGA
+msgid "sys.argv"
+msgstr "system.argument vector: véctơ đối số của hệ thống"
+
+# RefGA
+msgid "sys.path"
+msgstr "đường dẫn hệ thống"
+
+# RefGA
+msgid "sys.stdin"
+msgstr "system.standard in: đầu vào tiêu chuẩn của hệ thống"
+
+msgid "tap"
+msgstr "gõ phím"
+
+msgid "tex"
+msgstr "Chất liệu"
+
+msgid "texel"
+msgstr "điểm ảnh chất liệu"
+
+msgid "text3D"
+msgstr "Văn Bản 3D"
+
+# RefGA
+msgid "trunc"
+msgstr "cắt cụt phần thập phân, biến số thập phân thành số nguyên"
+
+# RefTextBracketted
+msgid "turn"
+msgstr "chuyển hướng, rẽ"
+
+msgid "unregister-allusers"
+msgstr "hủy đăng ký toàn bộ người dùng"
+
+# term-kind: identifier
+msgid "upper_arm"
+msgstr "cánh tay trên"
+
+# :src: source/blender/blenkernel/intern/fcurve_driver.c:863
+# :src: source/blender/blenkernel/intern/fcurve_driver.c:864
+# :src: source/blender/blenkernel/intern/fcurve_driver.c:866
+# :src: source/blender/blenkernel/intern/fcurve_driver.c:867
+msgctxt "Action"
+msgid "var"
+msgstr "Biến số"
+
+# RefGA
+# ^({[^{}]+})([\.\\\/\w\W]+)$
+# ignoring by: RefConfigRecord
+msgid "{BLENDER_SYSTEM_SCRIPTS}/startup/bl_app_templates_system"
+msgstr "{TẬP LỆNH HỆ THỐNG của BLENDER}/khởi động/bản mẫu ứng dụng hệ thống của blender"
+
+# RefGA
+# ^({[^{}]+})([\.\\\/\w\W]+)$
+# ignoring by: RefConfigRecord
+msgid "{BLENDER_USER_SCRIPTS}/startup/bl_app_templates_user"
+msgstr "{CÁC TẬP LỆNH NGƯỜI DÙNG của BLENDER}/khởi động/bản mẫu ứng dụng người dùng của blender"
+
+# RefGA
+# ^({[^{}]+})([\.\\\/\w\W]+)$
+# ignoring by: RefConfigRecord
+msgid "{base path}/{file name}{frame number}.{extension}"
+msgstr "{đường dẫn cơ sở}/{tên tập tin}{số khung hình}.{đuôi định dạng}"
+
+# RefGA
+msgid "|BLENDER_VERSION|"
+msgstr "|SỐ PHIÊN BẢN của BLENDER|"
+
+# RefGA
+msgid "~/.blender/|BLENDER_VERSION|/config/startup.blend"
+msgstr "~/.blender/|SỐ PHIÊN BẢN của BLENDER|/cấu hình/khởi động.blend"
+
+# RefGA
+msgid "~/blender_docs/toos_maintenance"
+msgstr "~/tài liệu về blender/các công cụ bảo trì"
+
+# RefGA
+msgid "~/software"
+msgstr "~/phần mềm"
+
+# Added from Clipboard
+msgid "[Action Stash]"
+msgstr "[Hành Động Cất Giữ]"
+
+# Added from Clipboard
+msgid "Fortune"
+msgstr "May Mắn"
+
+# Added from Clipboard
+msgid "TRS"
+msgstr "Translation, Rotation, Scale: Dịch chuyển, Xoay chiều, Tỷ lệ"
+
+# 'field_name', 'advanced/command_line/arguments'
+msgid "TMPDIR"
+msgstr "Temporary Directory: Thư Mục Tạm Thời"
+
+# 'field_name', 'advanced/command_line/arguments'
+msgid "BLENDER_USER_DATAFILES"
+msgstr ":abbr:`BLENDER_USER_DATAFILES (Tập tin dữ liệu người dùng của Blender)`"
+
+msgid "debug-depsgraph-uid"
+msgstr "điều tra lỗi chỉ danh của đồ thị phụ thuộc"
+
+# Register UNTRANSLATED: ('RefGA', 56550) [RefGA]
+# msgid "``--debug-depsgraph-uid``"
+# msgstr ""
+msgid "--debug-depsgraph-uid"
+msgstr "điều tra lỗi chỉ danh của đồ thị phụ thuộc"
+
+# Register UNTRANSLATED: ('RefGA', 56584) [RefGA]
+# msgid "``--debug-gpu-compile-shaders``"
+# msgstr ""
+msgid "--debug-gpu-compile-shaders"
+msgstr "điều tra lỗi các bộ tô bóng mà GPU biên dịch"
+
+msgid "--cycles-device"
+msgstr "\"``--cycles-device`` ``<device>``\""
+
+msgid "<device>"
+msgstr "<Thiết Bị>"
+
+# Untranslated by server!
+msgid "website"
+msgstr "trang mạng"
+
+# Register UNTRANSLATED: ('RefTextRepeat', 57615) [RefTextRepeat]
+# msgid "tagline"
+# msgstr ""
+msgid "tagline"
+msgstr "dòng đánh dấu"
+
+# 'term', 'interface/controls/nodes/parts'
+# Register UNTRANSLATED: ('RefTextBracketted', 28048) [RefTextBracketted]
+# msgid "Material (salmon)"
+# msgstr "Nguyên Vật Liệu (Material) (salmon)"
+msgid "salmon"
+msgstr ""
+
+# Register UNTRANSLATED: ('RefTextRepeat', 57570) [RefTextRepeat]
+# msgid "schema_version"
+# msgstr ""
+msgid "schema_version"
+msgstr "phiên bản kế hoạch"
+
+# 'term', 'addons/add_curve/extra_objects'
+# Register UNTRANSLATED: ('RefTextRepeat', 50690) [RefTextRepeat]
+# msgid "Torus Knots, by Marius Giurgi (DolphinDream), testscreenings"
+# msgstr "nút Thắt Hình Xuyến bởi Marius Giurgi [DolphinDream], giới thiệu thử nghiệm (Torus Knots, by Marius Giurgi [DolphinDream], testscreenings)"
+msgid "testscreenings"
+msgstr ""
+
+# 'term', 'render/color_management'
+# Register UNTRANSLATED: ('RefGA', 57131) [RefGA]
+# msgid "``default_sequencer``"
+# msgstr ""
+# term-kind: identifier
+msgid "default_sequencer"
+msgstr "trình phối hình_mặc định"
+
+# 'term', 'render/color_management'
+# Register UNTRANSLATED: ('RefGA', 57127) [RefGA]
+# msgid "``default_float``"
+# msgstr ""
+# term-kind: identifier
+msgid "default_float"
+msgstr "mặc định_số thực"
+
+# 'term', 'render/color_management'
+# Register UNTRANSLATED: ('RefGA', 57123) [RefGA]
+# msgid "``default_byte``"
+# msgstr ""
+# term-kind: identifier
+msgid "default_byte"
+msgstr "mặc định_byte"
+
+# 'term', 'render/color_management'
+# Register UNTRANSLATED: ('RefGA', 57111) [RefGA]
+# msgid "``color_picking``"
+# msgstr ""
+# term-kind: identifier
+msgid "color_picking"
+msgstr "tuyển chọn_màu"
+
+# Register UNTRANSLATED: ('RefTextRepeat', 57340) [RefTextRepeat]
+# msgid "blender_version_min"
+# msgstr ""
+msgid "blender_version_min"
+msgstr "phiên bản blender tối thiểu"
+
+# Register UNTRANSLATED: ('RefTextRepeat', 57337) [RefTextRepeat]
+# msgid "blender_version_max"
+# msgstr ""
+msgid "blender_version_max"
+msgstr "phiên bản blender tối đa"
+
+# 'term', 'advanced/scripting/addon_tutorial'
+# Register UNTRANSLATED: ('RefGA', 57091) [RefGA]
+# msgid "``bl_info``"
+# msgstr ""
+msgid "bl_info"
+msgstr "thông tin blender"
+
+# 'title', 'addons/rigging/rigify/rig_types/basic'
+# Register UNTRANSLATED: ('RefTextRepeat', 57331) [RefTextRepeat]
+# msgid "basic.super_copy"
+# msgstr ""
+msgid "basic.super_copy"
+msgstr "basic.raw_copy"
+
+# 'title', 'addons/rigging/rigify/rig_types/basic'
+# Register UNTRANSLATED: ('RefTextRepeat', 57327) [RefTextRepeat]
+# msgid "basic.raw_copy"
+# msgstr ""
+msgid "basic.raw_copy"
+msgstr "cơ_bản.bản_sao_thô"
+
+# 'title', 'addons/rigging/rigify/rig_types/basic'
+# Register UNTRANSLATED: ('RefTextRepeat', 57323) [RefTextRepeat]
+# msgid "basic.pivot"
+# msgstr ""
+msgid "basic.pivot"
+msgstr "cơ bản.điểm tựa"
+
+# 'title', 'addons/rigging/rigify/rig_types/basic'
+# Register UNTRANSLATED: ('RefTextRepeat', 57319) [RefTextRepeat]
+# msgid "basic.copy_chain"
+# msgstr ""
+# term-kind: identifier
+msgid "basic.copy_chain"
+msgstr "cơ bản.sao_chép_dây chuyền"
+
+# 'term', 'render/shader_nodes/input/attribute'
+# Register UNTRANSLATED: ('RefGA', 57107) [RefGA]
+# msgid "``camera.data.angle_x``, ``camera.data.angle_y``,"
+# msgstr ""
+# term-kind: identifier
+msgid "camera.data.angle_y"
+msgstr "máy quay phim.dữ liệu.gócg_y"
+
+# 'term', 'render/shader_nodes/input/attribute'
+# Register UNTRANSLATED: ('RefGA', 57107) [RefGA]
+# msgid "``camera.data.angle_x``, ``camera.data.angle_y``,"
+# msgstr ""
+# term-kind: identifier
+msgid "camera.data.angle_x"
+msgstr "máy quay phim.dữ liệu.gócg_x"
+
+# 'term', 'editors/python_console'
+# Register UNTRANSLATED: ('RefGA', 57099) [RefGA]
+# msgid "``bpy.context.object`` or ``bpy.context.active_object``"
+# msgstr "``bpy.context.object`` hoặc (or) ``bpy.context.active_object``"
+msgid "bpy.context.object"
+msgstr "bpy.ngữ cảnh.đối tượng"
+
+# 'term', 'editors/python_console'
+# Register UNTRANSLATED: ('RefGA', 57099) [RefGA]
+# msgid "``bpy.context.object`` or ``bpy.context.active_object``"
+# msgstr "``bpy.context.object`` hoặc (or) ``bpy.context.active_object``"
+msgid "bpy.context.active_object"
+msgstr "bpy.ngữ cảnh.đối tượng_đang hoạt động"
+
+# Register UNTRANSLATED: ('RefGA', 53014) [RefGA]
+# msgid "User Preferences and ``__package__``"
+# msgstr ""
+msgid "__package__"
+msgstr "__gói_phần_mềm__"
+
+# 'term', 'advanced/app_templates'
+# Register UNTRANSLATED: ('RefGA', 57079) [RefGA]
+# msgid "``__init__.py``"
+# msgstr ""
+msgid "__init__.py"
+msgstr "__khởi thủy__.py"
+
+# 'field_name', 'compositing/types/color/mix/combine_color'
+# 'field_name', 'compositing/types/color/mix/separate_color'
+# Register UNTRANSLATED: ('RefTextRepeat', 55718) [RefTextRepeat]
+# msgid "YCbCrA"
+# msgstr ""
+msgid "YCbCrA"
+msgstr ":abbr:`YCbCrA (Luminance=Y, Chrominance Blue=Cb, Chrominance Red=Cr, A=Alpha: Độ Sáng, Sắc Màu Lam, Sắc Màu Đỏ, Alpha)`"
+
+# 'title', 'files/import_export/grease_pencil_svg'
+# Register UNTRANSLATED: ('RefTextBracketted', 42223) [RefTextBracketted]
+# msgid "Scalable Vector Graphics (SVG) as Grease Pencil"
+# msgstr "Đồ Họa Véc Tơ có thể Mở Rộng [SVG] thành Bút Chì Dầu (Scalable Vector Graphics [SVG] as Grease Pencil)"
+msgid "SVG"
+msgstr "Scalable Vector Graphics: Đồ Họa Véc Tơ có thể Mở Rộng"
+
+# 'field_name', 'files/media/image_formats'
+# Register UNTRANSLATED: ('RefGA', 57043) [RefGA]
+# msgid "``RLE``"
+# msgstr ""
+msgid "RLE"
+msgstr "Uốn Quăn"
+
+# 'field_name', 'files/media/image_formats'
+# Register UNTRANSLATED: ('RefGA', 57039) [RefGA]
+# msgid "``PXR24``"
+# msgstr ""
+msgid "PXR24"
+msgstr "24-bit data conversion then deflate compression -  Pixar Animation Studios: Chuyển Đổi Dữ Liệu 24-bit sau đó Giảm Nén của Pixar Animation Studios"
+
+# 'field_name', 'files/media/image_formats'
+# Register UNTRANSLATED: ('RefGA', 57035) [RefGA]
+# msgid "``PIZ``"
+# msgstr ""
+msgid "PIZ"
+msgstr "Xoáy"
+
+# 'title', 'files/import_export/grease_pencil_pdf'
+# Register UNTRANSLATED: ('RefTextBracketted', 36540) [RefTextBracketted]
+# msgid "Portable Document Format (PDF) as Grease Pencil"
+# msgstr "Định Dạng Tài Liệu Di Động [PDF] thành Bút Chì Dầu (Portable Document Format [PDF] as Grease Pencil)"
+msgid "PDF"
+msgstr "Portable Document Format: Định Dạng Tài Liệu Di Động"
+
+# term-kind: identifier
+msgid "MinorControl"
+msgstr "Điều Khiển Phụ"
+
+# term-kind: identifier
+msgid "MajorControl"
+msgstr "Điều Khiển Chính"
+
+msgid "<threads>"
+msgstr "<số luồng>"
+
+msgid "<frame>"
+msgstr "<khung hình>"
+
+msgid "--threads"
+msgstr "--số luồng"
+
+msgid "-t 2"
+msgstr ""
+
+msgid "<w>"
+msgstr "<width: chiều rộng>"
+
+msgid "<h>"
+msgstr "<height: chiều cao>"
+
+msgid "<path>"
+msgstr "<đường dẫn>"
+
+msgid "-o"
+msgstr "-output: đầu ra"
+
+msgid "-o /project/renders/frame_#####"
+msgstr "-o /đề án/kết xuất/khung hình_số_#####"
+
+msgid "<frames>"
+msgstr "<số khung hình>"
+
+msgid "<fps_base>"
+msgstr "<cơ_sở_khung_hình/giây>"
+
+msgid "<command>"
+msgstr "<lệnh>"
+
+msgid "--command"
+msgstr "--lệnh"
+
+msgid "--background"
+msgstr "--nền sau"
+
+msgid "<options>"
+msgstr "<các tùy chọn>"
+
+msgid "<name>"
+msgstr "<tên>"
+
+msgid "--scene"
+msgstr "--cảnh"
+
+msgid "<filepath>"
+msgstr "<đường dẫn tập tin>"
+
+msgid "<format>"
+msgstr "<định dạng>"
+
+msgid "-F OPEN_EXR"
+msgstr "-F Open Extended Dynamic Range: Dải Động Mở Rộng Mở"
+
+msgid "<engine>"
+msgstr "<động cơ>"
+
+msgid "--engine"
+msgstr "--động cơ"
+
+msgid "--unregister"
+msgstr "--hủy đăng ký"
+
+msgid "--unregister-allusers"
+msgstr "--hủy đăng ký toàn bộ người dùng"
+
+msgid "--register-allusers"
+msgstr "--đăng ký toàn bộ người dùng"
+
+msgid "<expression>"
+msgstr "<biểu thức>"
+
+msgid "<match>"
+msgstr "<khớp>"
+
+msgid "<level>"
+msgstr "<mức độ>"
+
+msgid "<value>"
+msgstr "<giá trị>"
+
+msgid "<template>"
+msgstr "<bản mẫu>"
+
+# 'field_name', 'editors/preferences/system'
+msgid "oneAPI"
+msgstr "One Application Programming Interface: Giao Diện Lập Trình Ứng Dụng Một"
+
+# 'title', 'addons/import_export/scene_gltf2'
+#, fuzzy
+msgid "glTF 2.0"
+msgstr "Graphics Library Transmission Format: định Dạng Truyền Thông Thư Viện Đồ Họa 2.0"
+
+# Verified abbreviation: Free lossless audio codec option in Blender.
+#: manual/files/media/video_formats.rst:259
+msgid "FLAC"
+msgstr "Free Lossless Audio Codec: Bộ Hóa Giải Mã Âm Thanh Không Mất Mát Tự Do"
+
+# 'title', 'addons/mesh/tinycad'
+msgid "XALL"
+msgstr "Cut All: Giao Cắt Toàn Bộ"
+
+msgid "CbCrA"
+msgstr "Độ Sáng(Y), Màu Lam (Cb), Màu Đỏ (Cr)"
+
+msgid "userpref.blend"
+msgstr "cài đặt sở thích người dùng.blend"
+
+msgid "startup.blend"
+msgstr "khởi động.blend"
+
+# term-kind: identifier
+msgid "path:ray_length"
+msgstr "đường dẫn:chiều dài của tia xạ"
+
+msgid "particle:velocity"
+msgstr "hạt:tốc lực"
+
+msgid "particle:size"
+msgstr "hạt:kích thước"
+
+msgid "particle:location"
+msgstr "hạt:vị trí"
+
+msgid "particle:lifetime"
+msgstr "hạt:tuổi thọ"
+
+msgid "particle:index"
+msgstr "hạt:chỉ số"
+
+# term-kind: identifier
+msgid "angular_velocity"
+msgstr "tốc lực_góc"
+
+# term-kind: identifier
+msgid "particle:angular_velocity"
+msgstr "hạt:tốc lực_góc"
+
+msgid "`particle:age"
+msgstr "hạt:tuổi thọ"
+
+msgid "particle:age"
+msgstr "hạt:tuổi thọ"
+
+msgid "object:random"
+msgstr "đối tượng:ngẫu nhiên"
+
+msgid "material:index"
+msgstr "nguyên vật liệu:chỉ số"
+
+msgid "geom:uv"
+msgstr "hình học:uv"
+
+msgid "geom:undisplaced"
+msgstr "hình học:chưa dịch hình"
+
+msgid "trianglevertices"
+msgstr "điểm đỉnh tam giác"
+
+msgid "geom:trianglevertices"
+msgstr "hình học:điểm đỉnh tam giác"
+
+msgid "geom:tangent"
+msgstr "hình học:tiếp tuyến"
+
+msgid "polyvertices"
+msgstr "điểm đỉnh đa giác`"
+
+msgid "geom:polyvertices"
+msgstr "hình học:điểm đỉnh đa giác"
+
+# term-kind: identifier
+msgid "point_random"
+msgstr "điểm_ngẫu nhiên"
+
+# term-kind: identifier
+msgid "geom:point_random"
+msgstr "hình học:điểm_ngẫu nhiên"
+
+# term-kind: identifier
+msgid "point_radius"
+msgstr "bán kính_điểm"
+
+# term-kind: identifier
+msgid "geom:point_radius"
+msgstr "hình học:bán kính_điểm"
+
+# term-kind: identifier
+msgid "point_position"
+msgstr "vị trí_điểm"
+
+# term-kind: identifier
+msgid "geom:point_position"
+msgstr "hình học:vị trí_điểm"
+
+msgid "numpolyvertices"
+msgstr "số điểm đỉnh của đa giác"
+
+msgid "geom:numpolyvertices"
+msgstr "hình học:số điểm đỉnh của đa giác"
+
+msgid "geom:name"
+msgstr "hình học:tên"
+
+# term-kind: identifier
+msgid "is_smooth"
+msgstr "là mịn màng"
+
+# term-kind: identifier
+msgid "geom:is_smooth"
+msgstr "hình học:là mịn màng"
+
+# term-kind: identifier
+msgid "is_point"
+msgstr "là điểm"
+
+# term-kind: identifier
+msgid "geom:is_point"
+msgstr "hình học:là điểm"
+
+# term-kind: identifier
+msgid "is_curve"
+msgstr "là đường cong"
+
+# term-kind: identifier
+msgid "geom:is_curve"
+msgstr "hình học:là đường cong"
+
+msgid "geom:generated"
+msgstr "hình học:do máy sinh tạo"
+
+# term-kind: identifier
+msgid "dupli_uv"
+msgstr "uv của bản nhân đôi"
+
+# term-kind: identifier
+msgid "geom:dupli_uv"
+msgstr "hình học:uv của bản nhân đôi"
+
+# term-kind: identifier
+msgid "dupli_generated"
+msgstr "được sinh tạo của bản nhân đôi"
+
+# term-kind: identifier
+msgid "geom:dupli_generated"
+msgstr "hình học:được sinh tạo của bản nhân đôi"
+
+# term-kind: identifier
+msgid "curve_thickness"
+msgstr "chiều dày của đường cong"
+
+# term-kind: identifier
+msgid "geom:curve_thickness"
+msgstr "hình học:chiều dày của đường cong"
+
+# term-kind: identifier
+msgid "curve_tangent_normal"
+msgstr "pháp tiếp tuyến của đường cong"
+
+# term-kind: identifier
+msgid "geom:curve_tangent_normal"
+msgstr "hình học:pháp tiếp tuyến của đường cong"
+
+# term-kind: identifier
+msgid "curve_length"
+msgstr "chiều dài của đường cong"
+
+# term-kind: identifier
+msgid "geom:curve_length"
+msgstr "hình học:chiều dài của đường cong"
+
+# term-kind: identifier
+msgid "curve_intercept"
+msgstr "điểm giao cắt của đường cong"
+
+# term-kind: identifier
+msgid "geom:curve_intercept"
+msgstr "hình học:điểm giao cắt của đường cong"
+
+msgid "file.blend"
+msgstr "tập tin.blend"
+
+# term-kind: identifier
+msgid "world.color"
+msgstr "thế giới.màu sắc"
+
+# term-kind: identifier
+msgid "aces_interchange"
+msgstr "trao đổi_aces"
+
+msgid "[[ string widget = \"boolean\" ]]"
+msgstr "[[ thành tố điều khiển chuỗi ký tự  = \"bool\""
+
+msgid "[[ string widget = \"checkbox\" ]]"
+msgstr "[[ thành tố điều khiển chuỗi ký tự = \"hộp kiểm\" ]]"
+
+msgid "[[ string widget = \"null\" ]]"
+msgstr "[[ thành tố điều khiển chuỗi ký tự = \"không\" ]]"
+
+msgid "[[ string label = \"My Label\" ]]"
+msgstr "[[ nhãn hiệu chuỗi ký tự = \"Nhãn Hiệu của Tôi\" ]]"
+
+msgid "DIR"
+msgstr "đường dẫn tới thư mục"
+
+# term-kind: identifier
+msgid "MajorRadius"
+msgstr "Bán Kính Chính"
+
+# term-kind: identifier
+msgid "MinorRadius"
+msgstr "Bán Kính Phụ"
+
+msgid "/EXIT"
+msgstr "/Thoát"
+
+msgid "./scripts/templates_osl/*.osl"
+msgstr "./tập lệnh/khuôn mẫu_osl/*.osl"
+
+msgid "./scripts/startup/*.py"
+msgstr "./tập lệnh/khởi động/*.py"
+
+msgid "./scripts/presets/{preset}/*.py"
+msgstr "./tập lệnh/sắp đặt sẵn/{sắp đặt sẵn}/*.py"
+
+msgid "./scripts/modules/*.py"
+msgstr "./tập lệnh/mô-đun/*.py"
+
+msgid "./scripts/addons/*.py"
+msgstr "./tập lệnh/trình bổ sung/*.py"
+
+msgid "./scripts/addons/modules/*.py"
+msgstr "./tập lệnh/trình bổ sung/mô-đun/*.py"
+
+msgid "./scripts/addons_contrib/*.py"
+msgstr "./tập lệnh/trình bổ sung_cống hiến/*.py"
+
+msgid "./scripts/addons_contrib/modules/*.py"
+msgstr "./tập lệnh/trình bổ sung_cống hiến/mô-đun/*.py"
+
+msgid "./config/userpref.blend"
+msgstr "./cấu hình/sở thích người dùng.blend"
+
+msgid "./config/startup.blend"
+msgstr "./cấu hình/khởi động.blend"
+
+msgid "./config/recent-files.txt"
+msgstr "./cấu hình/tập tin-gần đây.txt"
+
+msgid "./config/bookmarks.txt"
+msgstr "./cấu hình/dấu trang.txt"
+
+msgid "./config/ ..."
+msgstr "./cấu hình/ ..."
+
+msgid "./datafiles/ ..."
+msgstr "./các tập tin dữ liệu/ ..."
+
+msgid "./scripts/ ..."
+msgstr "./tập lệnh/ ..."
+
+msgid "./autosave/ ..."
+msgstr "./tự động lưu/ ..."
+
+msgid "--start-console"
+msgstr "--khởi động-bàn giao tiếp"
+
+msgid "-E CYCLES"
+msgstr "-Động Cơ CYCLES"
+
+# 'title', 'addons/rigging/rigify/rig_types/spines'
+msgid "spines.super_spine"
+msgstr "xương sống.xương sống_cao cấp"
+
+# 'title', 'addons/rigging/rigify/rig_types/spines'
+msgid "spines.super_head"
+msgstr "xương sống.đầu_cao cấp"
+
+# 'title', 'addons/rigging/rigify/rig_types/spines'
+msgid "spines.basic_tail"
+msgstr "xương sống.đuôi_cơ bản"
+
+# 'title', 'addons/rigging/rigify/rig_types/spines'
+msgid "spines.basic_spine"
+msgstr "xương sống.xương sống_cơ bản"
+
+# 'title', 'addons/rigging/rigify/rig_types/skin'
+#, fuzzy
+msgid "skin.transform.basic"
+msgstr "da.biến hóa.cơ bản"
+
+# 'title', 'addons/rigging/rigify/rig_types/skin'
+msgid "skin.stretchy_chain"
+msgstr "da.dây chuyền_kéo giãn"
+
+# 'title', 'addons/rigging/rigify/rig_types/skin'
+msgid "skin.glue"
+msgstr "da.dính"
+
+# 'title', 'addons/rigging/rigify/rig_types/skin'
+# term-kind: identifier
+msgid "skin.basic_chain"
+msgstr "da.dây chuyền_cơ bản"
+
+# 'title', 'addons/rigging/rigify/rig_types/skin'
+msgid "skin.anchor"
+msgstr "da.neo chốt"
+
+msgid "server-generate"
+msgstr "sinh tạo danh sách gói cho máy chủ"
+
+msgid "splash.png"
+msgstr "màn hình chào đón.png"
+
+msgid "object:location"
+msgstr "đối tượng:vị trí"
+
+msgid "object:index"
+msgstr "đối tượng:chỉ số"
+
+msgid "string label"
+msgstr "văn bản nhãn hiệu"
+
+msgid "string widget"
+msgstr "thành tố điều khiển văn bản"
+
+msgid "Read prefs: {DIR}/userpref.blend"
+msgstr "Đọc các cấu hình trong: {đường dẫn tới thư mục}/sở thích người dùng.blend"
+
+msgid "<sx>"
+msgstr "<screen x=x của màn hình>"
+
+msgid "<sy>"
+msgstr "<screen y=y của màn hình>"
+
+# Verified abbreviation: Uncompressed digital audio option in Blender.
+#: manual/files/media/video_formats.rst:268
+msgid "PCM"
+msgstr "Pulse Code Modulation: Điều Chế Mã Xung"
+
+# 'field_name', 'editors/preferences/system'
+msgid "WASAPI"
+msgstr ":abbr:`WASAPI (Windows Audio Session API: API cho Phiên sử dụng Âm Thanh trên Windows)`"
+
+# 'field_name', 'render/shader_nodes/shader/glass'
+# 'field_name', 'render/shader_nodes/shader/glossy'
+# 'field_name', 'render/shader_nodes/shader/metallic'
+# 'field_name', 'render/shader_nodes/shader/principled'
+# 'field_name', 'render/shader_nodes/shader/refraction'
+msgid "GGX"
+msgstr "Ground Glass Microfacet Distribution: Hàm Phân Phối Vi Diện Kính Mờ"
+
+# 'title', 'editors/preferences/input'
+# 'field_name', 'editors/preferences/keymap'
+# 'term', 'glossary/index'
+msgid "NDOF"
+msgstr "N-Degrees of Freedom: N-Góc Độ Tự Do"
+
+#: ../../manual/addons/rigging/rigify/rig_types/face.rst:25
+#, fuzzy
+msgid "face.skin_eye"
+msgstr "mặt.da_mắt"
+
+#: ../../manual/addons/rigging/rigify/rig_types/face.rst:53
+msgid "face.skin_jaw"
+msgstr "mặt.da_hàm"
+
+#: ../../manual/addons/rigging/rigify/rig_types/faces.rst:9
+msgid "faces.super_face"
+msgstr "các mặt.mặt_cao cấp"
+
+#: ../../manual/addons/rigging/rigify/rig_types/limbs.rst:223
+msgid "limbs.spline_tentacle"
+msgstr "các chi thể.xúc tu_chốt trục"
+
+# term-kind: identifier
+msgid "addons_core"
+msgstr "trình bổ sung cốt lõi"
+
+msgid "BLENDER_SYSTEM_EXTENSIONS"
+msgstr ":abbr:`BLENDER_SYSTEM_EXTENSIONS (Các trình mở rộng hệ thống của Blender)`"
+
+msgid "Directory for system extensions repository"
+msgstr "Thư mục lưu trữ trỉnh mở rộng hệ thống"
+
+msgid "Directory to replace bundled Python libraries"
+msgstr "Thư mục thay thế các thư viện Python vốn được đóng gói cùng"
+
+msgid "Extensions Command Line Arguments"
+msgstr "Tham Số Dòng Lệnh cho các Trình Mở Rộng"
+
+msgid "positional arguments"
+msgstr "các đối số tuân theo vị trí"
+
+msgid "SOURCE_PATH"
+msgstr "ĐƯỜNG_DẪN_MÃ_NGUỒN"
+
+# term-kind: identifier
+msgid "blender_version"
+msgstr "phiên bản blender"
+
+#: ../../manual/advanced/extensions/getting_started.rst:202
+msgid "``[build.generated]``"
+msgstr "\":abbr:`[build.generated] (do máy sinh tạo)`\""
+
+msgid "debug-gpu-scope-capture"
+msgstr "điều tra lỗi nắm bắt phạm vi đơn vị xử lý đồ họa"
+
+msgid "meta-rigs"
+msgstr "các giàn điều khiển mẫu"
+
+msgid "WYSIWYG"
+msgstr "What You See Is What You Get: Trước Sau Như Một"
+
+# term-kind: identifier
+msgid "CTRL:"
+msgstr "Control: Xương Điều Khiển"
+
+# term-kind: identifier
+msgid "DEF:"
+msgstr "Deformation: Xương Biến Dạng"
+
+msgid "face.basic_tongue"
+msgstr "mặt.lưỡi_cơ bản"
+
+msgid "super_face"
+msgstr "mặt_cao cấp"
+
+msgid "``.T``"
+msgstr "Top: Đỉnh"
+
+msgid "``.B``"
+msgstr "Bottom: Đáy"
+
+msgid "``injected`` (special)"
+msgstr "``bơm vào`` (đặc biệt)"
+
+#: ../../manual/addons/rigging/rigify/rig_types/basic.rst:62
+msgid "``held_object``"
+msgstr "``vật nắm giữ``"
+
+msgid "``ORG-``"
+msgstr "Original/Reference Bone: Xương Gốc từ Giàn Điều Khiển Mẫu/Tham Chiếu"
+
+msgid "@"
+msgstr "a-còng"
+
+msgid "CTRL"
+msgstr "Control bone: Xương Điều Khiển"
+
+msgid ".T/.B"
+msgstr "Top/Bottom: Đỉnh/Đáy"
+
+msgid ".L/.R"
+msgstr "Left/Right: Trái/Phải"
+
+msgid "sorted"
+msgstr "sắp xếp trật tự"
+
+msgid "B-Bones"
+msgstr "Bendy Bones: Xương-dẻo"
+
+msgid "Spec"
+msgstr "Specularity: Phản Xạ Chuẩn"
+
+# term-kind: identifier
+msgid "KHR_materials_iridescence"
+msgstr "ánh ngũ sắc của chất liệu KHR"
+
+msgid "1 - (alpha < cutoff)"
+msgstr "1 - (alpha < giá trị ngắt)"
+
+#: ../../manual/addons/3d_view/vr_scene_inspection.rst:144 ../../manual/addons/import_export/scene_gltf2.rst:587 ../../manual/addons/rigging/rigify/index.rst:29 ../../manual/files/media/image_formats.rst:28
+msgid "Extensions"
+msgstr "Các Trình/Tính Năng/Định Dạng Mở Rộng"
+
+msgid "jpg"
+msgstr "Joint Photographic Experts Group: Nhóm chuyên gia hợp nhất về nhiếp ảnh"
+
+msgid "disable-liboverride-auto-resync"
+msgstr "Vô hiệu hóa tính năng tự động tái đồng bộ vượt quyền thư viện"
+
+#: ../../manual/advanced/command_line/arguments.rst
+#, fuzzy
+msgid "BLENDER_OCIO"
+msgstr "OpenColorIO của Blender"
+
+#: ../../manual/advanced/command_line/arguments.rst
+#, fuzzy
+msgid "SPNAV_SOCKET"
+msgstr "Ổ Cắm chuột Space Navigator"
+
+#: ../../manual/advanced/extensions/getting_started.rst
+msgid "paths_exclude_pattern"
+msgstr "kiểu_mẫu_loại_trừ_đường dẫn"
+
+#: ../../manual/advanced/extensions/getting_started.rst
+#, fuzzy
+msgid "wheels"
+msgstr "gói wheel"
+
+msgid "Required values"
+msgstr "Các giá trị đòi hỏi"
+
+msgid "TDR"
+msgstr "Timeout Detection and Recovery: Phát Hiện và Khôi Phục khi Quá Thời Gian"
+
+# context: OpenEXR codec option; lossless high-throughput JPEG 2000 compression.
+# evidence: https://jpeg.org/jpeg2000/htj2k.html
+#: manual/files/media/image_formats.rst:376
+msgid "HTJ2K"
+msgstr "High-Throughput JPEG 2000: JPEG 2000 Thông Lượng Cao"
+
+# context: Blender video-codec choice; WebM container with VP9 video codec.
+# evidence: https://www.webmproject.org/docs/container/ | https://www.webmproject.org/about/faq/
+#: manual/files/media/video_formats.rst:112
+msgid "WEBM / VP9"
+msgstr "WebM Container / VP9 Video Codec: Vỏ Chứa WebM / Bộ Hóa Giải Mã Video VP9"
+
+# context: Avid intermediate-editing high-definition video codec.
+# evidence: https://kb.avid.com/pkb/articles/en_US/White_Paper/Avid-DNx-naming-scheme-and-data-rates | https://www.adobe.com/creativecloud/file-types/video/codec/dnxhd.html
+#: manual/files/media/video_formats.rst:118
+msgid "DNxHD"
+msgstr "Digital Nonlinear Extensible High Definition: Độ Phân Giải Cao Kỹ Thuật Số Phi Tuyến Mở Rộng"
+
+# context: DXF importer coordinate-system code; historic EPSG organization name.
+# evidence: https://www.iogp.org/workstreams/engineering/geomatics/geomatics-committee-overview/
+#: manual chunk 166: DXF importer EPSG/SRID paragraph
+msgid "EPSG"
+msgstr "European Petroleum Survey Group: Nhóm Khảo Sát Dầu Khí Châu Âu"
+
+# context: Image orientation and digital-camera metadata.
+# evidence: https://www.cipa.jp/e/std/std-sec.html
+#: manual/files/media/image_formats.rst:449
+msgid "EXIF"
+msgstr "Exchangeable Image File Format: Định Dạng Tập Tin Hình Ảnh Có Thể Trao Đổi"
+
+# context: Geospatial coordinate conversion and map-data services.
+# evidence: https://www.usgs.gov/faqs/what-a-geographic-information-system-gis
+#: manual chunk 166: Pyproj/PROJ and GIS paragraph
+msgid "GIS"
+msgstr "Geographic Information System: Hệ Thống Thông Tin Địa Lý"
+
+# context: The .1 low-frequency-effects surround-audio channel.
+# evidence: https://professionalsupport.dolby.com/s/article/Dolby-Atmos-Professional-Glossary
+#: manual/render/output/audio/introduction.rst:31 manual/editors/preferences/system.rst:330
+msgid "LFE"
+msgstr "Low-Frequency Effects: Hiệu Ứng Tần Số Thấp"
+
+# context: EEVEE shadow anti-aliasing; Vietnamese follows INTERFACE_VI.
+# evidence: https://docs.blender.org/manual/en/latest/render/eevee/light_settings.html
+#: manual/render/eevee/light_settings.rst:65 INTERFACE_VI: Blur shadow aliasing using Percentage Closer Filtering
+msgid "PCF"
+msgstr "Percentage Closer Filtering: Bộ Lọc Phần Trăm Gần Hơn"
+
+# context: Four image color channels; existing MAIN_DICT row is not overwritten.
+# evidence: https://wikis.khronos.org/opengl/Image_Format
+#: manual/files/media/image_formats.rst:247 manual/render/output/properties/output.rst:94
+msgid "RGBA"
+msgstr "Red, Green, Blue, Alpha: Đỏ, Lục, Lam, Alpha"
+
+# context: AVI ancestry and multimedia chunked-file format.
+# evidence: https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-
+#: manual/files/media/video_formats.rst:45
+msgid "RIFF"
+msgstr "Resource Interchange File Format: Định Dạng Tập Tin Trao Đổi Tài Nguyên"
+
+# context: EEVEE node Random output algorithm.
+# evidence: https://docs.blender.org/manual/en/latest/render/eevee/limitations/nodes_support.html
+#: manual/render/eevee/limitations/nodes_support.rst:139
+msgid "RNG"
+msgstr "Random Number Generator: Trình Tạo Số Ngẫu Nhiên"
+
+# context: DXF importer spatial-reference-system code and scene property.
+# evidence: https://docs.ogc.org/is/12-128r19/12-128r19.html
+#: manual chunk 166: DXF importer EPSG/SRID paragraph
+msgid "SRID"
+msgstr "Spatial Reference System Identifier: Mã Định Danh Hệ Thống Tham Chiếu Không Gian"
+
+# context: DXF importer latitude/longitude spatial reference system.
+# evidence: https://earth-info.nga.mil/?action=wgs84&dir=wgs84
+#: manual chunk 166: WGS84 as SRID
+msgid "WGS84"
+msgstr "World Geodetic System 1984: Hệ Thống Trắc Địa Thế Giới 1984"
+
+# context: Web3D X3D/VRML2 import/export format.
+# evidence: https://www.web3d.org/x3d/what-x3d/
+#: manual chunk 166: Web3D X3D/VRML2 Blender UI export_format: X3D
+msgid "X3D"
+msgstr "Extensible 3D Graphics: Đồ Họa 3D Mở Rộng Được"
+
+# context: Rigify deformation-bone name prefix; Vietnamese follows INTERFACE_VI.
+# evidence: https://developer.blender.org/docs/features/animation/rigify/rig_class/ | https://projects.blender.org/blender/blender-manual/src/commit/98e03d1da06c1a868d85a5ecc1a74e12c1df321c/manual/animation/keyframes/keying_sets.rst
+#: manual/animation/keyframes/keying_sets.rst: DEF (Deformation) INTERFACE_VI: Deform Bone
+msgid "DEF-"
+msgstr "Deformation Bone: Xương Biến Dạng"
+
+# context: Rigify internal mechanism-bone name prefix.
+# evidence: https://docs.blender.org/manual/en/latest/addons/rigging/rigify/rig_types/basic.html
+#: manual/addons/rigify/rig_types/basic.rst:86
+msgid "MCH-"
+msgstr "Mechanism Bone: Xương Cơ Chế"
+
+# context: Rigify copied original/meta-rig bone name prefix.
+# evidence: https://docs.blender.org/manual/en/latest/addons/rigging/rigify/rig_types/basic.html
+#: manual/addons/rigify/rig_types/basic.rst:80
+msgid "ORG-"
+msgstr "Original Bone: Xương Gốc"
+
+# context: Collection Manager restriction toggle option; one current-corpus occurrence.
+# evidence: https://docs.blender.org/manual/en/2.93/addons/interface/collection_manager.html
+#: Blender Manual 2.93 Collection Manager glossary
+msgid "RTO"
+msgstr "Restriction Toggle Option: Tùy Chọn Bật/Tắt Hạn Chế"
+
+# context: Collection Manager RTO short form; one current-corpus occurrence.
+# evidence: https://docs.blender.org/manual/en/2.93/addons/interface/collection_manager.html
+#: Blender Manual 2.93 Collection Manager glossary
+msgid "EC"
+msgstr "Exclude Checkbox: Hộp Kiểm Loại Trừ"
+
+# context: Collection Manager RTO short form; one current-corpus occurrence.
+# evidence: https://docs.blender.org/manual/en/2.93/addons/interface/collection_manager.html
+#: Blender Manual 2.93 Collection Manager glossary
+msgid "SS"
+msgstr "Selectability: Khả Năng Lựa Chọn"
+
+# context: Collection Manager RTO short form; Vietnamese follows INTERFACE_VI; one current-corpus occurrence.
+# evidence: https://docs.blender.org/manual/en/2.93/addons/interface/collection_manager.html
+#: Blender Manual 2.93 Collection Manager glossary INTERFACE_VI: Visibility
+msgid "VV"
+msgstr "Visibility: Ẩn-Hiện/Tầm Nhìn"
+
+# context: Collection Manager RTO short form; one current-corpus occurrence.
+# evidence: https://docs.blender.org/manual/en/2.93/addons/interface/collection_manager.html
+#: Blender Manual 2.93 Collection Manager glossary
+msgid "RR"
+msgstr "Renderability: Khả Năng Kết Xuất"
+
+# context: Collection Manager RTO short form; Vietnamese follows INTERFACE_VI; one current-corpus occurrence.
+# evidence: https://docs.blender.org/manual/en/2.93/addons/interface/collection_manager.html
+#: Blender Manual 2.93 Collection Manager glossary INTERFACE_VI: Holdout
+msgid "HH"
+msgstr "Holdout: Giữ Chỗ"
+
+# Verified abbreviation: Blender video codec; H.264 is the ITU-T H-series recommendation identifier, while Advanced Video Coding is the standard's title.
+#: manual/files/media/video_formats.rst:105
+msgid "H.264"
+msgstr "International Telecommunication Union – Telecommunication Standardization Sector Recommendation H.264, Advanced Video Coding: Khuyến Nghị H.264, Mã Hóa Video Cao Cấp, của Liên Minh Viễn Thông Quốc Tế – Bộ Phận Tiêu Chuẩn Hóa Viễn Thông"
+
+# Verified abbreviation: First of two abbreviations in Blender's H.265 / HEVC codec label; H.265 is the ITU-T H-series recommendation identifier, number 265, in the H.260-H.279 moving-video-coding range.
+#: manual/files/media/video_formats.rst:109
+msgid "H.265"
+msgstr "International Telecommunication Union – Telecommunication Standardization Sector Recommendation H.265: Khuyến Nghị H.265 của Liên Minh Viễn Thông Quốc Tế – Bộ Phận Tiêu Chuẩn Hóa Viễn Thông"
+
+# Verified abbreviation: Second of two abbreviations in Blender's H.265 / HEVC codec label.
+#: manual/files/media/video_formats.rst:109
+msgid "HEVC"
+msgstr "High Efficiency Video Coding: Mã Hóa Video Hiệu Suất Cao"
+
+# Verified abbreviation: Dolby Digital audio codec option in Blender.
+#: manual/files/media/video_formats.rst:257
+msgid "AC3"
+msgstr "Audio Codec 3: Bộ Hóa Giải Mã Âm Thanh 3"
+
+# Verified abbreviation: MPEG-1 Layer II lossy audio codec option in Blender.
+#: manual/files/media/video_formats.rst:261
+msgid "MP2"
+msgstr "MPEG-1 Audio Layer II: Âm Thanh MPEG-1 Tầng II"
+
+# Verified abbreviation: First part of Blender's WEBM / VP9 video-format label; commonly expanded as Web Media, while the official WebM specification identifies WebM as the container-format name.
+#: manual/files/media/video_formats.rst:115
+msgid "WEBM"
+msgstr "Web Media: Truyền Thông Web"
+
+# Verified abbreviation: Second part of Blender's WEBM / VP9 video-format label; MDN expands VP9 as Video Processor 9, and the official WebM project identifies VP9 as its open video codec.
+#: manual/files/media/video_formats.rst:115
+msgid "VP9"
+msgstr "Video Processor 9: Bộ Xử Lý Video 9"
+
+# Verified abbreviation: Blender lossless video codec; the name combines Huffman coding with YUV video data.
+#: manual/files/media/video_formats.rst:129,206
+msgid "HuffYUV"
+msgstr "Huffman YUV: YUV Huffman"
+
+# Verified abbreviation: Apple professional post-production video codec; ProRes is commonly expanded as Professional Resolution.
+#: manual/files/media/video_formats.rst:93,137,226
+msgid "ProRes"
+msgstr "Professional Resolution: Độ Phân Giải Chuyên Nghiệp"
+
+msgid "Rigify"
+msgstr "Lắp Ráp Giàn Điều Khiển"
+
+# term-kind: identifier
+msgid "lid.b"
+msgstr "lid.b"
+
+# term-kind: identifier
+msgid "cheek"
+msgstr "má"
+
+# acronym packet 20261205_134944 E1 (owner approval 2026-12-05): ordering membership
+msgid "TIFF"
+msgstr ""
+
+# acronym packet 20261205_134944 E2 (owner approval 2026-12-05): ordering membership
+msgid "AVIF"
+msgstr ""
+
+# acronym packet 20261205_134944 E6 (owner approval 2026-12-05): ordering membership
+msgid "FAQ"
+msgstr ""
+
+# acronym packet 20261205_134944 E5 (owner approval 2026-12-05): ordering membership
+msgid "PPI"
+msgstr ""
+
+# acronym packet 20261205_134944 E4 (owner approval 2026-12-05): ordering membership
+msgid "DOF"
+msgstr ""
+
+# Manual terminology reviewed during chunks 203–211
+#: manual/video_editing/interchange/opentimelineio.rst:6; abbreviation of OpenTimelineIO
+msgid "OTIO"
+msgstr ""
+
+# owner terminology approval 2026-12-10 20:00 (terms)
+msgid "Gaussian Splat"
+msgstr ":abbr:`Gaussian Splat (Đốm Gauss)`"
+
+# owner terminology approval 2026-12-10 20:00 (terms)
+msgid "Gaussian Splatting"
+msgstr ":abbr:`Gaussian Splatting (Rải Đốm Gauss)`"
+
+# owner terminology approval 2026-12-10 20:00 (terms)
+msgid "Gaussian Splats"
+msgstr ":abbr:`Gaussian Splats (Các Đốm Gauss)`"
+
+# owner terminology approval 2026-12-10 20:00 (terms)
+msgid "3D Gaussian Splat"
+msgstr ":abbr:`3D Gaussian Splat (Đốm Gauss 3D)`"
+
+# owner terminology approval 2026-12-10 20:00 (terms)
+msgid "3D Gaussian Splats"
+msgstr ":abbr:`3D Gaussian Splats (Các Đốm Gauss 3D)`"
+
+# owner terminology approval 2026-12-10 20:00 (terms)
+msgid "3D Gaussian Splatting"
+msgstr ":abbr:`3D Gaussian Splatting (Rải Đốm Gauss 3D)`"
+
+# owner 2026-12-10: keep Boolean in English
+msgid "Boolean"
+msgstr "Luận Lý"
+
+msgid "auth_method"
+msgstr "Authentication Method: Phương Thức Xác Thực"
+
+msgid "\"TOKEN\""
+msgstr "Mã Thông Báo"

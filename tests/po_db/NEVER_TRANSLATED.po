@@ -1,0 +1,5595 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: NEVER_TRANSLATED\n"
+"PO-Revision-Date: 2026-12-18 12:14\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# :src: KM_HIERARCHY.EMPTY:'TRACKBALL'
+msgctxt "WindowManager"
+msgid "Trackball"
+msgstr ""
+
+# :src: bpy.types.BatchRenameAction.strip_chars:'DIGIT'
+#, fuzzy
+msgctxt "Text"
+msgid "Digits"
+msgstr "Con Số"
+
+# :src: bpy.types.BatchRenameAction.strip_chars:'PUNCT'
+#, fuzzy
+msgctxt "Text"
+msgid "Punctuation"
+msgstr "Dấu Chấm Câu"
+
+# :src: bpy.types.BatchRenameAction.strip_chars
+#, fuzzy
+msgctxt "Text"
+msgid "Strip Characters"
+msgstr "Lược Bỏ Ký Tự"
+
+# :src: bpy.types.FunctionNodeBooleanMath.operation:'IMPLY'
+msgid "Imply"
+msgstr "Ngụ Ý"
+
+# :src: bpy.types.FunctionNodeBitMath.operation:'XOR'
+msgid "Exclusive Or"
+msgstr "Loại Trừ"
+
+# :src: bpy.types.FunctionNodeBooleanMath.operation:'XNOR'
+# :src: bpy.types.FunctionNodeCompare.operation:'EQUAL'
+# :src: bpy.types.CURVE_OT_select_similar.compare:'EQUAL'
+# :src: bpy.types.MESH_OT_select_similar.compare:'EQUAL'
+# :src: bpy.types.UV_OT_select_similar.compare:'EQUAL'
+msgid "Equal"
+msgstr "Bằng Nhau"
+
+# :src: bpy.types.ShaderNodeOutputLight.target:'CYCLES'
+# :src: bpy.types.ShaderNodeOutputLineStyle.target:'CYCLES'
+# :src: bpy.types.ShaderNodeOutputMaterial.target:'CYCLES'
+# :src: bpy.types.ShaderNodeOutputWorld.target:'CYCLES'
+# :src: bpy.types.CYCLES
+msgid "Cycles"
+msgstr "Chu Trình/Cycles"
+
+#: source/blender/nodes/composite/nodes/node_composite_sepcomb_hsva.cc:29 source/blender/nodes/composite/nodes/node_composite_sepcomb_hsva.cc:90
+msgctxt "Color"
+msgid "S"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'ACTION_CLIP'
+msgctxt "ID"
+msgid "Action Clips"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'ARMATURE'
+msgctxt "ID"
+msgid "Armatures"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'BONE'
+msgctxt "ID"
+msgid "Bones"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'BRUSH'
+msgctxt "ID"
+msgid "Brushes"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'CAMERA'
+msgctxt "ID"
+msgid "Cameras"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'COLLECTION'
+msgctxt "ID"
+msgid "Collections"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'GPENCIL'
+msgctxt "ID"
+msgid "Grease Pencils"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'LATTICE'
+msgctxt "ID"
+msgid "Lattices"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'LIGHT_PROBE'
+msgctxt "ID"
+msgid "Light Probes"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'LIGHT'
+msgctxt "ID"
+msgid "Lights"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'MATERIAL'
+msgctxt "ID"
+msgid "Materials"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'MESH'
+msgctxt "ID"
+msgid "Meshes"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'META'
+msgctxt "ID"
+msgid "Metaballs"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'NODE'
+msgctxt "ID"
+msgid "Nodes"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'OBJECT'
+msgctxt "ID"
+msgid "Objects"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'SCENE'
+msgctxt "ID"
+msgid "Scenes"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'SEQUENCE_STRIP'
+msgctxt "ID"
+msgid "Sequence Strips"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'SPEAKER'
+msgctxt "ID"
+msgid "Speakers"
+msgstr ""
+
+# :src: bpy.types.WM_OT_batch_rename.data_type:'VOLUME'
+msgctxt "ID"
+msgid "Volumes"
+msgstr ""
+
+# :src: bpy.types.FunctionNodeBitMath.operation:'OR'
+# :src: bpy.types.FunctionNodeBooleanMath.operation:'OR'
+msgid "Or"
+msgstr "Hoặc"
+
+# :src: bpy.types.FunctionNodeBooleanMath.operation:'NAND'
+msgid "Not And"
+msgstr "Không và"
+
+# :src: bpy.types.FunctionNodeBooleanMath.operation:'XOR'
+# :src: bpy.types.FunctionNodeCompare.operation:'NOT_EQUAL'
+msgid "Not Equal"
+msgstr "Không Bằng Nhau"
+
+# :src: bpy.types.FunctionNodeBooleanMath.operation:'NOR'
+msgid "Nor"
+msgstr "Phủ Định Hoặc"
+
+#: source/blender/nodes/function/nodes/node_fn_bit_math.cc:124
+msgid "Bitwise %s"
+msgstr ""
+
+#: source/blender/editors/space_file/fsmenu_system.cc:358
+msgid "Videos"
+msgstr "Video"
+
+#: source/blender/editors/space_file/fsmenu_system.cc:370
+msgid "OneDrive"
+msgstr "MộtỔCứng"
+
+#: scripts/startup/bl_ui/properties_output.py:416
+#, fuzzy
+msgid "Inch"
+msgstr ""
+"Project-Id-Version: Blender 4.4.0 Alpha (b'cfa63bfefa5b')\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2024-12-09 09:50+0000\n"
+"PO-Revision-Date: 2024-12-12 15:06+0000\n"
+"Last-Translator: Hoang Duy Tran <hoangduytran1960@googlemail.com>\n"
+"Language: vi\n"
+"Language-Team: Vietnamese <https://translate.blender.org/projects/blender-ui/ui/vi/>\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgctxt "Render Layer"
+msgid "AOV"
+msgstr ""
+
+# :src: bpy.types.View3DShading.render_pass:'AO'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Ambient Occlusion"
+msgstr "Tính Hấp Thụ Quang Xạ Môi Trường"
+
+# :src: bpy.types.View3DShading.render_pass:'COMBINED'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Combined"
+msgstr "Kết Hợp"
+
+# :src: bpy.types.View3DShading.render_pass:'CryptoAsset'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "CryptoAsset"
+msgstr "Tài Sản Bí Mật"
+
+# :src: bpy.types.View3DShading.render_pass:'CryptoMaterial'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "CryptoMaterial"
+msgstr "Nguyên Vật Liệu Bí Mật"
+
+# :src: bpy.types.View3DShading.render_pass:'CryptoObject'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "CryptoObject"
+msgstr "Đối Tượng Bí Mật"
+
+#: source/blender/makesrna/intern/rna_space.cc:463
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Data"
+msgstr "Dữ Liệu"
+
+# :src: bpy.types.View3DShading.render_pass:'DIFFUSE_COLOR'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Diffuse Color"
+msgstr "Màu Khuếch Tán"
+
+# :src: bpy.types.View3DShading.render_pass:'DIFFUSE_LIGHT'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Diffuse Light"
+msgstr "Ánh Sáng Khuếch Tán"
+
+# :src: bpy.types.View3DShading.render_pass:'EMISSION'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Emission"
+msgstr "Phát Xạ"
+
+# :src: bpy.types.View3DShading.render_pass:'ENVIRONMENT'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Environment"
+msgstr "Môi Trường"
+
+#: source/blender/makesrna/intern/rna_space.cc:448
+#, fuzzy
+msgctxt "Render Layer"
+msgid "General"
+msgstr "Chung Chung"
+
+# :src: bpy.types.View3DShading.render_pass:'MIST'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Mist"
+msgstr "Sương Mù"
+
+# :src: bpy.types.View3DShading.render_pass:'NORMAL'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Normal"
+msgstr "Pháp Tuyến/B.Thg"
+
+# :src: bpy.types.View3DShading.render_pass:'POSITION'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Position"
+msgstr "Vị Trí"
+
+# :src: bpy.types.View3DShading.render_pass
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Render Pass"
+msgstr "Lượt Kết Xuất"
+
+#: source/blender/makesrna/intern/rna_space.cc:471
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Shader AOV"
+msgstr "AOV của Bộ Tô Bóng"
+
+# :src: bpy.types.View3DShading.render_pass:'SHADOW'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Shadow"
+msgstr "Ngả/Bóng Tối"
+
+# :src: bpy.types.View3DShading.render_pass:'SPECULAR_COLOR'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Specular Color"
+msgstr "Màu Lóng Lánh"
+
+# :src: bpy.types.View3DShading.render_pass:'SPECULAR_LIGHT'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Specular Light"
+msgstr "Ánh Sáng Lóng Lánh"
+
+# :src: bpy.types.View3DShading.render_pass:'TRANSPARENT'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Transparent"
+msgstr "Trong Suốt"
+
+# :src: bpy.types.View3DShading.render_pass:'VOLUME_LIGHT'
+#, fuzzy
+msgctxt "Render Layer"
+msgid "Volume Light"
+msgstr "Ánh Sáng Thể Tích"
+
+# :src: bpy.types.UIList.bitflag_filter_item
+msgid "FILTER_ITEM"
+msgstr "BÔ_LỌC_MẶT_HÀNG"
+
+# :src: bpy.types.UIList.bitflag_item_never_show
+msgid "ITEM_NEVER_SHOW"
+msgstr ""
+
+# :src: bpy.types.Property.subtype:'ACCELERATION'
+# :src: bpy.types.Property.unit:'ACCELERATION'
+#: scripts/startup/bl_operators/wm.py:1416
+#, fuzzy
+msgctxt "Unit"
+msgid "Acceleration"
+msgstr "Tăng Tốc"
+
+# :src: bpy.types.Property.subtype:'ANGLE'
+#: scripts/startup/bl_operators/wm.py:1402
+#, fuzzy
+msgctxt "Unit"
+msgid "Angle"
+msgstr "Góc Độ"
+
+# :src: bpy.types.Property.unit:'AREA'
+#, fuzzy
+msgctxt "Unit"
+msgid "Area"
+msgstr "Khu Vực"
+
+# :src: bpy.types.Property.subtype:'AXISANGLE'
+#: scripts/startup/bl_operators/wm.py:1419
+#, fuzzy
+msgctxt "Unit"
+msgid "Axis-Angle"
+msgstr "Góc-Trục"
+
+# :src: bpy.types.Property.subtype:'BYTE_STRING'
+#, fuzzy
+msgctxt "Unit"
+msgid "Byte String"
+msgstr "Chuỗi Ký Tự Byte"
+
+# :src: bpy.types.Property.unit:'CAMERA'
+#, fuzzy
+msgctxt "Unit"
+msgid "Camera"
+msgstr "Máy Quay Phim"
+
+# :src: bpy.types.Property.subtype:'DISTANCE_CAMERA'
+#, fuzzy
+msgctxt "Unit"
+msgid "Camera Distance"
+msgstr "Khoảng Cách Máy Quay Phim"
+
+# :src: bpy.types.Property.subtype:'COLOR_TEMPERATURE'
+# :src: bpy.types.Property.unit:'COLOR_TEMPERATURE'
+#, fuzzy
+msgctxt "Unit"
+msgid "Color Temperature"
+msgstr "Nhiệt Độ Màu"
+
+# :src: bpy.types.Property.subtype:'COORDINATES'
+#, fuzzy
+msgctxt "Unit"
+msgid "Coordinates"
+msgstr "Tọa Độ"
+
+# :src: bpy.types.Property.subtype:'DIRECTION'
+#: scripts/startup/bl_operators/wm.py:1414
+#, fuzzy
+msgctxt "Unit"
+msgid "Direction"
+msgstr "Chiều Hướng"
+
+# :src: bpy.types.Property.subtype:'DIR_PATH'
+#, fuzzy
+msgctxt "Unit"
+msgid "Directory Path"
+msgstr "Đường Dẫn Thư Mục"
+
+# :src: bpy.types.Property.subtype:'DISTANCE'
+#: scripts/startup/bl_operators/wm.py:1404
+#, fuzzy
+msgctxt "Unit"
+msgid "Distance"
+msgstr "Khoảng Cách"
+
+# :src: bpy.types.Property.subtype:'EULER'
+#: scripts/startup/bl_operators/wm.py:1417
+#, fuzzy
+msgctxt "Unit"
+msgid "Euler Angles"
+msgstr "Góc Euler"
+
+# :src: bpy.types.Property.subtype:'FACTOR'
+#: scripts/startup/bl_operators/wm.py:1401
+#, fuzzy
+msgctxt "Unit"
+msgid "Factor"
+msgstr "Hệ Số"
+
+# :src: bpy.types.Property.subtype:'FILE_NAME'
+#, fuzzy
+msgctxt "Unit"
+msgid "File Name"
+msgstr "Tên Tập Tin"
+
+# :src: bpy.types.Property.subtype:'FILE_PATH'
+#, fuzzy
+msgctxt "Unit"
+msgid "File Path"
+msgstr "Tập Tin"
+
+# :src: bpy.types.ToolSettings.snap_playhead_element:'FRAME'
+#, fuzzy
+msgctxt "Unit"
+msgid "Frames"
+msgstr "Số/Khung Hình"
+
+# :src: bpy.types.Property.subtype:'FREQUENCY'
+# :src: bpy.types.Property.unit:'FREQUENCY'
+#, fuzzy
+msgctxt "Unit"
+msgid "Frequency"
+msgstr "Tần Số"
+
+# :src: bpy.types.Property.subtype:'COLOR_GAMMA'
+#: scripts/startup/bl_operators/wm.py:1412
+#, fuzzy
+msgctxt "Unit"
+msgid "Gamma-Corrected Color"
+msgstr "Màu đã Hiệu Chỉnh Gamma"
+
+# :src: bpy.types.ToolSettings.snap_playhead_element:'KEY'
+#, fuzzy
+msgctxt "Unit"
+msgid "Keyframes"
+msgstr "Khung Khóa"
+
+# :src: bpy.types.Property.subtype:'LAYER'
+#, fuzzy
+msgctxt "Unit"
+msgid "Layer"
+msgstr "Tầng Lớp"
+
+# :src: bpy.types.Property.subtype:'LAYER_MEMBER'
+#, fuzzy
+msgctxt "Unit"
+msgid "Layer Member"
+msgstr "Thành Viên của Tầng Lớp"
+
+# :src: bpy.types.Property.unit:'LENGTH'
+#, fuzzy
+msgctxt "Unit"
+msgid "Length"
+msgstr "Chiều Dài"
+
+# :src: bpy.types.Property.subtype:'COLOR'
+#: scripts/startup/bl_operators/wm.py:1411
+#, fuzzy
+msgctxt "Unit"
+msgid "Linear Color"
+msgstr "Màu Tuyến Tính"
+
+# :src: bpy.types.ToolSettings.snap_playhead_element:'MARKER'
+#, fuzzy
+msgctxt "Unit"
+msgid "Markers"
+msgstr "Các Dấu Mốc"
+
+# :src: bpy.types.Property.unit:'MASS'
+#, fuzzy
+msgctxt "Unit"
+msgid "Mass"
+msgstr "Khối Lượng"
+
+# :src: bpy.types.Property.subtype:'MATRIX'
+#, fuzzy
+msgctxt "Unit"
+msgid "Matrix"
+msgstr "Ma Trận"
+
+# :src: bpy.types.Property.subtype:'NONE'
+# :src: bpy.types.Property.unit:'NONE'
+#, fuzzy
+msgctxt "Unit"
+msgid "None"
+msgstr "Không Có"
+
+# :src: bpy.types.Property.subtype:'PASSWORD'
+#, fuzzy
+msgctxt "Unit"
+msgid "Password"
+msgstr "Mật Khẩu"
+
+# :src: bpy.types.Property.subtype:'PERCENTAGE'
+#: scripts/startup/bl_operators/wm.py:1400
+#, fuzzy
+msgctxt "Unit"
+msgid "Percentage"
+msgstr "Phần Trăm"
+
+# :src: bpy.types.Property.subtype:'PIXEL'
+#: scripts/startup/bl_operators/wm.py:1399
+#, fuzzy
+msgctxt "Unit"
+msgid "Pixel"
+msgstr "Điểm Ảnh"
+
+#: scripts/startup/bl_operators/wm.py:1394
+#, fuzzy
+msgctxt "Unit"
+msgid "Plain Data"
+msgstr "Dữ Liệu Thông Thường"
+
+# :src: bpy.types.Property.subtype:'POWER'
+# :src: bpy.types.Property.unit:'POWER'
+#: scripts/startup/bl_operators/wm.py:1405
+#, fuzzy
+msgctxt "Unit"
+msgid "Power"
+msgstr "Công Suất/Năng Lượng/Sức Mạnh/Lũy Thừa"
+
+# :src: bpy.types.Property.subtype:'QUATERNION'
+#, fuzzy
+msgctxt "Unit"
+msgid "Quaternion"
+msgstr "Quatenion"
+
+#: scripts/startup/bl_operators/wm.py:1418
+#, fuzzy
+msgctxt "Unit"
+msgid "Quaternion Rotation"
+msgstr "Xoay Quatenion"
+
+# :src: bpy.types.Property.unit:'ROTATION'
+#, fuzzy
+msgctxt "Unit"
+msgid "Rotation"
+msgstr "Xoay Chiều"
+
+# :src: bpy.types.ToolSettings.snap_playhead_element:'SECOND'
+#, fuzzy
+msgctxt "Unit"
+msgid "Seconds"
+msgstr "Số Giây Đồng Hồ"
+
+# :src: bpy.types.ToolSettings.snap_playhead_element
+msgctxt "Unit"
+msgid "Snap Playhead Element"
+msgstr ""
+
+# :src: bpy.types.ToolSettings.snap_playhead_element:'Strip'
+#, fuzzy
+msgctxt "Unit"
+msgid "Strips"
+msgstr "Dải Phim"
+
+# :src: bpy.types.WM_OT_properties_edit.subtype
+# :src: bpy.types.Property.subtype
+#, fuzzy
+msgctxt "Unit"
+msgid "Subtype"
+msgstr "Kiểu Thứ"
+
+# :src: bpy.types.Property.subtype:'TEMPERATURE'
+# :src: bpy.types.Property.unit:'TEMPERATURE'
+#: scripts/startup/bl_operators/wm.py:1406
+#, fuzzy
+msgctxt "Unit"
+msgid "Temperature"
+msgstr "Nhiệt Độ"
+
+#: scripts/startup/bl_operators/wm.py:1403
+#, fuzzy
+msgctxt "Unit"
+msgid "Time"
+msgstr "Thời Gian"
+
+# :src: bpy.types.Property.subtype:'TIME_ABSOLUTE'
+# :src: bpy.types.Property.unit:'TIME_ABSOLUTE'
+#, fuzzy
+msgctxt "Unit"
+msgid "Time (Absolute)"
+msgstr "Thời Gian (Tuyệt Đối)"
+
+# :src: bpy.types.Property.subtype:'TIME'
+# :src: bpy.types.Property.unit:'TIME'
+#, fuzzy
+msgctxt "Unit"
+msgid "Time (Scene Relative)"
+msgstr "Thời Gian (Tương Đối với Cảnh)"
+
+# :src: bpy.types.Property.subtype:'TRANSLATION'
+#: scripts/startup/bl_operators/wm.py:1413
+#, fuzzy
+msgctxt "Unit"
+msgid "Translation"
+msgstr "Dịch Chuyển/Phiên Dịch"
+
+# :src: bpy.types.Property.unit
+#, fuzzy
+msgctxt "Unit"
+msgid "Unit"
+msgstr "Đơn Vị"
+
+# :src: bpy.types.Property.subtype:'UNSIGNED'
+#, fuzzy
+msgctxt "Unit"
+msgid "Unsigned"
+msgstr "Số Dương Không Dấu"
+
+# :src: bpy.types.Property.subtype:'VELOCITY'
+# :src: bpy.types.Property.unit:'VELOCITY'
+#: scripts/startup/bl_operators/wm.py:1415
+#, fuzzy
+msgctxt "Unit"
+msgid "Velocity"
+msgstr "Tốc Lực"
+
+# :src: bpy.types.Property.unit:'VOLUME'
+#, fuzzy
+msgctxt "Unit"
+msgid "Volume"
+msgstr "Thể Tích"
+
+# :src: bpy.types.Property.subtype:'WAVELENGTH'
+# :src: bpy.types.Property.unit:'WAVELENGTH'
+#, fuzzy
+msgctxt "Unit"
+msgid "Wavelength"
+msgstr "Bước Sóng"
+
+# :src: bpy.types.Property.subtype:'XYZ'
+#: scripts/startup/bl_operators/wm.py:1420
+msgctxt "Unit"
+msgid "XYZ"
+msgstr ""
+
+# :src: bpy.types.Property.subtype:'XYZ_LENGTH'
+#, fuzzy
+msgctxt "Unit"
+msgid "XYZ Length"
+msgstr "Chiều Dài XYZ"
+
+#: source/blender/nodes/function/nodes/node_fn_compare.cc:31 source/blender/nodes/function/nodes/node_fn_compare.cc:36 source/blender/nodes/function/nodes/node_fn_compare.cc:39 source/blender/nodes/function/nodes/node_fn_compare.cc:42 source/blender/nodes/function/nodes/node_fn_compare.cc:45 source/blender/nodes/shader/nodes/node_shader_mix.cc:59 source/blender/nodes/shader/nodes/node_shader_mix.cc:73 source/blender/nodes/shader/nodes/node_shader_mix.cc:83 source/blender/nodes/shader/nodes/node_shader_mix.cc:95 source/blender/nodes/shader/nodes/node_shader_mix.cc:233
+msgctxt "NodeTree"
+msgid "A"
+msgstr ""
+
+#: source/blender/nodes/function/nodes/node_fn_compare.cc:33 source/blender/nodes/function/nodes/node_fn_compare.cc:37 source/blender/nodes/function/nodes/node_fn_compare.cc:40 source/blender/nodes/function/nodes/node_fn_compare.cc:43 source/blender/nodes/function/nodes/node_fn_compare.cc:48 source/blender/nodes/shader/nodes/node_shader_mix.cc:66 source/blender/nodes/shader/nodes/node_shader_mix.cc:78 source/blender/nodes/shader/nodes/node_shader_mix.cc:89 source/blender/nodes/shader/nodes/node_shader_mix.cc:99 source/blender/nodes/shader/nodes/node_shader_mix.cc:242
+msgctxt "NodeTree"
+msgid "B"
+msgstr ""
+
+#: source/blender/editors/interface/templates/interface_template_curve_mapping.cc:382
+msgctxt "Color"
+msgid "C"
+msgstr ""
+
+#: source/blender/nodes/composite/nodes/node_composite_sepcomb_hsva.cc:28 source/blender/nodes/composite/nodes/node_composite_sepcomb_hsva.cc:85
+msgctxt "Color"
+msgid "H"
+msgstr ""
+
+#: source/blender/nodes/composite/nodes/node_composite_sepcomb_yuva.cc:29 source/blender/nodes/composite/nodes/node_composite_sepcomb_yuva.cc:90
+msgctxt "Color"
+msgid "U"
+msgstr ""
+
+#: source/blender/nodes/composite/nodes/node_composite_sepcomb_hsva.cc:30 source/blender/nodes/composite/nodes/node_composite_sepcomb_hsva.cc:95 source/blender/nodes/composite/nodes/node_composite_sepcomb_yuva.cc:30 source/blender/nodes/composite/nodes/node_composite_sepcomb_yuva.cc:95
+msgctxt "Color"
+msgid "V"
+msgstr ""
+
+#: source/blender/nodes/composite/nodes/node_composite_sepcomb_ycca.cc:29 source/blender/nodes/composite/nodes/node_composite_sepcomb_ycca.cc:139 source/blender/nodes/composite/nodes/node_composite_sepcomb_yuva.cc:28 source/blender/nodes/composite/nodes/node_composite_sepcomb_yuva.cc:85
+msgctxt "Color"
+msgid "Y"
+msgstr ""
+
+#: source/blender/editors/animation/fmodifier_ui.cc:399
+msgctxt "Action"
+msgid "A"
+msgstr ""
+
+#: source/blender/editors/animation/fmodifier_ui.cc:400
+msgctxt "Action"
+msgid "B"
+msgstr ""
+
+#: scripts/addons_core/bl_pkg/bl_extension_ui.py:630 scripts/startup/bl_ui/space_userpref.py:2483
+msgid ":"
+msgstr ""
+
+#: source/blender/editors/object/object_add.cc:4177
+#, fuzzy
+msgid "%s \"%s\""
+msgstr "%s: %s"
+
+#: source/blender/editors/object/object_transform.cc:837
+msgid "%s \"%s\" %s"
+msgstr ""
+
+#: source/blender/editors/object/object_add.cc:4184
+msgid "%s %d %s \"%s\""
+msgstr ""
+
+# :src: bpy.types.CyclesPreferences.use_hiprt
+msgid "HIP RT"
+msgstr "Nhập Khẩu"
+
+# :src: bpy.types.ColorRamp.color_mode:'HSV'
+# :src: bpy.types.CompositorNodeChannelMatte.color_space:'HSV'
+# :src: bpy.types.CompositorNodeCombineColor.mode:'HSV'
+# :src: bpy.types.CompositorNodeSeparateColor.mode:'HSV'
+# :src: bpy.types.FunctionNodeCombineColor.mode:'HSV'
+# :src: bpy.types.FunctionNodeSeparateColor.mode:'HSV'
+# :src: bpy.types.ShaderNodeCombineColor.mode:'HSV'
+# :src: bpy.types.ShaderNodeSeparateColor.mode:'HSV'
+# :src: bpy.types.TextureNodeCombineColor.mode:'HSV'
+# :src: bpy.types.TextureNodeSeparateColor.mode:'HSV'
+msgid "HSV"
+msgstr ":abbr:`HSV (Hue, Saturation, Value: Sắc Màu, Độ Bão Hòa, Giá Trị)`"
+
+# :src: bpy.types.ColorRamp.color_mode:'HSL'
+# :src: bpy.types.CompositorNodeCombineColor.mode:'HSL'
+# :src: bpy.types.CompositorNodeSeparateColor.mode:'HSL'
+# :src: bpy.types.FunctionNodeCombineColor.mode:'HSL'
+# :src: bpy.types.FunctionNodeSeparateColor.mode:'HSL'
+# :src: bpy.types.ShaderNodeCombineColor.mode:'HSL'
+# :src: bpy.types.ShaderNodeSeparateColor.mode:'HSL'
+# :src: bpy.types.TextureNodeCombineColor.mode:'HSL'
+# :src: bpy.types.TextureNodeSeparateColor.mode:'HSL'
+msgid "HSL"
+msgstr ":abbr:`HSL (Hue, Saturation, Lightness: Sắc Màu, Độ Bão Hòa, Độ Sáng)`"
+
+# :src: bpy.types.ClampToConstraint.main_axis:'CLAMPTO_Z'
+# :src: bpy.types.DampedTrackConstraint.track_axis:'TRACK_Z'
+# :src: bpy.types.FloorConstraint.floor_location:'FLOOR_Z'
+# :src: bpy.types.FollowPathConstraint.forward_axis:'FORWARD_Z'
+# :src: bpy.types.FollowPathConstraint.up_axis:'UP_Z'
+# :src: bpy.types.LockedTrackConstraint.lock_axis:'LOCK_Z'
+# :src: bpy.types.LockedTrackConstraint.track_axis:'TRACK_Z'
+# :src: bpy.types.MaintainVolumeConstraint.free_axis:'SAMEVOL_Z'
+# :src: bpy.types.ShrinkwrapConstraint.track_axis:'TRACK_Z'
+# :src: bpy.types.StretchToConstraint.volume:'VOLUME_Z'
+# :src: bpy.types.TrackToConstraint.track_axis:'TRACK_Z'
+# :src: bpy.types.TrackToConstraint.up_axis:'UP_Z'
+# :src: bpy.types.TransformConstraint.map_to_x_from:'Z'
+# :src: bpy.types.TransformConstraint.map_to_y_from:'Z'
+# :src: bpy.types.TransformConstraint.map_to_z_from:'Z'
+# :src: bpy.types.FieldSettings.guide_kink_axis:'Z'
+# :src: bpy.types.FluidDomainSettings.slice_axis:'Z'
+# :src: bpy.types.FluidDomainSettings.vector_show_mac_z
+# :src: bpy.types.Curves.use_mirror_z
+# :src: bpy.types.Mesh.use_mirror_z
+# :src: bpy.types.Object.up_axis:'Z'
+# :src: bpy.types.Object.use_mesh_mirror_z
+# :src: bpy.types.ParticleSettings.kink_axis:'Z'
+# :src: bpy.types.CastModifier.use_z
+# :src: bpy.types.CurveModifier.deform_axis:'POS_Z'
+# :src: bpy.types.DecimateModifier.symmetry_axis:'Z'
+# :src: bpy.types.DisplaceModifier.direction:'Z'
+# :src: bpy.types.GreasePencilMirrorModifier.use_axis_z
+# :src: bpy.types.GreasePencilShrinkwrapModifier.use_project_z
+# :src: bpy.types.GreasePencilWeightAngleModifier.axis:'Z'
+# :src: bpy.types.LaplacianSmoothModifier.use_z
+# :src: bpy.types.ParticleInstanceModifier.axis:'Z'
+# :src: bpy.types.ScrewModifier.axis:'Z'
+# :src: bpy.types.ShrinkwrapModifier.use_project_z
+# :src: bpy.types.SimpleDeformModifier.deform_axis:'Z'
+# :src: bpy.types.SimpleDeformModifier.lock_z
+# :src: bpy.types.SkinModifier.use_z_symmetry
+# :src: bpy.types.SmoothModifier.use_z
+# :src: bpy.types.UVWarpModifier.axis_u:'Z'
+# :src: bpy.types.UVWarpModifier.axis_v:'Z'
+# :src: bpy.types.FunctionNodeAlignEulerToVector.axis:'Z'
+# :src: bpy.types.FunctionNodeAlignEulerToVector.pivot_axis:'Z'
+# :src: bpy.types.FunctionNodeAlignRotationToVector.axis:'Z'
+# :src: bpy.types.FunctionNodeAlignRotationToVector.pivot_axis:'Z'
+# :src: bpy.types.FunctionNodeAxesToRotation.primary_axis:'Z'
+# :src: bpy.types.FunctionNodeAxesToRotation.secondary_axis:'Z'
+# :src: bpy.types.GeometryNodeGizmoDial.color_id:'Z'
+# :src: bpy.types.GeometryNodeGizmoLinear.color_id:'Z'
+# :src: bpy.types.ShaderNodeTangent.axis:'Z'
+# :src: bpy.types.ShaderNodeTexWave.bands_direction:'Z'
+# :src: bpy.types.ShaderNodeTexWave.rings_direction:'Z'
+# :src: bpy.types.OBJECT_OT_paste_transform.mirror_axis_loc:'z'
+# :src: bpy.types.OBJECT_OT_paste_transform.mirror_axis_rot:'z'
+# :src: bpy.types.RigifyParameters.palm_rotation_axis:'Z'
+# :src: bpy.types.RigifyParameters.wgt_align_axis:'z'
+# :src: bpy.types.RenderLayer.use_pass_z
+# :src: bpy.types.TexMapping.mapping_x:'Z'
+# :src: bpy.types.TexMapping.mapping_y:'Z'
+# :src: bpy.types.TexMapping.mapping_z:'Z'
+# :src: bpy.types.LineStyleTextureSlot.mapping_x:'Z'
+# :src: bpy.types.LineStyleTextureSlot.mapping_y:'Z'
+# :src: bpy.types.LineStyleTextureSlot.mapping_z:'Z'
+# :src: bpy.types.ParticleSettingsTextureSlot.mapping_x:'Z'
+# :src: bpy.types.ParticleSettingsTextureSlot.mapping_y:'Z'
+# :src: bpy.types.ParticleSettingsTextureSlot.mapping_z:'Z'
+# :src: bpy.types.ToolSettings.plane_axis:'Z'
+# :src: bpy.types.ViewLayer.use_pass_z
+# :src: bpy.types.VolumeDisplay.slice_axis:'Z'
+#: scripts/addons_core/rigify/rigs/skin/basic_chain.py:539 scripts/startup/bl_ui/properties_constraint.py:141 scripts/startup/bl_ui/properties_constraint.py:148 scripts/startup/bl_ui/properties_constraint.py:155 scripts/startup/bl_ui/properties_constraint.py:230 scripts/startup/bl_ui/properties_constraint.py:272 scripts/startup/bl_ui/properties_constraint.py:301 scripts/startup/bl_ui/properties_constraint.py:341 scripts/startup/bl_ui/properties_constraint.py:370 scripts/startup/bl_ui/properties_constraint.py:399 scripts/startup/bl_ui/properties_constraint.py:407 scripts/startup/bl_ui/properties_constraint.py:429 scripts/startup/bl_ui/properties_constraint.py:437 scripts/startup/bl_ui/properties_constraint.py:459 scripts/startup/bl_ui/properties_constraint.py:924 scripts/startup/bl_ui/properties_constraint.py:940 scripts/startup/bl_ui/properties_data_bone.py:139 scripts/startup/bl_ui/properties_data_bone.py:148 scripts/startup/bl_ui/properties_data_bone.py:152 scripts/startup/bl_ui/properties_data_bone.py:186 scripts/startup/bl_ui/properties_data_bone.py:206 scripts/startup/bl_ui/properties_data_bone.py:456 scripts/startup/bl_ui/properties_data_bone.py:468 scripts/startup/bl_ui/properties_data_lightprobe.py:63 scripts/startup/bl_ui/properties_data_lightprobe.py:226 scripts/startup/bl_ui/properties_data_metaball.py:106 scripts/startup/bl_ui/properties_texture.py:787 scripts/startup/bl_ui/space_node.py:791 scripts/startup/bl_ui/space_userpref.py:1209 scripts/startup/bl_ui/space_view3d.py:158 scripts/startup/bl_ui/space_view3d.py:172 scripts/startup/bl_ui/space_view3d.py:7011 scripts/startup/bl_ui/space_view3d_toolbar.py:102 scripts/startup/bl_ui/space_view3d_toolbar.py:201 scripts/startup/bl_ui/space_view3d_toolbar.py:1154 scripts/startup/bl_ui/space_view3d_toolbar.py:1159 scripts/startup/bl_ui/space_view3d_toolbar.py:1164 scripts/startup/bl_ui/space_view3d_toolbar.py:1208 scripts/startup/bl_ui/space_view3d_toolbar.py:1395 source/blender/modifiers/intern/MOD_meshcache.cc:357 source/blender/modifiers/intern/MOD_mirror.cc:151 source/blender/modifiers/intern/MOD_mirror.cc:157 source/blender/modifiers/intern/MOD_mirror.cc:164 source/blender/nodes/composite/nodes/node_composite_defocus.cc:40 source/blender/nodes/composite/nodes/node_composite_sepcomb_xyz.cc:27 source/blender/nodes/composite/nodes/node_composite_sepcomb_xyz.cc:84 source/blender/nodes/composite/nodes/node_composite_vec_blur.cc:39 source/blender/nodes/composite/nodes/node_composite_zcombine.cc:32 source/blender/nodes/composite/nodes/node_composite_zcombine.cc:40 source/blender/nodes/composite/nodes/node_composite_zcombine.cc:59 source/blender/nodes/function/nodes/node_fn_quaternion_to_rotation.cc:16 source/blender/nodes/function/nodes/node_fn_rotation_to_quaternion.cc:17 source/blender/nodes/geometry/nodes/node_geo_gizmo_transform.cc:48 source/blender/nodes/geometry/nodes/node_geo_gizmo_transform.cc:54 source/blender/nodes/geometry/nodes/node_geo_gizmo_transform.cc:60 source/blender/nodes/geometry/nodes/node_geo_sample_grid_index.cc:33 source/blender/nodes/geometry/nodes/node_geo_sample_grid_index.cc:81 source/blender/nodes/shader/nodes/node_shader_sepcomb_xyz.cc:24 source/blender/nodes/shader/nodes/node_shader_sepcomb_xyz.cc:162
+msgid "Z"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'FLASH'
+# 'field_name', 'files/media/video_formats'
+msgid "Flash Video"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'PRORES'
+msgid "ProRes"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.ffmpeg_prores_profile
+msgid "ProRes Profile"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.ffmpeg_prores_profile:'422_PROXY'
+msgid "ProRes 422 Proxy"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.ffmpeg_prores_profile:'422_LT'
+msgid "ProRes 422 LT"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.ffmpeg_prores_profile:'422_STD'
+msgid "ProRes 422"
+msgstr "Tính Chất"
+
+# :src: bpy.types.FFmpegSettings.ffmpeg_prores_profile:'422_HQ'
+msgid "ProRes 422 HQ"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.ffmpeg_prores_profile:'4444'
+msgid "ProRes 4444"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.ffmpeg_prores_profile:'4444_XQ'
+msgid "ProRes 4444 XQ"
+msgstr ""
+
+# :src: bpy.types.Histogram.mode:'R'
+# :src: bpy.types.CompositorNodeChannelMatte.limit_channel:'R'
+# :src: bpy.types.CompositorNodeChannelMatte.matte_channel:'R'
+# :src: bpy.types.CompositorNodeColorSpill.channel:'R'
+# :src: bpy.types.CompositorNodeColorSpill.limit_channel:'R'
+# :src: bpy.types.CompositorNodeColorSpill.unspill_red
+# :src: bpy.types.OBJECT_OT_bake.normal_r
+#: scripts/startup/bl_ui/space_clip.py:93 scripts/startup/bl_ui/space_clip.py:438 scripts/startup/bl_ui/space_clip.py:759 source/blender/editors/interface/templates/interface_template_curve_mapping.cc:397 source/blender/nodes/composite/nodes/node_composite_sepcomb_rgba.cc:27 source/blender/nodes/composite/nodes/node_composite_sepcomb_rgba.cc:86 source/blender/nodes/shader/nodes/node_shader_sepcomb_rgb.cc:20 source/blender/nodes/shader/nodes/node_shader_sepcomb_rgb.cc:99
+msgctxt "Color"
+msgid "R"
+msgstr ""
+
+# :src: bpy.types.Histogram.mode:'G'
+# :src: bpy.types.CompositorNodeChannelMatte.limit_channel:'G'
+# :src: bpy.types.CompositorNodeChannelMatte.matte_channel:'G'
+# :src: bpy.types.CompositorNodeColorSpill.channel:'G'
+# :src: bpy.types.CompositorNodeColorSpill.limit_channel:'G'
+# :src: bpy.types.CompositorNodeColorSpill.unspill_green
+# :src: bpy.types.OBJECT_OT_bake.normal_g
+#: scripts/addons_core/cycles/ui.py:2041 scripts/startup/bl_ui/properties_texture.py:905 scripts/startup/bl_ui/space_clip.py:94 scripts/startup/bl_ui/space_clip.py:439 scripts/startup/bl_ui/space_clip.py:760 source/blender/editors/interface/templates/interface_template_curve_mapping.cc:412 source/blender/nodes/composite/nodes/node_composite_sepcomb_rgba.cc:28 source/blender/nodes/composite/nodes/node_composite_sepcomb_rgba.cc:91 source/blender/nodes/shader/nodes/node_shader_sepcomb_rgb.cc:21 source/blender/nodes/shader/nodes/node_shader_sepcomb_rgb.cc:100
+msgctxt "Color"
+msgid "G"
+msgstr ""
+
+# :src: bpy.types.Histogram.mode:'B'
+# :src: bpy.types.CompositorNodeChannelMatte.limit_channel:'B'
+# :src: bpy.types.CompositorNodeChannelMatte.matte_channel:'B'
+# :src: bpy.types.CompositorNodeColorSpill.channel:'B'
+# :src: bpy.types.CompositorNodeColorSpill.limit_channel:'B'
+# :src: bpy.types.CompositorNodeColorSpill.unspill_blue
+# :src: bpy.types.OBJECT_OT_bake.normal_b
+#: scripts/addons_core/cycles/ui.py:2042 scripts/startup/bl_ui/properties_texture.py:906 scripts/startup/bl_ui/space_clip.py:95 scripts/startup/bl_ui/space_clip.py:440 scripts/startup/bl_ui/space_clip.py:761 source/blender/editors/interface/templates/interface_template_curve_mapping.cc:427 source/blender/nodes/composite/nodes/node_composite_sepcomb_rgba.cc:29 source/blender/nodes/composite/nodes/node_composite_sepcomb_rgba.cc:96 source/blender/nodes/shader/nodes/node_shader_sepcomb_rgb.cc:22 source/blender/nodes/shader/nodes/node_shader_sepcomb_rgb.cc:101
+msgctxt "Color"
+msgid "B"
+msgstr ""
+
+# :src: bpy.types.Histogram.mode:'A'
+#: source/blender/nodes/composite/nodes/node_composite_sepcomb_hsva.cc:31 source/blender/nodes/composite/nodes/node_composite_sepcomb_hsva.cc:100 source/blender/nodes/composite/nodes/node_composite_sepcomb_rgba.cc:30 source/blender/nodes/composite/nodes/node_composite_sepcomb_rgba.cc:101 source/blender/nodes/composite/nodes/node_composite_sepcomb_ycca.cc:32 source/blender/nodes/composite/nodes/node_composite_sepcomb_ycca.cc:154 source/blender/nodes/composite/nodes/node_composite_sepcomb_yuva.cc:31 source/blender/nodes/composite/nodes/node_composite_sepcomb_yuva.cc:100
+msgctxt "Color"
+msgid "A"
+msgstr ""
+
+# :src: bpy.types.Image.file_format:'IRIS'
+# :src: bpy.types.ImageFormatSettings.file_format:'IRIS'
+msgid "Iris"
+msgstr ""
+
+# :src: bpy.types.Image.file_format:'HDR'
+# :src: bpy.types.ImageFormatSettings.file_format:'HDR'
+msgid "Radiance HDR"
+msgstr "HDR Bức Xạ"
+
+# :src: bpy.types.Lattice.points_u
+# :src: bpy.types.MaskSplinePointUW.u
+#: scripts/startup/bl_ui/space_view3d.py:8170 scripts/startup/bl_ui/space_view3d.py:8177 scripts/startup/bl_ui/space_view3d.py:8184 source/blender/modifiers/intern/MOD_screw.cc:1105 source/blender/nodes/composite/nodes/node_composite_sepcomb_color.cc:57
+msgid "U"
+msgstr "Lên"
+
+# :src: bpy.types.Lattice.points_v
+# :src: bpy.types.CompositorNodeColorMatte.color_value
+# :src: bpy.types.SoftBodySettings.use_auto_step
+#: scripts/startup/bl_ui/properties_data_curve.py:88 scripts/startup/bl_ui/properties_data_curve.py:93 scripts/startup/bl_ui/properties_data_lattice.py:51 scripts/startup/bl_ui/properties_data_lattice.py:58 scripts/startup/bl_ui/space_view3d.py:8172 scripts/startup/bl_ui/space_view3d.py:8181 scripts/startup/bl_ui/space_view3d.py:8188 scripts/startup/bl_ui/space_view3d.py:8194 scripts/startup/bl_ui/space_view3d.py:8199 source/blender/editors/interface/templates/interface_template_curve_mapping.cc:478 source/blender/modifiers/intern/MOD_array.cc:1022 source/blender/modifiers/intern/MOD_mirror.cc:205 source/blender/modifiers/intern/MOD_mirror.cc:216 source/blender/modifiers/intern/MOD_screw.cc:1106 source/blender/modifiers/intern/MOD_uvwarp.cc:261 source/blender/nodes/composite/nodes/node_composite_sepcomb_color.cc:58 source/blender/nodes/shader/nodes/node_shader_sepcomb_hsv.cc:19 source/blender/nodes/shader/nodes/node_shader_sepcomb_hsv.cc:59
+msgid "V"
+msgstr ""
+
+# :src: bpy.types.Volume.sequence_mode:'PING_PONG'
+msgctxt "Volume"
+msgid "Ping-Pong"
+msgstr ""
+
+# :src: bpy.types.ImageFormatSettings.tiff_codec:'PACKBITS'
+msgid "Pack Bits"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.hyper
+# :src: bpy.types.KeyMapItem.hyper_ui
+#: scripts/modules/rna_keymap_ui.py:247
+msgid "Hyper"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'HYPER'
+# :src: bpy.types.KeyMapItem.type:'HYPER'
+msgctxt "UI_Events_KeyMaps"
+msgid "Hyper"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'HYPER'
+# :src: bpy.types.KeyMapItem.type:'HYPER'
+#: source/blender/editors/interface/interface_icons_event.cc:270
+msgid "Hyp"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'MEDIA_PLAY'
+# :src: bpy.types.KeyMapItem.type:'MEDIA_PLAY'
+msgid "⏯"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'MEDIA_STOP'
+# :src: bpy.types.KeyMapItem.type:'MEDIA_STOP'
+msgid "⏹"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'MEDIA_FIRST'
+# :src: bpy.types.KeyMapItem.type:'MEDIA_FIRST'
+msgid "⏮"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'MEDIA_LAST'
+# :src: bpy.types.KeyMapItem.type:'MEDIA_LAST'
+msgid "⏭"
+msgstr ""
+
+# :src: bpy.types.CyclesPreferences.metalrt
+# 'term', 'editors/preferences/system'
+msgid "MetalRT"
+msgstr "Khởi/Đầu"
+
+# :src: bpy.types.GLTF_AddonPreferences.KHR_materials_variants_ui
+# :src: bpy.types.GLTF_AddonPreferences.KHR_materials_variants_ui
+msgid "KHR_materials_variants_ui"
+msgstr ""
+
+# :src: bpy.types.BakeSettings.normal_b:'POS_X'
+# :src: bpy.types.BakeSettings.normal_g:'POS_X'
+# :src: bpy.types.BakeSettings.normal_r:'POS_X'
+# :src: bpy.types.ShrinkwrapConstraint.project_axis:'POS_X'
+# :src: bpy.types.CacheFile.forward_axis:'POS_X'
+# :src: bpy.types.CacheFile.up_axis:'POS_X'
+# :src: bpy.types.Object.track_axis:'POS_X'
+# :src: bpy.types.MeshStatVis.overhang_axis:'POS_X'
+# :src: bpy.types.MeshCacheModifier.forward_axis:'POS_X'
+# :src: bpy.types.MeshCacheModifier.up_axis:'POS_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'POS_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'POS_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'POS_X'
+msgid "+X"
+msgstr ""
+
+# :src: bpy.types.BakeSettings.normal_b:'POS_Y'
+# :src: bpy.types.BakeSettings.normal_g:'POS_Y'
+# :src: bpy.types.BakeSettings.normal_r:'POS_Y'
+# :src: bpy.types.ShrinkwrapConstraint.project_axis:'POS_Y'
+# :src: bpy.types.CacheFile.forward_axis:'POS_Y'
+# :src: bpy.types.CacheFile.up_axis:'POS_Y'
+# :src: bpy.types.Object.track_axis:'POS_Y'
+# :src: bpy.types.MeshStatVis.overhang_axis:'POS_Y'
+# :src: bpy.types.MeshCacheModifier.forward_axis:'POS_Y'
+# :src: bpy.types.MeshCacheModifier.up_axis:'POS_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'POS_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'POS_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'POS_Y'
+msgid "+Y"
+msgstr ""
+
+# :src: bpy.types.BakeSettings.normal_b:'POS_Z'
+# :src: bpy.types.BakeSettings.normal_g:'POS_Z'
+# :src: bpy.types.BakeSettings.normal_r:'POS_Z'
+# :src: bpy.types.ShrinkwrapConstraint.project_axis:'POS_Z'
+# :src: bpy.types.FieldSettings.z_direction:'POSITIVE'
+# :src: bpy.types.CacheFile.forward_axis:'POS_Z'
+# :src: bpy.types.CacheFile.up_axis:'POS_Z'
+# :src: bpy.types.Object.track_axis:'POS_Z'
+# :src: bpy.types.MeshStatVis.overhang_axis:'POS_Z'
+# :src: bpy.types.MeshCacheModifier.forward_axis:'POS_Z'
+# :src: bpy.types.MeshCacheModifier.up_axis:'POS_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'POS_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'POS_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'POS_Z'
+msgid "+Z"
+msgstr ""
+
+# :src: bpy.types.BakeSettings.normal_b:'NEG_X'
+# :src: bpy.types.BakeSettings.normal_g:'NEG_X'
+# :src: bpy.types.BakeSettings.normal_r:'NEG_X'
+# :src: bpy.types.DampedTrackConstraint.track_axis:'TRACK_NEGATIVE_X'
+# :src: bpy.types.FloorConstraint.floor_location:'FLOOR_NEGATIVE_X'
+# :src: bpy.types.FollowPathConstraint.forward_axis:'TRACK_NEGATIVE_X'
+# :src: bpy.types.LockedTrackConstraint.track_axis:'TRACK_NEGATIVE_X'
+# :src: bpy.types.ShrinkwrapConstraint.project_axis:'NEG_X'
+# :src: bpy.types.ShrinkwrapConstraint.track_axis:'TRACK_NEGATIVE_X'
+# :src: bpy.types.TrackToConstraint.track_axis:'TRACK_NEGATIVE_X'
+# :src: bpy.types.CacheFile.forward_axis:'NEG_X'
+# :src: bpy.types.CacheFile.up_axis:'NEG_X'
+# :src: bpy.types.Object.track_axis:'NEG_X'
+# :src: bpy.types.MeshStatVis.overhang_axis:'NEG_X'
+# :src: bpy.types.CurveModifier.deform_axis:'NEG_X'
+# :src: bpy.types.MeshCacheModifier.forward_axis:'NEG_X'
+# :src: bpy.types.MeshCacheModifier.up_axis:'NEG_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'NEG_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'NEG_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'NEG_X'
+# :src: bpy.types.WM_OT_obj_export.forward_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_obj_export.up_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_obj_import.forward_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_obj_import.up_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_ply_export.forward_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_ply_export.up_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_ply_import.forward_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_ply_import.up_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_stl_export.forward_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_stl_export.up_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_stl_import.forward_axis:'NEGATIVE_X'
+# :src: bpy.types.WM_OT_stl_import.up_axis:'NEGATIVE_X'
+msgid "-X"
+msgstr ""
+
+# :src: bpy.types.BakeSettings.normal_b:'NEG_Y'
+# :src: bpy.types.BakeSettings.normal_g:'NEG_Y'
+# :src: bpy.types.BakeSettings.normal_r:'NEG_Y'
+# :src: bpy.types.DampedTrackConstraint.track_axis:'TRACK_NEGATIVE_Y'
+# :src: bpy.types.FloorConstraint.floor_location:'FLOOR_NEGATIVE_Y'
+# :src: bpy.types.FollowPathConstraint.forward_axis:'TRACK_NEGATIVE_Y'
+# :src: bpy.types.LockedTrackConstraint.track_axis:'TRACK_NEGATIVE_Y'
+# :src: bpy.types.ShrinkwrapConstraint.project_axis:'NEG_Y'
+# :src: bpy.types.ShrinkwrapConstraint.track_axis:'TRACK_NEGATIVE_Y'
+# :src: bpy.types.TrackToConstraint.track_axis:'TRACK_NEGATIVE_Y'
+# :src: bpy.types.CacheFile.forward_axis:'NEG_Y'
+# :src: bpy.types.CacheFile.up_axis:'NEG_Y'
+# :src: bpy.types.Object.track_axis:'NEG_Y'
+# :src: bpy.types.MeshStatVis.overhang_axis:'NEG_Y'
+# :src: bpy.types.CurveModifier.deform_axis:'NEG_Y'
+# :src: bpy.types.MeshCacheModifier.forward_axis:'NEG_Y'
+# :src: bpy.types.MeshCacheModifier.up_axis:'NEG_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'NEG_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'NEG_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'NEG_Y'
+# :src: bpy.types.WM_OT_obj_export.forward_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_obj_export.up_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_obj_import.forward_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_obj_import.up_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_ply_export.forward_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_ply_export.up_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_ply_import.forward_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_ply_import.up_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_stl_export.forward_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_stl_export.up_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_stl_import.forward_axis:'NEGATIVE_Y'
+# :src: bpy.types.WM_OT_stl_import.up_axis:'NEGATIVE_Y'
+msgid "-Y"
+msgstr ""
+
+# :src: bpy.types.BakeSettings.normal_b:'NEG_Z'
+# :src: bpy.types.BakeSettings.normal_g:'NEG_Z'
+# :src: bpy.types.BakeSettings.normal_r:'NEG_Z'
+# :src: bpy.types.DampedTrackConstraint.track_axis:'TRACK_NEGATIVE_Z'
+# :src: bpy.types.FloorConstraint.floor_location:'FLOOR_NEGATIVE_Z'
+# :src: bpy.types.FollowPathConstraint.forward_axis:'TRACK_NEGATIVE_Z'
+# :src: bpy.types.LockedTrackConstraint.track_axis:'TRACK_NEGATIVE_Z'
+# :src: bpy.types.ShrinkwrapConstraint.project_axis:'NEG_Z'
+# :src: bpy.types.ShrinkwrapConstraint.track_axis:'TRACK_NEGATIVE_Z'
+# :src: bpy.types.TrackToConstraint.track_axis:'TRACK_NEGATIVE_Z'
+# :src: bpy.types.FieldSettings.z_direction:'NEGATIVE'
+# :src: bpy.types.CacheFile.forward_axis:'NEG_Z'
+# :src: bpy.types.CacheFile.up_axis:'NEG_Z'
+# :src: bpy.types.Object.track_axis:'NEG_Z'
+# :src: bpy.types.MeshStatVis.overhang_axis:'NEG_Z'
+# :src: bpy.types.CurveModifier.deform_axis:'NEG_Z'
+# :src: bpy.types.MeshCacheModifier.forward_axis:'NEG_Z'
+# :src: bpy.types.MeshCacheModifier.up_axis:'NEG_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'NEG_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'NEG_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'NEG_Z'
+# :src: bpy.types.WM_OT_obj_export.forward_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_obj_export.up_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_obj_import.forward_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_obj_import.up_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_ply_export.forward_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_ply_export.up_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_ply_import.forward_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_ply_import.up_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_stl_export.forward_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_stl_export.up_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_stl_import.forward_axis:'NEGATIVE_Z'
+# :src: bpy.types.WM_OT_stl_import.up_axis:'NEGATIVE_Z'
+# 'field_name', 'physics/forces/force_fields/introduction'
+msgid "-Z"
+msgstr ""
+
+# :src: bpy.types.ColorManagedInputColorspaceSettings.name:'ACES2065-1'
+# :src: bpy.types.ColorManagedSequencerColorspaceSettings.name:'ACES2065-1'
+# :src: bpy.types.CompositorNodeConvertColorSpace.from_color_space:'ACES2065-1'
+# :src: bpy.types.CompositorNodeConvertColorSpace.to_color_space:'ACES2065-1'
+msgid "ACES2065-1"
+msgstr "Academy Color Encoding System: Hệ Thống Mã Hóa Màu Của Học Viện, 2065-1"
+
+# :src: bpy.types.ColorManagedInputColorspaceSettings.name:'ACEScg'
+# :src: bpy.types.ColorManagedSequencerColorspaceSettings.name:'ACEScg'
+# :src: bpy.types.CompositorNodeConvertColorSpace.from_color_space:'ACEScg'
+# :src: bpy.types.CompositorNodeConvertColorSpace.to_color_space:'ACEScg'
+msgid "ACEScg"
+msgstr "Bề Mặt"
+
+# :src: bpy.types.ColorManagedInputColorspaceSettings.name:'Filmic Log'
+# :src: bpy.types.ColorManagedSequencerColorspaceSettings.name:'Filmic Log'
+# :src: bpy.types.CompositorNodeConvertColorSpace.from_color_space:'Filmic Log'
+# :src: bpy.types.CompositorNodeConvertColorSpace.to_color_space:'Filmic Log'
+# :src: bpy.types.ColorManagedInputColorspaceSettings.name:'Filmic Log'
+# :src: bpy.types.ColorManagedSequencerColorspaceSettings.name:'Filmic Log'
+# :src: bpy.types.CompositorNodeConvertColorSpace.from_color_space:'Filmic Log'
+# :src: bpy.types.CompositorNodeConvertColorSpace.to_color_space:'Filmic Log'
+# 'field_name', 'render/color_management'
+msgid "Filmic Log"
+msgstr "Loga Giống Phim"
+
+# :src: bpy.types.ColorManagedInputColorspaceSettings.name:'Filmic sRGB'
+# :src: bpy.types.ColorManagedSequencerColorspaceSettings.name:'Filmic sRGB'
+# :src: bpy.types.CompositorNodeConvertColorSpace.from_color_space:'Filmic sRGB'
+# :src: bpy.types.CompositorNodeConvertColorSpace.to_color_space:'Filmic sRGB'
+# :src: bpy.types.ColorManagedInputColorspaceSettings.name:'Filmic sRGB'
+# :src: bpy.types.ColorManagedSequencerColorspaceSettings.name:'Filmic sRGB'
+# :src: bpy.types.CompositorNodeConvertColorSpace.from_color_space:'Filmic sRGB'
+# :src: bpy.types.CompositorNodeConvertColorSpace.to_color_space:'Filmic sRGB'
+# 'field_name', 'render/color_management'
+msgid "Filmic sRGB"
+msgstr "Không Gian sRGB của Filmic"
+
+# :src: bpy.types.ColorManagedInputColorspaceSettings.name:'Rec.1886'
+# :src: bpy.types.ColorManagedSequencerColorspaceSettings.name:'Rec.1886'
+# :src: bpy.types.CompositorNodeConvertColorSpace.from_color_space:'Rec.1886'
+# :src: bpy.types.CompositorNodeConvertColorSpace.to_color_space:'Rec.1886'
+# 'field_name', 'render/color_management'
+msgid "Rec.1886"
+msgstr ""
+
+# :src: bpy.types.ColorManagedInputColorspaceSettings.name:'Rec.2020'
+# :src: bpy.types.ColorManagedSequencerColorspaceSettings.name:'Rec.2020'
+# :src: bpy.types.CompositorNodeConvertColorSpace.from_color_space:'Rec.2020'
+# :src: bpy.types.CompositorNodeConvertColorSpace.to_color_space:'Rec.2020'
+# 'field_name', 'render/color_management'
+msgid "Rec.2020"
+msgstr ""
+
+# df.ABBR_WITH_PRE_POST_QUOTES
+# :src: bpy.types.ColorRamp.color_mode:'RGB'
+# :src: bpy.types.FieldSettings.texture_mode:'RGB'
+# :src: bpy.types.Histogram.mode:'RGB'
+# :src: bpy.types.ImageFormatSettings.color_mode:'RGB'
+# :src: bpy.types.CompositorNodeChannelMatte.color_space:'RGB'
+# :src: bpy.types.CompositorNodeCombineColor.mode:'RGB'
+# :src: bpy.types.CompositorNodeDistanceMatte.channel:'RGB'
+# :src: bpy.types.CompositorNodeInvert.invert_rgb
+# :src: bpy.types.CompositorNodeRGB
+# :src: bpy.types.CompositorNodeSeparateColor.mode:'RGB'
+# :src: bpy.types.FunctionNodeCombineColor.mode:'RGB'
+# :src: bpy.types.FunctionNodeSeparateColor.mode:'RGB'
+# :src: bpy.types.ShaderNodeCombineColor.mode:'RGB'
+# :src: bpy.types.ShaderNodeRGB
+# :src: bpy.types.ShaderNodeSeparateColor.mode:'RGB'
+# :src: bpy.types.TextureNodeCombineColor.mode:'RGB'
+# :src: bpy.types.TextureNodeSeparateColor.mode:'RGB'
+# 'term', 'compositing/types/color/invert_color'
+# 'field_name', 'compositing/types/color/mix/combine_color'
+# 'field_name', 'compositing/types/color/mix/separate_color'
+# 'term', 'editors/image/sidebar'
+# 'field_name', 'editors/texture_node/types/color/combine_color'
+# 'term', 'editors/texture_node/types/color/invert_color'
+# 'field_name', 'editors/texture_node/types/color/separate_color'
+# 'term', 'glossary/index'
+# 'field_name', 'interface/controls/templates/color_picker'
+# 'field_name', 'interface/controls/templates/color_ramp'
+# 'term', 'interface/controls/templates/color_ramp'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/combine_color'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/separate_color'
+# 'field_name', 'physics/forces/force_fields/types/texture'
+# 'term', 'render/shader_nodes/color/invert_color'
+# 'field_name', 'render/shader_nodes/converter/combine_color'
+# 'field_name', 'render/shader_nodes/converter/separate_color'
+#: source/blender/editors/interface/interface_region_color_picker.cc:536
+msgid "RGB"
+msgstr "Red, Green, Blue: Đỏ, Lục, Lam"
+
+# :src: bpy.types.StretchToConstraint.keep_axis:'PLANE_X'
+# :src: bpy.types.StretchToConstraint.volume:'VOLUME_XZX'
+msgid "XZ"
+msgstr ""
+
+# :src: bpy.types.StretchToConstraint.keep_axis:'PLANE_Z'
+msgid "ZX"
+msgstr ""
+
+# :src: bpy.types.CurvePaintSettings.curve_type:'BEZIER'
+# :src: bpy.types.GeometryNodeCurveSplineType.spline_type:'BEZIER'
+# :src: bpy.types.GeometryNodeFilletCurve.mode:'BEZIER'
+# :src: bpy.types.CURVE_OT_spline_type_set.type:'BEZIER'
+# :src: bpy.types.Spline.type:'BEZIER'
+#: scripts/startup/bl_ui/properties_data_curve.py:292
+msgid "Bezier"
+msgstr ""
+
+# :src: bpy.types.DepsgraphUpdate.id
+# :src: bpy.types.DriverTarget.id
+# :src: bpy.types.KeyMapItem.id
+# :src: bpy.types.MaskParent.id
+# :src: bpy.types.GeometryNodeInputID
+# :src: bpy.types.CyclesDeviceSettings.id
+# :src: bpy.types.SpaceNodeEditor.id
+# :src: bpy.types.SpreadsheetColumn.id
+# :src: bpy.types.ViewerPathElem.type:'ID'
+# :src: bpy.types.IDViewerPathElem.id
+# 'field_name', 'advanced/command_line/extension_arguments'
+# 'term', 'animation/drivers/drivers_panel'
+# 'term', 'modeling/geometry_nodes/geometry/read/id'
+# 'term', 'modeling/geometry_nodes/geometry/write/set_id'
+# 'term', 'modeling/geometry_nodes/utilities/random_value'
+#: source/blender/nodes/function/nodes/node_fn_random_value.cc:37 source/blender/nodes/geometry/nodes/node_geo_input_id.cc:10 source/blender/nodes/geometry/nodes/node_geo_set_id.cc:12
+msgid "ID"
+msgstr "chỉ danh"
+
+# :src: bpy.types.DynamicPaintSurface.image_fileformat:'PNG'
+# :src: bpy.types.FFmpegSettings.codec:'PNG'
+# :src: bpy.types.Image.file_format:'PNG'
+# :src: bpy.types.ImageFormatSettings.file_format:'PNG'
+msgid "PNG"
+msgstr "portable Network Graphics: đồ họa mạng di động"
+
+# :src: bpy.types.DynamicPaintSurface.image_fileformat:'OPENEXR'
+# :src: bpy.types.Image.file_format:'OPEN_EXR'
+# :src: bpy.types.ImageFormatSettings.file_format:'OPEN_EXR'
+# 'title', 'files/media/image_formats'
+msgid "OpenEXR"
+msgstr "Sử dụng định dạng `OpenEXR <https://en.wikipedia.org/wiki/OpenEXR>`__"
+
+# :src: bpy.types.EQCurveMappingData
+msgid "EQCurveMappingData"
+msgstr ""
+
+# :src: bpy.types.EffectorWeights.lennardjones
+# :src: bpy.types.FieldSettings.type:'LENNARDJ'
+# :src: bpy.types.OBJECT_OT_effector_add.type:'LENNARDJ'
+# 'title', 'physics/forces/force_fields/types/lennard_jones'
+msgid "Lennard-Jones"
+msgstr "John Edward Lennard-Jones: một nhà toán học người Anh và giáo sư vật lý lý thuyết tại Đại học Bristol, sau đó là khoa học lý thuyết tại Đại học Cambridge. Ông là người tiên phong quan trọng trong việc phát triển hóa học tính toán hiện đại và hóa học lý thuyết"
+
+# :src: bpy.types.FFmpegSettings.audio_codec:'AAC'
+msgid "AAC"
+msgstr "Advanced Audio Coding: Mã Hóa Âm Thanh Cao Cấp"
+
+# :src: bpy.types.FFmpegSettings.audio_codec:'AC3'
+# 'field_name', 'files/media/video_formats'
+msgid "AC3"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.audio_codec:'FLAC'
+msgid "FLAC"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.audio_codec:'MP2'
+# 'field_name', 'files/media/video_formats'
+msgid "MP2"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.audio_codec:'MP3'
+# 'field_name', 'files/media/video_formats'
+msgid "MP3"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.audio_codec:'OPUS'
+# 'field_name', 'files/media/video_formats'
+msgid "Opus"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.audio_codec:'PCM'
+msgid "PCM"
+msgstr "Điều Chế Mã Xung"
+
+# :src: bpy.types.FFmpegSettings.audio_codec:'VORBIS'
+# :src: bpy.types.SOUND_OT_mixdown.codec:'VORBIS'
+# 'field_name', 'files/media/video_formats'
+msgid "Vorbis"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'DNXHD'
+# 'field_name', 'files/media/video_formats'
+msgid "DNxHD"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'DV'
+# :src: bpy.types.FFmpegSettings.format:'DV'
+# 'field_name', 'files/media/video_formats'
+msgid "DV"
+msgstr ":abbr:`DV (Disable Viewports: Tắt Cổng Chiếu)`"
+
+# :src: bpy.types.FFmpegSettings.codec:'H264'
+# 'field_name', 'files/media/video_formats'
+msgid "H.264"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'HUFFYUV'
+# 'field_name', 'files/media/video_formats'
+msgid "HuffYUV"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'MPEG1'
+# :src: bpy.types.FFmpegSettings.format:'MPEG1'
+# 'field_name', 'files/media/video_formats'
+msgid "MPEG-1"
+msgstr "Moving Picture Experts Group Phase 1: Nhóm Chuyên Gia Hình Ảnh Chuyển Động Giai Đoạn 1"
+
+# :src: bpy.types.FFmpegSettings.codec:'MPEG2'
+# :src: bpy.types.FFmpegSettings.format:'MPEG2'
+# 'field_name', 'files/media/video_formats'
+msgid "MPEG-2"
+msgstr "Moving Picture Experts Group Phase 2: Nhóm Chuyên Gia Hình Ảnh Chuyển Động Giai Đoạn 2"
+
+# :src: bpy.types.FFmpegSettings.codec:'MPEG4'
+msgid "MPEG-4 (divx)"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'THEORA'
+# 'field_name', 'files/media/video_formats'
+msgid "Theora"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'WEBM'
+msgid "WebM / VP9"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.codec:'AV1'
+msgid "AV1"
+msgstr "Alliance For Open Media, Video 1: Liên Minh Cho Truyền Thông Mở, Video 1"
+
+# :src: bpy.types.FFmpegSettings.format:'MPEG4'
+# 'field_name', 'files/media/video_formats'
+msgid "MPEG-4"
+msgstr "Moving Pictures Expert Group 4: Nhóm Chuyên Gia Hình Ảnh Chuyển Động 4"
+
+# :src: bpy.types.FFmpegSettings.format:'AVI'
+msgid "AVI"
+msgstr "Audio Video Interleave: Âm Thanh Video Xen Kẽ"
+
+# :src: bpy.types.FFmpegSettings.format:'QUICKTIME'
+# 'field_name', 'files/media/video_formats'
+msgid "QuickTime"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.format:'OGG'
+# 'field_name', 'files/media/video_formats'
+msgid "Ogg"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.format:'MKV'
+# :src: bpy.types.SOUND_OT_mixdown.container:'MATROSKA'
+# 'field_name', 'files/media/video_formats'
+msgid "Matroska"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.format:'FLASH'
+# 'field_name', 'files/media/video_formats'
+msgid "Flash"
+msgstr ""
+
+# :src: bpy.types.FFmpegSettings.format:'WEBM'
+# 'field_name', 'files/media/video_formats'
+msgid "WebM"
+msgstr ""
+
+# :src: bpy.types.FModifierFunctionGenerator.function_type:'SINC'
+msgid "sin(x) / x"
+msgstr ""
+
+# :src: bpy.types.FieldSettings.texture_nabla
+# :src: bpy.types.CloudsTexture.nabla
+# :src: bpy.types.DistortedNoiseTexture.nabla
+# :src: bpy.types.MarbleTexture.nabla
+# :src: bpy.types.MusgraveTexture.nabla
+# :src: bpy.types.VoronoiTexture.nabla
+# :src: bpy.types.WoodTexture.nabla
+# 'term', 'editors/texture_node/types/converter/value_to_normal'
+# 'term', 'physics/forces/force_fields/types/texture'
+# 'title', 'render/materials/legacy_textures/introduction'
+# 'term', 'render/materials/legacy_textures/types/distorted_noise'
+#: scripts/startup/bl_ui/properties_texture.py:216 source/blender/nodes/texture/nodes/node_texture_valToNor.cc:13
+msgid "Nabla"
+msgstr ""
+
+# :src: bpy.types.FluidDomainSettings.cfl_condition
+msgid "CFL"
+msgstr ""
+
+# :src: bpy.types.FluidDomainSettings.openvdb_cache_compress_type:'ZIP'
+# 'term', 'physics/fluid/type/domain/cache'
+msgid "Zip"
+msgstr ""
+
+# :src: bpy.types.FluidDomainSettings.simulation_method:'APIC'
+msgid "APIC"
+msgstr "Chọn"
+
+# :src: bpy.types.FluidFlowSettings.texture_map_type:'UV'
+# :src: bpy.types.IMAGE_MT_uvs
+# :src: bpy.types.IMAGE_MT_uvs_context_menu
+# :src: bpy.types.NODE_MT_category_GEO_UV
+# :src: bpy.types.MeshUVLoopLayer.uv
+# :src: bpy.types.DisplaceModifier.texture_coords:'UV'
+# :src: bpy.types.MeshSequenceCacheModifier.read_data:'UV'
+# :src: bpy.types.VertexWeightEditModifier.mask_tex_mapping:'UV'
+# :src: bpy.types.VertexWeightMixModifier.mask_tex_mapping:'UV'
+# :src: bpy.types.VertexWeightProximityModifier.mask_tex_mapping:'UV'
+# :src: bpy.types.WarpModifier.texture_coords:'UV'
+# :src: bpy.types.WaveModifier.texture_coords:'UV'
+# :src: bpy.types.GPENCIL_OT_stroke_smooth.smooth_uv
+# :src: bpy.types.GPENCIL_OT_stroke_subdivide.smooth_uv
+# :src: bpy.types.CyclesRenderSettings.bake_type:'UV'
+# :src: bpy.types.CyclesView3DShadingSettings.render_pass:'UV'
+# :src: bpy.types.RenderLayer.use_pass_uv
+# :src: bpy.types.ParticleSettingsTextureSlot.texture_coords:'UV'
+# :src: bpy.types.ViewLayer.use_pass_uv
+# :src: Add-ons' categories
+# 'term', 'compositing/types/transform/map_uv'
+# 'term', 'editors/uv/introduction'
+# 'term', 'grease_pencil/modes/draw/brushes/draw'
+# 'term', 'grease_pencil/modifiers/deform/noise'
+# 'field_name', 'grease_pencil/modifiers/deform/smooth'
+# 'toctree', 'modeling/geometry_nodes/mesh/index'
+# 'term', 'modeling/geometry_nodes/mesh/uv/pack_uv_islands'
+# 'term', 'modeling/geometry_nodes/mesh/uv/uv_unwrap'
+# 'term', 'modeling/modifiers/common_options'
+# 'field_name', 'render/cycles/baking'
+# 'term', 'render/freestyle/view_layer/line_style/texture'
+# 'term', 'render/layers/passes'
+# 'term', 'render/shader_nodes/input/texture_coordinate'
+# 'term', 'render/shader_nodes/input/uv_map'
+#: scripts/startup/bl_ui/properties_grease_pencil_common.py:61 scripts/startup/bl_ui/space_view3d.py:1150 scripts/startup/bl_ui/space_view3d_toolbar.py:1895 source/blender/editors/io/io_collada.cc:279 source/blender/gpencil_modifiers_legacy/intern/MOD_gpencil_legacy_noise.cc:286 source/blender/gpencil_modifiers_legacy/intern/MOD_gpencil_legacy_smooth.cc:173 source/blender/nodes/composite/nodes/node_composite_map_uv.cc:28 source/blender/nodes/geometry/nodes/node_geo_uv_pack_islands.cc:17 source/blender/nodes/geometry/nodes/node_geo_uv_pack_islands.cc:26 source/blender/nodes/geometry/nodes/node_geo_uv_unwrap.cc:38 source/blender/nodes/shader/nodes/node_shader_tex_coord.cc:17 source/blender/nodes/shader/nodes/node_shader_uv_along_stroke.cc:13 source/blender/nodes/shader/nodes/node_shader_uvmap.cc:22
+msgid "UV"
+msgstr "tia cực tím"
+
+# :src: bpy.types.Gizmo
+# :src: bpy.types.Gizmo
+msgctxt "Operator"
+msgid "Gizmo"
+msgstr ""
+
+# :src: bpy.types.GizmoGroup.bl_region_type:'XR'
+# :src: bpy.types.KeyMap.region_type:'XR'
+# :src: bpy.types.Region.type:'XR'
+msgid "XR"
+msgstr "Extended Reality: Thực Tế Mở Rộng"
+
+# :src: bpy.types.SubdivGpencilModifier.subdivision_type:'CATMULL_CLARK'
+# :src: bpy.types.SubsurfModifier.subdivision_type:'CATMULL_CLARK'
+# :src: bpy.types.OBJECT_OT_multires_subdivide.mode:'CATMULL_CLARK'
+# 'field_name', 'grease_pencil/modifiers/generate/subdivide'
+# 'term', 'modeling/modifiers/generate/subdivision_surface'
+msgid "Catmull-Clark"
+msgstr ""
+
+# :src: bpy.types.Image.file_format:'BMP'
+# :src: bpy.types.ImageFormatSettings.file_format:'BMP'
+msgid "BMP"
+msgstr "Bitmap: Bản Đồ Bit"
+
+# :src: bpy.types.Image.file_format:'JPEG'
+# :src: bpy.types.ImageFormatSettings.file_format:'JPEG'
+# :src: bpy.types.CompositorNodeCombYCCA.mode:'JFIF'
+# :src: bpy.types.CompositorNodeCombineColor.ycc_mode:'JFIF'
+# :src: bpy.types.CompositorNodeSepYCCA.mode:'JFIF'
+# :src: bpy.types.CompositorNodeSeparateColor.ycc_mode:'JFIF'
+msgid "JPEG"
+msgstr "Joint Photographic Experts Group: Nhóm Hội Hiệp Chuyên Gia Nhiếp Ảnh"
+
+# :src: bpy.types.Image.file_format:'JPEG2000'
+# :src: bpy.types.ImageFormatSettings.file_format:'JPEG2000'
+msgid "JPEG 2000"
+msgstr "Joint Photographic Experts Group - 2000: Nhóm Hội Hiệp Chuyên Gia Nhiếp Ảnh - 2000"
+
+# :src: bpy.types.Image.file_format:'TARGA'
+# :src: bpy.types.ImageFormatSettings.file_format:'TARGA'
+msgid "Targa"
+msgstr ""
+
+# :src: bpy.types.Image.file_format:'CINEON'
+# :src: bpy.types.ImageFormatSettings.file_format:'CINEON'
+msgid "Cineon"
+msgstr ""
+
+# :src: bpy.types.Image.file_format:'DPX'
+# :src: bpy.types.ImageFormatSettings.file_format:'DPX'
+msgid "DPX"
+msgstr "Digital Picture Exchange: Trao Đổi Hình Ảnh Kỹ Thuật Số"
+
+# :src: bpy.types.Image.file_format:'TIFF'
+# :src: bpy.types.ImageFormatSettings.file_format:'TIFF'
+msgid "TIFF"
+msgstr ""
+
+# :src: bpy.types.Image.file_format:'WEBP'
+# :src: bpy.types.ImageFormatSettings.file_format:'WEBP'
+msgid "WebP"
+msgstr "Web Picture format: định dạng Hình Ảnh Mạng"
+
+# :src: bpy.types.Image.file_format:'AVI_JPEG'
+# :src: bpy.types.ImageFormatSettings.file_format:'AVI_JPEG'
+msgid "AVI JPEG"
+msgstr "Audio Video Interleave - Joint Photographic Experts Group: Âm Thanh Video Xen Kẽ - Nhóm Chuyên Gia Chụp Ảnh Hợp Tác"
+
+# :src: bpy.types.Lattice.interpolation_type_u:'KEY_CATMULL_ROM'
+# :src: bpy.types.Lattice.interpolation_type_v:'KEY_CATMULL_ROM'
+# :src: bpy.types.Lattice.interpolation_type_w:'KEY_CATMULL_ROM'
+# :src: bpy.types.ShapeKey.interpolation:'KEY_CATMULL_ROM'
+# 'field_name', 'compositing/types/filter/blur/blur'
+msgid "Catmull-Rom"
+msgstr "Catmull-Rom Lập Phương"
+
+# :src: bpy.types.CompositorNodeTree.chunk_size:'32'
+msgid "32×32"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeTree.chunk_size:'64'
+msgid "64×64"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeTree.chunk_size:'128'
+msgid "128×128"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeTree.chunk_size:'256'
+msgid "256×256"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeTree.chunk_size:'512'
+msgid "512×512"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeTree.chunk_size:'1024'
+msgid "1024×1024"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeTree.use_opencl
+msgid "OpenCL"
+msgstr "Open Computing Language, Ngôn Ngữ Điện Toán Mở"
+
+# :src: bpy.types.ParticleSettings.integrator:'EULER'
+# :src: bpy.types.FunctionNodeRotateEuler.type:'EULER'
+# :src: bpy.types.ShaderNodeVectorRotate.rotation_type:'EULER_XYZ'
+# 'term', 'glossary/index'
+# 'field_name', 'modeling/geometry_nodes/utilities/deprecated/rotate_euler'
+# 'term', 'modeling/geometry_nodes/utilities/rotation/euler_to_rotation'
+# 'term', 'modeling/geometry_nodes/utilities/rotation/rotation_to_euler'
+# 'field_name', 'modeling/geometry_nodes/utilities/vector/vector_rotate'
+# 'term', 'physics/particles/emitter/physics/newtonian'
+# 'field_name', 'render/shader_nodes/vector/vector_rotate'
+# 'field_name', 'scene_layout/object/properties/transforms'
+#: source/blender/nodes/function/nodes/node_fn_euler_to_rotation.cc:13 source/blender/nodes/function/nodes/node_fn_rotation_to_euler.cc:14
+msgid "Euler"
+msgstr ""
+
+# :src: bpy.types.ParticleSettings.integrator:'VERLET'
+# 'term', 'physics/particles/emitter/physics/newtonian'
+msgid "Verlet"
+msgstr ""
+
+# :src: bpy.types.ParticleSettings.integrator:'RK4'
+# 'term', 'physics/particles/emitter/physics/newtonian'
+msgid "RK4"
+msgstr "4TH ORDER RUNGE-KUTTA: RUNGE-KUTTA BẬC BỐN"
+
+# :src: bpy.types.Scene.eevee
+# :src: bpy.types.ShaderNodeOutputLight.target:'EEVEE'
+# :src: bpy.types.ShaderNodeOutputLineStyle.target:'EEVEE'
+# :src: bpy.types.ShaderNodeOutputMaterial.target:'EEVEE'
+# :src: bpy.types.ShaderNodeOutputWorld.target:'EEVEE'
+# :src: bpy.types.RenderSettings.engine:'BLENDER_EEVEE'
+# 'title', 'render/eevee/index'
+# 'title', 'render/layers/passes'
+#: source/blender/draw/engines/eevee/eevee_engine.cc:651 source/blender/draw/engines/eevee_next/eevee_engine.cc:170 source/blender/draw/engines/eevee_next/eevee_engine.cc:189
+msgid "EEVEE"
+msgstr "Extra Easy Virtual Environment Engine: Công Cụ Môi Trường Ảo Cực Kỳ Dễ Dàng"
+
+# :src: bpy.types.Scene.hydra
+# :src: bpy.types.SceneHydra.export_method:'HYDRA'
+msgid "Hydra"
+msgstr ""
+
+# :src: bpy.types.Scene.hydra_storm
+# :src: bpy.types.HYDRA_STORM
+msgid "Hydra Storm"
+msgstr ""
+
+# :src: bpy.types.Texture.type:'MUSGRAVE'
+# :src: bpy.types.MusgraveTexture
+# :src: bpy.types.TextureNodeTexMusgrave
+# :src: bpy.types.TEXTURE_PT_musgrave
+# 'title', 'render/materials/legacy_textures/types/musgrave'
+msgid "Musgrave"
+msgstr "Chất Liệu Musgrave"
+
+# :src: bpy.types.Texture.type:'STUCCI'
+# :src: bpy.types.TextureNodeTexStucci
+# :src: bpy.types.TEXTURE_PT_stucci
+# 'title', 'render/materials/legacy_textures/types/stucci'
+msgid "Stucci"
+msgstr ""
+
+# :src: bpy.types.Texture.type:'VORONOI'
+# :src: bpy.types.VoronoiTexture
+# :src: bpy.types.TextureNodeTexVoronoi
+# :src: bpy.types.TEXTURE_PT_voronoi
+# 'title', 'render/materials/legacy_textures/types/voronoi'
+msgid "Voronoi"
+msgstr "Voronoi Rạn Nứt"
+
+# :src: bpy.types.CloudsTexture.noise_basis:'VORONOI_F1'
+# :src: bpy.types.DistortedNoiseTexture.noise_basis:'VORONOI_F1'
+# :src: bpy.types.DistortedNoiseTexture.noise_distortion:'VORONOI_F1'
+# :src: bpy.types.MarbleTexture.noise_basis:'VORONOI_F1'
+# :src: bpy.types.MusgraveTexture.noise_basis:'VORONOI_F1'
+# :src: bpy.types.StucciTexture.noise_basis:'VORONOI_F1'
+# :src: bpy.types.WoodTexture.noise_basis:'VORONOI_F1'
+msgid "Voronoi F1"
+msgstr ""
+
+# :src: bpy.types.CloudsTexture.noise_basis:'VORONOI_F2'
+# :src: bpy.types.DistortedNoiseTexture.noise_basis:'VORONOI_F2'
+# :src: bpy.types.DistortedNoiseTexture.noise_distortion:'VORONOI_F2'
+# :src: bpy.types.MarbleTexture.noise_basis:'VORONOI_F2'
+# :src: bpy.types.MusgraveTexture.noise_basis:'VORONOI_F2'
+# :src: bpy.types.StucciTexture.noise_basis:'VORONOI_F2'
+# :src: bpy.types.WoodTexture.noise_basis:'VORONOI_F2'
+msgid "Voronoi F2"
+msgstr ""
+
+# :src: bpy.types.CloudsTexture.noise_basis:'VORONOI_F3'
+# :src: bpy.types.DistortedNoiseTexture.noise_basis:'VORONOI_F3'
+# :src: bpy.types.DistortedNoiseTexture.noise_distortion:'VORONOI_F3'
+# :src: bpy.types.MarbleTexture.noise_basis:'VORONOI_F3'
+# :src: bpy.types.MusgraveTexture.noise_basis:'VORONOI_F3'
+# :src: bpy.types.StucciTexture.noise_basis:'VORONOI_F3'
+# :src: bpy.types.WoodTexture.noise_basis:'VORONOI_F3'
+msgid "Voronoi F3"
+msgstr ""
+
+# :src: bpy.types.CloudsTexture.noise_basis:'VORONOI_F4'
+# :src: bpy.types.DistortedNoiseTexture.noise_basis:'VORONOI_F4'
+# :src: bpy.types.DistortedNoiseTexture.noise_distortion:'VORONOI_F4'
+# :src: bpy.types.MarbleTexture.noise_basis:'VORONOI_F4'
+# :src: bpy.types.MusgraveTexture.noise_basis:'VORONOI_F4'
+# :src: bpy.types.StucciTexture.noise_basis:'VORONOI_F4'
+# :src: bpy.types.WoodTexture.noise_basis:'VORONOI_F4'
+msgid "Voronoi F4"
+msgstr ""
+
+# :src: bpy.types.CloudsTexture.noise_basis:'VORONOI_F2_F1'
+# :src: bpy.types.DistortedNoiseTexture.noise_basis:'VORONOI_F2_F1'
+# :src: bpy.types.DistortedNoiseTexture.noise_distortion:'VORONOI_F2_F1'
+# :src: bpy.types.MarbleTexture.noise_basis:'VORONOI_F2_F1'
+# :src: bpy.types.MusgraveTexture.noise_basis:'VORONOI_F2_F1'
+# :src: bpy.types.StucciTexture.noise_basis:'VORONOI_F2_F1'
+# :src: bpy.types.WoodTexture.noise_basis:'VORONOI_F2_F1'
+msgid "Voronoi F2-F1"
+msgstr ""
+
+# :src: bpy.types.ImageTexture.filter_type:'EWA'
+msgid "EWA"
+msgstr "Elliptical Weighted Average: Trung Bình Trọng Hình Elip"
+
+# :src: bpy.types.ImageTexture.filter_type:'FELINE'
+msgid "FELINE"
+msgstr ""
+
+# :src: bpy.types.MarbleTexture.noise_basis_2:'SIN'
+msgid "Sin"
+msgstr ""
+
+# :src: bpy.types.MusgraveTexture.musgrave_type:'FBM'
+# :src: bpy.types.ShaderNodeTexNoise.type:'FBM'
+# 'field_name', 'render/shader_nodes/textures/noise'
+msgid "fBM"
+msgstr ""
+
+# :src: bpy.types.VoronoiTexture.distance_metric:'DISTANCE'
+msgid "sqrt(x*x+y*y+z*z)"
+msgstr ""
+
+# :src: bpy.types.VoronoiTexture.distance_metric:'DISTANCE_SQUARED'
+msgid "(x*x+y*y+z*z)"
+msgstr ""
+
+# :src: bpy.types.VoronoiTexture.distance_metric:'MANHATTAN'
+# :src: bpy.types.ShaderNodeTexVoronoi.distance:'MANHATTAN'
+# 'term', 'editors/preferences/editing'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+#: scripts/startup/bl_ui/space_userpref.py:469
+msgid "Manhattan"
+msgstr ""
+
+# :src: bpy.types.VoronoiTexture.distance_metric:'CHEBYCHEV'
+# :src: bpy.types.ShaderNodeTexVoronoi.distance:'CHEBYCHEV'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+msgid "Chebychev"
+msgstr ""
+
+# :src: bpy.types.VoronoiTexture.distance_metric:'MINKOVSKY_FOUR'
+msgid "Minkowski 4"
+msgstr ""
+
+# :src: bpy.types.VoronoiTexture.distance_metric:'MINKOVSKY'
+# :src: bpy.types.ShaderNodeTexVoronoi.distance:'MINKOWSKI'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+msgid "Minkowski"
+msgstr ""
+
+# :src: bpy.types.IKParam.ik_solver:'ITASC'
+# :src: bpy.types.Pose.ik_solver:'ITASC'
+# 'title', 'animation/armatures/posing/bone_constraints/inverse_kinematics/introduction'
+msgid "iTaSC"
+msgstr ":abbr:`iTaSC (instantaneous Task Specification using Constraints: Đặc Tả Tác Vụ tức thời bằng cách sử dụng các Ràng Buộc)`"
+
+# :src: bpy.types.Itasc
+msgid "bItasc"
+msgstr ""
+
+# :src: bpy.types.ImageFormatSettings.color_mode:'RGBA'
+# :src: bpy.types.NodeInternalSocketTemplate.type:'RGBA'
+# :src: bpy.types.NodeSocket.type:'RGBA'
+#: source/blender/nodes/composite/nodes/node_composite_rgb.cc:22
+msgid "RGBA"
+msgstr "Red, Green, Blue: Đỏ, Lục, Lam"
+
+# :src: bpy.types.ImageFormatSettings.jpeg2k_codec:'JP2'
+msgid "JP2"
+msgstr ""
+
+# :src: bpy.types.ImageFormatSettings.jpeg2k_codec:'J2K'
+msgid "J2K"
+msgstr ""
+
+# :src: bpy.types.ImageFormatSettings.tiff_codec:'LZW'
+msgid "LZW"
+msgstr ""
+
+# :src: bpy.types.ImageFormatSettings.use_cineon_log
+msgid "Log"
+msgstr "Thấp"
+
+# :src: bpy.types.ImageFormatSettings.use_jpeg2k_cinema_48
+msgid "Cinema (48)"
+msgstr ""
+
+# :src: bpy.types.ImageFormatSettings.use_jpeg2k_cinema_preset
+msgid "Cinema"
+msgstr ""
+
+# :src: bpy.types.ImageFormatSettings.use_jpeg2k_ycc
+# :src: bpy.types.CompositorNodeDistanceMatte.channel:'YCC'
+msgid "YCC"
+msgstr "Y: luminance = độ sáng, Cb: blue-difference = chênh lệch về lam, Cr: red-difference = chênh lệch về đỏ"
+
+# :src: bpy.types.KeyMapItem.alt
+# :src: bpy.types.KeyMapItem.alt_ui
+# :src: bpy.types.PreferencesInput.mouse_emulate_3_button_modifier:'ALT'
+# 'field_name', 'editors/preferences/input'
+#: source/blender/windowmanager/intern/wm_keymap.cc:1138
+msgid "Alt"
+msgstr "Giá Trị"
+
+# :src: bpy.types.KeyMapItem.ctrl
+# :src: bpy.types.KeyMapItem.ctrl_ui
+#: source/blender/windowmanager/intern/wm_keymap.cc:1131
+msgid "Ctrl"
+msgstr "Control bone: Xương Điều Khiển"
+
+# :src: bpy.types.KeyMapItem.key_modifier:'ESC'
+# :src: bpy.types.KeyMapItem.type:'ESC'
+msgctxt "UI_Events_KeyMaps"
+msgid "Esc"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'TAB'
+# :src: bpy.types.KeyMapItem.type:'TAB'
+#: source/blender/windowmanager/intern/wm_keymap.cc:1153
+msgctxt "UI_Events_KeyMaps"
+msgid "Tab"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'RET'
+# :src: bpy.types.KeyMapItem.type:'RET'
+msgctxt "UI_Events_KeyMaps"
+msgid "Return"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'RET'
+# :src: bpy.types.KeyMapItem.type:'RET'
+#: source/blender/windowmanager/intern/wm_keymap.cc:1162
+msgid "Enter"
+msgstr "Bước vào/chuyển sang"
+
+# :src: bpy.types.KeyMapItem.key_modifier:'BACK_SPACE'
+# :src: bpy.types.KeyMapItem.type:'BACK_SPACE'
+# :src: bpy.types.KeyMapItem.key_modifier:'BACK_SPACE'
+# :src: bpy.types.KeyMapItem.type:'BACK_SPACE'
+msgctxt "UI_Events_KeyMaps"
+msgid "Backspace"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'BACK_SPACE'
+# :src: bpy.types.KeyMapItem.type:'BACK_SPACE'
+# :src: bpy.types.KeyMapItem.key_modifier:'BACK_SPACE'
+# :src: bpy.types.KeyMapItem.type:'BACK_SPACE'
+msgid "BkSpace"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'DEL'
+# :src: bpy.types.KeyMapItem.type:'DEL'
+# :src: bpy.types.KeyMapItem.key_modifier:'DEL'
+# :src: bpy.types.KeyMapItem.type:'DEL'
+msgctxt "UI_Events_KeyMaps"
+msgid "Delete"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'DEL'
+# :src: bpy.types.KeyMapItem.type:'DEL'
+# :src: bpy.types.KeyMapItem.key_modifier:'DEL'
+# :src: bpy.types.KeyMapItem.type:'DEL'
+msgid "Del"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F1'
+# :src: bpy.types.KeyMapItem.type:'F1'
+msgctxt "UI_Events_KeyMaps"
+msgid "F1"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F2'
+# :src: bpy.types.KeyMapItem.type:'F2'
+msgctxt "UI_Events_KeyMaps"
+msgid "F2"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F3'
+# :src: bpy.types.KeyMapItem.type:'F3'
+msgctxt "UI_Events_KeyMaps"
+msgid "F3"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F4'
+# :src: bpy.types.KeyMapItem.type:'F4'
+msgctxt "UI_Events_KeyMaps"
+msgid "F4"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F5'
+# :src: bpy.types.KeyMapItem.type:'F5'
+msgctxt "UI_Events_KeyMaps"
+msgid "F5"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F6'
+# :src: bpy.types.KeyMapItem.type:'F6'
+msgctxt "UI_Events_KeyMaps"
+msgid "F6"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F7'
+# :src: bpy.types.KeyMapItem.type:'F7'
+msgctxt "UI_Events_KeyMaps"
+msgid "F7"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F8'
+# :src: bpy.types.KeyMapItem.type:'F8'
+msgctxt "UI_Events_KeyMaps"
+msgid "F8"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F9'
+# :src: bpy.types.KeyMapItem.type:'F9'
+msgctxt "UI_Events_KeyMaps"
+msgid "F9"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F10'
+# :src: bpy.types.KeyMapItem.type:'F10'
+msgctxt "UI_Events_KeyMaps"
+msgid "F10"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F11'
+# :src: bpy.types.KeyMapItem.type:'F11'
+msgctxt "UI_Events_KeyMaps"
+msgid "F11"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F12'
+# :src: bpy.types.KeyMapItem.type:'F12'
+msgctxt "UI_Events_KeyMaps"
+msgid "F12"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F13'
+# :src: bpy.types.KeyMapItem.type:'F13'
+msgctxt "UI_Events_KeyMaps"
+msgid "F13"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F14'
+# :src: bpy.types.KeyMapItem.type:'F14'
+msgctxt "UI_Events_KeyMaps"
+msgid "F14"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F15'
+# :src: bpy.types.KeyMapItem.type:'F15'
+msgctxt "UI_Events_KeyMaps"
+msgid "F15"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F16'
+# :src: bpy.types.KeyMapItem.type:'F16'
+msgctxt "UI_Events_KeyMaps"
+msgid "F16"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F17'
+# :src: bpy.types.KeyMapItem.type:'F17'
+msgctxt "UI_Events_KeyMaps"
+msgid "F17"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F18'
+# :src: bpy.types.KeyMapItem.type:'F18'
+msgctxt "UI_Events_KeyMaps"
+msgid "F18"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F19'
+# :src: bpy.types.KeyMapItem.type:'F19'
+msgctxt "UI_Events_KeyMaps"
+msgid "F19"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F20'
+# :src: bpy.types.KeyMapItem.type:'F20'
+msgctxt "UI_Events_KeyMaps"
+msgid "F20"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F21'
+# :src: bpy.types.KeyMapItem.type:'F21'
+msgctxt "UI_Events_KeyMaps"
+msgid "F21"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F22'
+# :src: bpy.types.KeyMapItem.type:'F22'
+msgctxt "UI_Events_KeyMaps"
+msgid "F22"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F23'
+# :src: bpy.types.KeyMapItem.type:'F23'
+msgctxt "UI_Events_KeyMaps"
+msgid "F23"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F24'
+# :src: bpy.types.KeyMapItem.type:'F24'
+msgctxt "UI_Events_KeyMaps"
+msgid "F24"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'INSERT'
+# :src: bpy.types.KeyMapItem.type:'INSERT'
+# :src: bpy.types.KeyMapItem.key_modifier:'INSERT'
+# :src: bpy.types.KeyMapItem.type:'INSERT'
+msgctxt "UI_Events_KeyMaps"
+msgid "Insert"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'INSERT'
+# :src: bpy.types.KeyMapItem.type:'INSERT'
+# :src: bpy.types.KeyMapItem.key_modifier:'INSERT'
+# :src: bpy.types.KeyMapItem.type:'INSERT'
+msgid "Ins"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'HOME'
+# :src: bpy.types.KeyMapItem.type:'HOME'
+# :src: bpy.types.KeyMapItem.key_modifier:'HOME'
+# :src: bpy.types.KeyMapItem.type:'HOME'
+msgctxt "UI_Events_KeyMaps"
+msgid "Home"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'PAGE_UP'
+# :src: bpy.types.KeyMapItem.type:'PAGE_UP'
+# :src: bpy.types.KeyMapItem.key_modifier:'PAGE_UP'
+# :src: bpy.types.KeyMapItem.type:'PAGE_UP'
+msgctxt "UI_Events_KeyMaps"
+msgid "Page Up"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'PAGE_UP'
+# :src: bpy.types.KeyMapItem.type:'PAGE_UP'
+# :src: bpy.types.KeyMapItem.key_modifier:'PAGE_UP'
+# :src: bpy.types.KeyMapItem.type:'PAGE_UP'
+msgid "PgUp"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'PAGE_DOWN'
+# :src: bpy.types.KeyMapItem.type:'PAGE_DOWN'
+# :src: bpy.types.KeyMapItem.key_modifier:'PAGE_DOWN'
+# :src: bpy.types.KeyMapItem.type:'PAGE_DOWN'
+msgctxt "UI_Events_KeyMaps"
+msgid "Page Down"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'PAGE_DOWN'
+# :src: bpy.types.KeyMapItem.type:'PAGE_DOWN'
+# :src: bpy.types.KeyMapItem.key_modifier:'PAGE_DOWN'
+# :src: bpy.types.KeyMapItem.type:'PAGE_DOWN'
+msgid "PgDown"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'END'
+# :src: bpy.types.KeyMapItem.type:'END'
+# :src: bpy.types.KeyMapItem.key_modifier:'END'
+# :src: bpy.types.KeyMapItem.type:'END'
+msgctxt "UI_Events_KeyMaps"
+msgid "End"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_TOP'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_TOP'
+msgid "Ndof↑"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_BOTTOM'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_BOTTOM'
+msgid "Ndof↓"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_LEFT'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_LEFT'
+msgid "Ndof←"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_RIGHT'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_RIGHT'
+msgid "Ndof→"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_PLUS'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_PLUS'
+msgid "Ndof+"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_MINUS'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_MINUS'
+msgid "Ndof-"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.shift
+# :src: bpy.types.KeyMapItem.shift_ui
+#: source/blender/windowmanager/intern/wm_keymap.cc:1124
+msgctxt "WindowManager"
+msgid "Shift"
+msgstr ""
+
+# :src: bpy.types.Keyframe.interpolation:'BEZIER'
+# :src: bpy.types.ACTION_OT_interpolation_type.type:'BEZIER'
+# :src: bpy.types.GRAPH_OT_interpolation_type.type:'BEZIER'
+# :src: bpy.types.PreferencesEdit.keyframe_new_interpolation_type:'BEZIER'
+msgctxt "Action"
+msgid "Bezier"
+msgstr ""
+
+# :src: bpy.types.NLA_MT_context_menu
+msgid "NLA"
+msgstr "Hoạt Họa Phi Tuyến Tính"
+
+# :src: bpy.types.TEXT_MT_templates_py
+# :src: bpy.types.WM_OT_properties_edit.property_type:'PYTHON'
+# 'field_name', 'files/custom_properties'
+# 'term', 'getting_started/help'
+#: source/blender/blenkernel/intern/fmodifier.cc:896
+msgid "Python"
+msgstr ""
+
+# :src: bpy.types.TOPBAR_MT_blender
+# :src: Preset from keyconfig
+# 'field_name', 'getting_started/configuration/defaults'
+# 'term', 'getting_started/help'
+#: scripts/startup/bl_ui/space_topbar.py:204 source/blender/blenkernel/intern/preferences.cc:124 source/blender/windowmanager/intern/wm_splash_screen.cc:310 source/blender/windowmanager/intern/wm_window.cc:1120
+msgid "Blender"
+msgstr "máy xay sinh tố"
+
+# :src: bpy.types.MeshCacheModifier.cache_format:'MDD'
+msgid "MDD"
+msgstr "Motion Designer Document: Tài liệu Thiết Kế Chuyển Động, một định dạng tập tin Bộ Nhớ Đệm (Lightwave Point Cache file format)"
+
+# :src: bpy.types.MeshCacheModifier.cache_format:'PC2'
+msgid "PC2"
+msgstr "Point Cache: Bộ Nhớ Đệm Điểm, Một Định Dạng Tập Tin Bộ Nhớ Đệm"
+
+# :src: bpy.types.MovieTrackingCamera.brown_k1
+# :src: bpy.types.MovieTrackingCamera.division_k1
+# :src: bpy.types.MovieTrackingCamera.k1
+# :src: bpy.types.MovieTrackingCamera.nuke_k1
+#: scripts/startup/bl_ui/properties_data_camera.py:122
+msgid "K1"
+msgstr ""
+
+# :src: bpy.types.MovieTrackingCamera.brown_k2
+# :src: bpy.types.MovieTrackingCamera.division_k2
+# :src: bpy.types.MovieTrackingCamera.k2
+# :src: bpy.types.MovieTrackingCamera.nuke_k2
+#: scripts/startup/bl_ui/properties_data_camera.py:123
+msgid "K2"
+msgstr ""
+
+# :src: bpy.types.MovieTrackingCamera.brown_k3
+# :src: bpy.types.MovieTrackingCamera.k3
+#: scripts/startup/bl_ui/properties_data_camera.py:124
+msgid "K3"
+msgstr ""
+
+# :src: bpy.types.MovieTrackingCamera.brown_k4
+#: scripts/startup/bl_ui/properties_data_camera.py:125
+msgid "K4"
+msgstr ""
+
+# :src: bpy.types.MovieTrackingCamera.brown_p1
+msgid "P1"
+msgstr ""
+
+# :src: bpy.types.MovieTrackingCamera.brown_p2
+msgid "P2"
+msgstr ""
+
+# :src: bpy.types.MovieTrackingCamera.distortion_model:'NUKE'
+# 'field_name', 'movie_clip/tracking/clip/sidebar/track/camera'
+msgid "Nuke"
+msgstr ""
+
+# :src: bpy.types.MovieTrackingCamera.units:'MILLIMETERS'
+msgid "mm"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeBlur.filter_type:'CATROM'
+msgctxt "NodeTree"
+msgid "Catrom"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeBlur.filter_type:'MITCH'
+msgctxt "NodeTree"
+msgid "Mitch"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeChannelMatte.color_space:'YUV'
+# :src: bpy.types.CompositorNodeCombineColor.mode:'YUV'
+# :src: bpy.types.CompositorNodeSeparateColor.mode:'YUV'
+# 'field_name', 'compositing/types/color/mix/combine_color'
+# 'field_name', 'compositing/types/color/mix/separate_color'
+# 'term', 'glossary/index'
+msgid "YUV"
+msgstr ":abbr:YUV (Y:độ sáng tối, U/V: thành phần màu sắc)`"
+
+# :src: bpy.types.CompositorNodeChannelMatte.color_space:'YCC'
+# :src: bpy.types.CompositorNodeCombineColor.mode:'YCC'
+# :src: bpy.types.CompositorNodeSeparateColor.mode:'YCC'
+# 'field_name', 'compositing/types/color/mix/combine_color'
+# 'term', 'editors/image/sidebar'
+# 'term', 'glossary/index'
+msgid "YCbCr"
+msgstr "Y: luminance = độ sáng, Cb: blue-difference = chênh lệch về lam, Cr: red-difference = chênh lệch về đỏ"
+
+# :src: bpy.types.CompositorNodeCombYCCA.mode:'ITUBT601'
+# :src: bpy.types.CompositorNodeCombineColor.ycc_mode:'ITUBT601'
+# :src: bpy.types.CompositorNodeSepYCCA.mode:'ITUBT601'
+# :src: bpy.types.CompositorNodeSeparateColor.ycc_mode:'ITUBT601'
+msgid "ITU 601"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeCombYCCA.mode:'ITUBT709'
+# :src: bpy.types.CompositorNodeCombineColor.ycc_mode:'ITUBT709'
+# :src: bpy.types.CompositorNodeSepYCCA.mode:'ITUBT709'
+# :src: bpy.types.CompositorNodeSeparateColor.ycc_mode:'ITUBT709'
+msgid "ITU 709"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeCrop.max_x
+# :src: bpy.types.CompositorNodeCrop.rel_max_x
+msgid "X2"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeCrop.max_y
+# :src: bpy.types.CompositorNodeCrop.rel_max_y
+msgid "Y2"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeCrop.min_x
+# :src: bpy.types.CompositorNodeCrop.rel_min_x
+msgid "X1"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeCrop.min_y
+# :src: bpy.types.CompositorNodeCrop.rel_min_y
+msgid "Y1"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeFilter.filter_type:'LAPLACE'
+# 'field_name', 'compositing/types/filter/filter'
+msgid "Laplace"
+msgstr "Pierre-Simon, Marquis de Laplace: một học giả và nhà bác học người Pháp có đóng góp quan trọng đối với sự phát triển của kỹ thuật, toán học, thống kê, vật lý, thiên văn học và triết học"
+
+# :src: bpy.types.CompositorNodeFilter.filter_type:'SOBEL'
+# 'field_name', 'compositing/types/filter/filter'
+msgid "Sobel"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeFilter.filter_type:'PREWITT'
+# 'field_name', 'compositing/types/filter/filter'
+msgid "Prewitt"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeFilter.filter_type:'KIRSCH'
+# 'field_name', 'compositing/types/filter/filter'
+msgid "Kirsch"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeKuwahara
+msgid "Kuwahara"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'ADD'
+# :src: bpy.types.ShaderNodeMath.operation:'ADD'
+# :src: bpy.types.ShaderNodeVectorMath.operation:'ADD'
+# :src: bpy.types.TextureNodeMath.operation:'ADD'
+msgid "A + B"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'SUBTRACT'
+# :src: bpy.types.ShaderNodeMath.operation:'SUBTRACT'
+# :src: bpy.types.ShaderNodeVectorMath.operation:'SUBTRACT'
+# :src: bpy.types.TextureNodeMath.operation:'SUBTRACT'
+msgid "A - B"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'MULTIPLY'
+# :src: bpy.types.ShaderNodeMath.operation:'MULTIPLY'
+# :src: bpy.types.TextureNodeMath.operation:'MULTIPLY'
+msgid "A * B"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'DIVIDE'
+# :src: bpy.types.ShaderNodeMath.operation:'DIVIDE'
+# :src: bpy.types.TextureNodeMath.operation:'DIVIDE'
+msgid "A / B"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'MULTIPLY_ADD'
+# :src: bpy.types.ShaderNodeMath.operation:'MULTIPLY_ADD'
+# :src: bpy.types.ShaderNodeVectorMath.operation:'MULTIPLY_ADD'
+# :src: bpy.types.TextureNodeMath.operation:'MULTIPLY_ADD'
+msgid "A * B + C"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'MODULO'
+# :src: bpy.types.ShaderNodeMath.operation:'MODULO'
+# :src: bpy.types.TextureNodeMath.operation:'MODULO'
+#, fuzzy
+msgctxt "NodeTree"
+msgid "Truncated Modulo"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'FLOORED_MODULO'
+# :src: bpy.types.ShaderNodeMath.operation:'FLOORED_MODULO'
+# :src: bpy.types.TextureNodeMath.operation:'FLOORED_MODULO'
+#, fuzzy
+msgctxt "NodeTree"
+msgid "Floored Modulo"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'SINE'
+# :src: bpy.types.ShaderNodeMath.operation:'SINE'
+# :src: bpy.types.TextureNodeMath.operation:'SINE'
+msgid "sin(A)"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'COSINE'
+# :src: bpy.types.ShaderNodeMath.operation:'COSINE'
+# :src: bpy.types.TextureNodeMath.operation:'COSINE'
+msgid "cos(A)"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'TANGENT'
+# :src: bpy.types.ShaderNodeMath.operation:'TANGENT'
+# :src: bpy.types.TextureNodeMath.operation:'TANGENT'
+msgid "tan(A)"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'ARCSINE'
+# :src: bpy.types.ShaderNodeMath.operation:'ARCSINE'
+# :src: bpy.types.TextureNodeMath.operation:'ARCSINE'
+msgid "arcsin(A)"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'ARCCOSINE'
+# :src: bpy.types.ShaderNodeMath.operation:'ARCCOSINE'
+# :src: bpy.types.TextureNodeMath.operation:'ARCCOSINE'
+msgid "arccos(A)"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'ARCTANGENT'
+# :src: bpy.types.ShaderNodeMath.operation:'ARCTANGENT'
+# :src: bpy.types.TextureNodeMath.operation:'ARCTANGENT'
+msgid "arctan(A)"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'ARCTAN2'
+# :src: bpy.types.ShaderNodeMath.operation:'ARCTAN2'
+# :src: bpy.types.TextureNodeMath.operation:'ARCTAN2'
+msgctxt "NodeTree"
+msgid "Arctan2"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'SINH'
+# :src: bpy.types.ShaderNodeMath.operation:'SINH'
+# :src: bpy.types.TextureNodeMath.operation:'SINH'
+msgid "sinh(A)"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'COSH'
+# :src: bpy.types.ShaderNodeMath.operation:'COSH'
+# :src: bpy.types.TextureNodeMath.operation:'COSH'
+msgid "cosh(A)"
+msgstr ""
+
+# :src: bpy.types.CompositorNodeMath.operation:'TANH'
+# :src: bpy.types.ShaderNodeMath.operation:'TANH'
+# :src: bpy.types.TextureNodeMath.operation:'TANH'
+msgid "tanh(A)"
+msgstr ""
+
+# :src: bpy.types.GeometryNodeCurveSplineType.spline_type:'NURBS'
+msgid "NURBS"
+msgstr "NURBS"
+
+# :src: bpy.types.ShaderNodeBsdfAnisotropic.distribution:'GGX'
+# :src: bpy.types.ShaderNodeBsdfGlass.distribution:'GGX'
+# :src: bpy.types.ShaderNodeBsdfPrincipled.distribution:'GGX'
+# :src: bpy.types.ShaderNodeBsdfRefraction.distribution:'GGX'
+msgid "GGX"
+msgstr "Ground Glass Microfacet Distribution: Hàm Phân Phối Vi Diện Kính Mờ"
+
+# :src: bpy.types.ShaderNodeBsdfAnisotropic.distribution:'ASHIKHMIN_SHIRLEY'
+msgid "Ashikhmin-Shirley"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeBsdfHairPrincipled.model:'CHIANG'
+msgid "Chiang"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeBsdfHairPrincipled.model:'HUANG'
+msgid "Huang"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeBsdfPrincipled.subsurface_method:'BURLEY'
+# :src: bpy.types.ShaderNodeSubsurfaceScattering.falloff:'BURLEY'
+# 'field_name', 'render/shader_nodes/shader/principled'
+# 'field_name', 'render/shader_nodes/shader/sss'
+msgid "Christensen-Burley"
+msgstr "(Christensen-Burley)"
+
+# :src: bpy.types.ShaderNodeBsdfSheen.distribution:'ASHIKHMIN'
+# 'field_name', 'render/shader_nodes/shader/sheen'
+msgid "Ashikhmin"
+msgstr "Chắn Lọc"
+
+# :src: bpy.types.ShaderNodeTexSky.sky_type:'PREETHAM'
+# 'term', 'render/shader_nodes/textures/sky'
+msgid "Preetham"
+msgstr "Nạp Sẵn"
+
+# :src: bpy.types.ShaderNodeTexSky.sky_type:'PREETHAM'
+msgid "Preetham 1999"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeTexSky.sky_type:'HOSEK_WILKIE'
+msgid "Hosek / Wilkie"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeTexSky.sky_type:'HOSEK_WILKIE'
+msgid "Hosek / Wilkie 2012"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeTexSky.sky_type:'NISHITA'
+# 'term', 'render/shader_nodes/textures/sky'
+msgid "Nishita"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeTexVoronoi.feature:'F1'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+msgid "F1"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeTexVoronoi.feature:'F2'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+msgid "F2"
+msgstr ""
+
+# :src: bpy.types.EXPORT_ANIM_OT_bvh.rotate_mode:'XYZ'
+# :src: bpy.types.IMPORT_ANIM_OT_bvh.rotate_mode:'XYZ'
+msgid "Euler (XYZ)"
+msgstr ""
+
+# :src: bpy.types.EXPORT_ANIM_OT_bvh.rotate_mode:'XZY'
+# :src: bpy.types.IMPORT_ANIM_OT_bvh.rotate_mode:'XZY'
+msgid "Euler (XZY)"
+msgstr ""
+
+# :src: bpy.types.EXPORT_ANIM_OT_bvh.rotate_mode:'YXZ'
+# :src: bpy.types.IMPORT_ANIM_OT_bvh.rotate_mode:'YXZ'
+msgid "Euler (YXZ)"
+msgstr ""
+
+# :src: bpy.types.EXPORT_ANIM_OT_bvh.rotate_mode:'YZX'
+# :src: bpy.types.IMPORT_ANIM_OT_bvh.rotate_mode:'YZX'
+msgid "Euler (YZX)"
+msgstr ""
+
+# :src: bpy.types.EXPORT_ANIM_OT_bvh.rotate_mode:'ZXY'
+# :src: bpy.types.IMPORT_ANIM_OT_bvh.rotate_mode:'ZXY'
+msgid "Euler (ZXY)"
+msgstr ""
+
+# :src: bpy.types.EXPORT_ANIM_OT_bvh.rotate_mode:'ZYX'
+# :src: bpy.types.IMPORT_ANIM_OT_bvh.rotate_mode:'ZYX'
+msgid "Euler (ZYX)"
+msgstr ""
+
+# :src: bpy.types.EXPORT_MESH_OT_stl.ascii
+msgid "Ascii"
+msgstr ""
+
+# :src: bpy.types.EXPORT_SCENE_OT_fbx.colors_type:'SRGB'
+# :src: bpy.types.IMPORT_SCENE_OT_fbx.colors_type:'SRGB'
+# :src: bpy.types.WM_OT_ply_export.export_colors:'SRGB'
+# :src: bpy.types.WM_OT_ply_import.import_colors:'SRGB'
+# 'field_name', 'files/import_export/ply'
+# 'term', 'glossary/index'
+# 'field_name', 'render/color_management'
+msgid "sRGB"
+msgstr "standard Red, Green, Blue: Đỏ, Lục, Lam tiêu chuẩn"
+
+# :src: bpy.types.PAINT_OT_hide_show.action
+#, fuzzy
+msgid "VisAction"
+msgstr ""
+
+# :src: bpy.types.PAINT_OT_hide_show.area
+msgid "VisArea"
+msgstr ""
+
+# :src: bpy.types.PREFERENCES_OT_studiolight_install.type:'MATCAP'
+# :src: bpy.types.View3DShading.light:'MATCAP'
+# :src: bpy.types.PREFERENCES_OT_studiolight_install.type:'MATCAP'
+# :src: bpy.types.View3DShading.light:'MATCAP'
+# 'field_name', 'editors/3dview/display/shading'
+# 'term', 'glossary/index'
+# 'field_name', 'render/workbench/lighting'
+msgid "MatCap"
+msgstr "Vật Liệu Bắt"
+
+# :src: bpy.types.SEQUENCER_OT_change_effect_input.swap:'A_B'
+msgid "A → B"
+msgstr ""
+
+# :src: bpy.types.SEQUENCER_OT_change_effect_input.swap:'B_C'
+msgid "B → C"
+msgstr ""
+
+# :src: bpy.types.SEQUENCER_OT_change_effect_input.swap:'A_C'
+msgid "A → C"
+msgstr ""
+
+# :src: bpy.types.SOUND_OT_mixdown.container:'AC3'
+msgid "ac3"
+msgstr ""
+
+# :src: bpy.types.SOUND_OT_mixdown.container:'FLAC'
+msgid "flac"
+msgstr "Free Lossless Audio Codec: Bộ Mã Giải Hóa Âm Thanh Không Mất Mát và Miễn Phí"
+
+# :src: bpy.types.SOUND_OT_mixdown.container:'MP2'
+msgid "mp2"
+msgstr ""
+
+# :src: bpy.types.SOUND_OT_mixdown.container:'MP3'
+msgid "mp3"
+msgstr "MPEG Audio Layer 3: Âm Thanh MPEG Tầng Lớp 3"
+
+# :src: bpy.types.SOUND_OT_mixdown.container:'OGG'
+msgid "ogg"
+msgstr ""
+
+# :src: bpy.types.SOUND_OT_mixdown.container:'WAV'
+msgid "wav"
+msgstr ""
+
+# :src: bpy.types.USERPREF_PT_theme_interface_wcol_tab
+# 'term', 'modeling/geometry_nodes/utilities/text/special_characters'
+msgid "Tab"
+msgstr "thẻ"
+
+# :src: bpy.types.PreferencesFilePaths.animation_player_preset:'DJV'
+msgid "DJV"
+msgstr ""
+
+# :src: bpy.types.PreferencesFilePaths.animation_player_preset:'RV'
+msgid "RV"
+msgstr ""
+
+# :src: bpy.types.PreferencesFilePaths.animation_player_preset:'MPLAYER'
+msgid "MPlayer"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.anisotropic_filter:'FILTER_2'
+# :src: bpy.types.RenderSettings.preview_pixel_size:'2'
+msgid "2×"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.anisotropic_filter:'FILTER_4'
+# :src: bpy.types.RenderSettings.preview_pixel_size:'4'
+msgid "4×"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.anisotropic_filter:'FILTER_8'
+# :src: bpy.types.RenderSettings.preview_pixel_size:'8'
+msgid "8×"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.anisotropic_filter:'FILTER_16'
+msgid "16×"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.audio_sample_rate:'RATE_44100'
+msgid "44.1 kHz"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.audio_sample_rate:'RATE_48000'
+msgid "48 kHz"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.audio_sample_rate:'RATE_96000'
+msgid "96 kHz"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.audio_sample_rate:'RATE_192000'
+msgid "192 kHz"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.gpu_backend:'OPENGL'
+# 'field_name', 'editors/preferences/system'
+# 'term', 'glossary/index'
+msgid "OpenGL"
+msgstr "OpenGL"
+
+# :src: bpy.types.PreferencesSystem.gpu_backend:'METAL'
+# :src: bpy.types.CyclesDeviceSettings.type:'METAL'
+# 'field_name', 'editors/preferences/system'
+msgid "Metal"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.gpu_backend:'VULKAN'
+# 'field_name', 'editors/preferences/system'
+msgid "Vulkan"
+msgstr ""
+
+# :src: bpy.types.PreferencesSystem.image_draw_method:'GLSL'
+msgid "GLSL"
+msgstr ":abbr:`GLSL (Graphics Library Shading Language: Ngôn Ngữ Tô Bóng của Thư Viện Đồ Họa)`"
+
+# :src: bpy.types.Property.subtype:'XYZ'
+msgid "XYZ"
+msgstr ""
+
+# :src: bpy.types.CyclesDeviceSettings.type:'ONEAPI'
+# 'field_name', 'editors/preferences/system'
+msgid "oneAPI"
+msgstr "One Application Programming Interface: Giao Diện Lập Trình Ứng Dụng Một"
+
+# :src: bpy.types.CyclesRenderSettings.debug_use_cpu_avx2
+msgid "AVX2"
+msgstr ""
+
+# :src: bpy.types.CyclesRenderSettings.debug_use_cpu_sse2
+msgid "SSE2"
+msgstr ""
+
+# :src: bpy.types.CyclesRenderSettings.debug_use_cpu_sse41
+msgid "SSE41"
+msgstr ""
+
+# :src: bpy.types.CyclesRenderSettings.guiding_distribution_type:'VMM'
+msgid "VMM"
+msgstr ""
+
+# :src: bpy.types.CyclesRenderSettings.sampling_pattern:'SOBOL_BURLEY'
+msgid "Sobol-Burley"
+msgstr ""
+
+# :src: bpy.types.SceneProperties.export_format:'OBJ'
+msgid "OBJ"
+msgstr "Object: Đối Tượng"
+
+# :src: bpy.types.SceneProperties.export_format:'PLY'
+msgid "PLY"
+msgstr ""
+
+# :src: bpy.types.SceneProperties.export_format:'STL'
+# 'title', 'files/import_export/stl'
+msgid "STL"
+msgstr ":abbr:`STL (Stereolithography: Khắc Đá Lập Thể, còn được gọi là thiết bị in li-tô Lập Thể, chế tạo quang học, đông đặc quang học hoặc in nhựa. STL là định dạng tập tin có nguồn gốc từ phần mềm CAD li-tô Lập Thể, được tạo bởi các hệ thống 3D)`"
+
+# :src: bpy.types.SceneProperties.export_format:'X3D'
+msgid "X3D"
+msgstr ""
+
+# :src: bpy.types.RaytraceEEVEE.resolution_scale:'1'
+msgid "1 rpp"
+msgstr ""
+
+# :src: bpy.types.RaytraceEEVEE.resolution_scale:'2'
+msgid "1/4 rpp"
+msgstr ""
+
+# :src: bpy.types.RaytraceEEVEE.resolution_scale:'4'
+msgid "1/16 rpp"
+msgstr ""
+
+# :src: bpy.types.RenderSettings.preview_pixel_size:'1'
+msgid "1×"
+msgstr ""
+
+# :src: bpy.types.RigidBodyConstraint.spring_type:'SPRING1'
+msgid "Blender 2.7"
+msgstr ""
+
+# :src: bpy.types.RigidBodyConstraint.spring_type:'SPRING2'
+msgid "Blender 2.8"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'64'
+# :src: bpy.types.SceneEEVEE.gi_visibility_resolution:'64'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'64'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'64'
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'64'
+# :src: bpy.types.SceneEEVEE.gi_visibility_resolution:'64'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'64'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'64'
+msgid "64 px"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'128'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'128'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'128'
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'128'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'128'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'128'
+msgid "128 px"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'256'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'256'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'256'
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'256'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'256'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'256'
+msgid "256 px"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'512'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'512'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'512'
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'512'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'512'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'512'
+msgid "512 px"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'1024'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'1024'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'1024'
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'1024'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'1024'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'1024'
+msgid "1024 px"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'2048'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'2048'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'2048'
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'2048'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'2048'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'2048'
+msgid "2048 px"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'4096'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'4096'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'4096'
+# :src: bpy.types.SceneEEVEE.gi_cubemap_resolution:'4096'
+# :src: bpy.types.SceneEEVEE.shadow_cascade_size:'4096'
+# :src: bpy.types.SceneEEVEE.shadow_cube_size:'4096'
+msgid "4096 px"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_irradiance_pool_size:'16'
+# :src: bpy.types.SceneEEVEE.shadow_pool_size:'16'
+msgid "16 MB"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_irradiance_pool_size:'32'
+# :src: bpy.types.SceneEEVEE.shadow_pool_size:'32'
+msgid "32 MB"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_irradiance_pool_size:'64'
+# :src: bpy.types.SceneEEVEE.shadow_pool_size:'64'
+msgid "64 MB"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_irradiance_pool_size:'128'
+# :src: bpy.types.SceneEEVEE.shadow_pool_size:'128'
+msgid "128 MB"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_irradiance_pool_size:'256'
+# :src: bpy.types.SceneEEVEE.shadow_pool_size:'256'
+msgid "256 MB"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_irradiance_pool_size:'512'
+# :src: bpy.types.SceneEEVEE.shadow_pool_size:'512'
+msgid "512 MB"
+msgstr ""
+
+# :src: bpy.types.SceneEEVEE.gi_irradiance_pool_size:'1024'
+# :src: bpy.types.SceneEEVEE.shadow_pool_size:'1024'
+msgid "1 GB"
+msgstr ""
+
+# :src: bpy.types.SceneHydra.export_method:'USD'
+msgid "USD"
+msgstr "Universal Scene Description: Miêu Tả Cảnh Phổ Quát"
+
+# :src: bpy.types.Scopes.waveform_mode:'YCBCR601'
+msgid "YCbCr (ITU 601)"
+msgstr ""
+
+# :src: bpy.types.Scopes.waveform_mode:'YCBCR709'
+msgid "YCbCr (ITU 709)"
+msgstr ""
+
+# :src: bpy.types.Scopes.waveform_mode:'YCBCRJPG'
+msgid "YCbCr (JPEG)"
+msgstr ""
+
+# :src: bpy.types.ToolSettings.uv_relax_method:'HC'
+msgid "HC"
+msgstr "Humphrey's Classes"
+
+# :src: bpy.types.View3DShading.render_pass:'AOV'
+#: source/blender/blenkernel/intern/layer.cc:2469 source/blender/blenkernel/intern/layer.cc:2488
+msgid "AOV"
+msgstr ":abbr:`AO (Ambient Occlusions: Tính Hấp Thụ Môi Trường, Viết Tắt là THTMT)`"
+
+#: scripts/addons/io_mesh_stl/__init__.py:406 scripts/addons/io_mesh_stl/__init__.py:410
+msgctxt "Operator"
+msgid "Stl (.stl)"
+msgstr ""
+
+#: scripts/addons/io_scene_fbx/__init__.py:868 scripts/addons/io_scene_fbx/__init__.py:872
+msgctxt "Operator"
+msgid "FBX (.fbx)"
+msgstr ""
+
+#: scripts/addons/io_scene_gltf2/__init__.py:1881 scripts/addons/io_scene_gltf2/__init__.py:2125
+msgctxt "Operator"
+msgid "glTF 2.0 (.glb/.gltf)"
+msgstr ""
+
+#: scripts/addons/io_shape_mdd/__init__.py:141 scripts/addons/io_shape_mdd/__init__.py:147
+msgctxt "Operator"
+msgid "Lightwave Point Cache (.mdd)"
+msgstr ""
+
+# 'term', 'addons/3d_view/vr_scene_inspection'
+#: scripts/addons/viewport_vr_preview/gui.py:198
+msgid "HP Reverb G2"
+msgstr ""
+
+# 'term', 'addons/3d_view/vr_scene_inspection'
+#: scripts/addons/viewport_vr_preview/gui.py:201
+msgid "Huawei"
+msgstr ""
+
+#: scripts/startup/bl_operators/wm.py:210 scripts/startup/bl_ui/properties_workspace.py:74 scripts/startup/bl_ui/space_userpref.py:2224 source/blender/editors/interface/interface.cc:3038 source/blender/python/intern/bpy_interface_run.cc:362
+msgid "%s: %s"
+msgstr ""
+
+#: scripts/startup/bl_operators/wm.py:1127
+msgid "blender.org"
+msgstr ""
+
+#: scripts/startup/bl_operators/wm.py:984
+msgid " (delta)"
+msgstr ""
+
+#: scripts/startup/bl_ui/properties_data_camera.py:121
+msgid "K0"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_sequencer.py:2002 scripts/startup/bl_ui/space_sequencer.py:2046
+msgid "%14s"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_sequencer.py:2692 scripts/startup/bl_ui/space_sequencer.py:2695
+msgid "%.2f"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_sequencer.py:2693
+msgid "Hz"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_sequencer.py:2706
+msgid "dB"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_topbar.py:473 scripts/startup/bl_ui/space_topbar.py:498
+msgctxt "Operator"
+msgid "Collada (.dae)"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_topbar.py:475 scripts/startup/bl_ui/space_topbar.py:500
+msgctxt "Operator"
+msgid "Alembic (.abc)"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_topbar.py:484 scripts/startup/bl_ui/space_topbar.py:514
+msgctxt "Operator"
+msgid "Wavefront (.obj)"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_topbar.py:486 scripts/startup/bl_ui/space_topbar.py:516
+msgctxt "Operator"
+msgid "Stanford PLY (.ply)"
+msgstr ""
+
+#: source/blender/blenkernel/intern/customdata.cc:1588 source/blender/blenkernel/intern/customdata.cc:1669
+msgid "Col"
+msgstr ""
+
+#: source/blender/blenkernel/intern/customdata.cc:1633
+msgid "Int"
+msgstr "Nhuốm Màu"
+
+#: source/blender/blenkernel/intern/customdata.cc:1735
+msgid "Recast"
+msgstr ""
+
+#: source/blender/blenkernel/intern/customdata.cc:1858
+msgid "Int8"
+msgstr ""
+
+#: source/blender/blenkernel/intern/customdata.cc:1887
+msgid "Float3"
+msgstr ":abbr:`float (số thực dấu phẩy động)`"
+
+#: source/blender/blenkernel/intern/customdata.cc:1903
+msgid "Float2"
+msgstr ""
+
+#: source/blender/blenkernel/intern/gpencil_curve_legacy.cc:508 source/blender/blenkernel/intern/gpencil_legacy.cc:658 source/blender/editors/gpencil_legacy/gpencil_data.cc:506 source/blender/editors/gpencil_legacy/gpencil_data.cc:1505 source/blender/editors/gpencil_legacy/gpencil_data.cc:3019 source/blender/editors/gpencil_legacy/gpencil_edit.cc:1663 source/blender/editors/gpencil_legacy/gpencil_fill.cc:2387 source/blender/editors/gpencil_legacy/gpencil_paint.cc:2224 source/blender/makesrna/intern/rna_gpencil_legacy.cc:612 source/blender/makesrna/intern/rna_gpencil_legacy.cc:641
+msgid "GP_Layer"
+msgstr ""
+
+#: source/blender/blenkernel/intern/mesh_legacy_convert.cc:2289
+msgid "Socket_1"
+msgstr ""
+
+#: source/blender/blenkernel/intern/mesh_legacy_convert.cc:2296
+msgid "Input_1_use_attribute"
+msgstr ""
+
+#: source/blender/blenkernel/intern/mesh_legacy_convert.cc:2298
+msgid "Input_1_attribute_name"
+msgstr ""
+
+#: source/blender/editors/animation/fmodifier_ui.cc:406
+msgid "y = (Ax + B)"
+msgstr ""
+
+#: source/blender/editors/animation/fmodifier_ui.cc:411
+msgid "✕ (Ax + B)"
+msgstr ""
+
+#: source/blender/editors/interface/interface_region_color_picker.cc:752
+msgid "Alpha:"
+msgstr ""
+
+#: source/blender/editors/interface/interface_region_tooltip.cc:385 source/blender/editors/interface/interface_region_tooltip.cc:740 source/blender/editors/interface/interface_region_tooltip.cc:990 source/blender/editors/interface/interface_region_tooltip.cc:1039
+msgid "Python: %s"
+msgstr ""
+
+#: source/blender/editors/interface/interface_region_tooltip.cc:1038
+msgid "Python: %s.%s"
+msgstr ""
+
+#: source/blender/editors/io/io_ply_ops.cc:102 source/blender/editors/io/io_stl_ops.cc:71
+msgid "ASCII"
+msgstr "American Standard Code For Information Interchange: Mã Tiêu Chuẩn Trao Đổi Thông Tin Hoa Kỳ"
+
+#: source/blender/editors/object/object_add.cc:834
+msgctxt "Object"
+msgid "Lennard-Jones"
+msgstr ""
+
+#: source/blender/editors/space_clip/clip_buttons.cc:549 source/blender/editors/space_clip/clip_buttons.cc:596 source/blender/editors/space_clip/clip_buttons.cc:690 source/blender/editors/space_view3d/view3d_buttons.cc:556 source/blender/editors/uvedit/uvedit_buttons.cc:168
+msgid "X:"
+msgstr ""
+
+#: source/blender/editors/space_clip/clip_buttons.cc:565 source/blender/editors/space_clip/clip_buttons.cc:612 source/blender/editors/space_clip/clip_buttons.cc:706 source/blender/editors/space_view3d/view3d_buttons.cc:573 source/blender/editors/uvedit/uvedit_buttons.cc:183
+msgid "Y:"
+msgstr ""
+
+#: source/blender/editors/space_clip/clip_buttons.cc:802
+msgid "%d x %d"
+msgstr ""
+
+#: source/blender/editors/space_clip/clip_buttons.cc:819
+msgid ", RGBA byte"
+msgstr ""
+
+#: source/blender/editors/space_clip/clip_buttons.cc:822
+msgid ", RGB byte"
+msgstr ""
+
+#: source/blender/editors/space_image/image_buttons.cc:1204
+msgid "%d × %d, "
+msgstr ""
+
+#: source/blender/editors/space_image/image_buttons.cc:1230
+msgid ",  %s"
+msgstr ""
+
+#: source/blender/editors/space_node/node_draw.cc:1276
+msgid "({}, {}, {}) (Vector)"
+msgstr ""
+
+#: source/blender/editors/space_node/node_draw.cc:1292
+msgid "{} (Boolean)"
+msgstr ""
+
+#: source/blender/editors/space_node/node_draw.cc:1335
+msgid "• {}"
+msgstr ""
+
+#: source/blender/editors/space_node/node_draw.cc:2532
+msgid "  • \"{}\": "
+msgstr ""
+
+#: source/blender/editors/space_view3d/view3d_buttons.cc:590
+msgid "Z:"
+msgstr ""
+
+#: source/blender/editors/space_view3d/view3d_buttons.cc:665
+msgid "W:"
+msgstr ""
+
+#: source/blender/editors/space_view3d/view3d_buttons.cc:1557 source/blender/editors/space_view3d/view3d_buttons.cc:1581
+msgid "4L"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_animation.cc:329 source/blender/makesrna/intern/rna_render.cc:352 source/blender/makesrna/intern/rna_ui.cc:724 source/blender/makesrna/intern/rna_ui.cc:855 source/blender/makesrna/intern/rna_ui.cc:1005 source/blender/makesrna/intern/rna_usd.cc:86 source/blender/makesrna/intern/rna_userdef.cc:1017 source/blender/makesrna/intern/rna_wm.cc:1189 source/blender/makesrna/intern/rna_wm.cc:1534 source/blender/makesrna/intern/rna_wm.cc:1704 source/blender/makesrna/intern/rna_wm_gizmo.cc:464 source/blender/makesrna/intern/rna_wm_gizmo.cc:853
+msgid "%s '%s', bl_idname '%s' %s"
+msgstr ""
+
+# 'term', 'physics/fluid/type/domain/cache'
+#: source/blender/makesrna/intern/rna_fluid.cc:604
+msgid "OpenVDB"
+msgstr "Tập Tin OpenVDB"
+
+#: source/blender/makesrna/intern/rna_wm_gizmo_api.cc:155
+msgid "%s '%s'"
+msgstr ""
+
+#: source/blender/nodes/function/nodes/node_fn_input_special_characters.cc:11
+msgctxt "Text"
+msgid "Tab"
+msgstr ""
+
+#: source/blender/nodes/texture/nodes/node_texture_proc.cc:112
+msgid "W1"
+msgstr ""
+
+#: source/blender/nodes/texture/nodes/node_texture_proc.cc:113
+msgid "W2"
+msgstr ""
+
+#: source/blender/nodes/texture/nodes/node_texture_proc.cc:114
+msgid "W3"
+msgstr ""
+
+#: source/blender/nodes/texture/nodes/node_texture_proc.cc:115
+msgid "W4"
+msgstr ""
+
+#: source/blender/python/intern/bpy_capi_utils.cc:113
+msgid "%s: %.*s"
+msgstr ""
+
+#: source/blender/windowmanager/intern/wm_keymap.cc:1155
+msgid "Bksp"
+msgstr ""
+
+#: source/blender/windowmanager/intern/wm_keymap.cc:1160
+msgid "Esc"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "1 inch"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "1/1.8 inch"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "1/2.3 inch"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "1/2.5 inch"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "1/2.7 inch"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "1/3.2 inch"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "2/3 inch"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "APS-C"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "APS-C (Canon)"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "APS-H (Canon)"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "Arri Alexa 65"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "Arri Alexa LF"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "Arri Alexa Mini & SXT"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "Blackmagic Pocket & Studio"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "Blackmagic Pocket 4K"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "Blackmagic Pocket 6k"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "Blackmagic URSA 4.6K"
+msgstr ""
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "RED Monstro 8K"
+msgstr ""
+
+# :src: Preset from ffmpeg
+msgid "Ogg Theora"
+msgstr ""
+
+# :src: Preset from ffmpeg
+msgid "WebM (VP9+Opus)"
+msgstr ""
+
+# :src: Preset from ffmpeg
+msgid "Xvid"
+msgstr "Đảo ngược của từ DIVX hay Digital Video Compression Format based on DivX (MPEG-4): Định dạng nén video kỹ thuật số dựa trên DivX (MPEG-4)"
+
+# :src: Preset from keyconfig
+msgid "Blender 27x"
+msgstr ""
+
+# :src: Preset from render
+msgid "4K DCI 2160p"
+msgstr ""
+
+# :src: Preset from render
+msgid "4K UHDTV 2160p"
+msgstr ""
+
+# :src: Preset from render
+msgid "4K UW 1600p"
+msgstr ""
+
+# :src: Preset from render
+msgid "DVCPRO HD 1080p"
+msgstr ""
+
+# :src: Preset from render
+msgid "DVCPRO HD 720p"
+msgstr ""
+
+# :src: Preset from render
+msgid "HDTV 1080p"
+msgstr ""
+
+# :src: Preset from render
+msgid "HDTV 720p"
+msgstr ""
+
+# :src: Preset from render
+msgid "HDV 1080p"
+msgstr ""
+
+# :src: Preset from render
+msgid "HDV NTSC 1080p"
+msgstr ""
+
+# :src: Preset from render
+msgid "HDV PAL 1080p"
+msgstr ""
+
+# :src: Preset from render
+msgid "TV NTSC 16:9"
+msgstr ""
+
+# :src: Preset from render
+msgid "TV NTSC 4:3"
+msgstr ""
+
+# :src: Preset from render
+msgid "TV PAL 16:9"
+msgstr ""
+
+# :src: Preset from render
+msgid "TV PAL 4:3"
+msgstr ""
+
+# :src: Preset from safe_areas
+msgid "16:9"
+msgstr ""
+
+# :src: bpy.types.CurvePaintSettings.curve_type:'BEZIER'
+# :src: bpy.types.GeometryNodeCurveSplineType.spline_type:'BEZIER'
+# :src: bpy.types.GeometryNodeFilletCurve.mode:'BEZIER'
+# :src: bpy.types.ANIM_OT_channels_bake.interpolation_type:'BEZIER'
+# :src: bpy.types.CURVES_OT_curve_type_set.type:'BEZIER'
+# :src: bpy.types.CURVE_OT_spline_type_set.type:'BEZIER'
+# :src: bpy.types.GREASE_PENCIL_OT_set_curve_type.type:'BEZIER'
+# :src: bpy.types.Spline.type:'BEZIER'
+# 'field_name', 'editors/graph_editor/fcurves/properties'
+# 'term', 'glossary/index'
+# 'field_name', 'grease_pencil/modes/edit/stroke_menu'
+# 'title', 'modeling/curves/properties/active_spline'
+# 'title', 'modeling/curves/structure'
+# 'field_name', 'modeling/curves/tools/draw'
+# 'field_name', 'modeling/curves_new/tools/draw'
+# 'field_name', 'modeling/geometry_nodes/curve/operations/fillet_curve'
+# 'field_name', 'modeling/geometry_nodes/curve/write/set_spline_type'
+#: scripts/startup/bl_ui/properties_data_curve.py:306
+#, fuzzy
+msgid "Bézier"
+msgstr "Bézier"
+
+# :src: bpy.types.IO_FH_fbx
+msgid "FBX"
+msgstr "Filmbox: Hộp Phim"
+
+# :src: bpy.types.IO_FH_gltf2
+# 'title', 'addons/import_export/scene_gltf2'
+msgid "glTF 2.0"
+msgstr "Graphics Library Transmission Format: định Dạng Truyền Thông Thư Viện Đồ Họa 2.0"
+
+# :src: bpy.types.FluidFlowSettings.texture_map_type:'UV'
+# :src: bpy.types.ParticleSettingsTextureSlot.texture_coords:'UV'
+#, fuzzy
+msgctxt "Texture"
+msgid "UV"
+msgstr ""
+
+# :src: bpy.types.Histogram.mode:'LUMA'
+#, fuzzy
+msgctxt "Color"
+msgid "Luma"
+msgstr ""
+
+# :src: bpy.types.Histogram.mode:'RGB'
+#, fuzzy
+msgctxt "Color"
+msgid "RGB"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME01'
+msgid "THEME01"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME02'
+msgid "THEME02"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME03'
+msgid "THEME03"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME04'
+msgid "THEME04"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME05'
+msgid "THEME05"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME06'
+msgid "THEME06"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME07'
+msgid "THEME07"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME08'
+msgid "THEME08"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME09'
+msgid "THEME09"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME10'
+msgid "THEME10"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME11'
+msgid "THEME11"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME12'
+msgid "THEME12"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME13'
+msgid "THEME13"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME14'
+msgid "THEME14"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME15'
+msgid "THEME15"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME16'
+msgid "THEME16"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME17'
+msgid "THEME17"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME18'
+msgid "THEME18"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME19'
+msgid "THEME19"
+msgstr ""
+
+# :src: bpy.types.Armature.rigify_theme_to_add:'THEME20'
+msgid "THEME20"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_V1'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_V1'
+msgid "NdofView1"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_V2'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_V2'
+msgid "NdofView2"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_V3'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_V3'
+msgid "NdofView3"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_SAVE_V1'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_SAVE_V1'
+msgid "NdofSaveView1"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_SAVE_V2'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_SAVE_V2'
+msgid "NdofSaveView2"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_SAVE_V3'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_SAVE_V3'
+msgid "NdofSaveView3"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_11'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_11'
+#, fuzzy
+msgid "NdofB11"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_12'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_12'
+#, fuzzy
+msgid "NdofB12"
+msgstr ""
+
+# :src: bpy.types.Keyframe.interpolation:'BEZIER'
+# :src: bpy.types.ACTION_OT_interpolation_type.type:'BEZIER'
+# :src: bpy.types.GRAPH_OT_interpolation_type.type:'BEZIER'
+# :src: bpy.types.PreferencesEdit.keyframe_new_interpolation_type:'BEZIER'
+#, fuzzy
+msgctxt "Action"
+msgid "Bézier"
+msgstr ""
+
+# :src: bpy.types.VIEW3D_MT_rigify
+# :src: bpy.types.DATA_PT_rigify
+# :src: bpy.types.VIEW3D_PT_rigify_animation_tools
+# :src: bpy.types.VIEW3D_PT_tools_rigify_dev
+# :src: Add-on Rigify info: name
+# 'title', 'addons/rigging/rigify/index'
+msgid "Rigify"
+msgstr "Trình Kiến Tạo Giàn Điều Khiển"
+
+# :src: bpy.types.FunctionNodeIntegerMath.operation:'NEGATE'
+msgid "-A"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeVolumeScatter.phase:'HENYEY_GREENSTEIN'
+# 'field_name', 'render/shader_nodes/shader/volume_scatter'
+msgid "Henyey-Greenstein"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeVolumeScatter.phase:'FOURNIER_FORAND'
+# 'field_name', 'render/shader_nodes/shader/volume_scatter'
+msgid "Fournier-Forand"
+msgstr ""
+
+# :src: bpy.types.ShaderNodeVolumeScatter.phase:'DRAINE'
+# 'field_name', 'render/shader_nodes/shader/volume_scatter'
+msgid "Draine"
+msgstr "Mưa"
+
+# :src: bpy.types.ShaderNodeVolumeScatter.phase:'RAYLEIGH'
+# 'field_name', 'render/shader_nodes/shader/volume_scatter'
+msgid "Rayleigh"
+msgstr "Chiều Dài của Tia Xạ"
+
+# :src: bpy.types.ShaderNodeVolumeScatter.phase:'MIE'
+# 'field_name', 'render/shader_nodes/shader/volume_scatter'
+#, fuzzy
+msgid "Mie"
+msgstr "Phim"
+
+# :src: bpy.types.RIGIFY_OT_fk2ik
+msgctxt "Operator"
+msgid "FK2IK"
+msgstr ""
+
+# :src: bpy.types.RIGIFY_OT_ik2fk
+msgctxt "Operator"
+msgid "IK2FK"
+msgstr ""
+
+# :src: bpy.types.EXTENSIONS_OT_package_install.url
+# :src: bpy.types.EXTENSIONS_OT_package_install_files.url
+# :src: bpy.types.PREFERENCES_OT_extension_repo_add.remote_url
+# :src: bpy.types.PREFERENCES_OT_extension_url_drop.url
+# :src: bpy.types.WM_OT_url_open.url
+# 'field_name', 'advanced/extensions/creating_repository/dynamic_repository'
+msgid "URL"
+msgstr "địa chỉ"
+
+# :src: bpy.types.NODE_OT_nw_batch_change.operation:'ARCSINE'
+# :src: bpy.types.NODE_OT_nw_merge_nodes.mode:'ARCSINE'
+# 'field_name', 'compositing/types/utilities/math'
+# 'field_name', 'editors/texture_node/types/converter/math'
+# 'field_name', 'modeling/geometry_nodes/utilities/math/math'
+# 'field_name', 'render/shader_nodes/converter/math'
+#, fuzzy
+msgid "Arcsine"
+msgstr "Arcsin"
+
+# :src: bpy.types.NODE_OT_nw_batch_change.operation:'ARCTANGENT'
+# :src: bpy.types.NODE_OT_nw_merge_nodes.mode:'ARCTANGENT'
+# 'field_name', 'compositing/types/utilities/math'
+# 'field_name', 'editors/texture_node/types/converter/math'
+# 'field_name', 'modeling/geometry_nodes/utilities/math/math'
+# 'field_name', 'render/shader_nodes/converter/math'
+#, fuzzy
+msgid "Arctangent"
+msgstr "Arctan"
+
+# :src: bpy.types.NODE_OT_nw_batch_change.operation:'ARCTAN2'
+# :src: bpy.types.NODE_OT_nw_merge_nodes.mode:'ARCTAN2'
+# 'field_name', 'compositing/types/utilities/math'
+# 'field_name', 'editors/texture_node/types/converter/math'
+# 'field_name', 'modeling/geometry_nodes/utilities/math/math'
+# 'field_name', 'render/shader_nodes/converter/math'
+#, fuzzy
+msgid "Arctan2"
+msgstr ""
+
+# :src: bpy.types.NODE_OT_nw_batch_change.operation:'CEIL'
+# :src: bpy.types.NODE_OT_nw_merge_nodes.mode:'CEIL'
+#, fuzzy
+msgid "Ceil"
+msgstr "Làm Tròn Lên"
+
+# :src: bpy.types.NODE_OT_nw_save_viewer.filename_ext:'.rgb'
+msgid "IRIS"
+msgstr "Iris/Tròng Mắt"
+
+# :src: bpy.types.NODE_OT_nw_save_viewer.filename_ext:'.jp2'
+#, fuzzy
+msgid "JPEG2000"
+msgstr ""
+
+# :src: bpy.types.NODE_OT_nw_save_viewer.filename_ext:'.tga'
+msgid "TARGA"
+msgstr ""
+
+# :src: bpy.types.NODE_OT_nw_save_viewer.filename_ext:'.cin'
+msgid "CINEON"
+msgstr ""
+
+# :src: bpy.types.NODE_OT_nw_save_viewer.filename_ext:'.exr'
+msgid "OPEN_EXR"
+msgstr ""
+
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'POS_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'POS_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'POS_X'
+#, fuzzy
+msgctxt "Color"
+msgid "+X"
+msgstr ""
+
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'POS_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'POS_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'POS_Y'
+#, fuzzy
+msgctxt "Color"
+msgid "+Y"
+msgstr ""
+
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'POS_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'POS_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'POS_Z'
+#, fuzzy
+msgctxt "Color"
+msgid "+Z"
+msgstr ""
+
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'NEG_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'NEG_X'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'NEG_X'
+#, fuzzy
+msgctxt "Color"
+msgid "-X"
+msgstr ""
+
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'NEG_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'NEG_Y'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'NEG_Y'
+#, fuzzy
+msgctxt "Color"
+msgid "-Y"
+msgstr ""
+
+# :src: bpy.types.OBJECT_OT_bake.normal_b:'NEG_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_g:'NEG_Z'
+# :src: bpy.types.OBJECT_OT_bake.normal_r:'NEG_Z'
+#, fuzzy
+msgctxt "Color"
+msgid "-Z"
+msgstr ""
+
+# :src: bpy.types.SOUND_OT_mixdown.container:'MATROSKA'
+msgid "MKV"
+msgstr ""
+
+# :src: bpy.types.WM_OT_usd_export.xform_op_mode
+msgid "Xform Ops"
+msgstr "Các Nhóm Biến Dạng"
+
+# :src: bpy.types.Panel
+msgid "glTF"
+msgstr "Graphics Library Transmission Format: Định Dạng Truyền Thông Thư Viện Đồ Họa"
+
+# :src: bpy.types.CyclesDeviceSettings.type:'OPTIX'
+#: scripts/addons_core/cycles/ui.py:2164
+msgid "OptiX"
+msgstr ":abbr:`OptiX (Optical Techniques: Kỹ Thuật Quang Học, và là một API cho Application Acceleration Engine: Động Cơ Tăng Tốc Ứng Dụng)`"
+
+# :src: bpy.types.CyclesRenderSettings.debug_bvh_layout:'BVH2'
+msgid "BVH2"
+msgstr ""
+
+# :src: bpy.types.CyclesRenderSettings.debug_bvh_layout:'EMBREE'
+msgid "Embree"
+msgstr ""
+
+# :src: bpy.types.CyclesRenderSettings.debug_use_cpu_sse42
+#, fuzzy
+msgid "SSE42"
+msgstr ""
+
+# :src: bpy.types.CyclesRenderSettings.pixel_filter_type:'BLACKMAN_HARRIS'
+# 'field_name', 'render/cycles/render_settings/film'
+msgid "Blackman-Harris"
+msgstr "Bộ Lọc Blackman-Harris"
+
+# :src: bpy.types.RigifyParameters.pivot_pos
+msgid "pivot_position"
+msgstr ""
+
+# :src: bpy.types.RaytraceEEVEE.resolution_scale:'4'
+# :src: bpy.types.SceneEEVEE.fast_gi_resolution:'4'
+# :src: bpy.types.SceneEEVEE.volumetric_tile_size:'4'
+msgid "1:4"
+msgstr ""
+
+# :src: bpy.types.RaytraceEEVEE.resolution_scale:'8'
+# :src: bpy.types.SceneEEVEE.fast_gi_resolution:'8'
+# :src: bpy.types.SceneEEVEE.volumetric_tile_size:'8'
+msgid "1:8"
+msgstr ""
+
+# :src: bpy.types.RaytraceEEVEE.resolution_scale:'16'
+# :src: bpy.types.SceneEEVEE.fast_gi_resolution:'16'
+# :src: bpy.types.SceneEEVEE.volumetric_tile_size:'16'
+msgid "1:16"
+msgstr ""
+
+# :src: bpy.types.Spline.use_bezier_u
+# 'term', 'modeling/curves/properties/active_spline'
+# 'term', 'modeling/surfaces/properties/active_spline'
+#, fuzzy
+msgid "Bézier U"
+msgstr "Bézier (Đường Cong Bézier) U"
+
+# :src: bpy.types.Spline.use_bezier_v
+#, fuzzy
+msgid "Bézier V"
+msgstr ""
+
+# :src: bpy.types.StudioLight.type:'STUDIO'
+#, fuzzy
+msgctxt "Light"
+msgid "Studio"
+msgstr ""
+
+# :src: bpy.types.StudioLight.type:'MATCAP'
+#, fuzzy
+msgctxt "Light"
+msgid "MatCap"
+msgstr ""
+
+#: scripts/addons_core/bl_pkg/bl_extension_ops.py:1243 scripts/addons_core/bl_pkg/bl_extension_ops.py:1654 scripts/startup/bl_operators/wm.py:212 scripts/startup/bl_ui/space_userpref.py:2581
+msgid "{:s}: {:s}"
+msgstr ""
+
+#: scripts/addons_core/io_scene_gltf2/__init__.py:1715 scripts/addons_core/io_scene_gltf2/__init__.py:1717
+msgid "gltfpack"
+msgstr ""
+
+#: scripts/addons_core/rigify/rigs/limbs/spline_tentacle.py:1124
+msgid "IK->FK ({:s})"
+msgstr ""
+
+# 'term', 'addons/3d_view/vr_scene_inspection'
+# 'title', 'getting_started/configuration/hardware'
+#: scripts/addons_core/viewport_vr_preview/gui.py:201
+msgid "HTC Vive Cosmos"
+msgstr ""
+
+# 'term', 'addons/3d_view/vr_scene_inspection'
+#: scripts/addons_core/viewport_vr_preview/gui.py:202
+msgid "HTC Vive Focus"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_view3d.py:5789
+msgctxt "Operator"
+msgid "Bezier"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_view3d.py:5296
+msgctxt "Operator"
+msgid "Euro €"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_view3d.py:5297
+msgctxt "Operator"
+msgid "Florin ƒ"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1312
+msgid "Gigawatts"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1323
+msgid "Megawatts"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1334
+msgid "Kilowatts"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1346
+msgid "Watts"
+msgstr "Oát"
+
+#: source/blender/blenkernel/intern/unit.cc:1357
+msgid "Milliwatts"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1368
+msgid "Microwatts"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1379
+msgid "Nanowatts"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1401 source/blender/blenkernel/intern/unit.cc:1434 source/blender/blenkernel/intern/unit.cc:1469
+msgid "Kelvin"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1413
+msgid "Celsius"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1446
+msgid "Fahrenheit"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1492
+msgid "Hertz"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:1503
+msgid "Kilohertz"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:961
+#, fuzzy
+msgid "Ounces"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:950
+#, fuzzy
+msgid "Pounds"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:306
+#, fuzzy
+msgid "Miles"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:317
+msgid "Furlongs"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:328
+#, fuzzy
+msgid "Chains"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:339
+msgid "Yards"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:351
+#, fuzzy
+msgid "Feet"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:362
+#, fuzzy
+msgid "Inches"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:374
+msgid "Thou"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:916
+#, fuzzy
+msgid "Tons"
+msgstr ""
+
+#: source/blender/blenkernel/intern/unit.cc:938
+#, fuzzy
+msgid "Stones"
+msgstr "Đá"
+
+#: source/blender/blenkernel/intern/paint.cc:219
+#, fuzzy
+msgid "paint_curves"
+msgstr ""
+
+#: source/blender/blenkernel/intern/lib_id.cc:93
+#, fuzzy
+msgid "link_placeholders"
+msgstr ""
+
+#: source/blender/blenkernel/intern/ipo.cc:167
+#, fuzzy
+msgid "ipos"
+msgstr ""
+
+#: source/blender/blenkernel/intern/grease_pencil_convert_legacy.cc:1494
+#, fuzzy
+msgid "Socket_2"
+msgstr ""
+
+#: source/blender/blenkernel/intern/grease_pencil_convert_legacy.cc:1501
+#, fuzzy
+msgid "Socket_3"
+msgstr ""
+
+#: source/blender/blenkernel/intern/gpencil_legacy.cc:275
+#, fuzzy
+msgid "grease_pencils"
+msgstr ""
+
+#: source/blender/blenkernel/intern/grease_pencil.cc:246
+#, fuzzy
+msgid "grease_pencils_v3"
+msgstr ""
+
+#: source/blender/blenkernel/intern/customdata.cc:2053
+#, fuzzy
+msgid "Int 2D"
+msgstr ""
+
+#: source/blender/blenkernel/intern/curves.cc:147
+#, fuzzy
+msgid "hair_curves"
+msgstr ""
+
+#: source/blender/blenkernel/intern/key.cc:205
+#, fuzzy
+msgid "shape_keys"
+msgstr ""
+
+#: source/blender/blenkernel/intern/cachefile.cc:129
+#, fuzzy
+msgid "cache_files"
+msgstr ""
+
+#: source/blender/blenkernel/intern/lightprobe.cc:59
+#, fuzzy
+msgid "lightprobes"
+msgstr ""
+
+#: source/blender/blenkernel/intern/linestyle.cc:656
+#, fuzzy
+msgid "linestyles"
+msgstr ""
+
+#: source/blender/blenkernel/intern/mball.cc:151
+#, fuzzy
+msgid "metaballs"
+msgstr "Siêu Cầu"
+
+#: source/blender/blenkernel/intern/movieclip.cc:293
+#, fuzzy
+msgid "movieclips"
+msgstr ""
+
+#: source/blender/blenkernel/intern/node.cc:1378
+#, fuzzy
+msgid "node_groups"
+msgstr ""
+
+#: source/blender/blenkernel/intern/pointcloud.cc:155
+#, fuzzy
+msgid "pointclouds"
+msgstr ""
+
+#: source/blender/editors/animation/fmodifier_ui.cc:409
+#, fuzzy
+msgid "× (Ax + B)"
+msgstr ""
+
+#: source/blender/editors/interface/regions/interface_region_tooltip.cc:416 source/blender/editors/interface/regions/interface_region_tooltip.cc:741 source/blender/editors/interface/regions/interface_region_tooltip.cc:988 source/blender/editors/interface/regions/interface_region_tooltip.cc:1035
+#, fuzzy
+msgid "Python: {}"
+msgstr ""
+
+#: source/blender/editors/interface/regions/interface_region_tooltip.cc:1036
+msgid "Python: {}.{}"
+msgstr ""
+
+#: source/blender/editors/interface/regions/interface_region_tooltip.cc:1086
+#, fuzzy
+msgid "HSVA"
+msgstr ""
+
+#: source/blender/editors/space_file/file_draw.cc:299
+msgid "bytes"
+msgstr ""
+
+#: source/blender/editors/space_file/file_ops.cc:3199
+msgid "%s%s, %s"
+msgstr ""
+
+#: source/blender/editors/space_image/image_buttons.cc:1198
+msgid ", %s"
+msgstr ""
+
+#: source/blender/editors/space_spreadsheet/spreadsheet_layout.cc:117 source/blender/editors/space_spreadsheet/spreadsheet_layout.cc:341
+msgid "{}"
+msgstr ""
+
+#: source/blender/editors/space_spreadsheet/spreadsheet_layout.cc:170 source/blender/editors/space_spreadsheet/spreadsheet_layout.cc:306
+msgid "{:f}"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:40 source/blender/makesrna/intern/rna_wm.cc:96
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Right"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:41
+msgctxt "UI_Events_KeyMaps"
+msgid "Button4"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:42
+msgctxt "UI_Events_KeyMaps"
+msgid "Button5"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:43
+msgctxt "UI_Events_KeyMaps"
+msgid "Button6"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:44
+msgctxt "UI_Events_KeyMaps"
+msgid "Button7"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:153
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Plus"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:154
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Minus"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:151
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Dominant"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:156
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "View 1"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:157
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "View 2"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:158
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "View 3"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:160
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 1"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:161
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 2"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:162
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 3"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:163
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 4"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:164
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 5"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:165
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 6"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:166
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 7"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:167
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 8"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:168
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 9"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:169
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 10"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:170
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 11"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:171
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Button 12"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:175
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Enter"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:178
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Space"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:179
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Alt"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:180
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Shift"
+msgstr ""
+
+#: source/blender/makesrna/intern/rna_wm.cc:181
+#, fuzzy
+msgctxt "UI_Events_KeyMaps"
+msgid "Ctrl"
+msgstr ""
+
+# :src: Add-on extension tag
+#, fuzzy
+msgctxt "Preferences"
+msgid "UV"
+msgstr ""
+
+# :src: Preset from text_editor
+msgid "Visual Studio Code"
+msgstr ""
+
+#: source/blender/blenkernel/intern/object.cc:1948
+msgid "Surf"
+msgstr ""
+
+#: source/blender/blenkernel/intern/object.cc:1952
+msgid "Mball"
+msgstr ""
+
+#: source/blender/blenkernel/intern/object.cc:1966
+msgid "PointCloud"
+msgstr ""
+
+#: source/blender/blenkernel/intern/object.cc:1972
+msgid "GPencil"
+msgstr ""
+
+#: source/blender/blenkernel/intern/object.cc:1974
+msgid "LightProbe"
+msgstr ""
+
+#: source/blender/blenkernel/intern/object.cc:1976
+msgid "GreasePencil"
+msgstr "bút chì mỡ"
+
+#: source/blender/blenkernel/intern/nla.cc:1898
+msgid "NlaStrip"
+msgstr "Rãnh NLA"
+
+#: source/blender/blenkernel/intern/nla.cc:378 source/blender/blenkernel/intern/nla.cc:419
+msgid "NlaTrack"
+msgstr "Rãnh NLA"
+
+#: source/blender/blenkernel/intern/image_save.cc:175 source/blender/editors/space_file/filesel.cc:1473 source/blender/windowmanager/intern/wm_files.cc:3555 source/blender/windowmanager/intern/wm_files.cc:4388 source/blender/windowmanager/intern/wm_files.cc:4607
+msgid "untitled"
+msgstr ""
+
+#: source/blender/blenkernel/intern/freestyle.cc:187
+msgid "LineSet"
+msgstr ""
+
+#: source/blender/blenkernel/intern/fcurve_driver.cc:1025 source/blender/blenkernel/intern/fcurve_driver.cc:1028
+msgctxt "Action"
+msgid "var"
+msgstr "Biến số"
+
+#: source/blender/blenkernel/intern/customdata.cc:1837
+msgid "TexturedCol"
+msgstr ""
+
+# :src: bpy.types.PreferencesFilePaths.animation_player_preset:'FRAMECYCLER'
+msgid "FrameCycler"
+msgstr ""
+
+# :src: bpy.types.RigifyColorSet.active
+# :src: bpy.types.RigifyColorSet.normal
+# :src: bpy.types.RigifyColorSet.select
+# :src: bpy.types.RigifySelectionColors.active
+# :src: bpy.types.RigifySelectionColors.select
+#, fuzzy
+msgid "object_color"
+msgstr ""
+
+#: source/blender/blenkernel/intern/freestyle.cc:170 source/blender/editors/render/render_shading.cc:2065
+msgid "LineStyle"
+msgstr ""
+
+# :src: bpy.types.SequenceTransform.filter:'CUBIC_MITCHELL'
+# 'field_name', 'editors/video_sequencer/sequencer/sidebar/strip'
+msgid "Cubic Mitchell"
+msgstr "Lập Thể/Bậc Ba Mitchell"
+
+# :src: bpy.types.SequenceTransform.filter:'CUBIC_BSPLINE'
+msgid "Cubic B-Spline"
+msgstr "Lập Thể/Bậc Ba Chốt Trục Cơ Sở [Cubic B-Spline]"
+
+# :src: bpy.types.RaytraceEEVEE.resolution_scale:'1'
+# :src: bpy.types.SceneEEVEE.fast_gi_resolution:'1'
+# :src: bpy.types.SceneEEVEE.volumetric_tile_size:'1'
+msgid "1:1"
+msgstr ""
+
+# :src: bpy.types.RaytraceEEVEE.resolution_scale:'2'
+# :src: bpy.types.SceneEEVEE.fast_gi_resolution:'2'
+# :src: bpy.types.SceneEEVEE.volumetric_tile_size:'2'
+msgid "1:2"
+msgstr ""
+
+#: scripts/addons_core/bl_pkg/bl_extension_ops.py:1810 scripts/addons_core/bl_pkg/bl_extension_ops.py:3366
+msgid "URL: {:s}"
+msgstr ""
+
+#: scripts/addons_core/cycles/ui.py:2158
+msgid "BVH"
+msgstr ":abbr:`BVH (Bounding Volume Hierarchy: Cây Phân Cấp Giới Hạn Thể Tích)`"
+
+#: scripts/startup/bl_ui/space_topbar.py:372 scripts/startup/bl_ui/space_topbar.py:402
+msgctxt "Operator"
+msgid "STL (.stl)"
+msgstr ""
+
+#: scripts/startup/bl_ui/space_view3d.py:2407
+#, fuzzy
+msgctxt "Operator"
+msgid "Bézier"
+msgstr ""
+
+#: source/blender/editors/interface/interface_icons_event.cc:371
+#, fuzzy
+msgid "Insert"
+msgstr "Chèn"
+
+# :src: bpy.types.KeyMapItem.key_modifier:'PAUSE'
+# :src: bpy.types.KeyMapItem.type:'PAUSE'
+msgctxt "UI_Events_KeyMaps"
+msgid "Pause"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'UP_ARROW'
+# :src: bpy.types.KeyMapItem.type:'UP_ARROW'
+msgid "↑"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'SEMI_COLON'
+# :src: bpy.types.KeyMapItem.type:'SEMI_COLON'
+msgctxt "UI_Events_KeyMaps"
+msgid ";"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'COMMA'
+# :src: bpy.types.KeyMapItem.type:'COMMA'
+msgctxt "UI_Events_KeyMaps"
+msgid ","
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'QUOTE'
+# :src: bpy.types.KeyMapItem.type:'QUOTE'
+msgctxt "UI_Events_KeyMaps"
+msgid "\""
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'ACCENT_GRAVE'
+# :src: bpy.types.KeyMapItem.type:'ACCENT_GRAVE'
+msgctxt "UI_Events_KeyMaps"
+msgid "`"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'EQUAL'
+# :src: bpy.types.KeyMapItem.type:'EQUAL'
+msgctxt "UI_Events_KeyMaps"
+msgid "="
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'LEFT_BRACKET'
+# :src: bpy.types.KeyMapItem.type:'LEFT_BRACKET'
+msgctxt "UI_Events_KeyMaps"
+msgid "["
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'RIGHT_BRACKET'
+# :src: bpy.types.KeyMapItem.type:'RIGHT_BRACKET'
+msgctxt "UI_Events_KeyMaps"
+msgid "]"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'LEFT_ARROW'
+# :src: bpy.types.KeyMapItem.type:'LEFT_ARROW'
+msgid "←"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'DOWN_ARROW'
+# :src: bpy.types.KeyMapItem.type:'DOWN_ARROW'
+msgid "↓"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'RIGHT_ARROW'
+# :src: bpy.types.KeyMapItem.type:'RIGHT_ARROW'
+msgid "→"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'A'
+# :src: bpy.types.KeyMapItem.type:'A'
+msgctxt "UI_Events_KeyMaps"
+msgid "A"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'B'
+# :src: bpy.types.KeyMapItem.type:'B'
+msgctxt "UI_Events_KeyMaps"
+msgid "B"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'C'
+# :src: bpy.types.KeyMapItem.type:'C'
+msgctxt "UI_Events_KeyMaps"
+msgid "C"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'D'
+# :src: bpy.types.KeyMapItem.type:'D'
+msgctxt "UI_Events_KeyMaps"
+msgid "D"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'E'
+# :src: bpy.types.KeyMapItem.type:'E'
+msgctxt "UI_Events_KeyMaps"
+msgid "E"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'F'
+# :src: bpy.types.KeyMapItem.type:'F'
+msgctxt "UI_Events_KeyMaps"
+msgid "F"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'G'
+# :src: bpy.types.KeyMapItem.type:'G'
+msgctxt "UI_Events_KeyMaps"
+msgid "G"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'H'
+# :src: bpy.types.KeyMapItem.type:'H'
+msgctxt "UI_Events_KeyMaps"
+msgid "H"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'I'
+# :src: bpy.types.KeyMapItem.type:'I'
+msgctxt "UI_Events_KeyMaps"
+msgid "I"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'J'
+# :src: bpy.types.KeyMapItem.type:'J'
+msgctxt "UI_Events_KeyMaps"
+msgid "J"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'K'
+# :src: bpy.types.KeyMapItem.type:'K'
+msgctxt "UI_Events_KeyMaps"
+msgid "K"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'L'
+# :src: bpy.types.KeyMapItem.type:'L'
+msgctxt "UI_Events_KeyMaps"
+msgid "L"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'M'
+# :src: bpy.types.KeyMapItem.type:'M'
+msgctxt "UI_Events_KeyMaps"
+msgid "M"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'N'
+# :src: bpy.types.KeyMapItem.type:'N'
+msgctxt "UI_Events_KeyMaps"
+msgid "N"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'O'
+# :src: bpy.types.KeyMapItem.type:'O'
+msgctxt "UI_Events_KeyMaps"
+msgid "O"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'P'
+# :src: bpy.types.KeyMapItem.type:'P'
+msgctxt "UI_Events_KeyMaps"
+msgid "P"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'Q'
+# :src: bpy.types.KeyMapItem.type:'Q'
+msgctxt "UI_Events_KeyMaps"
+msgid "Q"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'R'
+# :src: bpy.types.KeyMapItem.type:'R'
+msgctxt "UI_Events_KeyMaps"
+msgid "R"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'S'
+# :src: bpy.types.KeyMapItem.type:'S'
+msgctxt "UI_Events_KeyMaps"
+msgid "S"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'T'
+# :src: bpy.types.KeyMapItem.type:'T'
+msgctxt "UI_Events_KeyMaps"
+msgid "T"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'U'
+# :src: bpy.types.KeyMapItem.type:'U'
+msgctxt "UI_Events_KeyMaps"
+msgid "U"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'V'
+# :src: bpy.types.KeyMapItem.type:'V'
+msgctxt "UI_Events_KeyMaps"
+msgid "V"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'W'
+# :src: bpy.types.KeyMapItem.type:'W'
+msgctxt "UI_Events_KeyMaps"
+msgid "W"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'X'
+# :src: bpy.types.KeyMapItem.type:'X'
+msgctxt "UI_Events_KeyMaps"
+msgid "X"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'Y'
+# :src: bpy.types.KeyMapItem.type:'Y'
+msgctxt "UI_Events_KeyMaps"
+msgid "Y"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'Z'
+# :src: bpy.types.KeyMapItem.type:'Z'
+msgctxt "UI_Events_KeyMaps"
+msgid "Z"
+msgstr ""
+
+#: source/blender/editors/space_nla/nla_draw.cc:635
+msgid "Temp-Meta"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.map_type:'NDOF'
+# :src: bpy.types.USERPREF_PT_input_ndof
+msgid "NDOF"
+msgstr "N-Degrees of Freedom: N-Góc Độ Tự Do"
+
+# :src: bpy.types.KeyMapItem.key_modifier:'TIMER_JOBS'
+# :src: bpy.types.KeyMapItem.type:'TIMER_JOBS'
+msgid "TmrJob"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'TIMER_AUTOSAVE'
+# :src: bpy.types.KeyMapItem.type:'TIMER_AUTOSAVE'
+msgid "TmrSave"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'TIMER_REPORT'
+# :src: bpy.types.KeyMapItem.type:'TIMER_REPORT'
+msgid "TmrReport"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'TIMERREGION'
+# :src: bpy.types.KeyMapItem.type:'TIMERREGION'
+msgid "TmrReg"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_MOTION'
+# :src: bpy.types.KeyMapItem.type:'NDOF_MOTION'
+msgid "NdofMov"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_MENU'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_MENU'
+msgid "NdofMenu"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_FIT'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_FIT'
+msgid "NdofFit"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_FRONT'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_FRONT'
+msgid "NdofFront"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_BACK'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_BACK'
+msgid "NdofBack"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_ISO1'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_ISO1'
+msgid "NdofIso1"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_ISO2'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_ISO2'
+msgid "NdofIso2"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_ROLL_CW'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_ROLL_CW'
+msgid "NdofRCW"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_ROLL_CCW'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_ROLL_CCW'
+msgid "NdofRCCW"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_SPIN_CW'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_SPIN_CW'
+msgid "NdofSCW"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_SPIN_CCW'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_SPIN_CCW'
+msgid "NdofSCCW"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_TILT_CW'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_TILT_CW'
+msgid "NdofTCW"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_TILT_CCW'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_TILT_CCW'
+msgid "NdofTCCW"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_ROTATE'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_ROTATE'
+msgid "NdofRot"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_PANZOOM'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_PANZOOM'
+msgid "NdofPanZoom"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_DOMINANT'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_DOMINANT'
+msgid "NdofDom"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_1'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_1'
+msgid "NdofB1"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_2'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_2'
+msgid "NdofB2"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_3'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_3'
+msgid "NdofB3"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_4'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_4'
+msgid "NdofB4"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_5'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_5'
+msgid "NdofB5"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_6'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_6'
+msgid "NdofB6"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_7'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_7'
+msgid "NdofB7"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_8'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_8'
+msgid "NdofB8"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_9'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_9'
+msgid "NdofB9"
+msgstr ""
+
+# :src: bpy.types.KeyMapItem.key_modifier:'NDOF_BUTTON_10'
+# :src: bpy.types.KeyMapItem.type:'NDOF_BUTTON_10'
+msgid "NdofB10"
+msgstr ""
+
+# 'title', 'render/workbench/index'
+#: source/blender/draw/engines/workbench/workbench_engine.cc:786 source/blender/draw/engines/workbench/workbench_engine.cc:805
+msgid "Workbench"
+msgstr "bàn máy"
+
+# :src: bpy.types.ColorRamp.interpolation:'CARDINAL'
+# :src: bpy.types.Lattice.interpolation_type_u:'KEY_CARDINAL'
+# :src: bpy.types.Lattice.interpolation_type_v:'KEY_CARDINAL'
+# :src: bpy.types.Lattice.interpolation_type_w:'KEY_CARDINAL'
+# :src: bpy.types.UV_OT_pack_islands.rotate_method:'CARDINAL'
+# :src: bpy.types.ShapeKey.interpolation:'KEY_CARDINAL'
+# :src: bpy.types.Spline.radius_interpolation:'CARDINAL'
+# :src: bpy.types.Spline.tilt_interpolation:'CARDINAL'
+# 'field_name', 'interface/controls/templates/color_ramp'
+# 'field_name', 'modeling/meshes/uv/editing'
+msgid "Cardinal"
+msgstr "Bản Số"
+
+# :src: bpy.types.ColorRamp.interpolation:'B_SPLINE'
+# :src: bpy.types.ParticleSettings.use_hair_bspline
+msgid "B-Spline"
+msgstr "Chốt Trục Cơ Sở"
+
+# :src: bpy.types.FFmpegSettings.codec:'H265'
+msgid "H.265 / HEVC"
+msgstr ""
+
+# :src: bpy.types.ImageFormatSettings.exr_codec:'ZIP'
+# 'field_name', 'files/media/image_formats'
+msgid "ZIP"
+msgstr "Đỉnh"
+
+# :src: bpy.types.ImageFormatSettings.exr_codec:'PIZ'
+msgid "PIZ"
+msgstr "Xoáy"
+
+# :src: bpy.types.ImageFormatSettings.exr_codec:'ZIPS'
+# 'field_name', 'files/media/image_formats'
+msgid "ZIPS"
+msgstr "Khuyên"
+
+# :src: bpy.types.ImageFormatSettings.exr_codec:'RLE'
+msgid "RLE"
+msgstr "Uốn Quăn"
+
+# :src: Preset from camera
+# :src: Preset from tracking_camera
+msgid "MFT"
+msgstr ""
+
+# 'term', 'modeling/geometry_nodes/utilities/math/compare'
+msgid "A, B"
+msgstr "MỘT, B"
+
+# 'term', 'modeling/geometry_nodes/utilities/color/mix_rgb'
+# 'term', 'modeling/geometry_nodes/utilities/math/mix'
+# 'term', 'modeling/geometry_nodes/utilities/vector/mix_vector'
+# 'term', 'render/shader_nodes/color/mix'
+# 'term', 'render/shader_nodes/converter/mix'
+msgid "A/B"
+msgstr "MỘT/B"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./autosave"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./config/bookmarks.txt"
+msgstr "./cấu hình/dấu trang.txt"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./config/recent-files.txt"
+msgstr "./cấu hình/tập tin-gần đây.txt"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./config/startup.blend"
+msgstr "./cấu hình/khởi động.blend"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./config/userpref.blend"
+msgstr "./cấu hình/sở thích người dùng.blend"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./config/{APP_TEMPLATE_ID}/startup.blend"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./config/{APP_TEMPLATE_ID}/userpref.blend"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./config"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./datafiles/colormanagement"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./datafiles/fonts"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./datafiles/studiolights"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./datafiles"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./extensions"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./python"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/addons/*.py"
+msgstr "./tập lệnh/trình bổ sung/*.py"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/addons/modules/*.py"
+msgstr "./tập lệnh/trình bổ sung/mô-đun/*.py"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/addons_core/*.py"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/addons_core/modules/*.py"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/modules/*.py"
+msgstr "./tập lệnh/mô-đun/*.py"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/presets/{preset}/*.py"
+msgstr "./tập lệnh/sắp đặt sẵn/{sắp đặt sẵn}/*.py"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/startup/*.py"
+msgstr "./tập lệnh/khởi động/*.py"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/startup/bl_app_templates_system/{APP_TEMPLATE_ID}"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/startup/bl_app_templates_user/{APP_TEMPLATE_ID}"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/templates_osl/*.osl"
+msgstr "./tập lệnh/khuôn mẫu_osl/*.osl"
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts/templates_py/*.py"
+msgstr ""
+
+# 'term', 'advanced/blender_directory_layout'
+msgid "./scripts"
+msgstr ""
+
+# 'term', 'advanced/command_line/arguments'
+msgid "/?"
+msgstr ""
+
+# 'term', 'advanced/command_line/render'
+msgid "-t 2"
+msgstr ""
+
+# 'term', 'advanced/command_line/arguments'
+msgid "-m"
+msgstr ""
+
+# 'term', 'advanced/command_line/render'
+msgid "-f -2"
+msgstr ""
+
+# 'term', 'advanced/command_line/render'
+msgid "-f 10"
+msgstr ""
+
+# 'term', 'advanced/command_line/render'
+msgid "-b"
+msgstr ""
+
+# 'field_name', 'advanced/limits'
+msgid "1,000"
+msgstr ""
+
+# 'field_name', 'advanced/limits'
+msgid "1,000,000"
+msgstr ""
+
+# 'field_name', 'advanced/limits'
+# 'field_name', 'files/media/image_formats'
+msgid "10"
+msgstr ""
+
+# 'field_name', 'files/media/image_formats'
+msgid "10, 12, 16-bit"
+msgstr ""
+
+# 'field_name', 'advanced/limits'
+msgid "10,000"
+msgstr ""
+
+# 'field_name', 'advanced/limits'
+msgid "100"
+msgstr ""
+
+# 'field_name', 'advanced/limits'
+msgid "100,000"
+msgstr ""
+
+# 'field_name', 'files/import_export/usd'
+msgid "1024"
+msgstr ""
+
+# 'field_name', 'files/media/image_formats'
+msgid "12"
+msgstr ""
+
+# 'term', 'advanced/command_line/render'
+msgid "-a"
+msgstr ""
+
+# 'term', 'advanced/command_line/arguments'
+msgid "--"
+msgstr ""
+
+# 'field_name', 'files/media/image_formats'
+msgid "16"
+msgstr ""
+
+# 'field_name', 'modeling/geometry_nodes/texture/noise'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'modeling/geometry_nodes/texture/white_noise'
+# 'field_name', 'render/shader_nodes/textures/noise'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+# 'field_name', 'render/shader_nodes/textures/white_noise'
+msgid "1D"
+msgstr ""
+
+# 'field_name', 'files/import_export/usd'
+msgid "2048"
+msgstr ""
+
+# 'field_name', 'editors/video_sequencer/preview/sidebar'
+msgid "25%, 50%, 75%, 100%"
+msgstr ""
+
+# 'field_name', 'files/import_export/usd'
+msgid "256"
+msgstr ""
+
+# 'field_name', 'modeling/geometry_nodes/texture/gabor'
+# 'field_name', 'modeling/geometry_nodes/texture/noise'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'modeling/geometry_nodes/texture/white_noise'
+# 'term', 'physics/forces/force_fields/types/texture'
+# 'field_name', 'render/shader_nodes/textures/gabor'
+# 'field_name', 'render/shader_nodes/textures/noise'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+# 'field_name', 'render/shader_nodes/textures/white_noise'
+msgid "2D"
+msgstr ""
+
+# 'field_name', 'modeling/geometry_nodes/texture/gabor'
+# 'field_name', 'modeling/geometry_nodes/texture/noise'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'modeling/geometry_nodes/texture/white_noise'
+# 'field_name', 'render/shader_nodes/textures/gabor'
+# 'field_name', 'render/shader_nodes/textures/noise'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+# 'field_name', 'render/shader_nodes/textures/white_noise'
+# 'field_name', 'sculpt_paint/brush/texture'
+msgid "3D"
+msgstr ""
+
+# 'field_name', 'files/import_export/usd'
+msgid "4096"
+msgstr ""
+
+# 'field_name', 'modeling/geometry_nodes/texture/noise'
+# 'field_name', 'modeling/geometry_nodes/texture/voronoi'
+# 'field_name', 'modeling/geometry_nodes/texture/white_noise'
+# 'field_name', 'render/shader_nodes/textures/noise'
+# 'field_name', 'render/shader_nodes/textures/voronoi'
+# 'field_name', 'render/shader_nodes/textures/white_noise'
+msgid "4D"
+msgstr ""
+
+# 'field_name', 'files/import_export/usd'
+msgid "512"
+msgstr ""
+
+# 'field_name', 'files/media/image_formats'
+msgid "8"
+msgstr ""
+
+# 'field_name', 'files/media/image_formats'
+msgid "8-bit"
+msgstr ""
+
+# 'term', 'index'
+msgid "/addons/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/advanced/index"
+msgstr ""
+
+# 'term', 'editors/asset_browser'
+# 'term', 'files/asset_libraries/introduction'
+msgid "/animation/armatures/posing/editing/pose_library"
+msgstr ""
+
+# 'term', 'index'
+msgid "/animation/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/compositing/index"
+msgstr ""
+
+# 'term', 'files/asset_libraries/introduction'
+msgid "/editors/asset_browser"
+msgstr ""
+
+# 'term', 'index'
+msgid "/editors/index"
+msgstr ""
+
+# 'term', 'editors/asset_browser'
+# 'term', 'files/asset_libraries/introduction'
+msgid "/files/asset_libraries/catalogs"
+msgstr ""
+
+# 'term', 'editors/asset_browser'
+msgid "/files/asset_libraries/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/files/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/grease_pencil/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/interface/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/modeling/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/movie_clip/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/physics/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/render/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/scene_layout/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/sculpt_paint/index"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/brush_tool"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/cloth_filter"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/color_filter"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/edit_face_set"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/face_set_tools"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/hide_tools"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/editing/sculpt'
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/line_project"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/mask_by_color"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/mask_tools"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/mesh_filter"
+msgstr ""
+
+# 'term', 'sculpt_paint/sculpting/toolbar'
+msgid "/sculpt_paint/sculpting/tools/trim_tools"
+msgstr ""
+
+# 'term', 'index'
+msgid "/troubleshooting/index"
+msgstr ""
+
+# 'term', 'index'
+msgid "/video_editing/index"
+msgstr ""
+
+# 'term', 'contribute/index'
+msgid "blender-chat"
+msgstr ""
+
+# 'field_name', 'compositing/types/utilities/math'
+# 'field_name', 'editors/texture_node/types/converter/math'
+# 'field_name', 'modeling/geometry_nodes/utilities/math/math'
+# 'field_name', 'render/shader_nodes/converter/math'
+msgid "Arccosine"
+msgstr "Acos"
+
+# 'field_name', 'compositing/types/color/adjust/rgb_curves'
+# 'field_name', 'editors/texture_node/types/color/rgb_curves'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/rgb_curves'
+# 'field_name', 'render/shader_nodes/color/rgb_curves'
+msgid "B"
+msgstr "Blue: Lam"
+
+# 'field_name', 'render/shader_nodes/shader/glass'
+# 'field_name', 'render/shader_nodes/shader/glossy'
+# 'field_name', 'render/shader_nodes/shader/metallic'
+# 'field_name', 'render/shader_nodes/shader/refraction'
+msgid "Beckmann"
+msgstr "Beckman"
+
+# 'term', 'physics/fluid/type/domain/cache'
+msgid "Blosc"
+msgstr "Thư Viện Xáo Trộn và Nén theo Khối (Blocked Shuffling And Compression Library)"
+
+# 'field_name', 'compositing/types/color/adjust/rgb_curves'
+# 'field_name', 'editors/texture_node/types/color/rgb_curves'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/rgb_curves'
+# 'term', 'modeling/geometry_nodes/utilities/math/compare'
+# 'field_name', 'render/shader_nodes/color/rgb_curves'
+msgid "C"
+msgstr ""
+
+# 'field_name', 'grease_pencil/modes/edit/stroke_menu'
+# 'field_name', 'modeling/geometry_nodes/curve/write/set_spline_type'
+msgid "Catmull Rom"
+msgstr "Catmull-Rom Lập Phương"
+
+# 'field_name', 'render/color_management'
+msgid "Filmic"
+msgstr "Giống Phim"
+
+# 'title', 'editors/3dview/display/overlays'
+# 'title', 'render/freestyle/index'
+# 'title', 'render/freestyle/view_layer/freestyle'
+msgid "Freestyle"
+msgstr "Phong Cách Tự Do"
+
+# 'term', 'render/shader_nodes/input/layer_weight'
+msgid "Fresnel"
+msgstr "Fresnen"
+
+# 'field_name', 'compositing/types/color/adjust/rgb_curves'
+# 'field_name', 'editors/texture_node/types/color/rgb_curves'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/rgb_curves'
+# 'field_name', 'render/shader_nodes/color/rgb_curves'
+msgid "G"
+msgstr "Green: Lục"
+
+# 'term', 'compositing/types/color/adjust/color_balance'
+# 'term', 'compositing/types/color/adjust/color_correction'
+# 'term', 'compositing/types/color/adjust/gamma'
+# 'term', 'compositing/types/color/adjust/tone_map'
+# 'term', 'compositing/types/filter/blur/blur'
+# 'term', 'editors/video_sequencer/sequencer/sidebar/modifiers'
+# 'term', 'glossary/index'
+# 'term', 'render/color_management'
+# 'term', 'render/shader_nodes/color/gamma'
+msgid "Gamma"
+msgstr "Gama"
+
+# 'field_name', 'compositing/types/filter/blur/blur'
+# 'field_name', 'render/cycles/render_settings/film'
+# 'field_name', 'sculpt_paint/texture_paint/brushes'
+msgid "Gaussian"
+msgstr "Gauss"
+
+# 'term', 'getting_started/installing/linux'
+msgid "Gnome"
+msgstr ""
+
+# 'title', 'getting_started/configuration/hardware'
+msgid "HTC Vive Focus 3"
+msgstr ""
+
+# 'term', 'render/shader_nodes/textures/sky'
+msgid "Hosek/Wilkie"
+msgstr ""
+
+# 'field_name', 'editors/preferences/system'
+msgid "Jack"
+msgstr ""
+
+# 'field_name', 'modeling/meshes/uv/tools/relax'
+# 'field_name', 'sculpt_paint/sculpting/brushes/smooth'
+msgid "Laplacian"
+msgstr "Laplace"
+
+# 'title', 'advanced/blender_directory_layout'
+# 'field_name', 'advanced/blender_directory_layout'
+# 'title', 'advanced/command_line/launch/linux'
+# 'toctree', 'contribute/install/index'
+# 'term', 'render/shader_nodes/osl'
+# 'title', 'troubleshooting/crash'
+# 'toctree', 'troubleshooting/gpu/index'
+msgid "Linux"
+msgstr ""
+
+# 'title', 'troubleshooting/gpu/linux/amd'
+msgid "Linux -- AMD"
+msgstr "Linux -- Advanced Micro Devices: Thiết Bị Vi Mô Tiên Tiến"
+
+# 'title', 'troubleshooting/gpu/linux/intel'
+msgid "Linux -- Intel"
+msgstr ""
+
+# 'title', 'troubleshooting/gpu/linux/nvidia'
+msgid "Linux -- Nvidia"
+msgstr ""
+
+# 'title', 'editors/preferences/lights'
+msgid "MatCaps"
+msgstr ":abbr:`MatCaps (Nguyên Vật Liệu Tự Kích)`"
+
+# 'title', 'render/cycles/gpu_rendering'
+msgid "Metal -- Apple (macOS)"
+msgstr "Kim Loại -- táo (macOS)"
+
+# 'title', 'getting_started/configuration/hardware'
+msgid "Monado"
+msgstr ""
+
+# 'field_name', 'editors/preferences/system'
+msgid "OpenAL"
+msgstr ":abbr:`OpenAL (Open Audio Library: Thư Viện Âm Thanh Mở)`"
+
+# 'term', 'glossary/index'
+msgid "Phong"
+msgstr "Phong"
+
+# 'field_name', 'compositing/types/color/adjust/rgb_curves'
+# 'field_name', 'editors/texture_node/types/color/rgb_curves'
+# 'field_name', 'modeling/geometry_nodes/utilities/color/rgb_curves'
+# 'field_name', 'render/shader_nodes/color/rgb_curves'
+msgid "R"
+msgstr "Red: Đỏ"
+
+# 'term', 'editors/clip/display/clip_display'
+# 'term', 'movie_clip/tracking/clip/sidebar/track/track'
+# 'term', 'movie_clip/tracking/clip/toolbar/track'
+msgid "R, G, B"
+msgstr ""
+
+# 'term', 'editors/image/sidebar'
+msgid "R/G/B/A"
+msgstr ":abbr:`R/G/B/A (Đỏ, Lục, Lam, Alpha)`"
+
+# 'field_name', 'render/color_management'
+msgid "Rec. 1886"
+msgstr ""
+
+# 'field_name', 'render/color_management'
+msgid "Rec. 2020"
+msgstr ""
+
+# 'field_name', 'editors/3dview/display/shading'
+# 'field_name', 'render/workbench/lighting'
+msgid "Studio"
+msgstr "Xưởng"
+
+# 'title', 'editors/graph_editor/channels/editing'
+msgid "Toggle/Enable/Disable Channel Settings"
+msgstr "Đảo Lật/Bật/Tắt các Sắp Đặt Kênh"
+
+# 'term', 'addons/import_export/scene_gltf2'
+# 'term', 'modeling/meshes/editing/mesh/merge'
+# 'title', 'modeling/meshes/tools/tool_settings'
+# 'title', 'modeling/meshes/uv/index'
+# 'title', 'modeling/modifiers/generate/array'
+# 'term', 'modeling/modifiers/generate/decimate'
+msgid "UVs"
+msgstr "Uv"
+
+# 'title', 'getting_started/configuration/hardware'
+msgid "Varjo"
+msgstr ""
+
+# 'term', 'modeling/geometry_nodes/texture/noise'
+# 'term', 'modeling/geometry_nodes/texture/voronoi'
+# 'term', 'modeling/geometry_nodes/texture/white_noise'
+# 'term', 'modeling/geometry_nodes/utilities/rotation/quaternion_to_rotation'
+# 'term', 'modeling/geometry_nodes/utilities/rotation/rotation_to_quaternion'
+# 'term', 'render/shader_nodes/textures/noise'
+# 'term', 'render/shader_nodes/textures/voronoi'
+# 'term', 'render/shader_nodes/textures/white_noise'
+msgid "W"
+msgstr ""
+
+# 'title', 'getting_started/installing/linux_windowing_environment'
+msgid "Wayland"
+msgstr ""
+
+# 'title', 'advanced/blender_directory_layout'
+# 'field_name', 'advanced/blender_directory_layout'
+# 'title', 'advanced/command_line/launch/windows'
+# 'toctree', 'contribute/install/index'
+# 'term', 'render/shader_nodes/osl'
+# 'title', 'troubleshooting/crash'
+# 'toctree', 'troubleshooting/gpu/index'
+# 'title', 'troubleshooting/python'
+msgid "Windows"
+msgstr ":abbr:`Cửa Sổ (Windows)`"
+
+# 'title', 'troubleshooting/gpu/windows/amd'
+msgid "Windows -- AMD"
+msgstr "Các Cửa Sổ -- Advanced Micro Devices: Thiết Bị Vi Mô Tiên Tiến"
+
+# 'title', 'troubleshooting/gpu/windows/intel'
+msgid "Windows -- Intel"
+msgstr "Các Cửa Sổ -- Intel"
+
+# 'title', 'troubleshooting/gpu/windows/nvidia'
+msgid "Windows -- Nvidia"
+msgstr "Các Cửa Sổ -- Nvidia"
+
+# 'title', 'troubleshooting/gpu/windows/other'
+msgid "Windows -- Other GPU"
+msgstr "Windows -- GPU Khác"
+
+# 'term', 'modeling/geometry_nodes/utilities/rotation/quaternion_to_rotation'
+# 'term', 'modeling/geometry_nodes/utilities/rotation/rotation_to_quaternion'
+# 'term', 'render/cameras'
+# 'term', 'sculpt_paint/texture_paint/tool_settings/tiling'
+msgid "X"
+msgstr "x"
+
+# 'term', 'compositing/types/filter/blur/blur'
+# 'term', 'compositing/types/mask/box_mask'
+# 'term', 'compositing/types/mask/ellipse_mask'
+# 'term', 'compositing/types/transform/scale'
+# 'term', 'compositing/types/transform/transform'
+# 'term', 'compositing/types/transform/translate'
+# 'term', 'editors/image/image_settings'
+# 'term', 'interface/controls/templates/curve'
+# 'term', 'render/freestyle/view_layer/line_style/modifiers/geometry/2d_offset'
+msgid "X, Y"
+msgstr ""
+
+# 'term', 'modeling/geometry_nodes/input/constant/rotation'
+# 'field_name', 'modeling/geometry_nodes/utilities/deprecated/align_euler_to_vector'
+# 'field_name', 'modeling/geometry_nodes/utilities/rotation/align_rotation_to_vector'
+# 'term', 'modeling/modifiers/deform/displace'
+msgid "X, Y, Z"
+msgstr ""
+
+# 'term', 'compositing/types/tracking/track_position'
+msgid "X/Y"
+msgstr ""
+
+# 'term', 'modeling/modifiers/deform/wave'
+# 'field_name', 'modeling/volumes/properties'
+# 'term', 'physics/fluid/type/domain/gas/viewport_display'
+msgid "X/Y/Z"
+msgstr ""
+
+# 'title', 'getting_started/installing/linux_windowing_environment'
+msgid "X11"
+msgstr ""
+
+# 'field_name', 'modeling/empties'
+msgid "X=0.0, Y=0.0"
+msgstr ""
+
+# 'field_name', 'modeling/empties'
+msgid "X=0.5, Y=0.5"
+msgstr ""
+
+# 'field_name', 'modeling/empties'
+msgid "X=1.0, Y=1.0"
+msgstr ""
+
+# 'term', 'animation/constraints/tracking/stretch_to'
+msgid "XZ, ZX"
+msgstr ""
+
+# 'term', 'modeling/geometry_nodes/utilities/rotation/quaternion_to_rotation'
+# 'term', 'modeling/geometry_nodes/utilities/rotation/rotation_to_quaternion'
+# 'term', 'render/cameras'
+# 'term', 'sculpt_paint/texture_paint/tool_settings/tiling'
+msgid "Y"
+msgstr ""
+
+# 'field_name', 'compositing/types/color/mix/separate_color'
+msgid "YCbCrA"
+msgstr ":abbr:`YCbCrA (Luminance=Y, Chrominance Blue=Cb, Chrominance Red=Cr, A=Alpha: Độ Sáng, Sắc Màu Lam, Sắc Màu Đỏ, Alpha)`"
+
+# 'field_name', 'files/media/video_formats'
+msgid "MPEG-4(DivX)"
+msgstr ""
+
+# 'field_name', 'files/media/video_formats'
+msgid "WEBM / VP9"
+msgstr ""
+
+# 'term', 'advanced/command_line/render'
+msgid "-o /project/renders/frame_#####"
+msgstr "-o /đề án/kết xuất/khung hình_số_#####"
+
+# 'term', 'advanced/command_line/render'
+msgid "-s 10 -e 500"
+msgstr ""
+
+# 'term', 'advanced/app_templates'
+msgid "__init__.py"
+msgstr "__khởi thủy__.py"
+
+# 'term', 'advanced/command_line/render'
+msgid "file.blend"
+msgstr "tập tin.blend"
+
+# 'term', 'editors/preferences/file_paths'
+msgid "addons/"
+msgstr "các trình bổ sung/"
+
+# 'term', 'advanced/scripting/addon_tutorial'
+msgid "bl_info"
+msgstr "thông tin blender"
+
+# 'term', 'editors/preferences/file_paths'
+msgid "startup/"
+msgstr "Khởi Động/"
+
+# 'title', 'advanced/blender_directory_layout'
+# 'field_name', 'advanced/blender_directory_layout'
+# 'title', 'advanced/command_line/launch/macos'
+# 'toctree', 'contribute/install/index'
+# 'title', 'interface/keymap/blender_default'
+# 'title', 'interface/keymap/industry_compatible'
+# 'term', 'render/shader_nodes/osl'
+# 'title', 'troubleshooting/crash'
+# 'toctree', 'troubleshooting/gpu/index'
+msgid "macOS"
+msgstr ""
+
+# 'title', 'troubleshooting/gpu/apple/amd'
+msgid "macOS -- AMD"
+msgstr "macOS -- Advanced Micro Devices: Thiết Bị Vi Mô Tiên Tiến"
+
+# 'title', 'troubleshooting/gpu/apple/intel'
+msgid "macOS -- Intel"
+msgstr ""
+
+# 'title', 'troubleshooting/gpu/apple/nvidia'
+msgid "macOS -- Nvidia"
+msgstr ""
+
+# 'title', 'render/cycles/gpu_rendering'
+msgid "oneAPI -- Intel"
+msgstr "One Application Programming Interface: Giao Diện Lập Trình Ứng Dụng Một (Hợp Nhất) -- Intel"
+
+# 'term', 'interface/keymap/introduction'
+msgid ":kbd:`Shift`, :kbd:`Ctrl`, :kbd:`Alt`"
+msgstr ":kbd:`Shift/Xê Dịch`, :kbd:`Ctrl`, :kbd:`Alt`"
+
+# 'term', 'interface/keymap/blender_default'
+msgid ":kbd:`Tab`"
+msgstr ":kbd:`Thẻ`"
+
+# 'field_name', 'render/color_management'
+msgid "AgX"
+msgstr "Tối Đa"
+
+# 'title', 'files/import_export/alembic'
+msgid "Alembic"
+msgstr ""
+
+# 'field_name', 'getting_started/configuration/defaults'
+msgid "Blender 2.7x"
+msgstr ""
+
+# 'title', 'files/import_export/obj'
+msgid "Wavefront OBJ"
+msgstr "Wavefront Object: Đối Tượng"
+
+# 'toctree', 'troubleshooting/gpu/apple/index'
+# 'toctree', 'troubleshooting/gpu/linux/index'
+# 'toctree', 'troubleshooting/gpu/windows/index'
+msgid "Intel"
+msgstr "Khoảng Thời Gian"
+
+# 'field_name', 'compositing/types/filter/blur/blur'
+msgid "Mitch"
+msgstr "Cao Độ"
+
+# 'toctree', 'troubleshooting/gpu/apple/index'
+# 'toctree', 'troubleshooting/gpu/linux/index'
+# 'toctree', 'troubleshooting/gpu/windows/index'
+msgid "Nvidia"
+msgstr ":abbr:`NVidia GPU (Graphics Processing Unit NVidia: Đơn Vị Xử Lý Đồ Họa NVidia)`"
+
+# 'term', 'sculpt_paint/brush/brush_settings'
+msgid ":bl-icon:`brushes_all`"
+msgstr ""
+
+#: ../../manual/addons/node/node_wrangler.rst:542
+msgid "node_wrangler.py"
+msgstr "Cảnh Báo của Nút."
+
+#: ../../manual/addons/node/node_wrangler.rst:543
+msgid "Bartek Skorupa, Greg Zaal, Sebastian Koenig, Christian Brinkmann, Florian Meyer"
+msgstr ""
+
+#: ../../manual/advanced/command_line/arguments.rst:12
+msgid "Blender |BLENDER_VERSION|"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:51
+msgid "command-line-args-render-options"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:52
+msgid "command-line-args-cycles-render-options"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:53
+msgid "command-line-args-format-options"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:40
+msgid "launch/windows"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:39
+msgid "launch/macos"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:38
+msgid "launch/linux"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:54
+#, fuzzy
+msgid "command-line-args-animation-playback-options"
+msgstr "dòng lệnh-args-hoạt họa-chơi lại-các tùy chọn (command-line-args-animation-playback-options)"
+
+#: ../../manual/advanced/command_line/index.rst:55
+msgid "command-line-args-window-options"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:56
+#, fuzzy
+msgid "command-line-args-python-options"
+msgstr "dòng lệnh-args-python-các tùy chọn (command-line-args-python-options)"
+
+#: ../../manual/advanced/command_line/index.rst:57
+msgid "command-line-args-network-options"
+msgstr ""
+
+#: ../../manual/advanced/command_line/index.rst:58
+#, fuzzy
+msgid "command-line-args-logging-options"
+msgstr "dòng lệnh-args-logging-các tùy chọn (command-line-args-logging-options)"
+
+#: ../../manual/advanced/command_line/index.rst:60
+msgid "command-line-args-gpu-options"
+msgstr ""
+
+#: ../../manual/advanced/extensions/addons.rst:178
+msgid "from . import utils"
+msgstr ""
+
+#: ../../manual/advanced/extensions/creating_repository/static_repository.rst:91
+msgid "http://my-site.com/my-addon.zip?repository=.%2Findex.json&blender_version_min=4.2.0&platforms=windows-x64"
+msgstr ""
+
+#: ../../manual/advanced/extensions/creating_repository/static_repository.rst:94
+msgid "https://extensions.blender.org/download/sha256:57a6a5f39fa2cc834dc086a27b7b2e572c12fd14f8377fb8bd1c7022df3d7ccb/add-on-amaranth-v1.0.23.zip?repository=%2Fapi%2Fv1%2Fextensions%2F&blender_version_min=4.2.0&platforms=linux-x64%2Cmacos-x64"
+msgstr ""
+
+#: ../../manual/advanced/extensions/index.rst:14 ../../manual/advanced/extensions/python_wheels.rst:5
+msgid "Python Wheels"
+msgstr "Lỗi Python"
+
+msgid "ui-color-ramp-widget"
+msgstr ""
+
+msgid "pull request"
+msgstr ""
+
+msgid "Theta"
+msgstr ""
+
+msgid "Phi"
+msgstr ""
+
+msgid "SSE4.2"
+msgstr ""
+
+# acronym packet 20261205_134944 N1 (owner approval 2026-12-05): product name protection
+msgid "CoreAudio"
+msgstr ""
+
+# acronym packet 20261205_134944 N2 (owner approval 2026-12-05): product name protection
+msgid "PulseAudio"
+msgstr ""
+
+# Manual terminology reviewed during chunks 203–211
+#: manual/addons/ui_translations.rst:30; exact author name
+msgid "Bastien Montagne"
+msgstr ""
+
+# Manual terminology reviewed during chunks 203–211
+#: manual/video_editing/interchange/opentimelineio.rst:3–10; exact interchange format name
+msgid "OpenTimelineIO"
+msgstr ""
+
+# Manual terminology reviewed during chunks 203–211
+#: manual/video_editing/interchange/opentimelineio.rst:6; exact acronym
+msgid "OTIO"
+msgstr ""
+
+# owner 2026-12-10: keep Boolean in English
+msgid "Boolean"
+msgstr ""
+
+# owner 2026-12-10: keep Boolean in English
+msgctxt "Volume"
+msgid "Boolean"
+msgstr ""

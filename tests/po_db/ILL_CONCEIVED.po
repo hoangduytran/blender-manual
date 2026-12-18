@@ -1,0 +1,4551 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: ILL_CONCEIVED\n"
+"PO-Revision-Date: 2026-12-18 12:14\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Expected format:"
+msgstr "Định dạng kỳ vọng [Expected format]:"
+
+msgid "Example from self-hosted repository:"
+msgstr "Ví dụ, từ kho lưu trữ tự chủ [Example from self-hosted repository]:"
+
+msgid "Example from the Extensions Platform:"
+msgstr "Ví Dụ từ Nền Tảng Trình Mở Rộng [Example from the Extensions Platform]:"
+
+msgid "Required values:"
+msgstr "Các giá trị đòi hỏi [Required values]:"
+
+msgid "id"
+msgstr "id [chỉ danh]"
+
+msgid "license"
+msgstr "license [giấy phép]"
+
+msgid "maintainer"
+msgstr "maintainer [người bảo trì]"
+
+msgid "name"
+msgstr "name [tên]"
+
+msgid "copyright"
+msgstr "copyright [bản quyền]"
+
+msgid "tags"
+msgstr "tags [dấu nhãn]"
+
+msgid "wheels"
+msgstr "wheels [gói wheel]:"
+
+msgid "permissions"
+msgstr "permissions [quyền hạn]"
+
+msgid "paths"
+msgstr "paths [đường dẫn]"
+
+msgid "paths_exclude_pattern"
+msgstr "paths_exclude_pattern [kiểu_mẫu_loại_trừ_đường dẫn]"
+
+msgid "Reserved:"
+msgstr "Dành Riêng [Reserved]:"
+
+msgid "Build"
+msgstr "Xây Dựng [Build]"
+
+msgid "Validate"
+msgstr "Kiểm Nhận [Validate]"
+
+msgid "Add-on Extensions"
+msgstr "Trình Mở Rộng Bổ Sung [Add-on Extensions]"
+
+msgid "Theme Extensions"
+msgstr "Trình Mở Rộng Kiểu Mẫu [Theme Extensions]"
+
+msgid "Key Bindings for Pop-Ups"
+msgstr "Những Bố Trí Phím cho Trình Đơn Bật Lên [Key Bindings for Pop-Ups]"
+
+msgid "Open a Panel (``wm.call_panel``)"
+msgstr "Mở một Bảng (``wm.call_panel``) [Open a Panel (``wm.call_panel``)]"
+
+msgid "file-name"
+msgstr "file-name [tên tập tin]"
+
+msgid "file-path"
+msgstr "file-path [đường dẫn tập tin]"
+
+msgid "identifier"
+msgstr "identifier [định danh]"
+
+msgid "Operator Cheat Sheet"
+msgstr "Bảng Tra Cứu Nhanh các Thao Tác [Operator Cheat Sheet]"
+
+msgid "Manual links"
+msgstr "Những kết nối về bản hướng dẫn sử dụng [Manual links]"
+
+msgid "Modules"
+msgstr "Các Mô-Đun [Modules]"
+
+msgid "Registered Text-Blocks"
+msgstr "Khối Văn Bản đã Đăng Ký [Registered Text-Blocks]"
+
+msgid "Setting Defaults"
+msgstr "Các Mặc Định của Sắp Đặt [Setting Defaults]"
+
+msgid "Switching the Action on Multiple Data-Blocks"
+msgstr "Chuyển Đổi Hành Động trên Nhiều Khối Dữ Liệu [Switching the Action on Multiple Data-Blocks]"
+
+msgid "Replace Action"
+msgstr "Thay Thế Hành Động [Replace Action]"
+
+msgid "Remap Users"
+msgstr "Ánh Xạ Lại Người Dùng [Remap Users]"
+
+msgid "NLA"
+msgstr "NLA [Hoạt Họa Phi Tuyến Tính]"
+
+msgid "Use Snapping"
+msgstr "Sử Dụng Bắt Dính [Use Snapping]"
+
+msgid "Snap Target"
+msgstr "Bám Dính Mục Tiêu [Snap Target]"
+
+msgid "Frames"
+msgstr "Frames [Số Khung Hình]"
+
+msgid "Keyframes"
+msgstr "Keyframes [Khung Khóa]"
+
+msgid "Frame Step :guilabel:`Frames`"
+msgstr "Số Bước Khung Hình [Frame Step] :guilabel:`Khung Hình (Frames)`"
+
+msgid "Second Step :guilabel:`Seconds`"
+msgstr "Số Giây Phân Bước [Second Step] :guilabel:`Số Giây Đồng Hồ (Seconds)`"
+
+msgid "Audio -- Play Audio"
+msgstr "Âm Thanh -- Chơi Âm Thanh [Audio -- Play Audio]"
+
+msgid "Playback -- Limit to Frame Range"
+msgstr "Chơi Lại -- Hạn Chế trong Phạm Vi Khung Hình [Playback -- Limit to Frame Range]"
+
+msgid "Loop"
+msgstr "Vòng Tuần Hoàn [Loop]"
+
+msgid "Infinite"
+msgstr "Không Ngừng [Infinite]"
+
+msgid "Stop at End Frame"
+msgstr "Dừng Lại tại Khung Hình Cuối [Stop at End Frame]"
+
+msgid "Stop at Start Frame"
+msgstr "Dừng Lại tại Khung Hình Đầu [Show Start Frame]"
+
+msgid "Restore Frame"
+msgstr "Hoàn Lại Khung Hình [Restore Frame]"
+
+msgid "Show -- Subframes"
+msgstr "Hiển Thị -- Phân-Khung-Hình [Subframes]"
+
+msgid "Keying"
+msgstr "Khóa Hóa [Keying]"
+
+msgid "Transport Controls"
+msgstr "Các Điều Khiển về Máy Chơi Lại [Transport Controls]"
+
+msgid "Axes"
+msgstr "Trục [Axes]"
+
+msgid "Local (X, Z, -X, -Z) Tangent"
+msgstr "Tiếp Tuyến (X, Z, -X, -Z) Cục Bộ [Local (X, Z, -X, -Z) Tangent]"
+
+msgid "Global (X, Y, Z, -X, -Y, -Z) Axis"
+msgstr "Trục (X, Y, Z, -X, -Y, -Z) Toàn Cầu [Global (X, Y, Z, -X, -Y, -Z) Axis]"
+
+msgid "Clear Roll"
+msgstr "Xóa Lăn [Clear Roll]"
+
+msgid "Mouse Clicks"
+msgstr "Bấm Chuột [Mouse Clicks]"
+
+msgid "Split"
+msgstr "Tách Rời [Split]"
+
+msgid "Number of Cuts"
+msgstr "Số Phân Đoạn [Number of Cuts]"
+
+msgid "Classification"
+msgstr "Phân Hạng [Classification]"
+
+msgid "Curved"
+msgstr "Cong [Curved]"
+
+msgid "Roll In, Out"
+msgstr "Lăn Vào, Ra [Roll In, Out]"
+
+msgid "Scale In/Out X, Y, Z"
+msgstr "Đổi Tỷ Lệ Vào/Ra X, Y, Z [Scale In/Out X, Y, Z]"
+
+msgid "Scale X/Y/Z/Ease"
+msgstr "Tỷ Lệ X/Y/Z/Chậm Rãi [Scale X/Y/Z/Ease]"
+
+msgid "Affect Gizmo"
+msgstr "Tác Động Gizmo [Affect Gizmo]"
+
+msgid "None (Legacy)"
+msgstr "Không (Lỗi Thời) [None (Legacy)]"
+
+msgid "Selecting Connected Bone Joints"
+msgstr "Lựa Chọn các Khớp của Xương Kết Nối [Selecting Connected Bone Joints]"
+
+msgid "Optional values:"
+msgstr "Các giá trị tùy chọn [Optional values:]:"
+
+msgid "Publish"
+msgstr "Đẩn [Push]"
+
+msgid "Compatible licenses"
+msgstr "Cảnh Mẫu (Template Scene) [Compatible licenses]"
+
+msgid "Version Number Guidelines"
+msgstr "Hướng Dẫn về Nội Dung [Content Guidelines]"
+
+msgid "Python Wheels"
+msgstr "Lỗi Python [Python Errors]"
+
+msgid "Requirements"
+msgstr "Những Yêu Cầu Đòi Hỏi [Requirements]"
+
+msgid "Geometry Nodes"
+msgstr "Các Nút Hình Học [Geometry Nodes]"
+
+msgid "Mesh"
+msgstr "Khung Lưới [Mesh]"
+
+msgid "Node"
+msgstr "Nút [Node]"
+
+msgid "Object"
+msgstr "Đối Tượng [Object]"
+
+msgid "Render"
+msgstr "Kết Xuất [Render]"
+
+msgid "Print"
+msgstr "In Ấn [Print]"
+
+msgid "Tracks"
+msgstr "Rãnh/Giám Sát [Tracks]"
+
+msgid ":kbd:`OSKey` (also known as the ``Windows-Key``, ``Cmd`` or ``Super``)"
+msgstr ":kbd:`Phím Hệ Điều Hành (OSKey)` (đồng thời còn được gọi là \":abbr:`Phím Windows (Windows-Key)`\", phím \":abbr:`Lệnh (Cmd)`\" or [hoặc phím] \":abbr:`Quản Lý (Super)`\")"
+
+msgid "Modifier Double Click"
+msgstr "Phím Bổ Trợ vào Nháy Kép [Modifier Double Click]"
+
+msgid "Multi-Action Keys"
+msgstr "Những Phím Đa-Hành Động [Multi-Action Keys]"
+
+msgid "Click/Drag"
+msgstr "Bấm/Kéo Rê [Click/Drag]"
+
+msgid "Common Operations"
+msgstr "Những Thao Tác Thông Thường [Common Operations]"
+
+msgid "Menu & Panel Identifiers"
+msgstr "Nhận Dạng của Trình Đơn & Bảng [Menu & Panel Identifiers]"
+
+msgid "Key Bindings for Properties"
+msgstr "Bố Trí Phím Bấm cho Tính Chất [Key Bindings for Properties]"
+
+msgid "Working Limits"
+msgstr "Giới Hạn Làm Việc [Working Limits]"
+
+msgid "Space"
+msgstr "Space [Phân Khoảng Cách/Trống/Không Gian]"
+
+msgid "Time"
+msgstr "Time [Thời Gian]"
+
+msgid "24 fps"
+msgstr "24 khung hình/giây [24 fps]"
+
+msgid "25 fps"
+msgstr "25 khung hình/giây [25 fps]"
+
+msgid "30 fps"
+msgstr "30 khung hình/giây [30 fps]"
+
+msgid "60 fps"
+msgstr "60 khung hình/giây [60 fps]"
+
+msgid "Text Fields"
+msgstr "Trường Văn Bản [Text Fields]"
+
+msgid "directory"
+msgstr "thư mục (directory)"
+
+msgid "Operators"
+msgstr "Thao Tác [Operators]"
+
+msgid "Context"
+msgstr "Ngữ Cảnh [Context]"
+
+msgid "System Operators"
+msgstr "Thao Tác Hệ Thống [System Operators]"
+
+msgid "Reload Scripts"
+msgstr "Nạp Lại Tập Lệnh [Reload Scripts]"
+
+msgid "Memory Statistics"
+msgstr "Thống Kê về Bộ Nhớ [Memory Statistics]"
+
+msgid "Debug Menu"
+msgstr "Trình Đơn Hiệu Chỉnh Lỗi [Debug Menu]"
+
+msgid "Redraw Timer"
+msgstr "Vẽ Lại Đồng Hồ [Redraw Timer]"
+
+msgid "Clean Up Space-Data"
+msgstr "Dọn Dẹp Dữ Liệu-Không Gian [Clean Up Space-Data]"
+
+msgid "Add-on Tutorial"
+msgstr "Hướng Dẫn về Trình Bổ Sung [Add-on Tutorial]"
+
+msgid "Intended Audience"
+msgstr "Đối Tượng Thính Giả Dự Định [Intended Audience]"
+
+msgid "Prerequisites"
+msgstr "Điều Kiện Tiên Quyết [Prerequisites]"
+
+msgid "Documentation Links"
+msgstr "Những Đường Kết Nối đến Tài Liệu [Documentation Links]"
+
+msgid "What is an Add-on?"
+msgstr "Trình Bổ Sung là gì? [What is an Add-on?]"
+
+msgid "Your First Add-on"
+msgstr "Trình Bổ Sung Đầu Tiên của Bạn [Your First Add-on]"
+
+msgid "Write the Script"
+msgstr "Viết Tập Lệnh [Write the Script]"
+
+msgid "Write the Add-on (Simple)"
+msgstr "Viết Trình Bổ Sung [Đơn Giản] [Write the Add-on (Simple)]"
+
+msgid "Install the Add-on"
+msgstr "Cài Đặt Trình Bổ Sung [Install the Add-on]"
+
+msgid "Your Second Add-on"
+msgstr "Trình Bổ Sung Thứ Hai của Bạn [Your Second Add-on]"
+
+msgid "Write the Add-on"
+msgstr "Viết Trình Bổ Sung [Write the Add-on]"
+
+msgid "Operator Property"
+msgstr "Tính Chất của Operator [Operator Property]"
+
+msgid "Menu Item"
+msgstr "Trình Mục [Menu Item]"
+
+msgid "Keymap"
+msgstr "Bố Trí Phím [Keymap]"
+
+msgid "Bringing It All Together"
+msgstr "Tổng Hợp Toàn Bộ [Bringing It All Together]"
+
+msgid "Conclusions"
+msgstr "Kết Luận [Conclusions]"
+
+msgid "Further Reading"
+msgstr "Đọc Thêm [Further Reading]"
+
+msgid "Scripting & Extending Blender"
+msgstr "Viết Tập Lệnh & Mở Rộng Chức Năng của Blender [Scripting & Extending Blender]"
+
+msgid "General Information"
+msgstr "Thông Tin Chung [General Information]"
+
+msgid "Getting Started"
+msgstr "Khởi Đầu [Getting Started]"
+
+msgid "External links"
+msgstr "Liên kết ngoài (External links)"
+
+msgid "Extending Blender"
+msgstr "Nới Rộng Chức Năng của Blender [Extending Blender]"
+
+msgid "Scripts"
+msgstr "Tập Lệnh [Scripts]"
+
+msgid "Presets"
+msgstr "Sắp Đặt Sẵn [Presets]"
+
+msgid "Startup"
+msgstr "Khởi Động [Startup]"
+
+msgid "Custom Scripts"
+msgstr "Tập Lệnh Tùy Chỉnh [Custom Scripts]"
+
+msgid "Saving your own Scripts"
+msgstr "Lưu các Tập Lệnh của riêng mình [Saving your own Scripts]"
+
+msgid "File Location"
+msgstr "Địa Điểm Tập Tin [File Location]"
+
+msgid "Installation"
+msgstr "Cài Đặt [Installation]"
+
+msgid "Scripting & Security"
+msgstr "Viết Tập Lệnh & Tính Bảo An [Scripting & Security]"
+
+msgid "Scripts in Blend-Files"
+msgstr "Tập Lệnh trong Tập Tin Blend [Scripts in Blend-Files]"
+
+msgid "Auto Execution"
+msgstr "Thi Hành Tự Động [Auto Execution]"
+
+msgid "Animation Drivers"
+msgstr "Điều Vận Hoạt Họa [Animation Drivers]"
+
+msgid "Manual Execution"
+msgstr "Thi Hành Thủ Công [Manual Execution]"
+
+msgid "Controlling Script Execution"
+msgstr "Điều Khiển sự Thi Hành của Tập Lệnh [Controlling Script Execution]"
+
+msgid "Command Line"
+msgstr "Dòng Lệnh [Command Line]"
+
+msgid "Animation Editors"
+msgstr "Điều Vận Hoạt Họa [Animation Drivers]"
+
+msgid "Playhead"
+msgstr "Đầu Chơi [Playhead]"
+
+msgid "Snapping"
+msgstr "Bám Dính [Snapping]"
+
+msgid "Snap Distance"
+msgstr "Khoảng Cách AO [AO Distance]"
+
+msgid "Seconds"
+msgstr "Seconds [Số Giây Đồng Hồ]"
+
+msgid "Markers"
+msgstr "Markers [Các Dấu Mốc]"
+
+msgid "Strips"
+msgstr "Strips [Dải Phim]"
+
+msgid "Playback Controls"
+msgstr "Duy Chơi Lại [Playback Only]"
+
+msgid "Playback"
+msgstr "Chơi Lại [Playback]"
+
+msgid "Sync"
+msgstr "Sync [Đồng Bộ Hóa]"
+
+msgid "Play Every Frame"
+msgstr "Chơi Mọi Khung Hình [Play Every Frame]"
+
+msgid "Frame Dropping"
+msgstr "Nhảy Cách Khung Hình [Frame Dropping]"
+
+msgid "Sync to Audio"
+msgstr "Đồng Bộ Hóa với Âm Thanh [Sync to Audio]"
+
+msgid "Audio -- Scrubbing"
+msgstr "Rà Quét [Scrubbing]"
+
+msgid "Bounce"
+msgstr "Bật Nẩy [Bounce]"
+
+msgid "Play In"
+msgstr "Chơi Trong [Play In]"
+
+msgid "Active Keying Set"
+msgstr "Bộ Khóa đang Hoạt Động [Active Keying Set]"
+
+msgid "New Keyframe Type"
+msgstr "Loại Khung Khóa Mới [New Keyframe Type]"
+
+msgid "Cycle-Aware Keying"
+msgstr "Khóa Hóa Cảnh Giác về sự Tuần Hoàn [Cycle-Aware Keying]"
+
+msgid "Add & Replace"
+msgstr "Thêm & Thay Thế [Add & Replace]"
+
+msgid "Replace"
+msgstr "Thay Thế [Replace]"
+
+msgid "Only Active Keying Set"
+msgstr "Duy Bộ Khóa đang Hoạt Động [Only Active Keying Set]"
+
+msgid "Layered Recording"
+msgstr "Thu Ghi Phân Tầng [Layered Recording]"
+
+msgid "Frame Controls"
+msgstr "Các Điều Khiển về Khung Hình [Frame Controls]"
+
+msgid "Current Frame :kbd:`Alt-Wheel`"
+msgstr "Khung Hình Hiện Tại [Current Frame] :kbd:`Alt-Bánh Xe (Wheel)`"
+
+msgid "Options"
+msgstr "Các Tùy Chọn [Options]"
+
+msgid "World"
+msgstr "Thế Giới [World]"
+
+msgid "Align"
+msgstr "Căn Chỉnh [Align]"
+
+msgid "Up"
+msgstr "Lên [Up]"
+
+msgid "3D Cursor"
+msgstr "Con Trỏ 3D [3D Cursor]"
+
+msgid "Length"
+msgstr "Length [Chiều Dài]"
+
+msgid "Deform"
+msgstr "Biến Dạng [Deform]"
+
+msgid "Library Overrides"
+msgstr "Vượt Quyền Thư Viện [Library Overrides]"
+
+msgid "Limitations"
+msgstr "Những Giới Hạn [Limitations]"
+
+msgid "Active Bone"
+msgstr "Xương đang Hoạt Động [Active Bone]"
+
+msgid "View Axis"
+msgstr "Trục của Góc Nhìn [View Axis]"
+
+msgid "Cursor"
+msgstr "Con Trỏ [Cursor]"
+
+msgid "Flip Axis"
+msgstr "Lật Trục [Flip Axis]"
+
+msgid "Shortest Rotation"
+msgstr "Xoay Chiều Ngắn Nhất [Shortest Rotation]"
+
+msgid "Set Roll"
+msgstr "Đặt Lăn [Set Roll]"
+
+msgid "Delete"
+msgstr "Delete [Xóa]"
+
+msgid "Bones"
+msgstr "Bones [Xương]"
+
+msgid "Dissolve"
+msgstr "Tiêu Hủy [Dissolve]"
+
+msgid "Duplicate"
+msgstr "Nhân Đôi [Duplicate]"
+
+msgid "Flip Names"
+msgstr "Đảo Tên [Flip Names]"
+
+msgid "Search"
+msgstr "Tìm Kiếm [Search]"
+
+msgid "Extrude"
+msgstr "Đẩy Trồi/Nới [Extrude]"
+
+msgid "Fill Between Joints"
+msgstr "Thêm vào Giữa các Khớp Nối [Fill Between Joints]"
+
+msgid "Editing Bones"
+msgstr "Lựa Chọn Xương [Selecting Bones]"
+
+msgid "Add Menu"
+msgstr "Trình Đơn Thêm [Add Menu]"
+
+msgid "Locking Bones"
+msgstr "Khóa Xương [Locking Bones]"
+
+msgid "Naming"
+msgstr "Đặt Tên [Naming]"
+
+msgid "Panel"
+msgstr "Bảng [Panel]"
+
+msgid "Naming Conventions"
+msgstr "Quy Ước Đặt Tên [Naming Conventions]"
+
+msgid "Auto-Name"
+msgstr "Tự Động Điền Tên [Auto-Name]"
+
+msgid "AutoName Left/Right"
+msgstr "Tự Động Đặt Tên Trái/Phải [AutoName Left/Right]"
+
+msgid "AutoName Front/Back"
+msgstr "Tự Động Đặt Tên Trước/Sau [AutoName Front/Back]"
+
+msgid "AutoName Top/Bottom"
+msgstr "Tự Động Đặt Tên Đỉnh/Đáy [AutoName Top/Bottom]"
+
+msgid "Parenting"
+msgstr "Phụ Huynh Hóa [Parenting]"
+
+msgid "Display Wire"
+msgstr "Hiển Thị Mạch Lưới [Display Wire]"
+
+msgid "Multiply Vertex Group by Envelope"
+msgstr "Nhân Nhóm Điểm Đỉnh với Phong Bao [Multiply Vertex Group by Envelope]"
+
+msgid "Inherit Rotation"
+msgstr "Thừa Kế Xoay Chiều [Inherit Rotation]"
+
+msgid "Lock"
+msgstr "Khóa [Lock]"
+
+msgid "Separate Bones"
+msgstr "Phân Tách Xương [Separate Bones]"
+
+msgid "Subdivide"
+msgstr "Phân Chia [Subdivide]"
+
+msgid "Switch Direction"
+msgstr "Đảo Chiều Hướng [Switch Direction]"
+
+msgid "Symmetrize"
+msgstr "Đối xứng [Symmetrize]"
+
+msgid "Scale Radius"
+msgstr "Đổi Tỷ Lệ Bán Kính [Scale Radius]"
+
+msgid "Scale Envelope Distance"
+msgstr "Đổi Tỷ Lệ Khoảng Cách Phong Bao [Scale Envelope Distance]"
+
+msgid "Align Bones"
+msgstr "Căn Chỉnh Xương [Align Bones]"
+
+msgid "Structure"
+msgstr "Cấu Trúc [Structure]"
+
+msgid "Selecting"
+msgstr "Lựa Chọn [Selecting]"
+
+msgid "Editing"
+msgstr "Biên Soạn [Editing]"
+
+msgid "Deforming Bones"
+msgstr "Xương Biến Dạng [Deforming Bones]"
+
+msgid "Control Bones"
+msgstr "Xương Điều Khiển [Control Bones]"
+
+msgid "Bendy Bones"
+msgstr "Xương Dẻo [Bendy Bones]"
+
+msgid "Technical Details"
+msgstr "Chi Tiết Kỹ Thuật [Technical Details]"
+
+msgid "Display"
+msgstr "Hiển Thị [Display]"
+
+msgid "Rest Pose"
+msgstr "Tư Thế Nghỉ [Rest Pose]"
+
+msgid "Segments"
+msgstr "Số/Phân Đoạn [Segments]"
+
+msgid "Display Size X, Z"
+msgstr "Cỡ Hiển Thị X, Z [Display Size X, Z]"
+
+msgid "Vertex Mapping"
+msgstr "Ánh Xạ Điểm Đỉnh [Vertex Mapping]"
+
+msgid "Straight"
+msgstr "Thẳng [Straight]"
+
+msgid "Curve In/Out X, Y, Z"
+msgstr "Cong Vào/Ra X, Y, Z [Curve In/Out X, Y, Z]"
+
+msgid "Inherit End Roll"
+msgstr "Thừa Kế Độ Lăn ở Đuôi [Inherit End Roll]"
+
+msgid "Ease In, Out"
+msgstr "Chậm Rãi Vào, Ra [Ease In, Out]"
+
+msgid "Scale Easing"
+msgstr "Đổi Tỷ Lệ Chậm Rãi [Scale Easing]"
+
+msgid "Custom Handles"
+msgstr "Tay Cầm Tùy Chỉnh [Custom Handles]"
+
+msgid "Start/End Handle"
+msgstr "Tay Cầm Đầu/Cuối [Start/End Handle]"
+
+msgid "Automatic"
+msgstr "Tự Động [Automatic]"
+
+msgid "Relative"
+msgstr "Tương Đối [Relative]"
+
+msgid "Tangent"
+msgstr "Tang/Tiếp Tuyến [Tangent]"
+
+msgid "Custom Handle"
+msgstr "Tay Cầm Tùy Chỉnh [Custom Handle]"
+
+msgid "Keying Set"
+msgstr "Bộ Khóa [Keying Set]"
+
+msgid "Pose Mode"
+msgstr "Chế Độ Tư Thế [Pose Mode]"
+
+msgid "Envelope"
+msgstr "Phong Bao [Envelope]"
+
+msgid "Envelope Distance"
+msgstr "Khoảng Cách của Phong Bao [Envelope Distance]"
+
+msgid "Envelope Weight"
+msgstr "Trọng Lượng Phong Bao [Envelope Weight]"
+
+msgid "Envelope Multiply"
+msgstr "Nhân Phong Bao [Envelope Multiply]"
+
+msgid "Radius Head, Tail"
+msgstr "Bán Kính Đầu, Đuôi [Radius Head, Tail]"
+
+msgid "Viewport Display"
+msgstr "Hiển Thị Cổng Nhìn [Viewport Display]"
+
+msgid "General"
+msgstr "General [Chung Chung]"
+
+msgid "Hide"
+msgstr "Ẩn Giấu [Hide]"
+
+msgid "Display As"
+msgstr "Hiển Thị là [Display As]"
+
+msgid "Armature Defined"
+msgstr "Bộ Điều Chỉnh Khung Rối [Armature Modifier]"
+
+msgid "Octahedral"
+msgstr "Bát Diện [Octahedral]"
+
+msgid "Stick"
+msgstr "Gậy [Stick]"
+
+msgid "B-Bone"
+msgstr "B-Bone [Xương-B]"
+
+msgid "Wire"
+msgstr "Mạch Lưới [Wire]"
+
+msgid "Custom Shape"
+msgstr "Hình Dạng Tùy Chỉnh [Custom Shape]"
+
+msgid "Translation X, Y, Z"
+msgstr "Dịch Chuyển X, Y, Z [Translation X, Y, Z]"
+
+msgid "Scale X, Y, Z"
+msgstr "Tỷ Lệ X, Y, Z [Scale X, Y, Z]"
+
+msgid "Use As Pivot"
+msgstr "Đặt Điểm Tựa [Set Pivot]"
+
+msgid "Bone Properties"
+msgstr "Tính Chất của Cảnh [Scene Properties]"
+
+msgid "Relative Parenting :guilabel:`Pose Mode Only`"
+msgstr "Phụ Huynh Hóa Tương Đối [Relative Parenting] :guilabel:`Duy Chế Độ Tư Thế (Pose Mode Only)`"
+
+msgid "Local Location"
+msgstr "Vị Trí Cục Bộ [Local Location]"
+
+msgid "Inherit Scale"
+msgstr "Thừa Kế Tỷ Lệ [Inherit Scale]"
+
+msgid "Full"
+msgstr "Toàn Phần [Full]"
+
+msgid "Fix Shear"
+msgstr "Sửa Xô Lệch [Fix Shear]"
+
+msgid "Aligned"
+msgstr "Thẳng Hàng [Aligned]"
+
+msgid "Average"
+msgstr "Trung Bình/Hóa [Average]"
+
+msgid "Head X, Y, Z"
+msgstr "X, Y, Z của Đầu [Head X, Y, Z]"
+
+msgid "Tail X, Y, Z"
+msgstr "X, Y, Z của Đuôi [Tail X, Y, Z]"
+
+msgid "Roll"
+msgstr "Lăn [Roll]"
+
+msgid "Selecting Bones"
+msgstr "Lựa Chọn Xương [Selecting Bones]"
+
+msgid "Selecting Bone Joints"
+msgstr "Lựa Chọn các Khớp Nối của Xương [Selecting Bone Joints]"
+
+msgid "Inverse Selection"
+msgstr "Đảo Nghịch Lựa Chọn [Inverse Selection]"
+
+msgid "Deselecting Connected Bones"
+msgstr "Hủy Chọn các Xương Kết Nối [Deselecting Connected Bones]"
+
+msgid "Select Mirror"
+msgstr "Chọn Phản Chiếu Đối Xứng [Select Mirror]"
+
+msgid "More/Less"
+msgstr "Tăng/Giảm [More/Less]"
+
+msgid "Playback -- Follow Current Frame"
+msgstr "Chơi Lại --Đi Theo Khung Hình Hiện Tại [Playback -- Follow Current Frame]"
+
+msgid "More :kbd:`Ctrl-NumpadPlus`"
+msgstr "Tănng [More] :kbd:`Ctrl-Dấu Cộng [+] Bàn Số (NumpadPlus)`"
+
+msgid "Less :kbd:`Ctrl-NumpadMinus`"
+msgstr "Giảm [Less] :kbd:`Ctrl-Dấu Trừ [-] Bàn Số (NumpadMinus)`"
+
+msgid "Select Linked"
+msgstr "Chọn cái Kết Nối [Select Linked]"
+
+msgid "All Forks"
+msgstr "Toàn Bộ các Phân Nhánh [All Forks]"
+
+msgid "Select Similar"
+msgstr "Chọn Tương Tự [Select Similar]"
+
+msgid "Children"
+msgstr "Con Cái [Children]"
+
+msgid "Immediate Children"
+msgstr "Con Cái Trực Tiếp [Immediate Children]"
+
+msgid "Direction (Y axis)"
+msgstr "Chiều Hướng [Trục Y] [Direction (Y axis)]"
+
+msgid "Prefix"
+msgstr "Tiền Tố [Prefix]"
+
+msgid "Shape"
+msgstr "Hình Dạng [Shape]"
+
+msgid "Select Pattern"
+msgstr "Chọn Kiểu Mẫu [Select Pattern]"
+
+msgid "Parent/Child"
+msgstr "Phụ Huynh/Con cái [Parent/Child]"
+
+msgid "Parent :kbd:`[`, Child :kbd:`]`"
+msgstr "Phụ Huynh [Parent] :kbd:`[`, Con Cái [Child] :kbd:`]`"
+
+msgid "Extend Parent/Child"
+msgstr "Nới Rộng Phụ Huynh/Con cái [Extend Parent/Child]"
+
+msgid "Extend Parent :kbd:`Shift-[`, Extend Child :kbd:`Shift-]`"
+msgstr "Nới Rộng Phụ Huynh [Extend Parent] :kbd:`Shift-[`, Nới Rộng Con Cái [Extend Child] :kbd:`Shift-]`"
+
+msgid "Bone Structure"
+msgstr "Cấu Trúc [Structure]"
+
+msgid "Bones Influence"
+msgstr "Ảnh Hưởng của Xương [Bones Influence]"
+
+msgid "Tools"
+msgstr "Công Cụ [Tools]"
+
+msgid "Tool Settings"
+msgstr "Các Cài Đặt của Công Cụ [Tool Settings]"
+
+msgid "X-Axis Mirror"
+msgstr "Phản Chiếu Đối Xứng Trục X [X-axis Mirror]"
+
+msgid "Toolbar"
+msgstr "Thanh Công Cụ [Toolbar]"
+
+msgid "Move"
+msgstr "Di Chuyển [Move]"
+
+msgid "Rotate"
+msgstr "Xoay Chiều [Rotate]"
+
+msgid "Bone Size"
+msgstr "Cỡ Xương [Bone Size]"
+
+msgid "Bone Envelope"
+msgstr "Phong Bao Xương [Bone Envelope]"
+
+msgid "Extrude to Cursor"
+msgstr "Đẩy Trồi tới Con Trỏ [Extrude To Cursor]"
+
+msgid "Shear"
+msgstr "Ứng Suất Cắt/Xô Nghiêng [Shear]"
+
+msgid "Armatures"
+msgstr "Khung Rối [Armatures]"
+
+msgid "Your First Armature"
+msgstr "Khung Rối Đầu Tiên của Bạn [Your First Armature]"
+
+msgid "The Armature Object"
+msgstr "Đối Tượng Khung Rối [The Armature Object]"
+
+msgid "Bone Constraints"
+msgstr "Ràng Buộc Xương"
+
+msgid "Armature IK Panel"
+msgstr "Bảng IK của Khung Rối [Armature IK Panel]"
+
+msgid "Standard"
+msgstr "Tiêu Chuẩn [Standard]"
+
+msgid "Precision"
+msgstr "Độ Chính Xác [Precision]"
+
+msgid "Iterations"
+msgstr "Số Lần Lặp Lại [Iterations]"
+
+msgid "Solver"
+msgstr "Trình Giải Nghiệm [Solver]"
+
+msgid "Damping Max"
+msgstr "Giảm Chấn Tối Đa [Damping Max]"
+
+msgid "Damping Epsilon"
+msgstr "Giảm Chấn Epsilon [Damping Epsilon]"
+
+msgid "Simulation"
+msgstr "Mô Phỏng [Simulation]"
+
+msgid "Reiteration"
+msgstr "Tái Lặp [Reiteration]"
+
+msgid "Never"
+msgstr "Không Bao Giờ [Never]"
+
+msgid "Initial"
+msgstr "Khởi Thủy [Initial]"
+
+msgid "Always"
+msgstr "Luôn Luôn [Always]"
+
+msgid "Auto Step"
+msgstr "Tự Động Phân Số Bước [Auto Step]"
+
+msgid "Min"
+msgstr "Tối Thiểu [Min]"
+
+msgid "Max"
+msgstr "Tối Đa [Max]"
+
+msgid "Steps"
+msgstr "Theo/Số Bậc/Bước [Steps]"
+
+msgid "Feedback"
+msgstr "Phản Hồi [Feedback]"
+
+msgid "Max Velocity"
+msgstr "Vận Tốc Tối Đa [Max Velocity]"
+
+msgid "Bone IK Panel"
+msgstr "Bảng IK của Xương [Bone IK Panel]"
+
+msgid "IK Stretch"
+msgstr "Kéo Giãn IK [IK Stretch]"
+
+msgid "Stiffness"
+msgstr "Độ Cứng [Stiffness]"
+
+msgid "Limit"
+msgstr "Giới Hạn [Limit]"
+
+msgid "iTaSC Solver"
+msgstr "Bộ Giải Nhiệm iTaSC [iTaSC Solver]"
+
+msgid "Control Rotation"
+msgstr "Điều Khiển Độ Xoay [Control Rotation]"
+
+msgid "Weight"
+msgstr "Trọng Lượng [Weight]"
+
+msgid "Arm Rig Example"
+msgstr "Ví Dụ Giàn Điều Khiển Cánh Tay [Arm Rig Example]"
+
+msgid "Spline IK"
+msgstr "IK Chốt Trục [Spline IK]"
+
+msgid "Basic Setup"
+msgstr "Cài Đặt Cơ Bản [Basic Setup]"
+
+msgid "Settings and Controls"
+msgstr "Cài Đặt và Điều Khiển [Settings And Controls]"
+
+msgid "Roll Control"
+msgstr "Điều Khiển Lăn [Roll Control]"
+
+msgid "Offset Controls"
+msgstr "Điều Khiển Dịch Chuyển [Offset Controls]"
+
+msgid "Length Control"
+msgstr "Điều Khiển Chiều Dài [Length Control]"
+
+msgid "Thickness Controls"
+msgstr "Điều Khiển Độ Dày [Thickness Controls]"
+
+msgid "Volume Preserve"
+msgstr "Bảo Tồn Thể Tích [Volume Preserve]"
+
+msgid "Bone Original"
+msgstr "Nguyên Gốc của Xương [Bone Original]"
+
+msgid "Tips for Nice Setups"
+msgstr "Mẹo Thiết Lập Hay [Tips For Nice Setups]"
+
+msgid "Apply"
+msgstr "Áp Dụng [Apply]"
+
+msgid "Pose as Rest Pose"
+msgstr "Tư Thế Hiện Tại thành Tư Thế Nghỉ [Pose As Rest Pose]"
+
+msgid "Pose Selected as Rest Pose"
+msgstr "Đặt Tư Thế Lựa Chọn là Tư Thế Nghỉ [Pose Selected As Rest Pose]"
+
+msgid "Visual Transform to Pose"
+msgstr "Biến Hóa Trực Quan thành Tư Thế [Visual Transform To Pose]"
+
+msgid "Assign Custom Property Values as Default"
+msgstr "Ấn Định các Giá trị Tính Chất Tùy Chỉnh làm Mặc Định [Assign Custom Property Values As Default]"
+
+msgid "Clear Transform"
+msgstr "Xóa Biến Hóa [Clear Transform]"
+
+msgid "All"
+msgstr "Toàn Bộ [All]"
+
+msgid "Reset Unkeyed"
+msgstr "Hoàn Lại về Trạng Thái chưa Khóa Hóa [Reset Unkeyed]"
+
+msgid "Only Selected"
+msgstr "Duy cái được Chọn [Only Selected]"
+
+msgid "Copy/Paste Pose"
+msgstr "Sao Chép/Dán Tư Thế [Copy/Paste Pose]"
+
+msgid "Copy Pose"
+msgstr "Sao Chép Tư Thế [Copy Pose]"
+
+msgid "Paste Pose"
+msgstr "Dán Tư Thế [Paste Pose]"
+
+msgid "Paste Pose Flipped"
+msgstr "Dán Tư Thế Đảo Ngược [Paste Pose Flipped]"
+
+msgid "Flip Quats"
+msgstr "Đảo Quatenion [Flip Quats]"
+
+msgid "In-Betweens"
+msgstr "Các Tư Thế Trung Gian [In-Betweens]"
+
+msgid "Push Pose from Breakdown"
+msgstr "Cường Điệu Tư Thế từ Dáng Phân Tích [Push Pose From Breakdown]"
+
+msgid "Tool"
+msgstr "Công Cụ [Tool]"
+
+msgid "Relax Pose to Breakdown"
+msgstr "Thả Lỏng về Tư Thế Phân Tích [Relax Pose To Breakdown]"
+
+msgid "Pose Breakdowner"
+msgstr "Máy Phân Tích Tư Thế [Pose Breakdowner]"
+
+msgid "Blend to Neighbor"
+msgstr "Pha Trộn với Lân Cận [Blend To Neighbor]"
+
+msgid "Editing Bone Poses"
+msgstr "Biên Soạn Tư Thế Xương [Editing Bone Poses]"
+
+msgid "Basic Posing"
+msgstr "Tạo Tư Thế Cơ Bản [Basic Posing]"
+
+msgid "Add IK to Bone"
+msgstr "Thêm IK cho Xương [Add IK to Bone]"
+
+msgid "Without Target"
+msgstr "Không Có Mục Tiêu [Without Target]"
+
+msgid "Target New Empty Object"
+msgstr "Lấy Đối Tượng Trống Rỗng Mới làm Mục Tiêu [Target New Empty Object]"
+
+msgid "Target Selected Bone"
+msgstr "Lấy Xương Lựa Chọn làm Mục Tiêu [Target Selected Bone]"
+
+msgid "Target Selected Object"
+msgstr "Lấy Đối Tượng Lựa Chọn làm Mục Tiêu [Target Selected Object]"
+
+msgid "Remove IK"
+msgstr "Xóa IK [Remove IK]"
+
+msgid "Pose Library"
+msgstr "Thư Viện Tư Thế [Pose Library]"
+
+msgid "What is a Pose Asset?"
+msgstr "Tài Sản Tư Thế là gì [What is a Pose Asset]?"
+
+msgid "Creating a Pose Library"
+msgstr "Tạo một Thư Viện Tư Thế [Creating A Pose Library]"
+
+msgid "Pose Creation"
+msgstr "Kiến Tạo Tư Thế [Pose Creation]"
+
+msgid "Pose Creation by Copying from Other File"
+msgstr "Kiến Tạo Tư Thế bằng cách Sao Chép từ Tập Tin Khác [Pose Creation By Copying From Other File]"
+
+msgid "Controlling the Look of Preview Images"
+msgstr "Điều Khiển Diện Mạo của các Hình Ảnh Xem Trước [Controlling The Look Of Preview Images]"
+
+msgid "Modifying a Pose Asset"
+msgstr "Sửa Đổi một Tài Sản Tư Thế [Modifying a Pose Asset]"
+
+msgid "Adjust Pose"
+msgstr "Dán Tư Thế [Paste Pose]"
+
+msgid "Add"
+msgstr "Thêm [Add]"
+
+msgid "Remove"
+msgstr "Xóa [Remove]"
+
+msgid "Using the Pose Library"
+msgstr "Sử dụng Thư Viện Tư Thế [Using The Pose Library]"
+
+msgid "Use from the Asset Browser"
+msgstr "Sử dụng từ Trình Duyệt Tài Sản [Use From The Asset Browser]"
+
+msgid "Apply Pose"
+msgstr "Áp Dụng Tư Thế [Apply Pose]"
+
+msgid "Apply Pose Flipped"
+msgstr "Áp Dụng Tư Thế Đảo Ngược [Apply Pose Flipped]"
+
+msgid "Blend Pose"
+msgstr "Pha Trộn Tư Thế [Blend Pose]"
+
+msgid "Select/Deselect Pose Bones"
+msgstr "Chọn/Hủy Chọn Xương Tư Thế [Select/Deselect Pose Bones]"
+
+msgid "Use from 3D Viewport"
+msgstr "Sử dụng từ Cổng Nhìn 3D [Use From 3D Viewport]"
+
+msgid "Propagate"
+msgstr "Lan Truyền [Propagate]"
+
+msgid "Termination Mode"
+msgstr "Chế Độ Kết Thúc [Termination Mode]"
+
+msgid "To Next Keyframe"
+msgstr "Đến Khung Khóa Tiếp Theo [To Next Keyframe]"
+
+msgid "To Last Keyframe"
+msgstr "Đến Khung Khóa Cuối Cùng [To Last Keyframe]"
+
+msgid "Before Frame"
+msgstr "Trước Khung Hình [Before Frame]"
+
+msgid "Before Last Keyframe"
+msgstr "Trước Khung Khóa Cuối Cùng [Before Last Keyframe]"
+
+msgid "On Selected Keyframes"
+msgstr "Tại các Khung Khóa đã Chọn [On Selected Keyframes]"
+
+msgid "On Selected Markers"
+msgstr "Tại các Dấu Mốc đã Chọn [On Selected Markers]"
+
+msgid "End Frame"
+msgstr "Khung Hình Cuối [End Frame]"
+
+msgid "Show/Hide"
+msgstr "Hiện/Ẩn Giấu [Show/Hide]"
+
+msgid "Posing"
+msgstr "Posing [Tạo Tư Thế]"
+
+msgid "Visualization"
+msgstr "Hình Dung/Trực Quan Hóa [Visualization]"
+
+msgid "Bone State Colors"
+msgstr "Màu Trạng Thái Xương [Bone State Colors]"
+
+msgid "Invert"
+msgstr "Đảo Nghịch [Invert]"
+
+msgid "Box Select"
+msgstr "Khoanh Vùng Chọn Hình Hộp [Box Select]"
+
+msgid "Circle Select"
+msgstr "Lựa Chọn bằng Vòng Tròn [Circle Select]"
+
+msgid "Lasso Select"
+msgstr "Lựa Chọn bằng Dây Thòng Lọng [Lasso Select]"
+
+msgid "Select More/Less"
+msgstr "Tăng/Giảm Lựa Chọn [Select More/Less]"
+
+msgid "Select Grouped"
+msgstr "Chọn theo Nhóm [Select Grouped]"
+
+msgid "Collection"
+msgstr "Collection [Bộ Sưu Tập]"
+
+msgid "Parents"
+msgstr "Phụ Huynh [Parents]"
+
+msgid "Case Sensitive"
+msgstr "Mẫn Cảm với Loại Chữ [Case Sensitive]"
+
+msgid "Extend"
+msgstr "Nới/Mở Rộng [Extend]"
+
+msgid "Constraint Target"
+msgstr "Mục Tiêu Ràng Buộc [Constraint Target]"
+
+msgid "Pose Options"
+msgstr "Tùy Chọn về Tư Thế [Pose Options]"
+
+msgid "Auto IK"
+msgstr "IK Tự Động [Auto IK]"
+
+msgid "Relative Mirror"
+msgstr "Phản Chiếu Đối Xứng Tương Đối [Relative Mirror]"
+
+msgid "Known Limitations"
+msgstr "Những Hạn Chế Từng Biết Đến [Known Limitations]"
+
+msgid "Visible (Eye)"
+msgstr "Hữu Hình (Con Mắt) [Visible (Eye)]"
+
+msgid "Solo (Star)"
+msgstr "Độc Tấu (Ngôi Sao) [Solo (Star)]"
+
+msgid "Specials"
+msgstr "Các Thao Tác Đặc Biệt [Specials]"
+
+msgid "Show All"
+msgstr "Hiển Thị Toàn Bộ [Show All]"
+
+msgid "Assign & Select"
+msgstr "Ấn Định & Lựa Chọn [Assign & Select]"
+
+msgid "Assign"
+msgstr "Ấn Định [Assign]"
+
+msgid "Select"
+msgstr "Lựa Chọn [Select]"
+
+msgid "Deselect"
+msgstr "Hủy Chọn [Deselect]"
+
+msgid "Names"
+msgstr "Tên [Names]"
+
+msgid "Shapes"
+msgstr "Hình Dạng [Shapes]"
+
+msgid "In Front"
+msgstr "Ở Đằng Trước [In Front]"
+
+msgid "Axis"
+msgstr "Axis [Trục]"
+
+msgid "Position"
+msgstr "Vị Trí [Position]"
+
+msgid "Armature Properties"
+msgstr "Các Tùy Chọn về Khung Rối [Armature Options]"
+
+msgid "Pose"
+msgstr "Tư Thế [Pose]"
+
+msgid "Pose Position"
+msgstr "Vị Trí Tư Thế [Pose Position]"
+
+msgid "Motion Paths"
+msgstr "Đường Chuyển Động [Motion Paths]"
+
+msgid "Copy Selected Set(s)"
+msgstr "Sao Chép (các) Bộ đã Chọn [Copy Selected Set(s)]"
+
+msgid "Paste Selected Set(s)"
+msgstr "Dán (các) Bộ đã Chọn [Paste Selected Set(s)]"
+
+msgid "Skinning"
+msgstr "Bọc Da [Skinning]"
+
+msgid "Armature Deform Parent"
+msgstr "Biến Dạng Khung Rối bằng Phụ Huynh Hóa [Armature Deform Parent]"
+
+msgid "With Empty Groups"
+msgstr "Với các Nhóm Trống Rỗng [With Empty Groups]"
+
+msgid "With Automatic Weights"
+msgstr "Với Cân Trọng Tự Động [With Automatic Weights]"
+
+msgid "With Envelope Weights"
+msgstr "Với Trọng Lượng từ Phong Bao [With Envelope Weights]"
+
+msgid "Armature Structure"
+msgstr "Ràng Buộc Khung Rối [Armature Constraint]"
+
+msgid "Chains of Bones"
+msgstr "Dây chuyền Xương [Chains Of Bones]"
+
+msgid "Motion Tracking"
+msgstr "Giám Sát Chuyển Động [Motion Tracking]"
+
+msgid "Relationship"
+msgstr "Quan Hệ [Relationship]"
+
+msgid "Constraints"
+msgstr "Ràng Buộc [Constraints]"
+
+msgid "Common"
+msgstr "Sắp Đặt Chung [Common]"
+
+msgid "Target"
+msgstr "Mục Tiêu [Target]"
+
+msgid "Space Types"
+msgstr "Loại Khoảng Trống [Space Types]"
+
+msgid "World Space"
+msgstr "World Space [Không Gian Thế Giới]"
+
+msgid "Custom Space"
+msgstr "Không Gian Tùy Chỉnh [Custom Space]"
+
+msgid "Pose Space :guilabel:`Bones Only`"
+msgstr "Không Gian Tư Thế :guilabel:`Duy các Xương [Bones Only]`"
+
+msgid "Local Space"
+msgstr "Local Space [Không Gian Cục Bộ]"
+
+msgid "Local with Parent :guilabel:`Bones Only`"
+msgstr "Cục bộ với Phụ Huynh :guilabel:`Duy các Xương [Bones Only]`"
+
+msgid "Local Space (Owner Orientation) :guilabel:`Bone Targets Only`"
+msgstr "Không Gian Địa Phương [Định Hướng của Chủ Sở Hữu] :guilabel:`Duy các Xương Mục Tiêu [Bone Targets Only]`"
+
+msgid "Influence"
+msgstr "Tác Động/Ảnh Hưởng [Influence]"
+
+msgid "Header"
+msgstr "Tiêu Đề [Header]"
+
+msgid "Constraint header"
+msgstr "Mục tiêu ràng buộc [constraint target]"
+
+msgid "Icon"
+msgstr "Biểu Tượng [Icon]"
+
+msgid "Apply :kbd:`Ctrl-A`"
+msgstr "Áp Dụng [Apply] :kbd:`Ctrl-A`"
+
+msgid "Duplicate :kbd:`Shift-D`"
+msgstr "Nhân Đôi [Duplicate] :kbd:`Shift-D`"
+
+msgid "Copy to Selected"
+msgstr "Sao Chép sang cái được Chọn [Copy To Selected]"
+
+msgid "Move to First/Last"
+msgstr "Di chuyển về Đầu/Cuối [Move To First/Last]"
+
+msgid "Interface"
+msgstr "Giao Diện [Interface]"
+
+msgid "Stack"
+msgstr "Ngăn Xếp [Stack]"
+
+msgid "Bone"
+msgstr "Bone [Xương]"
+
+msgid "Constraint Stack"
+msgstr "Ràng Buộc [Constraints]"
+
+msgid "Visual Transform"
+msgstr "Biến Hóa Trực Quan [Visual Transform]"
+
+msgid "Camera Solver Constraint"
+msgstr "Ràng Buộc Giải Nghiệm Máy Quay Phim [Camera Solver Constraint]"
+
+msgid "Active Clip"
+msgstr "Đoạn Phim đang Hoạt Động [Active Clip]"
+
+msgid "Constraint to F-Curve"
+msgstr "Ràng Buộc thành Đường Cong-F [Constraint to F-Curve]"
+
+msgid "Follow Track Constraint"
+msgstr "Ràng Buộc Giám Sát Chuyển Động [Follow Track Constraint]"
+
+msgid "3D Position"
+msgstr "Vị Trí 3D [3D Position]"
+
+msgid "Undistort"
+msgstr "Chưa Biến Dạng [Undistort]"
+
+msgid "Frame Method"
+msgstr "Phương Pháp Khung Hình [Frame Method]"
+
+msgid "Stretch"
+msgstr "Kéo Giãn [Stretch]"
+
+msgid "Fit"
+msgstr "Khít Vừa [Fit]"
+
+msgid "Crop"
+msgstr "Cắt Xén [Crop]"
+
+msgid "Track"
+msgstr "Giám Sát/Rãnh [Track]"
+
+msgid "Depth Object"
+msgstr "Đối Tượng Định Độ Sâu [Depth Object]"
+
+msgid "Object Solver Constraint"
+msgstr "Ràng Buộc Giải Nghiệm của Đối Tượng [Object Solver Constraint]"
+
+msgid "Set Inverse"
+msgstr "Đảo Ngược/Hoàn Lại [Set Inverse]"
+
+msgid "Clear Inverse"
+msgstr "Xóa Đảo Ngược [Clear Inverse]"
+
+msgid "Action Constraint"
+msgstr "Ràng Buộc Hành Động [Action Constraint]"
+
+msgid "Evaluation Time"
+msgstr "Thời Gian Tính Toán [Evaluation Time]"
+
+msgid "Mix"
+msgstr "Hòa Trộn [Mix]"
+
+msgid "Before Original (Full)"
+msgstr "Trước Bản Gốc (Toàn Phần) [Before Original (Full)]"
+
+msgid "Before Original (Aligned)"
+msgstr "Trước Bản Gốc (Căn Chỉnh) [Before Original (Aligned)]"
+
+msgid "Before Original (Split Channels)"
+msgstr "Trước Bản Gốc (Tách Phân Kênh) [Before Original (Split Channels)]"
+
+msgid "After Original (Full/Aligned/Split Channels)"
+msgstr "Sau Bản Gốc (Toàn Phần/Căn Chỉnh/Tách Phân Kênh) [After Original (Full/Aligned/Split Channels)]"
+
+msgid "Channel"
+msgstr "Kênh [Channel]"
+
+msgid "Range Min/Max"
+msgstr "Tối Thiểu, Tối Đa của Khoảng [Range Min, Max]"
+
+msgid "Action"
+msgstr "Hành Động [Action]"
+
+msgid "Object Action :guilabel:`Bone constraint only`"
+msgstr "Hành Động của Đối Tượng [Object Action] :guilabel:`Duy ràng buộc xương (Bone constraint only)`"
+
+msgid "Frame Start/End"
+msgstr "Khung Hình Khởi Đầu/Kết Thúc [Frame Start/End]"
+
+msgid "Armature Constraint"
+msgstr "Ràng Buộc Khung Rối [Armature Constraint]"
+
+msgid "Preserve Volume"
+msgstr "Bảo Tồn Thể Tích [Preserve Volume]"
+
+msgid "Use Envelopes"
+msgstr "Dùng Phong Bao [Use Envelopes]"
+
+msgid "Use Current Location :guilabel:`Bone constraint only`"
+msgstr "Sử Dụng Địa Điểm Hiện Tại [Use Current Location] :guilabel:`Duy ràng buộc xương (Bone constraint only)`"
+
+msgid "Add Target Bone"
+msgstr "Thêm Xương Mục Tiêu [Add Target Bone]"
+
+msgid "Normalize Weights"
+msgstr "Bình Thường Hóa Trọng Lượng [Normalize Weights]"
+
+msgid "Sub-Target"
+msgstr "Mục Tiêu Phụ [Sub-Target]"
+
+msgid "Child Of Constraint"
+msgstr "Ràng buộc làm Con Cái [Child Of Constraint]"
+
+msgid "Rotation"
+msgstr "Xoay Chiều [Rotation]"
+
+msgid "Floor Constraint"
+msgstr "Giới Hạn Đáy [Floor Constraint]"
+
+msgid "Offset"
+msgstr "Dịch Chuyển [Offset]"
+
+msgid "Min/Max"
+msgstr "Tối Thiểu/Tối Đa [Min/Max]"
+
+msgid "Use Rotation"
+msgstr "Sử Dụng Xoay Chiều [Use Rotation]"
+
+msgid "Follow Path Constraint"
+msgstr "Ràng Buộc Đi Theo Đường Dẫn [Follow Path Constraint]"
+
+msgid "Position Offsetting"
+msgstr "Dịch Chuyển Vị Trí [Position Offsetting]"
+
+msgid "Offset :guilabel:`Fixed Position disabled`"
+msgstr "Điểm Tựa của Ngón Chân [Toe Pivot] :guilabel:`Tùy Chọn [optional]`"
+
+msgid "Offset Factor :guilabel:`Fixed Position enabled`"
+msgstr "Điều Khiển IK [IK Control] :guilabel:`Tùy Chọn [optional]`"
+
+msgid "Forward Axis"
+msgstr "Trục Hướng Trước [Forward Axis]"
+
+msgid "Up Axis"
+msgstr "Trục Đứng [Up Axis]"
+
+msgid "Fixed Position"
+msgstr "Vị Trí Cố Định [Fixed Position]"
+
+msgid "Curve Radius"
+msgstr "Bán Kính Đường Cong [Curve Radius]"
+
+msgid "Follow Curve"
+msgstr "Đi Theo Đường Cong [Follow Curve]"
+
+msgid "Animate Path"
+msgstr "Hoạt Họa Đường Dẫn [Animate Path]"
+
+msgid "Geometry Attribute Constraint"
+msgstr "Ràng Buộc Thuộc Tính Hình Học [Geometry Attribute Constraint]"
+
+msgid "Offset with Target Transform"
+msgstr "Dịch Chuyển với Biến Hóa của Mục Tiêu [Offset with Target Transform]"
+
+msgid "Attribute Name"
+msgstr "Tên Thuộc Tính [Attribute Name]"
+
+msgid "Data Type"
+msgstr "Kiểu Dữ Liệu [Data Type]"
+
+msgid "Vector"
+msgstr "Véctơ [Vector]"
+
+msgid "Quaternion"
+msgstr "Quaternion [Quatenion]"
+
+msgid "4x4 Matrix"
+msgstr "Ma Trận 4x4 [4x4 Matrix]"
+
+msgid "Domain"
+msgstr "Phạm Vi [Domain]"
+
+msgid "Point"
+msgstr "Điểm [Point]"
+
+msgid "Edge"
+msgstr "Edge [Cạnh]"
+
+msgid "Face Corner"
+msgstr "Góc Mặt [Face Corner]"
+
+msgid "Spline"
+msgstr "Chốt Trục [Spline]"
+
+msgid "Instance"
+msgstr "Thực Thể [Instance]"
+
+msgid "Sample Index"
+msgstr "Lấy Mẫu Chỉ Số [Sample Index]"
+
+msgid "Mix Mode"
+msgstr "Chế Độ Hòa Trộn [Mix Mode]"
+
+msgid "After Original Full"
+msgstr "Sau Bản Gốc Toàn Phần [After Original Full]"
+
+msgid "After Original (Split Channels)"
+msgstr "Sau Bản Gốc (Tách Phân Kênh) [After Original (Split Channels)]"
+
+msgid "Pivot Constraint"
+msgstr "Ràng Buộc Điểm Tựa [Pivot Constraint]"
+
+msgid "Use Relative Offset :guilabel:`No Target set`"
+msgstr "Dùng Dịch Chuyển Tương Đối :guilabel:`Không có Mục Tiêu nào được đặt (No Target set)`"
+
+msgid "Pivot Point X, Y, Z"
+msgstr "X, Y, Z của Điểm Tựa [Pivot Point X, Y, Z]"
+
+msgid "Rotation Range"
+msgstr "Phạm Vi Xoay Chiều [Rotation Range]"
+
+msgid "-X/-Y/-Z Rotation"
+msgstr "Xoay Chiều -X/-Y/-Z/X/Y/Z [-X/-Y/-Z/X/Y/Z Rotation]"
+
+msgid "X/Y/Z Rotation"
+msgstr "Xoay Chiều Y [Y Rotation]"
+
+msgid "Shrinkwrap Constraint"
+msgstr "Ràng Buộc Co-bọc [Shrinkwrap Constraint]"
+
+msgid "Distance"
+msgstr "Khoảng Cách [Distance]"
+
+msgid "Nearest Surface Point"
+msgstr "Điểm Gần Nhất trên Bề Mặt [Nearest Surface Point]"
+
+msgid "Project"
+msgstr "Phóng Chiếu [Project]"
+
+msgid "Nearest Vertex"
+msgstr "Đỉnh Gần Nhất [Nearest Vertex]"
+
+msgid "Target Normal Project"
+msgstr "Phóng Chiếu theo Pháp Tuyến của Mục Tiêu [Target Normal Project]"
+
+msgid "Snap Mode"
+msgstr "Chế Độ Bám Dính [Snap Mode]"
+
+msgid "On Surface"
+msgstr "Trên Bề Mặt [On Surface]"
+
+msgid "Outside Surface"
+msgstr "Ngoài Bề Mặt [Outside Surface]"
+
+msgid "Above Surface"
+msgstr "Trên Bề Mặt [Above Surface]"
+
+msgid "Inside"
+msgstr "Bên Trong [Inside]"
+
+msgid "Outside"
+msgstr "Bên Ngoài [Outside]"
+
+msgid "Align To Normal"
+msgstr "Căn chỉnh theo Pháp Tuyến [Align To Normal]"
+
+msgid "Project Mode Settings"
+msgstr "Các Sắp Đặt về Đối Tượng [Object Settings]"
+
+msgid "Project Axis"
+msgstr "Trục Phóng Chiếu [Project Axis]"
+
+msgid "Project Opposite"
+msgstr "Phóng Chiếu Đối Diện [Project Opposite]"
+
+msgid "Face Cull"
+msgstr "Loại Bỏ Mặt [Face Cull]"
+
+msgid "Off"
+msgstr "Tắt [Off]"
+
+msgid "Front"
+msgstr "Đằng Trước [Front]"
+
+msgid "Back"
+msgstr "Đằng Sau/Quay Trở Lại [Back]"
+
+msgid "Invert Cull"
+msgstr "Đảo Ngược Loại Bỏ [Invert Cull]"
+
+msgid "Clamp To Constraint"
+msgstr "Ràng buộc Siết Vào [Clamp To Constraint]"
+
+msgid "Main Axis"
+msgstr "Trục Chính [Main Axis]"
+
+msgid "Cyclic"
+msgstr "Cyclic [Tuần Hoàn]"
+
+msgid "Damped Track Constraint"
+msgstr "Ràng Buộc Giám Sát có Kiềm Chế [Damped Track Constraint]"
+
+msgid "Track Axis"
+msgstr "Trục Giám Sát [Track Axis]"
+
+msgid "Inverse Kinematics Constraint"
+msgstr "Ràng Buộc Động Học Ngược [Inverse Kinematics Constraint]"
+
+msgid "Pole Target"
+msgstr "Cực Mục Tiêu [Pole Target]"
+
+msgid "Chain Length"
+msgstr "Chiều Dài của Dây Chuyền [Chain Length]"
+
+msgid "Use Tail"
+msgstr "Dùng Đuôi [Use Tail]"
+
+msgid "Weight Position"
+msgstr "Trọng Lượng Vị Trí [Weight Position]"
+
+msgid "IK Type"
+msgstr "Loại IK [IK Type]"
+
+msgid "Axis Reference"
+msgstr "Tham Chiếu Trục [Axis Reference]"
+
+msgid "Lock Position/Rotation X/Y/Z"
+msgstr "Khóa Vị Trí/Xoay Chiều X/Y/Z [Position/Rotation Locking X/Y/Z]"
+
+msgid ": Distance:"
+msgstr ": Khoảng Cách: [: Distance:]"
+
+msgid "Limit Mode"
+msgstr "Chế Độ Giới Hạn [Limit Mode]"
+
+msgid "Locked Track Constraint"
+msgstr "Ràng Buộc Giám Sát Chốt Chặt [Locked Track Constraint]"
+
+msgid "Locked Axis"
+msgstr "Trục bị Khóa [Locked Axis]"
+
+msgid "Spline IK Constraint"
+msgstr "Ràng Buộc IK Chốt Trục [Spline IK Constraint]"
+
+msgid "Fitting"
+msgstr "Khít Vừa [Fitting]"
+
+msgid "Even Divisions"
+msgstr "Phần Chia Đều [Even Divisions]"
+
+msgid "Chain Offset"
+msgstr "Dịch Chuyển của Dây Chuyền [Chain Offset]"
+
+msgid "Chain Scaling"
+msgstr "Đổi Tỷ Lệ Dây Chuyền [Chain Scaling]"
+
+msgid "Use Curve Radius"
+msgstr "Dùng Bán Kính Đường Cong [Use Curve Radius]"
+
+msgid "Y Scale Mode"
+msgstr "Chế Độ Đổi Tỷ Lệ Y [Y Scale Mode]"
+
+msgid "Fit Curve"
+msgstr "Khít Vừa Đường Cong [Fit Curve]"
+
+msgid "XZ Scale Mode"
+msgstr "Chế Độ Đổi Tỷ Lệ XZ [XZ Scale Mode]"
+
+msgid "Inverse Scale"
+msgstr "Đảo Nghịch Tỷ Lệ [Inverse Scale]"
+
+msgid "Volume Preservation"
+msgstr "Giữ Nguyên Thể Tích [Volume Preservation]"
+
+msgid "Use Original Scale"
+msgstr "Sử Dụng Tỷ Lệ Gốc [Use Original Scale]"
+
+msgid "Stretch To Constraint"
+msgstr "Ràng buộc Kéo Giãn Tới [Stretch To Constraint]"
+
+msgid "Original Length"
+msgstr "Chiều Dài Gốc [Original Length]"
+
+msgid "Volume Variation"
+msgstr "Dao Động Thể Tích [Volume Variation]"
+
+msgid "Volume Min, Max"
+msgstr "Thể Tích Tối Thiểu, Tối Đa [Volume Min, Max]"
+
+msgid "Smooth"
+msgstr "Làm/Mịn Màng [Smooth]"
+
+msgid "Maintain Volume"
+msgstr "Duy Trì Thể Tích [Maintain Volume]"
+
+msgid "Track To Constraint"
+msgstr "Ràng buộc Giám Sát Theo [Track To Constraint]"
+
+msgid "Target Z"
+msgstr "Z của Mục Tiêu [Target Z]"
+
+msgid "Copy Location Constraint"
+msgstr "Ràng Buộc Sao Chép Vị Trí [Copy Location Constraint]"
+
+msgid "Examples"
+msgstr "Một Số Ví Dụ [Examples]"
+
+msgid "Bones and Vertex Groups"
+msgstr "Các Xương và các Nhóm Điểm Đỉnh [Bones And Vertex Groups]"
+
+msgid "Solar System"
+msgstr "Hệ Mặt Trời [Solar System]"
+
+msgid "Copy Rotation Constraint"
+msgstr "Ràng Buộc Sao Chép Xoay Chiều [Copy Rotation Constraint]"
+
+msgid "Order"
+msgstr "Theo Thứ Tự [Order]"
+
+msgid "Before Original"
+msgstr "Trước Bản Gốc [Before Original]"
+
+msgid "After Original"
+msgstr "Sau Bản Gốc [After Original]"
+
+msgid "Copy Scale Constraint"
+msgstr "Ràng Buộc Sao Chép Tỷ Lệ [Copy Scale Constraint]"
+
+msgid "Power"
+msgstr "Công Suất/Sức Mạnh/Độ Phóng Đại/Lũy Thừa [Power]"
+
+msgid "Make Uniform"
+msgstr "Đồng Đều Hóa [Make Uniform]"
+
+msgid "Additive"
+msgstr "Bổ Sung/Cộng [Additive]"
+
+msgid "Copy Transforms Constraint"
+msgstr "Sao Chép Ràng Buộc Biến Hóa [Copy Transforms Constraint]"
+
+msgid "Remove Target Shear"
+msgstr "Xóa Xô Nghiêng ở Mục Tiêu [Remove Target Shear]"
+
+msgid "Limit Distance Constraint"
+msgstr "Ràng Buộc Giới Hạn Khoảng Cách [Limit Distance Constraint]"
+
+msgid "Clamp Region"
+msgstr "Hạn Định Vùng [Clamp Region]"
+
+msgid "Affect Transform"
+msgstr "Tác Động Biến Hóa [Affect Transform]"
+
+msgid "Limit Location Constraint"
+msgstr "Ràng Buộc Hạn Chế Vị Trí [Limit Location Constraint]"
+
+msgid "Minimum/Maximum X, Y, Z"
+msgstr "X, Y, Z Tối Thiểu/Tối Đa [Minimum/Maximum X, Y, Z]"
+
+msgid "Limit Rotation Constraint"
+msgstr "Ràng Buộc Hạn Chế Độ Xoay [Limit Rotation Constraint]"
+
+msgid "Limit X, Y, Z"
+msgstr "Giới Hạn X, Y, Z [Limit X, Y, Z]"
+
+msgid "Limit Scale Constraint"
+msgstr "Ràng Buộc Hạn Chế Tỷ Lệ [Limit Scale Constraint]"
+
+msgid "Maintain Volume Constraint"
+msgstr "Ràng Buộc Duy Trì Thể Tích [Maintain Volume Constraint]"
+
+msgid "Strict"
+msgstr "Hạn Chế [Strict]"
+
+msgid "Uniform"
+msgstr "Đồng Đều/Đồng Nhất/Nhất Quán [Uniform]"
+
+msgid "Single Axis"
+msgstr "Đơn Trục [Single Axis]"
+
+msgid "Free Axis"
+msgstr "Trục Tự Do [Free Axis]"
+
+msgid "Transform Cache Constraint"
+msgstr "Ràng Buộc Bộ Nhớ Đệm Biến Hóa [Transform Cache Constraint]"
+
+msgid "Cache File"
+msgstr "Tập Tin Bộ Nhớ Đệm [Cache File]"
+
+msgid "File Path"
+msgstr "File Path [Đường Dẫn Tập Tin]"
+
+msgid "Sequence"
+msgstr "Trình Tự [Sequence]"
+
+msgid "Override Frame"
+msgstr "Vượt Quyền Khung Hình [Override Frame]"
+
+msgid "Frame Offset"
+msgstr "Dịch Chuyển Khung Hình [Frame Offset]"
+
+msgid "Manual Scale"
+msgstr "Tỷ Lệ Đổi Thủ Công [Manual Scale]"
+
+msgid "Velocity Attribute"
+msgstr "Thuộc Tính Tốc Độ [Velocity Attribute]"
+
+msgid "Velocity Unit"
+msgstr "Đơn Vị Vận Tốc [Velocity Unit]"
+
+msgid "Frame"
+msgstr "Khung Hình [Frame]"
+
+msgid "Second"
+msgstr "Giây/Thứ Hai [Second]"
+
+msgid "Object Path"
+msgstr "Đường Dẫn Đối Tượng [Object Path]"
+
+msgid "Transformation Constraint"
+msgstr "Ràng Buộc Biến Hóa [Transformation Constraint]"
+
+msgid "Extrapolate"
+msgstr "Ngoại Suy [Extrapolate]"
+
+msgid "Map From"
+msgstr "Ánh Xạ Từ [map From]"
+
+msgid "Location, Rotation, Scale"
+msgstr "Vị Trí, Xoay Chiều, Tỷ Lệ [Location, Rotation, Scale]"
+
+msgid "X/Y/Z Min, Max"
+msgstr "X/Y/Z Tối Thiểu, Tối Đa [X/Y/Z Min, Max]"
+
+msgid "Map To"
+msgstr "Ánh Xạ Tới [Map To]"
+
+msgid "X/Y/Z Source Axis"
+msgstr "Trục Nguồn cho X/Y/Z [X/Y/Z Source Axis]"
+
+msgid "Drivers Panel"
+msgstr "Bảng các Trình Điều Vận [Drivers Panel]"
+
+msgid "Editor"
+msgstr "Trình Biên Soạn [Editor]"
+
+msgid "Graph editor"
+msgstr "Trình Biên Soạn Đồ Thị [Graph Editor]"
+
+msgid "Drivers"
+msgstr "Điều Vận [Drivers]"
+
+msgid "Driver Settings"
+msgstr "Cài Đặt của Điều Vận [Driver Settings]"
+
+msgid "Driver Value"
+msgstr "Giá Trị Điều Vận [Driver Value]"
+
+msgid "Variables"
+msgstr "Biến Số [Variables]"
+
+msgid "Update Dependencies"
+msgstr "Cập Nhật các Phụ Thuộc [Update Dependencies]"
+
+msgid "Show in Drivers Editor"
+msgstr "Hiển Thị Trình Biên Soạn Điều Vận [Show In Drivers Editor]"
+
+msgid "Driver Variables"
+msgstr "Biến Số Điều Vận [Driver Variables]"
+
+msgid "Add Input Variable"
+msgstr "Thêm Biến Số Đầu Vào [Add Input Variable]"
+
+msgid "Copy/Paste Variables"
+msgstr "Sao Chép/Dán Biến Số [Copy/Paste Variables]"
+
+msgid "Variable Type"
+msgstr "Loại Biến Số [Variable Type]"
+
+msgid "Single Property"
+msgstr "Đơn Tính Chất [Single Property]"
+
+msgid "ID Type"
+msgstr "Loại ID [ID Type]"
+
+msgid "RNA Path"
+msgstr "Đường Dẫn RNA [RNA Path]"
+
+msgid "Transform Channel"
+msgstr "Kênh Biến Hóa [Transform Channel]"
+
+msgid "Mode (Rotation)"
+msgstr "Chế Độ (Xoay Chiều) [Mode (Rotation)]"
+
+msgid "Rotational Difference"
+msgstr "Chênh Lệch Xoay Chiều [Rotational Difference]"
+
+msgid "Context Property"
+msgstr "Tính Chất Ngữ Cảnh [Context Property]"
+
+msgid "Value"
+msgstr "Giá Trị [Value]"
+
+msgid "Rotation Channel Modes"
+msgstr "Các Chế Độ Kênh Xoay Chiều [Rotation Channel Modes]"
+
+msgid "Auto Euler"
+msgstr "Euler Tự Động [Auto Euler]"
+
+msgid "XYZ Euler, ..."
+msgstr ""
+
+msgid "Swing and X/Y/Z Twist"
+msgstr "Đung Đưa và Xoắn X/Y/Z [Swing And X/Y/Z Twist]"
+
+msgid "Y Rotation"
+msgstr "Xoay Chiều Y [Y Rotation]"
+
+msgid "W Rotation"
+msgstr "Xoay Chiều W [W Rotation]"
+
+msgid "X Rotation, Z Rotation"
+msgstr "Xoay Chiều X, Xoay Chiều Z [X Rotation, Z Rotation]"
+
+msgid "Expressions"
+msgstr "Các Biểu Thức [Expressions]"
+
+msgid "Expression"
+msgstr "Biểu Thức [Expression]"
+
+msgid "Use Self"
+msgstr "Sử Dụng Self [Use Self]"
+
+msgid "Simple Expressions"
+msgstr "Biểu Thức Đơn Giản [Simple Expressions]"
+
+msgid "Variable Names"
+msgstr "Tên Biến Số [Variable Names]"
+
+msgid "Literals"
+msgstr "Giá Trị Trực Tiếp [Literals]"
+
+msgid "Globals"
+msgstr "Tham Số Toàn Cầu [Globals]"
+
+msgid "Constants"
+msgstr "Hằng Số [Constants]"
+
+msgid "Standard Functions"
+msgstr "Các Hàm Tiêu Chuẩn [Standard Functions]"
+
+msgid "Blender Provided Functions"
+msgstr "Các Hàm Blender Cung Cấp [Blender Provided Functions]"
+
+msgid "Graph View"
+msgstr "Khung Nhìn Đồ Thị [Graph View]"
+
+msgid "Driver Configuration"
+msgstr "Cấu Hình Điều Vận [Driver Configuration]"
+
+msgid "Notes on Scripted Expressions"
+msgstr "Một số Lưu Ý về các Biểu Thức Lệnh [Notes On Scripted Expressions]"
+
+msgid "Troubleshooting"
+msgstr "Xử Lý Sự Cố [Troubleshooting]"
+
+msgid "Scripted Expression"
+msgstr "Biểu Thức Tập Lệnh [Scripted Expression]"
+
+msgid "Rotational Properties are Radians"
+msgstr "Các Tính Chất về Xoay Chiều đều là Rad [Rotational Properties are Radians]"
+
+msgid "Add Driver"
+msgstr "Thêm Điều Vận [Add Driver]"
+
+msgid "Edit Driver"
+msgstr "Biên Soạn Điều Vận [Edit Driver]"
+
+msgid "Open Drivers Editor"
+msgstr "Mở Trình Biên Soạn Điều Vận [Open Drivers Editor]"
+
+msgid "Copy & Paste"
+msgstr "Sao Chép & Dán [Copy & Paste]"
+
+msgid "Copy As New Driver"
+msgstr "Sao Chép thành Điều Vận Mới [Copy As New Driver]"
+
+msgid "Removing Drivers"
+msgstr "Xóa các Điều Vận [Removing Drivers]"
+
+msgid "Workflow & Examples"
+msgstr "Quy Trình Làm Việc & các Ví Dụ [Workflow & Examples]"
+
+msgid "Transform Driver"
+msgstr "Điều Vận Biến Hóa [Transform Driver]"
+
+msgid "Scripted Expression - Orbit a Point"
+msgstr "Biểu Thức Tập Lệnh - Quỹ Đạo Quanh một Điểm [Scripted Expression - Orbit A Point]"
+
+msgid "Custom Function - Square Value"
+msgstr "Hàm Tùy Chỉnh - Bình Phương Hóa Giá Trị [Custom Function - Square Value]"
+
+msgid "Shape Key Drivers"
+msgstr "Trình Điều Vận Hình Mẫu [Shape Key Drivers]"
+
+msgid "Improved Mesh Deformation"
+msgstr "Biến Dạng Khung Lưới Cải Tiến [Improved Mesh Deformation]"
+
+msgid "Left: Skeletal mesh deformation without correction. Right: Corrective shape key applied"
+msgstr "Trái: Biến dạng khung lưới xương khi chưa chỉnh sửa. Phải: Đã áp dụng hình mẫu sửa chữa"
+
+msgid "Setup"
+msgstr "Sắp Đặt [Setup]"
+
+msgid "Shape Key"
+msgstr "Hình Mẫu [Shape Key]"
+
+msgid "Driver"
+msgstr "Điều Vận [Driver]"
+
+msgid "Method 1 -- Direct mapping to a bone rotation value"
+msgstr "Phương pháp 1 -- Ánh xạ trực tiếp đến giá trị xoay chiều của một xương [Method 1 -- Direct mapping to a bone rotation value]"
+
+msgid "Method 2 -- Rotational difference to a target bone"
+msgstr "Phương pháp 2 -- Độ chênh lệch xoay chiều so với một xương mục tiêu [Method 2 -- Rotational difference to a target bone]"
+
+msgid "Chained Relative Shape Keys"
+msgstr "Kích Hoạt Hình Mẫu theo Dây Chuyền Tương Đối [Chained Relative Shape Keys]"
+
+msgid "Shape Keys"
+msgstr "Hình mẫu [Shape keys]"
+
+msgid "Animation & Rigging"
+msgstr "Hoạt Họa & Dàn Dựng [Animation & Rigging]"
+
+msgid "Moving as a whole object"
+msgstr "Di chuyển toàn bộ như một đối tượng [moving as a whole object]"
+
+msgid "Deforming them"
+msgstr "Biến dạng chúng [Deforming them]"
+
+msgid "Inherited animation"
+msgstr "Hoạt họa thừa kế [Inherited animation]"
+
+msgid "State Colors"
+msgstr "Màu cho Trạng Thái [State Colors]"
+
+msgid "Yellow"
+msgstr "Màu Vàng [Yellow]"
+
+msgid "Green"
+msgstr "Màu Xanh Lục [Green]"
+
+msgid "Orange"
+msgstr "Màu Da Cam [Orange]"
+
+msgid "Editing Keyframes"
+msgstr "Biên Soạn các Khung Hình [Editing Keyframes]"
+
+msgid "Insert Keyframe"
+msgstr "Chèn Thêm Khung Khóa [Insert Keyframe]"
+
+msgid "Auto Keyframe"
+msgstr "Tạo Khung Khóa Tự Động [Auto Keyframe]"
+
+msgid "Delete Keyframes"
+msgstr "Xóa Khung Khóa [Delete Keyframes]"
+
+msgid "Clear Keyframes"
+msgstr "Làm Sạch các Khung Khóa [Clear Keyframes]"
+
+msgid "Keyframe Animation"
+msgstr "Hoạt Họa Khung Khóa [Keyframe Animation]"
+
+msgid "Interpolation"
+msgstr "Interpolation [Nội Suy]"
+
+msgid "Keyframe Types"
+msgstr "Thể Loại Khung Khóa [Keyframe Types]"
+
+msgid "Keyframe (white / yellow diamond)"
+msgstr "Khung khóa (hình kim cương trắng / vàng) [keyframe (white / yellow diamond)]"
+
+msgid "Breakdown (small cyan diamond)"
+msgstr "Phân tích (hình kim cương nhỏ màu da trời) [breakdown (small cyan diamond)]"
+
+msgid "Moving Hold (dark gray / orange diamond)"
+msgstr "Giữ Chuyển Động (hình kim cương màu ghi / màu da cam) [Moving Hold (dark gray / orange diamond)]"
+
+msgid "Circle"
+msgstr "Hình/Vòng Tròn [Circle]"
+
+msgid "Square"
+msgstr "Hình Vuông [Square]"
+
+msgid "Diamond"
+msgstr "Hình Kim Cương [Diamond]"
+
+msgid "Free"
+msgstr "Tự Do [Free]"
+
+msgid "Keying Set Panel"
+msgstr "Bảng Bộ Khóa [Keying Set Panel]"
+
+msgid "Export to File"
+msgstr "Xuất Khẩu ra Tập Tin [Export To File]"
+
+msgid "Active Keying Set Panel"
+msgstr "Bảng Bộ Khóa đang Hoạt Động [Active Keying Set Panel]"
+
+msgid "Target ID-Block"
+msgstr "Khối-ID Mục Tiêu [Target ID-Block]"
+
+msgid "Data Path"
+msgstr "Đường Dẫn Dữ Liệu [Data Path]"
+
+msgid "Array All Items"
+msgstr "Mảng Hóa Toàn Bộ các Phần Tử [Array All Items]"
+
+msgid "F-Curve Grouping"
+msgstr "Nhóm Họp Đường Cong-F [F-curve Grouping]"
+
+msgid "Keyframing Settings"
+msgstr "Các Sắp Đặt về Khung Khóa Hóa [Keyframing Settings]"
+
+msgid "General Override"
+msgstr "Vượt Quyền Chung [General Override]"
+
+msgid "Active Set Override"
+msgstr "Vượt Quyền Bộ đang Hoạt Động [Active Set Override]"
+
+msgid "Common Settings"
+msgstr "Cài Đặt Phổ Thông [Common Settings]"
+
+msgid "Whole Character Keying Set"
+msgstr "Bộ Khóa Hóa của Toàn Bộ Nhân Vật [Whole Character Keying Set]"
+
+msgid "Lattice"
+msgstr "Lattice [Lưới Rào]"
+
+msgid "Flip (Distortion Free)"
+msgstr "Đảo Chiều (Không Biến Dạng) [Flip (Distortion Free)]"
+
+msgid "Make Regular"
+msgstr "Sắp Đều [Make Regular]"
+
+msgid "Points"
+msgstr "Điểm [Points]"
+
+msgid "Interpolation Type"
+msgstr "Thể Loại Nội Suy [Interpolation Type]"
+
+msgid "Vertex Group"
+msgstr "Vertex Group [Nhóm Điểm Đỉnh]"
+
+msgid "Types"
+msgstr "Thể Loại [Types]"
+
+msgid "3D Viewport"
+msgstr "Cổng Nhìn 3D [3D Viewport]"
+
+msgid "Pose Markers"
+msgstr "Dấu Mốc Tư Thế [Pose Markers]"
+
+msgid "Add Marker"
+msgstr "Thêm Dấu Mốc [Add Marker]"
+
+msgid "Duplicate Marker"
+msgstr "Nhân Đôi Dấu Mốc [Duplicate Marker]"
+
+msgid "Duplicate Marker to Scene"
+msgstr "Nhân Đôi Dấu Mốc sang Cảnh [Duplicate Marker To Scene]"
+
+msgid "Delete Marker"
+msgstr "Xóa Dấu Mốc [Delete Marker]"
+
+msgid "Rename Marker"
+msgstr "Đổi Tên Dấu Mốc [Rename Marker]"
+
+msgid "Move Marker"
+msgstr "Di Chuyển Dấu Mốc [Move Marker]"
+
+msgid "All :kbd:`A`"
+msgstr "Toàn Bộ [All] :kbd:`A`"
+
+msgid "None :kbd:`Ctrl-A`"
+msgstr "Không [None] :kbd:`Ctrl-A`"
+
+msgid "Invert :kbd:`Ctrl-I`"
+msgstr "Đảo Nghịch [Invert] :kbd:`Ctrl-I`"
+
+msgid "Before Current Frame :kbd:`[`"
+msgstr "Trước Khung Hình Hiện Tại [Before Current Frame] :kbd:`[`"
+
+msgid "After Current Frame :kbd:`]`"
+msgstr "Sau Khung Hình Hiện Tại [After Current Frame] :kbd:`]`"
+
+msgid "Show Pose Markers"
+msgstr "Hiển Thị Dấu Mốc Tư Thế [Show Pose Markers]"
+
+msgid "Dope Sheet"
+msgstr "Bảng Hành Động [Dope Sheet]"
+
+msgid "Make Markers Local"
+msgstr "Cục Bộ Hóa Dấu Mốc [Make Markers Local]"
+
+msgid "Jump to Next/Previous Marker"
+msgstr "Nhảy đến Dấu Mốc Tiếp Theo/Trước Đây [Jump to Next/Previous Marker]"
+
+msgid "Bind Camera to Markers"
+msgstr "Kết Buộc Máy Quay Phim vào Dấu Mốc [Bind Camera to Markers]"
+
+msgid "Paths Type"
+msgstr "Loại Đường Chuyển Động [Paths Type]"
+
+msgid "Around Frame"
+msgstr "Quanh Khung Phim [Around Frame]"
+
+msgid "In Range"
+msgstr "Trong Phạm Vi [In Range]"
+
+msgid "Calculation Range"
+msgstr "Phạm Vi Tính Toán [Calculation Range]"
+
+msgid "All Keys"
+msgstr "Toàn Bộ các Khóa [All Keys]"
+
+msgid "Selected Keys"
+msgstr "Các Khóa được Chọn [Selected Keys]"
+
+msgid "Scene Frame Range"
+msgstr "Phạm Vi Khung Hình của Cảnh [Scene Frame Range]"
+
+msgid "Manual Range"
+msgstr "Đặt Phạm Vi Thủ Công [Manual Range]"
+
+msgid "Frame Range Start, End"
+msgstr "Phạm Vị Khung Hình Khởi Đầu, Kết Thúc [Frame Range Start, End]"
+
+msgid "Frame Range Before, After"
+msgstr "Phạm Vị Khung Hình Trước, Sau [Frame Range Before, After]"
+
+msgid "Step"
+msgstr "Bước/Phân Bậc/Số Bước [Step]"
+
+msgid "Cache/Bone Cache From, To"
+msgstr "Phạm Vi Bộ Nhớ Đệm/Bộ Nhớ Đệm Xương: Từ, Tới [Cache/Bone Cache From, To]"
+
+msgid "Calculate"
+msgstr "Tính Toán [Calculate]"
+
+msgid "Bake Location"
+msgstr "Vị Trí Nướng [Bake Location]"
+
+msgid "Heads"
+msgstr "Đầu [Heads]"
+
+msgid "Tails"
+msgstr "Đuôi [Tails]"
+
+msgid "Update Paths"
+msgstr "Cập Nhật Đường Chuyển Động [Update Paths]"
+
+msgid "Update All Paths"
+msgstr "Cập Nhật Toàn Bộ các Đường Dẫn [Update All Paths]"
+
+msgid "Frame Numbers"
+msgstr "Số Khung Hình [Frame Numbers]"
+
+msgid "\\+ Non-Grouped Keyframes"
+msgstr "\\+ Khung Khóa chưa Nhóm [\\+ Non-grouped Keyframes]"
+
+msgid "Keyframe Numbers"
+msgstr "Số Khung Khóa [Keyframe Numbers]"
+
+msgid "Lines"
+msgstr "Số/Các Đường/Dòng [Lines]"
+
+msgid "Thickness"
+msgstr "Độ Dày [Thickness]"
+
+msgid "Custom Color"
+msgstr "Màu Tùy Chọn [Custom Color]"
+
+msgid "Relative or Absolute Shape Keys"
+msgstr "Các hình Mẫu Tuyệt Đối hoặc Tương Đối [Relative Or Absolute Shape Keys]"
+
+msgid "Basis"
+msgstr "Cơ Sở [Basis]"
+
+msgid "Shape Keys Panel"
+msgstr "Bảng Hình Mẫu [Shape Keys Panel]"
+
+msgid "Value/Frame (number)"
+msgstr "Giá Trị/Khung Hình (số) [Value/Frame (number)]"
+
+msgid "Shape Key Specials"
+msgstr "Các Thao Tác Đặc Biệt về Hình Mẫu [Shape Key Specials]"
+
+msgid "New Combined"
+msgstr "Tạo Mới từ Hình Dạng Kết Hợp [New Combined]"
+
+msgid "New from Objects"
+msgstr "Tạo Mới từ các Vật Thể [New from Objects]"
+
+msgid "New from Objects Flipped"
+msgstr "Tạo Mới từ các Đối Tượng, Lật Đối Xứng [New from Objects Flipped]"
+
+msgid "Update from Objects"
+msgstr "Cập Nhật từ Đối Tượng [Update from Objects] "
+
+msgid "Update from Objects Flipped"
+msgstr "Cập Nhật từ Đối Tượng, Đảo Lật [Update from Objects Flipped]"
+
+msgid "Flip"
+msgstr ":abbr:`FLIP (FLuid Implicit Particle: Hệ Thống Hạt Mô Phỏng Chất Lỏng)` "
+
+msgid "Flip (Topology)"
+msgstr "Topology (Cấu Trúc Liên Kết) [Flip (Topology)]"
+
+msgid "Make Basis"
+msgstr "Tạo Cơ Sở [Make Basis]"
+
+msgid "Apply to Basis"
+msgstr "Áp Dụng Cơ Sở [Apply Base]"
+
+msgid "Apply All"
+msgstr "Áp Dụng Toàn Bộ [Apply All]"
+
+msgid "Delete All"
+msgstr "Xóa Toàn Bộ [Delete All]"
+
+msgid "Shape Key Lock (pin icon)"
+msgstr "Khóa Hình Mẫu (biểu tượng cái đinh ghim) [Shape Key Lock (pin icon)]"
+
+msgid "Shape Key Edit Mode (edit mode icon)"
+msgstr "Chế Độ Biên Soạn Hình Mẫu (biểu tượng chế độ biên soạn) [Shape Key Edit Mode (edit mode icon)]"
+
+msgid "Add Rest Position"
+msgstr "Thêm Vị Trí Nghỉ [Add Rest Position]"
+
+msgid "Relative Shape Keys"
+msgstr "Hình Mẫu Tương Đối [Relative Shape Keys]"
+
+msgid "Range"
+msgstr "Phạm Vi [Range]"
+
+msgid "Relative To"
+msgstr "Tương Đối Với [relative To]"
+
+msgid "Absolute Shape Keys"
+msgstr "Hình Mẫu Tuyệt Đối [Absolute Shape Keys]"
+
+msgid "Re-Time Shape Keys (clock icon)"
+msgstr "Hoàn Lại Thời Định của Hình Mẫu (biểu tượng đồng hồ) [Re-Time Shape Keys (clock icon)]"
+
+msgid "Workflow"
+msgstr "Quy Trình Làm Việc [Workflow]"
+
+msgid "Adding and Removing Vertices"
+msgstr "Thêm và Xóa Điểm Đỉnh [Adding And Removing Vertices]"
+
+msgid "Adding Shape Keys"
+msgstr "Thêm Hình Mẫu [Adding Shape Keys]"
+
+msgid "Compositing Workspace"
+msgstr "Không Gian Làm Việc Tổng Hợp [Compositing Workspace]"
+
+msgid "Image Editor"
+msgstr "Trình Biên Soạn Hình Ảnh [Image Editor]"
+
+msgid "Properties Editor"
+msgstr "The Tính Chất Trình Biên Soạn."
+
+msgid "Compositor"
+msgstr "Trình Tổng Hợp [Compositor]"
+
+msgid "Timeline"
+msgstr "Lịch Trình Thời Gian [Timeline]"
+
+msgid "Compositor System"
+msgstr "Hệ Thống Trình Tổng Hợp [Compositor System]"
+
+msgid "Data"
+msgstr "Dữ Liệu [Data]"
+
+msgid "Dimensionality"
+msgstr "Số Chiều Dữ Liệu [Dimensionality]"
+
+msgid "Float"
+msgstr ":abbr:`float (số thực dấu phẩy động)`"
+
+msgid "Implicit Conversion"
+msgstr "Chuyển Đổi Ngầm Định [Implicit Conversion]"
+
+msgid "Source"
+msgstr "Nguồn [Source]"
+
+msgid "Conversion"
+msgstr "Chuyển Đổi [Conversion]"
+
+msgid "Compositing Space"
+msgstr "Không Gian Tổng Hợp [Compositing Space]"
+
+msgid "Image Domain"
+msgstr "Phạm Vi Hình Ảnh [Image Domain]"
+
+msgid "Operation Domain"
+msgstr "Phạm Vi Thao Tác [Operation Domain]"
+
+msgid "Determining Operation Domain"
+msgstr "Xác Định Phạm Vi Thao Tác [Determining Operation Domain]"
+
+msgid "Input Nodes"
+msgstr "Nút Đầu Vào [Input Nodes]"
+
+msgid "Output Nodes"
+msgstr "Nút Đầu Ra [Output Nodes]"
+
+msgid "Other Nodes"
+msgstr "Các Nút Khác [Other Nodes]"
+
+msgid "Considerations"
+msgstr "Những Cân Nhắc [Considerations]"
+
+msgid "Clipping"
+msgstr "Cắt Xén [Clipping]"
+
+msgid "Output"
+msgstr "Đầu Ra [Output]"
+
+msgid "Image Kernels"
+msgstr "Chất Liệu Hình Ảnh [Image Textures]"
+
+msgid "Concept"
+msgstr "Hình Nón [Cone]"
+
+msgid "Common Examples"
+msgstr "Ví Dụ Phổ Biến [Common Examples]"
+
+msgid "Blur"
+msgstr "Làm Nhòe Mờ"
+
+msgid "Sharpen"
+msgstr "Làm Sắc Nét [Sharpen]"
+
+msgid "Edge Detection"
+msgstr "Phát Hiện Cạnh [Edge Detection]"
+
+msgid "Creating a Kernel in the Compositor"
+msgstr "Tạo một Hạt Nhân trong Trình Tổng Hợp"
+
+msgid "Tips"
+msgstr "Ngọn/Mẹo [Tips]"
+
+msgid "Saving your Composite Image"
+msgstr "Lưu Hình Ảnh Tổng Hợp của bạn [Saving your Composite Image]"
+
+msgid "Hardware Limitations"
+msgstr "Những Hạn Chế trong Thiết Kế [Design Limitations]"
+
+msgid "Resolution"
+msgstr "Độ Phân Giải [Resolution]"
+
+msgid "UI Freezes"
+msgstr "Giao Diện Người Dùng bị Treo [UI Freezes]"
+
+msgid "TDR on Windows"
+msgstr "Phát Hiện và Khôi Phục khi Quá Thời Gian trên Windows [TDR on Windows] "
+
+msgid "Sidebar"
+msgstr "Thanh Bên [Sidebar]"
+
+msgid "View"
+msgstr "Góc Nhìn [View]"
+
+msgid "Backdrop"
+msgstr "Phông Nền [Backdrop]"
+
+msgid "Channels"
+msgstr "Kênh [Channels]"
+
+msgid "Offset X, Y"
+msgstr "Dịch Chuyển X, Y [Offset X, Y]"
+
+msgid "Performance"
+msgstr "Hiệu Suất Thi Hành [Performance]"
+
+msgid "Precision :guilabel:`GPU`"
+msgstr "Độ Chuẩn Xác [Precision] :guilabel:`GPU`"
+
+msgid "Auto"
+msgstr "Tự Động [Auto]"
+
+msgid "Chromatic Aberration Node"
+msgstr "Nút Quang Sai Màu [Chromatic Aberration Node]"
+
+msgid "Inputs"
+msgstr "Đầu Vào [Inputs]"
+
+msgid "Image"
+msgstr "Hình Ảnh [Image]"
+
+msgid "Directional Blur"
+msgstr "Nhòe Mờ Hữu Hướng [Directional Blur]"
+
+msgid "Lens Dispersion"
+msgstr "Sự Tán Sắc của Thấu Kính [Lens Dispersion]"
+
+msgid "Axis :guilabel:`Offset`"
+msgstr "Trục [Axis] :guilabel:`Dịch Chuyển (Offset)`"
+
+msgid "Vertical"
+msgstr "Dọc [Vertical]"
+
+msgid "Horizontal"
+msgstr "Ngang [Horizontal]"
+
+msgid "Factor"
+msgstr "Hệ Số [Factor]"
+
+msgid "Center :guilabel:`Directional Blur`"
+msgstr "Trung Tâm [Center] :guilabel:`Nhòe Mờ Định Hướng (Directional Blur)`"
+
+msgid "Samples :guilabel:`Directional Blur`"
+msgstr "Lượng Mẫu Vật [Samples] :guilabel:`Nhòe Mờ Định Hướng (Directional Blur)`"
+
+msgid "Fit :guilabel:`Lens Dispersion`"
+msgstr "Khít Vừa [Fit] :guilabel:`Sự Tán Sắc của Thấu Kính (Lens Dispersion)`"
+
+msgid "Outputs"
+msgstr "Đầu Ra [Outputs]"
+
+msgid "Camera & Lens Effects Nodes"
+msgstr "Nút Hiệu Ứng Máy Ảnh và Ống Kính [Camera & Lens Effects Nodes]"
+
+msgid "Sensor Noise Node"
+msgstr "Nút Nhiễu Cảm Biến [Sensor Noise Node]"
+
+msgid "Luminance Noise"
+msgstr "Nhiễu Độ Sáng [Luminance Noise]"
+
+msgid "Chroma Noise"
+msgstr "Nhiễu Màu [Chroma Noise]"
+
+msgid "Animated"
+msgstr "Hoạt Họa [Animated]"
+
+msgid "Vignette Node"
+msgstr "Nút Quan Sát [Viewer Node]"
+
+msgid "Feather"
+msgstr "Mép Nhòe [Feather]"
+
+msgid "Corner Roundness"
+msgstr "Làm Tròn Góc [Corner Rounding]"
+
+msgid "Angle"
+msgstr "Góc Độ [Angle]"
+
+msgid "Brightness/Contrast Node"
+msgstr "Nút Độ Sáng/Độ Tương Phản [Brightness/Contrast Node]"
+
+msgid "Brightness"
+msgstr "Độ Sáng [Brightness]"
+
+msgid "Contrast"
+msgstr "Độ/Tương Phản [Contrast]"
+
+msgid "Notes"
+msgstr "Ghi Chú [Notes]"
+
+msgid "Color Balance Node"
+msgstr "Nút Cân Bằng Màu [Color Balance Node]"
+
+msgid "Lift/Gamma/Gain"
+msgstr "Nâng/Gamma/Khuếch Đại [Lift/Gamma/Gain]"
+
+msgid "Offset/Power/Slope (ASC-CDL)"
+msgstr "Dịch Chuyển/Lũy Thừa/Độ Dốc (ASC-CDL) [Offset/Power/Slope (ASC-CDL)]"
+
+msgid "White Point"
+msgstr "White Point [Điểm Trắng]"
+
+msgid "Lift"
+msgstr "Nâng [Lift]"
+
+msgid "Gain"
+msgstr "Khuếch Đại [Gain]"
+
+msgid "Slope"
+msgstr "Độ Dốc [Slope]"
+
+msgid "Input"
+msgstr "Đầu Vào [Input]"
+
+msgid "Temperature"
+msgstr "Nhiệt Độ [Temperature]"
+
+msgid "Tint"
+msgstr "Nhuốm Màu [Tint]"
+
+msgid "The Offset/Power/Slope Formula"
+msgstr "Công Thức Dịch Chuyển/Lũy Thừa/Độ Dốc [The Offset/Power/Slope Formula]"
+
+msgid "Color Correction Node"
+msgstr "Nút Chỉnh Sửa Màu [Color Correction Node]"
+
+msgid "Saturation"
+msgstr "Saturation [Độ Bão Hòa]"
+
+msgid "Tonal Ranges"
+msgstr "Phạm Vi Sắc Độ [Tonal Ranges]"
+
+msgid "Midtones Start, Midtones End"
+msgstr "Khởi Đầu của Trung Sắc, Kết Thúc của Trung Sắc [Midtones Start, Midtones End]"
+
+msgid "Red, Green, Blue"
+msgstr "Đỏ, Lục, Lam [Red, Green, Blue]"
+
+msgid "Exposure Node"
+msgstr "Nút Độ Phơi Sáng [Exposure Node]"
+
+msgid "Exposure"
+msgstr "Độ Phơi Sáng [Exposure]"
+
+msgid "Gamma Node"
+msgstr "Nút Gamma [Gamma Node]"
+
+msgid "Hue Correct Node"
+msgstr "Nút Hiệu Chỉnh Màu [Hue Correct Node]"
+
+msgid "Level"
+msgstr "Mức Độ [Level]"
+
+msgid "Curve"
+msgstr "Curve [Đường Cong]"
+
+msgid "Hue/Saturation/Value Node"
+msgstr "Nút Sắc Thái/Độ Bão Hòa/Giá Trị [Hue/Saturation/Value Node]"
+
+msgid "Hue"
+msgstr "Hue [Sắc Thái]"
+
+msgid "Hue/Saturation Tips"
+msgstr "Gợi Ý về Sắc Thái/Độ Bão Hòa [Hue/Saturation Tips]"
+
+msgid "Changing the effect over time"
+msgstr "Thay đổi ảnh hưởng theo thời gian [changing the effect over time]"
+
+msgid "HSV Example"
+msgstr "Ví Dụ về HSV [HSV Example]"
+
+msgid "RGB Curves Node"
+msgstr "Nút Đường Cong RGB [RGB Curves Node]"
+
+msgid "Black Level :guilabel:`Compositor Only`"
+msgstr "Mức Độ Đen [Black Level] :guilabel:`Duy Trình Tổng Hợp (Compositor Only)`"
+
+msgid "White Level :guilabel:`Compositor Only`"
+msgstr "Mức Độ Trắng :guilabel:`Duy Trình Tổng Hợp [Compositor Only]`"
+
+msgid "Tone :guilabel:`Compositor Only`"
+msgstr "Tông Màu [Tone] :guilabel:`Duy Trình Tổng Hợp (Compositor Only)`"
+
+msgid "Combined"
+msgstr "Kết Hợp [Combined]"
+
+msgid "R"
+msgstr "Sắp Thứ Tự [Sort]"
+
+msgid "Red"
+msgstr "Đỏ [Red]"
+
+msgid "Blue"
+msgstr "Lam [Blue]"
+
+msgid "Color Correction using Curves"
+msgstr "Chỉnh Màu bằng đường cong [Color Correction using Curves]"
+
+msgid "Color Correction using Black/White Levels"
+msgstr "Chỉnh màu sắc bằng cách sử dụng các Mức Đen/Trắng [Color Correction using Black/White Levels]"
+
+msgid "Effects"
+msgstr "Hiệu Ứng [Effects]"
+
+msgid "Tone Map Node"
+msgstr "Nút Ánh Xạ Tông Màu [Tone Map Node]"
+
+msgid "Rh Simple"
+msgstr "Phương Pháp Đơn Giản - Rh [Rh Simple]"
+
+msgid "R/D Photoreceptor"
+msgstr "Tế Bào Cảm Nhận Ánh Sáng - R/D [R/D Photoreceptor]"
+
+msgid "Intensity :guilabel:`R/D Photoreceptor`"
+msgstr "Cường Độ [Intensity] :guilabel:`Tế bào cảm nhận ánh sáng - R/D (R/D Photoreceptor)`"
+
+msgid "Contrast :guilabel:`R/D Photoreceptor`"
+msgstr "Độ Tương Phản [Contrast] :guilabel:`Tế bào cảm nhận ánh sáng - R/D (R/D Photoreceptor)`"
+
+msgid "Key :guilabel:`Rh Simple`"
+msgstr "Khóa [Key] :guilabel:`Phương Pháp Đơn Giản - Rh (Rh Simple)`"
+
+msgid "Balance :guilabel:`Rh Simple`"
+msgstr "Cân Bằng [Balance] :guilabel:`Phương Pháp Đơn Giản - Rh (Rh Simple)`"
+
+msgid "Gamma :guilabel:`Rh Simple`"
+msgstr "Gamma [Gama] :guilabel:`Phương Pháp Đơn Giản - Rh (Rh Simple)`"
+
+msgid "Alpha Convert Node"
+msgstr "Nút Chuyển Đổi Alpha [Alpha Convert Node]"
+
+msgid "To Premultiplied"
+msgstr "Thành Alpha Nhân Trước [To Premultiplied]"
+
+msgid "To Straight"
+msgstr "Thành Alpha Thẳng [To Straight]"
+
+msgid "Alpha Over Node"
+msgstr "Nút Alpha Chồng Lên [Alpha Over Node]"
+
+msgid "Background"
+msgstr "Nền Sau [Background]"
+
+msgid "Foreground"
+msgstr "Tròn [Round]"
+
+msgid "Over"
+msgstr "Chồng Lên [Over]"
+
+msgid "Disjoint Over"
+msgstr "Chồng Lên Tách Rời [Disjoint Over]"
+
+msgid "Conjoint Over"
+msgstr "Chồng Lên Liền Kề [Conjoint Over]"
+
+msgid "Straight Alpha"
+msgstr "Straight Alpha [Alpha Thẳng]"
+
+msgid "Fade In"
+msgstr "Phai Mờ Dần Từ Ngoài Vào [fade In]"
+
+msgid "Blackbody Node"
+msgstr "Nút Vật Đen [Blackbody Node]"
+
+msgid "Color Ramp Node"
+msgstr "Nút Dốc Màu [Color Ramp Node]"
+
+msgid "Color Ramp"
+msgstr "Dốc Màu [Color Ramp]"
+
+msgid "Alpha"
+msgstr ""
+
+msgid "Creating an Alpha Mask"
+msgstr "Tạo Màn Chắn Lọc Alpha [Creating An Alpha Mask]"
+
+msgid "Colorizing an Image"
+msgstr "Tô Màu một Hình Ảnh [Colorizing An Image]"
+
+msgid "Combine Color Node"
+msgstr "Nút Kết Hợp Màu [Combine Color Node]"
+
+msgid "RGB"
+msgstr ""
+
+msgid "Color Space"
+msgstr "Không Gian Màu Sắc [Color Space]"
+
+msgid "Blur Alpha"
+msgstr "Làm Nhòe Mờ Alpha [Blur Alpha]"
+
+msgid "Increase Luminance"
+msgstr "Tăng Mức Chiếu Sáng [Increase Luminance]"
+
+msgid "From, To"
+msgstr "Từ, Tới [From, To]"
+
+msgid "Convert to Display Node"
+msgstr "Chuyển Đổi thành Khung Lưới [Convert To Mesh Plane]"
+
+msgid "Look"
+msgstr "Dáng Vẻ/Phong Cách/Cảm Quan [Look]"
+
+msgid "Depth Combine Node"
+msgstr "Nút Kết Hợp Z [Z Combine Node]"
+
+msgid "Depth A"
+msgstr "Độ Sâu A [Depth A]"
+
+msgid "Depth B"
+msgstr "Độ Sâu B [Depth B]"
+
+msgid "Use Alpha"
+msgstr "Sử Dụng Alpha [Use Alpha]"
+
+msgid "Anti-Alias"
+msgstr "Khử Răng Cưa [Anti-Alias]"
+
+msgid "Result"
+msgstr "Kết Quả [Result]"
+
+msgid "Depth"
+msgstr "Chiều/Độ Sâu [Depth]"
+
+msgid "Color Nodes"
+msgstr "Nút Màu Sắc [Color Nodes]"
+
+msgid "Invert Color Node"
+msgstr "Nút Đảo Nghịch Màu Sắc [Invert Color Node]"
+
+msgid "Invert Color"
+msgstr "Đảo Nghịch Màu [Inverse Color]"
+
+msgid "Invert Alpha"
+msgstr "Đảo Ngược Alpha [Invert Alpha]"
+
+msgid "Factor Mode (Vector only)"
+msgstr "Chế Độ Hệ Số (Duy Vectơ) [Factor Mode (Vector only)]"
+
+msgid "Mix (Color only)"
+msgstr "Hòa Trộn (Duy Màu Sắc) [Mix (Color only)]"
+
+msgid "Clamp Factor"
+msgstr "Hạn Định Hệ Số [Clamp Factor]"
+
+msgid "Clamp Result (Color only)"
+msgstr "Hạn Định Kết Quả (Duy Màu Sắc) [Clamp Result (Color only)]"
+
+msgid "Watermark Images"
+msgstr "Hình Ảnh Thủy Ấn [Watermark Images]"
+
+msgid "Encoding your Watermark in an Image"
+msgstr "Mã Hóa Thủy Ấn của bạn trong một Hình Ảnh [Encoding your Watermark in an Image]"
+
+msgid "Decoding an Image for your Watermark"
+msgstr "Giải Mã một Hình Ảnh để tìm Thủy Ấn của bạn [Decoding an Image for your Watermark]"
+
+msgid "RGB to BW Node"
+msgstr "Nút RGB sang Trắng/Đen [RGB to BW Node]"
+
+msgid "Separate Color Node"
+msgstr "Nút Phân Tách Màu Sắc [Separate Color Node]"
+
+msgid "Set Alpha Node"
+msgstr "Nút Đặt Alpha [Set Alpha Node]"
+
+msgid "Apply Mask"
+msgstr "Áp Dụng Chắn Lọc [Apply Mask]"
+
+msgid "Replace Alpha"
+msgstr "Thay Thế Alpha [Replace Alpha]"
+
+msgid "Fade To Black"
+msgstr "Phai Mờ Dần sang Màu Đen [Fade To Black]"
+
+msgid "Fade In a Title"
+msgstr "Làm Rõ Dần Tiêu Đề [Fade In A Title]"
+
+msgid "Colorizing a BW Image"
+msgstr "Tô Màu một Hình Ảnh Trắng/Đen [Colorizing A BW Image]"
+
+msgid "Creative Nodes"
+msgstr "Các Nút Đường Cong [Curve Nodes]"
+
+msgid "Size"
+msgstr "Kích Thước [Size]"
+
+msgid "Sharpness"
+msgstr "Độ Sắc Nét/Nhọn [Sharpness]"
+
+msgid "Eccentricity"
+msgstr "Độ Lệch Tâm [Eccentricity]"
+
+msgid "High Precision :guilabel:`Classic`"
+msgstr "Độ Chính Xác Cao [High Precision] :guilabel:`Kinh-Điển (Classic)`"
+
+msgid "Pixelate Node"
+msgstr "Nút Làm Thô Điểm Ảnh [Pixelate Node]"
+
+msgid "Posterize"
+msgstr "Áp Phích Hóa [Posterize]"
+
+msgid "Sepia Node"
+msgstr "Nút Gam Nâu Đen [Sepia Node]"
+
+msgid "Tone"
+msgstr "Tông Màu [Tone]"
+
+msgid "Split Toning Node"
+msgstr "Nút Tách Tông Màu [Split Toning Node]"
+
+msgid "Highlights"
+msgstr "Điểm Nhấn [Highlights]"
+
+msgid "Factor Highlights"
+msgstr "Hệ Số Điểm Nhấn [Highlights]"
+
+msgid "Shadows"
+msgstr "Bóng Tối [Shadows]"
+
+msgid "Factor Shadows"
+msgstr "Hệ Số Bóng Tối [Factor Shadows]"
+
+msgid "Transition"
+msgstr "Chuyển Cảnh/Tiếp [Transition]"
+
+msgid "Smoothness"
+msgstr "Độ Mịn Màng/Mềm Mại [Smoothness]"
+
+msgid "Tune Image Node"
+msgstr "Nút Tinh Chỉnh Hình Ảnh [Tune Image Node]"
+
+msgid "Color Boost"
+msgstr "Tăng Cường Màu [Color Boost]"
+
+msgid "Clarity"
+msgstr "Độ Rõ Nét [Clarity]"
+
+msgid "Detail"
+msgstr "Chi Tiết [Detail]"
+
+msgid "Preserve Colors"
+msgstr "Đảo Nghịch Màu [Reverse Colors]"
+
+msgid "Unsharp Mask Node"
+msgstr "Nút Màn Chắn Lọc [Mask Node]"
+
+msgid "Radius"
+msgstr "Bán Kính [Radius]"
+
+msgid "Threshold"
+msgstr "Ngưỡng [Threshold]"
+
+msgid "Anti-Aliasing Node"
+msgstr "Nút Khử Răng Cưa [Anti-aliasing Node]"
+
+msgid "Contrast Limit"
+msgstr "Giới Hạn Tương Phản [Contrast Limit]"
+
+msgid "Corner Rounding"
+msgstr "Làm Tròn Góc [Corner Rounding]"
+
+msgid "Bilateral Blur Node"
+msgstr "Nút làm Nhòe Mờ Song Phương [Bilateral Blur Node]"
+
+msgid "Determinator"
+msgstr "Định Vị [Determinator]"
+
+msgid "Bilateral smoothed Ambient Occlusion. `blend-file example <https://archive.blender.org/wiki/2015/uploads/2/2a/Bilateral_blur_example_01.blend>`__"
+msgstr "Tính Hấp Thụ Môi Trường được Làm Mịn Song Phương [Bilateral smoothed Ambient Occlusion]. `ví dụ tập tin blend [blend-file example] <https://archive.blender.org/wiki/2015/uploads/2/2a/Bilateral_blur_example_01.blend>`__"
+
+msgid "Blur Node"
+msgstr "Nút làm Nhòe Mờ [Blur Node]"
+
+msgid "Flat"
+msgstr "Phẳng Bẹt [Flat]"
+
+msgid "Tent"
+msgstr "Hình Lều [Tent]"
+
+msgid "Quadratic"
+msgstr "Bình Phương [Quadratic]"
+
+msgid "Cubic"
+msgstr "Lập Phương/Bậc Ba [Cubic]"
+
+msgid "Gaussian"
+msgstr "Gauss [Gaussian]"
+
+msgid "Fast Gaussian"
+msgstr "Guass Nhanh [Fast Gaussian]"
+
+msgid "Catmull-Rom"
+msgstr "Catmull-Rom Lập Phương [Catmull-Rom]"
+
+msgid "Mitch"
+msgstr "Cao Độ [Mitch]"
+
+msgid "Extend Bounds"
+msgstr "Nới Rộng Đường Biên [Extend Bounds]"
+
+msgid "Separable"
+msgstr "Tách Rời [Separate]"
+
+msgid "Bokeh Blur Node"
+msgstr "Nút Nhòe Mờ Bokeh"
+
+msgid "Bokeh"
+msgstr "Nhòe Bokeh [Bokeh]"
+
+msgid "Bounding Box"
+msgstr "Bounding Box [Khung Hộp Viền]"
+
+msgid "Defocus Node"
+msgstr "Nút Phi Hội Tụ [Defocus Node]"
+
+msgid "Bokeh Type"
+msgstr "Loại Nhòe Mờ Bokeh"
+
+msgid "F-Stop"
+msgstr "Khẩu Độ [F-Stop]"
+
+msgid "Max Blur"
+msgstr "Nhòe Tối Đa [Max Blur]"
+
+msgid "No Z-buffer"
+msgstr "Không Có Bộ Đệm Z [No Z-buffer]"
+
+msgid "Z Scale"
+msgstr "Tỷ Lệ Z [Z Scale]"
+
+msgid "No Z-Buffer Examples"
+msgstr "Những Ví Dụ về Không Có Bộ Đệm Z [No Z-buffer Examples]"
+
+msgid "Camera Settings"
+msgstr "Các Sắp Đặt của Máy Quay Phim [Camera Settings]"
+
+msgid "Hints"
+msgstr "Gợi Ý [Hints]"
+
+msgid "Edge Artifacts"
+msgstr "Giả Tượng Cạnh [Edge Artifacts]"
+
+msgid "Aliasing at Low f-Stop Values"
+msgstr "Chống Răng Chưa tại các giá trị Khẩu Độ Thấp [Aliasing at Low f-Stop Values]"
+
+msgid "Directional Blur Node"
+msgstr "Nút làm Nhòe Mờ Hữu Hướng [Directional Blur Node]"
+
+msgid "Samples"
+msgstr "Lượng Mẫu Vật [Samples]"
+
+msgid "Center"
+msgstr "Trung Tâm [Center]"
+
+msgid "Translation"
+msgstr "Dịch Chuyển/Phiên Dịch [Translation]"
+
+msgid "Amount"
+msgstr "Số Lượng [Amount]"
+
+msgid "Direction"
+msgstr "Chiều Hướng [Direction]"
+
+msgid "Speed"
+msgstr "Tốc Độ [Speed]"
+
+msgid "Shutter"
+msgstr "Cửa Trập [Shutter]"
+
+msgid "Convolve Node"
+msgstr "Nút Hình Nón [Cone Node]"
+
+msgid "Kernel"
+msgstr "Tinh Chỉnh Khoảng Cách Ký Tự [Kerning]"
+
+msgid "Normalize Kernel"
+msgstr "Nút Bình Thường Hóa [Normalize Node]"
+
+msgid "Kernel Data Type"
+msgstr "Kiểu Dữ Liệu [Data Type]"
+
+msgid "Denoise Node"
+msgstr "Nút Khử Nhiễu [Denoise Node]"
+
+msgid "Albedo"
+msgstr "Suất Phản Chiếu [Albedo]"
+
+msgid "HDR"
+msgstr "HIGH DYNAMIC RANGE: PHẠM VI ĐỘNG LÝ RỘNG"
+
+msgid "Prefilter"
+msgstr "Bộ Lọc Trước [Prefilter]"
+
+msgid "Fast"
+msgstr "Nhanh [Fast]"
+
+msgid "Accurate"
+msgstr "Chính Xác [Accurate]"
+
+msgid "Quality"
+msgstr "Chất Lượng [Quality]"
+
+msgid "Follow Scene"
+msgstr "Đi Theo Cảnh [Follow Scene]"
+
+msgid "High"
+msgstr "Cao [High]"
+
+msgid "Despeckle Node"
+msgstr "Nút Khử Chấm Lốm Đốm [Despeckle Node]"
+
+msgid "Color Threshold"
+msgstr "Ngưỡng Màu Sắc cho Phép [Color Threshold]"
+
+msgid "Neighbor Threshold"
+msgstr "Ngưỡng Ánh Sáng [Light Threshold]"
+
+msgid "Dilate/Erode Node"
+msgstr "Nút Giãn ra/Xói Mòn [Dilate/Erode Node]"
+
+msgid "Falloff Size :guilabel:`Threshold`"
+msgstr "Kích Thước Bước [Step Size] :guilabel:`Duy Cycles (Cycles Only)`"
+
+msgid "Falloff :guilabel:`Feather`"
+msgstr "Hệ Số [Factor] :guilabel:`Chế độ hệ số (Factor mode)`"
+
+msgid "Filter Node"
+msgstr "Nút Thanh Lọc [Filter Node]"
+
+msgid "Soften"
+msgstr "Làm Mềm Mại [Soften]"
+
+msgid "Box Sharpen"
+msgstr "Hình Hộp Sắc Cạnh"
+
+msgid "Diamond Sharpen"
+msgstr "Hình Kim Cương Sắc Cạnh [Diamond Sharpen]"
+
+msgid "Shadow"
+msgstr "Ngả/Bóng Tối [Shadow]"
+
+msgid "Glare Node"
+msgstr "Nút Lóe Sáng [Glare Node]"
+
+msgid "Glare Type"
+msgstr "Thể Loại Lóe Sáng [Glare Type]"
+
+msgid "Bloom"
+msgstr "Lóa Sáng"
+
+msgid "Ghosts"
+msgstr "Ảo Ảnh [Ghosts]"
+
+msgid "Streaks"
+msgstr "Vệt Sáng [Streaks]"
+
+msgid "Fog Glow"
+msgstr "Hừng Sáng Sương Mù [Fog Glow]"
+
+msgid "Simple Star"
+msgstr "Ngôi Sao Đơn Giản [Simple Star]"
+
+msgid "Sun Beams"
+msgstr "Nút Tia Nắng [Sun Beams Node]"
+
+msgid "Medium"
+msgstr "Trung Vị [Median]"
+
+msgid "Low"
+msgstr "Thấp [Low]"
+
+msgid "Clamp"
+msgstr "Clamp [Hạn Định]"
+
+msgid "Maximum"
+msgstr "Tối Đa [Maximum]"
+
+msgid "Strength"
+msgstr "Độ Đậm/Sức Mạnh/Cường Độ [Strength]"
+
+msgid "Glare"
+msgstr "Thông Thường [Regular]"
+
+msgid "Size :guilabel:`Bloom` :guilabel:`Fog Glow` :guilabel:`Sun Beams`"
+msgstr "Thêm [Add] :guilabel:`Địa Điểm/Vị Trí [Location]` :guilabel:`Xoay Chiều (Rotation)`"
+
+msgid "Streaks :guilabel:`Streaks`"
+msgstr "Kéo Giãn IK [IK Stretch] :guilabel:`Thanh Trượt [Slider]`"
+
+msgid "Streaks Angle :guilabel:`Streaks`"
+msgstr "Chỉ Số của Luồng [Stream Index] :guilabel:`Dải Phim [Movie Strip]`"
+
+msgid "Diagonal :guilabel:`Simple Star`"
+msgstr "Bên Ngoài [Outer] :guilabel:`Chế Độ Đơn Giản (Simple Mode)`"
+
+msgid "Sun Position :guilabel:`Sun Beams`"
+msgstr "Độ Chuẩn Xác [Precision] :guilabel:`Duy Cycles (Cycles Only)`"
+
+msgid "Jitter :guilabel:`Sun Beams`"
+msgstr "Độ Chuẩn Xác [Precision] :guilabel:`Duy Cycles (Cycles Only)`"
+
+msgid "Kernel Data Type :guilabel:`Kernel`"
+msgstr "Đường Kính [Diameter] :guilabel:`Mie`"
+
+msgid "Kernel :guilabel:`Kernel`"
+msgstr "Chỉ Số của Luồng [Stream Index] :guilabel:`Dải Phim [Movie Strip]`"
+
+msgid "Filter Nodes"
+msgstr "Nút Thanh Lọc [Filter Nodes]"
+
+msgid "Inpaint Node"
+msgstr "Nút Sơn Nội [Inpaint Node]"
+
+msgid "Mask To SDF Node"
+msgstr "Nút khung Lưới thành Đường Cong [Mesh To Curve Node]"
+
+msgid "SDF"
+msgstr "BIDIRECTIONAL SCATTERING DISTRIBUTION FUNCTION: HÀM PHÂN BỔ TÁN XẠ HAI CHIỀU"
+
+msgid "Nearest Pixel"
+msgstr "Mặt Gần Nhất [Nearest Face]"
+
+msgid "Group"
+msgstr "Nhóm [Group]"
+
+msgid "Group Input"
+msgstr "Đầu Vào Nhóm [Group Input]"
+
+msgid "Group Output"
+msgstr "Đầu Ra Nhóm [Group Output]"
+
+msgid "Node Groups"
+msgstr "Nhóm Nút [Node Groups]"
+
+msgid "Blank Image Node"
+msgstr "Nút Hình Nhòe Mờ Bokeh"
+
+msgid "Bokeh Image Node"
+msgstr "Nút Hình Nhòe Mờ Bokeh"
+
+msgid "Flaps"
+msgstr "Số Cánh [Flaps]"
+
+msgid "Roundness"
+msgstr "Độ Tròn [Roundness]"
+
+msgid "Catadioptric Size"
+msgstr "Khúc Phản Xạ [Catadioptric]"
+
+msgid "Color Shift"
+msgstr "Bộ Màu Sắc [Color Set]"
+
+msgid "Boolean Node"
+msgstr "Nút Lôgic Bool [Boolean Node]"
+
+msgid "Boolean"
+msgstr "Boolean [Lôgic Bool]"
+
+msgid "Font"
+msgstr "Phông [Font]"
+
+msgid "Constant"
+msgstr "Hằng Số/Đồng Đều/Bất Biến [Constant]"
+
+msgid "Integer Node"
+msgstr "Nút Số Nguyên [Integer Node]"
+
+msgid "Integer"
+msgstr "Số Nguyên [Integer]"
+
+msgid "Dimensions"
+msgstr "Kích Thước/Chiều [Dimensions]"
+
+msgid "Normal Node"
+msgstr "Nút Pháp Tuyến [Normal Node]"
+
+msgid "Normal Direction"
+msgstr "Chiều Hướng Pháp Tuyến [Normal Direction]"
+
+msgid "Color Node"
+msgstr "Nút Màu Sắc [Color Node]"
+
+msgid "String Node"
+msgstr "Nút Chuỗi Ký Tự [String Node]"
+
+msgid "Value Node"
+msgstr "Nút Giá Trị [Value Node]"
+
+msgid "Vector Node"
+msgstr "Nút Véctơ [Vector Node]"
+
+msgid "Group Input Node"
+msgstr "Nút Đầu Ra AOV."
+
+msgid "Image Node"
+msgstr "Nút Hình Ảnh [Image Node]"
+
+msgid "Auto-Refresh"
+msgstr "Tự Động Làm Tươi Mới Lại [Auto Refresh]"
+
+msgid "Image Coordinates Node"
+msgstr "Nút Tọa Độ [Coordinates Node]"
+
+msgid "Normalized"
+msgstr "Bình Thường Hóa [Normalized]"
+
+msgid "Pixel"
+msgstr "Pixel [Điểm Ảnh]"
+
+msgid "Image Info Node"
+msgstr "Nút Thông Tin Hình Ảnh [Image Info Node]"
+
+msgid "Mask Node"
+msgstr "Nút Màn Chắn Lọc [Mask Node]"
+
+msgid "Size Source"
+msgstr "Thanh Lọc Nguồn [Filter Source]"
+
+msgid "Scene Size"
+msgstr "Kích Thước Cảnh [Scene Size]"
+
+msgid "Fixed"
+msgstr "Cố Định [Fixed]"
+
+msgid "Fixed/Scene"
+msgstr "Số Lượng Cố Định [Fixed Count]"
+
+msgid "Motion Blur"
+msgstr "Motion Blur [làm Nhòe Mờ Chuyển Động]"
+
+msgid "Masks"
+msgstr "Màn Chắn Lọc [Masks]"
+
+msgid "Movie Clip Node"
+msgstr "Nút Đoạn Phim Quay [Movie Clip Node]"
+
+msgid "Movie Clip"
+msgstr "Đoạn Phim [Movie Clip]"
+
+msgid "Offset X"
+msgstr "Dịch Chuyển X [Offset X]"
+
+msgid "Offset Y"
+msgstr "Dịch Chuyển Y [Offset Y]"
+
+msgid "Active Camera"
+msgstr "Máy Quay Phim đang Hoạt Động [Active Camera]"
+
+msgid "Camera Info Node"
+msgstr "Nút Thông Tin Hình Ảnh [Image Info Node]"
+
+msgid "Projection Matrix"
+msgstr "The Phóng Chiếu Ma Trận."
+
+msgid "Focal Length"
+msgstr "Tiêu Cự"
+
+msgid "Sensor"
+msgstr "Bộ Cảm Biến [Sensor]"
+
+msgid "Clip Start"
+msgstr "Điểm Cắt Xén Khởi Đầu/Kết Thúc [Clip Start/End]"
+
+msgid "Clip End"
+msgstr "Trình Đơn [Clip Menu]"
+
+msgid "Focus Distance"
+msgstr "Khoảng Cách Hội Tụ [Focus Distance]"
+
+msgid "Orthographic Scale"
+msgstr "Tỷ Lệ của Phép Chiếu Trực Giao [Orthographic Scale]"
+
+msgid "Object Info Node"
+msgstr "Nút Thông Tin Đối Tượng [Object Info Node]"
+
+msgid "Render Layers Node"
+msgstr "Nút Tầng Lớp Kết Xuất [Render Layers Node]"
+
+msgid "View Layer"
+msgstr "Tầng Góc Nhìn [View Layer]"
+
+msgid "Render pass sockets"
+msgstr "Những ổ cắm cho các lượt kết xuất [render passes sockets]"
+
+msgid "Scene Time Node"
+msgstr "Nút Thời Gian Cảnh [Scene Time Node]"
+
+msgid "Time Curve Node"
+msgstr "Nút Đường Cong Thời Gian [Time Curve Node]"
+
+msgid "Sequencer Strip Info Node"
+msgstr "Dải của Trình Phối Hình [Sequencer Strips]"
+
+msgid "Alignment"
+msgstr "Căn Chỉnh [Alignment]"
+
+msgid "Left"
+msgstr "Trái [Left]"
+
+msgid "Right"
+msgstr "Phải [Right]"
+
+msgid "Justify"
+msgstr "Canh Đều [Justify]"
+
+msgid "Flush"
+msgstr "Ngang bằng [Flush]"
+
+msgid "Top"
+msgstr "Đỉnh [Top]"
+
+msgid "Top Baseline"
+msgstr "Đường Cơ Sở Đỉnh [Top Baseline]"
+
+msgid "Middle"
+msgstr "Giữa [Middle]"
+
+msgid "Bottom Baseline"
+msgstr "Đường Cơ Sở Đáy [Bottom Baseline]"
+
+msgid "Bottom"
+msgstr "Đáy [Bottom]"
+
+msgid "Wrap"
+msgstr "Bao Bọc trong Khoảng/Đảo Chiều [Wrap]"
+
+msgid "Width"
+msgstr "Chiều Rộng [Width]"
+
+msgid "Channel Key Node"
+msgstr "Nút Kênh Khóa [Channel Key Node]"
+
+msgid "Minimum"
+msgstr "Tối Thiểu [Minimum]"
+
+msgid "Key Channel"
+msgstr "Kênh Khóa [Key Channel]"
+
+msgid "Limit Method"
+msgstr "Phương Pháp Hạn Chế [Limit Method]"
+
+msgid "Single"
+msgstr "Đơn/một [Single]"
+
+msgid "Limit Channel"
+msgstr "Kênh để Hạn Chế [Limiting Channel]"
+
+msgid "Matte"
+msgstr "Matte [Lớp Vẽ Lồng]"
+
+msgid "Chroma Key Node"
+msgstr "Nút Khóa Lọc Màu [Chroma Key Node]"
+
+msgid "Key Color"
+msgstr "Màu Khóa [Key Color]"
+
+msgid "Color Key Node"
+msgstr "Nút Khóa Màu [Color Key Node]"
+
+msgid "Color Spill Node"
+msgstr "Nút Màu Tràn/Vãi [Color Spill Node]"
+
+msgid "Spill Channel"
+msgstr "Kênh Chống Tràn Vãi [Despill Channel]"
+
+msgid "Simple"
+msgstr "Đơn Giản [Simple]"
+
+msgid "Limit Channel :guilabel:`Simple`"
+msgstr "Bên Trong [Inner] :guilabel:`Chế Độ Đơn Giản (Simple Mode)`"
+
+msgid "Limit Strength"
+msgstr "Sức Lực Mục Tiêu [Goal Strength]"
+
+msgid "Spill Strength"
+msgstr "Sức Mạnh của Mục Tiêu Đính Ghim [Pin Goal Strength]"
+
+msgid "Difference Key Node"
+msgstr "Nút Khóa Khác Biệt [Difference Key Node]"
+
+msgid "Image 1"
+msgstr "Hình Ảnh [Image]"
+
+msgid "Image 2"
+msgstr "Hình Ảnh [Image]"
+
+msgid "Tolerance"
+msgstr "Dung Sai [Tolerance]"
+
+msgid "Distance Key Node"
+msgstr "Nút Khoảng Cách Khóa [Distance Key Node]"
+
+msgid "Keying Node"
+msgstr "Nút Khóa Hóa [Keying Node]"
+
+msgid "Preprocess"
+msgstr "Tiền Xử Lý [Preprocessed]"
+
+msgid "Blur Size"
+msgstr "Kích Thước Hình Cầu [Ball Size]"
+
+msgid "Key"
+msgstr "Khóa [Key]"
+
+msgid "Tweak"
+msgstr "Hiệu Chỉnh [Tweak]"
+
+msgid "Black Level"
+msgstr "Mức Độ Đen."
+
+msgid "White Level"
+msgstr "Mức Độ Trắng."
+
+msgid "Edges"
+msgstr "Cạnh [Edges]"
+
+msgid "Garbage Matte"
+msgstr "Lớp Vẽ Lồng Loại Bỏ [Garbage Matte]"
+
+msgid "Core Matte"
+msgstr "Lớp Vẽ Lồng Cốt Lõi [Core Matte]"
+
+msgid "Postprocess"
+msgstr "Xử Lý Hậu Kỳ [Post-processing]"
+
+msgid "Dilate Size"
+msgstr "Cỡ Lọc [Filter Size]"
+
+msgid "Feather Size"
+msgstr "Cỡ Lọc [Filter Size]"
+
+msgid "Feather Falloff"
+msgstr "Suy Giảm Dần của Mép Nhòe [Feather Falloff]"
+
+msgid "Despill"
+msgstr "Chống Tràn Vãi [Unspill]"
+
+msgid "Keying Screen Node"
+msgstr "Nút Khóa Hóa Màn Hình [Keying Screen Node]"
+
+msgid "Tracking Object"
+msgstr "Đối Tượng Giám Sát [Tracking Object]"
+
+msgid "Screen"
+msgstr "Màn Hình [Screen]"
+
+msgid "Luminance Key Node"
+msgstr "Nút Khóa về Độ Sáng [Luminance Key Node]"
+
+msgid "Layout Nodes"
+msgstr "Nút Bố Trí [Layout Nodes]"
+
+msgid "Box Mask Node"
+msgstr "Nút Màn Chắn Lọc Hình Hộp [Box Mask Node]"
+
+msgid "Mask Type"
+msgstr "Thể Loại Màn Chắn Lọc [Mask Type]"
+
+msgid "Subtract"
+msgstr "Khấu Trừ [Subtract]"
+
+msgid "Multiply"
+msgstr "Nhân [Multiply]"
+
+msgid "Not"
+msgstr "Không/Không Phải/Nghịch/Phủ Định [Not]"
+
+msgid "Cryptomatte Node"
+msgstr "Nút Lớp Vẽ Lồng Bí Mật [Cryptomatte Node]"
+
+msgid "Cryptomatte Layer"
+msgstr "Tầng Lớp Vẽ Lồng Bí Mật [Cryptomatte Layer]"
+
+msgid "Matte ID"
+msgstr "ID của Lớp Vẽ Lồng [Matte ID]"
+
+msgid "Pick"
+msgstr "Chọn [Pick]"
+
+msgid "Typical Usage"
+msgstr "Cách Sử Dụng Cơ Bản [Basic Usage]"
+
+msgid "Cryptomatte Node (Legacy)"
+msgstr "Nút Lớp Vẽ Lồng Bí Mật [Lỗi Thời] [Cryptomatte Node [Legacy]]"
+
+msgid "Crypto Passes"
+msgstr "Các Lượt Bí Mật [Crypto Passes]"
+
+msgid "Add/Remove"
+msgstr "Thêm/Xóa [Add/Remove]"
+
+msgid "Adding/Removing Layers"
+msgstr "Thêm/Xóa Tầng Lớp [Adding/Removing Layers]"
+
+msgid "Double Edge Mask Node"
+msgstr "Nút Màn Chắn Lọc Đôi Cạnh [Double Edge Mask Node]"
+
+msgid "Outer Mask"
+msgstr "Màn Chắn Lọc Ngoại [Outer Mask]"
+
+msgid "Inner Mask"
+msgstr "Màn Chắn Lọc Nội [Inner Mask]"
+
+msgid "Images Edges"
+msgstr "Khung Lưới Cạnh."
+
+msgid "Only Inside Outer"
+msgstr "Chọn ngoài [Select Outer]"
+
+msgid "Ellipse Mask Node"
+msgstr "Nút Màn Chắn Lọc Hình Elip [Ellipse Mask Node]"
+
+msgid "Operation"
+msgstr "Thao Tác [Operation]"
+
+msgid "ID Mask Node"
+msgstr "Nút Chắn Lọc ID [ID Mask Node]"
+
+msgid "ID Value"
+msgstr "Giá Trị ID [ID Value]"
+
+msgid "Index"
+msgstr "Chỉ Số [Index]"
+
+msgid ":term:`Anti-Aliasing`"
+msgstr "Khử Răng Cưa [Anti-aliasing]"
+
+msgid "Enable Output Node"
+msgstr "Nút Xuất ra Tập Tin [File Output Node]"
+
+msgid "Enable"
+msgstr "Bật [Enable]"
+
+msgid "File Output Node"
+msgstr "Nút Xuất ra Tập Tin [File Output Node]"
+
+msgid "File Name"
+msgstr "Tên Tập Tin [File Name]"
+
+msgid "Media Type"
+msgstr "Kiểu Ấn Định [Map Type]"
+
+msgid "Multi-Layer EXR"
+msgstr "Định Dạng Đa Tầng Lớp"
+
+msgid "Node Format"
+msgstr "Định Dạng Tập Tin"
+
+msgid "Images/Layers"
+msgstr "Tầng Màn Chắn Lọc [Mask Layers]"
+
+msgid "Override Node Format"
+msgstr "Vượt Quyền Pháp Tuyến [Override Normals]"
+
+msgid "Item Format"
+msgstr "Định Dạng Tập Tin"
+
+msgid "Output Paths"
+msgstr "Đường Dẫn Đầu Ra"
+
+msgid "File Extensions"
+msgstr "Lấy Trình Mở Rộng [Get Extensions]"
+
+msgid "Viewer Node"
+msgstr "Nút Quan Sát [Viewer Node]"
+
+msgid "Keyboard Shortcuts"
+msgstr "Đường Phím Tắt [Keyboard Shortcuts]"
+
+msgid "Using the Image Editor"
+msgstr "Sử dụng Trình Biên Soạn Hình Ảnh [Using The Image Editor]"
+
+msgid "Brick Texture Node"
+msgstr "Nút Chất Liệu Gạch [Brick Texture Node]"
+
+msgid "Color 1/2"
+msgstr "Màu Sắc 1/2 [Color 1/2]"
+
+msgid "Mortar"
+msgstr "Vữa [Mortar]"
+
+msgid "Mortar Size"
+msgstr "Kích Thước Vữa [Mortar Size]"
+
+msgid "Mortar Smooth"
+msgstr "Vữa Mịn [Mortar Smooth]"
+
+msgid "Bias"
+msgstr "Thiên Lệch [Bias]"
+
+msgid "Brick Width"
+msgstr "Chiều Rộng của Gạch [Brick Width]"
+
+msgid "Row Height"
+msgstr "Chiều Cao của Hàng [Row Height]"
+
+msgid "Frequency"
+msgstr "Tần Số [Frequency]"
+
+msgid "Squash"
+msgstr "Nén Ép [Squash]"
+
+msgid "Checker Texture Node"
+msgstr "Nút Chất Liệu Bàn Cờ [Checker Texture Node]"
+
+msgid "Color1, Color 2"
+msgstr "Màu 1, Màu 2 [Color1, Color 2]"
+
+msgid "Phase"
+msgstr "Pha [Sóng] [Phase]"
+
+msgid "Intensity"
+msgstr "Cường Độ [Intensity]"
+
+msgid "Gradient Texture Node"
+msgstr "Nút Chất Liệu Dốc Màu [Gradient Texture Node]"
+
+msgid "Gradient Type"
+msgstr "Thể Loại Dốc Màu [Gradient Type]"
+
+msgid "Linear"
+msgstr "Tuyến Tính [Linear]"
+
+msgid "Easing"
+msgstr "Chậm Rãi [Easing]"
+
+msgid "Diagonal"
+msgstr "Chéo Góc [Diagonal]"
+
+msgid "Spherical"
+msgstr "Hình Cầu [Spherical]"
+
+msgid "Quadratic Sphere"
+msgstr "Hình Cầu Bậc Hai [Quadratic Sphere]"
+
+msgid "Radial"
+msgstr "Tỏa Tròn [Radial]"
+
+msgid "Texture Nodes"
+msgstr "Các Nút Chất Liệu [Texture Nodes]"
+
+msgid "Magic Texture Node"
+msgstr "Nút Chất Liệu Ảo Thuật [Magic Texture Node]"
+
+msgid "Distortion"
+msgstr "Biến Dạng [Distortion]"
+
+msgid "Noise Texture Node"
+msgstr "Nút Chất Liệu Nhiễu [Noise Texture Node]"
+
+msgid "Lacunarity"
+msgstr "Độ Khuyết Rỗng [Lacunarity]"
+
+msgid "Multifractal"
+msgstr "Đa Phân Dạng [Multifractal]"
+
+msgid "Hybrid Multifractal"
+msgstr "Đa Phân Dạng Lai Ghép [Hybrid Multifractal]"
+
+msgid "Ridged Multifractal"
+msgstr "Đa Phân Dạng Nhấp Nhô [Ridged Multifractal]"
+
+msgid "Hetero Terrain"
+msgstr "Địa Hình Dị Dạng"
+
+msgid "Voronoi Texture Node"
+msgstr "Nút Chất Liệu Voronoi [Voronoi Texture Node]"
+
+msgid "Exponent"
+msgstr "Lũy Thừa [Exponent]"
+
+msgid "Randomness"
+msgstr "Độ Ngẫu Nhiên [Randomness]"
+
+msgid "Feature"
+msgstr "Nét Đặc Trưng [Feature]"
+
+msgid "Smooth F1"
+msgstr "Làm Mịn F1 [Smooth F1]"
+
+msgid "Distance to Edge"
+msgstr "Khoảng cách tới Cạnh [Distance To Edge]"
+
+msgid "N-Sphere Radius"
+msgstr "Bán Kính Hình Cầu-n [N-sphere Radius]"
+
+msgid "Distance Metric"
+msgstr "Thang Đo Khoảng Cách [Distance Metric]"
+
+msgid "Euclidean"
+msgstr "Euclid [Euclidean]"
+
+msgid "Normalize"
+msgstr "Bình Thường Hóa [Normalize]"
+
+msgid "Wave Texture Node"
+msgstr "Nút Chất Liệu Sóng [Wave Texture Node]"
+
+msgid "Detail Scale"
+msgstr "Tỷ Lệ Chi Tiết [Detail Scale]"
+
+msgid "Phase Offset"
+msgstr "Dịch Chuyển Pha Sóng [Phase Offset]"
+
+msgid "Bands/Rings Direction"
+msgstr "Hướng của Đường Vằn/Hình Nhẫn [Bands/Rings Direction]"
+
+msgid "Wave Profile"
+msgstr "Mặt Cắt của Sóng [Wave Profile]"
+
+msgid "Saw"
+msgstr "Hình Răng Cưa [Saw]"
+
+msgid "Sine"
+msgstr "Sin [Sine]"
+
+msgid "White Noise Texture Node"
+msgstr "Nút Chất Liệu Nhiễu Trắng [White Noise Texture Node]"
+
+msgid "Plane Track Deform Node"
+msgstr "Nút Biến Dạng Giám Sát Bình Diện [Plane Track Deform Node]"
+
+msgid "Plane Track"
+msgstr "Giám Sát Bình Diện [Plane Track]"
+
+msgid "Plane"
+msgstr "Bình Diện [Plane]"
+
+msgid "Using Image Output"
+msgstr "Sử Dụng Đầu Ra Hình Ảnh [Using Image Output]"
+
+msgid "Using Plane Output"
+msgstr "Sử Dụng Đầu Ra Bình Diện [Using Plane Output]"
+
+msgid "Using Image Output vs Using Original Image"
+msgstr "Sử dụng Đầu Ra hình ảnh đối hình ảnh Gốc [Using Image Output vs Using Original Image]"
+
+msgid "Stabilize 2D Node"
+msgstr "Nút Ổn Định Hóa 2D [Stabilize 2D Node]"
+
+msgid "Sampling"
+msgstr "Lấy Mẫu Vật [Sampling]"
+
+msgid "Filter"
+msgstr "Thanh Lọc [Filter]"
+
+msgid "Nearest"
+msgstr "Gần Nhất [Nearest]"
+
+msgid "Bilinear"
+msgstr "Song Tuyến Tính [Bilinear]"
+
+msgid "Bicubic"
+msgstr "Song Lập Phương [Bicubic]"
+
+msgid "Track Position Node"
+msgstr "Nút Vị Trí Giám Sát [Track Position Node]"
+
+msgid "Relative Start"
+msgstr "Khởi Đầu Tương Đối [Relative Start]"
+
+msgid "Relative Frame"
+msgstr "Khung Hình Tương Đối [Relative Frame]"
+
+msgid "Absolute Frame"
+msgstr "Khung Hình Tuyệt Đối [Absolute Frame]"
+
+msgid "Corner Pin Node"
+msgstr "Nút Đính Ghim Góc [Corner Pin Node]"
+
+msgid "Corners"
+msgstr "Góc [Corners]"
+
+msgid "Crop Node"
+msgstr "Nút Cắt Xén [Crop Node]"
+
+msgid "Height"
+msgstr "Chiều Cao [Height]"
+
+msgid "Alpha Crop"
+msgstr "Hệ Số Alpha [Alpha Factor]"
+
+msgid "Displace Node"
+msgstr "Nút Dời Hình [Displace Node]"
+
+msgid "Displacement"
+msgstr "Dời Hình [Displacement]"
+
+msgid "Extension X/Y"
+msgstr "Mở Rộng [Extension]"
+
+msgid "Clip"
+msgstr "Cắt Xén/Đoạn Phim [Clip]"
+
+msgid "Repeat"
+msgstr "Lặp Lại [Repeat]"
+
+msgid "Flip Node"
+msgstr "Nút Đảo Lật [Flip Node]"
+
+msgid "Flip X"
+msgstr "Lật Trục [Flip Axis]"
+
+msgid "Flip Y"
+msgstr "Đảo Lật [Flip]"
+
+msgid "Lens Distortion Node"
+msgstr "Nút Biến Dạng của Thấu Kính [Lens Distortion Node]"
+
+msgid "Distortion :guilabel:`Radial`"
+msgstr "Chiều Hướng của Nét Vẽ [Stroke Direction] :guilabel:`Biên Soạn [Edit]`"
+
+msgid "Jitter"
+msgstr "Biến Động [Jitter]"
+
+msgid "Fit :guilabel:`Radial`"
+msgstr "Dây Chuyền FK [FK Chain] :guilabel:`Tùy Chọn [Optional]`"
+
+msgid "Map UV Node"
+msgstr "Nút Ánh Xạ UV [Map UV Node]"
+
+msgid "Movie Distortion Node"
+msgstr "Nút Biến Dạng Phim [Movie Distortion Node]"
+
+msgid "Calculating Distortion"
+msgstr "Tính Toán sự Biến Dạng [Calculating Distortion]"
+
+msgid "Distort"
+msgstr "Biến Dạng [Distort]"
+
+msgid "Distortion vs Undistortion"
+msgstr "Biến Dạng đối Sửa Biến Dạng [Distortion vs Undistortion]"
+
+msgid "Problems (notice the edges?)"
+msgstr "Vấn đề [có để ý các cạnh không?]"
+
+msgid "Rotate Node"
+msgstr "Nút Xoay Chiều [Rotate Node]"
+
+msgid "Scale Node"
+msgstr "Nút Tỷ Lệ [Scale Node]"
+
+msgid "Render Size"
+msgstr "Kích Thước Kết Xuất [Render Size]"
+
+msgid "Frame Type :guilabel:`Render Size`"
+msgstr "Đường Kính [Diameter] :guilabel:`Mie`"
+
+msgid "Transform Node"
+msgstr "Nút Biến Hóa [Transform Node]"
+
+msgid "Translate Node"
+msgstr "Nút Dịch Chuyển [Translate Node]"
+
+msgid "Utilities Nodes"
+msgstr "Các Nút Thường Trình [Utilities Nodes]"
+
+msgid "Levels Node"
+msgstr "Nút Mức Độ [Levels Node]"
+
+msgid "Luminance"
+msgstr "Luminance [Hừng Sáng]"
+
+msgid "Mean"
+msgstr "Trung Bình [Mean]"
+
+msgid "Standard Deviation"
+msgstr "Độ Lệch Chuẩn [Standard Deviation]"
+
+msgid "Clamp Node"
+msgstr "Nút Hạn Định [Clamp Node]"
+
+msgid "Clamp Type"
+msgstr "Kiểu Hạn Định [Clamp Type]"
+
+msgid "Min Max"
+msgstr "Tối Thiểu, Tối Đa [Min Max]"
+
+msgid "Float Curve"
+msgstr "Đường Cong Số Thực [Float Curve]"
+
+msgid "Math Nodes"
+msgstr "Nút Toán [math Node]"
+
+msgid "Map Range Node"
+msgstr "Nút Ánh Xạ Phạm Vi [Map Range Node]"
+
+msgid "Value/Vector"
+msgstr "Giá Trị/Véctơ [Value/Vector]"
+
+msgid "From Min"
+msgstr "Từ Tối Thiểu [From Min]"
+
+msgid "From Max"
+msgstr "Từ Tối Đa [From Max]"
+
+msgid "To Min"
+msgstr "Đến Tối Thiểu [To Min]"
+
+msgid "To Max"
+msgstr "Đến Tối Đa [To Max]"
+
+msgid "Stepped Linear"
+msgstr "Tuyến Tính Phân Bước [Stepped Linear]"
+
+msgid "Smooth Step"
+msgstr "Phân Bước Làm Mịn [Smooth Step]"
+
+msgid "Smoother Step"
+msgstr "Phân Bước Làm Mịn Hơn [Smoother Step]"
+
+msgid "Result/Vector"
+msgstr "Kết Quả/Véctơ [Result/Vector]"
+
+msgid "Math Node"
+msgstr "Nút Toán [math Node]"
+
+msgid "Addend"
+msgstr "Số Cộng [Addend]"
+
+msgid "Base"
+msgstr "Cơ Sở [Base]"
+
+msgid "Epsilon"
+msgstr "Epxilon [Epsilon]"
+
+msgid "Increment"
+msgstr "Gia Lượng [Increment]"
+
+msgid "Degrees"
+msgstr "Góc Độ [Degrees]"
+
+msgid "Radians"
+msgstr "Rad [Radians]"
+
+msgid "Functions"
+msgstr "Các Hàm [Functions]"
+
+msgid "Divide"
+msgstr "Chia [Divide]"
+
+msgid "Multiply Add"
+msgstr "Nhân Cộng [Multiply Add]"
+
+msgid "Logarithm"
+msgstr "Logarít [Logarithm]"
+
+msgid "Square Root"
+msgstr "Căn Bậc Hai [Square Root]"
+
+msgid "Inverse Square Root"
+msgstr "Căn Bậc Hai Nghịch Đảo [Inverse Square Root]"
+
+msgid "Comparison"
+msgstr "So Sánh [Comparison]"
+
+msgid "Less Than"
+msgstr "Nhỏ Hơn [Less Than]"
+
+msgid "Greater Than"
+msgstr "Lớn Hơn [Greater Than]"
+
+msgid "Sign"
+msgstr "Dấu [Sign]"
+
+msgid "Compare"
+msgstr "So Sánh [Compare]"
+
+msgid "Smooth Minimum"
+msgstr "Mềm Mại Tối Thiểu [Smooth Minimum]"
+
+msgid "Smooth Maximum"
+msgstr "Mềm Mại Tối Đa [Smooth Maximum]"
+
+msgid "Rounding"
+msgstr "Làm Tròn [Rounding]"
+
+msgid "Round"
+msgstr "Tròn [Round]"
+
+msgid "Ceil"
+msgstr "Làm Tròn lên [Ceil]"
+
+msgid "Truncate"
+msgstr "Cắt Xén [Truncate]"
+
+msgid "Fraction"
+msgstr "Phân Số [Fraction]"
+
+msgid "Snap"
+msgstr "Bám Dính [Snap]"
+
+msgid "Ping-pong"
+msgstr "Bóng Bàn [Ping-Pong]"
+
+msgid "Trigonometric"
+msgstr "Lượng Giác [Trigonometric]"
+
+msgid "Cosine"
+msgstr "Cos [Cosine]"
+
+msgid "Arcsine"
+msgstr "Arcsin [Arcsine]"
+
+msgid "Arccosine"
+msgstr "Acos [Arccosine]"
+
+msgid "Arctangent"
+msgstr "Arctan [Arctangent]"
+
+msgid "Hyperbolic Sine"
+msgstr "Sin Hyperbol [Hyperbolic Sine]"
+
+msgid "Hyperbolic Cosine"
+msgstr "Cos Hyperbol [Hyperbolic Cosine]"
+
+msgid "Hyperbolic Tangent"
+msgstr "Tiếp Tuyến Hipebon [Hyperbolic Tangent]"
+
+msgid "To Radians"
+msgstr "Sang Rad [To Radians]"
+
+msgid "To Degrees"
+msgstr "Sang Độ [To Degrees]"
+
+msgid "Manual Z-Mask"
+msgstr "Chắn Lọc Z Thủ Công [Manual Z-Mask]"
+
+msgid "Using Sine Function to Pulsate"
+msgstr "Sử Dụng Hàm sin để Tạo Xung [Using Sine Function To Pulsate]"
+
+msgid "Brightening (Scaling) a Channel"
+msgstr "Làm Sáng [đổi Tỷ Lệ] một Kênh [Brightening [Scaling] A Channel]"
+
+msgid "Mix Node"
+msgstr "Nút Hòa Trộn [Mix Node]"
+
+msgid "Transformation"
+msgstr "Biến Hóa [Transformation]"
+
+msgid "Normalize Node"
+msgstr "Nút Bình Thường Hóa [Normalize Node]"
+
+msgid "Relative To Pixel Node"
+msgstr "Xoay Chiều sang Euler [Rotation To Euler Node]"
+
+msgid "Reference Dimension"
+msgstr "Hình Ảnh Tham Chiếu [Reference Images]"
+
+msgid "Per Dimension"
+msgstr "Kích Thước [Dimension]"
+
+msgid "Greater"
+msgstr "Lớn Hơn [Greater]"
+
+msgid "Smaller"
+msgstr "Bôi Nhòe [Smear]"
+
+msgid "Retime Node"
+msgstr "Chế Độ Thời Gian [Time Mode]"
+
+msgid "Cycle Length"
+msgstr "Đồng Bộ Hóa Độ Dài [Sync Length]"
+
+msgid "Pivot"
+msgstr "Điểm Tựa [Pivot]"
+
+msgid "Mix Rotation"
+msgstr "Xoay Chiều Y [Y Rotation]"
+
+msgid "Rotate By"
+msgstr "Độ Xoay Chiều [rotate By]"
+
+msgid "Global"
+msgstr "Toàn Cầu [Global]"
+
+msgid "Local"
+msgstr "Cục Bộ [Local]"
+
+msgid "Switch Node"
+msgstr "Nút Chuyển Mạch [Switch Node]"
+
+msgid "Switch"
+msgstr "Chuyển Đổi [Switch]"
+
+msgid "Switch View Node"
+msgstr "Nút Chuyển Đổi Góc Nhìn [Switch View Node]"
+
+msgid "Find in String Node"
+msgstr "Nút Tìm trong Chuỗi Ký Tự [Find in String Node]"
+
+msgid "First Found"
+msgstr "Vị Trí Tìm Thấy Đầu Tiên [First Found]"
+
+msgid "Count"
+msgstr "Số Lượng [Count]"
+
+msgid "Format String Node"
+msgstr "Nút Chuỗi Ký Tự [String Node]"
+
+msgid "Format Items"
+msgstr "Các Mục Định Dạng [Format Items]"
+
+msgid "Multiple Values"
+msgstr "Nhiều Giá Trị [Multiple Values]"
+
+msgid "Named Inputs"
+msgstr "Đầu Vào được Đặt Tên [Named Inputs]"
+
+msgid "Padded Numbers"
+msgstr "Số đã Đệm [Padded Numbers]"
+
+msgid "Path with Frame Number"
+msgstr "Đường Dẫn có Số Khung Hình [Path with Frame Number]"
+
+msgid "Match String Node"
+msgstr "Nút Đối Chiếu Chuỗi Ký Tự [Match String Node]"
+
+msgid "Starts With"
+msgstr "Bắt Đầu với [Starts With]"
+
+msgid "Ends With"
+msgstr "Kết Thúc bằng [Ends With]"
+
+msgid "Contains"
+msgstr "Ràng Buộc [Constraints]"
+
+msgid "Replace String Node"
+msgstr "Nút Thay Thế Chuỗi Ký Tự [Replace String Node]"
+
+msgid "Find"
+msgstr "Lùng Tìm [Find]"
+
+msgid "Slice String Node"
+msgstr "Nút Phân Cắt Chuỗi Ký Tự [Slice String Node]"
+
+msgid "Special Characters Node"
+msgstr "Nút các Ký Tự Đặc Biệt [Special Characters Node]"
+
+msgid "Line Break"
+msgstr "Ngắt Dòng [Line Break]"
+
+msgid "Tab"
+msgstr "Thẻ [Tab]"
+
+msgid "String Length Node"
+msgstr "Nút Toán Chiều Dài Chuỗi Kỹ Tự [String Length Node]"
+
+msgid "String to Value Node"
+msgstr "Nút Chuỗi Ký Tự thành Giá Trị [String to Value Node]"
+
+msgid "Characters"
+msgstr "Ký Tự [Characters]"
+
+msgid "Whitespace"
+msgstr "Khoảng Trống Trắng [Whitespace]"
+
+msgid "Start"
+msgstr "Khởi/Đầu [Start]"
+
+msgid "End"
+msgstr "Cuối/Kết Thúc [End]"
+
+msgid "Value to String Node"
+msgstr "Nút Giá Trị thành Chuỗi Văn Bản [Value To String Node]"
+
+msgid "Combine Cylindrical Node"
+msgstr "Nút Kết Hợp Tọa Độ Trụ [Combine Cylindrical Node]"
+
+msgid "Phi"
+msgstr ""
+
+msgid "Combine Spherical Node"
+msgstr "Nút Kết Hợp Hình Cầu [Combine Spherical Node]"
+
+msgid "Theta"
+msgstr ""
+
+msgid "Combine XYZ Node"
+msgstr "Nút Kết Hợp XYZ [Combine XYZ Node]"
+
+msgid "Vector Nodes"
+msgstr "Nút Véctơ [Vector Nodes]"
+
+msgid "Radial Tiling Node"
+msgstr "Nút Bố Trí Ô Cờ Tỏa Tròn [Radial Tiling Node]"
+
+msgid "Sides"
+msgstr "Số Cạnh [Sides]"
+
+msgid "Segment Coordinates"
+msgstr "Tọa Độ Phân Đoạn [Segment Coordinates]"
+
+msgid "Segment ID"
+msgstr "ID của Phân Đoạn [Segment ID]"
+
+msgid "Segment Width"
+msgstr "Chiều Rộng Phân Đoạn [Segment Width]"
+
+msgid "Segment Rotation"
+msgstr "Xoay Chiều Phân Đoạn [Segment Rotation]"
+
+msgid "Separate Cylindrical Node"
+msgstr "Nút Tách Tọa Độ Trụ [Separate Color Node]"
+
+msgid "Separate Spherical Node"
+msgstr "Nút Phân Tách Màu Sắc [Separate Spherical Node]"
+
+msgid "Separate XYZ Node"
+msgstr "Nút Tách Phân XYZ [Separate XYZ Node]"
+
+msgid "Vector Curves Node"
+msgstr "Nút Đường Cong Vectơ [Vector Curves Node]"
+
+msgid "Vector Math Node"
+msgstr "Nút toán Vectơ [Vector math Node]"
+
+msgid "Cross Product"
+msgstr "Tích Hữu Hướng [Cross Product]"
+
+msgid "Reflect"
+msgstr "Phản Xạ [Reflect]"
+
+msgid "Refract"
+msgstr "Khúc Xạ [Refract]"
+
+msgid "Faceforward"
+msgstr "Hướng Diện theo Pháp Tuyến [Faceforward]"
+
+msgid "Dot Product"
+msgstr "Tích Vô Hướng [Dot Product]"
+
+msgid "Modulo"
+msgstr "Chia Lấy Số Dư [Modulo]"
+
+msgid "Vector Rotate Node"
+msgstr "Nút Xoay Chiều Véctơ [Vector Rotate Node]"
+
+msgid "X/Y/Z Axis"
+msgstr "Trục X/Y/Z [X/Y/Z Axis]"
+
+msgid "Axis Angle"
+msgstr "Axis Angle [Góc Trục]"
+
+msgid "Contribute to Blender"
+msgstr "Cấu hình Blender [Configuring Blender]"
+
+msgid "Building the Manual"
+msgstr "Xây Dựng Bản Hướng Dẫn Sử Dụng [Building The Manual]"
+
+msgid "Editing the Manual"
+msgstr "Biên Soạn Bản Hướng Dẫn Sử Dụng [Editing The Manual]"
+
+msgid "Update"
+msgstr "Cập Nhật [Update]"
+
+msgid "Writing"
+msgstr "Viết Tài Liệu [Writing]"
+
+msgid "Bigger Changes"
+msgstr "Những Thay Đổi Lớn Hơn [Bigger Changes]"
+
+msgid "Getting Help/Answers"
+msgstr "Nhận Trợ Giúp/Trả Lời [Getting Help/Answers]"
+
+msgid "Preview"
+msgstr "Xem Trước [Preview]"
+
+msgid "Upload"
+msgstr "Tải các Thay Đổi lên [Upload]"
+
+msgid "Local Editing"
+msgstr "Biên Soạn Nhanh [Fast Editing]"
+
+msgid "Installing Dependencies"
+msgstr "Cài Đặt các Phụ Thuộc [Installing Dependencies]"
+
+msgid "Installation on Linux"
+msgstr "Cài Đặt trên Linux [Installation On Linux]"
+
+msgid "Downloading the Repository"
+msgstr "Tải kho Lưu Trữ xuống Máy [Downloading The Repository]"
+
+msgid "Setting up the Build Environment"
+msgstr "Thiết Lập Môi Trường Biên Dịch [Setting up the Build Environment]"
+
+msgid "Installation on macOS"
+msgstr "Cài Đặt trên macOS [Installation on macOS]"
+
+msgid "Installation on Windows"
+msgstr "Cài Đặt trên Windows [Installation On Windows]"
+
+msgid "Installing Python"
+msgstr "Cài Đặt Python [Installing Python]"
+
+msgid "Installing Git and Downloading the Repository"
+msgstr "Cài Đặt git và tải Kho Lưu Trữ xuống Máy [Installing Git And Downloading The Repository]"
+
+msgid "One Time Setup"
+msgstr "Cài Đặt Một Lần Duy Nhất [One Time Setup]"
+
+msgid "Online Editing"
+msgstr "Biên Soạn Trực Tuyến [Online Editing]"
+
+msgid "Finding the Page to Edit"
+msgstr "Tìm Trang để Biên Soạn [Finding the Page to Edit]"
+
+msgid "Making Changes"
+msgstr "Thay Đổi [Making Changes]"
+
+msgid "Previewing Your Changes"
+msgstr "Xem Trước những Thay Đổi của Bạn [Previewing Your Changes]"
+
+msgid "Committing Your Changes"
+msgstr "Lưu Thay Đổi của Bạn [Committing Your Changes]"
+
+msgid "Best Practices"
+msgstr "Những Nguyên Tắc Tốt Nhất [Best Practices]"
+
+msgid "Getting Help"
+msgstr "Nhận Trợ Giúp [Getting Help]"
+
+msgid "Writing a Good Commit Message"
+msgstr "Viết một Thông Điệp Commit có Chất Lượng [Writing a Good Commit Message]"
+
+msgid "``:bl-icon:`automerge_off```"
+msgstr ""
+
+msgid "``:bl-icon:`automerge_on```"
+msgstr ""
+
+msgid "``:bl-icon:`char_notdef```"
+msgstr ""
+
+msgid "``:bl-icon:`community```"
+msgstr ""
+
+msgid "``:bl-icon:`con_geometryattribute```"
+msgstr ""
+
+msgid "``:bl-icon:`con_transform```"
+msgstr ""
+
+msgid "``:bl-icon:`con_translike```"
+msgstr ""
+
+msgid "``:bl-icon:`constraint_bone```"
+msgstr ""
+
+msgid "``:bl-icon:`decorate_library_override```"
+msgstr ""
+
+msgid "``:bl-icon:`documents```"
+msgstr ""
+
+msgid "``:bl-icon:`driver_rotational_difference```"
+msgstr ""
+
+msgid "``:bl-icon:`empty_arrows```"
+msgstr ""
+
+msgid "``:bl-icon:`empty_axis```"
+msgstr ""
+
+msgid "``:bl-icon:`empty_single_arrow```"
+msgstr ""
+
+msgid "``:bl-icon:`export```"
+msgstr ""
+
+msgid "``:bl-icon:`external_drive```"
+msgstr ""
+
+msgid "``:bl-icon:`file_tick```"
+msgstr ""
+
+msgid "``:bl-icon:`force_texture```"
+msgstr ""
+
+msgid "``:bl-icon:`geometry_nodes```"
+msgstr ""
+
+msgid "``:bl-icon:`geometry_set```"
+msgstr ""
+
+msgid "Of course, many settings and activities occur at both levels. For example, automatic proxies can be enabled globally but changed on a per project or even strip basis. The layout of the Video Editing Workspace is defined at Blender level but can be tweaked per project."
+msgstr "Tất nhiên, có nhiều sắp đặt và hoạt động diễn ra ở cả hai cấp độ. Ví dụ: đại diện tự động có thể được kích hoạt trên toàn cầu nhưng được thay đổi trên cơ sở từng dự án một, hoặc thậm chí theo từng dải nữa. Bố trí của :abbr:`Không Gian Biên Soạn Video (Video Editing Workspace)` được xác định ở cấp độ Blender, nhưng cũng có thể được điều chỉnh cho mỗi dự án riêng."
+
+msgid "Organizing your project"
+msgstr "Tổ chức dự án của bạn"

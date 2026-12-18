@@ -1,0 +1,1974 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: ACCEPT\n"
+"PO-Revision-Date: 2026-12-18 12:14\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Ability"
+msgstr "Khả năng"
+
+msgid "Absorption"
+msgstr "Độ Hấp Thụ"
+
+msgid "Accelerate"
+msgstr "Tăng Tốc"
+
+msgid "Access"
+msgstr "Truy cập"
+
+msgid "Accounts"
+msgstr "Quyết Toán"
+
+msgid "Accumulated"
+msgstr "Chồng Chất/Tích Tụ/Lũy"
+
+msgid "Accuracy"
+msgstr "Độ Chính Xác"
+
+msgid "Adaptive"
+msgstr "Tùy Ứng"
+
+msgid "Add-on"
+msgstr "Trình Bổ Sung"
+
+msgid "Add-ons"
+msgstr "Các Trình Bổ Sung"
+
+msgid "Adjacent"
+msgstr "Kề Cạnh"
+
+msgid "Adjust"
+msgstr "Điều Chỉnh"
+
+msgid "Adjusting"
+msgstr "Điều Chỉnh"
+
+msgid "Adjusts"
+msgstr "Điều Chỉnh"
+
+msgid "Advanced"
+msgstr "Cao Cấp"
+
+msgid "Affect"
+msgstr "Tác Động"
+
+msgid "Affects"
+msgstr "Ảnh Hưởng"
+
+msgid "Air"
+msgstr "Không Khí"
+
+msgid "Airflow"
+msgstr "Dòng Khí"
+
+msgid "Algorithm"
+msgstr "Thuật Toán"
+
+msgid "Altering"
+msgstr "Thay Đổi"
+
+msgid "Ambient"
+msgstr "Môi Trường"
+
+msgid "Amplitude"
+msgstr "Biên Độ"
+
+msgid "Anaglyph"
+msgstr "Ảnh Nổi Màu Bổ Sung"
+
+msgid "Animate"
+msgstr "Hoạt Họa"
+
+msgid "Animating"
+msgstr "Hoạt Họa"
+
+msgid "Animation"
+msgstr "Hoạt Họa"
+
+msgid "Animations"
+msgstr "Hoạt Họa"
+
+msgid "Animators"
+msgstr "Họa Sĩ Hoạt Hình"
+
+msgid "Anisotropic"
+msgstr "Dị Hướng"
+
+msgid "Anisotropy"
+msgstr "Dị Hướng"
+
+msgid "Annotation"
+msgstr "Chú Thích"
+
+msgid "Annotations"
+msgstr "Chú thích"
+
+msgid "Anonymous"
+msgstr "Ẩn Danh"
+
+msgid "Aperture"
+msgstr "Khẩu Độ"
+
+msgid "Appending"
+msgstr "Bổ Sung"
+
+msgid "Appends"
+msgstr "Bổ Sung"
+
+msgid "Application"
+msgstr "Ứng Dụng"
+
+msgid "Approximate"
+msgstr "Ước Tính Xấp Xỉ"
+
+msgid "Arbitrarily"
+msgstr ""
+
+msgid "Arc"
+msgstr "Cung"
+
+msgid "Archimedean"
+msgstr ""
+
+msgid "Area"
+msgstr "Khu Vực/Diện Tích"
+
+msgid "Areas"
+msgstr "Diện tích"
+
+msgid "Arguments"
+msgstr "Tham Số"
+
+msgid "Arm"
+msgstr "Cánh Tay"
+
+msgid "Arm Height"
+msgstr "Chiều Cao Cánh Tay"
+
+msgid "Armature"
+msgstr "Khung Rối"
+
+msgid "Armature Deform Parenting"
+msgstr "Phụ Huynh Hóa Biến Dạng Khung Rối"
+
+msgid "Armature Deform With Envelope Weights"
+msgstr "Biến Dạng Khung Rối với Trọng Lượng Phong Bao"
+
+msgid "Armatures"
+msgstr "Khung Rối"
+
+msgid "Arrange"
+msgstr "Bố Trí"
+
+msgid "Arrow"
+msgstr "Mũi tên"
+
+msgid "Artifact"
+msgstr "Giả Tượng"
+
+msgid "Artificial"
+msgstr "Nhân Tạo"
+
+msgid "Artists"
+msgstr "Nghệ sĩ"
+
+msgid "Assembling"
+msgstr "Ghép/Lắp Ráp"
+
+msgid "Asset"
+msgstr "Tài Nguyên"
+
+msgid "Asset-related"
+msgstr "Liên Quan đến Tài Sản"
+
+msgid "Assets"
+msgstr "Tài nguyên"
+
+msgid "Assign"
+msgstr "Ấn Định"
+
+msgid "Assigned Slot Hotkeys"
+msgstr "Các Phím Nóng cho Khe đã Ấn Định"
+
+msgid "Assigning"
+msgstr "Ấn Định"
+
+msgid "Assigns"
+msgstr "Ấn Định"
+
+msgid "Atmospheric"
+msgstr "Khí Quyển"
+
+msgid "Attenuation"
+msgstr "Độ Suy Yếu"
+
+msgid "Attribute"
+msgstr "Thuộc Tính"
+
+msgid "Attributes"
+msgstr "Thuộc Tính"
+
+msgid "Audio"
+msgstr "Âm Thanh"
+
+msgid "Auto Step"
+msgstr "Tự Động Phân Số Bước"
+
+msgid "Auto Texture Space"
+msgstr "Tự Động Không Gian Chất Liệu"
+
+msgid "Auto-Clamped Keyframe Handle"
+msgstr "Tay Cầm Khung Khóa Tự Động Hạn Chế"
+
+msgid "Auto-Masking"
+msgstr "Tự Động Chắn Lọc"
+
+msgid "Auto-computed"
+msgstr "Tự động tính toán"
+
+msgid "Auto-offset"
+msgstr "Tự Động Dịch Chuyển"
+
+msgid "Automatically-generated"
+msgstr "tự động sinh tạo"
+
+msgid "Available Materials List"
+msgstr "Danh Sách Nguyên Vật Liệu Khả Dụng"
+
+msgid "Average"
+msgstr "Trung Bình/Hóa"
+
+msgid "B-Bone"
+msgstr "Xương-dẻo"
+
+msgid "B-Bones"
+msgstr "Xương-dẻo"
+
+msgid "B-bone"
+msgstr "Xương-dẻo"
+
+msgid "BW"
+msgstr "Đen Trắng"
+
+msgid "Backdrop"
+msgstr "Phông Nền"
+
+msgid "Background"
+msgstr "Nền Sau"
+
+msgid "Backward"
+msgstr "Ngược Chiều"
+
+msgid "Basic"
+msgstr "Cơ Bản"
+
+msgid "Basic Face Landmarks"
+msgstr "Các Điểm Mốc Cơ Bản trên Khuôn Mặt"
+
+msgid "Basic Human"
+msgstr "Hình Người Cơ Bản"
+
+msgid "Basic Quadruped"
+msgstr "Thú Bốn Chân Cơ Bản"
+
+msgid "Basically"
+msgstr "Nói một cách cơ bản"
+
+msgid "Bcon1"
+msgstr "Beacon-1: Giai Đoạn 1"
+
+msgid "Bcon2"
+msgstr "Beacon: Giai Đoạn 2"
+
+msgid "Bcon3"
+msgstr "Beacon-3: Giai Đoạn 3"
+
+msgid "Bcon4"
+msgstr "Beacon-4: Giai Đoạn 4"
+
+msgid "Bcon5"
+msgstr "Beacon: Giai Đoạn 5"
+
+msgid "Bcon6"
+msgstr "Beacon: Giai Đoạn 6"
+
+msgid "BeOS"
+msgstr "Be Operating System: Hệ Điều Hành của công ty Be"
+
+msgid "Before and After"
+msgstr "Trước Khi và Sau Khi"
+
+msgid "Before and Afters"
+msgstr "Trước Khi và Sau Khi"
+
+msgid "Begins"
+msgstr "Bắt Đầu"
+
+msgid "Behaves"
+msgstr "Hành Xử"
+
+msgid "Behavior"
+msgstr "Hành Xử"
+
+msgid "Being"
+msgstr "Ở/Trong vị trí là"
+
+msgid "Below"
+msgstr "Dưới Đây"
+
+msgid "Bend Rotation Axis"
+msgstr "Trục Xoay Chiều của Đường Uốn Cong"
+
+msgid "Bend Transform"
+msgstr "Uốn Cong Biến Hóa"
+
+msgid "Bended"
+msgstr "Đã Uốn Cong"
+
+msgid "Bends"
+msgstr "Uốn Cong"
+
+msgid "Bendy"
+msgstr "Dẻo"
+
+msgid "Bendy Bone"
+msgstr "Xương Dẻo"
+
+msgid "Bent Normals"
+msgstr "Pháp Tuyến Bị Bẻ Cong"
+
+msgid "Beside"
+msgstr "Bên cạnh/ngoài ra"
+
+msgid "Besides"
+msgstr "Bên cạnh/ngoài ra"
+
+msgid "Best"
+msgstr "Tốt Nhất"
+
+msgid "Better"
+msgstr "Tốt/khả quan hơn"
+
+msgid "Bevel"
+msgstr "Bo Tròn"
+
+msgid "Beveled"
+msgstr "Đã được Bo Tròn"
+
+msgid "Bevels"
+msgstr "Bo Tròn"
+
+msgid "Beware"
+msgstr "Cảnh giác"
+
+msgid "Bicubic"
+msgstr "Song Lập Phương"
+
+msgid "Bilateral"
+msgstr "Song Phương"
+
+msgid "Billboard Tracking"
+msgstr "Giám Sát Bảng Yết Thị"
+
+msgid "Binary Space Partitioning"
+msgstr "Phân Vùng Không Gian Nhị Phân"
+
+msgid "Bisect"
+msgstr "Phân Đôi"
+
+msgid "Black-and-white"
+msgstr "Đen-và-Trắng"
+
+msgid "Blackbody"
+msgstr "Vật Đen"
+
+msgid "Blueprint"
+msgstr "Bản In Lam"
+
+msgid "Box-like"
+msgstr "Giống hình hộp"
+
+msgid "Built-in"
+msgstr "Tích hợp sẵn"
+
+msgid "Buoyant"
+msgstr "Nổi"
+
+msgid "CAD"
+msgstr "Computer-Aided Design: Thiết Kế Được Sự Hỗ Trợ của Máy Tính"
+
+msgid "Calculations"
+msgstr "Các Tính Toán"
+
+msgid "Calligraphy"
+msgstr "Thư Pháp"
+
+msgid "Capture"
+msgstr "Chụp"
+
+msgid "Catalog"
+msgstr "Hạng Mục"
+
+msgid "Catalogs"
+msgstr "Danh Mục"
+
+msgid "Caustics"
+msgstr "Tụ Quang"
+
+msgid "Cavity"
+msgstr "Khe Hốc"
+
+msgid "Cell"
+msgstr "Ô/Tế Bào"
+
+msgid "Center-cuts"
+msgstr "Cắt Trung Tâm"
+
+msgid "Checkbox"
+msgstr "Hộp Kiểm"
+
+msgid "Checkboxes"
+msgstr "Hộp Kiểm"
+
+msgid "Checkerboards"
+msgstr "Bàn Cờ"
+
+msgid "Chromatic"
+msgstr "Màu"
+
+msgid "Clamp"
+msgstr "Hạn Định"
+
+msgid "Clamping"
+msgstr "Hạn Định"
+
+msgid "Clamps"
+msgstr "Hạn Định"
+
+msgid "Clockwise"
+msgstr "Thuận Chiều Kim Đồng Hồ"
+
+msgid "Cloth"
+msgstr "Vải Vóc"
+
+msgid "Clothing"
+msgstr "Quần Áo"
+
+msgid "Clouds"
+msgstr "Mây"
+
+msgid "Clumping"
+msgstr "Khóm Lại"
+
+msgid "Codecs"
+msgstr "Các Bộ Hóa Giải Mã"
+
+msgid "Coefficient"
+msgstr "Hệ số"
+
+msgid "Coefficients"
+msgstr "Hệ Số"
+
+msgid "Collection"
+msgstr "Tập Hợp"
+
+msgid "Collections"
+msgstr "Tập Hợp"
+
+msgid "Colliding"
+msgstr "Va Đập"
+
+msgid "Collision"
+msgstr "Va Đập"
+
+msgid "Collisions"
+msgstr "Va Đập"
+
+msgid "Coloring"
+msgstr "Tô Màu"
+
+msgid "Combination"
+msgstr "Kết Hợp"
+
+msgid "Comma"
+msgstr "Dấu phẩy"
+
+msgid "Communication"
+msgstr "Giao Tiếp"
+
+msgid "Comparison"
+msgstr "So Sánh"
+
+msgid "Compensates"
+msgstr "Bồi Thường"
+
+msgid "Composite"
+msgstr "Tổng Hợp"
+
+msgid "Compositing"
+msgstr "Tổng Hợp"
+
+msgid "Composition"
+msgstr "Tổng Hợp"
+
+msgid "Compositor"
+msgstr "Trình Tổng Hợp"
+
+msgid "Compress"
+msgstr "Nén"
+
+msgid "Compresses"
+msgstr "Nén"
+
+msgid "Compression"
+msgstr "Nén"
+
+msgid "Computation"
+msgstr "Tính Toán"
+
+msgid "Concave"
+msgstr "Chỗ Lõm Vào"
+
+msgid "Concave-type"
+msgstr "Kiểu Lõm"
+
+msgid "Context"
+msgstr "Ngữ Cảnh"
+
+msgid "Context-sensitive"
+msgstr "Mẫn Cảm với Ngữ Cảnh"
+
+msgid "Converges"
+msgstr "Hội Tụ"
+
+msgid "Convex-type"
+msgstr "Kiểu Lồi"
+
+msgid "Counterclockwise"
+msgstr "Ngược Chiều Kim Đồng Hồ"
+
+msgid "Crossfades"
+msgstr "Hòa Trộn Xuyên Kênh"
+
+msgid "Crown"
+msgstr "Vương Miện"
+
+msgid "Cryptomatte"
+msgstr "Lớp Lồng Bí Mật"
+
+msgid "Cumulative"
+msgstr "Tích Tụ"
+
+msgid "Curated"
+msgstr "Quản Lý"
+
+msgid "Custom"
+msgstr "Tùy Chỉnh"
+
+msgid "Customize"
+msgstr "Tùy Chỉnh"
+
+msgid "Cut"
+msgstr "Cắt"
+
+msgid "Cutoff"
+msgstr "Ngắt/Cắt Lửng"
+
+msgid "Cuts"
+msgstr "Cắt"
+
+msgid "Cyan"
+msgstr "Xanh Da Trời"
+
+msgid "CyclesLightSettings"
+msgstr ""
+
+msgid "DOF"
+msgstr "Depth Of Field: Độ Sâu Trường Ảnh"
+
+msgid "DPX"
+msgstr "Digital Picture Exchange: Trao Đổi Hình Ảnh Kỹ Thuật Số"
+
+msgid "DXF"
+msgstr "Drawing Interchange Format: Định Dạng Trao Đổi Họa Bản"
+
+msgid "Damping"
+msgstr "Giảm Chấn"
+
+msgid "Data"
+msgstr "Dữ Liệu"
+
+msgid "Data-block"
+msgstr "Khối Dữ Liệu"
+
+msgid "Data-blocks"
+msgstr "Khối Dữ Liệu"
+
+msgid "Deactivated"
+msgstr "Giải hoạt"
+
+msgid "Deactivates"
+msgstr "Giải Hoạt"
+
+msgid "Decimal"
+msgstr "Số thập phân"
+
+msgid "Decimals"
+msgstr "Số Thập Phân"
+
+msgid "Decomposes"
+msgstr "Phân Tích"
+
+msgid "Decorators"
+msgstr "Dấu Trang Trí"
+
+msgid "Deformation"
+msgstr "Biến Dạng"
+
+msgid "Deformations"
+msgstr "Sự Biến Dạng"
+
+msgid "Degrees"
+msgstr "Góc Độ"
+
+msgid "Demonstration"
+msgstr "Trình Diễn"
+
+msgid "Deviations"
+msgstr "Những Lệch Lạc"
+
+msgid "Directionality"
+msgstr "Định Hướng"
+
+msgid "Discombobulator"
+msgstr "Trình Tạo Hình Xáo Trộn"
+
+msgid "Displacement"
+msgstr "Dời Hình"
+
+msgid "Distortion"
+msgstr "Biến Dạng"
+
+msgid "Distribute"
+msgstr "Phân phối"
+
+msgid "Dithering"
+msgstr "Phối Màu"
+
+msgid "Diverging"
+msgstr "Phân Kỳ"
+
+msgid "Documentation"
+msgstr "Tài Liệu"
+
+msgid "Domain"
+msgstr "Phạm Vi"
+
+msgid "Double-click"
+msgstr "Nháy Đúp"
+
+msgid "Double-clicking"
+msgstr "Nhấp Đúp Vào"
+
+msgid "Double-clicks"
+msgstr "Nhấp Đúp Chuột"
+
+msgid "Dyntopo"
+msgstr "Cấu Trúc Động"
+
+msgid "Eclectiel"
+msgstr ""
+
+msgid "Emulation"
+msgstr "Mô Phỏng"
+
+msgid "Equidistant"
+msgstr "Khoảng Cách Đều"
+
+msgid "Exclusive"
+msgstr "Ngoại Trừ"
+
+msgid "Exponent"
+msgstr "Lũy Thừa"
+
+msgid "Exponential"
+msgstr "Lũy Thừa"
+
+msgid "Exponentially"
+msgstr "Mức Lũy Thừa"
+
+msgid "Extrapolate"
+msgstr "Ngoại Suy"
+
+msgid "Extrapolation"
+msgstr "Ngoại Suy"
+
+msgid "Eyedropper"
+msgstr "Ống Nhỏ Mắt"
+
+msgid "Fine-tuning"
+msgstr "Tinh Chỉnh"
+
+msgid "Floating-point"
+msgstr "Số Thực Dấu Phẩy Động"
+
+msgid "Free-hand"
+msgstr "Vẽ Bằng Tay"
+
+msgid "Freestyle"
+msgstr ""
+
+msgid "Fresnel"
+msgstr "Fresnen"
+
+msgid "Friction"
+msgstr "Ma Sát"
+
+msgid "Functionalized"
+msgstr "Chức Năng Hóa"
+
+msgid "Fundamentally"
+msgstr "Về Cơ Bản"
+
+msgid "Fuzziness"
+msgstr "Tính Mơ Hồ"
+
+msgid "Geodesic"
+msgstr "Trắc Địa"
+
+msgid "Geometry"
+msgstr "Hình Học"
+
+msgid "Governs"
+msgstr "Quản Lý"
+
+msgid "Gradient"
+msgstr "Dốc Màu"
+
+msgid "Gravitation"
+msgstr "Trọng Lực"
+
+msgid "Gravity"
+msgstr "Trọng Lực"
+
+msgid "Gray-scale"
+msgstr "Gam Màu Xám"
+
+msgid "Grayscale"
+msgstr "Gam Xám"
+
+msgid "Harmonic"
+msgstr "Giao Động Điều Hòa"
+
+msgid "Hashed"
+msgstr "Băm"
+
+msgid "Hatches"
+msgstr ""
+
+msgid "Hexadecimal"
+msgstr "Hệ Thập Lục Phân"
+
+msgid "Hinge"
+msgstr "Bản Lề"
+
+msgid "Holdout"
+msgstr "Giữ Chỗ"
+
+msgid "Icospheres"
+msgstr "Hình Nhị Thập Diện Cầu Tam Giác Đều"
+
+msgid "Identifier"
+msgstr "Định Danh"
+
+msgid "Identifies"
+msgstr "Xác Định"
+
+msgid "Illumination"
+msgstr "Chiếu Sáng"
+
+msgid "Illustration"
+msgstr "Minh Họa"
+
+msgid "Imaginer"
+msgstr ""
+
+msgid "Implementation"
+msgstr "Sự Thực Hiện"
+
+msgid "Imprecision"
+msgstr "Sự Không Chính Xác"
+
+msgid "Indicative"
+msgstr "Chỉ Định"
+
+msgid "Indices"
+msgstr "Chỉ Số"
+
+msgid "Information"
+msgstr "Thông Tin"
+
+msgid "Informational"
+msgstr "Có Tính Chất Thông Tin"
+
+msgid "Installation"
+msgstr "Cài Đặt"
+
+msgid "Instance"
+msgstr "Thực Thể"
+
+msgid "Instanced"
+msgstr "Thực Thể Hóa"
+
+msgid "Instances"
+msgstr "Thực Thể"
+
+msgid "Instancing"
+msgstr "Thực Thể Hóa"
+
+msgid "Internationalization"
+msgstr "Quốc Tế Hóa"
+
+msgid "Interpolate"
+msgstr "Nội Suy"
+
+msgid "Interpolated"
+msgstr "Nội Suy"
+
+msgid "Interpolates"
+msgstr "Nội Suy"
+
+msgid "Interpolation"
+msgstr "Nội Suy"
+
+msgid "Intersecting"
+msgstr "Giao Cắt"
+
+msgid "Intersection"
+msgstr "Giao Cắt"
+
+msgid "Intersections"
+msgstr "Giao Cắt"
+
+msgid "Interval"
+msgstr "Khoảng Thời Gian"
+
+msgid "Invisible"
+msgstr "Vô Hình"
+
+msgid "Irradiance"
+msgstr "Sự/Mức Tỏa Sáng"
+
+msgid "JPEG-like"
+msgstr "Giống JPEG"
+
+msgid "Keyframing"
+msgstr "Khung Khóa Hóa"
+
+msgid "Keystrokes"
+msgstr "Tổ Hợp Phím"
+
+msgid "Kinematic"
+msgstr "Động Học"
+
+msgid "Kink"
+msgstr "Xoắn Vặn"
+
+msgid "Lacunarity"
+msgstr "Độ Khuyết Rỗng"
+
+msgid "Lambertian"
+msgstr ""
+
+msgid "Landmarks"
+msgstr "Các Điểm Mốc"
+
+msgid "Lateral"
+msgstr "Bên"
+
+msgid "Lattice"
+msgstr "Lưới Rào"
+
+msgid "Layering"
+msgstr "Phân Tầng Lớp"
+
+msgid "Left-eye"
+msgstr "Mắt Trái"
+
+msgid "Library"
+msgstr "Thư Viện"
+
+msgid "Lifetime"
+msgstr "Thời Gian Sống"
+
+msgid "Lighting"
+msgstr "Bố Trí Ánh Sáng"
+
+msgid "Limitations"
+msgstr "Những Giới Hạn"
+
+msgid "Long-term"
+msgstr "Dài Hạn"
+
+msgid "Longitudinal"
+msgstr "Kinh Tuyến"
+
+msgid "Lossless"
+msgstr "Bảo Tồn Chất Lượng"
+
+msgid "Luminance-ChannelBlue-ChannelRed"
+msgstr "Độ Sáng Tối-Kênh Lam-Kênh Đỏ"
+
+msgid "Luminance-Chrominance"
+msgstr "Độ Sáng Tối-Sắc Màu"
+
+msgid "Manifold"
+msgstr "Đa Tạp"
+
+msgid "Manipulator"
+msgstr "Cần Thao Tác"
+
+msgid "Manually-painted"
+msgstr "Vẽ Thủ Công"
+
+msgid "Masking"
+msgstr "Chắn Lọc"
+
+msgid "Matrices"
+msgstr "Các Ma Trận"
+
+msgid "Measurements"
+msgstr "Đo Lường"
+
+msgid "Mechanism"
+msgstr "Cơ Chế"
+
+msgid "Metadata"
+msgstr "Siêu Dữ Liệu"
+
+msgid "Microfacet"
+msgstr "Mặt Vi Mô"
+
+msgid "Mip-mapping"
+msgstr "Ánh Xạ MIP"
+
+msgid "Mip-maps"
+msgstr "Ánh Xạ MIP"
+
+msgid "Mitigating"
+msgstr "Giảm Thiểu"
+
+msgid "Mixdown"
+msgstr "Hòa Trộn"
+
+msgid "Modeling"
+msgstr "Mô Hình Hóa"
+
+msgid "Modifier"
+msgstr "Bộ Điều Chỉnh"
+
+msgid "Modifiers"
+msgstr "Các Bộ Điều Chỉnh"
+
+msgid "Montage"
+msgstr "Lắp Ráp"
+
+msgid "Multi-byte"
+msgstr "Đa-Byte"
+
+msgid "Multi-camera"
+msgstr "Đa Máy Quay"
+
+msgid "Multi-level"
+msgstr "Đa Tầng Lớp"
+
+msgid "Multi-monitor"
+msgstr "Đa Màn Hình"
+
+msgid "Multi-user"
+msgstr "Đa Người Dùng"
+
+msgid "Multi-value"
+msgstr "Đa Giá Trị"
+
+msgid "Multi-view"
+msgstr "Đa Góc Nhìn"
+
+msgid "Multifractal"
+msgstr "Đa Phân Dạng"
+
+msgid "Multiframe"
+msgstr "Đa Khung Hình"
+
+msgid "Multiplication"
+msgstr "Phép Nhân"
+
+msgid "Multiresolution"
+msgstr "Đa Phân Giải"
+
+msgid "Multisample"
+msgstr "Đa Mẫu Vật"
+
+msgid "Multithreaded"
+msgstr "Đa Luồng"
+
+msgid "Multithreading"
+msgstr "Đa Luồng"
+
+msgid "Node-based"
+msgstr "Cơ Sở Nút"
+
+msgid "Non-Blender"
+msgstr "Phi Blender"
+
+msgid "Non-Manifold"
+msgstr "Phi Đa Tạp"
+
+msgid "Non-face"
+msgstr "Phi mặt"
+
+msgid "Non-manifold"
+msgstr "Phi Đa Tạp"
+
+msgid "Non-procedural"
+msgstr "Phi Thủ Tục"
+
+msgid "Non-recursive"
+msgstr "Phi Đệ Quy"
+
+msgid "Non-related"
+msgstr "Không liên quan"
+
+msgid "Non-renderable"
+msgstr "Không Kết Xuất Được"
+
+msgid "Non-skin"
+msgstr "Phi Da"
+
+msgid "Non-uniform"
+msgstr "Phi Đồng Nhất"
+
+msgid "Non-uniformly"
+msgstr "Phi Đồng Nhất"
+
+msgid "Nonlinear"
+msgstr "Phi Tuyến Tính"
+
+msgid "Normalize"
+msgstr "Bình Thường Hóa"
+
+msgid "Normalizes"
+msgstr "Bình Thường Hóa"
+
+msgid "Notorious"
+msgstr "Nổi Tiếng"
+
+msgid "Octahedral"
+msgstr "Bát Diện"
+
+msgid "Octave"
+msgstr "Quãng Tám"
+
+msgid "Opacity"
+msgstr "Độ Đục"
+
+msgid "Orthographic"
+msgstr "Trực Giao"
+
+msgid "Out-of-range"
+msgstr "Ngoài Phạm Vi"
+
+msgid "PPC"
+msgstr "PowerPC = Performance Optimization With Enhanced Reduced Instruction Set Computer: Tối Ưu Hóa Hiệu Suất Với Máy Tính Tập Lệnh Rút Gọn Nâng Cao"
+
+msgid "Palettes"
+msgstr "Bảng Pha Màu"
+
+msgid "Panoramic"
+msgstr "Màn Ảnh Rộng"
+
+msgid "Per-frame"
+msgstr "Mỗi Khung Hình"
+
+msgid "Per-object"
+msgstr "Mỗi Đối Tượng"
+
+msgid "Pointiness"
+msgstr "Độ Nhọn"
+
+msgid "Poly"
+msgstr "Đa Giác"
+
+msgid "Polynomial"
+msgstr "Đa Thức"
+
+msgid "Pop-ups"
+msgstr "Cửa Sổ Bật Lên"
+
+msgid "Popover"
+msgstr "Trình Đơn Bật Lên"
+
+msgid "Popovers"
+msgstr "Hộp Đối Thoại Bật Lên"
+
+msgid "Pose"
+msgstr "Tư Thế"
+
+msgid "Positioning"
+msgstr "Định Vị"
+
+msgid "Post-processing"
+msgstr "Xử Lý Hậu Kỳ"
+
+msgid "Post-production"
+msgstr "Hậu Kỳ Sản Phẩm"
+
+msgid "Posterization"
+msgstr "Áp Phích Hóa"
+
+msgid "Posterize"
+msgstr "Áp Phích Hóa"
+
+msgid "Pre-Visualizing"
+msgstr "Hình Dung Trước"
+
+msgid "Pre-packing"
+msgstr "Đóng Gói Trước"
+
+msgid "Predicates"
+msgstr "Vị Ngữ"
+
+msgid "Predict"
+msgstr "Dự Đoán"
+
+msgid "Preferences"
+msgstr "Cấu Hình"
+
+msgid "Prefilters"
+msgstr "Thanh lọc tiền trình"
+
+msgid "Prefix"
+msgstr "Tiền Tố"
+
+msgid "Premultiplied"
+msgstr "Nhân Trước"
+
+msgid "Preprocess"
+msgstr "Tiền Xử Lý"
+
+msgid "Preserve"
+msgstr "Bảo Tồn"
+
+msgid "Preserves"
+msgstr "duy trì/Bảo Tồn"
+
+#, fuzzy
+msgid "Preserving"
+msgstr "Làm mịn khung lưới trong khi vẫn duy trì thể tích"
+
+#, fuzzy
+msgid "Preset"
+msgstr "Sắp Đặt Sẵn"
+
+#, fuzzy
+msgid "Presets"
+msgstr "Sắp Đặt Sẵn"
+
+#, fuzzy
+msgid "Prevent"
+msgstr "Ngăn chặn các điểm đỉnh biên giới bị làm mịn đi."
+
+#, fuzzy
+msgid "Prevents"
+msgstr "Dành cho các bản mẫu: ngăn ngừa người dùng xóa bỏ thao tác đã định sẵn (KHÔNG SỬ DỤNG)'"
+
+#, fuzzy
+msgid "Primitive"
+msgstr "Hình Cơ Bản"
+
+#, fuzzy
+msgid "Primitives"
+msgstr "Hình Học Cơ Bản"
+
+#, fuzzy
+msgid "Prioritizes"
+msgstr "Prioritizes to connect black (foreground) components."
+
+#, fuzzy
+msgid "Probabilistically"
+msgstr ":abbr:`Nguồn Ánh Sáng (Light)` paths are terminated probabilistically when specifying a minimum number of light bounces lower than the maximum. :abbr:`Vào/Khởi Đầu (In)` that case, paths longer than minimum will be randomly stopped when they are expected to contribute less light to the image. This will still converge to the same image, but renders faster while possibly being noisier."
+
+#, fuzzy
+msgid "Procedural"
+msgstr "Sử Dụng Thủ Tục Động Cơ Kết Xuất"
+
+#, fuzzy
+msgid "Professionals"
+msgstr "Blender có nhiều công cụ khác biệt, phù hợp cho quá trình sản xuất bất kỳ loại phương tiện truyền thông nào. Các chuyên gia, người có sở thích, và các studio  trên thế giới sử dụng nó để kiến tạo các :abbr:`phim hoạt họa (animations)`, :abbr:`tài nguyên cho trò chơi (game assets)`, :abbr:`đồ họa chuyển động (motion graphics)`, :abbr:`chương trình TV (TV shows)`, :abbr:`nghệ thuật ý tưởng (concept art)`, :abbr:`lập bảng phân cảnh (story-boarding)`, :abbr:`quảng cáo (commercials)`, và :abbr:`phim truyện (feature films)`."
+
+#, fuzzy
+msgid "Profile"
+msgstr "Mặt Cắt"
+
+#, fuzzy
+msgid "Project"
+msgstr "Đề Án"
+
+#, fuzzy
+msgid "Projecting"
+msgstr "Kích thước để chụp ảnh cho quá trình tái phóng chiếu"
+
+#, fuzzy
+msgid "Projection"
+msgstr "Phóng Chiếu"
+
+#, fuzzy
+msgid "Projections"
+msgstr ":doc:`Bật/tắt Phép Chiếu Hình (Toggle the Projection) </editors/3dview/navigate/projections>`"
+
+#, fuzzy
+msgid "Projects"
+msgstr "Tất cả các dự án"
+
+#, fuzzy
+msgid "Proof"
+msgstr "QI Range proof of concept demo, Start: 3, End: 7, by LightBWK (`tập tin blend (blend-file) <https://wiki.blender.org/wiki/File:QI-Range.zip>`__)."
+
+#, fuzzy
+msgid "Proxies"
+msgstr "Đại Diện (Proxies)"
+
+#, fuzzy
+msgid "Proximity"
+msgstr "Mức Cận Độ"
+
+#, fuzzy
+msgid "Quad"
+msgstr "Tứ Giác"
+
+#, fuzzy
+msgid "Quadrangular"
+msgstr "\":abbr:`Khung Lưới Kép (Dual Mesh)`\" modifies the selected meshes creating dual meshes. Dual Mesh output is a polygonal mesh derived from the triangular mesh. Quadrangular meshes are automatically converted to triangular before."
+
+#, fuzzy
+msgid "Quadratic"
+msgstr "Bình Phương"
+
+#, fuzzy
+msgid "Ramp"
+msgstr "Dốc"
+
+#, fuzzy
+msgid "Random"
+msgstr "Ngẫu Nhiên"
+
+#, fuzzy
+msgid "Randomize"
+msgstr "Ngẫu Nhiên Hóa"
+
+#, fuzzy
+msgid "Randomizes"
+msgstr "Ngẫu Nhiên Hóa Xoay Chiều."
+
+#, fuzzy
+msgid "Randomly"
+msgstr "Chọn các tập tin một cách ngẫu nhiên"
+
+#, fuzzy
+msgid "Randomness"
+msgstr "Độ Ngẫu Nhiên"
+
+#, fuzzy
+msgid "Raster-based"
+msgstr ":abbr:`chỗ lưu trữ (storage: trong bộ nhớ)`, dựa trên cơ sở :abbr:`Quét Mành (Raster)`, về sự đo lường khoảng cách giữa máy ảnh và các điểm trên bề mặt. Các điểm bề mặt ở phía trước máy ảnh có giá trị Z dương và các điểm phía sau có giá trị âm. Ánh Xạ độ sâu Z có thể được hình dung như một hình ảnh với thang độ xám."
+
+#, fuzzy
+msgid "Rasterization"
+msgstr "For viewport rendering, setting clipping distances to limited values is important to ensure sufficient rasterization precision. Ray tracing renders do not suffer from this issue so much, and as such more extreme values can safely be set."
+
+#, fuzzy
+msgid "Ray"
+msgstr ":abbr:`X-Quang (X-Ray)`"
+
+#, fuzzy
+msgid "Raycast"
+msgstr "Bắn Tia"
+
+#, fuzzy
+msgid "Rays"
+msgstr "Mức hữu hình của vật thể với các tia xạ của máy quay phim"
+
+#, fuzzy
+msgid "Re-activate"
+msgstr "Re-activate a specific :abbr:`Mỹ Thuật Đường Nét (Line Art)` modifier without clearing baked strokes. This is useful for working on multiple portions of frames separately."
+
+#, fuzzy
+msgid "Re-attach"
+msgstr "Gắn lại các đường cong vào bề mặt biến dạng bằng cách sử dụng thông tin đính kèm hiện có. Chức năng này chỉ hoạt động khi cấu trúc liên kết của khung lưới bề mặt chưa thay đổi mà thôi"
+
+#, fuzzy
+msgid "Re-interpolate"
+msgstr "Re-interpolate selected points on across the range of keys selected in the \":abbr:`Bảng Hành Động (Dope Sheet)`\"."
+
+#, fuzzy
+msgid "Re-randomizes"
+msgstr "Ngẫu nhiên hóa lại các giá trị theo thời gian."
+
+#, fuzzy
+msgid "Re-render"
+msgstr "Đơn nhất tầng kết xuất để tái kết xuất (chỉ sử dụng khi hoạt họa được tắt đi)"
+
+#, fuzzy
+msgid "Recalculate"
+msgstr "Tính Lại (Recalculate)"
+
+#, fuzzy
+msgid "Recalculates"
+msgstr "Tên của Xương Phụ Huynh cho cái móc (nếu có), đồng thời cũng tính toán lại và xóa dịch chuyển đi"
+
+#, fuzzy
+msgid "Recommendation"
+msgstr "Về khái niệm mà nói, mô-đun này là nhằm sử dụng để lưu trữ các bộ phận dưới dạng các cá nhân :abbr:`vật thể (objects)`, hoặc trong trường hợp các bộ phận phức tạp hơn, chẳng hạn như một bộ động cơ, dưới dạng các :abbr:`tập hợp (collections)`. Phương Pháp Blender xử lý các :abbr:`nguyên vật liệu (materials)` cho các đối tượng được :abbr:`bổ sung (append)`, hoặc được :abbr:`kết nối (linked)` là nếu bạn nạp một :abbr:`vật thể (objects)` bằng phương pháp :abbr:`Bổ Sung (Append)` thì nó sẽ mang theo các :abbr:`nguyên vật liệu (materials)` của đối tượng đó theo cùng. Nếu bạn :abbr:`bổ sung (append)` một bộ phận nhiều lần thì bạn sẽ nhận được nhiều :abbr:`bản sao (copies)` của cùng một :abbr:`nguyên vật liệu (materials)` - một hiện trạng rất không có hiệu quả cao. Vì vậy, phương pháp đề đạt cho hệ thống thí điểm này là để các :abbr:`nguyên vật liệu (materials)` tách rời khỏi các :abbr:`vật thể (objects)` và lưu trữ chúng trên đối tượng \":abbr:`người giữ (holder)`\", hoặc đặt :abbr:`người dùng giả (fake user)` để :abbr:`nguyên vật liệu (materials)` luôn được giữ trong tập tin thư viện blend. Sau đó, bạn có thể :abbr:`bổ sung (append)` thêm hoặc liên kết :abbr:`nguyên vật liệu (materials)` một lần mà thôi, và ấn định nó cho nhiều bản sao của :abbr:`vật thể (objects)` đã :abbr:`bổ sung (appended)` hoặc đã :abbr:`kết nối (linked)`."
+
+#, fuzzy
+msgid "Recursive"
+msgstr "Đệ Quy"
+
+#, fuzzy
+msgid "Recursively"
+msgstr "Toàn bộ các dải phim - bao gồm toàn bộ các đoạn trong siêu đoạn một cách đệ quy"
+
+#, fuzzy
+msgid "Reddish"
+msgstr "Reddish (:abbr:`Mêlanin (Melanin)` :math:`0.5`)"
+
+#, fuzzy
+msgid "Redo"
+msgstr "Làm Lại"
+
+#, fuzzy
+msgid "Redoes"
+msgstr "Redoes the previously undone action."
+
+#, fuzzy
+msgid "Refer"
+msgstr "Định danh của thư viện tài nguyên"
+
+#, fuzzy
+msgid "Reference"
+msgstr "Tham Chiếu"
+
+#, fuzzy
+msgid "References"
+msgstr "Nguồn Tham Chiếu (References)"
+
+#, fuzzy
+msgid "Refers"
+msgstr "Đối tượng mà con trỏ dữ liệu tham chiếu đến không phải là một bộ điều chỉnh hợp lệ"
+
+#, fuzzy
+msgid "Refinement"
+msgstr "Tinh Chỉnh trong Xử Lý Hải Đảo (Islands Handling Refinement)"
+
+#, fuzzy
+msgid "Reflection"
+msgstr "Phản Quang"
+
+#, fuzzy
+msgid "Reflective"
+msgstr "Có Tính Phản Xạ"
+
+#, fuzzy
+msgid "Refraction"
+msgstr "Khúc Xạ"
+
+#, fuzzy
+msgid "Refractive"
+msgstr "Có Tính Khúc Xạ"
+
+#, fuzzy
+msgid "Refresh"
+msgstr "Làm Tươi Lại"
+
+#, fuzzy
+msgid "Refreshes"
+msgstr "The original Blender is still running in the background and notices that the new Blender has quit. It \":abbr:`tự động làm mới Trình Duyệt Tài Nguyên (automatically refreshes the Asset Browser)`\" to show the newly added pose."
+
+#, fuzzy
+msgid "Regenerates"
+msgstr "Tái tạo lại các hình ảnh đại diện cho toàn bộ các kích thước đã đặt ở trên và tái tạo lại toàn bộ các mã thời gian có thể được sử dụng sau này."
+
+#, fuzzy
+msgid "Region"
+msgstr "Khu Vực (Region)"
+
+#, fuzzy
+msgid "Regions"
+msgstr "Các Vùng"
+
+#, fuzzy
+msgid "Register"
+msgstr "Đăng Ký"
+
+#, fuzzy
+msgid "Registering"
+msgstr "Lớp tính chất ID đang đăng ký: '%s' quá dài, chiều dài tối đa là %d"
+
+#, fuzzy
+msgid "Registers"
+msgstr "Registers the rig as a potential parent scope for its child sub-rigs' parent switches."
+
+#, fuzzy
+msgid "Regression"
+msgstr "`Tập tin blend kiểm chứng lỗi hồi quy (Regression blend-file) <https://wiki.blender.org/wiki/File:Cloth-regression-armature.blend>`__."
+
+#, fuzzy
+msgid "Regrows"
+msgstr "Regrows the hair for each frame. This is useful when you are animating properties."
+
+#, fuzzy
+msgid "Relations"
+msgstr "Mối Quan Hệ"
+
+#, fuzzy
+msgid "Relative"
+msgstr "Tương Đối"
+
+#, fuzzy
+msgid "Relocating"
+msgstr "While loading a blend-file, if :abbr:`Blender (Blender)` cannot find a library, it will create placeholder data-blocks to replace missing linked ones. That way, references to the missing data is not lost, and by relocating the missing library, the lost data can be automatically restored."
+
+#, fuzzy
+msgid "Renderability"
+msgstr "Tắt khả năng kết xuất"
+
+#, fuzzy
+msgid "Repetitions"
+msgstr "Số lần nhắc lại bề mặt đã sinh tạo theo hướng X"
+
+#, fuzzy
+msgid "Replacement"
+msgstr "Thay thế cho phông chữ giao diện người dùng mặc định."
+
+#, fuzzy
+msgid "Reposition"
+msgstr "Định Vị Lại Điểm Tựa"
+
+#, fuzzy
+msgid "Repositioned"
+msgstr "Vòng cạnh đã đổi vị trí."
+
+#, fuzzy
+msgid "Representation"
+msgstr "Provides the :term:`:abbr:`Quatenion (Quaternion)`` representation of the rotation."
+
+#, fuzzy
+msgid "Represents"
+msgstr "Đối với \":abbr:`Hành Động (Actions)`\", trục X biểu thị thời gian, trục Y biểu thị giá trị để đặt tính chất."
+
+#, fuzzy
+msgid "Reproject"
+msgstr "Tái Phóng Chiếu"
+
+#, fuzzy
+msgid "Reprojection"
+msgstr "Sai Số Tái Phóng Chiếu"
+
+#, fuzzy
+msgid "Reprojects"
+msgstr "Reprojects the :ref:`:abbr:`Thuộc Tính Màu (Color Attributes)` <modeling-meshes-properties-object_data-color-attributes>` onto the new mesh."
+
+#, fuzzy
+msgid "Resampling"
+msgstr ":abbr:`Hệ Số (Factor)` that is used when sampling particles. A higher value will sample more particles. :abbr:`Ghi Chú (Note)` that particle resampling occurs at every single simulation step."
+
+#, fuzzy
+msgid "Resistance"
+msgstr "Movement according to \":abbr:`trọng lực (gravity)`\" or \":abbr:`lực cản không khí (air resistance)`\"."
+
+#, fuzzy
+msgid "Retargeting"
+msgstr ""
+
+#, fuzzy
+msgid "Retopology"
+msgstr "Tái cấu trúc liên kết (Retopology)"
+
+#, fuzzy
+msgid "Revamped"
+msgstr "Blender 2.8 -- :abbr:`Trùng Tu Giao Diện Người Dùng (Revamped UI)` (Blender 2.8 -- Revamped UI)"
+
+#, fuzzy
+msgid "Rigging"
+msgstr "Dàn Dựng"
+
+#, fuzzy
+msgid "Right-click"
+msgstr "Bấm chuột phải vào các nút để thêm chúng vào trình đơn này"
+
+#, fuzzy
+msgid "Right-eye"
+msgstr "Mắt Phải"
+
+#, fuzzy
+msgid "Roughness"
+msgstr "Độ Rối"
+
+#, fuzzy
+msgid "Routing"
+msgstr "Eliminate :doc:`Độ Gồ Ghề (Bump) </render/shader_nodes/vector/bump>` with constant Height input, using its Normal input or Geometry Normal instead. This is useful for implementing node group inputs that default to normal via routing through a no-op Bump before doing math."
+
+#, fuzzy
+msgid "Run-length"
+msgstr "Run-length encoded, lossless, works well when scanlines have same values."
+
+#, fuzzy
+msgid "Running"
+msgstr "Running from the :abbr:`Thiết bị Đầu Cuối (Terminal)`"
+
+#, fuzzy
+msgid "Runtime"
+msgstr "Dữ Liệu Thời Gian Chạy"
+
+#, fuzzy
+msgid "S-Curve"
+msgstr "Ẩn Giấu (các) kênh/đường cong (Chỉ trình biên soạn :abbr:`Đồ Thị (Graph)` mà thôi)."
+
+#, fuzzy
+msgid "Scroll"
+msgstr "Cuộn"
+
+#, fuzzy
+msgid "Scrollbars"
+msgstr "Thanh cuộn"
+
+#, fuzzy
+msgid "Scrolling"
+msgstr "Cuộn (Scrolling)"
+
+#, fuzzy
+msgid "Scrolls"
+msgstr "Cuộn dòng thời gian để khung hình hiện tại nằm ở trung tâm."
+
+#, fuzzy
+msgid "Scrub"
+msgstr "Scrub in time:"
+
+#, fuzzy
+msgid "Sculpting"
+msgstr "Điêu Khắc"
+
+#, fuzzy
+msgid "Seals"
+msgstr "Bịt kín các đầu của một đường cong bo tròn."
+
+#, fuzzy
+msgid "Segments"
+msgstr "Số/Phân Đoạn"
+
+#, fuzzy
+msgid "Selectability"
+msgstr "Khả Năng Lựa Chọn [biểu tượng con trỏ chuột] (Selectability [mouse cursor icon])"
+
+#, fuzzy
+msgid "Self-collision"
+msgstr "Tự Va Đập"
+
+#, fuzzy
+msgid "Self-explanatory"
+msgstr "(Tự diễn giải, không cần giải thích)."
+
+#, fuzzy
+msgid "Shear"
+msgstr "Xô Nghiêng"
+
+#, fuzzy
+msgid "Shearing"
+msgstr "Mức Xiêu Vẹo Tối Đa"
+
+#, fuzzy
+msgid "Sheen"
+msgstr "Ánh Bóng Bảy"
+
+#, fuzzy
+msgid "Shorthand"
+msgstr "Giá trị hệ thập lục phân (Hex) được biểu thị bằng nhóm \":abbr:`RRGGBB (Red, Red, Green, Green, Blue, Blue = Đỏ, Đỏ, Lục, Lục, Lam, Lam)`\". Màu hệ lục phân viết tắt cũng được hỗ trợ dưới dạng ``RGB``, ví dụ, màu vàng đậm là ``FFCC00`` có thể được viết là ``FC0``."
+
+#, fuzzy
+msgid "Shoulder"
+msgstr "Whenever the camera is basically fixed, or at least \":abbr:`hầu hết (almost)`\" stationary, and the footage is crisp and without motion blur, perfect stabilization is easy to achieve. This might be the case when a tripod was used, but wind or vibrations on the floor (e.g. on a stage) caused some minor shakes. Shoulder camera shots done by an experienced operator also frequently fall into this category."
+
+#, fuzzy
+msgid "Shrink"
+msgstr "Thu Nhỏ/Co Lại"
+
+#, fuzzy
+msgid "Shrinks"
+msgstr "Co Lại"
+
+#, fuzzy
+msgid "Shrinkwrap"
+msgstr "Co-Bọc"
+
+#, fuzzy
+msgid "Shrunk"
+msgstr "Lượng thu lại/nới ra của các cạnh mới trung gian"
+
+#, fuzzy
+msgid "Shutter"
+msgstr "Cửa Trập"
+
+#, fuzzy
+msgid "Side-by-side"
+msgstr "Bên Kề Bên"
+
+#, fuzzy
+msgid "Single-bone"
+msgstr "Đơn Xương"
+
+#, fuzzy
+msgid "Sinusoidal"
+msgstr "Sin"
+
+#, fuzzy
+msgid "Skeleton"
+msgstr "Bộ Xương"
+
+#, fuzzy
+msgid "Sketches"
+msgstr "Tập hợp các bản phác họa liên quan trên một khung hình nhất định"
+
+#, fuzzy
+msgid "Smoothed-particle"
+msgstr ":abbr:`Blender (Blender)` particle fluids use the :abbr:`SMOOTHED-PARTICLE HYDRODYNAMICS: THỦY ĐỘNG LỰC HỌC dùng HỆ THỐNG HẠT MỊN (SPH)` techniques to solve the particles fluid equations. Smoothed-particle hydrodynamics (:abbr:`SMOOTHED-PARTICLE HYDRODYNAMICS: THỦY ĐỘNG LỰC HỌC dùng HỆ THỐNG HẠT MỊN (SPH)`) is a computational method used for simulating fluid flows. It has been used in many fields of research, including astrophysics, ballistics, vulcanology, and oceanography. It is a mesh-free Lagrangian method (where the coordinates move with the fluid), and the resolution of the method can easily be adjusted with respect to variables such as the density."
+
+#, fuzzy
+msgid "Socket"
+msgstr "Vào ổ cắm"
+
+#, fuzzy
+msgid "Sockets"
+msgstr "Ổ Cắm (Sockets)"
+
+#, fuzzy
+msgid "Solidify"
+msgstr "Đắp Dày"
+
+msgid "SpaceOutliner"
+msgstr ""
+
+#, fuzzy
+msgid "Sphere-like"
+msgstr "Sphere-like shapes. The radius is the largest axis of the bounding box."
+
+#, fuzzy
+msgid "Stabilizes"
+msgstr "Ổn định hóa"
+
+#, fuzzy
+msgid "Stabilizing"
+msgstr ""
+
+#, fuzzy
+msgid "Stochastic"
+msgstr ""
+
+#, fuzzy
+msgid "Storyboard"
+msgstr ""
+
+#, fuzzy
+msgid "Storypencil"
+msgstr ""
+
+#, fuzzy
+msgid "Strafe"
+msgstr "Xê dịch về bên trái."
+
+#, fuzzy
+msgid "Straightforward"
+msgstr "Đối với các đối tượng cơ khí phức tạp hơn, công cụ này có thể nhanh chóng và dễ dàng tạo ra một bố trí UV thông thường và đơn giản cho bạn."
+
+#, fuzzy
+msgid "Sub-string"
+msgstr ":abbr:`Bật (Enable)` logging categories, taking a single comma separated argument. :abbr:`Nhiều (Multiple)` categories can be matched using a ``.*`` suffix, so ``--log \"wm.*\"`` logs every kind of window-manager message. Sub-string can be matched using a ``*`` prefix and suffix, so ``--log \"*undo*\"`` logs every kind of undo-related message. :abbr:`Sử Dụng (Use)` \"^\" prefix to ignore, so ``--log \"*,^wm.operator.*\"`` logs all except for ``wm.operators.*`` :abbr:`Sử Dụng (Use)` \"*\" to log everything."
+
+#, fuzzy
+msgid "Subframes"
+msgstr "Phân-Khung-Hình"
+
+#, fuzzy
+msgid "Substitution"
+msgstr "Cho phép đường dẫn chứa các mã thông báo thay thế"
+
+#, fuzzy
+msgid "Subsurface"
+msgstr "Dưới Bề Mặt"
+
+#, fuzzy
+msgid "Suffix"
+msgstr "Hậu Tố"
+
+#, fuzzy
+msgid "Summand"
+msgstr "Tổng Thể. (Điều chỉnh độ sáng tổng thể.)"
+
+#, fuzzy
+msgid "Superellipse"
+msgstr "Siêu Êlíp"
+
+msgid "Superformula"
+msgstr "Công Thức Siêu Đẳng"
+
+msgid "Supersampling"
+msgstr "Lấy mẫu siêu cấp"
+
+msgid "Symmetrized"
+msgstr "đối xứng hóa"
+
+#, fuzzy
+msgid "Symptoms"
+msgstr "This method of parenting is certainly easier to setup, but it can often lead to armatures which do not deform child objects in ways you would want. Overlaps can occur when it comes to determining which bones should influence certain vertices when calculating influences for more complex armatures and child objects. Symptoms of this confusion are that when transforming the armature in \":abbr:`Chế Độ Tư Thế (Pose Mode)`\", parts of the child objects do not deform as you expect; If Blender does not give you the results you require, you will have to manually alter the weights of vertices in relation to the vertex groups they belong to and have influence in."
+
+#, fuzzy
+msgid "Sync"
+msgstr "Đồng Bộ Hóa"
+
+#, fuzzy
+msgid "Synchronization"
+msgstr "There is still a known issue when the :abbr:`Trình bổ sung (Add-on)` is used together with a scene pinned to a workspace. Synchronization between scenes may fail."
+
+#, fuzzy
+msgid "Synchronize"
+msgstr "Đồng bộ hóa chiều dài của Hành Động tham chiếu với chiều dài sử dụng trong dải"
+
+#, fuzzy
+msgid "Syncs"
+msgstr "Đồng bộ hóa lựa chọn giữa :abbr:`Trình Biên Soạn UV (UV Editor)` và :abbr:`Cổng Nhìn 3D (3D Viewport)`. Xin xem mục :ref:`Đồng Bộ Hóa Lựa Chọn (Sync Selection) <bpy.types.ToolSettings.use_uv_select_sync>` để biết thêm chi tiết."
+
+#, fuzzy
+msgid "Syntax"
+msgstr "Cú Pháp Chú Thích"
+
+#, fuzzy
+msgid "Tailor"
+msgstr "Tailor each :abbr:`Hệ Thống Hạt (Particle System)`'s settings to achieve the desired effect."
+
+#, fuzzy
+msgid "Tangent"
+msgstr "Tangent (Tang/Tiếp Tuyến)"
+
+#, fuzzy
+msgid "Tangential"
+msgstr "Tinh Chỉnh Tiếp Tuyến"
+
+#, fuzzy
+msgid "Taper"
+msgstr "Vuốt Thon"
+
+#, fuzzy
+msgid "Tapering"
+msgstr "Dùng một đường cong để xác định độ vuốt thon của khóm"
+
+#, fuzzy
+msgid "Tapping"
+msgstr "Nếu bạn đã bật \":abbr:`Bấm Alt Nhắc Lệnh Công Cụ (Alt Click Tool Prompt)`\" trong :abbr:`Cấu Hình về Bố Trí Phím (Keymap Preferences)`, nhấn phím :kbd:`Alt` sẽ hiển thị dòng nhắc các công cụ có thể có trong :abbr:`Thanh Trạng Thái (Status Bar)`. Sau đó, bạn có thể nhấn một phím như nhắc nhở trong dòng nhắc, để chọn công cụ nào đó tương ứng, nếu muốn. Nếu không nhấn phím :kbd:`Alt` một lần nữa để tắt dòng nhắc lệnh đi."
+
+#, fuzzy
+msgid "Teleport"
+msgstr "Viễn Tải"
+
+#, fuzzy
+msgid "Tentacles"
+msgstr "Các xúc tu được thực thể hóa trên khung lưới phụ huynh."
+
+#, fuzzy
+msgid "Tessellation"
+msgstr "Mức Phân Hóa (Tessellation)"
+
+#, fuzzy
+msgid "Texel"
+msgstr "Change value \":abbr:`Tỷ Trọng/Mật Độ (Density)`\" referred as target texel density."
+
+#, fuzzy
+msgid "Thread"
+msgstr "Độ sâu Z kết hợp cho phép mình mắc nối nhiều sự kết hợp Z lại với nhau."
+
+#, fuzzy
+msgid "Threshold"
+msgstr "Ngưỡng"
+
+#, fuzzy
+msgid "Timecodes"
+msgstr "Định dạng mã thời gian được hiển thị khi không hiển thị thời gian theo khung hình nữa. Định dạng này sử dụng dấu '+' làm dấu phân cách cho các số khung hình phụ thứ hai, với việc cắt bỏ mã thời gian bên trái và bên phải đi nếu cần thiết."
+
+#, fuzzy
+msgid "Timeline"
+msgstr "Lịch Trình Thời Gian"
+
+#, fuzzy
+msgid "Tolerance"
+msgstr "Dung Sai"
+
+#, fuzzy
+msgid "Top-level"
+msgstr "Tầng Đỉnh"
+
+#, fuzzy
+msgid "Track-pad"
+msgstr "Track-pad and tablet support for"
+
+#, fuzzy
+msgid "Trackball"
+msgstr "Hòn Bi Điều Khiển"
+
+#, fuzzy
+msgid "Translucent"
+msgstr "BSDF Trong Mờ"
+
+#, fuzzy
+msgid "Transmission"
+msgstr "Truyền Xạ"
+
+#, fuzzy
+msgid "Transparency"
+msgstr "Độ Trong"
+
+#, fuzzy
+msgid "Transparent"
+msgstr "Trong Suốt"
+
+#, fuzzy
+msgid "Tri-fans"
+msgstr "Tri-fans (not tested)"
+
+#, fuzzy
+msgid "Trigonometric"
+msgstr "Lượng Giác"
+
+#, fuzzy
+msgid "Troubleshooting"
+msgstr "Xử Lý Sự Cố (Troubleshooting)"
+
+#, fuzzy
+msgid "Truncate"
+msgstr "Cắt Xén"
+
+#, fuzzy
+msgid "Truncates"
+msgstr "Cắt ngắn các giá trị đường cong về một phạm vi."
+
+#, fuzzy
+msgid "Turbulence"
+msgstr "Hỗn Loạn"
+
+#, fuzzy
+msgid "Turntable"
+msgstr "Bàn Xoay"
+
+#, fuzzy
+msgid "Tweak"
+msgstr "Hiệu Chỉnh"
+
+#, fuzzy
+msgid "Tweaking"
+msgstr ":abbr:`Độ Sáng (Brightness)`/contrast tweaking to leave only the brightest areas."
+
+#, fuzzy
+msgid "Tweaks"
+msgstr "Tinh Chỉnh Đồ Họa"
+
+#, fuzzy
+msgid "Un-selects"
+msgstr "Hủy chọn bất kỳ Dấu Mốc nào đã được chọn."
+
+#, fuzzy
+msgid "Un-subdivide"
+msgstr "Hủy Phân Chia"
+
+msgid "UnitSettings"
+msgstr ""
+
+#, fuzzy
+msgid "Unreferenced"
+msgstr "Nhóm Điểm Đỉnh Không Tham Chiếu"
+
+#, fuzzy
+msgid "Unselected"
+msgstr "Chưa Chọn"
+
+#, fuzzy
+msgid "Vignetting"
+msgstr "Vignetting / :abbr:`Sáng Lóa (Bloom)` / :abbr:`Lóe Sáng (Glare)` (Post)"
+
+#, fuzzy
+msgid "Visualization"
+msgstr "Hình Dung (Visualization)"
+
+#, fuzzy
+msgid "Volumetric"
+msgstr ":abbr:`Khởi Đầu (Start)` distance of the volumetric effect."
+
+#, fuzzy
+msgid "Volumetrics"
+msgstr "Thể Tích"
+
+#, fuzzy
+msgid "Vortex"
+msgstr "Lốc Xoáy"
+
+#, fuzzy
+msgid "Vortices"
+msgstr ":abbr:`Độ Đậm/Sức Mạnh/Cường Độ (Strength)` of the noise. Higher values result in more turbulent vortices."
+
+#, fuzzy
+msgid "Vorticity"
+msgstr "Lốc Xoáy"
+
+#, fuzzy
+msgid "Voxels"
+msgstr "Giá trị cho các thể tích tử bên ngoài khối lập phương"
+
+#, fuzzy
+msgid "Well-suited"
+msgstr ":abbr:`Mềm (Soft)` bodies are well suited for:"
+
+#, fuzzy
+msgid "Wireframe"
+msgstr "Khung Dây"
+
+#, fuzzy
+msgid "Wireframes"
+msgstr "Tạo khung dây trên ranh giới hải đảo khung lưới."
+
+#, fuzzy
+msgid "Workflow-wise"
+msgstr ":abbr:`Khi (When)` adding a vertex, all shape keys will record it with the position in which it is created. Workflow-wise, adding and deleting vertices after creating shape keys is possible, but it is best to leave the creation of shape keys for when the mesh is finished or its topology is stable."
+
+#, fuzzy
+msgid "Workspace"
+msgstr "Không Gian Làm Việc"
+
+#, fuzzy
+msgid "Workspaces"
+msgstr "Không Gian Làm Việc"
+
+#, fuzzy
+msgid "Z-Combine"
+msgstr "Kết Hợp Z"
+
+#, fuzzy
+msgid "Z-buffer"
+msgstr "Bộ đệm-z (Z-buffer)"
+
+#, fuzzy
+msgid "Zero-area"
+msgstr "Tiêu hủy các bề mặt có diện tích bằng không và các cạnh có chiều dài bằng không"
+
+#, fuzzy
+msgid "Zero-length"
+msgstr "Không thể sử dụng điểm đỉnh có pháp tuyến với độ dài = 0"
