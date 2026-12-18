@@ -42,6 +42,10 @@ sys.path.insert(0, str(TOOLS))
 from translations.environment_git import EnvironmentGit  # noqa: E402
 
 _LIVE = []
+# Seconds allowed for one Git query, one APFS clone and one process listing.
+COMMAND_TIMEOUT_SECONDS = 120
+# Poll interval while waiting for a kill point.
+KILL_POLL_SECONDS = .002
 
 _RETAIN = r'''
 import json, sys
@@ -53,29 +57,35 @@ store = EnvironmentGit(Path(parent), Path(checkout), Path(build), language)
 print(json.dumps(store.retain({revision}, keep=int(keep), minimum_packs=1)), flush=True)
 '''
 
+Identity = tuple[Path, Path, str]
 
-def pinned_identity(parent: Path, revision: str):
+
+def pinned_identity(parent: Path, revision: str) -> Identity | None:
     """Checkout, build root and language recorded in a pinned environment commit."""
     for repo in sorted(parent.glob('*/mihr.git')):
         shown = subprocess.run(['git', '--git-dir', str(repo), 'cat-file', 'blob', f'{revision}:manifest.json'],
-                               capture_output=True)
+                               capture_output=True, timeout=COMMAND_TIMEOUT_SECONDS, check=False)
         if shown.returncode == 0:
             manifest = json.loads(shown.stdout)
             return Path(manifest['checkout'][0]), Path(manifest['build'][0]), manifest['language']
     return None
 
 
-def store_at(parent: Path, identity):
+def store_at(parent: Path, identity: Identity) -> EnvironmentGit:
+    """Open the environment store of one identity under a (cloned) private parent."""
     checkout, build, language = identity
     return EnvironmentGit(parent, checkout, build, language)
 
 
-def clone(parent: Path, destination: Path):
-    subprocess.run(['cp', '-c', '-R', '-P', str(parent), str(destination)], check=True)
+def clone(parent: Path, destination: Path) -> None:
+    """APFS-clone the private parent so maintenance never touches the original."""
+    subprocess.run(['cp', '-c', '-R', '-P', str(parent), str(destination)], check=True,
+                   timeout=COMMAND_TIMEOUT_SECONDS)
     os.chmod(destination, 0o700)
 
 
-def facts(store, pin):
+def facts(store: EnvironmentGit, pin: dict) -> dict:
+    """Pins, packs, size and temporary files of one store, and whether the pin's exact SHA is a ref."""
     listed = store._git('for-each-ref', '--format=%(refname)', store.ref_prefix).stdout.decode().split()
     refs = [name for name in listed if name.startswith(store.ref_prefix + 'pin-')]
     packs = list((store.repo / 'objects' / 'pack').glob('pack-*.pack'))
@@ -87,12 +97,14 @@ def facts(store, pin):
                 temporary_files=len(temporary), temporary_bytes=sum(path.stat().st_size for path in temporary))
 
 
-def recovered_state(store, pin):
+def recovered_state(store: EnvironmentGit, pin: dict) -> dict:
+    """Verify the pin authoritatively and return every document's recovered timestamp."""
     store.verify_authoritative(pin)
     return dict(store.recover(pin['revision']).all_docs)
 
 
-def run_retain(parent, identity, pin, keep, kill_after=None):
+def run_retain(parent: Path, identity: Identity, pin: dict, keep: int, kill_after: float | None = None) -> dict:
+    """Run retention in its own process group, optionally killed with SIGKILL after *kill_after* seconds."""
     checkout, build, language = identity
     process = subprocess.Popen([sys.executable, '-B', '-c', _RETAIN, str(TOOLS), str(parent), str(checkout), str(build),
                                 language, pin['revision'], str(keep)],
@@ -103,9 +115,10 @@ def run_retain(parent, identity, pin, keep, kill_after=None):
     if kill_after is not None:
         deadline = started + kill_after
         while process.poll() is None and time.monotonic() < deadline:
-            time.sleep(.002)
+            time.sleep(KILL_POLL_SECONDS)
         if process.poll() is None:
-            listed = subprocess.run(['ps', '-o', 'command=', '-g', str(process.pid)], capture_output=True, text=True).stdout
+            listed = subprocess.run(['ps', '-o', 'command=', '-g', str(process.pid)], capture_output=True, text=True,
+                                    timeout=COMMAND_TIMEOUT_SECONDS, check=False).stdout
             repacking = 'repack' in listed or 'pack-objects' in listed
             os.killpg(process.pid, signal.SIGKILL)
     out, err = process.communicate()
@@ -114,7 +127,66 @@ def run_retain(parent, identity, pin, keep, kill_after=None):
                 killed_during_repack=repacking, result=out.strip(), stderr=err.strip()[-400:])
 
 
-def main():
+def protected_pin(parent: Path, receipt_path: Path, explicit: dict) -> tuple[Identity, dict] | None:
+    """The receipt's (or an explicitly named) pin of this private parent, with its compiler identity."""
+    language = receipt_path.name.split('.', 1)[0]
+    pin = json.loads(receipt_path.read_text()).get('environment_git')
+    if language in explicit:
+        pin = dict(revision=explicit[language])
+    if not pin:
+        return None
+    identity = pinned_identity(parent, pin['revision'])
+    if identity is None or identity[2] != language:
+        return None  # the receipt pins a commit of another private parent
+    if 'compiler' not in pin:
+        manifest = json.loads(next(iter(store_at(parent, identity)._blobs(pin['revision'], ['manifest.json']))))
+        pin = dict(revision=pin['revision'], compiler=manifest['compiler'])
+    if not facts(store_at(parent, identity), pin)['receipt_pin_exact']:
+        return None
+    return identity, pin
+
+
+def interrupt_language(parent: Path, out: Path, identity: Identity, pin: dict, keep: int,
+                       fractions: list[float]) -> dict:
+    """Reference retention, then one killed and completed retention per kill point, each on its own clone."""
+    language = identity[2]
+    reference_parent = out / f'{language}-reference'
+    clone(parent, reference_parent)
+    reference = store_at(reference_parent, identity)
+    before = facts(reference, pin)
+    baseline = run_retain(reference_parent, identity, pin, keep)
+    if baseline['returncode'] != 0:
+        raise SystemExit(f'reference retention failed: {baseline}')
+    expected = recovered_state(reference, pin)
+    baseline['fsck_ok'] = reference._git('fsck', '--full', '--no-dangling', check=False).returncode == 0
+    rows = []
+    for fraction in fractions:
+        work_parent = out / f'{language}-kill-{fraction:g}'
+        clone(parent, work_parent)
+        store = store_at(work_parent, identity)
+        killed = run_retain(work_parent, identity, pin, keep, kill_after=baseline['seconds'] * fraction)
+        after_kill = facts(store, pin)
+        fsck = store._git('fsck', '--full', '--no-dangling', check=False)
+        same = recovered_state(store, pin) == expected
+        completed = run_retain(work_parent, identity, pin, keep)
+        rows.append(dict(fraction=fraction, kill=killed, after_kill=after_kill, fsck_ok=fsck.returncode == 0,
+                         recovered_identical=same, completion=completed, final=facts(store, pin),
+                         recovered_identical_after_completion=recovered_state(store, pin) == expected))
+    return dict(receipt_revision=pin['revision'], documents=len(expected), before=before,
+                reference=dict(retain=baseline, after=facts(reference, pin)), interrupted=rows)
+
+
+def passed(report: dict, keep: int) -> bool:
+    """Every interrupted retention kept the pin, passed fsck and recovered the identical environment."""
+    return bool(report) and all(
+        row['fsck_ok'] and row['recovered_identical'] and row['recovered_identical_after_completion']
+        and row['after_kill']['receipt_pin_exact'] and row['final']['packs'] == 1
+        and row['final']['pins'] <= keep + 1
+        for value in report.values() for row in value['interrupted'])
+
+
+def main() -> int:
+    """Interrupt retention on clones of every pinned store and write the evidence report."""
     parser = argparse.ArgumentParser()
     parser.add_argument('parent', type=Path)
     parser.add_argument('receipts', type=Path)
@@ -128,58 +200,19 @@ def main():
     explicit = dict(item.split('=', 1) for item in opts.pin)
     parent = opts.parent.resolve()
     opts.out.mkdir(parents=True, exist_ok=True)
+    fractions = [float(value) for value in opts.fractions.split(',')]
     report = {}
     for receipt_path in sorted(opts.receipts.glob('*.compile-receipt.json')):
-        language = receipt_path.name.split('.', 1)[0]
-        pin = json.loads(receipt_path.read_text()).get('environment_git')
-        if language in explicit:
-            pin = dict(revision=explicit[language])
-        if not pin:
-            continue
-        identity = pinned_identity(parent, pin['revision'])
-        if identity is None or identity[2] != language:
-            continue  # the receipt pins a commit of another private parent
-        if 'compiler' not in pin:
-            manifest = json.loads(next(iter(store_at(parent, identity)._blobs(pin['revision'], ['manifest.json']))))
-            pin = dict(revision=pin['revision'], compiler=manifest['compiler'])
-        if not facts(store_at(parent, identity), pin)['receipt_pin_exact']:
-            continue
-        rows = []
-        reference_parent = opts.out / f'{language}-reference'
-        clone(parent, reference_parent)
-        reference = store_at(reference_parent, identity)
-        before = facts(reference, pin)
-        baseline = run_retain(reference_parent, identity, pin, opts.keep)
-        if baseline['returncode'] != 0:
-            raise SystemExit(f'reference retention failed: {baseline}')
-        expected = recovered_state(reference, pin)
-        baseline['fsck_ok'] = reference._git('fsck', '--full', '--no-dangling', check=False).returncode == 0
-        duration = baseline['seconds']
-        for fraction in map(float, opts.fractions.split(',')):
-            work_parent = opts.out / f'{language}-kill-{fraction:g}'
-            clone(parent, work_parent)
-            store = store_at(work_parent, identity)
-            killed = run_retain(work_parent, identity, pin, opts.keep, kill_after=duration * fraction)
-            after_kill = facts(store, pin)
-            fsck = store._git('fsck', '--full', '--no-dangling', check=False)
-            same = recovered_state(store, pin) == expected
-            completed = run_retain(work_parent, identity, pin, opts.keep)
-            final = facts(store, pin)
-            rows.append(dict(fraction=fraction, kill=killed, after_kill=after_kill, fsck_ok=fsck.returncode == 0,
-                             recovered_identical=same, completion=completed, final=final,
-                             recovered_identical_after_completion=recovered_state(store, pin) == expected))
-        report[language] = dict(receipt_revision=pin['revision'], documents=len(expected), before=before,
-                                reference=dict(retain=baseline, after=facts(reference, pin)), interrupted=rows)
+        found = protected_pin(parent, receipt_path, explicit)
+        if found is not None:
+            identity, pin = found
+            report[identity[2]] = interrupt_language(parent, opts.out, identity, pin, opts.keep, fractions)
     (opts.out / 'maintenance-interrupt.json').write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
-    ok = all(row['fsck_ok'] and row['recovered_identical'] and row['recovered_identical_after_completion']
-             and row['after_kill']['receipt_pin_exact'] and row['final']['packs'] == 1
-             and row['final']['pins'] <= opts.keep + 1
-             for value in report.values() for row in value['interrupted'])
-    return 0 if ok and report else 1
+    return 0 if passed(report, opts.keep) else 1
 
 
-def cleanup():
+def cleanup() -> None:
     """Kill the retention process group this tool started, if one is still running."""
     for process in list(_LIVE):
         if process.poll() is None:

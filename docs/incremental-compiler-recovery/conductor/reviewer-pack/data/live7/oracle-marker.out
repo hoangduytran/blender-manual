@@ -1,0 +1,107 @@
+{
+  "pages": [
+    "files/blend/open_save",
+    "interface/selecting",
+    "interface/undo_redo"
+  ],
+  "languages": {
+    "vi": {
+      "files/blend/open_save": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 70866,
+          "native": 70225
+        }
+      },
+      "interface/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 72786,
+          "native": 71932
+        }
+      },
+      "interface/undo_redo": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 49787,
+          "native": 50011
+        }
+      }
+    },
+    "fr": {
+      "files/blend/open_save": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 59888,
+          "native": 59438
+        }
+      },
+      "interface/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 57096,
+          "native": 56852
+        }
+      },
+      "interface/undo_redo": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 41381,
+          "native": 41909
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "vi": 1890.77,
+        "fr": 1721.91
+      },
+      "native": {
+        "vi": true,
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 753.88,
+        "fr": 754.17
+      },
+      "native": {
+        "vi": false,
+        "fr": false
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 424.7,
+        "fr": 424.98
+      },
+      "native": {
+        "vi": false,
+        "fr": false
+      }
+    }
+  ],
+  "ok": true,
+  "mihr_saves": 4
+}

@@ -1,0 +1,437 @@
+{
+  "build": "f95ee64853f84230",
+  "english": "tests/manual/interface/undo_redo.rst",
+  "sessions": [
+    {
+      "label": "1-first",
+      "langs": "vi",
+      "git_enabled": true,
+      "ready_s": 5.95,
+      "acknowledgements": [
+        {
+          "language": "en",
+          "commit": "49f717fec4ac",
+          "created": true,
+          "visible_to_durable_ms": 839.2,
+          "capture_to_durable_ms": 4534.4
+        },
+        {
+          "language": "vi",
+          "commit": "344ba17bd43d",
+          "created": true,
+          "visible_to_durable_ms": 1301.5,
+          "capture_to_durable_ms": 4996.4
+        }
+      ],
+      "lock_waits": [
+        {
+          "lock": ".mihr.init.lock",
+          "kind": "exclusive",
+          "ms": 30.9
+        }
+      ],
+      "failures": 0,
+      "new_commits": {
+        "en": 1,
+        "vi": 1
+      },
+      "repository": {
+        "languages": [
+          "en",
+          "vi"
+        ],
+        "observed": {
+          "en": "49f717fec4aceae69397f6f74204c98ffcfe4eaa",
+          "vi": "344ba17bd43d02c12c44bcd46b59787e352f7414"
+        },
+        "published": {
+          "en": "49f717fec4aceae69397f6f74204c98ffcfe4eaa",
+          "vi": "344ba17bd43d02c12c44bcd46b59787e352f7414"
+        },
+        "commits": {
+          "en": 1,
+          "vi": 1
+        },
+        "refs": 6,
+        "bytes": 6225662
+      },
+      "pending_vs_previous": {},
+      "stores": [
+        "blender-manual-test-5079d5b9c8d3c313/mihr.git"
+      ]
+    },
+    {
+      "label": "2-all",
+      "langs": "en,vi,fr",
+      "git_enabled": true,
+      "ready_s": 6.96,
+      "acknowledgements": [
+        {
+          "language": "en",
+          "commit": "49f717fec4ac",
+          "created": false,
+          "visible_to_durable_ms": 104.2,
+          "capture_to_durable_ms": 4043.5
+        },
+        {
+          "language": "vi",
+          "commit": "344ba17bd43d",
+          "created": false,
+          "visible_to_durable_ms": 1954.5,
+          "capture_to_durable_ms": 5893.5
+        },
+        {
+          "language": "fr",
+          "commit": "06841912ee10",
+          "created": true,
+          "visible_to_durable_ms": 2243.7,
+          "capture_to_durable_ms": 6182.5
+        }
+      ],
+      "lock_waits": [],
+      "failures": 0,
+      "new_commits": {
+        "en": 0,
+        "fr": 1,
+        "vi": 0
+      },
+      "repository": {
+        "languages": [
+          "en",
+          "fr",
+          "vi"
+        ],
+        "observed": {
+          "en": "49f717fec4aceae69397f6f74204c98ffcfe4eaa",
+          "fr": "06841912ee10f38a6a5bc8e48e21d895edfb7a82",
+          "vi": "344ba17bd43d02c12c44bcd46b59787e352f7414"
+        },
+        "published": {
+          "en": "49f717fec4aceae69397f6f74204c98ffcfe4eaa",
+          "fr": "06841912ee10f38a6a5bc8e48e21d895edfb7a82",
+          "vi": "344ba17bd43d02c12c44bcd46b59787e352f7414"
+        },
+        "commits": {
+          "en": 1,
+          "fr": 1,
+          "vi": 1
+        },
+        "refs": 9,
+        "bytes": 12438784
+      },
+      "pending_vs_previous": {},
+      "stores": [
+        "blender-manual-test-5079d5b9c8d3c313/mihr.git"
+      ]
+    },
+    {
+      "label": "3-fr-english-changed",
+      "langs": "fr",
+      "git_enabled": true,
+      "ready_s": 5.36,
+      "acknowledgements": [
+        {
+          "language": "en",
+          "commit": "b4e9d577024f",
+          "created": true,
+          "visible_to_durable_ms": 773.9,
+          "capture_to_durable_ms": 3964.7
+        },
+        {
+          "language": "fr",
+          "commit": "e5766b597485",
+          "created": true,
+          "visible_to_durable_ms": 1099.3,
+          "capture_to_durable_ms": 4289.9
+        }
+      ],
+      "lock_waits": [
+        {
+          "lock": ".mihr.lock",
+          "kind": "shared",
+          "ms": 12.4
+        }
+      ],
+      "failures": 0,
+      "new_commits": {
+        "en": 1,
+        "fr": 1,
+        "vi": 0
+      },
+      "repository": {
+        "languages": [
+          "en",
+          "fr",
+          "vi"
+        ],
+        "observed": {
+          "en": "b4e9d577024f740c82979c01d01d0b0498a0c343",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "344ba17bd43d02c12c44bcd46b59787e352f7414"
+        },
+        "published": {
+          "en": "b4e9d577024f740c82979c01d01d0b0498a0c343",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "344ba17bd43d02c12c44bcd46b59787e352f7414"
+        },
+        "commits": {
+          "en": 2,
+          "fr": 2,
+          "vi": 1
+        },
+        "refs": 9,
+        "bytes": 12833000
+      },
+      "pending_vs_previous": {
+        "en": [
+          "tests/manual/interface/undo_redo.rst"
+        ],
+        "fr": [
+          "tests/manual/interface/undo_redo.rst"
+        ]
+      },
+      "stores": [
+        "blender-manual-test-5079d5b9c8d3c313/mihr.git"
+      ]
+    },
+    {
+      "label": "4-fr-restart",
+      "langs": "fr",
+      "git_enabled": true,
+      "ready_s": 2.46,
+      "acknowledgements": [
+        {
+          "language": "en",
+          "commit": "b4e9d577024f",
+          "created": false,
+          "visible_to_durable_ms": 131.5,
+          "capture_to_durable_ms": 414.0
+        },
+        {
+          "language": "fr",
+          "commit": "e5766b597485",
+          "created": false,
+          "visible_to_durable_ms": 900.7,
+          "capture_to_durable_ms": 1182.9
+        }
+      ],
+      "lock_waits": [],
+      "failures": 0,
+      "new_commits": {
+        "en": 0,
+        "fr": 0,
+        "vi": 0
+      },
+      "repository": {
+        "languages": [
+          "en",
+          "fr",
+          "vi"
+        ],
+        "observed": {
+          "en": "b4e9d577024f740c82979c01d01d0b0498a0c343",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "344ba17bd43d02c12c44bcd46b59787e352f7414"
+        },
+        "published": {
+          "en": "b4e9d577024f740c82979c01d01d0b0498a0c343",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "344ba17bd43d02c12c44bcd46b59787e352f7414"
+        },
+        "commits": {
+          "en": 2,
+          "fr": 2,
+          "vi": 1
+        },
+        "refs": 9,
+        "bytes": 12833000
+      },
+      "pending_vs_previous": {},
+      "stores": [
+        "blender-manual-test-5079d5b9c8d3c313/mihr.git"
+      ]
+    },
+    {
+      "label": "5-vi-catches-up",
+      "langs": "vi",
+      "git_enabled": true,
+      "ready_s": 5.1,
+      "acknowledgements": [
+        {
+          "language": "en",
+          "commit": "b4e9d577024f",
+          "created": false,
+          "visible_to_durable_ms": 108.4,
+          "capture_to_durable_ms": 3048.9
+        },
+        {
+          "language": "vi",
+          "commit": "e8dab1bf42aa",
+          "created": true,
+          "visible_to_durable_ms": 1027.2,
+          "capture_to_durable_ms": 3967.4
+        }
+      ],
+      "lock_waits": [],
+      "failures": 0,
+      "new_commits": {
+        "en": 0,
+        "fr": 0,
+        "vi": 1
+      },
+      "repository": {
+        "languages": [
+          "en",
+          "fr",
+          "vi"
+        ],
+        "observed": {
+          "en": "b4e9d577024f740c82979c01d01d0b0498a0c343",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "e8dab1bf42aa5a460c0ce4966b60979fd5adae78"
+        },
+        "published": {
+          "en": "b4e9d577024f740c82979c01d01d0b0498a0c343",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "e8dab1bf42aa5a460c0ce4966b60979fd5adae78"
+        },
+        "commits": {
+          "en": 2,
+          "fr": 2,
+          "vi": 2
+        },
+        "refs": 9,
+        "bytes": 13490266
+      },
+      "pending_vs_previous": {
+        "vi": [
+          "tests/manual/interface/undo_redo.rst"
+        ]
+      },
+      "stores": [
+        "blender-manual-test-5079d5b9c8d3c313/mihr.git"
+      ]
+    },
+    {
+      "label": "6-vi-git-disabled",
+      "langs": "vi",
+      "git_enabled": false,
+      "ready_s": 4.71,
+      "acknowledgements": [],
+      "lock_waits": [],
+      "failures": 0,
+      "new_commits": {
+        "en": 0,
+        "fr": 0,
+        "vi": 0
+      },
+      "repository": {
+        "languages": [
+          "en",
+          "fr",
+          "vi"
+        ],
+        "observed": {
+          "en": "b4e9d577024f740c82979c01d01d0b0498a0c343",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "e8dab1bf42aa5a460c0ce4966b60979fd5adae78"
+        },
+        "published": {
+          "en": "b4e9d577024f740c82979c01d01d0b0498a0c343",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "e8dab1bf42aa5a460c0ce4966b60979fd5adae78"
+        },
+        "commits": {
+          "en": 2,
+          "fr": 2,
+          "vi": 2
+        },
+        "refs": 9,
+        "bytes": 13490266
+      },
+      "pending_vs_previous": {},
+      "stores": [
+        "blender-manual-test-5079d5b9c8d3c313/mihr.git"
+      ]
+    },
+    {
+      "label": "7-vi-restored",
+      "langs": "vi",
+      "git_enabled": true,
+      "ready_s": 2.87,
+      "acknowledgements": [
+        {
+          "language": "en",
+          "commit": "dcfa92dad121",
+          "created": true,
+          "visible_to_durable_ms": 320.6,
+          "capture_to_durable_ms": 992.6
+        },
+        {
+          "language": "vi",
+          "commit": "230771acd2f3",
+          "created": true,
+          "visible_to_durable_ms": 1019.0,
+          "capture_to_durable_ms": 1690.8
+        }
+      ],
+      "lock_waits": [],
+      "failures": 0,
+      "new_commits": {
+        "en": 1,
+        "fr": 0,
+        "vi": 1
+      },
+      "repository": {
+        "languages": [
+          "en",
+          "fr",
+          "vi"
+        ],
+        "observed": {
+          "en": "dcfa92dad12184b34a52b4013e11fd261ed83687",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "230771acd2f3576692b07d5ff4e1323f5ecefb96"
+        },
+        "published": {
+          "en": "dcfa92dad12184b34a52b4013e11fd261ed83687",
+          "fr": "e5766b597485f61fa6eec0cb930250f669e36c26",
+          "vi": "230771acd2f3576692b07d5ff4e1323f5ecefb96"
+        },
+        "commits": {
+          "en": 3,
+          "fr": 2,
+          "vi": 3
+        },
+        "refs": 9,
+        "bytes": 14879255
+      },
+      "pending_vs_previous": {
+        "en": [
+          "tests/manual/interface/undo_redo.rst"
+        ],
+        "vi": [
+          "tests/manual/interface/undo_redo.rst"
+        ]
+      },
+      "stores": [
+        "blender-manual-test-5079d5b9c8d3c313/mihr.git"
+      ]
+    }
+  ],
+  "checks": {
+    "first session registers vi and not fr": true,
+    "all-language session registers fr": true,
+    "unchanged vi makes no commit": true,
+    "English change recorded for active fr": true,
+    "inactive vi untouched while English changed": true,
+    "restart with nothing changed makes no commit": true,
+    "vi catches up with the English change": true,
+    "every active language published": true,
+    "Git-disabled session leaves the repository untouched": true,
+    "restored English file recorded for vi": true,
+    "no failed records": true,
+    "one repository only": true,
+    "sources and catalogues unchanged at the end": true
+  }
+}

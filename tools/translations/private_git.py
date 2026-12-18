@@ -10,6 +10,7 @@ import os
 import re
 import stat
 import time
+import typing
 
 
 ZERO = '0' * 40
@@ -68,7 +69,7 @@ def _git_env():
     return env
 
 
-def timed_flock(handle, mode, label):
+def timed_flock(handle: int | typing.IO, mode: int, label: str) -> float:
     """``flock`` *handle*; log the wait when it reaches :data:`LOCK_WAIT_REPORT_MS`."""
     started = time.perf_counter()
     fcntl.flock(handle, mode)

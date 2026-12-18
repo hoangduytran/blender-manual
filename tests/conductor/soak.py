@@ -86,8 +86,11 @@ class Soak:
         self.workloads = {group[0]['language']: group for group in groups}
         self.env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1',
                     'PYTHONDONTWRITEBYTECODE': '1'}
-        self.env.update(dict.fromkeys(FLAGS, '1'))
-        self.env.update(dict.fromkeys(GIT_FLAGS, '1'))
+        # The native lane switches MIHR and the private environment history off,
+        # so every save is rendered by native Sphinx (the matched comparison).
+        enabled = '0' if opts.native else '1'
+        self.env.update(dict.fromkeys(FLAGS, enabled))
+        self.env.update(dict.fromkeys(GIT_FLAGS, enabled))
         self.env['BF_PATH_FOR_PRIVATE_GIT_LIVEHTML'] = str(self.out / 'private')
         self.events = (self.out / 'rounds.jsonl').open('a')
 
@@ -279,7 +282,7 @@ class Soak:
         row = dict(round=index, languages=list(languages), concurrent=len(languages) > 1, warmup=warmup,
                    ack_ms={lang: round((acked[lang] - saved[lang]) * 1000, 2) for lang in languages},
                    page_current_ms={lang: round((served[lang] - saved[lang]) * 1000, 2) for lang in languages},
-                   native={lang: f'native snapshot {lang}:' in log for lang in languages},
+                   native={lang: self.opts.native or f'native snapshot {lang}:' in log for lang in languages},
                    # Compaction of the previous batch still running when this save
                    # arrived (its line precedes this round's batch start), and any
                    # compaction this round's batches ran afterwards.
@@ -453,6 +456,8 @@ def main():
                         help='edit only this many pages per save, moving through --page (default: all pages every save)')
     parser.add_argument('--per-page', type=int, default=0, help='messages per page per save (default 5 for one page, 2 for several)')
     parser.add_argument('--workloads', type=Path, help='default: BENCH/qualified-real-workloads.json')
+    parser.add_argument('--native', action='store_true',
+                        help='native lane: MIHR and environment Git off, every save rendered by native Sphinx')
     opts = parser.parse_args()
     if not any((opts.checkout / name).is_file() for name in ('.conductor-soak-owned', '.reduced-manual-owned')):
         raise SystemExit('Refusing to run outside a marked disposable soak checkout')

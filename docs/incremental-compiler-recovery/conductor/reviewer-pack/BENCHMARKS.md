@@ -1,0 +1,131 @@
+# Benchmarks: native Sphinx against MIHR on the Reduced Manual
+
+All numbers were measured on 2026-12-18 on one Mac (Apple silicon, APFS). Each
+run is a separate LiveHTML soak of the same workload. No other test or
+benchmark ran during a measurement.
+
+## Workload
+
+- **Project:** the Reduced Manual (`../REDUCED-MANUAL.md`): 56 RST documents
+  and complete vi (48,406 messages) and fr (45,246 messages) catalogues.
+  Build root `build/tests`.
+- **Each save:** two messages on each of three pages
+  (`files/blend/open_save`, `interface/selecting`, `interface/undo_redo`),
+  written to the catalogue in one save. The messages come from
+  `data/workloads-seed.json`.
+- **Rounds:** 30 rounds. Four of every five rounds save vi and fr at the
+  same moment ("concurrent", 24 rounds). Every fifth round saves one
+  language, alternating ("single"). Then the catalogues are restored, one
+  language at a time. Four
+  warm-up rounds come first and are excluded (kept in `rounds.jsonl` with
+  `"warmup": true`).
+- **Acknowledgement time (`ack_ms`):** from the catalogue write to the
+  moment the compiler receipt shows that generation rendered, with nothing
+  pending. **Page-current time (`page_current_ms`):** until the served page
+  contains the edit. Statistics: median, and P95 by nearest rank (with
+  n = 24, the 23rd value).
+
+## Results
+
+Concurrent rounds (vi and fr saved together), milliseconds, n = 24 each:
+
+| Run | Code | Renderer | vi median | vi P95 | fr median | fr P95 | Native saves |
+|---|---|---|---|---|---|---|---|
+| native3 | this commit | native Sphinx (MIHR and environment Git off) | 2,970 | 3,175 | 2,851 | 2,981 | 24 / 24 |
+| live3b | `dc56019a3` (P43, per-language stores) | MIHR | 505 | 625 | 506 | 626 | 0 |
+| live7 | `37f40a4ae` (P44) | MIHR | 466 | 562 | 466 | 563 | 0 |
+| live8 | `d10f1e2a0` (P45) | MIHR | 455 | 516 | 464 | 510 | 0 |
+| live9 | this commit (P46 increment 1) | MIHR | 461 | 539 | 462 | 564 | 0 |
+
+Single-language rounds (n = 4, too few for a P95): native3 vi 2,781 /
+fr 2,756 ms median; live9 vi 428 / fr 444 ms.
+
+**Reading the table**
+
+- On this workload, MIHR acknowledges a save about 6.4 times faster than
+  native Sphinx (2,970 against 461 ms median for vi, live9 against native3).
+- From P43 to P45 the median fell by about 40–50 ms and the P95 by about
+  110 ms. Run-to-run noise is about ±30 ms, which is why live3b re-ran the
+  P43 code in the same hour.
+- live9's P95 is 23–54 ms above live8's. That is within the noise of a
+  nearest-rank P95 at n = 24. It is not explained by the change, which only
+  adds bookkeeping when a page is refused, and no page was refused here
+  (0 `MIHR partition` lines in the logs). A repeated measurement would
+  confirm it.
+- live9 ran from 11:08 to 11:10 UTC and native3 from 11:12 to 11:15 UTC.
+  live8 ran at 10:51 UTC and live3b at 10:18 UTC.
+
+**Checks that passed in every MIHR run:** the conventional-build oracle (the
+page HTML and doctree byte-identical to an ordinary build of the same
+sources: `oracle-*.out`, `"ok": true`). Pages identical across a restart.
+Native rollback with Git disabled. Retention killed mid-repack recovers the
+exact pinned environment (`maintenance-interrupt.json`). Both catalogue
+checksums unchanged (`po-final.txt`).
+
+## Reproducing
+
+The run scripts in `scripts/` are exactly as they were run. They contain
+this machine's absolute paths:
+
+- `R`: the checkout;
+- `T`: the Reduced Manual copy;
+- `E`: the evidence folder;
+- `B`: the benchmark helpers, whose contents are in `scripts/bench/`;
+- `PY`: Python 3.14 with Sphinx 9.1.0.
+
+Replace them with your own paths.
+
+```bash
+# 1. Prepare the Reduced Manual once, outside the checkout (it refuses a target inside it)
+python3 -B tools/reduced_manual/fixture.py prepare --target "$T" --production "$R" --languages vi fr --catalogue fr=/path/to/fr/locale
+```
+
+```bash
+# 2. Bring the implementation under test into the copy (only changed files are copied)
+python3 -B tools/reduced_manual/fixture.py sync --target "$T" --production "$R"
+```
+
+```bash
+# 3a. MIHR lane (scripts/run-mihr-repo-live9.sh): markers and parallel languages on
+BF_LIVEHTML_MIHR_MARKERS=1 BF_LIVEHTML_PARALLEL_LANGUAGES=1 zsh scripts/run-smoke.sh "$OUT/smoke" --rounds 30 --idle 10 --pause 1 --page files/blend/open_save,interface/selecting,interface/undo_redo --per-page 2 --workloads data/workloads-seed.json
+```
+
+```bash
+# 3b. Native lane (scripts/run-mihr-repo-native3.sh): the same, plus --native
+BF_LIVEHTML_PARALLEL_LANGUAGES=1 zsh scripts/run-smoke.sh "$OUT/smoke" --rounds 30 --idle 10 --pause 1 --page files/blend/open_save,interface/selecting,interface/undo_redo --per-page 2 --workloads data/workloads-seed.json --native
+```
+
+```bash
+# 4. The oracle check after a MIHR lane (restores the catalogues itself)
+python3 tests/conductor/oracle_check.py "$T" "$B" "$OUT/oracle-bound" --page files/blend/open_save,interface/selecting,interface/undo_redo --per-page 2 --workloads data/workloads-seed.json
+```
+
+```bash
+# 5. Summaries: the run writes $OUT/smoke/summary.json; this prints the table rows
+python3 -c "import json,sys; r=json.load(open(sys.argv[1]))['rounds']; print({k: r[k] for k in ('concurrent/vi','concurrent/fr')})" "$OUT/smoke/summary.json"
+```
+
+`run-smoke.sh` does a warm one-shot build, starts LiveHTML, and runs
+`tests/conductor/soak.py`. It then restarts LiveHTML, runs a native rollback
+with Git disabled, and runs `tests/conductor/maintenance_interrupt.py` on
+APFS clones of the private repository. It restores every catalogue it edits;
+the final `shasum -c data/test-po.sha256` proves it.
+
+The MIHR lanes live7, live8 and live9 were seeded with a copy of live3's
+private parent (`cp -c -R -P`), so each one also exercised the migration
+from per-language stores. live3b synced the P43 code from a detached
+worktree of `dc56019a3` (`fixture.py sync --production <worktree>`).
+
+## Data files
+
+| Path | Content |
+|---|---|
+| `data/<run>/rounds.jsonl` | One line per save: languages, `ack_ms`, `page_current_ms`, native or not, compaction lines, environment pins |
+| `data/<run>/summary.json` | Statistics, warm-up, idle windows, restart, rollback and Git-disabled results |
+| `data/<run>/oracle-*.out` | Conventional-build oracle (MIHR lanes) |
+| `data/<run>/maintenance-interrupt.json` | Retention killed with SIGKILL at 20, 50, 80 and 95 % of its duration; fsck and exact recovery |
+| `data/<run>/po-final.txt` | Catalogue checksum check after the run |
+| `data/live9/watcher-1.log.gz`, `data/native3/watcher-1.log.gz` | The full LiveHTML log of each lane in the comparison |
+| `data/sessions3/repository-sessions.json` | Seven LiveHTML sessions over one repository: 13 of 13 expectations |
+| `data/snapshot-copy-probe/RESULT.md` | Why the catalogue snapshot copies were kept (8.3 ms against 233 ms as Git objects) |
+| `data/standards-scan.txt` | The AST scan behind `STANDARDS-COMPLIANCE.md`, before and after the corrections |

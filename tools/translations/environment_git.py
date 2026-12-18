@@ -37,6 +37,8 @@ COMPACT_PACKS = 16
 # Packs below this size are merged by in-session compaction (an environment
 # commit's pack is a few kilobytes; a catalogue snapshot is megabytes).
 SMALL_PACK_BYTES = 1 << 20
+# Startup pack count above which the multi-pack lookup table is refreshed.
+MAINTAIN_PACKS = 128
 _NATIVE_IMPORT_LOCK = RLock()
 
 
@@ -52,7 +54,7 @@ def _stamp(path):
     return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
 
 
-def write_native_environment(env, target):
+def write_native_environment(env: object, target: str | os.PathLike) -> None:
     """Durably materialize the regular Sphinx pickle."""
     target = Path(target)
     fd, name = tempfile.mkstemp(prefix='.environment-', dir=target.parent)
@@ -94,14 +96,17 @@ class EnvironmentGit:
 
     Synchronization strategy: every operation holds the repository lock
     shared and this store's language lock (``<build dir>/.<lang>.lock``), in
-    that order; repacking and repair hold the repository lock exclusively,
-    because they rewrite or replace objects every store shares.
+    that order. Retention, repair and the removal of stale temporary packs
+    hold the repository lock exclusively, because they delete or replace
+    objects every store shares, and they take it only after a check under
+    the shared lock finds work to do. Merging small packs holds the shared
+    lock plus the repository's maintenance lock, so it runs beside writers.
 
     The native environment and compiler receipt still control LiveHTML
     recovery. This mirror allows measuring the substitute persistence path.
     """
 
-    def __init__(self, parent, checkout, build_root, language):
+    def __init__(self, parent: Path, checkout: Path, build_root: Path, language: str):
         if not re.fullmatch(r'[a-z][a-z0-9_-]*', language):
             raise ValueError(f'Invalid environment language: {language}')
         self.parent = Path(parent)
@@ -317,7 +322,7 @@ class EnvironmentGit:
                 self._git('update-ref', '-d', staging_ref, check=False)
         return revision, payload_bytes
 
-    def bootstrap(self, native_path, *, repair=False):
+    def bootstrap(self, native_path: str | os.PathLike, *, repair: bool = False) -> tuple[str, int]:
         """Reuse a verified baseline or re-anchor stale state to native Sphinx."""
         native_path = Path(native_path)
         with self._locked(create=True, repair=repair):
@@ -342,7 +347,8 @@ class EnvironmentGit:
                             native_signature=stamp, baseline_sha256=digest, compiler=None, serving=None)
             return self._commit(parent, manifest, [('baseline.pickle', native), *records], replace=True)
 
-    def update(self, before, after, changed, *, compiler, serving=None):
+    def update(self, before: str, after: str, changed: dict, *, compiler: dict | None,
+               serving: str | None = None) -> tuple[str, int]:
         """Commit existing documents' new freshness from the already verified MIHR proof."""
         with self._locked():
             parent = self._head()
@@ -367,7 +373,8 @@ class EnvironmentGit:
             records.append((path, _json([doc, timestamp])))
         return records
 
-    def commit_authoritative(self, pin, native_signature, changed, *, compiler, serving):
+    def commit_authoritative(self, pin: dict | None, native_signature: str, changed: dict, *,
+                             compiler: dict, serving: str | None) -> tuple[str, int]:
         """Use the acknowledged parent even if a failed transaction advanced HEAD."""
         with self._locked():
             head = self._head()
@@ -385,7 +392,7 @@ class EnvironmentGit:
             return self._commit(parent, manifest, self._changed_records(parent, changed),
                                 expected_head=head, retain=True)
 
-    def verify_authoritative(self, pin, freshness=None):
+    def verify_authoritative(self, pin: dict, freshness: dict | None = None) -> None:
         """Verify the exact retained commit and, for a new proof, its changed records."""
         with self._locked():
             revision = self._oid(pin['revision'])
@@ -397,7 +404,7 @@ class EnvironmentGit:
             if manifest['compiler'] != pin['compiler'] or values != list(records.values()):
                 raise ValueError('The environment commit does not match the render proof')
 
-    def recover(self, revision):
+    def recover(self, revision: str) -> object:
         """Read one explicitly selected committed state after restart or rollback."""
         manifest = self._manifest(revision)
         baseline = next(self._blobs(revision, ['baseline.pickle']))
@@ -414,7 +421,7 @@ class EnvironmentGit:
             env.__dict__.pop('master_doctree', None)
         return env
 
-    def materialize(self, revision, target):
+    def materialize(self, revision: str, target: str | os.PathLike) -> None:
         """Create a native pickle on demand, synchronizing its file and directory."""
         with self._locked():
             write_native_environment(self.recover(revision), target)
@@ -439,7 +446,8 @@ class EnvironmentGit:
             return (len(pins) > keep or len(list(packs.glob('pack-*.pack'))) >= minimum_packs
                     or any(path.is_file() for path in packs.glob('tmp_*')))
 
-    def retain(self, protected=(), *, keep=RETAINED_PINS, minimum_packs=RETENTION_PACKS):
+    def retain(self, protected: tuple = (), *, keep: int = RETAINED_PINS,
+               minimum_packs: int = RETENTION_PACKS) -> dict | None:
         """Bound retained history at startup while keeping every protected commit.
 
         Keeps the newest *keep* receipt pins by environment generation, every
@@ -497,7 +505,7 @@ class EnvironmentGit:
                         packs_after=len(list(packs.glob('pack-*.pack'))), damaged_copies=len(damaged),
                         temporary_files_removed=len(temporary))
 
-    def compact(self, *, minimum_packs=COMPACT_PACKS):
+    def compact(self, *, minimum_packs: int = COMPACT_PACKS) -> dict | None:
         """Bound the pack count during a session without retiring history.
 
         Every save adds one small pack, and each Git process's cost grows with
@@ -551,7 +559,7 @@ class EnvironmentGit:
                         small_packs_merged=len(small), temporary_files_removed=removed,
                         ms=round((time.perf_counter() - started) * 1000, 1))
 
-    def maintain(self, *, minimum_packs=128):
+    def maintain(self, *, minimum_packs: int = MAINTAIN_PACKS) -> bool:
         """Refresh the pack lookup table at startup without retiring history."""
         with self.store.maintenance():
             packs = self.repo / 'objects' / 'pack'
@@ -566,5 +574,6 @@ class EnvironmentGit:
             return True
 
 
-def for_language(config, code):
+def for_language(config: object, code: str) -> 'EnvironmentGit':
+    """Open the environment history of one language in the installation's MIHR repository."""
     return EnvironmentGit(config.path_for_private_git_livehtml, config.project_root, config.build_root, code)

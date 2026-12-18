@@ -73,17 +73,20 @@ _LIVE = []
 _RESTORE = {}
 
 
-def digest(path):
+def digest(path: Path) -> str:
+    """SHA-256 of one file's bytes."""
     return sha256(path.read_bytes()).hexdigest()
 
 
-def free_port():
+def free_port() -> int:
+    """A local TCP port that is free now."""
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         return sock.getsockname()[1]
 
 
-def http_ok(port, path):
+def http_ok(port: int, path: str) -> bool:
+    """Whether the LiveHTML server answers *path* with HTTP 200."""
     try:
         with urlopen(f'http://127.0.0.1:{port}{path}', timeout=10) as response:
             return response.status == 200
@@ -91,7 +94,7 @@ def http_ok(port, path):
         return False
 
 
-def run_session(opts, label, langs, git_enabled):
+def run_session(opts: argparse.Namespace, label: str, langs: str, git_enabled: bool) -> tuple[str, float]:
     """Start LiveHTML for *langs*, wait until startup is recorded, stop it; return its log."""
     env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1', 'PYTHONDONTWRITEBYTECODE': '1',
            'BF_PATH_FOR_PRIVATE_GIT_LIVEHTML': str(opts.out / 'private')}
@@ -130,7 +133,8 @@ def run_session(opts, label, langs, git_enabled):
     return log_path.read_text(errors='replace'), round(ready, 2)
 
 
-def stop(process):
+def stop(process: subprocess.Popen) -> None:
+    """Interrupt the LiveHTML process group, then kill it if it does not stop in time."""
     if process.poll() is None:
         os.killpg(process.pid, signal.SIGINT)
         try:
@@ -142,7 +146,8 @@ def stop(process):
         _LIVE.remove(process)
 
 
-def repository_facts(repository, build):
+def repository_facts(repository: MihrRepository, build: str) -> dict:
+    """Registered languages, observed and published source commits, commit counts, refs and size."""
     facts = {'languages': [], 'observed': {}, 'published': {}, 'commits': {}}
     if not repository.repo.is_dir():
         return facts
@@ -157,13 +162,15 @@ def repository_facts(repository, build):
     return facts
 
 
-def stores(parent):
+def stores(parent: Path) -> list[str]:
     """Every Git repository under the private parent (must be the one mihr.git)."""
     return sorted(str(path.relative_to(parent)) for path in parent.rglob('*.git')
                   if path.is_dir() and '.migrated-' not in path.name)
 
 
-def session_record(label, langs, git_enabled, text, ready, facts, before):
+def session_record(label: str, langs: str, git_enabled: bool, text: str, ready: float,
+                   facts: dict, before: dict) -> dict:
+    """One session's acknowledgements, lock waits, failures and new commits per language."""
     acks = [dict(language=m[0], commit=m[1], created=m[2] == 'True', visible_to_durable_ms=float(m[3]),
                  capture_to_durable_ms=float(m[4])) for m in ACK.findall(text)]
     waits = [dict(lock=m[0], kind=m[1], ms=float(m[2])) for m in LOCK_WAIT.findall(text)]
@@ -174,12 +181,13 @@ def session_record(label, langs, git_enabled, text, ready, facts, before):
                 new_commits=new_commits, repository=facts)
 
 
-def expectations(records, english):
+def expectations(records: list[dict], english: str) -> dict[str, bool]:
     """Name -> bool for every qualification expectation."""
     by = {record['label']: record for record in records}
     r1, r2, r3, r4, r5, r6, r7 = (by[label] for label, *_ in SESSIONS)
 
-    def obs(record, code):
+    def obs(record: dict, code: str) -> str | None:
+        """The observed source commit of *code* after *record*'s session."""
         return record['repository']['observed'].get(code)
 
     return {
@@ -207,7 +215,7 @@ def expectations(records, english):
     }
 
 
-def pending_vs(repository, before, after):
+def pending_vs(repository: MihrRepository, before: dict, after: dict) -> dict[str, list[str]]:
     """Paths changed per language between two sessions' observed commits."""
     changed = {}
     for code, commit in after['observed'].items():
@@ -218,7 +226,28 @@ def pending_vs(repository, before, after):
     return changed
 
 
-def main():
+def run_sessions(opts: argparse.Namespace, repository: MihrRepository, build: str, english: Path) -> list[dict]:
+    """Run every session in order, editing or restoring the English file between them."""
+    records, before = [], repository_facts(repository, build)
+    for label, langs, git_enabled, change in SESSIONS:
+        text, ready = run_session(opts, label, langs, git_enabled)
+        facts = repository_facts(repository, build)
+        record = session_record(label, langs, git_enabled, text, ready, facts, before)
+        record['pending_vs_previous'] = pending_vs(repository, before, facts) if before['languages'] else {}
+        record['stores'] = stores(opts.out / 'private')
+        records.append(record)
+        print(json.dumps({key: record[key] for key in ('label', 'ready_s', 'new_commits', 'failures')}),
+              flush=True)
+        before = facts
+        if change == 'edit':
+            english.write_bytes(_RESTORE[english] + EDIT_MARKER)
+        elif change == 'restore':
+            english.write_bytes(_RESTORE[english])
+    return records
+
+
+def main() -> int:
+    """Run the seven sessions against one private parent and write the qualification report."""
     parser = argparse.ArgumentParser()
     parser.add_argument('checkout', type=Path)
     parser.add_argument('out', type=Path)
@@ -235,21 +264,7 @@ def main():
     _RESTORE[english] = english.read_bytes()
     repository = MihrRepository((opts.out / 'private'), opts.checkout)
     build = build_key(opts.checkout / opts.build_root)
-    records, before = [], repository_facts(repository, build)
-    for label, langs, git_enabled, change in SESSIONS:
-        text, ready = run_session(opts, label, langs, git_enabled)
-        facts = repository_facts(repository, build)
-        record = session_record(label, langs, git_enabled, text, ready, facts, before)
-        record['pending_vs_previous'] = pending_vs(repository, before, facts) if before['languages'] else {}
-        record['stores'] = stores(opts.out / 'private')
-        records.append(record)
-        print(json.dumps({key: record[key] for key in ('label', 'ready_s', 'new_commits', 'failures')}),
-              flush=True)
-        before = facts
-        if change == 'edit':
-            english.write_bytes(_RESTORE[english] + EDIT_MARKER)
-        elif change == 'restore':
-            english.write_bytes(_RESTORE[english])
+    records = run_sessions(opts, repository, build, english)
     english_path = Path(opts.english).as_posix()
     checks = expectations(records, english_path)
     final = {path: digest(Path(path)) for path in originals}
@@ -260,7 +275,7 @@ def main():
     return 0 if all(checks.values()) else 1
 
 
-def cleanup():
+def cleanup() -> None:
     """Stop the LiveHTML process group this tool started and put the English file back."""
     for process in list(_LIVE):
         try:

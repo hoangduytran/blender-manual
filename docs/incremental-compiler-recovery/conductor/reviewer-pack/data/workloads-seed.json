@@ -1,0 +1,120 @@
+[
+ [
+  {
+   "language": "vi",
+   "doc": "files/blend/open_save",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": "This will load the ``quit.blend`` file Blender automatically saved just before exiting. This option enables you to recover your last work :term:`session` if, for example, you closed Blender by accident.",
+     "before": "Thao tác này sẽ nạp tập tin ``quit.blend`` mà Blender tự động lưu ngay trước khi thoát. Tùy chọn này cho phép bạn khôi phục :term:`session` (*phiên sử dụng*) làm việc gần nhất của mình nếu, ví dụ như, bạn vô tình đóng Blender.",
+     "line": 104,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Selecting this option opens a file browser pointed to your system's :ref:`temp-dir`. Auto-saved files typically have a name such as ``<filename>_autosave.blend`` or a random identifier, and use the ``.blend`` extension.",
+     "before": "Chọn tùy chọn này sẽ mở trình duyệt tập tin tại :ref:`temp-dir` của hệ thống. Tập tin tự động lưu thường có tên như ``<filename>_autosave.blend`` hoặc một mã định danh ngẫu nhiên và dùng phần mở rộng ``.blend``.",
+     "line": 121,
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "interface/selecting",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": "By default, Blender uses :kbd:`LMB` to select items. This can be changed to :kbd:`RMB` in the :doc:`Preferences </editors/preferences/keymap>`.",
+     "before": "Theo mặc định, Blender sử dụng nút chuột trái :kbd:`NCT (LMB)` để chọn các mục. Bạn có thể thay đổi chức năng để sử dụng nút chuột phải :kbd:`NCP (RMB)` bằng cách đổi cài đặt sở thích của nó trong :doc:`Cài Đặt Sở Thích (Preferences) </editors/preferences/keymap>` của phần mềm.",
+     "line": 6,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Some editors deviate from the keyboard shortcuts shown below. For example, most editors use :kbd:`Shift-LMB` to add a single item to the selection, but the :doc:`Outliner </editors/outliner/introduction>` uses :kbd:`Ctrl-LMB`. Similarly, most editors use :kbd:`Ctrl-RMB` for performing a *Lasso Select*, but :doc:`node editors </interface/controls/nodes/index>` use :kbd:`Ctrl-Alt-LMB`.",
+     "before": "Một số trình biên soạn dùng phím tắt khác với các phím liệt kê bên dưới. Ví dụ, hầu hết các trình biên soạn sử dụng :kbd:`Shift-NCT (LMB)` để thêm một mục vào lựa chọn, nhưng :doc:`Mục Lục (Outliner) </editors/outliner/introduction>` sử dụng :kbd:`Ctrl-NCT (LMB)`. Tương tự, hầu hết các trình biên soạn sử dụng :kbd:`Ctrl-NCP (RMB)` để thực hiện ':abbr:`Lựa Chọn bằng Dây Thòng Lọng (Lasso Select)`', nhưng :doc:`trình biên soạn nút (node editors) </interface/controls/nodes/index>` sử dụng :kbd:`Ctrl-Alt-NCT (LMB)`.",
+     "line": 13,
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "interface/undo_redo",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": "You can tweak the parameters of an :doc:`operator </interface/operators>` after running it. In editors that support it, there is a \"head-up display\" panel in the bottom left based on the last performed operation. Alternatively, you can create a pop-up with :kbd:`F9` which does the same thing.",
+     "before": "Bạn có thể tinh chỉnh tham số của một :doc:`thao tác (operator) </interface/operators>` sau khi chạy thao tác. Các trình biên soạn hỗ trợ tính năng này có bảng \":abbr:`hiển thị bật lên (head-up display)`\" ở góc dưới bên trái, với nội dung tùy vào thao tác vừa thực hiện. Bạn cũng có thể nhấn :kbd:`F9` để mở cửa sổ bật lên có cùng chức năng.",
+     "line": 55,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "For example, if your last operation was a rotation in *Object Mode*, Blender will show you the last value changed for the angle (see Fig. :ref:`fig-interface-redo-last-object-mode` left), where you can change your action back completely by typing :kbd:`Numpad0` in the *Angle* Field. There are other useful options, based on the operator, and you cannot only Undo actions, but change them completely using the available options.",
+     "before": "Ví dụ, nếu thao tác vừa thực hiện là xoay chiều trong ':abbr:`Chế Độ Đối Tượng (Object Mode)`' thì Blender sẽ hiển thị giá trị góc vừa chỉnh (xin xem thêm ở hình minh họa :ref:`fig-interface-redo-last-object-mode` bên trái). Nhập :kbd:`Số 0 Bàn Số (Numpad0)` vào trường ':abbr:`Góc Độ (Angle)`' để đưa đối tượng về góc ban đầu. Tùy từng thao tác còn có các tùy chọn khác, cho phép bạn hoàn tác hoặc thay đổi hẳn kết quả.",
+     "line": 60,
+     "po_string_lines": 1
+    }
+   ]
+  }
+ ],
+ [
+  {
+   "language": "fr",
+   "doc": "files/blend/open_save",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": "This will load the ``quit.blend`` file Blender automatically saved just before exiting. This option enables you to recover your last work :term:`session` if, for example, you closed Blender by accident.",
+     "before": "Chargera le fichier ``quit.blend`` de Blender sauvegardé automatiquement juste avant la fermeture. Cette option vous permet de retrouver votre dernière :term:`session` de travail si, par exemple, vous avez fermé Blender par accident.",
+     "line": 104,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Selecting this option opens a file browser pointed to your system's :ref:`temp-dir`. Auto-saved files typically have a name such as ``<filename>_autosave.blend`` or a random identifier, and use the ``.blend`` extension.",
+     "before": "En sélectionnant cette option, vous ouvrez un navigateur de fichiers pointant vers le :ref:`temp-dir` de votre système. Les fichiers enregistrés automatiquement ont généralement un nom tel que ``<filename>_autosave.blend`` ou un identificateur aléatoire, et utilisent l’extension ``.blend``.",
+     "line": 121,
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "fr",
+   "doc": "interface/selecting",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": "By default, Blender uses :kbd:`LMB` to select items. This can be changed to :kbd:`RMB` in the :doc:`Preferences </editors/preferences/keymap>`.",
+     "before": "Par défaut, Blender utilise :kbd:`LMB` pour sélectionner les éléments. Cela peut être changé en :kbd:`RMB` dans les :doc:`Préférences </editors/preferences/keymap>`.",
+     "line": 6,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Some editors deviate from the keyboard shortcuts shown below. For example, most editors use :kbd:`Shift-LMB` to add a single item to the selection, but the :doc:`Outliner </editors/outliner/introduction>` uses :kbd:`Ctrl-LMB`. Similarly, most editors use :kbd:`Ctrl-RMB` for performing a *Lasso Select*, but :doc:`node editors </interface/controls/nodes/index>` use :kbd:`Ctrl-Alt-LMB`.",
+     "before": "Certains éditeurs s'écartent des raccourcis clavier indiqués ci-dessous. Par exemple, la plupart des éditeurs utilisent :kbd:`Maj-LMB` pour ajouter un seul élément à la sélection, mais l\\':doc:`Outliner </editors/outliner/introduction>` utilise :kbd:`Ctrl-LMB`. De même, la plupart des éditeurs utilisent :kbd:`Ctrl-RMB` pour effectuer une sélection au lasso, mais les :doc:`éditeurs de nœuds </interface/controls/nodes/index>` utilisent :kbd:`Ctrl-Alt-LMB`.",
+     "line": 13,
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "fr",
+   "doc": "interface/undo_redo",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": "You can tweak the parameters of an :doc:`operator </interface/operators>` after running it. In editors that support it, there is a \"head-up display\" panel in the bottom left based on the last performed operation. Alternatively, you can create a pop-up with :kbd:`F9` which does the same thing.",
+     "before": "Vous pouvez modifier les paramètres d'un :doc:`opérateur </interface/operators>` après l'avoir exécuté. Dans les éditeurs qui le supportent, il y a un panneau 'head-up display' en bas à gauche basé sur la dernière opération effectuée. Alternativement, vous pouvez créer avec :kbd:`F9` une fenêtre contextuelle qui fait la même chose.",
+     "line": 55,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "For example, if your last operation was a rotation in *Object Mode*, Blender will show you the last value changed for the angle (see Fig. :ref:`fig-interface-redo-last-object-mode` left), where you can change your action back completely by typing :kbd:`Numpad0` in the *Angle* Field. There are other useful options, based on the operator, and you cannot only Undo actions, but change them completely using the available options.",
+     "before": "Par exemple, si votre dernière opération était une rotation en *Mode Objet*, Blender vous montrera la dernière valeur modifiée pour l'angle (voir Fig. :ref:`fig-interface-redo-last-object-mode` à gauche), où vous pourrez changer complètement votre action précédente en tapant :kbd:`Numpad0` dans le champ *Angle*. Il existe d'autres options utiles, basées sur l'opérateur et vous pourrez non seulement annuler des actions, mais les modifier complètement à l'aide des options disponibles.",
+     "line": 60,
+     "po_string_lines": 1
+    }
+   ]
+  }
+ ]
+]

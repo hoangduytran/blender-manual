@@ -1,0 +1,79 @@
+# python3 scripts/standards_scan.py <files>  (AST scan; LENn = code lines > 40, NOHINT/NODOC = public function, SUBPROCESS: timeout=/check= say whether the keyword is passed)
+## At d10f1e2a0 (P45)
+environment_git.py:10 STDLIB-RE
+environment_git.py:55 write_native_environment NOHINT
+environment_git.py:133 SUBPROCESS subprocess.run timeout=True check=False
+environment_git.py:181 SUBPROCESS subprocess.run timeout=True check=True
+environment_git.py:195 PRINT
+environment_git.py:214 PRINT
+environment_git.py:276 _commit LEN41
+environment_git.py:320 bootstrap NOHINT
+environment_git.py:345 update NOHINT
+environment_git.py:370 commit_authoritative NOHINT
+environment_git.py:388 verify_authoritative NOHINT
+environment_git.py:400 recover NOHINT
+environment_git.py:417 materialize NOHINT
+environment_git.py:442 retain NOHINT
+environment_git.py:500 compact NOHINT
+environment_git.py:554 maintain NOHINT
+environment_git.py:569 for_language NODOC NOHINT
+maintenance_interrupt.py:57 pinned_identity NOHINT
+maintenance_interrupt.py:60 SUBPROCESS subprocess.run timeout=False check=False
+maintenance_interrupt.py:68 store_at NODOC NOHINT
+maintenance_interrupt.py:73 clone NODOC NOHINT
+maintenance_interrupt.py:74 SUBPROCESS subprocess.run timeout=False check=True
+maintenance_interrupt.py:78 facts NODOC NOHINT
+maintenance_interrupt.py:90 recovered_state NODOC NOHINT
+maintenance_interrupt.py:95 run_retain NODOC NOHINT
+maintenance_interrupt.py:97 SUBPROCESS subprocess.Popen timeout=False check=False
+maintenance_interrupt.py:108 SUBPROCESS subprocess.run timeout=False check=False
+maintenance_interrupt.py:117 main LEN63 NODOC NOHINT
+maintenance_interrupt.py:174 PRINT
+maintenance_interrupt.py:182 cleanup NOHINT
+mihr_repository.py:30 STDLIB-RE
+mihr_repository.py:113 SUBPROCESS subprocess.run timeout=True check=False
+mihr_repository.py:130 locked NOHINT
+mihr_repository.py:158 maintenance NOHINT
+mihr_repository.py:173 SUBPROCESS subprocess.run timeout=True check=False
+private_git.py:10 STDLIB-RE
+private_git.py:71 timed_flock NOHINT
+private_git.py:78 PRINT
+repository_sessions.py:37 STDLIB-RE
+repository_sessions.py:76 digest NODOC NOHINT
+repository_sessions.py:80 free_port NODOC NOHINT
+repository_sessions.py:86 http_ok NODOC NOHINT
+repository_sessions.py:94 run_session NOHINT
+repository_sessions.py:104 SUBPROCESS subprocess.Popen timeout=False check=False
+repository_sessions.py:133 stop NODOC NOHINT
+repository_sessions.py:145 repository_facts NODOC NOHINT
+repository_sessions.py:160 stores NOHINT
+repository_sessions.py:166 session_record NODOC NOHINT
+repository_sessions.py:177 expectations NOHINT
+repository_sessions.py:182 obs NODOC NOHINT
+repository_sessions.py:210 pending_vs NOHINT
+repository_sessions.py:221 main NODOC NOHINT
+repository_sessions.py:246 PRINT
+repository_sessions.py:259 PRINT
+repository_sessions.py:263 cleanup NOHINT
+
+## After the correction commit
+environment_git.py:10 STDLIB-RE
+environment_git.py:138 SUBPROCESS subprocess.run timeout=True check=False
+environment_git.py:186 SUBPROCESS subprocess.run timeout=True check=True
+environment_git.py:200 PRINT
+environment_git.py:219 PRINT
+environment_git.py:281 _commit LEN41
+maintenance_interrupt.py:66 SUBPROCESS subprocess.run timeout=True check=True
+maintenance_interrupt.py:82 SUBPROCESS subprocess.run timeout=True check=True
+maintenance_interrupt.py:109 SUBPROCESS subprocess.Popen timeout=False check=False
+maintenance_interrupt.py:120 SUBPROCESS subprocess.run timeout=True check=True
+maintenance_interrupt.py:211 PRINT
+mihr_repository.py:31 STDLIB-RE
+mihr_repository.py:114 SUBPROCESS subprocess.run timeout=True check=False
+mihr_repository.py:174 SUBPROCESS subprocess.run timeout=True check=False
+private_git.py:10 STDLIB-RE
+private_git.py:79 PRINT
+repository_sessions.py:37 STDLIB-RE
+repository_sessions.py:107 SUBPROCESS subprocess.Popen timeout=False check=False
+repository_sessions.py:239 PRINT
+repository_sessions.py:274 PRINT

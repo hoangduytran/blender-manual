@@ -1,0 +1,354 @@
+{
+  "fr": {
+    "receipt_revision": "f73af3f1be65a358d1da638bd485096ef76b1819",
+    "documents": 56,
+    "before": {
+      "pins": 62,
+      "packs": 3,
+      "bytes": 21142346,
+      "receipt_pin_exact": true,
+      "temporary_files": 0,
+      "temporary_bytes": 0
+    },
+    "reference": {
+      "retain": {
+        "returncode": 0,
+        "seconds": 1.827,
+        "killed_during_repack": false,
+        "result": "{\"pins_before\": 62, \"pins_dropped\": 46, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 0}",
+        "stderr": "",
+        "fsck_ok": true
+      },
+      "after": {
+        "pins": 16,
+        "packs": 1,
+        "bytes": 21067140,
+        "receipt_pin_exact": true,
+        "temporary_files": 0,
+        "temporary_bytes": 0
+      }
+    },
+    "interrupted": [
+      {
+        "fraction": 0.2,
+        "kill": {
+          "returncode": -9,
+          "seconds": 0.37,
+          "killed_during_repack": false,
+          "result": "",
+          "stderr": ""
+        },
+        "after_kill": {
+          "pins": 62,
+          "packs": 3,
+          "bytes": 21142346,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "fsck_ok": true,
+        "recovered_identical": true,
+        "completion": {
+          "returncode": 0,
+          "seconds": 1.736,
+          "killed_during_repack": false,
+          "result": "{\"pins_before\": 62, \"pins_dropped\": 46, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 0}",
+          "stderr": ""
+        },
+        "final": {
+          "pins": 16,
+          "packs": 1,
+          "bytes": 21067140,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "recovered_identical_after_completion": true
+      },
+      {
+        "fraction": 0.5,
+        "kill": {
+          "returncode": -9,
+          "seconds": 0.919,
+          "killed_during_repack": false,
+          "result": "",
+          "stderr": ""
+        },
+        "after_kill": {
+          "pins": 26,
+          "packs": 3,
+          "bytes": 21140870,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "fsck_ok": true,
+        "recovered_identical": true,
+        "completion": {
+          "returncode": 0,
+          "seconds": 1.145,
+          "killed_during_repack": false,
+          "result": "{\"pins_before\": 26, \"pins_dropped\": 10, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 0}",
+          "stderr": ""
+        },
+        "final": {
+          "pins": 16,
+          "packs": 1,
+          "bytes": 21067140,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "recovered_identical_after_completion": true
+      },
+      {
+        "fraction": 0.8,
+        "kill": {
+          "returncode": -9,
+          "seconds": 1.467,
+          "killed_during_repack": true,
+          "result": "",
+          "stderr": ""
+        },
+        "after_kill": {
+          "pins": 16,
+          "packs": 3,
+          "bytes": 21140460,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "fsck_ok": true,
+        "recovered_identical": true,
+        "completion": {
+          "returncode": 0,
+          "seconds": 0.936,
+          "killed_during_repack": false,
+          "result": "{\"pins_before\": 16, \"pins_dropped\": 0, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 0}",
+          "stderr": ""
+        },
+        "final": {
+          "pins": 16,
+          "packs": 1,
+          "bytes": 21067140,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "recovered_identical_after_completion": true
+      },
+      {
+        "fraction": 0.95,
+        "kill": {
+          "returncode": -9,
+          "seconds": 1.74,
+          "killed_during_repack": true,
+          "result": "",
+          "stderr": ""
+        },
+        "after_kill": {
+          "pins": 16,
+          "packs": 3,
+          "bytes": 42125884,
+          "receipt_pin_exact": true,
+          "temporary_files": 1,
+          "temporary_bytes": 20985424
+        },
+        "fsck_ok": true,
+        "recovered_identical": true,
+        "completion": {
+          "returncode": 0,
+          "seconds": 1.227,
+          "killed_during_repack": false,
+          "result": "{\"pins_before\": 16, \"pins_dropped\": 0, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 1}",
+          "stderr": ""
+        },
+        "final": {
+          "pins": 16,
+          "packs": 1,
+          "bytes": 21067140,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "recovered_identical_after_completion": true
+      }
+    ]
+  },
+  "vi": {
+    "receipt_revision": "ab8c3f548c02315cf40e2699fa0eec59df19d2bd",
+    "documents": 56,
+    "before": {
+      "pins": 62,
+      "packs": 3,
+      "bytes": 21142346,
+      "receipt_pin_exact": true,
+      "temporary_files": 0,
+      "temporary_bytes": 0
+    },
+    "reference": {
+      "retain": {
+        "returncode": 0,
+        "seconds": 1.836,
+        "killed_during_repack": false,
+        "result": "{\"pins_before\": 62, \"pins_dropped\": 46, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 0}",
+        "stderr": "",
+        "fsck_ok": true
+      },
+      "after": {
+        "pins": 16,
+        "packs": 1,
+        "bytes": 21067140,
+        "receipt_pin_exact": true,
+        "temporary_files": 0,
+        "temporary_bytes": 0
+      }
+    },
+    "interrupted": [
+      {
+        "fraction": 0.2,
+        "kill": {
+          "returncode": -9,
+          "seconds": 0.372,
+          "killed_during_repack": false,
+          "result": "",
+          "stderr": ""
+        },
+        "after_kill": {
+          "pins": 62,
+          "packs": 3,
+          "bytes": 21142346,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "fsck_ok": true,
+        "recovered_identical": true,
+        "completion": {
+          "returncode": 0,
+          "seconds": 1.71,
+          "killed_during_repack": false,
+          "result": "{\"pins_before\": 62, \"pins_dropped\": 46, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 0}",
+          "stderr": ""
+        },
+        "final": {
+          "pins": 16,
+          "packs": 1,
+          "bytes": 21067140,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "recovered_identical_after_completion": true
+      },
+      {
+        "fraction": 0.5,
+        "kill": {
+          "returncode": -9,
+          "seconds": 0.924,
+          "killed_during_repack": false,
+          "result": "",
+          "stderr": ""
+        },
+        "after_kill": {
+          "pins": 23,
+          "packs": 3,
+          "bytes": 21140747,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "fsck_ok": true,
+        "recovered_identical": true,
+        "completion": {
+          "returncode": 0,
+          "seconds": 1.063,
+          "killed_during_repack": false,
+          "result": "{\"pins_before\": 23, \"pins_dropped\": 7, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 0}",
+          "stderr": ""
+        },
+        "final": {
+          "pins": 16,
+          "packs": 1,
+          "bytes": 21067140,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "recovered_identical_after_completion": true
+      },
+      {
+        "fraction": 0.8,
+        "kill": {
+          "returncode": -9,
+          "seconds": 1.476,
+          "killed_during_repack": true,
+          "result": "",
+          "stderr": ""
+        },
+        "after_kill": {
+          "pins": 16,
+          "packs": 3,
+          "bytes": 21795820,
+          "receipt_pin_exact": true,
+          "temporary_files": 1,
+          "temporary_bytes": 655360
+        },
+        "fsck_ok": true,
+        "recovered_identical": true,
+        "completion": {
+          "returncode": 0,
+          "seconds": 0.967,
+          "killed_during_repack": false,
+          "result": "{\"pins_before\": 16, \"pins_dropped\": 0, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 1}",
+          "stderr": ""
+        },
+        "final": {
+          "pins": 16,
+          "packs": 1,
+          "bytes": 21067140,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "recovered_identical_after_completion": true
+      },
+      {
+        "fraction": 0.95,
+        "kill": {
+          "returncode": -9,
+          "seconds": 1.751,
+          "killed_during_repack": true,
+          "result": "",
+          "stderr": ""
+        },
+        "after_kill": {
+          "pins": 16,
+          "packs": 3,
+          "bytes": 42125884,
+          "receipt_pin_exact": true,
+          "temporary_files": 1,
+          "temporary_bytes": 20985424
+        },
+        "fsck_ok": true,
+        "recovered_identical": true,
+        "completion": {
+          "returncode": 0,
+          "seconds": 0.93,
+          "killed_during_repack": false,
+          "result": "{\"pins_before\": 16, \"pins_dropped\": 0, \"packs_before\": 3, \"packs_after\": 1, \"damaged_copies\": 0, \"temporary_files_removed\": 1}",
+          "stderr": ""
+        },
+        "final": {
+          "pins": 16,
+          "packs": 1,
+          "bytes": 21067140,
+          "receipt_pin_exact": true,
+          "temporary_files": 0,
+          "temporary_bytes": 0
+        },
+        "recovered_identical_after_completion": true
+      }
+    ]
+  }
+}

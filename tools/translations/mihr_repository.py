@@ -22,6 +22,7 @@ is never opened. The text difference says which files and hunks changed;
 the semantic compiler still decides what a change means.
 """
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 import fcntl
 from hashlib import sha256
@@ -127,7 +128,7 @@ class MihrRepository:
             yield
 
     @contextmanager
-    def locked(self, language: str | None = None, *, exclusive: bool = False):
+    def locked(self, language: str | None = None, *, exclusive: bool = False) -> Iterator[None]:
         """Shared repository lock (+ the language's own lock), or exclusive."""
         if self.parent.resolve() != self.parent:
             raise ValueError('Linked private Git parent')
@@ -155,7 +156,7 @@ class MihrRepository:
                 yield
 
     @contextmanager
-    def maintenance(self):
+    def maintenance(self) -> Iterator[None]:
         """Shared repository lock plus the single maintenance lock.
 
         For Git maintenance that is safe beside writers (``multi-pack-index

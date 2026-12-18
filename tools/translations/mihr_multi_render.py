@@ -25,6 +25,18 @@ from translations.mihr_profile import RenderProfile
 from translations.mihr_paragraph_group import is_message
 from translations.po_delta import MAX_CHANGES
 from translations.mihr_reconciliation import _previous_version, _version
+from translations.pending_invalidations import RenderTicket
+
+
+REFUSED_UNBOUND = 'No occurrence table binds the changed messages'
+REFUSED_STALE_BASELINE = 'The page baseline no longer matches its sources or outputs'
+REFUSED_FIND_SCOPE = 'Find and MIHR occurrence scopes differ'
+
+
+def report_partition(ticket: RenderTicket, eligible: list[str], refused: dict[str, str]) -> None:
+    """Log which documents MIHR accepts and why the others need native Sphinx."""
+    print(f'MIHR partition {ticket.language} generation {ticket.generation} '
+          f'eligible={json.dumps(eligible)} refused={json.dumps(refused, sort_keys=True)}', flush=True)
 
 
 def _changes(proof):
@@ -199,6 +211,9 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
     unbound = [doc for doc in proof.routes if doc not in candidates
                or not isinstance(candidates[doc], dict) or not isinstance(candidates[doc].get('paragraphs'), dict)
                or not changes[doc].keys() <= candidates[doc]['paragraphs'].keys()]
+    # Decision 3 (per-document fallback): a refusal that names one document
+    # is recorded against it, and the other documents are still evaluated.
+    refused = {}
     if unbound:
         # CP-4: a page outside the pool of the last native render, or whose
         # table no longer holds a changed message, is bound on demand (marker
@@ -213,13 +228,15 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
                 table = bind_published(app.builder, doc, proof.cfg.srcdir, proof.sources[doc],
                                        proof.routes[doc]['html'].read_bytes(), prefer=changes[doc].keys())
             if not table:
-                return False
+                refused[doc] = REFUSED_UNBOUND
+                continue
             candidates[doc] = {'sources': proof.sources[doc], 'outputs': proof.before[doc], 'paragraphs': table}
     for doc in proof.routes:
-        saved = candidates[doc]
-        if (not isinstance(saved, dict) or saved.get('sources') != proof.sources[doc]
+        saved = candidates.get(doc)
+        if doc not in refused and (
+                not isinstance(saved, dict) or saved.get('sources') != proof.sources[doc]
                 or saved.get('outputs') != proof.before[doc] or not isinstance(saved.get('paragraphs'), dict)):
-            return False
+            refused[doc] = REFUSED_STALE_BASELINE
 
     read_time = time.time_ns() // 1_000
     if any(version is None or version[3] // 1_000 > read_time
@@ -247,14 +264,20 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
     retained, pending, digests, updated = dict(candidates), {}, {}, 0
     patches = {}
     for number, doc in enumerate(proof.routes):
+        if doc in refused:
+            continue
         target_stage = staged / str(number)
         target_stage.mkdir()
         pending[doc] = target_stage
-        with profile.span('prepare_document', doc=doc):
-            table, count, digest, deferred_tree, patch = _prepare_one(
-                app, proof, doc, candidates[doc], changes[doc], target_stage, index, profile,
-                synchronized=bool(endpoint), browser=browser,
-            )
+        try:
+            with profile.span('prepare_document', doc=doc):
+                table, count, digest, deferred_tree, patch = _prepare_one(
+                    app, proof, doc, candidates[doc], changes[doc], target_stage, index, profile,
+                    synchronized=bool(endpoint), browser=browser,
+                )
+        except RuntimeError as exc:
+            refused[doc] = str(exc)
+            continue
         if endpoint:
             digests[doc] = digest
         if patch is not None:
@@ -263,11 +286,24 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
         retained[doc] = {'sources': proof.sources[doc], 'paragraphs': table}
     if endpoint:
         for row in proof.inputs['changes']:
+            if refused.keys() & set(row['documents']):
+                continue
             actual = Counter((source, line) for doc in row['documents']
                              for source, line, *_ in retained[doc]['paragraphs'][row['identity']])
             expected = Counter((source.removeprefix('manual/'), line) for source, line in row.get('locations', ()))
             if actual != expected:
-                raise RuntimeError('Find and MIHR occurrence scopes differ')
+                refused.update(dict.fromkeys(row['documents'], REFUSED_FIND_SCOPE))
+    if refused:
+        report_partition(proof.ticket, [doc for doc in proof.routes if doc not in refused], refused)
+        # Increment 1 classifies only: any refusal still renders the whole
+        # generation natively (PER-DOCUMENT-FALLBACK.md section 3), with the
+        # same outcome as before (a raised refusal, or a declined generation).
+        raised = [reason for reason in refused.values()
+                  if reason not in (REFUSED_UNBOUND, REFUSED_STALE_BASELINE)]
+        if raised:
+            raise RuntimeError(raised[0])
+        return False
+    if endpoint:
         # The serving process already prepared Find from this compiler delta.
         # Both become visible before the shared durable environment is written.
         with profile.span('validate_before_serving'):

@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from translations.environment_git import EnvironmentGit, _stamp
+from translations.environment_git import LEGACY_HEAD, LEGACY_PIN, EnvironmentGit, _stamp
 from test_environment_git import workspace
 
 
@@ -161,8 +161,8 @@ def _make_legacy_store(store):
     legacy = store.legacy
     subprocess.run(['git', 'init', '-q', '--bare', '--template=', str(legacy)], check=True)
     refs = store._git('for-each-ref', '--format=%(refname)', store.ref_prefix, store.head_ref).stdout.decode().split()
-    mapping = [f'{ref}:refs/heads/environment' if ref == store.head_ref
-               else f'{ref}:refs/mihr/{ref[len(store.ref_prefix):]}' for ref in refs]
+    mapping = [f'{ref}:{LEGACY_HEAD}' if ref == store.head_ref
+               else f'{ref}:{LEGACY_PIN.removesuffix("pin-")}{ref[len(store.ref_prefix):]}' for ref in refs]
     subprocess.run(['git', '--git-dir', str(legacy), '-c', 'protocol.file.allow=always', 'fetch', '-q',
                     str(store.repo), *mapping], check=True)
     for ref in refs:
