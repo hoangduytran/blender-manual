@@ -31,7 +31,7 @@ commit completes them.
 
 | Audit finding | Correction | Guarding test | Status |
 |---|---|---|---|
-| **Rule 2(a)**: two Git command builders (`environment_git.py:132`, `mihr_repository.py:104`) | One builder, `git_command.run_git` (moved to its own module at the owner's request, P48). It runs with a sanitized environment and `GIT_CONFIG`, always has a timeout, and raises on failure. `EnvironmentGit._git`, `MihrRepository._git`, `MihrRepository.initialize` and the legacy migration's ref listing all call it. TD-3 is closed | All Git-backed tests: `test_environment_git*.py`, `test_mihr_repository.py`, `test_mihr_multidoc_native.py`, `test_mihr_authoritative_faults.py` | Resolved |
+| **Rule 2(a)**: two Git command builders (`environment_git.py:132`, `mihr_repository.py:104`) | One builder, `git_commands.run_git` (moved to its own module at the owner's request, P48). It runs with a sanitized environment and `GIT_CONFIG`, always has a timeout, and raises on failure. `EnvironmentGit._git`, `MihrRepository._git`, `MihrRepository.initialize` and the legacy migration's ref listing all call it. TD-3 is closed | All Git-backed tests: `test_environment_git*.py`, `test_mihr_repository.py`, `test_mihr_multidoc_native.py`, `test_mihr_authoritative_faults.py` | Resolved |
 | **Rule 2(b)**: lock-file safety written twice | `private_git.owned_lock` (O_NOFOLLOW, regular file, owner, no group or other bits, `timed_flock`) is used by both `MihrRepository.locked`/`maintenance` and `EnvironmentGit._locked` | `test_environment_git.py` (unsafe lock and link cases), `test_mihr_repository.py` | Resolved |
 | **Rule 2(c)**: the language check written twice | `mihr_repository.valid_language` is the only check. `EnvironmentGit.__init__` and every `MihrRepository` method call it (`MihrRepository._language` was removed) | `test_mihr_repository.py::test_paths_must_stay_inside_the_checkout` (`'VI'` refused) | Resolved |
 | **Rule 2(d)**: the build key recomputed | `EnvironmentGit` calls `build_key()`. Both keys use `private_git.short_key` | `test_mihr_repository.py`, `test_source_snapshots.py::test_live_snapshots_qualify_published_refs_by_build` | Resolved |
@@ -95,7 +95,7 @@ The verification (`audits/standards-audit-verification-058b81649.md`) found
 | Rule 4 remainder: `0o700`, `0o022` | `PRIVATE_DIRECTORY_MODE`, `OTHERS_WRITE_BITS` (`private_git.py`) | Suite | Resolved |
 | 3b: the owner's approval of the legacy migration could not be seen | The approval is quoted with its message id in `../MIHR-REPOSITORY.md` §9.1 | — | Resolved by citation. The verifier asked Hoang to confirm |
 | New 4: increment 2 unreviewed (failure paths after `native_begin`) | Not changed here. It stays off by default and gets its own independent review once qualified | — | **Open** |
-| Owner request: a separate file for Git commands | `tools/translations/git_command.py` holds `run_git`, `sanitized_git_env`, `GIT_CONFIG` and `GIT_TIMEOUT_SECONDS`. `MihrRepository` and `EnvironmentGit` both use it, and `private_git.py` no longer builds Git commands | All Git-backed tests | Resolved |
+| Owner request: a separate file for Git commands | `tools/translations/git_commands.py` holds `run_git`, `sanitized_git_env`, `GIT_CONFIG` and `GIT_TIMEOUT_SECONDS`. `MihrRepository` and `EnvironmentGit` both use it, and `private_git.py` no longer builds Git commands | All Git-backed tests | Resolved |
 
 ## Open (not passed)
 

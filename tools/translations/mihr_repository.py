@@ -17,7 +17,7 @@ touched. Each language has its own Git index (a stat cache), so languages
 record and publish at the same time; refs move by compare-and-swap.
 
 The repository is read through ``--git-dir``/``--work-tree`` with the
-sanitized environment of :mod:`git_command`; the checkout's own ``.git``
+sanitized environment of :mod:`git_commands`; the checkout's own ``.git``
 is never opened. The text difference says which files and hunks changed;
 the semantic compiler still decides what a change means.
 """
@@ -31,7 +31,7 @@ import re
 import tempfile
 import time
 
-from translations.git_command import GIT_TIMEOUT_SECONDS, run_git
+from translations.git_commands import GIT_TIMEOUT_SECONDS, run_git
 from translations.private_git import (
     KEY, OID, PRIVATE_DIRECTORY_MODE, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory, owned_lock, short_key,
 )

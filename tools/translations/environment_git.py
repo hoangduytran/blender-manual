@@ -15,7 +15,7 @@ from threading import RLock
 import time
 import uuid
 
-from translations.git_command import run_git
+from translations.git_commands import run_git
 from translations.mihr_repository import MihrRepository, build_key, valid_language
 from translations.private_git import (
     OID, ZERO, canonical_json, file_identity, fsync_path, owned_directory, owned_lock,

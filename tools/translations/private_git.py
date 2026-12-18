@@ -3,7 +3,7 @@
 Ownership checks, durable syncs, owned lock files and repository keys used
 by :mod:`translations.mihr_repository` (which owns the object store) and
 :mod:`translations.environment_git` (environment histories inside it). Git
-commands themselves are built only by :mod:`translations.git_command`.
+commands themselves are built only by :mod:`translations.git_commands`.
 """
 
 from collections.abc import Iterator

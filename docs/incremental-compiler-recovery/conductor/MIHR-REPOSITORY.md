@@ -184,7 +184,7 @@ packs). `EnvironmentGit.retain`, `compact` and `maintain` keep their policy
 delegate the object-store work. Before this change `retain` ran its own
 `repack -a -d` and deleted the multi-pack index written by
 `MihrRepository.compact`. All Git commands go through one builder,
-`git_command.run_git` (its own module, owner request 2026-12-18), and every
+`git_commands.run_git` (its own module, owner request 2026-12-18), and every
 lock file through `private_git.owned_lock`.
 
 In-session compaction merges only the small environment packs
