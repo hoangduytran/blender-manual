@@ -400,8 +400,24 @@ The script now keeps both copies, and `english-run17` matched. **Recorded
 as unexplained.**
 
 Open:
-- the second page takes about 0.9 s to show, against 0.5 s for the first; not investigated yet;
-- an interrupted publication under LiveHTML.
+- The second page takes about 0.9 s to show, against 0.5 s for the first.
+  **Diagnosis, from the `english-run17` watcher log:** the delay is not in
+  the English adapter, whose publication still takes 153–191 ms. It comes
+  from the private source-snapshot repository (`livehtml/source_snapshots.py`,
+  the `private_git` locks):
+  - every batch that follows a save without the 4 s pause logs
+    `MIHR repository lock wait .en.lock 117–141 ms`, then
+    `.fr.lock 495–543 ms` and `.vi.lock 533–558 ms`, followed by
+    `observed …; not published (inputs changed during render)`;
+  - the first page is saved after the pause, when the previous round's
+    persistence has finished, and shows none of these waits.
+
+  The batch's snapshot staging and the previous batch's background
+  persistence contend for the per-language repository locks before the
+  English publication starts. Changing that is mihr.git maintenance,
+  which has a single owner, so it is left as a finding for that owner.
+  It is not changed here.
+- An interrupted publication under LiveHTML.
 
 ## 7. Next increments
 
