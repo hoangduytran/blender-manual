@@ -94,7 +94,47 @@ paragraph, the parse that MIHR already trusts for translations produces
 the same node as native Sphinx does for the unedited text: the RST adapter
 needs no parser of its own.
 
-## 4b. Next increments
+## 5. The adapter core: a save as paragraph patches (P66)
+
+`tools/translations/mihr_rst_edit.py`, `paragraph_patches(app, doc,
+doctree, old_source, new_source)`: the changed lines (a line diff of the
+two revisions) must each lie inside one validated paragraph of the index;
+the lines just before and after each changed paragraph are unchanged
+anchors that map its new line range. The changed paragraph's text is
+parsed by `mihr_parse.parsed_once` (inline markup allowed, cross-references
+the same as before, the rule MIHR applies to translations). Refused, so
+rendered natively: any change outside a paragraph (headings, directives,
+literal blocks, tables), a blank line inside a paragraph, a change of
+indentation or of a list or field marker, a paragraph that ends or would
+end with `::`, a paragraph carrying a target's `ids`/`names`, a new or
+removed cross-reference. The cached doctree is not modified.
+
+Oracle (`scripts/rst_edit_oracle.py`, `data/rst-edit-oracle.txt`): on a
+plain Sphinx build of a copy of the Reduced Manual's English sources
+(`build/rst-oracle`, never the checkout), every indexed paragraph is
+edited in turn (a token appended to its last line); the adapter's patches
+applied to the cached doctree are compared with the doctree native Sphinx
+reads from the edited copy (`builder.read_doc`), both printed by
+`pformat`:
+
+| Edits | Equal to native | Refused | Different |
+| --- | --- | --- | --- |
+| 2,702 | 2,662 | 40 (37 new or changed cross-reference set, 2 targets, 1 literal block) | **0** |
+
+The adapter takes 2.1 ms per edit (median; 46.5 ms at most). Unit tests
+(`tests/translations/test_mihr_rst_edit.py`, 21): eight kinds of paragraph
+edit, two paragraphs in one save, a wrapped line added, each equal to a
+native read of a fresh Sphinx project; nine refusals; the cached doctree
+untouched.
+
+The 37 cross-reference refusals: the token appended after a trailing
+reference changes nothing in the set, so these are paragraphs whose
+references the standalone parse resolves differently from the page's own
+context (to be examined before the adapter claims them).
+
+## 6. Next increments
+
+
 
 
 
@@ -105,9 +145,10 @@ needs no parser of its own.
    the English render, only the source and their own catalogues. Expected
    to bring vi and fr close to the English time. Measure with the same
    harness.
-2. A paragraph-text edit (inline change, no structural change) rendered
-   by MIHR: parse the changed paragraph with docutils in its document's
-   context, replace the node in the cached doctree, publish through the
-   common MIHR publication with hex markers; everything else falls back to
-   native Sphinx. Then the translations: re-evaluate gettext matching for
-   the changed msgids in active languages.
+2. Wire the adapter into LiveHTML: an English save whose page the
+   adapter accepts is published through the common MIHR publication
+   (staged doctree, page, environment freshness, native index, Find,
+   hex markers); everything else renders natively as today. Then the
+   translations: a changed msgid with no entry in a language's catalogue
+   renders the new English text there too (the same patch); one with an
+   entry renders natively.

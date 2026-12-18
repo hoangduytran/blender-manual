@@ -1,0 +1,3 @@
+{'equal': 2662, 'refused': 40}
+refusals {'is no longer one plain or inline paragraph with the same cross-references': 37, 'carries a target': 2, 'owns a literal block (::)': 1}
+adapter ms per edit: median 2.10, max 46.51
