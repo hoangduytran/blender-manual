@@ -17,7 +17,7 @@ from translations import pending_invalidations as pending
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_multi_occurrences import _splice, _valid_table
 from translations.mihr_paragraph_group import (
-    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, assemble_page, native_paragraphs,
+    MAX_BASELINE_CHARACTERS, MAX_MESSAGE_CHARACTERS, MAX_PARAGRAPHS, assemble_page, native_paragraphs,
 )
 
 
@@ -195,7 +195,8 @@ class ParagraphBoundTests(unittest.TestCase):
         long_texts = [sentence(i, 140) for i in range(80)]
         self.assertFalse(_valid_table(table(long_texts), sources))
 
-        # Splicing that would grow a table past the character bound is refused.
+        # Growth past the character bound releases unchanged rows from the end
+        # of the page (CP-4); a changed message alone past the bound is refused.
         fitting = [sentence(i, 140) for i in range(30)]
         body, page = _page(fitting)
         rows, cursor = {}, page.index(body.encode())
@@ -205,6 +206,35 @@ class ParagraphBoundTests(unittest.TestCase):
             cursor += len(fragment)
         self.assertTrue(_valid_table(rows, sources))
         self.assertIsNotNone(_splice(page, rows, {}))
-        grown = fitting[0] + ' ' + ' '.join(['more'] * 8000)
+        # Changed messages alone past the bound are refused.
+        grown = fitting[0] + ' ' + ' '.join(['more'] * 12000)
         start, end = rows[fitting[0]][0][3:]
         self.assertIsNone(_splice(page, rows, {fitting[0]: (grown, page[start:end], b'<p>x</p>\n')}))
+
+        # A table filled to the bound: a valid message growing in it releases
+        # unchanged rows from the end of the page.
+        full, total = [], 0
+        while total + 2 * len(sentence(len(full), 140)) + len('page.rst') <= MAX_BASELINE_CHARACTERS - 10:
+            full.append(sentence(len(full), 140))
+            total += 2 * len(full[-1]) + len('page.rst')
+        for width in range(140, -1, -1):           # fill to within a few characters
+            filler = sentence(len(full), width)
+            if total + 2 * len(filler) + len('page.rst') <= MAX_BASELINE_CHARACTERS - 5:
+                full.append(filler)
+                break
+        body, page = _page(full)
+        rows, cursor = {}, page.index(body.encode())
+        for line, text in enumerate(full, 1):
+            fragment = f'<p>{text}</p>\n'.encode()
+            rows[text] = [['page.rst', line, text, cursor, cursor + len(fragment)]]
+            cursor += len(fragment)
+        self.assertTrue(_valid_table(rows, sources))
+        longer = (full[0] + ' longer' * 200)[:MAX_MESSAGE_CHARACTERS]
+        start, end = rows[full[0]][0][3:]
+        spliced = _splice(page, rows, {full[0]: (longer, page[start:end], b'<p>x</p>\n')})
+        self.assertIsNotNone(spliced)
+        kept = spliced[1]
+        self.assertIn(full[0], kept)
+        self.assertTrue(_valid_table(kept, sources))
+        self.assertEqual(list(kept), full[:len(kept)])              # released from the end
+        self.assertLess(len(kept), len(full))

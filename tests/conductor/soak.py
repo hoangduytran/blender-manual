@@ -178,7 +178,13 @@ class Soak:
         saves = self.saves.get(lang, 0)
         self.saves[lang] = saves + 1
         data, values = self.original[lang], {}
-        for doc in self.pages:
+        pages = self.pages
+        if self.opts.rotate:
+            # CP-4: each edit and its restoration touch the next slice of the
+            # page list, so pages leave and re-enter MIHR's retained pool.
+            first = (saves // 2) * self.opts.rotate
+            pages = [self.pages[(first + offset) % len(self.pages)] for offset in range(self.opts.rotate)]
+        for doc in pages:
             group = next(item for item in self.workloads[lang] if item['doc'] == doc)
             pool = group['entries']
             start = (saves // 2) * self.per_page
@@ -443,6 +449,8 @@ def main():
     parser.add_argument('--build-root', default='author-preview')
     parser.add_argument('--locale-dir', default='locale')
     parser.add_argument('--page', default=PAGE, help='DOC, or DOC,DOC,... edited together in one save')
+    parser.add_argument('--rotate', type=int, default=0,
+                        help='edit only this many pages per save, moving through --page (default: all pages every save)')
     parser.add_argument('--per-page', type=int, default=0, help='messages per page per save (default 5 for one page, 2 for several)')
     parser.add_argument('--workloads', type=Path, help='default: BENCH/qualified-real-workloads.json')
     opts = parser.parse_args()

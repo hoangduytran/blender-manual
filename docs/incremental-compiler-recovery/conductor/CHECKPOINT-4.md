@@ -1,0 +1,67 @@
+# Checkpoint 4: adaptive rendering boundary selection
+
+Status: in progress (2026-12-18). Reduced Manual only. Ledger rows from P36.
+
+## Scope
+
+The program names this checkpoint and nothing more; its content follows the
+boundary ladder of Checkpoint 3 (phase 3B): exact fragment, containing node,
+containing subtree, section or document, conventional Sphinx. For every
+changed record MIHR should use the smallest boundary it can prove, and fall
+back only as far as needed.
+
+Where the boundary is today (after CP-3):
+
+| Situation | Boundary today | Why |
+|---|---|---|
+| Changed message, eligible node, page in the retained pool | node (marker path) | CP-3 |
+| Page outside the pool of the last native render | whole save native | the page has no bound baseline |
+| More than 12 pages in one save | whole save native | per-generation bound |
+| One refused message in any page | whole save native | one generation publishes all pages, the environment, the search index and the serving commit together |
+| REPEAT labels: terms, section titles, field names (about 37 % of translated messages) | native | navigation hints and REPEAT verification are global (CP-8) |
+
+Increments:
+
+1. **On-demand binding** (this note, P36): a page outside the pool is bound
+   in the MIHR process itself. Its occurrences come from the current read
+   form (a translated node keeps its English `rawsource`, its gettext
+   identity); Sphinx renders the current state with a marker on each
+   occurrence; the render without markers must be the published page's body,
+   exactly once; every bound element is checked byte for byte in the page.
+   A page that is not Sphinx's render of the current state is never bound.
+   The pool keeps this generation's pages and the most recently bound others,
+   up to 12.
+2. Per-document native fallback inside one save: waiting for Hoang's decision
+   (it changes how a generation is published and when Find and HTML become
+   visible).
+3. Section titles: boundary is the page, its local table of contents and its
+   search titles; other pages show them through `:ref:` labels, toctrees with
+   depth and navigation hints. Titles are REPEAT labels, so this follows CP-8.
+
+## Increment 1 evidence (Reduced Manual, marker switch on)
+
+Workload: 24 pages, two messages per page, three pages per save moving
+through the list (`soak.py --rotate 3`), so pages keep leaving and
+re-entering the 12-page pool. 30 rounds, vi and fr, then two oracle runs.
+
+| Run | Native saves | On-demand bindings | Ack median / P95 vi | Ack median / P95 fr | Page current fr (median / P95) | Oracle |
+|---|---|---|---|---|---|---|
+| 1 (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp4/bind/run1-overlap/`) | 9 of 56 (two pages) | — | 431 / 1,703 ms | 741 / 3,316 ms | 745 / 4,419 ms | identical |
+| 2, after the fixes | 0 of 56 | 72 | 428 / 548 ms | 744 / 906 ms | 748 / 911 ms | identical |
+
+Restart identical, rollback verified, idle without batches, PO checksums
+unchanged in both runs. Batch median 218 ms (62 batches).
+
+Run 1's native saves had two causes, both fixed and covered by tests:
+
+* Sphinx writes a figure's legend inside the caption's `<figcaption>`, so the
+  caption's bound element contained the legend's: the page could not be
+  spliced. The inner element (legend) stays bound; an enclosing element is not
+  bound and that caption goes native.
+* A translation that grows a full table past its character bound refused the
+  save. Unchanged rows are now released from the end of the page; changed
+  messages alone past the bound are still refused. A page whose table no
+  longer holds a changed message is bound again on demand.
+
+The refusal reason of the node boundary is now printed
+(`MIHR marker boundary refused in <doc>: <reason>`).

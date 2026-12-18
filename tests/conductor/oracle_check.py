@@ -148,6 +148,7 @@ def main():
     parser.add_argument('--locale-dir', default='tests/locale')
     parser.add_argument('--page', required=True)
     parser.add_argument('--per-page', type=int, default=2)
+    parser.add_argument('--rotate', type=int, default=0)
     parser.add_argument('--workloads', type=Path, required=True)
     parser.add_argument('--marker', default=harness.MARKER,
                         help="text appended by each edit (e.g. \"l'essai\": an apostrophe SmartQuotes rewrites in French)")

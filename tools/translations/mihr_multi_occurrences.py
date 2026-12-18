@@ -130,7 +130,7 @@ def native_occurrences(builder, tree, source_root, sources, captured, body, page
     return bounded or None
 
 
-def marker_occurrences(builder, doc, source_root, sources, captured, body, page):
+def marker_occurrences(builder, doc, source_root, sources, captured, body, page, prefer=()):
     """CP-3 M2: bind every proven occurrence to the element Sphinx wrote for it, by marker.
 
     Called right after the native writer published *page* (whose rendered body
@@ -142,12 +142,12 @@ def marker_occurrences(builder, doc, source_root, sources, captured, body, page)
     from translations.mihr_marker_render import _render
     from translations.mihr_markers import MarkerError, Occurrence, Transaction, extract
 
-    if not captured or not isinstance(body, str) or not body:
+    if not captured or (body is not None and (not isinstance(body, str) or not body)):
         return None
-    encoded = body.encode('utf-8')
-    if page.count(encoded) != 1:
-        return None
-    offset = page.index(encoded)
+    if body is not None:
+        encoded = body.encode('utf-8')
+        if page.count(encoded) != 1:
+            return None
     # Occurrences and their stored text come from the read form (references
     # unresolved, as the live path finds them); the render is of the same
     # tree once Sphinx has resolved it.
@@ -173,8 +173,16 @@ def marker_occurrences(builder, doc, source_root, sources, captured, body, page)
         rendered, spans = extract(_render(builder, doc, tree, transaction.marks))
     except MarkerError:
         return None
-    if rendered != body:
+    if body is None:
+        # CP-4: binding a published page on demand. What Sphinx writes for the
+        # current state must be the page's body, exactly once.
+        body = rendered
+        encoded = body.encode('utf-8')
+        if not body or page.count(encoded) != 1:
+            return None
+    elif rendered != body:
         return None
+    offset = page.index(encoded)
     result = {}
     for identity, rows in tokens.items():
         if not all(token in spans for *_, token in rows):
@@ -189,15 +197,42 @@ def marker_occurrences(builder, doc, source_root, sources, captured, body, page)
             bound.append([source, line, value, first, last])
         result[identity] = bound
 
+    # An element that contains another bound element (Sphinx writes a figure's
+    # legend inside the caption's <figcaption>) cannot be spliced on its own:
+    # the outer message is left to native processing, the inner one is kept.
+    spans = sorted((row[3], row[4], identity) for identity, rows in result.items() for row in rows)
+    outer = {identity for index, (start, end, identity) in enumerate(spans)
+             for other_start, other_end, other in spans[index + 1:index + 2]
+             if other_start < end}
+    for identity in outer:
+        del result[identity]
+
     bounded = {}
     count = characters = 0
-    for identity, rows in sorted(result.items(), key=lambda item: item[1][0][3]):
+    # Bounded in page order; *prefer* (the messages being changed) first.
+    for identity, rows in sorted(result.items(), key=lambda item: (item[0] not in prefer, item[1][0][3])):
         size = len(identity) + sum(len(row[0]) + len(row[2]) for row in rows)
         if count + len(rows) <= MAX_PARAGRAPHS and characters + size <= MAX_BASELINE_CHARACTERS:
             bounded[identity] = rows
             count += len(rows)
             characters += size
     return bounded or None
+
+
+def bind_published(builder, doc, source_root, sources, page, prefer=()):
+    """CP-4: bind a page that no native render in this pool has bound.
+
+    The occurrences come from the current read form (a translated node keeps
+    its English ``rawsource``, which is its gettext identity); the binding is
+    proven against the published bytes by ``marker_occurrences``: Sphinx's
+    render of the current state must be the page's body, once, and each bound
+    element is checked byte for byte in *page*. Returns the table or None.
+    """
+    tree = builder.env.get_doctree(doc)
+    captured = {identity: [[source, line] for source, line, _ in rows]
+                for identity, rows in _occurrences(tree, source_root, sources).items()
+                if all(node.get('translated') is True for _, _, node in rows)}
+    return marker_occurrences(builder, doc, source_root, sources, captured, None, page, prefer)
 
 
 def _valid_table(table, sources):
@@ -239,10 +274,21 @@ def _splice(page, table, replacements):
         updated[identity].append([source, line, value, new_start, end + delta])
         count += 1
         size += len(source) + len(value)
+    updated = dict(updated)
+    # CP-4: a growing translation can push a full table past its bounds. The
+    # changed messages stay bound; unchanged ones are released from the end
+    # of the page (a later edit of one of them binds the page again).
+    for identity in reversed(tuple(updated)):
+        if count <= MAX_PARAGRAPHS and size + sum(map(len, updated)) <= MAX_BASELINE_CHARACTERS:
+            break
+        if identity not in replacements:
+            rows = updated.pop(identity)
+            count -= len(rows)
+            size -= sum(len(row[0]) + len(row[2]) for row in rows)
     if count > MAX_PARAGRAPHS or size + sum(map(len, updated)) > MAX_BASELINE_CHARACTERS:
         return None
     parts.append(page[cursor:])
-    return b''.join(parts), dict(updated)
+    return b''.join(parts), updated
 
 
 def _marker_fragments(app, doc, source_root, sources, table, changes, patches, page):
@@ -260,28 +306,34 @@ def _marker_fragments(app, doc, source_root, sources, table, changes, patches, p
         return {identity: [node for _, _, node in rows]
                 for identity, rows in _occurrences(tree, source_root, sources, changes).items()}
 
+    def refuse(reason):
+        # CP-4: say why the node boundary was refused (the save goes native).
+        print(f'MIHR marker boundary refused in {doc}: {reason}', flush=True)
+
     rendered = marked_elements(app, doc, app.config.language, 'prepare', locate, patches)
     if rendered is None:
-        return None
+        return refuse('no element of its own for an occurrence')
     body, elements = rendered
     fragments = {}
     for identity, new in elements.items():
         rows = table[identity]
         if len(set(new)) != 1 or len(new) != len(rows):
-            return None
+            return refuse('occurrences of one message render differently')
         olds = {page[row[3]:row[4]] for row in rows}
         if len(olds) != 1:
-            return None
+            return refuse('bound occurrences of one message differ in the page')
         old, = olds
         element = old.rstrip(b' \n')
         tail = old[len(element):]
         new = new[0].encode('utf-8') + tail
         if new == old:
-            return None
+            return refuse('the new element is the old one')
         fragments[identity] = (patches[identity].astext(), old, new)
     spliced = _splice(page, table, fragments)
-    if spliced is None or spliced[0].count(body.encode('utf-8')) != 1:
-        return None
+    if spliced is None:
+        return refuse('splice bounds exceeded')
+    if spliced[0].count(body.encode('utf-8')) != 1:
+        return refuse('the spliced page is not the body Sphinx writes for the new doctree')
     return fragments
 
 def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, changes, *, browser, profile):

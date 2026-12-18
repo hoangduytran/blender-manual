@@ -11,7 +11,7 @@ import time
 
 from sphinx.search import js_index
 
-from common.constants import ENV_MIHR_DOM, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
+from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS
 from livehtml.serving import serving_call
 from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
@@ -194,8 +194,27 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
     candidates = baseline.get('documents')
     direct = baseline['direct']
     if (not isinstance(candidates, dict) or len(candidates) > MAX_MIHR_DOCUMENTS
-            or not proof.routes.keys() <= candidates.keys() or proof.routes.keys() & direct['dependent_html'].keys()):
+            or proof.routes.keys() & direct['dependent_html'].keys()):
         return False
+    unbound = [doc for doc in proof.routes if doc not in candidates
+               or not isinstance(candidates[doc], dict) or not isinstance(candidates[doc].get('paragraphs'), dict)
+               or not changes[doc].keys() <= candidates[doc]['paragraphs'].keys()]
+    if unbound:
+        # CP-4: a page outside the pool of the last native render, or whose
+        # table no longer holds a changed message, is bound on demand (marker
+        # path only), from Sphinx's render of its current state.
+        if os.environ.get(ENV_MIHR_MARKERS) != '1' or proof.native_only:
+            return False
+        from translations.mihr_multi_occurrences import bind_published
+
+        candidates = dict(candidates)
+        for doc in unbound:
+            with profile.span('bind_published', doc=doc):
+                table = bind_published(app.builder, doc, proof.cfg.srcdir, proof.sources[doc],
+                                       proof.routes[doc]['html'].read_bytes(), prefer=changes[doc].keys())
+            if not table:
+                return False
+            candidates[doc] = {'sources': proof.sources[doc], 'outputs': proof.before[doc], 'paragraphs': table}
     for doc in proof.routes:
         saved = candidates[doc]
         if (not isinstance(saved, dict) or saved.get('sources') != proof.sources[doc]
@@ -330,6 +349,11 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
     proof.check_inputs(app)
     if not _baseline_current(app, direct) or _versions(proof.routes) != after or _previous_version(proof.environment) != environment:
         raise RuntimeError('Files changed before multi-document verification')
+    if len(retained) > MAX_MIHR_DOCUMENTS:
+        # Keep this generation's pages and the most recently bound others.
+        others = [doc for doc in retained if doc not in proof.routes]
+        keep = others[len(others) - (MAX_MIHR_DOCUMENTS - len(proof.routes)):] if len(proof.routes) < MAX_MIHR_DOCUMENTS else []
+        retained = {doc: retained[doc] for doc in (*keep, *proof.routes)}
     base = {'version': MULTI_VERSION, 'environment': environment, 'documents': retained, 'direct': direct}
     if pin is not None:
         base['environment_pin'] = pin

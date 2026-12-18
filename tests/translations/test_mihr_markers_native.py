@@ -19,13 +19,15 @@ TERM, GLOSSARY = 'A definition term', 'A glossary term'
 INLINE = 'An *emphasised* word, ``code``, :kbd:`Ctrl-A`, :doc:`y` and `a link <https://example.org>`__.'
 NAMED = 'A `named link <https://example.org>`_ here.'
 INDEXED = 'An :index:`indexed` word.'
+WITH_LEGEND, LEGEND = 'A caption with a legend.', 'The legend of that figure.'
 EXTRA = (f'- {LIST}\n- Another item.\n\n:Field: {FIELD}\n\n'
          f'=====  =====================\nKey    {CELL}\n=====  =====================\n\n'
          f'.. figure:: image.png\n\n   {CAPTION}\n\n'
          f'.. _labelled-figure:\n\n.. figure:: image.png\n\n   {LABELLED}\n\n'
          f'{TERM}\n   Its definition.\n\n'
          f'.. glossary::\n\n   {GLOSSARY}\n      Its meaning.\n\n'
-         f'{INLINE}\n\n{NAMED}\n\n{INDEXED}\n')
+         f'{INLINE}\n\n{NAMED}\n\n{INDEXED}\n\n'
+         f'.. figure:: image.png\n\n   {WITH_LEGEND}\n\n   {LEGEND}\n')
 
 
 class StructureWorkspace(NativeWorkspace):
@@ -41,7 +43,8 @@ class StructureWorkspace(NativeWorkspace):
                   TERM: 'Thuật ngữ', GLOSSARY: 'Thuật ngữ chú giải',
                   INLINE: 'Một từ *nhấn mạnh*, ``mã``, :kbd:`Ctrl-A`, :doc:`y` và `liên kết <https://example.org>`__.',
                   NAMED: 'Một `liên kết có tên <https://example.org>`_ ở đây.',
-                  INDEXED: 'Một từ :index:`chỉ mục`.'})}
+                  INDEXED: 'Một từ :index:`chỉ mục`.',
+                  WITH_LEGEND: 'Chú thích có chú giải.', LEGEND: 'Chú giải của hình đó.'})}
 
 
 @pytest.fixture
@@ -120,3 +123,60 @@ def test_names_index_entries_and_changed_references_stay_native(workspace, messa
     workspace.change({message: value})
     workspace.render('apply', status=1)
     assert 'needs native processing in z' in workspace.log, workspace.log
+
+
+def test_a_page_outside_the_pool_is_bound_on_demand_and_matches_native(workspace):
+    """CP-4: after a native render binds only one page, another page's first save goes live."""
+    import json
+    from translations.pending_invalidations import FRAGMENT_BASE
+
+    first = workspace.change({DISTINCT[2]: 'Đây là văn bản riêng cho trang ba.'})
+    workspace.render()                       # native: the pool is that page alone
+    assert first.persist()
+    pool = set(json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents'])
+    assert 'z' not in pool, pool
+    updates = {LIST: 'Mục danh sách lần đầu sửa.', INLINE: 'Từ *mới*, ``mã``, :kbd:`Ctrl-A`, :doc:`y` '
+               'và `liên kết <https://example.org>`__.'}
+    compiled = workspace.change(updates)
+    workspace.render('apply')
+    after = workspace.artifacts()
+    assert 'MIHR multi-document timings ' in workspace.log, workspace.log
+    assert 'native recovery' not in workspace.log, workspace.log
+    assert 'z' in json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents']
+    assert compiled.persist()
+    for path in (workspace.record.output_dir / 'z.html', workspace.record.doctree_dir / 'z.doctree'):
+        path.unlink()
+    workspace.render(with_ticket=False)
+    native = workspace.artifacts()
+    assert native[workspace.record.output_dir / 'z.html'] == after[workspace.record.output_dir / 'z.html']
+    left = pickle.loads(native[workspace.record.doctree_dir / 'z.doctree'])
+    right = pickle.loads(after[workspace.record.doctree_dir / 'z.doctree'])
+    assert left.pformat() == right.pformat()
+
+
+def test_on_demand_binding_refuses_a_page_that_is_not_sphinxs_render(workspace):
+    """A published page that differs from Sphinx's render of the current state is never bound."""
+    first = workspace.change({DISTINCT[2]: 'Đây là văn bản riêng cho trang ba.'})
+    workspace.render()
+    assert first.persist()
+    page = workspace.record.output_dir / 'z.html'
+    page.write_bytes(page.read_bytes().replace('Mục danh sách.'.encode(), 'Mục danh sách bị đổi tay.'.encode()))
+    workspace.change({LIST: 'Mục danh sách lần đầu sửa.'})
+    workspace.render('apply', status=84)
+    assert 'MIHR multi-document timings ' not in workspace.log
+
+
+def test_a_legend_is_live_and_its_enclosing_caption_stays_native(workspace):
+    """Sphinx writes a legend inside the caption's <figcaption>: the inner element is bound, the outer is not."""
+    compiled = workspace.change({LEGEND: 'Chú giải đã sửa.'})
+    workspace.render('apply')
+    assert 'MIHR multi-document timings ' in workspace.log, workspace.log
+    after = workspace.artifacts()
+    assert compiled.persist()
+    for path in (workspace.record.output_dir / 'z.html', workspace.record.doctree_dir / 'z.doctree'):
+        path.unlink()
+    workspace.render(with_ticket=False)
+    assert workspace.artifacts()[workspace.record.output_dir / 'z.html'] == after[workspace.record.output_dir / 'z.html']
+    workspace.change({WITH_LEGEND: 'Chú thích đã sửa.'})
+    workspace.render('apply', status=84)          # never bound: native renders it
+    assert 'MIHR multi-document timings ' not in workspace.log

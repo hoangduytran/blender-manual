@@ -14,7 +14,7 @@ from sphinx.search import js_index
 import test_gettext_identity_native as fixture
 from common import build_commands
 from common.constants import (
-    ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
+    ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
 )
 from resources.prepared_tree import MARKER
 from translations import environment_authority as authority
@@ -189,7 +189,7 @@ class NativeWorkspace(fixture.NativeIdentityTests):
 def workspace():
     state = NativeWorkspace()
     with patch.dict(os.environ, {flag: '1' for flag in (
-        ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
+        ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
     )}):
         try:
             state.setUp()
@@ -340,8 +340,12 @@ def test_direct_subsets_keep_pool_and_native_reseed_evicts_older_pages(workspace
     assert third.persist()
     assert set(json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents']) == {'w'}
     workspace.change({DISTINCT[0]: 'Đây là một bản sửa khác cho trang một.'})
-    workspace.render('apply', status=84)
-    workspace.render()
+    if os.environ.get(ENV_MIHR_MARKERS) == '1':
+        # CP-4: the marker path binds a page outside the pool on demand.
+        workspace.render('apply')
+    else:
+        workspace.render('apply', status=84)
+        workspace.render()
     assert ticket(workspace.cfg).documents == ()
 
 
