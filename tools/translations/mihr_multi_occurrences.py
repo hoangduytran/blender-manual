@@ -12,9 +12,19 @@ from common.constants import ENV_MIHR_MARKERS
 from translations.mihr_fragment import FragmentUpdate
 from translations.mihr_parse import occurrence_copy, parsed_once
 from translations.mihr_paragraph_group import (
-    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, is_plain_paragraph, is_message,
+    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, is_marked_paragraph, is_plain_paragraph, is_message,
     render_paragraph, source_message,
 )
+
+
+def _markers():
+    return os.environ.get(ENV_MIHR_MARKERS) == '1'
+
+
+def _eligible(node, source):
+    # CP-3 M2: with markers any plain-text paragraph is eligible; without, the
+    # standalone-paragraph parents of the fragment path.
+    return is_marked_paragraph(node, source) if _markers() else is_plain_paragraph(node, source)
 
 
 def _occurrences(tree, source_root, sources, identities=None):
@@ -30,7 +40,7 @@ def _occurrences(tree, source_root, sources, identities=None):
             continue
         relative = source.relative_to(source_root).as_posix()
         if (relative not in sources or not relative.endswith(('.rst', '.frag', '.inc', '.txt'))
-                or not is_plain_paragraph(node, source)):
+                or not _eligible(node, source)):
             rejected.add(identity)
             continue
         found[identity].append((relative, node.line, node))
@@ -109,6 +119,70 @@ def native_occurrences(builder, tree, source_root, sources, captured, body, page
     for identity, rows in result.items():
         if len(rows) != len(captured[identity]):
             continue
+        size = len(identity) + sum(len(row[0]) + len(row[2]) for row in rows)
+        if count + len(rows) <= MAX_PARAGRAPHS and characters + size <= MAX_BASELINE_CHARACTERS:
+            bounded[identity] = rows
+            count += len(rows)
+            characters += size
+    return bounded or None
+
+
+def marker_occurrences(builder, doc, source_root, sources, captured, body, page):
+    """CP-3 M2: bind every proven occurrence to the element Sphinx wrote for it, by marker.
+
+    Called right after the native writer published *page* (whose rendered body
+    is *body*). A fresh resolved copy of the document is rendered with a marker
+    on each candidate occurrence; the render without markers must equal *body*,
+    which must occur once in *page*. Rows are the exact element byte ranges.
+    An identity is bound only if all its occurrences have their own element.
+    """
+    from translations.mihr_marker_render import _render
+    from translations.mihr_markers import MarkerError, Occurrence, Transaction, extract
+
+    if not captured or not isinstance(body, str) or not body:
+        return None
+    encoded = body.encode('utf-8')
+    if page.count(encoded) != 1:
+        return None
+    offset = page.index(encoded)
+    tree = builder.env.get_and_resolve_doctree(doc, builder)
+    if next(tree.findall(nodes.raw), None) is not None:
+        return None
+    occurrences = _occurrences(tree, source_root, sources, captured)
+    language = builder.config.language
+    transaction, tokens = Transaction(language, doc, 'bind'), {}
+    for identity, rows in occurrences.items():
+        if ([[source, line] for source, line, _ in rows] != captured[identity]
+                or not all(node.get('translated') is True and is_message(node.astext()) for _, _, node in rows)):
+            continue
+        tokens[identity] = [(source, line, node.astext(),
+                             transaction.mark(node, Occurrence(language, doc, identity, ordinal)))
+                            for ordinal, (source, line, node) in enumerate(rows)]
+    if not tokens:
+        return None
+    try:
+        rendered, spans = extract(_render(builder, doc, tree, transaction.marks))
+    except MarkerError:
+        return None
+    if rendered != body:
+        return None
+    result = {}
+    for identity, rows in tokens.items():
+        if not all(token in spans for *_, token in rows):
+            continue                             # an occurrence without an element of its own
+        bound = []
+        for source, line, value, token in rows:
+            start, end, html = spans[token]
+            first = offset + len(body[:start].encode('utf-8'))
+            last = first + len(html.encode('utf-8'))
+            if page[first:last] != html.encode('utf-8'):
+                return None
+            bound.append([source, line, value, first, last])
+        result[identity] = bound
+
+    bounded = {}
+    count = characters = 0
+    for identity, rows in sorted(result.items(), key=lambda item: item[1][0][3]):
         size = len(identity) + sum(len(row[0]) + len(row[2]) for row in rows)
         if count + len(rows) <= MAX_PARAGRAPHS and characters + size <= MAX_BASELINE_CHARACTERS:
             bounded[identity] = rows
@@ -215,7 +289,7 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
     if found.keys() != changes.keys():
         return None
     replacements, fragments, patches = [], {}, {}
-    markers = os.environ.get(ENV_MIHR_MARKERS) == '1'
+    markers = _markers()
     with profile.span('validate_and_render_fragments', doc=doc, messages=len(changes)):
         for identity, (before, after) in changes.items():
             occurrences = found[identity]

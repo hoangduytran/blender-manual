@@ -51,6 +51,20 @@ def is_plain_paragraph(node, source):
             ))
 
 
+def is_marked_paragraph(node, source):
+    """CP-3 M2: a plain-text paragraph under any parent (list item, table cell, field body, ...).
+
+    With markers the rendering boundary is the element Sphinx itself writes
+    for the node, so the parent no longer matters; a paragraph whose visitor
+    writes no tag of its own (compact lists) is refused when it is bound.
+    """
+    return (type(node) is nodes.paragraph
+            and len(node) == 1 and type(node[0]) is nodes.Text and node.source
+            and Path(node.source) == source and node.line and not any(
+                value for key, value in node.attributes.items() if key != 'translated'
+            ))
+
+
 def source_message(node):
     """The gettext message of an untranslated paragraph's text.
 

@@ -31,7 +31,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from translations.mihr_paragraph_group import is_message, is_plain_paragraph  # noqa: E402
+from translations.mihr_paragraph_group import is_marked_paragraph, is_message, is_plain_paragraph  # noqa: E402
 from eligibility_inventory import parses_as_plain_text  # noqa: E402
 
 QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
@@ -56,14 +56,15 @@ def candidates(po: Path):
             continue
         msgid, msgstr = decoded(entry['msgid']), decoded(entry['msgstr'])
         # Structural pre-filter only (docutils parse); MIHR itself asks Sphinx.
-        if is_message(msgid) and is_message(msgstr) and parses_as_plain_text(msgstr):
+        # Both sides: an occurrence is captured from the untranslated (msgid) doctree.
+        if is_message(msgid) and is_message(msgstr) and parses_as_plain_text(msgid) and parses_as_plain_text(msgstr):
             tail = references[0].rpartition(':')[2]
             line = int(tail) if ':' in references[0] and tail.isdigit() else 0
             yield docs.pop(), dict(msgid=msgid, before=msgstr, line=line,
                                    po_string_lines=entry['msgstr'].count('\n') + 1)
 
 
-def plain_paragraphs(project: Path, lang: str, doc: str) -> dict[int, str]:
+def plain_paragraphs(project: Path, lang: str, doc: str, marked: bool = False) -> dict[int, str]:
     """Source line -> text of the translated plain paragraphs in *lang*'s doctree.
 
     Text is opaque: the doctree holds whatever Sphinx made of the msgstr
@@ -76,7 +77,8 @@ def plain_paragraphs(project: Path, lang: str, doc: str) -> dict[int, str]:
     tree = pickle.loads((project / 'build' / 'tests' / '.doctrees' / lang / f'{doc}.doctree').read_bytes())
     source = project / 'tests' / 'manual' / f'{doc}.rst'
     return {node.line: node.astext() for node in tree.findall(nodes.paragraph)
-            if node.get('translated') is True and is_plain_paragraph(node, source)}
+            if node.get('translated') is True
+            and (is_marked_paragraph if marked else is_plain_paragraph)(node, source)}
 
 
 def baseline_table(project: Path, lang: str, doc: str, receipts: Path | None = None) -> set[str] | None:
@@ -85,7 +87,8 @@ def baseline_table(project: Path, lang: str, doc: str, receipts: Path | None = N
     return set(base[doc]['paragraphs']) if doc in base else None
 
 
-def qualified(project: Path, lang: str):
+def qualified(project: Path, lang: str, marked: bool = False):
+    """*marked*: CP-3 M2 eligibility (plain-text paragraphs under any parent)."""
     po = project / 'tests' / 'locale' / lang / 'LC_MESSAGES' / 'blender_manual.po'
     html_root = project / 'build' / 'tests' / lang
     pages, plain = {}, {}
@@ -95,7 +98,7 @@ def qualified(project: Path, lang: str):
             continue
         text = pages.setdefault(doc, unescape(page.read_text(encoding='utf-8')))
         if doc not in plain:
-            plain[doc] = plain_paragraphs(project, lang, doc)
+            plain[doc] = plain_paragraphs(project, lang, doc, marked)
         shown = plain[doc].get(entry['line'])
         if shown is not None and text.count(shown) == 1:
             yield doc, entry

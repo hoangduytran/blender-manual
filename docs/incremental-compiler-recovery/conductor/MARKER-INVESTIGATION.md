@@ -259,3 +259,47 @@ acknowledgement, in exchange for structure-independent rendering. Restart
 identical, rollback verified, idle [0,0], PO checksums unchanged; 318
 translation and LiveHTML tests pass with the switch on, full suite with it off.
 Evidence `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m1/` (run 4) and `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m1-control/`; runs 1–3 kept under `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m1/`.
+
+
+## 10. M2 result (2026-12-18): paragraphs under any parent
+
+With the marker switch on, a plain-text paragraph is eligible whatever its
+parent (list item, enumerated item, table cell, field body, definition,
+admonition, section); `is_marked_paragraph` keeps only the shape test
+(one Text child, own source, no attributes). The structural parent list is
+used only by the fragment path. Binding no longer searches the page for a
+`<p>…</p>` byte pattern: after the native writer publishes a page,
+`marker_occurrences` renders a fresh resolved copy with a marker on each
+candidate occurrence, requires the render without markers to equal the body
+just written (and that body to occur once in the page), and stores each
+occurrence's exact element range. An identity is bound only if every
+occurrence has its own element; a node Sphinx writes without a tag of its
+own simply stays native.
+
+A message whose English source has inline markup is still captured as
+ineligible (M3): soak run 1 picked one for French by mistake (the workload
+picker checked only the msgstr) and every French save fell back to native,
+correctly. The picker now checks both sides; run 1 is kept.
+
+Reduced Manual, 3 pages (list items, field bodies, a table cell), 6 fragments,
+30 rounds vi+fr, run 2:
+
+| | M2 |
+|---|---|
+| Native saves | 0 |
+| Ack vi median / P95 / max (ms) | 399 / 454 / 472 |
+| Ack fr median / P95 / max (ms) | 696 / 766 / 869 |
+| Batch median (ms) | 218.5 |
+| Marker render per document (median) | 7.0–7.6 ms |
+| Oracle bound and marker | identical, self-contained |
+
+Different pages from M1, so not an A/B; same order of cost per batch.
+Restart identical, rollback verified, idle [0,0], PO checksums unchanged.
+New end-to-end test against native Sphinx (list item, field body, table
+cell, paragraph on one page). Suite 686 passed (switch off), translation and
+LiveHTML 319 passed (switch on). Evidence `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m2/`, run 1 in
+`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m2/run1-msgid-markup-workload/`.
+
+Remaining for M2b: headings, captions and terms (they feed the table of
+contents, numbering and the glossary, so they need the dependency gate),
+then realized coverage on the Reduced Manual.

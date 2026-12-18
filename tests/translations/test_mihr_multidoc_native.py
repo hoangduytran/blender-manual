@@ -96,6 +96,8 @@ INCLUDED = 'This message comes from the source fragment.'
 
 class NativeWorkspace(fixture.NativeIdentityTests):
     __test__ = False
+    # doc -> (RST appended to the page, {msgid: msgstr}); line numbers are derived.
+    EXTRA = {}
 
     def setUp(self):
         super().setUp()
@@ -103,10 +105,16 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         (self.src / 'shared.rst.frag').write_text(INCLUDED + '\n', encoding='utf-8')
         for doc, msgid, repeat in zip(('y', 'z', 'w'), DISTINCT, (2, 1, 1), strict=True):
             heading = doc.upper() + '\n=\n\n'
-            (self.src / (doc + '.rst')).write_text(
-                heading + msgid + '\n\n' + (SHARED + '\n\n') * repeat + '.. include:: shared.rst.frag\n',
-                encoding='utf-8',
-            )
+            text = heading + msgid + '\n\n' + (SHARED + '\n\n') * repeat + '.. include:: shared.rst.frag\n'
+            extra, messages = self.EXTRA.get(doc, ('', {}))
+            if extra:
+                text += '\n'
+                for number, line in enumerate(extra.splitlines(), text.count('\n') + 1):
+                    for key, value in messages.items():
+                        if key in line:
+                            self.catalog.add(key, value, locations=[(f'manual/{doc}.rst', number)])
+                text += extra
+            (self.src / (doc + '.rst')).write_text(text, encoding='utf-8')
             self.catalog.add(msgid, f'Nội dung riêng của trang {doc}.', locations=[(f'manual/{doc}.rst', 4)])
         self.catalog.add(SHARED, 'Nội dung được lặp lại trong các trang.',
                          locations=[('manual/y.rst', 6), ('manual/y.rst', 8),

@@ -4,10 +4,11 @@ from dataclasses import asdict
 from gettext import GNUTranslations, _translations
 from hashlib import sha256
 import json
+import os
 from os.path import normpath
 from pathlib import Path
 
-from common.constants import MAX_MIHR_DOCUMENTS
+from common.constants import ENV_MIHR_MARKERS, MAX_MIHR_DOCUMENTS
 from translations.compiler_receipt import PENDING_MO, _file_signature, fsync_directory, input_signature, safe_slug
 from translations import environment_authority as authority
 from translations.mihr_authoritative import NATIVE_INDEX, _qa_artifacts, native_baseline
@@ -127,8 +128,12 @@ class MultiDocumentProof:
     def confirm(self, builder, doc, tree, body, page):
         if doc not in self.captured:
             return
-        table = native_occurrences(builder, tree, self.cfg.srcdir, self.sources[doc],
-                                   self.captured.pop(doc), body, page)
+        captured = self.captured.pop(doc)
+        if os.environ.get(ENV_MIHR_MARKERS) == '1':
+            from translations.mihr_multi_occurrences import marker_occurrences
+            table = marker_occurrences(builder, doc, self.cfg.srcdir, self.sources[doc], captured, body, page)
+        else:
+            table = native_occurrences(builder, tree, self.cfg.srcdir, self.sources[doc], captured, body, page)
         if table:
             self.paragraphs[doc] = table
 
