@@ -535,6 +535,23 @@ def serving_control(endpoint, state):
             state.close()
 
 
+def render_settled(config, language):
+    """No document of *language* awaits rendering (an untranslated language never does).
+
+    A session killed in the middle of a generation leaves its documents
+    pending in the receipt; until they are rendered, the pages on disk may
+    mix the old and the new catalogue, so nothing may be served from them.
+    """
+    from translations.compiler_receipt import read_previous, receipt_path
+    from translations.pending_invalidations import FIELD
+    from translations.smart_mo_compile import ShardRunConfig
+
+    if not config.for_language(language).is_translated:
+        return True
+    state, corrupt = read_previous(receipt_path(ShardRunConfig.from_build_config(config, language)), language)
+    return not corrupt and state is not None and not state.get(FIELD, {}).get('pending')
+
+
 def verified_search_seed(config, language):
     """A disk Find baseline must correspond to the currently compiled catalogue."""
     from translations.compiler_receipt import (

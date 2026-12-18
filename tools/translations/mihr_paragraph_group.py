@@ -30,6 +30,13 @@ def node_source(node: nodes.Node) -> Path | None:
     working directory (and absolute only when the two paths share nothing but
     the root), so a relative ``node.source`` is resolved against it. Comparing
     the raw value made included occurrences depend on where the process ran.
+
+    The path is resolved against the comparing process's working directory,
+    which is right when the document was parsed from the same directory: every
+    LiveHTML renderer and MIHR process starts in the project root
+    (``launcher.run``). A doctree parsed elsewhere resolves to a path that
+    names no source of the page, so its included occurrences are refused and
+    rendered natively (slower, never attributed to the wrong source).
     """
     return Path(os.path.abspath(node.source)) if node.source else None
 

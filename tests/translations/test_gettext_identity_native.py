@@ -18,13 +18,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / 'tools'))
 from babel.messages.catalog import Catalog
-from babel.messages.pofile import write_po
 from common.build_config import MultiLanguageBuildConfig
 from common.semantic_identity import message_key, snapshot_contexts
 from translations import smart_mo_compile as compiler
 from search.po_parser import read_po_file
 from search.index_builder import build_records, deduplicate_by_msgid
-from sphinx_intl.catalog import load_po
+from sphinx_intl.catalog import dump_po, load_po
 
 
 def fingerprint(path):
@@ -66,7 +65,7 @@ class NativeIdentityTests(unittest.TestCase):
 
     def write(self):
         p=self.po.with_suffix('.temporary')
-        with p.open('wb') as f: write_po(f,snapshot_contexts(self.catalog),width=4096)
+        dump_po(str(p), snapshot_contexts(self.catalog), width=4096)
         p.replace(self.po)
         # Atomic replacement also makes ordinary timestamp+size detection
         # reliable on the native APFS test volume.

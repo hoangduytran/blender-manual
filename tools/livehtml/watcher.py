@@ -28,7 +28,7 @@ from common.constants import (
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
 )
-from livehtml.serving import serving_call, verified_search_seed
+from livehtml.serving import render_settled, serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
@@ -1248,19 +1248,22 @@ def run_live(args,config,launcher):
                         warm.store(config, codes, source)
                         verified = warm.matches(config, codes, source)
                         source_links = final_links
-                if endpoint:
-                    for code in codes:
-                        # A PO save can supersede index construction during startup.
-                        # Finish recovery before binding HTTP to any disk-backed views.
-                        for _ in range(2):
-                            if verified_search_seed(config, code):
-                                break
-                            verified = False
-                            update = build(code, None, po=False)
-                            if update is not None:
-                                publish_search(code, update)
-                        if not verified_search_seed(config, code):
-                            raise RuntimeError(f'Cannot verify the resident Find startup baseline for {code}')
+                # A PO save can supersede index construction during startup, and
+                # a killed session leaves documents pending. Finish recovery
+                # before binding HTTP: synchronized serving also needs a verified
+                # Find baseline; without it, no document may still await rendering.
+                settled = (lambda code: verified_search_seed(config, code)) if endpoint else (
+                    lambda code: render_settled(config, code))
+                for code in codes:
+                    for _ in range(2):
+                        if settled(code):
+                            break
+                        verified = False
+                        update = build(code, None, po=False)
+                        if update is not None:
+                            publish_search(code, update)
+                    if not settled(code):
+                        raise RuntimeError(f'Cannot settle the startup generation for {code}')
                 if config.environment_git:
                     for code in codes:
                         bootstrap_environment_git(code)

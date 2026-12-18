@@ -308,12 +308,11 @@ def test_source_change_after_publication_refuses_the_old_proof(workspace):
 
 
 def test_full_catalogue_rewrap_remains_native_and_exact(workspace):
-    from babel.messages.pofile import write_po
+    from sphinx_intl.catalog import dump_po
 
     po = workspace.po
     before = workspace.mo_state()
-    with po.open('wb') as stream:
-        write_po(stream, fixture.snapshot_contexts(workspace.catalog), width=38)
+    dump_po(str(po), fixture.snapshot_contexts(workspace.catalog), width=38)
     assert workspace.compiler.compile() is None
     workspace.compile()
     assert workspace.mo_state() == before
@@ -323,8 +322,7 @@ def test_full_catalogue_rewrap_remains_native_and_exact(workspace):
                     DISTINCT[1]: 'Nội dung mới tại trang thứ hai.'}
     for identity, text in replacements.items():
         workspace.catalog.get(identity).string = text
-    with po.open('wb') as stream:
-        write_po(stream, fixture.snapshot_contexts(workspace.catalog), width=51)
+    dump_po(str(po), fixture.snapshot_contexts(workspace.catalog), width=51)
     assert workspace.compiler.compile() is None
     workspace.compile()
     assert ticket(workspace.cfg).documents == ('y', 'z')

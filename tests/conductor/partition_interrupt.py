@@ -8,10 +8,16 @@ harness's flags and ``BF_LIVEHTML_MIHR_PARTITION=1`` set by the caller:
    baseline (the first save after a start is native by design);
 2. for each kill point: an edit round makes MIHR prepare the eligible pages
    while native Sphinx renders the refused one (``--refuse-page``); when the
-   watcher's output shows the point for vi, the whole LiveHTML process group
-   is killed with SIGKILL;
+   watcher's output shows the point for vi, LiveHTML is killed with SIGKILL.
+   ``--kill watcher`` kills the watcher's process group only: the renderers
+   (their own sessions) finish their writes. ``--kill all`` (default) also
+   kills every descendant session at the same moment, so a renderer can die
+   in the middle of writing pages, doctrees or the environment. Sphinx's own
+   progress lines name no language, so at the native points only vi is
+   edited and only vi renders;
 3. LiveHTML is started again on the same build root, with nothing repaired by
-   hand. As soon as HTTP answers, every edited page and Find are read, and
+   hand (``--restart-unsynchronized``: without synchronized serving, the mode
+   a session with other flags would use). As soon as HTTP answers, every edited page and Find are read, and
    again once the watcher is idle. Each language must show the saved
    catalogue on every edited page (no page old while another is new, no torn
    page), and Find must return exactly the edited pages for the new edit's
@@ -26,9 +32,11 @@ appears (the round went another way) is recorded as not reached.
 Writes OUT/partition-interrupt.json. ``cleanup()`` (the soak harness's) stops
 only the process group this tool started and puts the catalogues back.
 
-Usage: partition_interrupt.py CHECKOUT BENCH OUT --page A,B,C --refuse-page C --workloads W.json [soak options]
+Usage: partition_interrupt.py CHECKOUT BENCH OUT --page A,B,C --refuse-page C --workloads W.json
+       [--kill all|watcher] [--restart-unsynchronized] [soak options]
 """
 
+import argparse
 import fcntl
 import json
 import os
@@ -44,18 +52,24 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import soak as harness  # noqa: E402
 
-# (name, the vi line that shows the phase has been reached), in the order a mixed generation runs.
+VI_ONLY = ('vi',)
+# (name, the line that shows the phase has been reached, languages edited), in
+# the order a mixed generation runs. Sphinx's progress lines name no language.
 KILL_POINTS = (
-    ('mihr_preparation', re.compile(r'^MIHR phase profile .*"phase": "prepare_document"', re.M)),
-    ('partition_decided', re.compile(r'^MIHR partition vi generation', re.M)),
-    ('served_view_held', re.compile(r'^MIHR synchronized native snapshot vi', re.M)),
-    ('eligible_published', re.compile(r'^MIHR multi-document eligible pages published vi', re.M)),
-    ('eligible_acknowledged', re.compile(r'^MIHR durable eligible pages acknowledged vi', re.M)),
-    ('native_reading', re.compile(r'^reading sources\.\.\. \[100%\]', re.M)),
-    ('native_writing', re.compile(r'^writing output\.\.\.', re.M)),
-    ('native_acknowledged', re.compile(r'^MIHR durable document state acknowledged vi|^STAGE6 render acknowledged vi', re.M)),
-    ('published', re.compile(r'^MIHR synchronized native publication vi', re.M)),
+    ('mihr_preparation', re.compile(r'^MIHR phase profile .*"phase": "prepare_document"', re.M), harness.LANGS),
+    ('partition_decided', re.compile(r'^MIHR partition vi generation', re.M), harness.LANGS),
+    ('served_view_held', re.compile(r'^MIHR synchronized native snapshot vi', re.M), harness.LANGS),
+    ('eligible_published', re.compile(r'^MIHR multi-document eligible pages published vi', re.M), harness.LANGS),
+    ('eligible_acknowledged', re.compile(r'^MIHR durable eligible pages acknowledged vi', re.M), harness.LANGS),
+    ('native_reading', re.compile(r'^reading sources\.\.\. \[100%\]', re.M), VI_ONLY),
+    ('native_writing', re.compile(r'^writing output\.\.\.', re.M), VI_ONLY),
+    ('native_acknowledged', re.compile(r'^MIHR durable document state acknowledged vi|^STAGE6 render acknowledged vi',
+                                       re.M), harness.LANGS),
+    ('published', re.compile(r'^MIHR synchronized native publication vi', re.M), harness.LANGS),
 )
+# Without synchronized serving (and what requires it).
+UNSYNCHRONIZED = {'BF_LIVEHTML_MIHR_SYNC_FIND': '0', 'BF_LIVEHTML_MIHR_DOM': '0',
+                  'BF_LIVEHTML_INCREMENTAL_RECOVERY': '0'}
 POLL_SECONDS = .005
 REACH_TIMEOUT_SECONDS = 120
 # LiveHTML's session lock (tools/livehtml/watcher.py). Its renderers and HTTP
@@ -66,18 +80,39 @@ ORPHAN_TIMEOUT_SECONDS = 300
 
 
 class Interrupt(harness.Soak):
-    def kill(self) -> None:
-        """SIGKILL the LiveHTML process group this tool started (no handler runs, nothing is cleaned)."""
+    def descendants(self) -> list[int]:
+        """Process ids of every descendant of the watcher, in whatever session they run."""
+        listing = subprocess.run(['ps', '-axo', 'pid=,ppid='], capture_output=True, text=True, check=True).stdout
+        children: dict[int, list[int]] = {}
+        for line in listing.splitlines():
+            pid, ppid = map(int, line.split())
+            children.setdefault(ppid, []).append(pid)
+        found, queue = [], [self.proc.pid]
+        while queue:
+            for child in children.get(queue.pop(), ()):
+                found.append(child)
+                queue.append(child)
+        return found
+
+    def kill(self) -> int:
+        """SIGKILL the watcher's process group and, with ``--kill all``, every descendant; returns how many died."""
+        victims = self.descendants() if self.opts.kill == 'all' else []
         os.killpg(self.proc.pid, signal.SIGKILL)
+        for pid in victims:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
         self.proc.wait(30)
         self.proc = None
+        return len(victims)
 
     def wait_for_children(self) -> float:
         """Seconds until no process of the killed session holds its lock (restart is refused before)."""
         started = time.monotonic()
         path = self.root / SESSION_LOCK
         while time.monotonic() - started < ORPHAN_TIMEOUT_SECONDS:
-            with path.open('a') as stream:
+            with path.open('a', encoding='utf-8') as stream:
                 try:
                     fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
@@ -87,14 +122,14 @@ class Interrupt(harness.Soak):
                 return round(time.monotonic() - started, 2)
         raise TimeoutError('the killed session\'s processes still hold its lock')
 
-    def interrupted_edit(self, index: int, pattern: re.Pattern) -> tuple[dict, dict]:
-        """Save an edit in both languages and kill LiveHTML when *pattern* appears; returns (plans, facts)."""
+    def interrupted_edit(self, index: int, pattern: re.Pattern, languages: tuple[str, ...]) -> tuple[dict, dict]:
+        """Save an edit in *languages* and kill LiveHTML when *pattern* appears; returns (plans, facts)."""
         time.sleep(self.opts.pause)
         self.wait(self.idle, 300, f'round {index} idle')
         offset = len(self.text())
-        plans = {lang: self.payload(lang, index) for lang in harness.LANGS}
+        plans = {lang: self.payload(lang, index) for lang in languages}
         saved = time.monotonic()
-        for lang in harness.LANGS:
+        for lang in languages:
             self.write_po(lang, plans[lang][0])
         reached = None
         while time.monotonic() - saved < REACH_TIMEOUT_SECONDS:
@@ -106,10 +141,10 @@ class Interrupt(harness.Soak):
                 break
             time.sleep(POLL_SECONDS)
         tail = self.text()[offset:]
-        self.kill()
+        killed = self.kill()
         lines = [line for line in tail.splitlines() if not line.startswith(harness.PROFILE)]
-        return plans, dict(reached_ms=reached, partitioned='MIHR partition vi ' in tail,
-                           last_lines=lines[-4:])
+        return plans, dict(reached_ms=reached, partitioned='MIHR partition vi ' in tail, languages=list(languages),
+                           renderers_killed=killed, last_lines=lines[-4:])
 
     def start_first_answer(self, label: str) -> float:
         """Start LiveHTML and return as soon as HTTP answers (not when it is idle)."""
@@ -120,7 +155,8 @@ class Interrupt(harness.Soak):
         command = [sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'liveall', '--build-root',
                    self.opts.build_root, '--langs', 'en,vi,fr', '--jobs', 'auto', '--local', '--no-open',
                    '--port', str(self.port)]
-        self.proc = subprocess.Popen(command, cwd=self.checkout, env=self.env, stdout=self.log.open('w'),
+        env = {**self.env, **UNSYNCHRONIZED} if self.opts.restart_unsynchronized else self.env
+        self.proc = subprocess.Popen(command, cwd=self.checkout, env=env, stdout=self.log.open('w', encoding='utf-8'),
                                      stderr=subprocess.STDOUT, start_new_session=True)
         started = time.monotonic()
 
@@ -151,15 +187,6 @@ class Interrupt(harness.Soak):
                                 consistent=set(states.values()) == {'new'} and pages == wanted_pages and not stale)
         return result
 
-    def served_places(self, lang: str, token: str) -> list[str]:
-        _, body = self.get(f'/api/search?q={token}&lang={lang}&limit=1000')
-        found = set()
-        for line in body.decode('utf-8').splitlines():
-            if line.startswith('data: '):
-                found.update(f"{hit['html_page']}{hit['section_key']}"
-                             for hit in json.loads(line[6:]).get('hits', ()))
-        return sorted(found)
-
     def check(self) -> dict:
         report = dict(points={})
         self.start('seed')
@@ -168,12 +195,12 @@ class Interrupt(harness.Soak):
             self.round(index, harness.LANGS, warmup=True)
             index += 1
         previous: dict = {}
-        for name, pattern in KILL_POINTS:
+        for name, pattern, languages in KILL_POINTS:
             seeded = self.round(index, harness.LANGS, warmup=True)
             restored = self.round(index + 1, harness.LANGS, warmup=True)
             index += 2
             previous = dict(getattr(self, 'tokens', {}))
-            plans, facts = self.interrupted_edit(index, pattern)
+            plans, facts = self.interrupted_edit(index, pattern, languages)
             index += 1
             facts['seed_round_partitioned'] = seeded['partition']
             facts['seed_restore_native'] = restored['native']
@@ -183,10 +210,14 @@ class Interrupt(harness.Soak):
             self.wait(self.idle, 600, f'{name} idle after restart')
             facts['when_idle'] = self.served(plans, previous)
             facts['ok'] = all(view[lang]['consistent'] for view in (facts['first_answer'], facts['when_idle'])
-                              for lang in harness.LANGS)
-            row = self.round(index, harness.LANGS, warmup=True)
+                              for lang in languages)
+            row = self.round(index, languages, warmup=True)
             index += 1
             facts['restore_after_recovery'] = dict(ack_ms=row['ack_ms'], native=row['native'])
+            if self.opts.restart_unsynchronized:
+                # Back to the configured (synchronized) session for the next partition.
+                self.stop()
+                self.start(f'{name}-resumed')
             report['points'][name] = facts
             print(name, json.dumps(facts)[:400], flush=True)
         for lang in harness.LANGS:
@@ -199,8 +230,6 @@ class Interrupt(harness.Soak):
 
 
 def main() -> None:
-    import argparse
-
     parser = argparse.ArgumentParser()
     parser.add_argument('checkout', type=Path)
     parser.add_argument('bench', type=Path)
@@ -212,6 +241,10 @@ def main() -> None:
     parser.add_argument('--workloads', type=Path, required=True)
     parser.add_argument('--pause', type=float, default=1.0)
     parser.add_argument('--rotate', type=int, default=0)
+    parser.add_argument('--kill', choices=('all', 'watcher'), default='all',
+                        help='all: the watcher and every renderer session; watcher: its process group only')
+    parser.add_argument('--restart-unsynchronized', action='store_true',
+                        help='restart without synchronized serving (the gate a session with other flags uses)')
     harness.add_lane_options(parser)
     opts = parser.parse_args()
     if not any((opts.checkout / name).is_file() for name in ('.conductor-soak-owned', '.reduced-manual-owned')):
@@ -225,7 +258,7 @@ def main() -> None:
         report = tool.check()
     finally:
         tool.cleanup()
-    (opts.out / 'partition-interrupt.json').write_text(json.dumps(report, indent=2))
+    (opts.out / 'partition-interrupt.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps(dict(ok=report['ok'], reached=report['reached'])))
 
 

@@ -73,7 +73,7 @@ class Oracle(harness.Soak):
         self.wait(self.idle, 300, 'idle before stop')
         # The Find view the serving process answers from (not the file on disk,
         # which the synchronized publisher does not rewrite on every save).
-        served_find = {lang: {token: self.served_hits(lang, token) for token in ROUND_TOKENS}
+        served_find = {lang: {token: self.served_places(lang, token) for token in ROUND_TOKENS}
                        for lang in harness.LANGS}
         self.stop()
         mihr = self.out / 'mihr'
@@ -136,19 +136,6 @@ class Oracle(harness.Soak):
         # Rounds in which MIHR published the eligible pages and native Sphinx only the refused ones.
         report['partition_saves'] = sum(1 for row in rows[1:] for done in row.get('partition', {}).values() if done)
         return report
-
-    def served_hits(self, lang: str, token: str) -> list[str]:
-        """The places (page and section) the serving process's Find returns for *token* (``/api/search``).
-
-        The endpoint lists one hit per place, so two edited messages in one
-        section are one hit; places, not messages, are compared.
-        """
-        _, body = self.get(f'/api/search?q={token}&lang={lang}&limit=1000')
-        found = set()
-        for line in body.decode('utf-8').splitlines():
-            if line.startswith('data: '):
-                found.update(f"{hit['html_page']}{hit['section_key']}" for hit in json.loads(line[6:]).get('hits', ()))
-        return sorted(found)
 
     def cleanup(self):
         """Restore the catalogues, then rebuild the managed root from them.

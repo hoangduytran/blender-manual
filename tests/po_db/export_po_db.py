@@ -13,15 +13,27 @@ folder this script is in. The database is opened read-only.
 """
 import datetime
 import os
+from pathlib import Path
 import sqlite3
 import sys
 
-import polib
+from babel.messages.catalog import Catalog
+from sphinx_intl.catalog import dump_po
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from common.constants import PO_WIDTH_UNWRAPPED  # noqa: E402
 
 PO_COLUMNS = ("msgid", "msgstr", "msgctxt", "fuzzy", "comment", "reference")
 
 
+def _location(reference):
+    """``path:line`` (or a bare path) as a Babel location."""
+    path, _, line = reference.rpartition(":")
+    return (path, int(line)) if path and line.isdigit() else (reference, None)
+
+
 def export(db, out):
+    """Write each msgid/msgstr-shaped table to <TABLE>.po through sphinx_intl's ``dump_po``."""
     os.makedirs(out, exist_ok=True)
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     tables = [r[0] for r in con.execute(
@@ -33,15 +45,8 @@ def export(db, out):
             continue
         sel = [c if c in cols else "''" for c in PO_COLUMNS]
         rows = con.execute(f'select {",".join(sel)} from "{t}" order by id').fetchall()
-        po = polib.POFile(wrapwidth=0)
-        po.metadata = {
-            "Project-Id-Version": t,
-            "MIME-Version": "1.0",
-            "Content-Type": "text/plain; charset=UTF-8",
-            "Content-Transfer-Encoding": "8bit",
-            "Language": "vi",
-            "PO-Revision-Date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M%z"),
-        }
+        catalog = Catalog(locale="vi", project=t, charset="utf-8",
+                          revision_date=datetime.datetime.now().astimezone())
         seen, dup = set(), 0
         for msgid, msgstr, ctxt, fuzzy, comment, ref in rows:
             if msgid == "":
@@ -51,15 +56,11 @@ def export(db, out):
                 dup += 1
                 continue
             seen.add(key)
-            e = polib.POEntry(msgid=msgid, msgstr=msgstr or "",
-                              msgctxt=ctxt or None, tcomment=comment or "")
-            if ref:
-                e.occurrences = [(r, "") for r in ref.split()]
-            if str(fuzzy).strip() in ("fuzzy", "1"):
-                e.flags.append("fuzzy")
-            po.append(e)
-        po.save(os.path.join(out, f"{t}.po"))
-        print(f"{t}: {len(po)} entries"
+            flags = ("fuzzy",) if str(fuzzy).strip() in ("fuzzy", "1") else ()
+            catalog.add(msgid, msgstr or "", locations=[_location(r) for r in (ref or "").split()],
+                        flags=flags, user_comments=[comment] if comment else [], context=ctxt or None)
+        dump_po(os.path.join(out, f"{t}.po"), catalog, width=PO_WIDTH_UNWRAPPED)
+        print(f"{t}: {len(catalog)} entries"
               + (f", {dup} duplicate msgid/msgctxt dropped" if dup else ""))
 
 

@@ -177,6 +177,38 @@ another is new), and the served Find returns exactly the edited pages for the
 new token and nothing for the previous one. A kill lands at or just after the
 line that names the point (5 ms poll plus signal delivery).
 
+### Kill everything, and restart without synchronized serving (P53)
+
+`data/partition-interrupt-run3-kill-all` and `...-run4-kill-all-unsynchronized`:
+the watcher's process group and every descendant session (prewarmed and
+native renderers, HTTP server) are killed together. All 9 points consistent at
+the first answer and when idle in both runs; 2 to 6 renderer processes killed
+per point; restart to first answer 4.9 to 11.1 s.
+
+### PO catalogue I/O (P54)
+
+`data/po-io/po-io-bench.json`, Reduced Manual catalogues (vi 19.6 MB, fr
+18.4 MB), median of 5 (20 or 200 for the small cases), milliseconds:
+
+| Operation | vi | fr |
+|---|---|---|
+| `load_po(path)` | 279 | 371 |
+| `po_delta` initial parse of captured bytes | 286 | 372 |
+| Captured bytes to a private file, then `load_po` | 278 | 365 |
+| `po_delta` inspection of one edit | 0.66 | 0.84 |
+| Full `load_po` reload per edit | 327 | 364 |
+| One record, Babel stream parse (`po_delta`) | 0.07 | 0.07 |
+| One record through `load_po` and a temporary file | 0.21 | 0.22 |
+
+The bounded inspection is about 500 times cheaper than a full reload per
+save, so it stays. Routing its record parse through `load_po` would add a
+file write and about 0.14 ms per changed record (up to 256 per save). Its
+initial parse costs the same as `load_po` but needs Babel's parser classes to
+detect duplicate identities, which `load_po` merges silently. Both use the
+installed, customized Babel; `test_po_io.py` checks they agree. Tool-only
+changes: `fixture.catalogue_facts` went from 80 ms (line counting) to 280 ms
+(`load_po`) on the vi catalogue, with identical counts.
+
 **Checks that passed in every MIHR run:** the conventional-build oracle (the
 page HTML and doctree byte-identical to an ordinary build of the same
 sources: `oracle-*.out`, `"ok": true`). Pages identical across a restart.

@@ -154,6 +154,19 @@ class Soak:
         with urlopen(f'http://127.0.0.1:{self.port}{path}', timeout=10) as response:
             return response.status, response.read()
 
+    def served_places(self, lang: str, token: str) -> list[str]:
+        """The places (page and section) the serving process's Find returns for *token* (``/api/search``, SSE).
+
+        The endpoint lists one hit per place, so two edited messages in one
+        section are one hit: compare places, not messages.
+        """
+        _, body = self.get(f'/api/search?q={token}&lang={lang}&limit=1000')
+        found = set()
+        for line in body.decode('utf-8').splitlines():
+            if line.startswith('data: '):
+                found.update(f"{hit['html_page']}{hit['section_key']}" for hit in json.loads(line[6:]).get('hits', ()))
+        return sorted(found)
+
     def receipt(self, lang):
         return json.loads((self.root / '.translation_cache' / f'{lang}.compile-receipt.json').read_bytes())
 

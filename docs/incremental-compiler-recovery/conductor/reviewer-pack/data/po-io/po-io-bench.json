@@ -1,0 +1,64 @@
+{
+ "vi": {
+  "bytes": 19621618,
+  "load_po_path": {
+   "median_ms": 278.7,
+   "min_ms": 270.67
+  },
+  "po_delta_load_captured_bytes": {
+   "median_ms": 286.17,
+   "min_ms": 281.39
+  },
+  "capture_to_private_file_then_load_po": {
+   "median_ms": 277.88,
+   "min_ms": 274.45
+  },
+  "po_delta_inspect_one_edit": {
+   "median_ms": 0.66,
+   "min_ms": 0.64
+  },
+  "full_reload_with_load_po_per_edit": {
+   "median_ms": 327.37,
+   "min_ms": 297.0
+  },
+  "record_parse_babel_bytes": {
+   "median_ms": 0.07,
+   "min_ms": 0.06
+  },
+  "record_parse_load_po_temp_file": {
+   "median_ms": 0.21,
+   "min_ms": 0.19
+  }
+ },
+ "fr": {
+  "bytes": 18364102,
+  "load_po_path": {
+   "median_ms": 371.17,
+   "min_ms": 348.65
+  },
+  "po_delta_load_captured_bytes": {
+   "median_ms": 372.19,
+   "min_ms": 340.83
+  },
+  "capture_to_private_file_then_load_po": {
+   "median_ms": 364.93,
+   "min_ms": 337.31
+  },
+  "po_delta_inspect_one_edit": {
+   "median_ms": 0.84,
+   "min_ms": 0.82
+  },
+  "full_reload_with_load_po_per_edit": {
+   "median_ms": 364.37,
+   "min_ms": 333.84
+  },
+  "record_parse_babel_bytes": {
+   "median_ms": 0.07,
+   "min_ms": 0.07
+  },
+  "record_parse_load_po_temp_file": {
+   "median_ms": 0.22,
+   "min_ms": 0.2
+  }
+ }
+}

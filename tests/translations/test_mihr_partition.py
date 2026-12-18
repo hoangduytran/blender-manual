@@ -165,3 +165,25 @@ def test_an_included_occurrence_is_found_wherever_the_process_runs(tmp_path, mon
         assert node_source(paragraph(str(fragment.relative_to(cwd)))) == fragment
     assert node_source(paragraph(str(fragment))) == fragment
     assert node_source(paragraph(None)) is None
+
+
+def test_an_included_occurrence_parsed_from_another_directory_is_refused(tmp_path, monkeypatch):
+    """Parse and comparison in different directories: refused (native), never matched to a wrong source."""
+    from docutils import nodes
+    from translations.mihr_paragraph_group import is_plain_paragraph
+
+    manual = tmp_path / 'manual'
+    elsewhere = tmp_path / 'elsewhere' / 'deeper'
+    elsewhere.mkdir(parents=True)
+    fragment = manual / 'shared.rst.frag'
+    fragment.parent.mkdir()
+    fragment.write_text('Included.\n', encoding='utf-8')
+    section = nodes.section()
+    paragraph = nodes.paragraph('', '', nodes.Text('Included.'))
+    paragraph.line = 1
+    section += paragraph
+    monkeypatch.chdir(tmp_path)  # the parse records the path relative to this directory
+    paragraph.source = str(fragment.relative_to(tmp_path))
+    assert is_plain_paragraph(paragraph, fragment)
+    monkeypatch.chdir(elsewhere)  # compared from another directory
+    assert not is_plain_paragraph(paragraph, fragment)

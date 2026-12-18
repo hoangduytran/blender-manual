@@ -48,32 +48,24 @@ from sphinx.util.nodes import extract_messages  # noqa: E402
 
 from translations.mihr_paragraph_group import is_message, is_plain_paragraph  # noqa: E402
 from docutils.core import publish_doctree  # noqa: E402
+from sphinx_intl.catalog import load_po  # noqa: E402
 
-QUOTED = r'"(?:[^"\\\r\n]|\\[^\r\n])*"'
-FIELD = re.compile(r'(?m)^(msgctxt|msgid|msgstr) (' + QUOTED + r'(?:\n' + QUOTED + r')*)')
 MARKUP = re.compile(r'(\*\*?[^*\s]|`|:[a-z]+:|\|[^|\s]+\||\[\d+\]_|_\b)')
 REASONS = ('stale_location', 'not_in_build', 'heading', 'caption', 'table', 'admonition', 'definition_list',
            'nested_list', 'list_item', 'other_node', 'inline_markup', 'included_fragment', 'multi_line',
            'markup_changing', 'not_plain_text', 'repeated_or_shared', 'node_attributes')
 
 
-def _decode(value):
-    return ''.join(json.loads(line) for line in value.splitlines())
-
-
 def catalogue(path):
-    """msgid -> dict(msgstr, fuzzy, context, references) for every entry."""
+    """msgid -> dict(msgstr, fuzzy, context, references) for every active entry (``sphinx_intl.catalog.load_po``)."""
     entries = {}
-    for block in path.read_text(encoding='utf-8').split('\n\n'):
-        if block.lstrip().startswith('#~'):
+    for message in load_po(str(path)):
+        msgid = message.id if isinstance(message.id, str) else message.id[0]
+        if not msgid:
             continue
-        fields = {name: _decode(value) for name, value in FIELD.findall(block)}
-        if 'msgid' not in fields or not fields['msgid']:
-            continue
-        references = [ref for line in re.findall(r'(?m)^#: (.+)$', block) for ref in line.split()]
-        entries[fields['msgid']] = dict(
-            msgstr=fields.get('msgstr', ''), fuzzy=bool(re.search(r'(?m)^#,.*\bfuzzy\b', block)),
-            context='msgctxt' in fields, references=references)
+        string = message.string if isinstance(message.string, str) else message.string[0]
+        entries[msgid] = dict(msgstr=string or '', fuzzy=message.fuzzy, context=message.context is not None,
+                              references=[f'{name}:{line}' if line else name for name, line in message.locations])
     return entries
 
 

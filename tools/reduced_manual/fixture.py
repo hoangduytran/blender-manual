@@ -43,6 +43,8 @@ import sys
 import time
 from pathlib import Path
 
+from sphinx_intl.catalog import load_po
+
 MANIFEST = "fixture_manifest.json"
 MARKER = ".reduced-manual-owned"
 IMPLEMENTATION_FILES = ("Makefile", "pyproject.toml", "requirements.txt")
@@ -245,21 +247,13 @@ def root_index(selection: dict) -> str:
 # --- catalogues ---------------------------------------------------------------
 
 def catalogue_facts(po: Path) -> dict:
-    entries = fuzzy = obsolete = plural = context = 0
-    with po.open(encoding="utf-8", errors="replace") as stream:
-        for line in stream:
-            if line.startswith("msgid "):
-                entries += 1
-            elif line.startswith("#~ msgid "):
-                obsolete += 1
-            elif line.startswith("#,") and "fuzzy" in line:
-                fuzzy += 1
-            elif line.startswith("msgid_plural "):
-                plural += 1
-            elif line.startswith("msgctxt "):
-                context += 1
-    return dict(bytes=po.stat().st_size, sha256=sha256(po), entries=entries - 1, fuzzy=fuzzy,
-                obsolete=obsolete, plural=plural, context=context)
+    """Size, checksum and message counts of a catalogue, read with ``sphinx_intl.catalog.load_po``."""
+    catalog = load_po(str(po))
+    active = [message for message in catalog if message.id]
+    return dict(bytes=po.stat().st_size, sha256=sha256(po), entries=len(active),
+                fuzzy=sum(message.fuzzy for message in active), obsolete=len(catalog.obsolete),
+                plural=sum(message.pluralizable for message in active),
+                context=sum(message.context is not None for message in active))
 
 
 # --- commands -----------------------------------------------------------------

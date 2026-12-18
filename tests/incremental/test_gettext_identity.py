@@ -1,5 +1,7 @@
 """Checkpoint 7B-01: canonical identity and actual Babel/GNU MO semantics."""
 import io
+import os
+import tempfile
 import gettext
 import sys
 import unittest
@@ -63,14 +65,16 @@ class SemanticIdentityTests(unittest.TestCase):
         self.assertEqual(t.npgettext('Other','item','items',2),'multiple')
 
     def test_snapshot_roundtrip_explicit_empty_context(self):
-        from babel.messages.pofile import read_po, write_po
+        from sphinx_intl.catalog import dump_po, load_po
         c = Catalog(locale='vi')
         c.add('Add','plain'); c.add('Add','empty',context='')
         result = snapshot_contexts(c)
         self.assertIsNot(result,c)
         self.assertFalse(c.get('Add',context='').context)
-        b=io.BytesIO(); write_po(b,result); b.seek(0)
-        r=read_po(b,locale='vi')
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'roundtrip.po')
+            dump_po(path, result)
+            r = load_po(path, locale='vi')
         self.assertEqual(r.get('Add').string,'plain')
         self.assertEqual(r.get('Add',context='').string,'empty')
         normal=Catalog(locale='vi'); normal.add('a','b')
