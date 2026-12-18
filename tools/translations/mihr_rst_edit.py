@@ -145,5 +145,10 @@ def paragraph_patches(app, doc: str, doctree, old_source: bytes, new_source: byt
         if patch is None:
             raise Refused(f'Paragraph {entry.first + 1} is no longer one plain or inline paragraph '
                           'with the same cross-references')
+        # The source position native Sphinx records, so the published doctree
+        # indexes the next save (``mihr_rst_index`` validates against it).
+        patch.source = node.source
+        patch.line = None if node.line is None else node.line + first - entry.first
+        patch.rawsource = text
         patches.append(Patch(entry.path, (entry.first, entry.last), (first, last), patch))
     return patches

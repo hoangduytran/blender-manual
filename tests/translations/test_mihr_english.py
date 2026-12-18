@@ -45,6 +45,8 @@ Term
    Definition text.
 
 Last paragraph.
+
+.. include:: part.inc
 '''
 
 
@@ -54,6 +56,7 @@ def make(root: Path, page: str) -> Path:
     (source / 'conf.py').write_text("project = 'p'\nhtml_last_updated_fmt = None\n", encoding='utf-8')
     (source / 'index.rst').write_text(INDEX, encoding='utf-8')
     (source / 'page.rst').write_text(page, encoding='utf-8')
+    (source / 'part.inc').write_text('Included text.\n', encoding='utf-8')
     return source
 
 
@@ -192,3 +195,27 @@ def test_a_whole_second_modification_time_inside_the_tick_is_refused(built):
     after = catalogue_capture.read(source)
     with pytest.raises(Refused, match='too recent'):
         publish(root, before, after)
+
+
+def test_a_dependency_changed_since_the_last_read_is_refused(built):
+    """Moving the read time forward would hide it: Sphinx compares dependencies with the same time."""
+    import os
+
+    root, source, before = built
+    include = root / 'src' / 'part.inc'
+    include.write_text('Included text, changed.\n', encoding='utf-8')
+    later = include.stat().st_mtime_ns + 5_000
+    os.utime(include, ns=(later, later))
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    with pytest.raises(Refused, match='dependency'):
+        publish(root, before, after)
+
+
+def test_the_next_save_of_a_published_paragraph_is_published_too(built):
+    """The published doctree records the native source position, so the next save is indexed."""
+    root, source, before = built
+    first = edit(source, 'Last paragraph.', 'Last paragraph, edited once.')
+    publish(root, before, first)
+    second = edit(source, 'Last paragraph, edited once.', 'Last paragraph.')
+    assert publish(root, first, second).paragraphs == 1
+    assert (root / 'html' / 'page.html').read_bytes() == native_page(source.read_text(encoding='utf-8'))

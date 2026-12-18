@@ -105,6 +105,28 @@ def test_a_paragraph_text_edit_equals_the_native_read(project, old, new):
     assert body(patched(app, text)) == body(native(root, text))
 
 
+@pytest.mark.parametrize('old, new', [
+    ('over two lines with *emphasis*.', 'over two lines with *emphasis* and more.'),
+    ('  that wraps.', '  that wraps differently.'),
+    (':Field: Field body text.', ':Field: New field body.'),
+    ('   Note text.', '   Note text, edited.'),
+    ('Last paragraph.', 'Last paragraph, "quoted".'),
+])
+def test_a_patch_records_the_source_position_native_sphinx_records(project, old, new):
+    """The published doctree must index the next save: source, line and rawsource as native."""
+    from docutils import nodes
+
+    root, app = project
+    text = PAGE.replace(old, new, 1)
+    tree = app.env.get_doctree('index')
+    patches = paragraph_patches(app, 'index', tree, PAGE.encode(), text.encode())
+    read = {node.astext(): node for node in native(root, text).findall(nodes.paragraph)}
+    for patch in patches:
+        expected = read[patch.node.astext()]
+        assert (patch.node.line, patch.node.rawsource) == (expected.line, expected.rawsource)
+        assert Path(patch.node.source).name == Path(expected.source).name
+
+
 def test_two_paragraphs_edited_in_one_save(project):
     root, app = project
     text = PAGE.replace('Last paragraph.', 'Final words.').replace('   Note text.', '   A new note.')

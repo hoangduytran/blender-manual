@@ -102,6 +102,9 @@ ENV_MIHR_MARKERS: str = "BF_LIVEHTML_MIHR_MARKERS"
 # generation and native Sphinx renders the refused ones, shown together.
 ENV_MIHR_PARTITION: str = "BF_LIVEHTML_MIHR_PARTITION"
 ENV_PARALLEL_LANGUAGES: str = "BF_LIVEHTML_PARALLEL_LANGUAGES"
+# English RST input adapter (owner 16:33 UTC): a writer's paragraph-text
+# edit published from a warm English Sphinx (ENGLISH-RST.md). Off until qualified.
+ENV_MIHR_ENGLISH: str = "BF_LIVEHTML_MIHR_ENGLISH"
 ENV_INCREMENTAL_RECOVERY: str = "BF_LIVEHTML_INCREMENTAL_RECOVERY"
 ENV_SERVING_SOCKET: str = "BLENDER_MANUAL_SERVING_SOCKET"
 # Pages one MIHR generation may update, and pages whose bound tables stay

@@ -77,7 +77,13 @@ def _replace(staged: Path, target: Path, before) -> None:
 def _check_repeat(app, doc: str, tree) -> None:
     if 'repeatable_builder' not in app.extensions:
         return
+    from _doctree_extract import is_html_builder, is_translated_language
     from repeatable_builder import _build_context, extract_repeatable_records
+
+    # The extension records REPEAT entries only on translated HTML builds
+    # (``repeatable_builder.on_doctree_read``); the English build has none.
+    if not (is_html_builder(app) and is_translated_language(app.config.language)):
+        return
 
     if extract_repeatable_records(tree, _build_context(app, doc)) != app.env.repeatable_records.get(doc):
         raise Refused(f'Native REPEAT output would change for {doc}')
@@ -123,10 +129,23 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     env = app.env
     source = Path(env.doc2path(doc))
     read_us = env.all_docs.get(doc)
-    if read_us is None or read_us * 1000 <= old.signature[3]:
+    # Sphinx's own rule (``_last_modified_time``: microseconds rounded up):
+    # the cached doctree is current only if the old source is not newer.
+    if read_us is None or -(old.signature[3] // -1_000) > read_us:
         raise Refused(f'The cached doctree of {doc} may not be the captured source')
     if catalogue_capture.signature(source) != new.signature:
         raise Refused(f'{doc} changed again')
+    # Moving the read time forward would also hide a dependency (an include,
+    # an image) changed after the last read: Sphinx compares dependencies
+    # with the same read time. Such a page renders natively.
+    from sphinx.util.osutil import _last_modified_time
+
+    for dependency in env.dependencies.get(doc, ()):
+        try:
+            if _last_modified_time(Path(env.srcdir) / dependency) > read_us:
+                raise Refused(f'A dependency of {doc} changed since it was read: {dependency}')
+        except OSError as exc:
+            raise Refused(f'A dependency of {doc} cannot be checked: {dependency}') from exc
     if new.racy():
         # A later save in the same timestamp tick would keep this
         # modification time, and the read time below would hide it.

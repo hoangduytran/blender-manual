@@ -134,7 +134,7 @@ context (to be examined before the adapter claims them).
 
 ### 5b. The wider oracle (review of 19ad7186e..e033dd588)
 
-The oracle now applies seven edits to every indexed paragraph, five text
+The oracle now applies eight edits to every indexed paragraph, six text
 edits that must equal native Sphinx's read or be refused, and two
 structural edits that must be refused (`data/rst-edit-oracle.txt`):
 
@@ -148,6 +148,7 @@ structural edits that must be refused (`data/rst-edit-oracle.txt`):
 | two paragraphs in one save | 2,072 | 579 | 0 | — |
 | blank line inside (structural) | — | 1,173 | — | **0** |
 | indentation change (structural) | — | 1,173 | — | **0** |
+| **text edits in all** | **11,429** | **999** | **0** | — |
 
 Refusal reasons are listed per edit in the data file. The mid-line
 refusals include 135 where the middle of a one-line list or field
@@ -192,7 +193,8 @@ Proposed English path, behind a new switch `BF_LIVEHTML_MIHR_ENGLISH`
    annotations (reading hints, REPEAT records) as `_prepare_one` does;
    write the page with Sphinx's own writer from the patched doctree; stage
    doctree, page and native index terms; publish doctree, then page, then
-   index, then the environment with the page's read time set to now, last.
+   index, then the environment last, with the page's read time set to the
+   new source capture's modification time (corrected in §6a).
    A crash before the environment is replaced leaves the environment's read
    time older than the source's modification time, so the next native
    build reads the page again (self-repairing, no new recovery state). The
@@ -233,6 +235,15 @@ correction, its test, and the commit (this one unless named):
 | Translations (point 6) | vi and fr updates go through their own compile receipts, tickets and, when authoritative, their environment Git pins; each language's environment is replaced last with the same read-time rule; "no entry" is decided against that language's compiled MO of the current generation, and a fuzzy entry counts as no entry | wiring, after English |
 | Revision binding in `covering()` is tautological from `paragraph_patches` | Recorded: what binds the cached doctree to the old bytes is the read-time check plus the capture-before/verify-after rule above | — |
 
+Verification of 73b37ad42 (`audits/review-english-rst-fixes-73b37ad42.md`):
+
+| Finding | Correction | Test |
+| --- | --- | --- |
+| Oracle totals misreported (13,431; "seven" edits) | 11,429 text edits equal, 999 refused, 0 different; eight edit kinds (§5b) | — |
+| §6b still said "now" | Corrected | — |
+| Moving the read time forward can hide a dependency (include, image) changed since the last read: Sphinx compares dependencies with the same read time | `publish_edit` refuses when any of the page's recorded dependencies is newer than the old read time (or cannot be checked) | `test_mihr_english.py`: an include changed since the last read is refused |
+| Same-second ambiguity of the old capture | The English renderer keeps an old capture only when it is not racy and Sphinx's rule holds for it (`prewarmed_sphinx._english_captures`) | live qualification |
+
 Known limitations (render natively): a line appended after a paragraph's
 last line (the `insert` must fall between two lines of one paragraph); a
 single-line field paragraph wrapped onto a second line (its continuation
@@ -250,7 +261,8 @@ REPEAT record; stages the doctree, the page (Sphinx's own HTML writer, from
 the patched doctree) and the native search index (`NativeIndexUpdate`, as
 the translated publication); then replaces the doctree, the page and the
 index, fsyncs their directories, and replaces the environment (the page's
-read time set to now) last. Each destination must still be the revision it
+read time set to the new capture's modification time in Sphinx's unit,
+never a later clock; §6a) last. Each destination must still be the revision it
 was when staging began.
 
 Tests (`tests/translations/test_mihr_english.py`, 8, each against native
@@ -267,6 +279,57 @@ the English publication and `mihr_multi_render` both use it (no private
 cross-module name). `repeatable_builder._build_context` is still a private
 name used across modules (here and in `mihr_multi_render`), recorded for
 the consolidation audit.
+
+## 6c. Wired into LiveHTML (P69), switch `BF_LIVEHTML_MIHR_ENGLISH`, off by default
+
+- `prewarmed_sphinx.EnglishRenderer` / `_work_english`: a warm English Sphinx
+  (managed tags, the same configuration and resource checks as the
+  translated renderers). At start it captures, with a stable read, every
+  English page whose source is current by Sphinx's own rule and whose
+  capture is not racy (the old input of §6 point 1; no new persistence).
+  Each request forks; the fork emits `builder-inited` (as each translated
+  fork does) and runs `publish_edit`. A refusal or failure ends the
+  renderer; the watcher renders natively and starts a new one in an idle
+  second. After a publication the renderer records the new read time and
+  the new capture.
+- `watcher.build`: an English batch of exactly one `.rst` event, with the
+  renderer warm, holds the served view (`native_begin`), asks the renderer,
+  and on success goes on exactly as after a native English render
+  (`render acknowledged`, `native_commit`). Otherwise the native render
+  runs as before. A one-source batch no longer discards the English
+  renderer (`invalidate_warm(one_source=True)`); the translated renderers
+  are discarded as before.
+- Fixes found by the live runs: `_configuration_inputs` for a language with
+  no catalogue; the REPEAT check applies only where the extension records
+  REPEAT (translated HTML builds); a patch records the source position
+  native Sphinx records (`source`, `line`, `rawsource`), so the published
+  doctree indexes the next save (tests in both test files).
+
+Live runs (`tests/conductor/english_edit.py`, `scripts/run-english.sh`,
+4 s between rounds; each round is an edit and its undo, both saves):
+
+| Run | Saves through MIHR | en visible, median / max | vi | fr |
+| --- | --- | --- | --- | --- |
+| baseline (`english-run2`, native) | 0 | 2,543 / 2,822 ms | 4,964 | 5,139 |
+| `english-run10` (11 rounds after warm-up) | 22 of 24 | **483 / 529 ms** | 2,814 | 2,962 |
+| `english-run11` (9 rounds after warm-up) | 18 of 20 | **490 / 509 ms** | 2,804 | 2,961 |
+
+The two native saves are the first round, before the renderer is warm.
+The publication itself takes 123–139 ms in the fork. vi and fr are still
+native (point 6, next); they are faster than the baseline because the
+English render no longer holds them up.
+
+Checks under the managed configuration (`english-run11`): every run ends
+with the original source restored by the last save, published by MIHR;
+the English page and `searchindex.js` are then byte-identical to the
+native warm build's (`en-final.log`), and a native English build
+afterwards finds "no targets are out of date" (`after-build.log`). RST
+and both catalogues unchanged (`rst-status.log`, `po-final.log`).
+
+Not yet shown: Find answering the edited English text together with the
+page (the serving hold is in place; Find for English is refreshed at
+`native_commit`, as for a native English render), and an interrupted
+publication under LiveHTML.
 
 ## 7. Next increments
 

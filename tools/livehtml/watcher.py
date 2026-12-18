@@ -25,7 +25,7 @@ from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUM
 from common.build_config import ManagedBuildOptions, project_layout
 from common.constants import (
     ENV_ENVIRONMENT_GIT_COMPACT,
-    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
+    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_ENGLISH, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
 )
 from livehtml.serving import render_settled, serving_call, verified_search_seed
@@ -560,7 +560,10 @@ class Coordinator:
                         self.counters['failed_batches'] += 1
                         print(f'STAGE6 failed batch; retained for next source event: {error}', flush=True)
                 if self.invalidate_warm is not None:
-                    self.invalidate_warm()
+                    # One edited page keeps the warm English renderer: it
+                    # checks its own captured source, dependencies and inputs.
+                    self.invalidate_warm(one_source=not (b.resources or b.documents or b.configuration)
+                                         and len(b.sources) == 1)
             if b.resources:
                 self.counters['resource_calls']+=1
                 scoped_resources = not retrying and not b.configuration and b.resources.issubset(modifications)
@@ -804,6 +807,8 @@ def run_live(args,config,launcher):
     mihr = options.managed and os.environ.get(ENV_LIVEHTML_MIHR) == '1'
     fast = options.managed and (mihr or options.fast)
     multidoc = mihr and multidoc_enabled()
+    # English RST adapter (ENGLISH-RST.md): a warm English renderer; off until qualified.
+    english = mihr and fast and os.environ.get(ENV_MIHR_ENGLISH) == '1'
     if config.environment_git_authoritative and not multidoc:
         raise ValueError('Authoritative environment Git requires managed multi-document MIHR')
     synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
@@ -953,15 +958,17 @@ def run_live(args,config,launcher):
             if worker is not None:
                 worker.close()
 
-        def invalidate_warm():
+        def invalidate_warm(one_source=False):
             completed_po_inputs.clear()
             for code in tuple(renderers):
-                discard_renderer(code)
+                if not (one_source and english and code == 'en'):
+                    discard_renderer(code)
             for compiler in compilers.values():
                 compiler.invalidate()
             compilers.clear()
             if fast:
-                needs_prime.update(code for code in codes if config.for_language(code).is_translated)
+                needs_prime.update(code for code in codes if config.for_language(code).is_translated
+                                   or english and code == 'en' and code not in renderers)
 
         def prime(code):
             from resources.managed_sphinx_hook import TARGETED_RESOURCES
@@ -971,6 +978,18 @@ def run_live(args,config,launcher):
             from translations.smart_mo_compile import ShardRunConfig
 
             needs_prime.discard(code)
+            if not config.for_language(code).is_translated:
+                if english and code not in renderers:
+                    from translations.prewarmed_sphinx import EnglishRenderer
+                    try:
+                        from resources.managed_sphinx_hook import TARGETED_RESOURCES
+
+                        env = launcher.commands.child_environment(config, code)
+                        env[TARGETED_RESOURCES] = '1'
+                        renderers[code] = EnglishRenderer(config, env)
+                    except Exception as exc:
+                        print(f'STAGE6 English renderer unavailable: {exc}', flush=True)
+                return
             if code not in compilers:
                 try:
                     compiler = IncrementalCompiler(ShardRunConfig.from_build_config(config, code))
@@ -988,6 +1007,25 @@ def run_live(args,config,launcher):
                     renderers[code] = PrewarmedRenderer(config, code, env, pass_fds=descriptors)
                 except Exception as exc:
                     print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
+
+        def publish_english(code, sources, before_ack):
+            """A writer's one-page paragraph-text edit from the warm English renderer, or None."""
+            if len(sources) != 1 or not sources[0].endswith('.rst'):
+                print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
+                return None
+            if endpoint and not startup_search:
+                # Hold the served view so the page and Find appear together.
+                serving_call(endpoint, 'native_begin', language=code)
+            try:
+                status = renderers[code].publish(sources[0][:-len('.rst')])
+            except Exception as exc:
+                print(f'STAGE6 English renderer fallback: {exc}', flush=True)
+                return None
+            if status:
+                return None
+            if before_ack is not None:
+                before_ack()
+            return 0
 
         def build(code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None):
             from translations.compiler_receipt import SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path
@@ -1127,11 +1165,16 @@ def run_live(args,config,launcher):
                                 serving_call(endpoint, 'settle', language=code, key=deferred.token[:3])
                                 paired = True
                             print(f'STAGE6 prewarmed render accepted {code}', flush=True)
+                    if status is None and english and not record.is_translated:
+                        if code in renderers:
+                            status = publish_english(code, sources, before_ack)
+                        else:
+                            print('MIHR English edit not attempted: no warm English renderer', flush=True)
                     if status != 0:
                         if endpoint and not startup_search:
                             serving_call(endpoint, 'native_begin', language=code)
                         discard_renderer(code)
-                        if fast and record.is_translated:
+                        if fast and (record.is_translated or english):
                             needs_prime.add(code)
                         if prewarmed:
                             env.pop(ENV_TRACKED_DOCUMENTS, None)
