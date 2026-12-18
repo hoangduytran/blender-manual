@@ -9,7 +9,9 @@ from babel.messages.catalog import Catalog, Message
 from babel.messages.pofile import PoFileParser, read_po
 
 _MAX_RECORD_BYTES = 256 * 1024
-MAX_CHANGES = 50
+# CP-3 M4: the per-document MIHR bound (mihr_paragraph_group.MAX_PARAGRAPHS), so a
+# "Page" operation is limited by what one page can bind, not by a smaller batch cap.
+MAX_CHANGES = 256
 _SEPARATOR = b'\n\n'
 _TRANSLATION = re.compile(rb'(?m)^msgstr(?:\[[0-9]+\])? ')
 _QUOTED = rb'"(?:[^"\\\r\n]|\\[^\r\n])*"[ \t]*'

@@ -22,7 +22,8 @@ from translations.mihr_authoritative import (
 from translations.mihr_multi_occurrences import prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, _versions
 from translations.mihr_profile import RenderProfile
-from translations.mihr_paragraph_group import MAX_CHANGES, is_message
+from translations.mihr_paragraph_group import is_message
+from translations.po_delta import MAX_CHANGES
 from translations.mihr_reconciliation import _previous_version, _version
 
 

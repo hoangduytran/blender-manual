@@ -243,9 +243,14 @@ class IncrementalCompiler:
             old_value = compiler._msgstr_of(change.before)
             new_value = compiler._msgstr_of(change.after)
             docs = self.cache['msgid_to_docs'].get(identity)
-            if (not docs or old_value == new_value or self.cache['old_map'].get(identity) != old_value
+            if (not docs or self.cache['old_map'].get(identity) != old_value
                     or ownership.get(identity) != docs):
                 return None
+            if old_value == new_value:
+                # CP-3 M4: the record's bytes changed but not its value (for
+                # example trailing blanks after a quoted string). Nothing to
+                # compile or render for it; the baseline still advances.
+                continue
             for slug in docs:
                 by_document.setdefault(slug, set()).add(identity)
             edit = {'identity': identity, 'before': old_value, 'after': new_value}
@@ -254,6 +259,8 @@ class IncrementalCompiler:
             edits.append(edit)
             changed_messages[identity] = change.after
             values[identity] = new_value
+        if not edits:
+            return None                          # value-identical bytes only: conventional no-op check
         if (multidoc and len(by_document) > MAX_MIHR_DOCUMENTS
                 or not multidoc and len(edits) > 1 and len(by_document) != 1):
             return None

@@ -124,7 +124,10 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.assertEqual(self.mo_state()['y.mo'], baseline['y.mo'])
         self.assertEqual(self.mo_state()['z.mo'], baseline['z.mo'])
 
+    @patch('translations.po_delta.MAX_CHANGES', 50)
     def test_fifty_changes_compile_and_fifty_one_fall_back(self):
+        # The batch bound is a parameter (CP-3 M4 raised it to the per-page
+        # bound, 256); the fixture has 51 messages, so test the edge at 50.
         changed = self.old_source.replace(b'msgstr "Original text', b'msgstr "Translation', 50)
         self.po.write_bytes(changed)
         job = self.fast.compile()

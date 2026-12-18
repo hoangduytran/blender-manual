@@ -637,3 +637,19 @@ def test_interruption_after_receipt_commit_keeps_new_environment_authoritative(w
     assert authority.prepare_native(workspace.cfg)
     assert pickle.loads(native.read_bytes()).all_docs == store.recover(pin['revision']).all_docs
     assert changed.persist()
+
+
+def test_value_identical_records_are_skipped_and_only_real_changes_render(workspace):
+    """CP-3 M4: a record whose bytes change but whose value does not is not work."""
+    workspace.catalog.get(DISTINCT[1]).string = 'Một giá trị mới thật sự.'
+    workspace.write()
+    po = workspace.po
+    data = po.read_bytes()
+    current = workspace.catalog.get(DISTINCT[2]).string.encode()
+    line = b'msgstr "' + current + b'"\n'
+    assert data.count(line) == 1
+    po.write_bytes(data.replace(line, b'msgstr "' + current + b'"  \n'))
+    job = workspace.compiler.compile()
+    assert job is not None
+    assert [edit['identity'] for edit in job.changes] == [DISTINCT[1]]
+    assert ticket(workspace.cfg).documents == ('z',)

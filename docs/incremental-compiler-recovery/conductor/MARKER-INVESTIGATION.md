@@ -394,3 +394,37 @@ Shape coverage on the Reduced Manual (`/Volumes/1TB_BK/hoangduytran/Downloads/BL
 
 Shape coverage is an upper bound: an edit that changes the set of
 references, or gains a reading hint, goes native at save time.
+
+
+## 13. M4 (part 1, 2026-12-18): large saves work only on what actually changed
+
+How a save is classified today (`po_delta.CatalogueState.inspect`, then
+`IncrementalCompiler._compile_locked`), and what sent it to a full build:
+
+| Case | Before | Now |
+|---|---|---|
+| Record unchanged (bytes equal) | never looked at (binary-searched common prefix) | same |
+| Record bytes changed, value identical (e.g. trailing blanks after a quoted string) | whole save to conventional compile + native | **skipped**; only the real changes compile and render. A save with only such records still takes the conventional no-op check |
+| Record rewrapped (line count changes) | conventional | same: Find locations of every later record depend on PO line numbers |
+| Identity, references, comments or flags changed | conventional | same |
+| More than 50 changed records | conventional + native | limit raised to 256, the per-page MIHR bound (`MAX_PARAGRAPHS`) |
+| More than 12 pages | native | same (latency bound; per-document fallback below) |
+| One message ineligible | whole batch native | same (part 2) |
+
+Measured on the Reduced Manual, marker path, glossary page (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m4/`):
+
+| "Page" operation | Native saves | Ack vi median | Ack fr median | Page current (vi / fr) | Batch |
+|---|---|---|---|---|---|
+| 20 records, 20 rounds | 0 | 426 ms | 783 ms | — | 252 ms |
+| 60 records, limit 50 (before) | all | 3,354 ms | 6,534 ms | 7,114 / 7,429 ms | native |
+| 60 records, limit 256 (now) | 0 | 525 ms | 930 ms | 931 / 933 ms | 291 ms |
+
+Oracle identical (body, doctree, self-contained) for every run; restart,
+rollback, idle and PO checksums pass.
+
+Part 2 (not done): per-document fallback. Today one document that needs
+native sends the whole generation native, because the generation publishes
+one environment, one search index and one serving commit for all its pages.
+Rendering the refused pages natively inside the same generation needs Sphinx
+to re-read them in the prewarmed process and merge their environment state;
+that is a design change to the generation protocol and is left for review.
