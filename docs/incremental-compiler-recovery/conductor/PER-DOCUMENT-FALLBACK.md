@@ -110,6 +110,24 @@ recovery; there is no new state:
   (`test_a_guard_without_a_pin_renders_pending_pages_from_a_fresh_environment`).
   Found by the kill-and-restart check, run 3.
 
+**Pin kinds and the completed pin (P57, owner 17:05 UTC, review of 94ff5ff9c).**
+Each pin in the receipt states its kind:
+
+| Field | Complete pin (`environment_git`, `kind: complete`) | Partial pin (`environment_git`, `kind: partial`) | Completed pin (`environment_git_completed`) |
+| --- | --- | --- | --- |
+| Names | rendered generation | compiled generation | rendered generation |
+| Valid while | always (until superseded) | `pending` equals the receipt's pending set exactly, and the eligible pages' sources are unchanged (`sources`) | its compiler identity is the rendered one |
+| Commit | MIHR commit | MIHR commit of the eligible part | native baseline commit (`bootstrap` after a complete native render), kept under a pin ref |
+| Written by | `acknowledge_locked` | `acknowledge_locked(partial=True)` (refused unless documents remain) | `record_completed`, after the native render is acknowledged |
+
+The language, build root and store are bound by the store's ref prefix and
+manifest identity, as before. `prepare_native` tries the receipt pin, then
+the completed pin, and only then rebuilds the language. Restarting during
+the partial window, after a second save or with a damaged or stale partial
+pin therefore renders the pending documents natively from the last
+completed environment. It no longer rebuilds the language. Retention protects both
+pins (`protected_revisions`). Tests: `tests/translations/test_mihr_partial_pins.py`.
+
 ## 3. Increments
 
 1. Classification in `reconcile_generation`, logged as

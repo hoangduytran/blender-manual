@@ -310,8 +310,10 @@ class Receipt:
         self.replacing_recovery = bool(self.previous_recovery or RECOVERY_FORMAT in (previous or {}))
         self.previous_search = (previous or {}).get(SEARCH_FINGERPRINT)
         self.fragment_base = (previous or {}).get(pending.FRAGMENT_BASE)
-        from translations.environment_authority import RECEIPT_PIN
-        self.environment_pin = (previous or {}).get(RECEIPT_PIN)
+        from translations.environment_authority import RECEIPT_COMPLETED, RECEIPT_PIN
+        # Carried to the next receipt; receipt_pin and completed_pin decide whether each still applies.
+        self.environment_pins = {key: (previous or {})[key] for key in (RECEIPT_PIN, RECEIPT_COMPLETED)
+                                 if key in (previous or {})}
         summary = (previous or {}).get('unresolved_source_references')
         # The previous receipt's record stays until a later receipt supersedes
         # this one: a reader holding the previous receipt can still verify it.
@@ -410,10 +412,9 @@ class Receipt:
         return [{'identity': k, 'reference': p} for k,p in sorted(self.references)]
 
     def base(self):
-        from translations.environment_authority import RECEIPT_PIN
         return dict(schema=SCHEMA, language=self.cfg.language,
                     **{SEARCH_ACK: self.search_ack},
-                    **({RECEIPT_PIN: self.environment_pin} if self.environment_pin is not None else {}),
+                    **self.environment_pins,
                     input_signature=self.signature, render_status='not_tracked',
                     planned_shards=sorted(self.planned or ()),
                     recovery_documents=sorted(self.recovery),

@@ -14,7 +14,7 @@ from translations.compiler_receipt import PENDING_MO, _file_signature, fsync_dir
 from translations import environment_authority as authority
 from translations.mihr_authoritative import NATIVE_INDEX, _qa_artifacts, native_baseline
 from translations.mihr_multi_occurrences import capture_occurrences, native_occurrences
-from translations.mihr_reconciliation import _PROOF_FILE, _durable_version, _outputs, _previous_version, _source_versions, _version
+from translations.mihr_reconciliation import _PROOF_FILE, _durable_version, _outputs, _previous_version, source_versions, _version
 from translations.pending_invalidations import FIELD, FRAGMENT_BASE, acknowledge_locked, render_snapshot_locked
 
 
@@ -71,7 +71,7 @@ def _document_sources(app, root, doc):
         path = Path(normpath(root / path))
         if path.is_relative_to(root):
             try:
-                local.update(_source_versions(root, (path.relative_to(root).as_posix(),)))
+                local.update(source_versions(root, (path.relative_to(root).as_posix(),)))
                 continue
             except RuntimeError:
                 pass
@@ -230,7 +230,7 @@ def acknowledge_multi_locked(cfg, ticket, completed, state, *, native_environmen
             or state['environment'] != environment
             or (pin is None and environment is None)
             or dependents != {doc: _version(root / (doc + '.html')) for doc in dependents}
-            or sources != {doc: _source_versions(cfg.srcdir, versions) if versions else {}
+            or sources != {doc: source_versions(cfg.srcdir, versions) if versions else {}
                            for doc, versions in sources.items()}
             or external != {name: _native_dependency(Path(name)) for name in external}):
         raise RuntimeError('Multi-document MIHR proof is stale')
@@ -258,4 +258,5 @@ def acknowledge_multi_locked(cfg, ticket, completed, state, *, native_environmen
                 or qa != {name: _version(root / name) for name in qa}):
             raise RuntimeError('Native search or QA changed before multi-document acknowledgement')
     acknowledge_locked(cfg, ticket, completed, success=True, fragment_base=state.get('fragment_base'),
-                       environment_pin=pin, native_environment=native_environment, partial=partial)
+                       environment_pin=dict(pin, sources=sources) if pin is not None and partial else pin,
+                       native_environment=native_environment, partial=partial)

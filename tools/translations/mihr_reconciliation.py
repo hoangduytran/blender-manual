@@ -103,7 +103,8 @@ def _outputs(cfg, doc):
     }
 
 
-def _source_versions(root, names):
+def source_versions(root, names):
+    """Version of each named source file under *root* (owned slugs only); shared by the MIHR proofs and pins."""
     if not names or not all(isinstance(name, str) and safe_slug(name) for name in names):
         raise RuntimeError('Unowned MIHR source dependency')
     return {name: _previous_version(root / name) for name in names}
@@ -145,7 +146,7 @@ class ReconciliationProof:
         receipt, _ = snapshot
         self.fragment_base = receipt.get(FRAGMENT_BASE)
         self.previous_generation = receipt[FIELD]['rendered_generation']
-        self.sources = _source_versions(cfg.srcdir, _source_names(app, cfg, self.doc))
+        self.sources = source_versions(cfg.srcdir, _source_names(app, cfg, self.doc))
         self.selected_pages = set()
         self.html_digests = {}
 
@@ -165,7 +166,7 @@ class ReconciliationProof:
         if self.catalogue_key not in _translations:
             raise RuntimeError('Native Sphinx did not load the requested MIHR MO shard')
         if (_inputs(self.cfg, self.ticket) != self.inputs
-                or _source_versions(self.cfg.srcdir, _source_names(app, self.cfg, self.doc)) != self.sources):
+                or source_versions(self.cfg.srcdir, _source_names(app, self.cfg, self.doc)) != self.sources):
             raise RuntimeError('The PO, MO or source changed during MIHR reconciliation')
         after = {
             key: _durable_version(path, digest=self.html_digests[self.doc] if key == 'html' else None)
@@ -236,7 +237,7 @@ def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environm
                         or qa != {name: _version(out / name) for name in qa}):
                     raise RuntimeError('Authoritative MIHR search or QA state changed before acknowledgement')
             if (dependent_html != current_dependents or state['outputs'] != outputs
-                    or state['sources'] != _source_versions(cfg.srcdir, state['sources'])
+                    or state['sources'] != source_versions(cfg.srcdir, state['sources'])
                     or state['inputs'] != _inputs(cfg, ticket)):
                 raise RuntimeError('MIHR inputs or durable outputs changed before acknowledgement')
             acknowledge_locked(cfg, ticket, completed, success=True,

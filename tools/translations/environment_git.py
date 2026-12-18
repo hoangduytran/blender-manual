@@ -434,6 +434,32 @@ class EnvironmentGit:
             if manifest['compiler'] != pin['compiler'] or values != list(records.values()):
                 raise ValueError('The environment commit does not match the render proof')
 
+    def retain_revision(self, revision: str) -> list:
+        """Keep a native baseline commit under a pin ref; return its native signature."""
+        with self._locked():
+            revision = self._oid(revision)
+            manifest = self._manifest(revision)
+            if not manifest['native_signature']:
+                raise ValueError('Only a native baseline commit can be a completed environment')
+            ref = self.ref_prefix + PIN + revision
+            if self._git('show-ref', '--verify', '--hash', ref, check=False).stdout.strip() != revision.encode():
+                self._git('update-ref', '--no-deref', ref, revision, ZERO)
+                fsync_path(self.repo / ref)
+                fsync_path(self.repo / ref.rsplit('/', 1)[0], directory=True)
+            return manifest['native_signature']
+
+    def verify_completed(self, pin: dict) -> None:
+        """Verify a completed pin: the retained native baseline commit it names."""
+        with self._locked():
+            revision = self._oid(pin['revision'])
+            if self._git('show-ref', '--verify', '--hash', self.ref_prefix + PIN + revision,
+                         check=False).stdout.strip() != revision.encode():
+                raise ValueError('The completed environment commit is no longer retained')
+            manifest = self._manifest(revision)
+            self._verify_manifest(manifest)
+            if manifest['native_signature'] != pin['native_signature']:
+                raise ValueError('The completed environment commit does not match its pin')
+
     def recover(self, revision: str) -> object:
         """Read one explicitly selected committed state after restart or rollback."""
         manifest = self._manifest(revision)

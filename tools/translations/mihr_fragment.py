@@ -17,7 +17,7 @@ from translations.mihr_paragraph_group import (
     MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_message, source_message,
     native_paragraphs, paragraph_nodes, render_paragraph,
 )
-from translations.mihr_reconciliation import _inputs, _source_versions, _version
+from translations.mihr_reconciliation import _inputs, source_versions, _version
 
 
 _BASE_VERSION = 1
@@ -232,7 +232,7 @@ class FragmentRender:
                 stream.close()
                 if (proof.before != {key: _version(path) for key, path in proof.outputs.items()}
                         or proof.inputs != _inputs(proof.cfg, proof.ticket)
-                        or proof.sources != _source_versions(proof.cfg.srcdir, proof.sources)):
+                        or proof.sources != source_versions(proof.cfg.srcdir, proof.sources)):
                     return False
                 os.replace(stage, target)
                 self.published = (_version(target), sha256(body).digest())

@@ -254,6 +254,52 @@ Runs that failed and led to fixes (kept):
 - `data/partition-auth-run2-pin-check`: the pin check accepted only finished generations.
 - `data/partition-auth-run3-restart-failure`: guard without a pin, then the durable MIHR proof was requested from a fresh environment.
 
+### Partial and completed pins (P57, partition-auth run 7, 2026-12-18 17:5x UTC)
+
+This uses the same workload and lane as run 5, with explicit pin kinds and a
+completed pin kept beside the partial pin. Nothing else ran during the rounds.
+
+| Measure (per split save, concurrent rounds, n = 24 per language) | vi | fr |
+| --- | --- | --- |
+| Save to durable acknowledgement, median / P95 ms | 1,816 / 2,068 | 1,708 / 1,934 |
+| MIHR pages / native pages per save | 2 / 1 | 2 / 1 |
+| Git commits per save | 2 (partial, ~3.6 KB; completed baseline, ~652 KB) | 2 (~3.6 KB; ~617 KB) |
+| Git bytes per save (pack and index files written and fsynced) | ~656 KB | ~621 KB |
+| Git time per save, median ms | 478 | 544 |
+| Pin recoveries per save (native part from the partial pin) | 1 | 1 |
+| Full native rebuilds | 0 | 0 |
+
+The Git bytes are the files the store wrote and synchronized, as Python measured
+their sizes. They are logical bytes, not physical disk I/O. Almost all of
+them are the completed environment: a complete native baseline pickle
+committed after each native part. That commit is what lets a restart avoid
+rebuilding the language, at about 0.6 MB per split save. A per-document
+baseline layout could reduce it. That is open (item 5).
+
+Soak, restart, Git-off rollback (private store unchanged), oracle (4 split
+saves) and served Find (identical in both languages) all pass. Catalogue
+checksums are unchanged.
+
+**Kill and restart, run 7 against run 5** (restart to first answer, s; all 9 points consistent in both runs):
+
+| Point | run 5 (no completed pin) | run 7 |
+| --- | --- | --- |
+| mihr_preparation | 8.99 | 8.12 |
+| partition_decided | 26.1 | 8.37 |
+| served_view_held | 28.69 | 12.51 |
+| eligible_published | 24.65 | 8.35 |
+| eligible_acknowledged | 7.62 | 7.59 |
+| native_reading | 7.71 | 6.85 |
+| native_writing | 6.85 | 6.97 |
+| native_acknowledged | 13.23 | 12.71 |
+| published | 6.99 | 11.41 |
+
+Recovery work in run 7 (watcher logs): 6 restarts from the completed pin
+(3 per language), 58 native parts from the partial pin, and 0 full native
+rebuilds.
+
+**Negative control for the restart gate** (`data/partition-interrupt-run5-no-gate-negative-control`). The kill check was run with `render_settled` forced to `True` in a scratch worktree (never committed) and restarted without synchronized serving. It was consistent at all 9 points. The pending pages were rendered before the first request anyway, so this check cannot show what the gate adds. The gate is covered by `test_render_settled.py`. A workload that can show it, a restart while the language cannot render, is not built yet.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain

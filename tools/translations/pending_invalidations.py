@@ -227,7 +227,9 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
     if environment_pin is not None and (token.generation != state['compiled_generation']
                                          or done != set(token.documents)
                                          or not done <= set(state['pending'])
-                                         or not partial and set(state['pending']) != done):
+                                         or (set(state['pending']) == done) == partial):
+        # A complete pin leaves nothing pending; a partial one leaves the
+        # refused documents of the same generation pending.
         raise RuntimeError('Git environment proof was superseded')
     for doc in done:
         if state['pending'].get(doc, token.generation+1) <= token.generation:
@@ -242,9 +244,10 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
         previous[FRAGMENT_BASE] = fragment_base
     else:
         previous.pop(FRAGMENT_BASE, None)
-    from translations.environment_authority import RECEIPT_PIN
+    from translations.environment_authority import PIN_COMPLETE, PIN_PARTIAL, RECEIPT_PIN
     if environment_pin is not None:
-        previous[RECEIPT_PIN] = environment_pin
+        previous[RECEIPT_PIN] = dict(environment_pin, kind=PIN_PARTIAL, pending=sorted(state['pending'])) \
+            if partial else dict(environment_pin, kind=PIN_COMPLETE)
     elif native_environment and done == set(token.documents) and not state['pending']:
         previous.pop(RECEIPT_PIN, None)
     durable_json(receipt_path(cfg), previous)

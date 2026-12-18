@@ -320,7 +320,8 @@ class Soak:
                    # compaction this round's batches ran afterwards.
                    compaction_before_batch=_compactions(log.split('STAGE6 batch started', 1)[0]),
                    compaction_after_batch=_compactions(log.split('STAGE6 batch started', 1)[-1]),
-                   pins={lang: self.state(lang)['pin'] for lang in languages}, time=time.time())
+                   pins={lang: self.state(lang)['pin'] for lang in languages},
+                   work={lang: _work(log, lang) for lang in languages}, time=time.time())
         self.events.write(json.dumps(row) + '\n')
         self.events.flush()
         return row
@@ -445,6 +446,28 @@ def _compactions(text):
             re.finditer(r'LiveHTML environment Git compaction (\w+): (\{.*\})', text)]
 
 
+def _work(text, lang):
+    """What one save cost *lang*, from the watcher's own log lines (owner, 17:05 UTC: report each separately).
+
+    MIHR and native documents come from the partition line (the eligible
+    pages and the refused ones native Sphinx renders); without a partition
+    every ticket document is native or every one MIHR, which the ``native``
+    field says. Git bytes are the pack and index files each commit wrote and
+    fsynced, as the store measures them: logical bytes, not physical disk I/O.
+    """
+    partition = re.search(rf'MIHR partition {lang} generation \d+ eligible=(\[.*?\]) refused=(\{{.*?\}})$', text, re.M)
+    commits = [(kind, int(size), float(ms)) for kind, size, ms in re.findall(
+        rf'LiveHTML environment Git (committed|prepared|reused) {lang} \w+ \((\d+) bytes, ([\d.]+) ms', text)]
+    return dict(
+        mihr_documents=len(json.loads(partition[1])) if partition else None,
+        native_documents=len(json.loads(partition[2])) if partition else None,
+        git_commits=sum(kind != 'reused' for kind, _, _ in commits),
+        git_bytes=sum(size for _, size, _ in commits),
+        git_ms=round(sum(ms for _, _, ms in commits), 1),
+        pin_recoveries=re.findall(rf'MIHR Git environment (\w+) pin materialized for {lang}', text),
+        full_native_rebuilds=len(re.findall(rf'requires a fresh native build for {lang}', text)))
+
+
 def nearest_rank(values, fraction=.95):
     ordered = sorted(values)
     return ordered[math.ceil(fraction * len(ordered)) - 1] if ordered else None
@@ -466,6 +489,17 @@ def summarize(rows):
             result[f'{mode}/{lang}/native_saves'] = sum(row['native'][lang] for row in selected if lang in row['ack_ms'])
             result[f'{mode}/{lang}/partition_saves'] = sum(row.get('partition', {}).get(lang, False)
                                                            for row in selected if lang in row['ack_ms'])
+            work = [row['work'][lang] for row in selected if lang in row.get('work', {})]
+            if work:
+                result[f'{mode}/{lang}/work'] = dict(
+                    saves=len(work),
+                    mihr_documents=sum(w['mihr_documents'] or 0 for w in work),
+                    native_documents=sum(w['native_documents'] or 0 for w in work),
+                    git_commits=sum(w['git_commits'] for w in work),
+                    git_bytes=sum(w['git_bytes'] for w in work),
+                    git_ms_median=statistics.median(w['git_ms'] for w in work),
+                    pin_recoveries=sum(len(w['pin_recoveries']) for w in work),
+                    full_native_rebuilds=sum(w['full_native_rebuilds'] for w in work))
     for lang in LANGS:
         values = [row['ack_ms'][lang] for row in rows if lang in row['ack_ms']]
         quarter = max(1, len(values) // 4)

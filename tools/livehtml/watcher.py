@@ -892,21 +892,23 @@ def run_live(args,config,launcher):
 
         def bootstrap_environment_git(code):
             from sphinx.application import ENV_PICKLE_FILENAME
-            from translations.environment_authority import guarded, read_pin, store_for_pin
+            from translations.environment_authority import (
+                guarded, protected_revisions, read_pin, record_completed, store_for_pin)
             from translations.environment_git import for_language
             from translations.smart_mo_compile import ShardRunConfig
 
             started = time.monotonic()
             try:
                 record = config.for_language(code)
-                if guarded(record.doctree_dir):
-                    shard = ShardRunConfig.from_build_config(config, code)
+                # English has no receipt, so no pins: only its baseline is kept.
+                shard = ShardRunConfig.from_build_config(config, code) if record.is_translated else None
+                if shard is not None and guarded(record.doctree_dir):
                     pin = read_pin(shard)
                     if pin is not None:
                         store = store_for_pin(shard, pin)
                         store.verify_authoritative(pin)
                         if startup_search:
-                            retain_environment_git(store, code, {pin['revision']})
+                            retain_environment_git(store, code, {pin['revision']} | protected_revisions(shard))
                     return
                 store = for_language(config, code)
                 native = record.doctree_dir / ENV_PICKLE_FILENAME
@@ -916,11 +918,14 @@ def run_live(args,config,launcher):
                     if not config.environment_git_authoritative:
                         raise
                     revision, size = store.bootstrap(native, repair=True)
+                completed = (record_completed(shard, store, revision)
+                             if shard is not None and config.environment_git_authoritative else None)
                 action = 'prepared' if size else 'reused'
                 elapsed = (time.monotonic() - started) * 1000
-                print(f'LiveHTML environment Git {action} {code} {revision} ({elapsed:.1f} ms)', flush=True)
+                print(f'LiveHTML environment Git {action} {code} {revision} ({size} bytes, {elapsed:.1f} ms'
+                      f'{", completed pin" if completed else ""})', flush=True)
                 if startup_search:
-                    retain_environment_git(store, code, ())
+                    retain_environment_git(store, code, protected_revisions(shard) if shard is not None else ())
             except Exception as exc:
                 from translations.environment_authority import report_bootstrap_failure
 

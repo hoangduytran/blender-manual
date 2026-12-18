@@ -254,12 +254,12 @@ class _Prepared:
 def _declined(app, proof, changes, parent_pin, authoritative, environment_git, environment_seed) -> bool:
     """Whether the generation as a whole is outside MIHR (it then renders natively, with no work done)."""
     baseline = proof.base
-    if authoritative and (environment_git is None or parent_pin != environment_seed):
+    if authoritative and (environment_git is None or not authority.same_pin(parent_pin, environment_seed)):
         return True
     return bool(changes is None or proof.native_only or not isinstance(baseline, dict)
                 or baseline.get('version') != MULTI_VERSION
                 or (parent_pin is None and proof.before_env != baseline.get('environment'))
-                or parent_pin != baseline.get('environment_pin')
+                or not authority.same_pin(parent_pin, baseline.get('environment_pin'))
                 or app.config.root_doc in proof.routes or not _baseline_current(app, baseline.get('direct')))
 
 

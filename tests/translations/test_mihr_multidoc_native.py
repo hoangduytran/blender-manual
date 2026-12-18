@@ -54,6 +54,9 @@ if mode in ('git-exit-before-ref', 'git-exit-after-ref'):
             publish(revision, parent)
         os._exit(83)
     store._publish = interrupt
+elif mode == 'git-exit-before-commit':
+    # Killed after the guard is marked and before the eligible part is committed.
+    store.commit_authoritative = lambda *args, **kwargs: os._exit(83)
 
 class FixtureSphinx(Sphinx):
     def _init_env(self, freshenv):

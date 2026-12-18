@@ -19,7 +19,7 @@ from sphinx.util.docutils import LoggingReporter
 from sphinx.util.i18n import format_date
 
 from translations.compiler_receipt import fsync_directory, safe_slug
-from translations.mihr_reconciliation import _inputs, _source_names, _source_versions, _version
+from translations.mihr_reconciliation import _inputs, _source_names, source_versions, _version
 
 
 NATIVE_INDEX = 'searchindex.js'
@@ -306,7 +306,7 @@ def reconcile_fragment(app, fragment, directory):
         fsync_directory(parent)
     direct = {**baseline, 'index': index}
     if (proof.inputs != _inputs(proof.cfg, proof.ticket)
-            or proof.sources != _source_versions(proof.cfg.srcdir, _source_names(app, proof.cfg, proof.doc))
+            or proof.sources != source_versions(proof.cfg.srcdir, _source_names(app, proof.cfg, proof.doc))
             or after != {key: _version(path) for key, path in proof.outputs.items()}
             or not _baseline_current(app, direct)):
         raise RuntimeError('Inputs or durable files changed during authoritative MIHR')
