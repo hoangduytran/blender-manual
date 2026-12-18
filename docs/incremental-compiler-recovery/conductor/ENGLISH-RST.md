@@ -132,7 +132,66 @@ reference changes nothing in the set, so these are paragraphs whose
 references the standalone parse resolves differently from the page's own
 context (to be examined before the adapter claims them).
 
-## 6. Next increments
+## 6. Wiring design (for review before it is built)
+
+What exists for translations and what English lacks today:
+
+| Piece | Translations (PO adapter) | English today |
+| --- | --- | --- |
+| Change detection | `po_delta` resident byte comparison | the source event names the page only |
+| Old input | resident catalogue capture | none (Sphinx re-reads the page) |
+| Durable intent | compile receipt + pending-invalidation ticket | Sphinx's own rule: source mtime newer than the environment's read time ⇒ read again |
+| Renderer | prewarmed Sphinx fork per language | a new `sphinx-build` process per save |
+| Publication | `mihr_multi_render` stage → publish (doctree, page, index, environment last) | native write |
+
+Proposed English path, behind a new switch `BF_LIVEHTML_MIHR_ENGLISH`
+(off until qualified, like the other MIHR switches were):
+
+1. **Old input, resident, no new persistence.** After every English render
+   the watcher keeps the bytes of each rendered page's source that Sphinx
+   read (captured with `catalogue_capture.read`, which is not PO-specific:
+   stable identity over the whole read). The cached doctree must belong
+   to exactly those bytes: the environment's read time of the page is
+   later than the captured modification time, and `ParagraphIndex`
+   validates every paragraph against those bytes. A cold start, or any
+   doubt, has no old input, so the page renders natively and its bytes
+   are captured then.
+2. **New input.** On a batch of exactly one English `.rst` event (no
+   resources, configuration, catalogue or include file), the new bytes are
+   captured the same way; `paragraph_patches` either returns the patches or
+   refuses (native, as today).
+3. **Renderer.** A prewarmed English Sphinx fork, the same mechanism the
+   translated languages use (`prewarmed_sphinx`), primed in an idle second.
+4. **Publication, crash-safe by Sphinx's own rule.** In the fork: replace the
+   patched nodes in the cached doctree; re-check the project's read-time
+   annotations (reading hints, REPEAT records) as `_prepare_one` does;
+   write the page with Sphinx's own writer from the patched doctree; stage
+   doctree, page and native index terms; publish doctree, then page, then
+   index, then the environment with the page's read time set to now, last.
+   A crash before the environment is replaced leaves the environment's read
+   time older than the source's modification time, so the next native
+   build reads the page again (self-repairing, no new recovery state). The
+   environment is the only file whose early replacement would hide the
+   edit, and it is replaced last, after an fsync of the other files'
+   directories.
+5. **Find.** The existing `SearchUpdate` for the source event, as for a
+   native English render.
+6. **Translations.** The changed paragraph's msgid changes. In a language
+   whose catalogue has no entry for the new msgid (the usual case: a writer
+   just changed the English), native Sphinx shows the new English text:
+   the same patch, published through the same path for that language. A
+   language whose catalogue has the new msgid renders natively.
+
+Not changed: the native path, recovery, Git persistence (English has no
+environment Git history), and the PO adapter.
+
+Open questions for the review: whether English should get a durable
+ticket like the translated languages (the design above relies on Sphinx's
+mtime rule instead); whether the cached doctree check in point 1 is
+strong enough on a coarse-timestamp volume (the racy-timestamp guard of
+`catalogue_capture` applies).
+
+## 7. Next increments
 
 
 
