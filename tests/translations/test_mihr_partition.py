@@ -1,0 +1,126 @@
+"""Per-document native fallback (decision 3): one refused page does not make the others native.
+
+MIHR publishes the eligible pages behind the served view and acknowledges
+them; native Sphinx renders only the refused pages; the serving process
+shows the whole generation at once. The result must equal a native render
+of the same catalogue.
+"""
+
+from pathlib import Path
+import pickle
+from tempfile import TemporaryDirectory
+
+import pytest
+
+from common.constants import (
+    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_PARTITION, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET,
+)
+from livehtml.serving import ServingState, serving_control
+from search.index_builder import _strip_tones, write_index
+from search.searchable_record import SearchableRecord
+from translations.pending_invalidations import ticket
+from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
+
+from test_mihr_multidoc_native import DISTINCT, workspace  # noqa: F401  (fixture)
+
+# z's new translation gains a document-wide named target: refused on every MIHR path.
+UPDATES = {DISTINCT[0]: 'Một cập nhật an toàn.',
+           DISTINCT[1]: '`Liên kết có tên <https://example.org>`_ cần được giữ.'}
+
+
+BEFORE = {key: f'Đoạn văn nền ban đầu số {i}.' for i, key in enumerate(DISTINCT)}
+PAGES = dict(zip(('y', 'z'), DISTINCT[:2], strict=True))
+
+
+def store_records(workspace, values):
+    """The resident Find index the serving process loads (one record per changed message)."""
+    records = [SearchableRecord(key, values[key], _strip_tones(key), _strip_tones(values[key]),
+                                [(f'manual/{doc}.rst', 4)], [f'/vi/{doc}.html'], [doc],
+                                msgctxt=None, semantic_key=key)
+               for doc, key in PAGES.items()]
+    write_index(records, workspace.record.output_dir / 'searchindex.pkl.gz')
+
+
+@pytest.fixture
+def served(workspace, monkeypatch):  # noqa: F811  (fixture)
+    """The workspace behind a serving process, with per-document fallback on."""
+    store_records(workspace, BEFORE)
+    state = ServingState(workspace.config.build_root, {'vi': workspace.record.output_dir})
+    with TemporaryDirectory(prefix='test-serving-', dir='/tmp') as owner:
+        endpoint = str(Path(owner) / 'control')
+        with serving_control(endpoint, state):
+            for name in (ENV_MIHR_SYNC_FIND, ENV_INCREMENTAL_RECOVERY, ENV_MIHR_PARTITION):
+                monkeypatch.setenv(name, '1')
+            monkeypatch.setenv(ENV_SERVING_SOCKET, endpoint)
+            yield workspace, state
+
+
+def _page(state, workspace, doc):
+    return state.page('vi', workspace.record.output_dir / f'{doc}.html')[2]
+
+
+def test_eligible_pages_wait_behind_the_view_until_native_renders_the_refused_one(served):
+    workspace, state = served
+    compiled = workspace.change(UPDATES)
+    assert ticket(workspace.cfg).documents == ('y', 'z')
+    original = workspace.artifacts()
+    state.prepare('vi', compiled.token[:3], compiled.changes)
+
+    workspace.render('apply', status=PARTIAL_RENDER_STATUS)
+    assert 'eligible=["y"]' in workspace.log and 'needs native processing in z' in workspace.log
+    assert ticket(workspace.cfg).documents == ('z',)
+    out = workspace.record.output_dir
+    assert UPDATES[DISTINCT[0]].encode() in (out / 'y.html').read_bytes()
+    assert (out / 'z.html').read_bytes() == original[out / 'z.html']
+    # Nothing of the generation is visible yet.
+    assert _page(state, workspace, 'y') == original[out / 'y.html']
+
+    workspace.render()
+    assert '0 added, 1 changed, 0 removed' in workspace.log  # native Sphinx read only z
+    assert not ticket(workspace.cfg).documents
+    assert compiled.persist()
+    store_records(workspace, {**BEFORE, **UPDATES})
+    state.native_commit('vi')
+    assert UPDATES[DISTINCT[0]].encode() in _page(state, workspace, 'y')
+    assert _page(state, workspace, 'z') == (out / 'z.html').read_bytes() != original[out / 'z.html']
+
+    partitioned = workspace.artifacts()
+    for path, data in original.items():
+        path.write_bytes(data)
+    workspace.render()
+    for path, data in partitioned.items():
+        if path.suffix == '.html':
+            assert path.read_bytes() == data, path.name
+        elif path.suffix == '.doctree':
+            assert pickle.loads(path.read_bytes()).pformat() == pickle.loads(data).pformat(), path.name
+
+
+def test_without_the_switch_the_whole_generation_stays_native(served, monkeypatch):
+    workspace, state = served
+    monkeypatch.delenv(ENV_MIHR_PARTITION)
+    compiled = workspace.change(UPDATES)
+    original = workspace.artifacts()
+    state.prepare('vi', compiled.token[:3], compiled.changes)
+    workspace.render('apply', status=1)
+    assert workspace.artifacts() == original
+    assert ticket(workspace.cfg).documents == ('y', 'z')
+
+
+def test_a_failed_native_part_leaves_the_refused_page_pending_and_the_view_unchanged(served):
+    workspace, state = served
+    compiled = workspace.change(UPDATES)
+    original = workspace.artifacts()
+    view = state.search_view('vi')
+    state.prepare('vi', compiled.token[:3], compiled.changes)
+    workspace.render('apply', status=PARTIAL_RENDER_STATUS)
+    assert ticket(workspace.cfg).documents == ('z',)
+    # The native part has not run (a crash, a stop): the eligible page waits
+    # behind the served view, and z stays pending for the next native render.
+    assert state.search_view('vi').revision == view.revision
+    out = workspace.record.output_dir
+    assert _page(state, workspace, 'y') == original[out / 'y.html']
+    workspace.render()
+    assert not ticket(workspace.cfg).documents
+    store_records(workspace, {**BEFORE, **UPDATES})
+    state.native_commit('vi')
+    assert state.search_view('vi').revision != view.revision

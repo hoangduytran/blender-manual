@@ -29,7 +29,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from git_growth import ZERO, _git_env, git, save  # noqa: E402
+from git_growth import ZERO, sanitized_git_env, git, save  # noqa: E402
 
 
 def nearest_rank(values, fraction):
@@ -51,7 +51,7 @@ def main():
     (scratch / '.git-policy-owned').touch()
     repo = scratch / 'store.git'
     subprocess.run(('git', 'init', '--bare', '-q', '--initial-branch=environment', str(repo)), check=True,
-                   env=_git_env())
+                   env=sanitized_git_env())
     head, saves, maintenance, pins = ZERO, [], [], []
     for index in range(1, opts.saves + 1):
         head, timings = save(repo, index, head)
@@ -68,9 +68,9 @@ def main():
                                     packs=len(list((repo / 'objects' / 'pack').glob('pack-*.pack')))))
     sample = random.Random(1).sample(pins, min(50, len(pins)))
     readable = all(subprocess.run(('git', '--git-dir', str(repo), 'cat-file', '-e', f'{pin}:manifest.json'),
-                                  env=_git_env()).returncode == 0 for pin in sample)
+                                  env=sanitized_git_env()).returncode == 0 for pin in sample)
     fsck = subprocess.run(('git', '--git-dir', str(repo), 'fsck', '--connectivity-only', '--no-progress'),
-                          capture_output=True, env=_git_env()).returncode == 0
+                          capture_output=True, env=sanitized_git_env()).returncode == 0
     quarter = len(saves) // 4
 
     def stats(values):

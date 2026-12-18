@@ -66,7 +66,8 @@ def test_keeps_newest_pins_protected_receipt_and_head(tmp_path):
     # the oldest dropped one is reachable only through history.
     assert all(_exists(store, pin['revision']) for pin in pins)
     store._git('fsck', '--full', '--no-dangling')
-    assert not (store.repo / 'objects' / 'pack' / 'multi-pack-index').exists()
+    # The maintenance owner rewrites the pack index with the packs (never a stale one).
+    store._git('multi-pack-index', 'verify')
 
 
 def test_unreachable_side_commits_are_removed(tmp_path):
@@ -102,8 +103,7 @@ from test_environment_git import workspace
 from translations import environment_git
 store, native = workspace(Path(sys.argv[3]))
 boundary, protected = sys.argv[4], sys.argv[5]
-run = store._git
-def git(*args, **kwargs):
+def git_of(run, *args, **kwargs):
     selected = (boundary == 'before-repack' and args[0] == 'repack'
                 or boundary == 'after-ref-delete' and args[0] == 'update-ref' and '-d' in args)
     if selected and boundary == 'before-repack':
@@ -112,7 +112,13 @@ def git(*args, **kwargs):
     if selected or (boundary == 'after-repack' and args[0] == 'repack'):
         os.kill(os.getpid(), signal.SIGKILL)
     return value
+run = store._git
+def git(*args, **kwargs):
+    return git_of(run, *args, **kwargs)
+# Retention retires the refs; the repository's maintenance owner repacks.
 store._git = git
+owner_run = store.store._git
+store.store._git = lambda *args, **kwargs: git_of(owner_run, *args, **kwargs)
 store.retain({protected}, keep=1, minimum_packs=1)
 '''
 
@@ -150,9 +156,10 @@ def test_temporary_pack_files_of_an_interrupted_repack_are_removed(tmp_path):
     for pin in pins:
         store.verify_authoritative(pin)
     store._git('fsck', '--full', '--no-dangling')
-    # Below the thresholds retention still removes them and changes nothing else.
+    # Below the thresholds retention still removes them and retires no pin.
     (packs / 'tmp_pack_X2').write_bytes(b'partial')
-    assert store.retain({pins[0]['revision']}, keep=8, minimum_packs=100) is None
+    report = store.retain({pins[0]['revision']}, keep=8, minimum_packs=100)
+    assert report['temporary_files_removed'] == 1 and report['pins_dropped'] == 0
     assert not list(packs.glob('tmp_*')) and _pin_refs(store) == {pin['revision'] for pin in pins}
 
 

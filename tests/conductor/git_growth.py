@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from translations.environment_git import LEGACY_HEAD as HEAD  # noqa: E402
-from translations.private_git import ZERO, _git_env  # noqa: E402
+from translations.private_git import ZERO, sanitized_git_env  # noqa: E402
 
 OPTIONS = ('-c', 'core.fsync=all', '-c', 'core.fsyncMethod=fsync', '-c', 'core.logAllRefUpdates=false',
            '-c', 'core.hooksPath=' + os.devnull, '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',
@@ -47,7 +47,7 @@ def git(repo, *args, data=None):
     started = time.perf_counter()
     usage = os.times()
     result = subprocess.run(('git', '--git-dir', str(repo), *OPTIONS, *args), input=data,
-                            capture_output=True, env=_git_env(), timeout=300)
+                            capture_output=True, env=sanitized_git_env(), timeout=300)
     after = os.times()
     if result.returncode:
         raise RuntimeError(result.stderr.decode(errors='replace'))
@@ -104,7 +104,7 @@ def main():
     (scratch / '.git-growth-owned').touch()
     repo = scratch / 'store.git'
     subprocess.run(('git', 'init', '--bare', '-q', '--initial-branch=environment', str(repo)), check=True,
-                   env=_git_env())
+                   env=sanitized_git_env())
     head = ZERO
     output = opts.out.open('a')
     window = []

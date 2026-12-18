@@ -36,7 +36,7 @@ def stopped(action, selected, *args, **kwargs):
         os.kill(os.getpid(), signal.SIGKILL)
     return value
 
-sync = environment_git._sync
+sync = environment_git.fsync_path
 def sync_git(path, *, directory=False):
     label = None
     if path == store.repo / 'objects/pack':
@@ -52,7 +52,7 @@ def sync_git(path, *, directory=False):
     elif path.suffix in ('.pack', '.idx'):
         label = 'pack-file' if path.suffix == '.pack' else 'pack-index'
     return stopped(sync, label == phase, path, directory=directory)
-environment_git._sync = sync_git
+environment_git.fsync_path = sync_git
 
 run_git = store._git
 def git(*args, **kwargs):
@@ -151,13 +151,13 @@ replace = os.replace
 def rename(source, destination):
     return stopped(replace, boundary == 'rename' and Path(destination) == target, source, destination)
 
-sync = environment_git._sync
+sync = environment_git.fsync_path
 def sync_folder(path, *, directory=False):
     return stopped(sync, boundary == 'directory-sync' and path == target.parent, path, directory=directory)
 
 os.fsync = sync_file
 os.replace = rename
-environment_git._sync = sync_folder
+environment_git.fsync_path = sync_folder
 store.materialize(pin['revision'], target)
 '''
 
