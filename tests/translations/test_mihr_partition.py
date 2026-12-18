@@ -144,4 +144,4 @@ def test_a_declined_refusal_raises_the_original_exception():
     assert any(frame.name == 'failing' for frame in raised.traceback)
     # Only unbound or stale pages: the generation is declined, nothing raised.
     prepared = mihr_multi_render._Prepared(retained={}, refused={'b/page': mihr_multi_render.REFUSED_STALE_BASELINE})
-    assert mihr_multi_render._decline_refused(prepared) is False
+    assert mihr_multi_render._decline_refused(prepared) is mihr_multi_render.Reconciliation.DECLINED

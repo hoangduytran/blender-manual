@@ -99,9 +99,10 @@ class Oracle(harness.Soak):
                 native = (oracle / lang / f'{doc}.html').read_bytes()
                 expected = list(self.expected[lang].get(doc, {}).values())
                 text = harness.unescape(native.decode())
+                wanted = len(expected) * harness.token_occurrences(doc, self.opts.refuse_page)
                 pages[doc] = dict(
                     body_identical=body(served) == body(native),
-                    edited_text_in_native=bool(expected) and text.count(self.tokens[lang]) == len(expected),
+                    edited_text_in_native=bool(expected) and text.count(self.tokens[lang]) == wanted,
                     doctree_identical=doctree_text(mihr / '.doctrees' / lang / f'{doc}.doctree')
                     == doctree_text(oracle / '.doctrees' / lang / f'{doc}.doctree'),
                     doctree_self_contained=self_contained(mihr / '.doctrees' / lang / f'{doc}.doctree'))
@@ -152,10 +153,10 @@ def main():
     parser.add_argument('--workloads', type=Path, required=True)
     parser.add_argument('--marker', default=harness.MARKER,
                         help="text appended by each edit (e.g. \"l'essai\": an apostrophe SmartQuotes rewrites in French)")
-    # The oracle compares MIHR's output with a conventional build, so its soak
-    # harness always runs the MIHR lane (soak.py --native is the matched native lane).
-    parser.set_defaults(native=False)
+    harness.add_lane_options(parser)
     opts = parser.parse_args()
+    if opts.native:
+        raise SystemExit('The oracle compares MIHR with a conventional build; --native has nothing to compare')
     harness.MARKER = opts.marker
     if not (opts.checkout / '.reduced-manual-owned').is_file():
         raise SystemExit('Refusing to run outside the marked Reduced Manual')

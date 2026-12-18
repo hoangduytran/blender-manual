@@ -150,6 +150,11 @@ the new head exist, the store refuses to open rather than choose.
 
 ### 9.1 Legacy migration is transitional (owner decision, 2026-12-18 11:30 UTC)
 
+Source: Hoang's message in the project thread, 2026-12-18 11:30 UTC
+(`cmsg_01RX7f8DFeCHhStPSMragkTb76iY5CfgYrPWCpevohjEVd`), section 4: "document
+it as a temporary, explicitly authorized migration mechanism, with a defined
+removal condition".
+
 `EnvironmentGit._migrate_legacy` with `LEGACY_HEAD` and `LEGACY_PIN` is a
 compatibility mechanism kept on purpose: earlier development required safe
 migration of the per-language stores, including recovery from an
@@ -179,7 +184,8 @@ packs). `EnvironmentGit.retain`, `compact` and `maintain` keep their policy
 delegate the object-store work. Before this change `retain` ran its own
 `repack -a -d` and deleted the multi-pack index written by
 `MihrRepository.compact`. All Git commands go through one builder,
-`private_git.run_git`, and every lock file through `private_git.owned_lock`.
+`git_command.run_git` (its own module, owner request 2026-12-18), and every
+lock file through `private_git.owned_lock`.
 
 In-session compaction merges only the small environment packs
 (`pack-objects --stdin-packs`, then `multi-pack-index write

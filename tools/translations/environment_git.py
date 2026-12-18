@@ -15,9 +15,10 @@ from threading import RLock
 import time
 import uuid
 
+from translations.git_command import run_git
 from translations.mihr_repository import MihrRepository, build_key, valid_language
 from translations.private_git import (
-    OID, ZERO, canonical_json, file_identity, fsync_path, owned_directory, owned_lock, run_git,
+    OID, ZERO, canonical_json, file_identity, fsync_path, owned_directory, owned_lock,
 )
 
 
@@ -115,8 +116,8 @@ class EnvironmentGit:
         self.legacy = self.build_dir / f'{language}.git'
         self.lock_file = self.build_dir / f'.{language}.lock'
 
-    def _git(self, *args, data=None, check=True, env=None):
-        return run_git(self.repo, args, config=('fastimport.unpackLimit=0',), data=data, check=check, env=env)
+    def _git(self, *args, data=None, check=True, env=None, config=()):
+        return run_git(self.repo, args, config=('fastimport.unpackLimit=0', *config), data=data, check=check, env=env)
 
     @contextmanager
     def _locked(self, *, repair=False, exclusive=False):
@@ -165,8 +166,8 @@ class EnvironmentGit:
         if any(name.startswith(LEGACY_PIN) for name in names):
             refspecs.append(f'+{LEGACY_PIN}*:{self.ref_prefix}{PIN}*')
         if refspecs:
-            self._git('-c', 'protocol.file.allow=always', 'fetch', '--quiet', '--no-tags',
-                      '--no-write-fetch-head', '--no-auto-gc', str(self.legacy), *refspecs,
+            self._git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-auto-gc',
+                      str(self.legacy), *refspecs, config=('protocol.file.allow=always',),
                       env={'GIT_ALLOW_PROTOCOL': 'file'})
             self._sync_refs(pins=True)
         saved = self.legacy.with_name(f'.{self.legacy.name}.migrated-{uuid.uuid4().hex}')

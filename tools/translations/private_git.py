@@ -1,12 +1,12 @@
 """Shared interface of the private MIHR Git repository (one repository per installation).
 
-Ownership checks, durable syncs, owned lock files, the sanitized Git
-environment and the one Git command builder used by
-:mod:`translations.mihr_repository` (which owns the object store) and
-:mod:`translations.environment_git` (environment histories inside it).
+Ownership checks, durable syncs, owned lock files and repository keys used
+by :mod:`translations.mihr_repository` (which owns the object store) and
+:mod:`translations.environment_git` (environment histories inside it). Git
+commands themselves are built only by :mod:`translations.git_command`.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import contextmanager
 import fcntl
 from hashlib import sha256
@@ -15,7 +15,6 @@ import os
 from pathlib import Path
 import re
 import stat
-import subprocess
 import time
 import typing
 
@@ -24,19 +23,15 @@ ZERO = '0' * 40
 OID = re.compile(r'[0-9a-f]{40}')
 # Lock waits at least this long are logged (lock contention evidence).
 LOCK_WAIT_REPORT_MS = 10
-# Longest time one Git command of ours may run; also the age after which a
-# temporary pack file can belong to no running Git process of ours.
-GIT_TIMEOUT_SECONDS = 120
 # Hex digits of the keys naming a checkout's or a build root's place.
 KEY_LENGTH = 16
 KEY = re.compile(rf'[0-9a-f]{{{KEY_LENGTH}}}')
 # Permission bits a private file or directory must not have.
 PRIVATE_BITS = 0o077
 PRIVATE_FILE_MODE = 0o600
-# Git settings every command of ours uses: durable writes, no hooks, no
-# automatic maintenance (the repository has one maintenance owner).
-GIT_CONFIG = ('core.fsync=all', 'core.fsyncMethod=fsync', 'core.logAllRefUpdates=false',
-              'core.hooksPath=' + os.devnull, 'gc.auto=0', 'maintenance.auto=false')
+PRIVATE_DIRECTORY_MODE = 0o700
+# Permission bits a shared (non-private) owned directory must not have: write by others.
+OTHERS_WRITE_BITS = 0o022
 
 
 def canonical_json(value: object) -> bytes:
@@ -66,11 +61,11 @@ def owned_directory(path: Path, *, create: bool = False, private: bool = False) 
     """Require (or create) a real directory owned by this user, not writable by others."""
     if create:
         try:
-            path.mkdir(mode=0o700)
+            path.mkdir(mode=PRIVATE_DIRECTORY_MODE)
         except FileExistsError:
             pass
     info = path.lstat()
-    forbidden = PRIVATE_BITS if private else 0o022
+    forbidden = PRIVATE_BITS if private else OTHERS_WRITE_BITS
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & forbidden:
         raise ValueError(f'Expected an owned, protected directory: {path}')
 
@@ -84,15 +79,6 @@ def create_owned_parents(path: Path) -> None:
     for folder in reversed(missing):
         owned_directory(folder, create=True)
         fsync_path(folder.parent, directory=True)
-
-
-def sanitized_git_env() -> dict[str, str]:
-    """The process environment without any ``GIT_*`` setting of the user, and no global config."""
-    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
-    # Receipt revisions identify the stored objects, even if replace refs exist.
-    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
-               GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1')
-    return env
 
 
 def timed_flock(handle: int | typing.IO, mode: int, label: str) -> float:
@@ -125,21 +111,3 @@ def owned_lock(path: Path, mode: int, label: str | None = None) -> Iterator[None
             raise ValueError(f'Unsafe MIHR lock file: {path}')
         timed_flock(handle, mode, label or Path(path).name)
         yield
-
-
-def run_git(git_dir: Path, args: Sequence[str], *, config: Sequence[str] = (), data: bytes | None = None,
-            check: bool = True, env: dict[str, str] | None = None,
-            cwd: Path | None = None) -> subprocess.CompletedProcess:
-    """Run one Git command on *git_dir* with :data:`GIT_CONFIG` plus *config*, bounded by the timeout.
-
-    *args* may start with options that belong before the subcommand (such as
-    ``--work-tree``). A failed command raises when *check* is true.
-    """
-    settings = [item for setting in (*GIT_CONFIG, *config) for item in ('-c', setting)]
-    command = ('git', '--git-dir', str(git_dir), *settings, *args)
-    result = subprocess.run(command, input=data, capture_output=True, env={**sanitized_git_env(), **(env or {})},
-                            timeout=GIT_TIMEOUT_SECONDS, cwd=cwd, check=False)
-    if check and result.returncode:
-        subcommand = next((arg for arg in args if not arg.startswith('-')), args[0] if args else 'git')
-        raise RuntimeError(f'Git {subcommand} failed: {result.stderr.decode(errors="replace").strip()}')
-    return result

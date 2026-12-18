@@ -49,6 +49,15 @@ FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_AUTH
 GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
 LANGS = ('vi', 'fr')
 MARKER = 'soak'
+AUTHORITATIVE_FLAGS = ('BF_LIVEHTML_MIHR_AUTHORITATIVE', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
+# A named hyperlink in a translation: Sphinx gives it a document-wide target
+# name, so MIHR refuses the page and native Sphinx must render it.
+REFUSED_MARKER = '`soak {token} <https://example.org/{token}>`_'
+
+
+def token_occurrences(doc: str, refuse_page: set[str]) -> int:
+    """How often one edit's token appears in the served page (a refused edit: link text and URL)."""
+    return 2 if doc in refuse_page else 1
 
 # The benchmark's primary page in both languages; its messages occur only there.
 PAGE = 'modeling/geometry_nodes/performance'
@@ -91,6 +100,10 @@ class Soak:
         enabled = '0' if opts.native else '1'
         self.env.update(dict.fromkeys(FLAGS, enabled))
         self.env.update(dict.fromkeys(GIT_FLAGS, enabled))
+        if opts.non_authoritative and not opts.native:
+            # Per-document fallback increment 2 runs only with the pickled
+            # environment; the authoritative Git environment is increment 3.
+            self.env.update(dict.fromkeys(AUTHORITATIVE_FLAGS, '0'))
         self.env['BF_PATH_FOR_PRIVATE_GIT_LIVEHTML'] = str(self.out / 'private')
         self.events = (self.out / 'rounds.jsonl').open('a')
 
@@ -201,7 +214,9 @@ class Soak:
             token = f'R{round_index}Z'
             self.tokens = getattr(self, 'tokens', {})
             self.tokens[lang] = token
-            new = {key: f'{value.removesuffix(".")} {MARKER} {token}.' for key, value in entries.items()}
+            marker = (REFUSED_MARKER.format(token=token) if doc in self.opts.refuse_page
+                      else f'{MARKER} {token}')
+            new = {key: f'{value.removesuffix(".")} {marker}.' for key, value in entries.items()}
             data = self.grouped.Catalogue(data, doc, entries).edit(new)
             values[doc] = new
         return (self.original[lang] if saves % 2 else data), values, bool(saves % 2)
@@ -267,7 +282,8 @@ class Soak:
                     # Text stays opaque: an edit is current when its token is
                     # served once per edited message, a restore when it is gone.
                     count = unescape(body.decode('utf-8')).count(token) if token else 0
-                    if (count != 0) if restored else (count != len(values)):
+                    wanted = len(values) * token_occurrences(doc, self.opts.refuse_page)
+                    if (count != 0) if restored else (count != wanted):
                         missing.append(doc)
                 return not missing
 
@@ -283,6 +299,7 @@ class Soak:
                    ack_ms={lang: round((acked[lang] - saved[lang]) * 1000, 2) for lang in languages},
                    page_current_ms={lang: round((served[lang] - saved[lang]) * 1000, 2) for lang in languages},
                    native={lang: self.opts.native or f'native snapshot {lang}:' in log for lang in languages},
+                   partition={lang: f'MIHR partition {lang} ' in log for lang in languages},
                    # Compaction of the previous batch still running when this save
                    # arrived (its line precedes this round's batch start), and any
                    # compaction this round's batches ran afterwards.
@@ -432,11 +449,23 @@ def summarize(rows):
             pages = [row['page_current_ms'][lang] for row in selected if lang in row['ack_ms']]
             result[f'{mode}/{lang}/page_current'] = stats(pages)
             result[f'{mode}/{lang}/native_saves'] = sum(row['native'][lang] for row in selected if lang in row['ack_ms'])
+            result[f'{mode}/{lang}/partition_saves'] = sum(row.get('partition', {}).get(lang, False)
+                                                           for row in selected if lang in row['ack_ms'])
     for lang in LANGS:
         values = [row['ack_ms'][lang] for row in rows if lang in row['ack_ms']]
         quarter = max(1, len(values) // 4)
         result[f'drift/{lang}'] = dict(first_quarter=stats(values[:quarter]), last_quarter=stats(values[-quarter:]))
     return result
+
+
+def add_lane_options(parser: argparse.ArgumentParser) -> None:
+    """Options shared by this soak and the oracle check (one definition for both)."""
+    parser.add_argument('--native', action='store_true',
+                        help='native lane: MIHR and environment Git off, every save rendered by native Sphinx')
+    parser.add_argument('--non-authoritative', action='store_true',
+                        help='MIHR with the pickled environment (authoritative Git environment off)')
+    parser.add_argument('--refuse-page', default='', type=lambda value: set(filter(None, value.split(','))),
+                        help='DOC,...: edits on these pages carry a named hyperlink, which MIHR refuses')
 
 
 def main():
@@ -456,8 +485,7 @@ def main():
                         help='edit only this many pages per save, moving through --page (default: all pages every save)')
     parser.add_argument('--per-page', type=int, default=0, help='messages per page per save (default 5 for one page, 2 for several)')
     parser.add_argument('--workloads', type=Path, help='default: BENCH/qualified-real-workloads.json')
-    parser.add_argument('--native', action='store_true',
-                        help='native lane: MIHR and environment Git off, every save rendered by native Sphinx')
+    add_lane_options(parser)
     opts = parser.parse_args()
     if not any((opts.checkout / name).is_file() for name in ('.conductor-soak-owned', '.reduced-manual-owned')):
         raise SystemExit('Refusing to run outside a marked disposable soak checkout')

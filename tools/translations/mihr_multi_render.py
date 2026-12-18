@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
+from enum import Enum
 from hashlib import sha256
 import json
 import os
@@ -41,8 +42,12 @@ REFUSED_STALE_BASELINE = 'The page baseline no longer matches its sources or out
 REFUSED_FIND_SCOPE = 'Find and MIHR occurrence scopes differ'
 
 
-# reconcile_generation's result when it published only the eligible pages.
-PARTIAL_GENERATION = 'partial'
+class Reconciliation(Enum):
+    """What :func:`reconcile_generation` did with a generation."""
+
+    DECLINED = 'declined'    # nothing published; native Sphinx renders the whole generation
+    PUBLISHED = 'published'  # every page published
+    PARTIAL = 'partial'      # only the eligible pages; native Sphinx renders the refused ones
 PARTITION_FILE = 'partition.json'
 
 
@@ -333,9 +338,10 @@ def _prepare_documents(app, proof, candidates, changes, refused, staged, index, 
     Without *partition* the first such error is raised at once (its original
     exception), before any further page is prepared.
     """
-    prepared = _Prepared(retained=dict(candidates), refused=refused)
+    # The result owns its refusals: a copy of the classification's, extended here.
+    prepared = _Prepared(retained=dict(candidates), refused=dict(refused))
     for number, doc in enumerate(proof.routes):
-        if doc in refused:
+        if doc in prepared.refused:
             continue
         target_stage = staged / str(number)
         target_stage.mkdir()
@@ -349,7 +355,7 @@ def _prepare_documents(app, proof, candidates, changes, refused, staged, index, 
         except RuntimeError as exc:
             if not partition:
                 raise
-            refused[doc] = str(exc)
+            prepared.refused[doc] = str(exc)
             prepared.failures[doc] = exc
             continue
         if synchronized:
@@ -375,12 +381,12 @@ def _refuse_find_scope(proof, prepared: _Prepared) -> None:
             prepared.refused.update(dict.fromkeys(row['documents'], REFUSED_FIND_SCOPE))
 
 
-def _decline_refused(prepared: _Prepared) -> bool:
+def _decline_refused(prepared: _Prepared) -> 'Reconciliation':
     """Without per-document fallback a refusal declines the whole generation.
 
     A refusal that is an error (a page MIHR could not render, or a Find
     scope mismatch) is raised: the original exception with its traceback
-    when there is one. An unbound or stale page only declines (``False``).
+    when there is one. An unbound or stale page only declines.
     """
     for doc, reason in prepared.refused.items():
         if reason in (REFUSED_UNBOUND, REFUSED_STALE_BASELINE):
@@ -388,7 +394,7 @@ def _decline_refused(prepared: _Prepared) -> bool:
         if doc in prepared.failures:
             raise prepared.failures[doc]
         raise RuntimeError(reason)
-    return False
+    return Reconciliation.DECLINED
 
 
 def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser: bool, started: float,
@@ -425,13 +431,14 @@ def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser:
 def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: Path, stage: Path, *,
                          environment_git: object = None,
                          authoritative: bool = False, environment_seed: dict | None = None,
-                         profile: RenderProfile | None = None) -> bool | str:
+                         profile: RenderProfile | None = None) -> 'Reconciliation':
     """Publish a fully staged generation; a failed attempt leaves its ticket pending.
 
-    Returns ``True`` when every page was published, :data:`PARTIAL_GENERATION`
-    when only the eligible pages were (native Sphinx renders the rest before
-    the generation becomes visible), and ``False`` when the generation is
-    declined before any page is prepared.
+    Returns :attr:`Reconciliation.PUBLISHED` when every page was published,
+    :attr:`Reconciliation.PARTIAL` when only the eligible pages were (native
+    Sphinx renders the rest before the generation becomes visible), and
+    :attr:`Reconciliation.DECLINED` when the generation is declined before any
+    page is published.
     """
     started, cpu = time.perf_counter(), time.process_time()
     profile = profile or RenderProfile(directory)
@@ -440,14 +447,14 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
     parent_pin = authority.receipt_pin(proof.receipt) if authoritative else None
     changes = _changes(proof)
     if _declined(app, proof, changes, parent_pin, authoritative, environment_git, environment_seed):
-        return False
+        return Reconciliation.DECLINED
     endpoint = os.environ.get(ENV_SERVING_SOCKET)
     browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == '1')
     single_early_page = bool(endpoint and len(proof.routes) == 1)
     partition = partition_possible(endpoint, authoritative, single_early_page)
     plan = _plan(app, proof, changes, stage, authoritative, profile, partition=partition)
     if plan is None:
-        return False
+        return Reconciliation.DECLINED
     candidates, refused, read_time, staged = plan
     index_path = Path(app.outdir) / NATIVE_INDEX
     with profile.span('load_native_index'):
@@ -457,6 +464,7 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
                                   synchronized=bool(endpoint), browser=browser, partition=partition)
     if endpoint:
         _refuse_find_scope(proof, prepared)
+    refused = prepared.refused
     partial = bool(refused)
     if partial and (not partition or all(doc in refused for doc in proof.routes)):
         # Only a Find-scope refusal can remain here without partition; with
@@ -480,7 +488,7 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
                         environment_git=environment_git, serving_revision=serving_revision)
     _mark_completed(directory, proof.ticket, partial)
     _report_timings(proof, prepared, environment_stage, index_loaded, indexed, started, cpu)
-    return PARTIAL_GENERATION if partial else True
+    return Reconciliation.PARTIAL if partial else Reconciliation.PUBLISHED
 
 
 def _mark_completed(directory: Path, ticket: RenderTicket, partial: bool) -> None:

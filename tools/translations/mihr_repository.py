@@ -17,7 +17,7 @@ touched. Each language has its own Git index (a stat cache), so languages
 record and publish at the same time; refs move by compare-and-swap.
 
 The repository is read through ``--git-dir``/``--work-tree`` with the
-sanitized environment of :mod:`environment_git`; the checkout's own ``.git``
+sanitized environment of :mod:`git_command`; the checkout's own ``.git``
 is never opened. The text difference says which files and hunks changed;
 the semantic compiler still decides what a change means.
 """
@@ -28,13 +28,12 @@ import fcntl
 import os
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 import time
 
+from translations.git_command import GIT_TIMEOUT_SECONDS, run_git
 from translations.private_git import (
-    GIT_TIMEOUT_SECONDS, KEY, OID, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory,
-    owned_lock, run_git, short_key,
+    KEY, OID, PRIVATE_DIRECTORY_MODE, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory, owned_lock, short_key,
 )
 
 
@@ -111,7 +110,7 @@ class MihrRepository:
         env = dict(IDENTITY)
         if index is not None:
             env['GIT_INDEX_FILE'] = str(index)
-        return run_git(self.repo, ('--work-tree', str(self.checkout), *args), config=SNAPSHOT_CONFIG,
+        return run_git(self.repo, args, work_tree=self.checkout, config=SNAPSHOT_CONFIG,
                        data=data, check=check, env=env, cwd=self.checkout)
 
     @contextmanager
@@ -157,7 +156,7 @@ class MihrRepository:
         """Create the bare repository atomically (staged, then renamed into place)."""
         with tempfile.TemporaryDirectory(prefix='.mihr-init-', dir=self.home) as staging:
             prepared = Path(staging) / 'mihr.git'
-            prepared.mkdir(mode=0o700)
+            prepared.mkdir(mode=PRIVATE_DIRECTORY_MODE)
             run_git(prepared, ('init', '--bare', '--object-format=sha1', '--initial-branch=sources',
                                '--template=', str(prepared)))
             for file in ('HEAD', 'config'):

@@ -38,6 +38,7 @@ Concurrent rounds (vi and fr saved together), milliseconds, n = 24 each:
 | live8 | `d10f1e2a0` (P45) | MIHR | 455 | 516 | 464 | 510 | 0 |
 | live9 | `11d69a198` (P46 increment 1) | MIHR | 461 | 539 | 462 | 564 | 0 |
 | live10 | audit corrections (P47; see note) | MIHR | 482 | 547 | 471 | 547 | 0 |
+| live11 | `058b81649` exactly | MIHR | 487 | 565 | 486 | 568 | 0 |
 
 Single-language rows (n = 4 per language, too few for a P95; these four
 include the two catalogue-restore rounds, 30 and 31): native3 vi 2,781 /
@@ -60,7 +61,9 @@ fr 2,756 ms median; live9 vi 428 / fr 444 ms.
   17 ms below (fr). All of that is inside the ±30 ms run-to-run noise, so it
   shows no measurable change either way. It ran the corrected code before
   three behaviour-neutral extractions (`_stage_index`, `_mark_completed`)
-  and type hints. live11, on the exact committed tree, was still running when this was committed.
+  and type hints. live11 then ran the exact `058b81649` tree: 487 / 565 (vi) and
+  486 / 568 ms (fr), also within noise of live9 and live10; all checks passed
+  and both oracles made 4 MIHR saves.
 - live9 ran from 11:08 to 11:10 UTC and native3 from 11:12 to 11:15 UTC.
   live8 ran at 10:51 UTC and live3b at 10:18 UTC.
 

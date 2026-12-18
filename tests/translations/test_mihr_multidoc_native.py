@@ -35,7 +35,7 @@ from common.build_config import MultiLanguageBuildConfig
 from common.constants import ENV_BUILD_CONFIG
 from sphinx.application import Sphinx
 from sphinx.util.docutils import docutils_namespace, patch_docutils
-from translations.mihr_multi_render import PARTIAL_GENERATION, reconcile_generation
+from translations.mihr_multi_render import Reconciliation, reconcile_generation
 from translations.render_acknowledgement import PARTIAL_RENDER_STATUS, RENDER_PROOF_ENV
 from translations import environment_authority as authority
 from translations.environment_git import for_language
@@ -82,9 +82,9 @@ with TemporaryDirectory(prefix='.prewarmed-environment-', dir=lang.doctree_dir) 
         os.replace = stop_at_next_file
     result = reconcile_generation(app, app._mihr_multi, Path(os.environ[RENDER_PROOF_ENV]), Path(stage),
                                   environment_git=store, authoritative=authoritative, environment_seed=pin)
-    if not result:
+    if result is Reconciliation.DECLINED:
         sys.exit(84)
-    if result == PARTIAL_GENERATION:
+    if result is Reconciliation.PARTIAL:
         sys.exit(PARTIAL_RENDER_STATUS)
     if mode in ('exit-after', 'git-exit-before-ack'):
         os._exit(83)

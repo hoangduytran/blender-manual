@@ -36,7 +36,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from translations.environment_git import LEGACY_HEAD as HEAD  # noqa: E402
-from translations.private_git import ZERO, sanitized_git_env  # noqa: E402
+from translations.git_command import sanitized_git_env  # noqa: E402
+from translations.private_git import ZERO  # noqa: E402
 
 OPTIONS = ('-c', 'core.fsync=all', '-c', 'core.fsyncMethod=fsync', '-c', 'core.logAllRefUpdates=false',
            '-c', 'core.hooksPath=' + os.devnull, '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',

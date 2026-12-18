@@ -151,3 +151,13 @@ def test_parent_inside_the_checkout_is_refused(setup):
     checkout, _, _ = setup
     with pytest.raises(ValueError, match='separate'):
         MihrRepository(checkout / 'private', checkout)
+
+
+def test_git_failures_name_the_subcommand(setup):
+    """A failed command names its subcommand, not the work tree path before it."""
+    _, _, repo = setup
+    repo.record('vi', paths('vi'), build=BUILD)
+    with pytest.raises(RuntimeError, match=r'^Git cat-file failed'):
+        repo._git('cat-file', 'blob', '0' * 40)
+    with pytest.raises(ValueError, match='subcommand'):
+        repo._git('--no-pager', 'status')
