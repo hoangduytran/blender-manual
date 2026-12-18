@@ -363,10 +363,19 @@ MIHR): en visible median 504 ms, Find answering the new text at a median
 of 622 ms; vi 2,824 ms and fr 2,968 ms (native). The publication now takes
 165–170 ms in the fork (was ~125 ms; the Find index costs ~45 ms here).
 
-The page-to-Find gap (121 ms in `english-run13`) is the Find request's
-own duration, not a torn view: `english-run14` records when the answering
-request was sent, and it was sent 1.2–1.5 ms after the page was first seen
-with the new text in every round (`find_ms.asked`).
+The page-to-Find gap (121 ms in `english-run13`) is not a torn view.
+Until `native_commit`, the server serves English pages from the snapshot
+taken by `native_begin` (`ServingState._page` reads `state.fallback`), and
+`native_commit` installs the new Find view and ends the snapshot under the
+same lock. The new text therefore cannot appear before Find.
+
+The measurements agree:
+- `english-run14` and `english-run19` record when the answering Find
+  request was sent: 1.2–1.9 ms after the page first showed the new text,
+  in every round (`find_ms.asked`).
+- Those requests take about 120 ms, sent while vi and fr are rendering.
+  A Find request sent once the server is idle takes 4.0–18.2 ms
+  (`english-run19`, `find_ms.idle_request_ms`, 11 rounds).
 
 ## 6e. Fourth review (0a0085fff) (P71)
 
@@ -382,7 +391,7 @@ page still serves it:
 
 | Run | MIHR saves | first page en / Find (median) | second page en | first still found and served |
 | --- | --- | --- | --- | --- |
-| `english-run16` | 16 of 20 | 495 / 618 ms | 901 ms | 5 of 5 rounds |
+| `english-run16` | 16 of 20 | 499 / 620 ms | 911 ms | 5 of 5 rounds |
 | `english-run17` | 16 of 20 | 510 / 630 ms | 902 ms | 5 of 5 rounds |
 
 The 4 native saves in each run are round 0, before the renderer is warm.
@@ -392,12 +401,20 @@ byte-identical to the warm native build. Copies of the native and final
 index are kept (`searchindex.native.js.gz`, `searchindex.final.js.gz`).
 `after-build` reads nothing.
 
-In `english-run16`, `searchindex.js` did **not** match the pre-run
-checksum; both pages did. The pre-run copy was not kept, so the cause is
-unknown. A native build after touching both sources produced bytes
-identical to the MIHR final index, and so did a fresh sync and warm build.
-The script now keeps both copies, and `english-run17` matched. **Recorded
-as unexplained.**
+In `english-run16`, `searchindex.js` did not match the pre-run checksum;
+both pages did. **Settled: the pre-run index was stale.**
+- Runs 11, 13, 14 and 16 started from index `5b8768f8ddb6`.
+- Between run16 and run17, `interface/undo_redo` was rebuilt with no
+  source change, and run17 started from `8eb2e4644c49`.
+- Rebuilding only `interface/undo_redo` natively now, then only
+  `interface/selecting`, each reads one source and leaves the index at
+  `8eb2e4644c49`.
+- The MIHR final index of run16 equalled that native rebuild.
+
+So `5b8768f8ddb6` was not what native Sphinx writes for the current
+sources once `undo_redo` is read again. The single-page runs never re-read
+`undo_redo`, which is why they matched it. The script now keeps both
+copies of the index.
 
 Open:
 - The second page takes about 0.9 s to show, against 0.5 s for the first.
@@ -417,7 +434,32 @@ Open:
   English publication starts. Changing that is mihr.git maintenance,
   which has a single owner, so it is left as a finding for that owner.
   It is not changed here.
-- An interrupted publication under LiveHTML.
+
+## 6f. Interrupted publication under LiveHTML (`english-run19`)
+
+`english_edit.py --interrupt` waits for the watcher's hold of the served
+view (`MIHR synchronized native snapshot en`), which comes just before the
+renderer is asked. After a delay that varies by round, from 0 to 207 ms
+in 23 ms steps, it SIGKILLs the English renderer and its publishing fork.
+Only this run's processes are killed: they are matched by this checkout's
+`prewarmed_sphinx.py --english`. The publication itself takes 150–200 ms.
+
+| Rounds | Delay | What was killed | Result |
+| --- | --- | --- | --- |
+| 1–7 | 23–161 ms | the renderer and its fork, mid-publication | `incomplete response`, native fallback in the same batch; the edit is visible (1.26–1.43 s) |
+| 8–9 | 184–207 ms | the renderer only; the fork had finished | published by MIHR (183 ms); visible in 0.65–0.67 s |
+| 10 | 0 ms | the renderer and its fork | native fallback; visible in 1.24 s |
+| undo saves | — | (no renderer yet) | native |
+
+Final state: the page and `searchindex.js` are byte-identical to the
+native warm build, and `after-build` reads nothing. RST and catalogues are
+unchanged. Every edit showed its text and was found by Find.
+
+This is SIGKILL of the processes, not power loss. Neither `cleanup()` nor
+a `finally` block runs in a killed process. Recovery rests on the
+publication order (§6): the environment is replaced last, so a kill
+before that leaves the page outdated by Sphinx's own rule, and the native
+fallback reads it again.
 
 ## 7. Next increments
 

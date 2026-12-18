@@ -97,6 +97,36 @@ class EnglishEdit:
     def served(self, lang: str, token: str) -> bool:
         return self.first.served(lang, token)
 
+    def interrupt(self, index: int, offset: int) -> dict:
+        """SIGKILL the English renderer and its publishing fork at a varying moment of the publication.
+
+        The moment is measured from the watcher's hold of the served view
+        (``MIHR synchronized native snapshot en``), which comes just before
+        the renderer is asked; the publication itself takes 150-200 ms.
+
+        Only processes this run started: the renderer's command line names
+        this checkout's ``prewarmed_sphinx.py --english``. ``cleanup()``
+        cannot run in a killed process; the watcher renders natively.
+        """
+        import signal
+        import subprocess
+
+        started = time.monotonic()
+        while 'MIHR synchronized native snapshot en' not in self.soak.text()[offset:]:
+            if time.monotonic() - started > 30:
+                return dict(after_ms=None, processes=0)
+            time.sleep(.002)
+        delay = (index * 23) % 230 / 1000
+        time.sleep(delay)
+        script = str(self.soak.checkout / 'tools' / 'translations' / 'prewarmed_sphinx.py')
+        found = subprocess.run(['pgrep', '-f', f'{script} --english'], capture_output=True, text=True).stdout.split()
+        for pid in found:
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        return dict(after_ms=round(delay * 1000), processes=len(found))
+
     def second_page(self, index: int, token: str) -> dict:
         second = f'enedit{index:04d}y'
         saved = time.monotonic()
@@ -115,6 +145,7 @@ class EnglishEdit:
         offset = len(self.soak.text())
         saved = time.monotonic()
         self.first.edit(token)
+        killed = self.interrupt(index, offset) if self.opts.interrupt else None
         visible, found = {}, {}
         while (len(visible) < len(LANGUAGES) or 'en' not in found and time.monotonic() - saved < 30) and time.monotonic() - saved < 120:
             for lang in LANGUAGES:
@@ -134,6 +165,10 @@ class EnglishEdit:
                     found['page_first'] = 'en' in visible
             time.sleep(.01)
         self.soak.wait(self.soak.idle, 300, f'round {index} idle')
+        # One Find request while the server is idle, for the request's own duration.
+        asked = time.monotonic()
+        self.soak.served_places('en', token)
+        found['idle_request_ms'] = round((time.monotonic() - asked) * 1000, 1)
         two = self.second_page(index, token) if self.second is not None else {}
         log = self.soak.text()[offset:]
         # Undo the edits and wait until every language serves the original again.
@@ -146,7 +181,7 @@ class EnglishEdit:
                     and time.monotonic() - restored < 120:
                 time.sleep(.01)
             self.soak.wait(self.soak.idle, 300, f'round {index} restore idle')
-        return dict(round=index, visible_ms=visible, find_ms=found, **two,
+        return dict(round=index, visible_ms=visible, find_ms=found, **two, killed=killed,
                     renders=re.findall(r'STAGE6 render acknowledged (\w+)', log),
                     mihr=len(re.findall(r'MIHR (?:durable|multi-document) .*?acknowledged', log)),
                     native_snapshots=re.findall(r'MIHR synchronized native snapshot (\w+)', log),
@@ -170,6 +205,8 @@ def main() -> None:
     parser.add_argument('out', type=Path)
     parser.add_argument('--page', required=True)
     parser.add_argument('--second', help='a second page, edited while the first stays edited')
+    parser.add_argument('--interrupt', action='store_true',
+                        help='SIGKILL the English renderer at a varying moment after each first-page save')
     parser.add_argument('--rounds', type=int, default=10)
     parser.add_argument('--pause', type=float, default=1.0)
     parser.add_argument('--build-root', default='build/tests')
