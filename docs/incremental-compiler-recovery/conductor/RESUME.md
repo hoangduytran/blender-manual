@@ -15,12 +15,12 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | --- | --- |
 | Publication rule | Every qualified increment is committed, pushed and verified on origin before it is reported, with full SHA + GitHub URL (permanent rule in CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md, 2026-12-17) |
 | Architectural principle | MIHR is a rendering optimization, not a language processor (permanent, all languages; CONDUCTOR-AUTONOMOUS-EXECUTION-POLICY.md) |
-| Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-18 03:05 UTC) to contain CP-4 increment 3 `ab536d183` and every earlier commit |
+| Branch / last verified commit | `feature/new_make_for_foreign_languages`; origin verified (git fetch, 2026-12-18 03:21 UTC) to contain CP-5 page limit `52f143cae` and every earlier commit |
 | Active stage | Checkpoint 3 (eligibility). Steps 1–2 structural and step 6 admonitions (`4b5eed461`) qualified; architectural correction P28 in force. 2026-12-17: structure-by-structure work stopped at Hoang's request; generic marker-based rendering investigated and verified at Full Manual scale (LEDGER P30, `MARKER-INVESTIGATION.md`), not yet live. Permanent rule added: marker identity (policy). |
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
 | CP3A baseline | `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/eligibility-baseline.json` (Reduced Manual) and `eligibility-full-manual.json` (Full Manual doctrees): eligible now vi 841 / 48,372 translated (1.74 %), fr 331 / 44,005 (0.75 %); first blocking reason definition_list, stale_location, inline_markup, heading, admonition |
-| Next actions | CP-4 increments 1–3 done (P36–P38). Waiting on Hoang: marker switch default, parallel-languages switch default, per-document fallback, Full Manual run. |
+| Next actions | CP-4 increments 1–3 and CP-5 "All" limit done (P36–P39). Waiting on Hoang: marker switch default, parallel-languages default, per-document fallback, Full Manual run. CP-6 onward have no written scope yet beyond their names. |
 | Open items carried | 367 ms vi Git commit (P16); vi 404 for ≈180 ms while an override is removed under LiveHTML (P21); stale French locations (P18); queue outliers 2.0/4.7 ms; B8; B10 |
 | Outstanding user decisions | P4, P9, Q3, B8 fix, P14 (see LEDGER) |
 
