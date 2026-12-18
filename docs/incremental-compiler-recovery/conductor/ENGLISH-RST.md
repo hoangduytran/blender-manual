@@ -606,6 +606,73 @@ Order: re-wraps (case 1) first, then untranslated text (case 3). Case 2
 
 This section is design input; nothing of it is implemented yet.
 
+## 6h. Translations after an English edit: how the translated build state constrains it
+
+What reading the code established (review conditions of §6g):
+
+1. **Catalogue authority (condition 1).** A translated page is rendered
+   from its own shard (`.i18n_shards/locale/<lang>/LC_MESSAGES/<doc>.mo`).
+   `smart_mo_compile` assigns each message to shards by the PO's `#:`
+   locations (`_msgid_to_locations`, `_resolve_location`). So a new msgid
+   that is translated for another page, but not listed for this one, is
+   **not** translated on this page natively either. The decision must look
+   up the page's own shard, the way Sphinx's Locale transform does: a
+   message is translated when the catalogue returns a non-empty text
+   different from the msgid. Fuzzy entries are never compiled. A pending
+   compile shows as a non-empty render ticket, or as a receipt whose
+   `input_signature` differs from the PO's (the check `_start_render`
+   makes for prewarmed renders). Either one means native.
+2. **Shards and direct-common (condition 3).** Shards depend on the PO and
+   on the layout of RST paths (`_hash_shard_layout`), not on page text.
+   `.direct-common.json` lists static resources (`prepared_tree`), not
+   messages. A text edit changes neither.
+3. **Tickets and receipts (condition 2).** A translated render goes
+   through `render_acknowledgement.run_sphinx`. That needs `ticket.json`
+   in the proof directory, written by `i18n_shards._start_render` at
+   `builder-inited` under `render_lock`, plus a completion marker for each
+   ticket document. For an RST-only batch the ticket normally holds no
+   document (no PO change is pending), so nothing is acknowledged.
+4. **Environment Git, the hard part.** With authoritative environment Git,
+   the default in the soak lane, a translated environment is published
+   through pins (`mihr_multi_render.reconcile_generation`,
+   `_stage_environment`, `environment_authority`). The single-document
+   prewarmed path refuses outright under authoritative Git
+   (`prewarmed_sphinx._child`: `return 1`). Replacing a translated
+   `environment.pickle` directly, as the English adapter does, would
+   bypass the pin. Pins belong to the mihr.git maintenance owner.
+5. **English environment Git (found while reading).** English keeps a Git
+   baseline, but no pins (`bootstrap_environment_git`). After a native
+   English render the watcher refreshes that baseline (`code not in
+   renderers`). After a MIHR English publication the English renderer is
+   kept, so the baseline is **not** refreshed. A restart after a MIHR
+   English publication therefore starts from an older baseline. That is
+   safe as far as I can see, because it holds an older read time and the
+   page is read again, but it costs a re-read. Refreshing it costs about
+   250 ms (`fast_import`) on the critical path. **Question for review.**
+
+**Proposed increments:**
+- **T1, non-authoritative lane only** (`BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE=0`,
+  the pickled-environment lane): a warm translated renderer per language
+  with the same structure as the English one. It runs through
+  `run_sphinx`, so `ticket.json` is written by `builder-inited`. It refuses
+  when the ticket is not empty or the PO signature differs. Each paragraph
+  is decided by §6g:
+  - same msgid: keep the translated node, and move only its line;
+  - translated in the page's shard: refuse;
+  - otherwise: the English node, marked `translated=False`.
+
+  REPEAT records are re-extracted from the patched tree and must equal a
+  native read's (to be probed). Reading hints are refused, as for English.
+  Publication: doctree, page, `searchindex.js`, then the environment last.
+  Translated Find stays as today: `publish_search` after "render
+  acknowledged", from the PO and sources. Under authoritative Git, T1
+  refuses, so vi and fr stay native.
+- **T2, authoritative lane:** publish the translated environment through
+  a pin. This needs the mihr.git owner's design. Not started.
+
+Order inside T1: same-msgid re-wraps first, then untranslated text; the
+already-translated case stays native.
+
 ## 7. Next increments
 
 
