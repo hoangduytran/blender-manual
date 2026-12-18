@@ -91,6 +91,9 @@ class IncrementalCompilerTests(unittest.TestCase):
                                                            no_intersphinx=True, live=True, environment_git=True)
         cfg = compiler.ShardRunConfig.from_build_config(config, 'vi')
         self.assertTrue(cfg.catalogue_in_git and not self.cfg.catalogue_in_git)
+        # No private repository exists here at all (Git unavailable or set
+        # aside after damage): the compiler never reads one.
+        self.assertFalse(any(self.root.rglob('*.git')))
         fast = IncrementalCompiler(cfg)
         self.assertTrue(fast.prime())
         self.change('Generation in Git')
@@ -106,9 +109,14 @@ class IncrementalCompilerTests(unittest.TestCase):
         with patch('sys.stdout'):
             self.assertEqual(compiler._main_shard(cfg), 0)
         self.assertFalse(cfg.snapshot_path.exists())
-        # Without private Git the copy is the baseline again.
+        # Without private Git the copy is the baseline again. Disabling Git
+        # after the copy was retired loses nothing: the compiler's baseline is
+        # its receipt and cache, the changed document's shard is rewritten
+        # (Sphinx outdates a page by its own shard's MO, not by the copy), and
+        # the missing copy is written again.
         self.change('Generation without Git')
         self.compile()
+        self.assertEqual(self.translations('x').gettext('Plain text.'), 'Generation without Git')
         self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.po.read_bytes())
 
     def test_grouped_noncontiguous_save_and_restore_publish_one_shard(self):

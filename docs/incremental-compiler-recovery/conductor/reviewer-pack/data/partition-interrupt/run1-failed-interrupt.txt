@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 211, in <module>
+    main()
+    ~~~~^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 203, in main
+    report = tool.check()
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 159, in check
+    facts['restart_answer_s'] = round(self.start_first_answer(name), 2)
+                                      ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 112, in start_first_answer
+    self.wait(answers, 3600, 'LiveHTML answering')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/soak.py", line 147, in wait
+    raise RuntimeError(f'LiveHTML exited {self.proc.returncode} while waiting for {what}')
+RuntimeError: LiveHTML exited 1 while waiting for LiveHTML answering

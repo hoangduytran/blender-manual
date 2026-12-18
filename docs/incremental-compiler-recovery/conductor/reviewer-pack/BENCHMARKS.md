@@ -153,6 +153,30 @@ synchronized publisher keeps the served view in memory; whether a restart
 reads the lagging file before re-establishing the view is not yet checked.
 In the pickled-environment lane (partition3) the file was current.
 
+### Mixed-generation interruption and restart (P52)
+
+`data/partition-interrupt/partition-interrupt.json` (script
+`run-partition-interrupt.sh`, pickled-environment lane, partition on, refused
+page `interface/undo_redo`). Each point: an edit in vi and fr, SIGKILL of the
+LiveHTML process group when vi's output shows the point, restart.
+
+| Kill point | Reached after save (ms) | Children stopped (s) | Restart to first answer (s) | First answer and idle consistent |
+|---|---|---|---|---|
+| MIHR preparation | 360 | 0.16 | 8.4 | yes |
+| Partition decided | 346 | 0.16 | 7.9 | yes |
+| Served view held | 396 | 0.17 | 8.0 | yes |
+| Eligible pages published | 573 | 0.92 | 8.1 | yes |
+| Eligible pages acknowledged | 672 | 0.91 | 8.1 | yes |
+| Native reading | 1,373 | 0.74 | 7.4 | yes |
+| Native writing | 1,272 | 0.33 | 7.2 | yes |
+| Native acknowledged | 1,412 | 0.00 | 13.0 | yes |
+| Published | 2,268 | 0.00 | 6.4 | yes |
+
+"Consistent": every edited page serves the new catalogue (no page old while
+another is new), and the served Find returns exactly the edited pages for the
+new token and nothing for the previous one. A kill lands at or just after the
+line that names the point (5 ms poll plus signal delivery).
+
 **Checks that passed in every MIHR run:** the conventional-build oracle (the
 page HTML and doctree byte-identical to an ordinary build of the same
 sources: `oracle-*.out`, `"ok": true`). Pages identical across a restart.
