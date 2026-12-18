@@ -3,10 +3,12 @@
 from collections import defaultdict
 from pathlib import Path
 from gettext import GNUTranslations
+import os
 
 from docutils import nodes
 from sphinx.util.nodes import extract_messages
 
+from common.constants import ENV_MIHR_MARKERS
 from translations.mihr_fragment import FragmentUpdate
 from translations.mihr_parse import occurrence_copy, parsed_once
 from translations.mihr_paragraph_group import (
@@ -160,6 +162,45 @@ def _splice(page, table, replacements):
     return b''.join(parts), dict(updated)
 
 
+def _marker_fragments(app, doc, source_root, sources, table, changes, patches, page):
+    """CP-3 M1: new elements from Sphinx's whole-document render, located by markers.
+
+    The old element of each occurrence is its bound byte range (the element
+    plus the whitespace Sphinx wrote after it). Every occurrence of a message
+    must render to the same new element (the table splices per message), and
+    the spliced page must contain exactly the body Sphinx writes for the new
+    doctree.
+    """
+    from translations.mihr_marker_render import marked_elements
+
+    def locate(tree):
+        return {identity: [node for _, _, node in rows]
+                for identity, rows in _occurrences(tree, source_root, sources, changes).items()}
+
+    rendered = marked_elements(app, doc, app.config.language, 'prepare', locate, patches)
+    if rendered is None:
+        return None
+    body, elements = rendered
+    fragments = {}
+    for identity, new in elements.items():
+        rows = table[identity]
+        if len(set(new)) != 1 or len(new) != len(rows):
+            return None
+        olds = {page[row[3]:row[4]] for row in rows}
+        if len(olds) != 1:
+            return None
+        old, = olds
+        element = old.rstrip(b' \n')
+        tail = old[len(element):]
+        new = new[0].encode('utf-8') + tail
+        if new == old:
+            return None
+        fragments[identity] = (patches[identity].astext(), old, new)
+    spliced = _splice(page, table, fragments)
+    if spliced is None or spliced[0].count(body.encode('utf-8')) != 1:
+        return None
+    return fragments
+
 def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, changes, *, browser, profile):
     """Check the whole document and prepare a single page and tree in memory."""
     with profile.span('validate_paragraph_table', doc=doc):
@@ -173,7 +214,8 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
         found = _occurrences(tree, source_root, sources, changes)
     if found.keys() != changes.keys():
         return None
-    replacements, fragments = [], {}
+    replacements, fragments, patches = [], {}, {}
+    markers = os.environ.get(ENV_MIHR_MARKERS) == '1'
     with profile.span('validate_and_render_fragments', doc=doc, messages=len(changes)):
         for identity, (before, after) in changes.items():
             occurrences = found[identity]
@@ -190,15 +232,23 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
                            or node.get('translated') is not True
                            for (source, line, node), row in zip(occurrences, expected, strict=True))):
                 return None
+            patches[identity] = patch
+            replacements.extend((node, occurrence_copy(patch)) for _, _, node in occurrences)
+            if markers:
+                continue
             old = render_paragraph(app.builder, before_text)
             new = render_paragraph(app.builder, patch.astext())
             if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):
                 return None
             fragments[identity] = (patch.astext(), old, new)
-            replacements.extend((node, occurrence_copy(patch)) for _, _, node in occurrences)
     with profile.span('read_html', doc=doc) as observed:
         page = page_path.read_bytes()
         observed['bytes'] = len(page)
+    if markers:
+        with profile.span('marker_render', doc=doc, messages=len(changes)):
+            fragments = _marker_fragments(app, doc, source_root, sources, table, changes, patches, page)
+        if fragments is None:
+            return None
     with profile.span('splice_html', doc=doc):
         assembled = _splice(page, table, fragments)
     if assembled is None:

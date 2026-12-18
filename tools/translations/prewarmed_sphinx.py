@@ -24,7 +24,7 @@ if __name__ == '__main__':
 
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
-from common.constants import ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE
+from common.constants import ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_MARKERS
 from translations.mihr_profile import RenderProfile
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
@@ -503,6 +503,9 @@ def _work(code, channel):
                     raise
             else:
                 sidebar = SidebarCache(app)
+        if os.environ.get(ENV_MIHR_MARKERS) == '1':
+            from translations.mihr_marker_render import warm
+            warm(app)
         _send(channel, {'ready': True})
 
         for request in stream:

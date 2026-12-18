@@ -206,7 +206,8 @@ structure:
 2. **M2 – structures for free:** admit any translated node whose element is
    marked (list items, captions, table cells, terms, field names), keeping the
    dependency gate (§5) for headings, captions with numbering, terms and
-   targets. Measure realized coverage on the Full Manual.
+   targets. Measure realized coverage on the Reduced Manual (Full Manual runs
+   need Hoang's approval first).
 3. **M3 – inline markup:** authoritative node update plus reference resolution,
    then the same marker splice.
 4. **M4 – Selection/Page/All partitioning** (§6) with per-document fallback.
@@ -221,3 +222,40 @@ dependency-aware multi-document marking, and native, using measured costs.
 - `tests/conductor/marker_probe.py` — fixture of every structure.
 - `tests/conductor/marker_scan.py` — whole-build scan through Sphinx's pipeline.
 - `tests/conductor/parser_ranges.py` — html.parser ranges, lxml round trip, text locator.
+
+
+## 9. M1 result (2026-12-18): live marker path for the current scope
+
+Switch `BF_LIVEHTML_MIHR_MARKERS=1` (off by default; the fragment path is unchanged
+when it is off). In the multi-document path (`mihr_multi_occurrences.prepare_document`)
+the new element of every changed occurrence now comes from Sphinx's whole-document
+render (`mihr_marker_render.marked_elements`: `get_and_resolve_doctree`, image
+post-processing, the builder's own translator, markers on the changed occurrences).
+The old element is the bound byte range. Authority check: after splicing, the page
+must contain exactly once the body Sphinx writes for the new doctree, a stronger
+check than before (every unchanged byte of the body is also proved).
+
+Performance finding: each request runs in a freshly forked worker, whose first
+render compiled Pygments lexer regexes and loaded the mimetypes tables
+(35–65 ms cold against ≈11 ms warm). `warm()` does this once in the prewarmed
+parent. Resolving a document in the parent is not possible (a `doctree-resolved`
+hook needs per-request state); that attempt made every save fall back to native
+safely and is kept as evidence.
+
+Same cohort as step 6 (3 documents, 6 fragments, 30 rounds vi+fr), same machine
+conditions, back to back:
+
+| | Fragment path (control) | Marker path (M1) |
+|---|---|---|
+| Native saves | 0 | 0 |
+| Ack vi median / P95 / max (ms) | 367 / 408 / 485 | 370 / 417 / 489 |
+| Ack fr median / P95 / max (ms) | 648 / 700 / 838 | 659 / 718 / 889 |
+| Batch median (ms) | 198 | 213 |
+| Marker render per document (median) | — | 4.4–7.7 ms |
+| Oracle bound and marker (body, doctree, self-contained) | identical | identical |
+
+So M1 costs about 15 ms per three-document batch (+7 %) and 1–2 % of
+acknowledgement, in exchange for structure-independent rendering. Restart
+identical, rollback verified, idle [0,0], PO checksums unchanged; 318
+translation and LiveHTML tests pass with the switch on, full suite with it off.
+Evidence `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m1/` (run 4) and `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m1-control/`; runs 1–3 kept under `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m1/`.

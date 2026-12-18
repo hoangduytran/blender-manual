@@ -2,7 +2,7 @@
 
 Read this first when continuing the multilingual Manual development. Then read [LEDGER.md](LEDGER.md) and the master design package.
 
-## Active work and continuation procedure (keep current; updated 2026-12-17 23:40 UTC)
+## Active work and continuation procedure (keep current; updated 2026-12-18 00:10 UTC)
 
 **Rule: an interrupted agent must be able to continue from this section alone.**
 Standing instructions: `tests/project_files/CONDUCTOR-RESUME-PROGRAM.md` (program, Hoang's words) and
@@ -20,7 +20,7 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
 | CP3A baseline | `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/eligibility-baseline.json` (Reduced Manual) and `eligibility-full-manual.json` (Full Manual doctrees): eligible now vi 841 / 48,372 translated (1.74 %), fr 331 / 44,005 (0.75 %); first blocking reason definition_list, stale_location, inline_markup, heading, admonition |
-| Next actions | M1 live marker path for the current scope behind a switch, qualified against the fragment path (soak, oracle, acknowledgement latency); M2 any node with its own marked element plus the dependency gate; M3 inline markup via Sphinx's own node update; M4 Selection/Page/All partitioning (only semantically changed messages; per-document fallback). Keep the fragment path until M1 qualifies. |
+| Next actions | M1 done (LEDGER P31, switch off by default). M2: admit any translated node whose element is marked (list items, captions, table cells, terms, field names) with the dependency gate for headings, numbered captions, terms and targets; measure realized coverage on the Reduced Manual only (Full Manual needs Hoang's approval). Then M3 inline markup, M4 Selection/Page/All partitioning. |
 | Open items carried | 367 ms vi Git commit (P16); vi 404 for ≈180 ms while an override is removed under LiveHTML (P21); stale French locations (P18); queue outliers 2.0/4.7 ms; B8; B10 |
 | Outstanding user decisions | P4, P9, Q3, B8 fix, P14 (see LEDGER) |
 
