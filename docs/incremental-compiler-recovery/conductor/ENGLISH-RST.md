@@ -191,6 +191,36 @@ mtime rule instead); whether the cached doctree check in point 1 is
 strong enough on a coarse-timestamp volume (the racy-timestamp guard of
 `catalogue_capture` applies).
 
+## 6b. Publication from a warm application (P67)
+
+`tools/translations/mihr_english.py`, `publish_edit(app, doc, old, new,
+stage, environment)` implements points 1, 4 and 5 of §6 for one page,
+outside LiveHTML: it refuses unless the environment's read time of the
+page is later than the old capture's modification time and the source is
+still the new capture; applies the adapter's patches to the cached
+doctree; refuses a paragraph that would gain a reading hint or a changed
+REPEAT record; stages the doctree, the page (Sphinx's own HTML writer, from
+the patched doctree) and the native search index (`NativeIndexUpdate`, as
+the translated publication); then replaces the doctree, the page and the
+index, fsyncs their directories, and replaces the environment (the page's
+read time set to now) last. Each destination must still be the revision it
+was when staging began.
+
+Tests (`tests/translations/test_mihr_english.py`, 8, each against native
+Sphinx on a fresh project): for four kinds of paragraph edit the published
+page and `searchindex.js` are byte-identical to a fresh native build of the
+edited source; a following native incremental build reads nothing again
+and leaves the page as published; a failure just before the environment is
+replaced leaves the edit to the next native build, which reads the page
+again and writes the native page; a heading edit writes nothing; a doctree
+older than the captured source is refused.
+
+`mihr_authoritative._pickle_doctree` is now public (`pickle_doctree`):
+the English publication and `mihr_multi_render` both use it (no private
+cross-module name). `repeatable_builder._build_context` is still a private
+name used across modules (here and in `mihr_multi_render`), recorded for
+the consolidation audit.
+
 ## 7. Next increments
 
 
@@ -204,10 +234,9 @@ strong enough on a coarse-timestamp volume (the racy-timestamp guard of
    the English render, only the source and their own catalogues. Expected
    to bring vi and fr close to the English time. Measure with the same
    harness.
-2. Wire the adapter into LiveHTML: an English save whose page the
-   adapter accepts is published through the common MIHR publication
-   (staged doctree, page, environment freshness, native index, Find,
-   hex markers); everything else renders natively as today. Then the
+2. Wire `publish_edit` into LiveHTML: the resident capture of each
+   English page's last rendered source, a prewarmed English renderer, and
+   Find; everything the adapter refuses renders natively as today. Then the
    translations: a changed msgid with no entry in a language's catalogue
    renders the new English text there too (the same patch); one with an
    entry renders natively.

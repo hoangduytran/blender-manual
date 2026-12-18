@@ -21,7 +21,7 @@ from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
     gains_reading_hint,
-    NATIVE_INDEX, _baseline_current, _index_terms, _pickle_doctree, _replace_leaves,
+    NATIVE_INDEX, _baseline_current, _index_terms, pickle_doctree, _replace_leaves,
 )
 from translations.mihr_multi_occurrences import prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, _versions
@@ -229,7 +229,7 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
 
 def _stage_native_tree(app, doc, paths, stage, index, tree, profile):
     with profile.span('stage_doctree', doc=doc):
-        _write_stage(stage / 'tree', paths['doctree'], lambda stream: _pickle_doctree(tree, stream), profile)
+        _write_stage(stage / 'tree', paths['doctree'], lambda stream: pickle_doctree(tree, stream), profile)
     with profile.span('calculate_native_index_terms', doc=doc):
         index.add(app, doc, tree)
     app.env._pickled_doctree_cache.pop(doc, None)

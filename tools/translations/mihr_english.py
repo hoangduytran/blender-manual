@@ -1,0 +1,176 @@
+"""Publish an English paragraph-text edit from a warm Sphinx application (owner 16:33 UTC).
+
+The RST adapter (``mihr_rst_edit``) turns a writer's save into paragraph
+patches. This module applies them to the page's cached doctree and
+publishes the result the way the translated MIHR publication does, with
+one difference that follows from English having no compile receipt: the
+durable record is Sphinx's own rule that a source modified after the
+environment's read time is read again.
+
+Order (``ENGLISH-RST.md`` §6):
+
+1. stage the doctree, the page (written by Sphinx's own HTML writer from
+   the patched doctree) and the native search index;
+2. replace the doctree, then the page, then the index, and fsync their
+   directories;
+3. replace the environment, with the page's read time set to now, last.
+
+A failure or crash before step 3 leaves the environment's read time older
+than the source's modification time, so the next native build reads the
+page again. Every destination is checked against the revision it had when
+staging began; a change meanwhile raises and nothing later is replaced.
+
+Anything the adapter refuses raises :class:`~translations.mihr_rst_edit.Refused`
+before a file is written.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import pickle
+import time
+
+from translations import catalogue_capture
+from translations.compiler_receipt import fsync_directory
+from translations.mihr_authoritative import NATIVE_INDEX, gains_reading_hint, pickle_doctree
+from translations.mihr_multi_render import NativeIndexUpdate
+from translations.mihr_rst_edit import Refused, paragraph_patches
+from translations.mihr_rst_index import resolve
+
+
+@dataclass(frozen=True)
+class Published:
+    """What one English edit published."""
+
+    doc: str
+    paragraphs: int
+    page_bytes: int
+    index_changed: bool
+    milliseconds: float
+
+
+def _stat(path: Path):
+    try:
+        return catalogue_capture.signature(path)
+    except FileNotFoundError:
+        return None
+
+
+def _stage(path: Path, destination: Path, write) -> None:
+    with path.open('xb') as stream:
+        if destination.exists():
+            os.fchmod(stream.fileno(), destination.stat().st_mode & 0o777)
+        write(stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _replace(staged: Path, target: Path, before) -> None:
+    if _stat(target) != before:
+        raise RuntimeError(f'{target} changed while the English edit was staged')
+    os.replace(staged, target)
+
+
+def _check_repeat(app, doc: str, tree) -> None:
+    if 'repeatable_builder' not in app.extensions:
+        return
+    from repeatable_builder import _build_context, extract_repeatable_records
+
+    if extract_repeatable_records(tree, _build_context(app, doc)) != app.env.repeatable_records.get(doc):
+        raise Refused(f'Native REPEAT output would change for {doc}')
+
+
+def _write_page(app, doc: str, tree, target: Path) -> None:
+    """Sphinx's own writer, from *tree*, into *target* instead of the page."""
+    from sphinx.util.docutils import LoggingReporter
+
+    builder, env = app.builder, app.env
+    # A doctree loaded from its pickle, as Sphinx's own get_doctree prepares it.
+    tree.settings.env = env
+    tree.reporter = LoggingReporter(str(env.doc2path(doc)))
+    resolved = env.get_and_resolve_doctree(doc, builder, tags=builder.tags, doctree=tree)
+    handle_page = builder.handle_page
+
+    def staged(pagename, addctx, templatename='page.html', *, outfilename=None, event_arg=None):  # noqa: ARG001
+        if pagename != doc:
+            raise RuntimeError(f'Unexpected page {pagename} written for {doc}')
+        return handle_page(pagename, addctx, templatename, outfilename=str(target), event_arg=event_arg)
+
+    builder.handle_page = staged
+    try:
+        builder.prepare_writing({doc})
+        builder.write_doc_serialized(doc, resolved)
+        builder.write_doc(doc, resolved)
+    finally:
+        builder.handle_page = handle_page
+    if not target.is_file():
+        raise RuntimeError(f'Sphinx did not write the page of {doc}')
+
+
+def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_capture.Capture,
+                 stage: Path, environment: Path) -> Published:
+    """Publish *doc*'s change from *old* to *new* through the warm *app*.
+
+    *old* is the capture of the source the cached doctree was read from: the
+    environment's read time of *doc* must be later than its modification
+    time. *new* is the current source. *stage* is an empty directory on the
+    output's device; *environment* is the pickled environment to replace.
+    """
+    started = time.perf_counter()
+    env = app.env
+    source = Path(env.doc2path(doc))
+    read_us = env.all_docs.get(doc)
+    if read_us is None or read_us * 1000 <= old.signature[3]:
+        raise Refused(f'The cached doctree of {doc} may not be the captured source')
+    if catalogue_capture.signature(source) != new.signature:
+        raise Refused(f'{doc} changed again')
+    tree = env.get_doctree(doc)
+    patches = paragraph_patches(app, doc, tree, old.data, new.data)
+    if any(gains_reading_hint(patch.node) for patch in patches):
+        raise Refused(f'A changed paragraph of {doc} gains a reading hint')
+    for patch in patches:
+        resolve(tree, patch.path).replace_self(patch.node)
+    _check_repeat(app, doc, tree)
+
+    out = Path(app.outdir)
+    targets = {'tree': Path(app.doctreedir) / f'{doc}.doctree', 'page': Path(builder_page(app, doc)),
+               'index': out / NATIVE_INDEX, 'environment': environment}
+    before = {name: _stat(path) for name, path in targets.items()}
+    if before['tree'] is None or before['environment'] is None:
+        raise Refused(f'{doc} has no cached doctree or environment')
+
+    _stage(stage / 'tree', targets['tree'], lambda stream: pickle_doctree(tree, stream))
+    serialized = (stage / 'tree').read_bytes()
+    _write_page(app, doc, pickle.loads(serialized), stage / 'page')
+    index = None
+    if app.builder.search and before['index'] is not None:
+        index = NativeIndexUpdate(targets['index'], before['index'], {doc})
+        index.add(app, doc, pickle.loads(serialized))
+        if not index.stage(stage / 'index', targets['index']):
+            index = None
+    # The environment records the page as read now, so a native build does
+    # not read it again; it is staged last and replaced last.
+    env.all_docs[doc] = time.time_ns() // 1_000
+    env._pickled_doctree_cache.pop(doc, None)
+    env._write_doc_doctree_cache.pop(doc, None)
+    _stage(stage / 'environment', environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
+    if catalogue_capture.signature(source) != new.signature:
+        raise Refused(f'{doc} changed while it was published')
+
+    _replace(stage / 'tree', targets['tree'], before['tree'])
+    _replace(stage / 'page', targets['page'], before['page'])
+    if index is not None:
+        _replace(stage / 'index', targets['index'], before['index'])
+    for directory in {targets['tree'].parent, targets['page'].parent, out}:
+        fsync_directory(directory)
+    _replace(stage / 'environment', environment, before['environment'])
+    fsync_directory(environment.parent)
+    return Published(doc, len(patches), targets['page'].stat().st_size, index is not None,
+                     (time.perf_counter() - started) * 1000)
+
+
+def builder_page(app, doc: str) -> str:
+    """The page Sphinx's HTML builder writes for *doc*."""
+    return str(app.builder.get_output_path(doc))

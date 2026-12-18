@@ -225,7 +225,7 @@ def _write_owned(path, before, write):
             stage.unlink(missing_ok=True)
 
 
-def _pickle_doctree(tree, stream):
+def pickle_doctree(tree, stream):
     # Use the on-disk representation from Sphinx 9.1 Builder.write_doctree.
     tree.reporter = None
     tree.transformer = None
@@ -278,7 +278,7 @@ def reconcile_fragment(app, fragment, directory):
     html_ready = time.perf_counter()
 
     doctree_stream = io.BytesIO()
-    _pickle_doctree(update.doctree, doctree_stream)
+    pickle_doctree(update.doctree, doctree_stream)
     doctree_bytes = doctree_stream.getvalue()
     # Native Find publication is independent. Keep Sphinx's shipped search
     # index coherent as well, by recalculating only this document's body terms.

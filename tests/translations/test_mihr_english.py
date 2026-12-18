@@ -1,0 +1,168 @@
+"""English paragraph edits published from a warm Sphinx application, against native Sphinx.
+
+Each test builds a small project, edits a paragraph, publishes the edit
+through ``mihr_english.publish_edit`` from a Sphinx application opened on
+the existing environment (as a prewarmed renderer is), and compares with
+native Sphinx:
+
+- the published page equals the page a fresh native build of the edited
+  project writes;
+- a following native incremental build reads nothing again and leaves the
+  page as published;
+- a failure before the environment is replaced leaves the edit to the next
+  native build, which reads the page again.
+"""
+
+from pathlib import Path
+import tempfile
+
+import pytest
+from sphinx.application import Sphinx
+
+from translations import catalogue_capture  # pyright: ignore
+from translations import mihr_english  # pyright: ignore
+from translations.mihr_rst_edit import Refused  # pyright: ignore
+
+INDEX = '''\
+Project
+=======
+
+.. toctree::
+
+   page
+'''
+
+PAGE = '''\
+****
+Page
+****
+
+First paragraph with *emphasis*.
+
+- A list item.
+
+Term
+   Definition text.
+
+Last paragraph.
+'''
+
+
+def make(root: Path, page: str) -> Path:
+    source = root / 'src'
+    source.mkdir(parents=True)
+    (source / 'conf.py').write_text("project = 'p'\nhtml_last_updated_fmt = None\n", encoding='utf-8')
+    (source / 'index.rst').write_text(INDEX, encoding='utf-8')
+    (source / 'page.rst').write_text(page, encoding='utf-8')
+    return source
+
+
+def app_for(root: Path, *, fresh=False) -> Sphinx:
+    source = root / 'src'
+    return Sphinx(source, source, root / 'html', root / 'doctrees', 'html', status=None, warning=None,
+                  freshenv=fresh)
+
+
+def native_build(page: str) -> Path:
+    root = Path(tempfile.mkdtemp(prefix='native-'))
+    make(root, page)
+    app = app_for(root, fresh=True)
+    app.build(force_all=True)
+    return root / 'html'
+
+
+def native_page(page: str) -> bytes:
+    return (native_build(page) / 'page.html').read_bytes()
+
+
+@pytest.fixture
+def built(tmp_path):
+    make(tmp_path, PAGE)
+    app = app_for(tmp_path, fresh=True)
+    app.build(force_all=True)
+    source = tmp_path / 'src' / 'page.rst'
+    old = catalogue_capture.read(source)
+    return tmp_path, source, old
+
+
+def edit(source: Path, old: str, new: str) -> catalogue_capture.Capture:
+    text = source.read_text(encoding='utf-8').replace(old, new, 1)
+    staged = source.with_suffix('.tmp')
+    staged.write_text(text, encoding='utf-8')
+    staged.replace(source)
+    return catalogue_capture.read(source)
+
+
+def publish(root: Path, old, new):
+    warm = app_for(root)
+    stage = Path(tempfile.mkdtemp(prefix='stage-', dir=root / 'doctrees'))
+    return mihr_english.publish_edit(warm, 'page', old, new, stage, root / 'doctrees' / 'environment.pickle')
+
+
+@pytest.mark.parametrize('old, new', [
+    ('First paragraph with *emphasis*.', 'First paragraph, now with *more emphasis*.'),
+    ('- A list item.', '- A list item, edited.'),
+    ('   Definition text.', '   Definition text, edited with ``code``.'),
+    ('Last paragraph.', 'Last paragraph, edited.'),
+])
+def test_the_published_page_equals_a_native_build_of_the_edited_source(built, old, new):
+    root, source, before = built
+    after = edit(source, old, new)
+    published = publish(root, before, after)
+    assert published.paragraphs == 1
+    native = native_build(source.read_text(encoding='utf-8'))
+    assert (root / 'html' / 'page.html').read_bytes() == (native / 'page.html').read_bytes()
+    assert published.index_changed
+    assert (root / 'html' / 'searchindex.js').read_bytes() == (native / 'searchindex.js').read_bytes()
+
+
+def test_a_following_native_build_reads_nothing_again(built):
+    root, source, before = built
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    publish(root, before, after)
+    page = (root / 'html' / 'page.html').read_bytes()
+    native = app_for(root)
+    read_time = native.env.all_docs['page']
+    native.build()
+    assert native.env.all_docs['page'] == read_time  # not read again
+    assert (root / 'html' / 'page.html').read_bytes() == page
+
+
+def test_a_failure_before_the_environment_leaves_the_edit_to_native_sphinx(built, monkeypatch):
+    root, source, before = built
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    environment = root / 'doctrees' / 'environment.pickle'
+    original = mihr_english._replace
+
+    def crash(staged, target, version):
+        if target == environment:
+            raise OSError('simulated failure before the environment is replaced')
+        return original(staged, target, version)
+
+    monkeypatch.setattr(mihr_english, '_replace', crash)
+    with pytest.raises(OSError):
+        publish(root, before, after)
+    monkeypatch.undo()
+    native = app_for(root)
+    read_time = native.env.all_docs['page']
+    native.build()
+    assert native.env.all_docs['page'] != read_time  # read again
+    assert (root / 'html' / 'page.html').read_bytes() == native_page(source.read_text(encoding='utf-8'))
+
+
+def test_a_structural_edit_writes_nothing(built):
+    root, source, before = built
+    files = {path: path.read_bytes() for path in (root / 'html' / 'page.html', root / 'doctrees' / 'page.doctree',
+                                                  root / 'doctrees' / 'environment.pickle')}
+    after = edit(source, 'Page\n****', 'Paper\n*****')
+    with pytest.raises(Refused):
+        publish(root, before, after)
+    assert {path: path.read_bytes() for path in files} == files
+
+
+def test_a_doctree_older_than_the_captured_source_is_refused(built):
+    root, source, _ = built
+    stale = edit(source, 'Last paragraph.', 'Changed without a render.')
+    after = edit(source, 'Changed without a render.', 'Changed again.')
+    with pytest.raises(Refused, match='may not be'):
+        publish(root, stale, after)
