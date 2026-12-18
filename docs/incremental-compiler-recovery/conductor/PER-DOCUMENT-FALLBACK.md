@@ -190,7 +190,14 @@ durability operation:**
 1. Lower compression for the baseline blob only (`core.compression`
    for that `fast-import`): in a scratch repository level 1 takes 37 ms
    against 78 ms at the default, for 0.79 MB instead of 0.65 MB.
-   Compaction recompresses later.
+   Compaction recompresses later. **Measured live (run 10 against run 9,
+   n = 10 each, same lane):** `fast-import` for the baseline 163 → 120 ms
+   (vi median), stored bytes 651 → 788 KB, Git time per save 479 → 429 ms,
+   but visible publication unchanged within noise (2,536 → 2,552 ms vi,
+   2,867 → 2,879 ms fr) and durable acknowledgement unchanged (1,773 →
+   1,804 ms). Not adopted: no visible gain for 21% more bytes per save.
+   The experiment (levels passed to that one `fast-import`) was not
+   committed; data `reviewer-pack/data/partition-auth-run10-compression1`.
 2. Skip the 24 ms unpickle (P95 243 ms) in `bootstrap`: it loads the whole
    environment only to list `all_docs` for the freshness records.
 3. Take the commit off the publication path. Tried in P59 and reverted:
