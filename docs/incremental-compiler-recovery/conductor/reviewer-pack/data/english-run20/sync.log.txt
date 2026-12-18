@@ -1,0 +1,8 @@
+{
+  "catalogues": "untouched",
+  "implementation_changed": [
+    "build_files/extensions/search_index_builder.py"
+  ],
+  "moved_aside": [],
+  "sources_changed": []
+}

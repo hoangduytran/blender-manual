@@ -1,0 +1,95 @@
+append different 149
+append refused 2
+blank-inside refused 81
+delete-line different 30
+delete-line refused 10
+first-word different 149
+first-word refused 2
+indent refused 81
+mid-markup different 134
+mid-markup refused 16
+rewrap different 79
+rewrap refused 2
+two-paragraphs different 116
+two-paragraphs refused 32
+refused append 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused blank-inside 81 A blank line inside paragraph N would split it
+refused delete-line 10 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused first-word 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused indent 81 The indentation of paragraph N changed
+refused mid-markup 9 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused mid-markup 7 The marker of paragraph N changed
+refused rewrap 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs 25 Changed lines N are outside one validated paragraph
+refused two-paragraphs 4 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs 3 The lines around paragraph N changed
+adapter ms per edit: median 1.55, max 45.93
+--- addons/node_wrangler:6 append
+--- adapter
++++ native
+@@ -4,3 +4,3 @@
+             Trình Thao Tác Nút [Node Wrangler]
+-    <paragraph>
++    <paragraph translated="0">
+         Node Wrangler provides various tools that help you to work with nodes quickly and efficiently. oracletoken
+--- addons/node_wrangler:6 first-word
+--- adapter
++++ native
+@@ -4,3 +4,3 @@
+             Trình Thao Tác Nút [Node Wrangler]
+-    <paragraph>
++    <paragraph translated="0">
+         Oracle Node Wrangler provides various tools that help you to work with nodes quickly and efficiently.
+--- addons/node_wrangler:6 mid-markup
+--- adapter
++++ native
+@@ -4,3 +4,3 @@
+             Trình Thao Tác Nút [Node Wrangler]
+-    <paragraph>
++    <paragraph translated="0">
+         Node Wrangler provides various tools that help you "quoted" 
+--- addons/node_wrangler:6 two-paragraphs
+--- adapter
++++ native
+@@ -4,3 +4,3 @@
+             Trình Thao Tác Nút [Node Wrangler]
+-    <paragraph>
++    <paragraph translated="0">
+         Node Wrangler provides various tools that help you to work with nodes quickly and efficiently. oracletoken
+@@ -12,3 +12,3 @@
+             <list_item>
+-                <paragraph>
++                <paragraph translated="0">
+                     Open Blender and go to 
+--- addons/node_wrangler:12 append
+--- adapter
++++ native
+@@ -14,3 +14,3 @@
+             <list_item>
+-                <paragraph>
++                <paragraph translated="0">
+                     Open Blender and go to 
+--- addons/node_wrangler:12 first-word
+--- adapter
++++ native
+@@ -14,3 +14,3 @@
+             <list_item>
+-                <paragraph>
++                <paragraph translated="0">
+                     Oracle Open Blender and go to 
+--- addons/node_wrangler:12 mid-markup
+--- adapter
++++ native
+@@ -14,3 +14,3 @@
+             <list_item>
+-                <paragraph>
++                <paragraph translated="0">
+                     Open Blender and go to "quoted" 
+--- addons/node_wrangler:13 append
+--- adapter
++++ native
+@@ -25,3 +25,3 @@
+             <list_item>
+-                <paragraph>
++                <paragraph translated="0">
+                     Search "Node Wrangler" and check the 

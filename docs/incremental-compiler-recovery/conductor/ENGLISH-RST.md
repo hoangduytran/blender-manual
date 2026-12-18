@@ -315,6 +315,13 @@ Live runs (`tests/conductor/english_edit.py`, `scripts/run-english.sh`,
 | `english-run11` (9 rounds after warm-up) | 18 of 20 | **490 / 509 ms** | 2,804 | 2,961 |
 
 The two native saves are the first round, before the renderer is warm.
+
+**Qualification of the 0.5 s figure:** it is the time of a save made
+**after a pause**: each round starts 4 s after the previous one went idle.
+A save made straight after the previous one went idle shows in about
+**0.9 s** (the second page of `english-run16` and `english-run17`, §6e).
+The 0.4 s difference is spent waiting for the source-snapshot repository's
+locks before the English publication starts.
 The publication itself takes 123–139 ms in the fork. vi and fr are still
 native (point 6, next); they are faster than the baseline because the
 English render no longer holds them up.
@@ -376,6 +383,14 @@ The measurements agree:
 - Those requests take about 120 ms, sent while vi and fr are rendering.
   A Find request sent once the server is idle takes 4.0–18.2 ms
   (`english-run19`, `find_ms.idle_request_ms`, 11 rounds).
+- **It is the first search on a newly installed index, not load.**
+  `english-run20` repeats the answering search at once, still while vi and
+  fr render: the repeat takes 0.7–0.8 ms in every round
+  (`find_ms.again_ms`), against about 122 ms for the first.
+- So the first search after each commit pays about 120 ms of lazy setup on
+  the new resident index. Running one search inside `native_commit`, before
+  the view is published, would move that cost before visibility. That is
+  a possible follow-up, not done here.
 
 ## 6e. Fourth review (0a0085fff) (P71)
 
@@ -406,9 +421,11 @@ both pages did. **Settled: the pre-run index was stale.**
 - Runs 11, 13, 14 and 16 started from index `5b8768f8ddb6`.
 - Between run16 and run17, `interface/undo_redo` was rebuilt with no
   source change, and run17 started from `8eb2e4644c49`.
-- Rebuilding only `interface/undo_redo` natively now, then only
-  `interface/selecting`, each reads one source and leaves the index at
-  `8eb2e4644c49`.
+- Rebuilding only `interface/undo_redo` natively, then only
+  `interface/selecting`: each rebuild reads exactly one source, and the
+  hash taken after each one is `8eb2e4644c49`
+  (`data/english-index-settle/searchindex-per-rebuild.txt`, which
+  replaces the single hash taken after both).
 - The MIHR final index of run16 equalled that native rebuild.
 
 So `5b8768f8ddb6` was not what native Sphinx writes for the current
@@ -455,11 +472,92 @@ Final state: the page and `searchindex.js` are byte-identical to the
 native warm build, and `after-build` reads nothing. RST and catalogues are
 unchanged. Every edit showed its text and was found by Find.
 
+**Fixed kill points (review of 5b09b3934).** In the live run above no kill
+provably landed after a file was replaced: every fallback read the page
+again. `test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result`
+now covers those points directly. The publication runs in a forked child,
+as in the renderer, and the child SIGKILLs itself right after `os.replace`
+of each destination in turn: the doctree, the page, `searchindex.js`,
+`searchindex.pkl.gz` and the environment (5 cases). A native incremental
+build follows, then:
+- killed before the environment was replaced (4 cases): the page is read
+  again;
+- killed after it (1 case): nothing is read;
+- in every case: the page, `searchindex.js` and the English Find records
+  equal those of native incremental Sphinx from the same start, record
+  for record and in the same order.
+
+The test found an ordering difference, which is now fixed. Native Sphinx
+re-reads a page by purging it first, so the page's Find records move to
+the end of the environment's store. `document_records` replaced the
+records in place, so the Find index held the same records in a different
+order. It now removes the page's records and inserts them again, exactly
+as native Sphinx does.
+
+**Kill of the whole LiveHTML, then restart (`english-run20`, last
+round).** 80 ms after the served-view hold, the harness SIGKILLs the
+LiveHTML process group: the watcher, the server, the renderers and the
+publishing fork. The publication had not finished. LiveHTML is then
+started again.
+- The startup build read `interface/selecting` again in en, vi and fr,
+  because the environment had not been replaced.
+- It served the saved text 8.08 s after the save (restart 7.7 s), and Find
+  answered it at 8.22 s.
+- Final state: the page and `searchindex.js` are byte-identical to native,
+  and `after-build` reads nothing. RST and catalogues are unchanged.
+
 This is SIGKILL of the processes, not power loss. Neither `cleanup()` nor
 a `finally` block runs in a killed process. Recovery rests on the
 publication order (§6): the environment is replaced last, so a kill
 before that leaves the page outdated by Sphinx's own rule, and the native
 fallback reads it again.
+
+## 6g. Translations after an English edit: the probe (design input)
+
+`scripts/rst_edit_oracle.py --language vi` applies the English adapter's
+patch to the **vi** cached doctree and compares it with native Sphinx's vi
+read of the edited source. Its setup: the Reduced Manual, the checkout's vi
+catalogue copied and compiled in the scratch root without fuzzy entries,
+3 paragraphs per page, the same eight edit kinds.
+
+| Edit | Equal | Different | Refused |
+| --- | --- | --- | --- |
+| append | 149 | 0 | 2 |
+| first-word | 149 | 0 | 2 |
+| mid-markup | 134 | 0 | 16 |
+| delete-line | 30 | 0 | 10 |
+| two-paragraphs | 116 | 0 | 32 |
+| **rewrap** | 0 | **79** | 2 |
+| blank-inside, indent (structural) | — | 0 accepted | 162 |
+
+These counts apply once the patched paragraph carries what Sphinx's Locale
+transform records for a message without a catalogue entry
+(`translated=False`). Without it, every accepted edit differed in that
+attribute only (first pass).
+
+**Rewrap is different by design, and it decides the vi and fr adapter.**
+The msgid is the paragraph's text with its line breaks normalized. Joining
+two lines therefore keeps the message, and native vi keeps the
+translation, while the patch shows English. For a translation, the patch
+must depend on the catalogue:
+1. **New msgid equal to the old one:** the translated page does not
+   change. Keep the translated node; only source positions move.
+2. **New msgid with a non-fuzzy catalogue entry:** render natively
+   (refuse), unless it is later shown that the translated text can be
+   parsed and patched as the PO adapter does.
+3. **New msgid with no entry, or only a fuzzy one:** the English patch,
+   marked `translated=False`. This is the 657 equal cases above.
+
+**Still open before implementation:**
+- the translated pipeline's own state: compile receipts, shard `.mo`, the
+  REPEAT records (`_check_repeat` applies to translated builds) and the
+  MIHR markers;
+- the translated renderers are discarded on any RST change today
+  (`invalidate_warm`);
+- fr is not probed yet;
+- the probe compares doctrees, not pages and Find.
+
+This section is design input for review; nothing of it is implemented.
 
 ## 7. Next increments
 

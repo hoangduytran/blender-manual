@@ -255,6 +255,9 @@ def document_records(app, docname: str, doctree):
     if not store:
         return None
     lang = app.config.language or DEFAULT_LANGUAGE
+    # As native Sphinx re-reads a page (``env-purge-doc``, then
+    # ``doctree-read``): its records move to the end of the store.
+    store.pop(docname, None)
     store[docname] = extract_occurrences(doctree, docname, lang, _rel_source_factory(app))
     return aggregate([occ for occs in store.values() for occ in occs])
 

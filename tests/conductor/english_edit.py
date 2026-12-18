@@ -97,6 +97,28 @@ class EnglishEdit:
     def served(self, lang: str, token: str) -> bool:
         return self.first.served(lang, token)
 
+    def kill_and_restart(self, index: int, offset: int) -> dict:
+        """SIGKILL the whole LiveHTML process group during the English publication, then start LiveHTML again.
+
+        Nothing of the killed run cleans up; the new LiveHTML's startup
+        build must serve the saved text, and Find must answer it.
+        """
+        import signal
+
+        started = time.monotonic()
+        while 'MIHR synchronized native snapshot en' not in self.soak.text()[offset:]:
+            if time.monotonic() - started > 30:
+                raise TimeoutError('no English publication to interrupt')
+            time.sleep(.002)
+        time.sleep(.08)  # inside the 150-200 ms publication
+        published = 'MIHR English edit published' in self.soak.text()[offset:]
+        os.killpg(self.soak.proc.pid, signal.SIGKILL)
+        self.soak.proc.wait(30)
+        self.soak.proc = None
+        restart = self.soak.start(f'english-restart-{index}')
+        return dict(killed_group_after_ms=80, published_before_kill=published,
+                    restart_s=round(restart, 1))
+
     def interrupt(self, index: int, offset: int) -> dict:
         """SIGKILL the English renderer and its publishing fork at a varying moment of the publication.
 
@@ -146,6 +168,8 @@ class EnglishEdit:
         saved = time.monotonic()
         self.first.edit(token)
         killed = self.interrupt(index, offset) if self.opts.interrupt else None
+        if self.opts.restart_kill and index == self.opts.rounds - 1:
+            killed = self.kill_and_restart(index, offset)
         visible, found = {}, {}
         while (len(visible) < len(LANGUAGES) or 'en' not in found and time.monotonic() - saved < 30) and time.monotonic() - saved < 120:
             for lang in LANGUAGES:
@@ -161,6 +185,11 @@ class EnglishEdit:
                     found['en'] = round((time.monotonic() - saved) * 1000, 1)
                     # When the answering request was sent: Find was ready by then at the latest.
                     found['asked'] = round((asked - saved) * 1000, 1)
+                    # The same search again at once: a second slow answer means load,
+                    # a fast one means the first search on a newly committed index.
+                    again = time.monotonic()
+                    self.soak.served_places('en', token)
+                    found['again_ms'] = round((time.monotonic() - again) * 1000, 1)
                     # Find before the page would be a torn view.
                     found['page_first'] = 'en' in visible
             time.sleep(.01)
@@ -205,6 +234,8 @@ def main() -> None:
     parser.add_argument('out', type=Path)
     parser.add_argument('--page', required=True)
     parser.add_argument('--second', help='a second page, edited while the first stays edited')
+    parser.add_argument('--restart-kill', action='store_true',
+                        help='in the last round, SIGKILL LiveHTML during the English publication and start it again')
     parser.add_argument('--interrupt', action='store_true',
                         help='SIGKILL the English renderer at a varying moment after each first-page save')
     parser.add_argument('--rounds', type=int, default=10)

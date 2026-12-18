@@ -1,0 +1,128 @@
+append equal 149
+append refused 2
+blank-inside refused 81
+delete-line equal 30
+delete-line refused 10
+first-word equal 149
+first-word refused 2
+indent refused 81
+mid-markup equal 134
+mid-markup refused 16
+rewrap different 79
+rewrap refused 2
+two-paragraphs equal 116
+two-paragraphs refused 32
+refused append 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused blank-inside 81 A blank line inside paragraph N would split it
+refused delete-line 10 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused first-word 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused indent 81 The indentation of paragraph N changed
+refused mid-markup 9 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused mid-markup 7 The marker of paragraph N changed
+refused rewrap 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs 25 Changed lines N are outside one validated paragraph
+refused two-paragraphs 4 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs 3 The lines around paragraph N changed
+adapter ms per edit: median 1.51, max 43.26
+--- addons/rigify/feature_sets:6 rewrap
+--- adapter
++++ native
+@@ -4,16 +4,20 @@
+             Các Bộ Chức Năng [Feature Sets]
+-    <paragraph translated="0">
+-        Rigify allows third party developers to implement sub-addons, called 
+-        <emphasis>
+-            Feature Sets
+-        ,
+-        which can provide new 
++    <paragraph translated="1">
++        <abbreviation explanation="Lắp Ráp Giàn Điều Khiển">
++            Rigify
++         cho phép các nhà phát triển bên thứ ba triển khai các trình bổ sung phụ, được gọi là '
+--- addons/rigify/feature_sets:14 rewrap
+--- adapter
++++ native
+@@ -33,5 +33,4 @@
+             <definition>
+-                <paragraph translated="0">
+-                    This feature set provides the original Rigify rigs by Nathan Vegdahl, minimally ported
+-                    and repackaged to work without switching Rigify to legacy mode. Note that their names were changed, so meta-rigs designed for legacy mode aren't directly compatible.
++                <paragraph translated="1">
++                    Bộ chức năng này cung cấp các giàn điều khiển Rigify gốc của Nathan Vegdahl, được chuyển đổi và đóng gói lại ở mức tối thiểu để chạy mà không cần chuyển Rigify về chế độ đời cũ. Tên các giàn đã thay đổi nên các giàn điều khiển mẫu được thiết kế cho chế độ đời cũ không tương thích trực tiếp.
+         <definition_list_item>
+--- addons/rigify/index:40 rewrap
+--- adapter
++++ native
+@@ -25,6 +25,6 @@
+                 Phát Triển [Development]
+-        <paragraph translated="0">
+-            Developer documentation is available on the 
+-            <reference name="Blender Developer Documentation" refuri="https://developer.blender.org/docs/features/animation/rigify/">
+-                Blender Developer Documentation
++        <paragraph translated="1">
++            Tài liệu dành cho nhà phát triển có sẵn tại 
++            <reference name="Tài Liệu Dành cho Nhà Phát Triển Blender (Blender Developer Documentation)" refuri="https://developer.blender.org/docs/features/animation/rigify/">
++                Tài Liệu Dành cho Nhà Phát Triển Blender (Blender Developer Documentation)
+             .
+--- addons/rigify/introduction:6 rewrap
+--- adapter
++++ native
+@@ -4,6 +4,4 @@
+             Giới Thiệu [Introduction]
+-    <paragraph translated="0">
+-        Rigify helps automate the creation of character rigs. It is based around a building-block approach,
+-        where you build complete rigs out of smaller rig parts (e.g. arms, legs, spines, fingers...).
+-        The rig parts are currently few in number, but as more rig parts are added to Rigify it should become more and more capable of rigging a large variety of characters and creatures.
++    <paragraph translated="1">
++        Rigify giúp tự động hóa việc kiến tạo giàn điều khiển cho nhân vật. Công cụ dùng cách lắp ghép: dựng giàn điều khiển hoàn chỉnh từ các bộ phận nhỏ hơn (ví dụ cánh tay, chân, cột sống, ngón tay...). Hiện số bộ phận còn ít, nhưng khi có thêm bộ phận trong Rigify thì công cụ sẽ ngày càng có khả năng tạo giàn điều khiển cho nhiều thể loại nhân vật và sinh vật đa dạng hơn.
+     <paragraph translated="1">
+--- addons/rigify/introduction:11 rewrap
+--- adapter
++++ native
+@@ -6,5 +6,4 @@
+         Rigify giúp tự động hóa việc kiến tạo giàn điều khiển cho nhân vật. Công cụ dùng cách lắp ghép: dựng giàn điều khiển hoàn chỉnh từ các bộ phận nhỏ hơn (ví dụ cánh tay, chân, cột sống, ngón tay...). Hiện số bộ phận còn ít, nhưng khi có thêm bộ phận trong Rigify thì công cụ sẽ ngày càng có khả năng tạo giàn điều khiển cho nhiều thể loại nhân vật và sinh vật đa dạng hơn.
+-    <paragraph translated="0">
+-        Rigify also operates on the principle that once a rig is created, that rig should no longer need Rigify.
+-        This means you can always distribute rigs created with Rigify to people who do not have it and the rigs will still function completely.
++    <paragraph translated="1">
++        Rigify còn dựa trên nguyên tắc là giàn điều khiển sau khi sinh tạo không cần Rigify để hoạt động. Vì vậy, có thể chia sẻ giàn tạo bằng Rigify cho người không cài trình bổ sung và giàn vẫn hoạt động đầy đủ.
+     <paragraph translated="1">
+--- addons/rigify/introduction:15 rewrap
+--- adapter
++++ native
+@@ -8,4 +8,4 @@
+         Rigify còn dựa trên nguyên tắc là giàn điều khiển sau khi sinh tạo không cần Rigify để hoạt động. Vì vậy, có thể chia sẻ giàn tạo bằng Rigify cho người không cài trình bổ sung và giàn vẫn hoạt động đầy đủ.
+-    <paragraph translated="0">
+-        It is important to note that Rigify only automates the creation of the rig controls and bones. It does not attach the rig to a mesh, so you still have to do skinning etc. yourself.
++    <paragraph translated="1">
++        Lưu ý rằng Rigify chỉ tự động hóa việc sinh tạo bộ điều khiển và xương của giàn mà thôi. Rigify không gắn giàn vào khung lưới, nên bạn vẫn phải tự bọc da và thực hiện các bước liên quan.
+     <section ids="main-features" names="main\ features những\ chức\ năng\ chính\ [main\ features]">
+--- addons/rigify/metarigs:8 rewrap
+--- adapter
++++ native
+@@ -21,7 +21,7 @@
+         <list_item>
+-            <paragraph translated="0">
+-                Define the 
++            <paragraph translated="1">
++                Xác định 
+                 <pending_xref refdoc="addons/rigify/metarigs" refdomain="std" refexplicit="1" reftarget="bpy.types.bonecollection.rigify_ui_row" reftype="ref" refwarn="1">
+                     <inline classes="xref std std-ref">
+-                        Rigify bone collection UI
++                        giao diện người dùng cho bộ sưu tập xương Rigify (Rigify bone collection UI)
+                 , 
+@@ -29,4 +29,4 @@
+--- addons/rigify/rig_features:6 rewrap
+--- adapter
++++ native
+@@ -4,7 +4,7 @@
+             Các Tính Năng của Giàn Điều Khiển Sinh Tạo [Generated Rig Features]
+-    <paragraph translated="0">
+-        After human rig generation a new armature named 
++    <paragraph translated="1">
++        Sau khi sinh tạo giàn điều khiển hình người thì một khung rối mới có tên 
+         <literal>
+             rig
+-         will be added to your scene. This is the character rig you have generated from the human meta-rig and will contain all the features.
++         sẽ được thêm vào cảnh. Đây là giàn điều khiển nhân vật được sinh tạo từ giàn điều khiển mẫu hình người, với đầy đủ các tính năng.
+     <section ids="common-features" names="common\ features các\ chức\ năng\ thông\ thường\ [common\ features]">

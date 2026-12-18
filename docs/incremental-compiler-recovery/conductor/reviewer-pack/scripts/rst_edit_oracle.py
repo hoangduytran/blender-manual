@@ -1,6 +1,12 @@
 """English RST adapter against native Sphinx, paragraph by paragraph (owner 16:33 UTC).
 
-Usage: python rst_edit_oracle.py <checkout> <scratch root> [--per-page N]
+Usage: python rst_edit_oracle.py <checkout> <scratch root> [--per-page N] [--language vi]
+
+With ``--language``, the cached doctree and the native read are those of
+the translated build (the checkout's catalogues copied into the scratch
+root, compiled there by Sphinx): the probe for an English edit's patch
+applied to a translation, where a changed msgid has no catalogue entry and
+so renders the new English text.
 
 Copies the checkout's English sources (``tests/manual``) into
 ``<scratch root>/src`` and builds them once with plain Sphinx (no managed
@@ -86,6 +92,7 @@ def main():
     parser.add_argument('checkout', type=Path)
     parser.add_argument('scratch', type=Path)
     parser.add_argument('--per-page', type=int, default=0)
+    parser.add_argument('--language', default='en')
     opts = parser.parse_args()
     checkout, scratch = opts.checkout.resolve(), opts.scratch.resolve()
     sys.path.insert(0, str(checkout / 'build_files' / 'extensions'))
@@ -99,10 +106,22 @@ def main():
     source = scratch / 'src'
     if not source.exists():
         shutil.copytree(checkout / 'tests' / 'manual', source, symlinks=True)
+    lang = opts.language
+    overrides = {'language': lang, 'shared_assets_enabled': '0'}
+    if lang != 'en':
+        locale = scratch / 'locale'
+        if not locale.exists():
+            shutil.copytree(checkout / 'tests' / 'locale' / lang, locale / lang)
+            # The Manual's configuration turns Sphinx's own .mo writer off
+            # (``gettext_auto_build = False``): compile the copy here, without
+            # fuzzy entries, as the Manual's strict policy installs them.
+            from sphinx.util.i18n import CatalogInfo
+            CatalogInfo(str(locale / lang / 'LC_MESSAGES'), 'blender_manual', 'utf-8').write_mo(lang)
+        overrides.update(locale_dirs=[str(locale)], gettext_compact='blender_manual')
     outcome, reasons, examples, timing = collections.Counter(), collections.Counter(), [], []
     with patch_docutils(source), docutils_namespace():
-        app = Sphinx(str(source), str(source), str(scratch / 'en'), str(scratch / '.doctrees' / 'en'), 'html',
-                     confoverrides={'language': 'en', 'shared_assets_enabled': '0'}, status=None,
+        app = Sphinx(str(source), str(source), str(scratch / lang), str(scratch / '.doctrees' / lang), 'html',
+                     confoverrides=overrides, status=None,
                      warning=None, freshenv=False)
         if not app.env.all_docs:
             app.build(force_all=True)
@@ -140,6 +159,12 @@ def main():
                         continue
                     timing.append((time.perf_counter() - started) * 1000)
                     for patch in patches:
+                        if lang != 'en':
+                            # What Sphinx's Locale transform records for a
+                            # message with no catalogue entry (the edits add
+                            # a token, so the new msgid has none): the
+                            # translated adapter must do the same.
+                            patch.node['translated'] = False
                         resolve(tree, patch.path).replace_self(patch.node)
                     path.write_bytes(new)
                     try:

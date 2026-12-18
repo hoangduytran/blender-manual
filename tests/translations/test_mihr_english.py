@@ -276,12 +276,17 @@ def records(root):
 
 
 def test_the_english_find_index_equals_a_native_build_of_the_edited_source(tmp_path):
-    """The resident Find reads ``searchindex.pkl.gz`` at the native commit: it must hold the new text."""
+    """The resident Find reads ``searchindex.pkl.gz`` at the native commit: it must hold the new text.
+
+    Compared with native incremental Sphinx from the same start, record for
+    record and in order (a re-read page's records move to the end).
+    """
     page = build(tmp_path / 'warm', PAGE)
     before = catalogue_capture.read(page)
     after = edit(page, 'Last paragraph.', 'Last paragraph, edited for Find.')
     publish(tmp_path / 'warm', before, after)
-    build(tmp_path / 'native', page.read_text(encoding='utf-8'))
+    edit(build(tmp_path / 'native', PAGE), 'Last paragraph.', 'Last paragraph, edited for Find.')
+    app_for(tmp_path / 'native').build()
     assert any(r['msgid'] == 'Last paragraph, edited for Find.' for r in records(tmp_path / 'warm'))
     assert records(tmp_path / 'warm') == records(tmp_path / 'native')
 
@@ -322,3 +327,60 @@ def test_a_warm_process_publishing_through_forks_keeps_each_page_published(tmp_p
     after.build()
     assert records(root) == records(tmp_path / 'native')  # the saved environment holds both edits too
     assert b'Last paragraph, first page.' in (root / 'html' / 'page.html').read_bytes()
+
+
+@pytest.mark.parametrize('killed_after', ['tree', 'page', 'index', 'find', 'environment'])
+def test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result(tmp_path, killed_after):
+    """SIGKILL at a fixed point: just after each destination is replaced.
+
+    The publication runs in a forked child, as in the renderer; the child
+    kills itself right after ``os.replace`` of the named destination. Then a
+    native incremental build must give the page and the English Find index
+    of a native build of the edited source. Before the environment is
+    replaced the page must be read again; after it, nothing is.
+    """
+    import os
+    import signal
+
+    root = tmp_path / 'warm'
+    page = build(root, PAGE)
+    out, doctrees = root / 'html', root / 'doctrees'
+    names = {out / 'page.html': 'page', doctrees / 'page.doctree': 'tree', out / 'searchindex.js': 'index',
+             out / 'searchindex.pkl.gz': 'find', doctrees / 'environment.pickle': 'environment'}
+    before = catalogue_capture.read(page)
+    after = edit(page, 'Last paragraph.', 'Last paragraph, edited before a kill.')
+    stage = Path(tempfile.mkdtemp(prefix='stage-', dir=doctrees))
+    # The reference: native incremental Sphinx from the same start (a fresh
+    # build orders the Find records differently: a re-read page's records
+    # move to the end of the environment's store).
+    reference = tmp_path / 'native'
+    edit(build(reference, PAGE), 'Last paragraph.', 'Last paragraph, edited before a kill.')
+    reference_app = app_for(reference)
+    read_time = reference_app.env.all_docs['page']
+    reference_app.build()
+    assert reference_app.env.all_docs['page'] != read_time  # incremental: read again
+    warm = app_for(root)
+    pid = os.fork()
+    if pid == 0:
+        try:
+            replace = os.replace
+
+            def killing(staged, target):
+                replace(staged, target)
+                if names.get(Path(target)) == killed_after:
+                    os.kill(os.getpid(), signal.SIGKILL)
+
+            os.replace = killing
+            mihr_english.publish_edit(warm, 'page', before, after, stage, doctrees / 'environment.pickle')
+        finally:
+            os._exit(3)  # not reached when the kill landed
+    assert os.waitpid(pid, 0)[1] == signal.SIGKILL
+
+    native = app_for(root)
+    read_time = native.env.all_docs['page']
+    native.build()
+    reread = native.env.all_docs['page'] != read_time
+    assert reread == (killed_after != 'environment')
+    for name in ('page.html', 'searchindex.js'):
+        assert (out / name).read_bytes() == (reference / 'html' / name).read_bytes(), name
+    assert records(root) == records(reference)  # in native incremental order too
