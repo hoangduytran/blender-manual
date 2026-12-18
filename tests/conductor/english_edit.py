@@ -201,13 +201,15 @@ class EnglishEdit:
             killed = self.kill_and_restart(index, offset, f'MIHR English edit published {self.opts.kill_before_find}',
                                            delay=0)
         visible, found = {}, {}
-        while (len(visible) < len(LANGUAGES) or any(lang not in found for lang in LANGUAGES)
-               and time.monotonic() - saved < 30) and time.monotonic() - saved < 120:
+        # Wait for English Find only: a translation's Find (built from the PO)
+        # does not answer the English words of an untranslated message, in
+        # native runs either (run22); it is recorded when it does.
+        while (len(visible) < len(LANGUAGES) or 'en' not in found and time.monotonic() - saved < 30) \
+                and time.monotonic() - saved < 120:
             for lang in LANGUAGES:
                 if lang not in visible and self.served(lang, token):
                     visible[lang] = round((time.monotonic() - saved) * 1000, 1)
             for lang in LANGUAGES[1:]:
-                # A translation's Find answers the English token of an untranslated message.
                 try:
                     places = lang not in found and self.soak.served_places(lang, token)
                 except (OSError, ValueError):

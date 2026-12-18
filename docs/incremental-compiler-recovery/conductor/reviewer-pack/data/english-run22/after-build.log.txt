@@ -1,0 +1,216 @@
+{
+  "languages": [
+    "en",
+    "vi",
+    "fr"
+  ],
+  "producer": "en",
+  "shared": {
+    "_images": {
+      "files": 184,
+      "copied": 0,
+      "reused": 184,
+      "removed": 0
+    },
+    "_static": {
+      "files": 39,
+      "copied": 0,
+      "reused": 39,
+      "removed": 0
+    }
+  },
+  "per_language": {
+    "en": {
+      "links_changed": 0,
+      "shared_copies": 0,
+      "direct_common": 223,
+      "overrides": 0
+    },
+    "vi": {
+      "links_changed": 0,
+      "shared_copies": 0,
+      "direct_common": 0,
+      "overrides": 0
+    },
+    "fr": {
+      "links_changed": 0,
+      "shared_copies": 0,
+      "direct_common": 0,
+      "overrides": 0
+    }
+  },
+  "manual_rst_read": 0,
+  "manual_html_written": 0,
+  "sphinx_invocations": 0,
+  "generated_static": {
+    "en": {
+      "initializations": 0,
+      "generated_writes": 0,
+      "files": 8,
+      "physical_paths_skipped": 0,
+      "reference": {
+        "available": false
+      }
+    },
+    "vi": {
+      "initializations": 0,
+      "generated_writes": 0,
+      "files": 9,
+      "physical_paths_skipped": 0,
+      "reference": {
+        "available": false
+      }
+    },
+    "fr": {
+      "initializations": 0,
+      "generated_writes": 0,
+      "files": 9,
+      "physical_paths_skipped": 0,
+      "reference": {
+        "available": false
+      }
+    }
+  },
+  "seconds": 0.024,
+  "sphinx_build_calls": 0
+}
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: no   intersphinx: cached-only (local)   jobs: 1
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION fingerprint: unchanged
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      environment_git: '/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run22/private' -> '<absent>'
+      jobs: 'auto' -> '1'
+      live: True -> False
+      server.open_browser: False -> True
+      server.port: 49564 -> 8000
+
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/en -j 1 -D language=en -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [en]... locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../../build/tests/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+0 added, 0 changed, 0 removed
+reading sources... 
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[search_index_builder] wrote 3938 records → /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/en/searchindex.pkl.gz
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/en.
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/translations/smart_mo_compile.py --build-config=/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.build_config.ca09a9446195.json --language=vi
+smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)
+COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "9e4533ba7f72caaa12b0a7e46ebfcba5d30fb2048681a3d12dc70581a824a4bf", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 9618120, "serialized_bytes": 9618120, "written_bytes": 0}}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/vi -j 1 -D language=vi -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 0 changed, 0 removed
+reading sources... 
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[repeatable_builder] inventory unchanged (1955 records across 56 docs); kept existing repeatable.pkl.gz + repeatable.po
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/vi.
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/translations/smart_mo_compile.py --build-config=/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.build_config.ca09a9446195.json --language=fr
+smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)
+COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "188190c5398baaca61da16943685a01734be35638f578860c2ccff8a3e1628a6", "language": "fr", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.translation_cache/fr.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 8962524, "serialized_bytes": 8962524, "written_bytes": 0}}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/fr -j 1 -D language=fr -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/fr -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [fr]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 0 changed, 0 removed
+reading sources... 
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in French (code: fr)... done
+dumping object inventory... done
+[repeatable_builder] inventory unchanged (1955 records across 56 docs); kept existing repeatable.pkl.gz + repeatable.po
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/fr.
+  [search-index] en: built by Sphinx (search_index_builder), skipping.
+  [search-index] Building search index: vi …
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/search/index_builder.py --po /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual --build /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/vi --lang vi --index-filename=searchindex.pkl.gz --compiled --reconcile-headings
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": true}
+SEARCH unchanged; index not written
+  [search-index] Building search index: fr …
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/search/index_builder.py --po /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/fr/LC_MESSAGES/blender_manual.po --rst /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual --build /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/fr --lang fr --index-filename=searchindex.pkl.gz --compiled --reconcile-headings
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": true}
+SEARCH unchanged; index not written

@@ -957,8 +957,8 @@ def run_live(args,config,launcher):
                     else:
                         asset_checksums.pop(code, None)
 
-        def discard_renderer(code):
-            for owned in (renderers, edit_renderers):
+        def discard_renderer(code, *, edits=True):
+            for owned in (renderers, edit_renderers) if edits else (renderers,):
                 worker = owned.pop(code, None)
                 if worker is not None:
                     worker.close()
@@ -967,7 +967,8 @@ def run_live(args,config,launcher):
             completed_po_inputs.clear()
             for code in tuple(renderers):
                 if not (one_source and english and code == 'en'):
-                    discard_renderer(code)
+                    # One edited page keeps a translation's English-edit renderer.
+                    discard_renderer(code, edits=not one_source)
             if not one_source:
                 for code in tuple(edit_renderers):
                     discard_renderer(code)
@@ -1158,6 +1159,11 @@ def run_live(args,config,launcher):
                             edit_published = status == 0
                         else:
                             print('MIHR English edit not attempted: no warm English renderer', flush=True)
+                    elif status is None and english and record.is_translated and not (
+                            source_only and not pending and code in edit_renderers):
+                        print(f'MIHR English edit not attempted for {code}: '
+                              f'{"no warm renderer" if source_only and not pending else "not a source-only batch"}',
+                              flush=True)
                     elif status is None and english and source_only and not pending and code in edit_renderers:
                         hold = (partial(serving_call, endpoint, 'native_begin', language=code)
                                 if endpoint and not startup_search else None)

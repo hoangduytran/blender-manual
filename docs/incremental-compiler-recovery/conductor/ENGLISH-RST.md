@@ -766,6 +766,67 @@ standing approval for autonomous development:
 | A page with no `.mo` at decision time skipped the catalogue re-check | `catalogue_candidates`: the existing files plus each locale directory's own path for the page's domain; `catalogue_versions` records an absent file as `None` | `test_a_catalogue_that_appears_during_the_publication_is_refused` |
 | No test of the watcher's sequence | The watcher's build is a closure of `run_live`, and its only end-to-end check is the live run. The harness now records, per round and per translation, whether the log follows hold, then publication, then acknowledgement, then the commit of page and Find (`english_edit.sequence`, unit-tested), plus `vi_page_first`/`fr_page_first`. A kill after a translation's publication and before its Find update (`--kill-before-find=vi`) is added to the live runs | `tests/conductor/test_english_edit_sequence.py`; live runs |
 
+### 6h-2b. Reduced Manual results for T1
+
+**Probe** (`rst_edit_oracle.py --language vi|fr --per-page 3`, through
+`translate_patches`; `data/vi-oracle/*-pass3-translate-patches.txt`):
+
+| | accepted, equal to native | different | refused |
+| --- | --- | --- | --- |
+| vi | 656 (79 re-wraps) | 0 | 226 |
+| fr | 657 (79 re-wraps) | 0 | 226 |
+
+The probe's catalogue is one compact 11 MB `.mo`, read on every edit, so
+the probe's adapter time (median 43 ms) is not the LiveHTML time. A shard
+holds only the page's messages.
+
+**A defect found by the first live run (run22).** The renderer never
+published. On each one-page batch, `invalidate_warm` discarded the
+translation's prewarmed PO renderer through `discard_renderer`, which now
+also closed the edit renderer. Corrected: `discard_renderer(code,
+edits=False)` for a one-page batch. The watcher now logs why a
+translation's English edit was not attempted.
+
+**Live runs** (`NONAUTH=1`, the pickled-environment lane; `ENGLISH=1`;
+`interface/selecting`; evidence `data/english-run25`, `-run26-killfind`,
+`-run27-two-restart`). Times are medians of rounds 1–9:
+
+| | en | vi | fr |
+| --- | --- | --- | --- |
+| run22, vi/fr native | 0.50 s | 2.79 s | 2.97 s |
+| run25, vi/fr through T1 | 0.50 s | **1.11 s** | **1.29 s** |
+
+- Every round followed the sequence: hold, publication, acknowledgement,
+  then the commit of page and Find (`order`: vi and fr true in all 10).
+  English Find never came before its page.
+- The vi and fr publication takes 120–145 ms. The rest of the translation's
+  time is its PO-built Find update and the languages' order (en, then vi,
+  then fr).
+- Each round's restore save (back to the original text, whose message is
+  translated) was refused and rendered natively, as designed: 10 times in
+  vi and 10 in fr.
+- Finally, the page, `searchindex.js` and `searchindex.pkl.gz` of vi and fr,
+  and the English page and index, equal the native warm build. A
+  following native build of en, vi and fr reads nothing. RST and PO
+  checksums are OK, and no stage is left.
+- **run26, kill before Find:** LiveHTML was killed just after vi's
+  publication, before its Find update (`find_committed_before_kill:
+  false`). The restart read nothing again for vi (its environment had been
+  replaced) and read fr's page (not yet published). It served the saved
+  text in 7.8 s. Final files equal native; the after-build reads nothing.
+- **run27, two pages, kill and restart:** both pages were edited and
+  published in all three languages (rounds 0–1). Then LiveHTML was killed
+  during the English publication and restarted (7.6 s). Final files equal
+  native; the after-build reads nothing.
+
+**A finding that is not T1.** In this lane every startup logs `LiveHTML
+environment Git unavailable for vi|fr: Protected environment commits are
+not retained`, in run22 (vi/fr native) as well. The receipts in the
+fixture's build root keep pins from earlier authoritative runs, while each
+harness run uses a new private Git directory. This is a property of the
+harness (lane switch on a reused fixture), recorded for the mihr.git
+owner. It does not change any output above.
+
 ### 6h-3. B: the English (and T1) environment Git baseline
 
 After a successful English edit (English or T1), the watcher no longer
@@ -816,12 +877,31 @@ another. It must keep the single-owner rule of mihr.git maintenance.
      Git commit stays in `EnvironmentGit.commit_authoritative`. Both modules
      are maintained by this component (the Conductor). No second writer is
      added.
-  2. **Binding to the edited source.** The pin is a *partial* pin
-     (`PIN_PARTIAL`) whose `sources` maps the edited page to
-     `mihr_reconciliation.source_versions` of its RST, captured with the
-     edit (`new.signature`). Recovery (`_verify_sources`) refuses the pin
-     once that source changes, and reopens the page for native Sphinx
-     (`reopen_locked`). It is the rule partial pins already follow.
+  2. **Binding to the edited source: a separate "edit" pin kind.** A
+     partial pin must leave the generation's refused pages pending
+     (`acknowledge_locked`, `pending_invalidations.py:236`). An English
+     edit leaves none pending, so a partial pin would be refused. That
+     rule is **not** weakened (review of 5700bab4c). T2 adds its own kind,
+     `PIN_EDIT`:
+     - it is written only with an empty pending set, for the acknowledged
+       generation (`rendered_generation == compiled_generation`), by the
+       new `pending_invalidations` operation, under the render lock;
+     - its `sources` maps each edited page to
+       `mihr_reconciliation.source_versions` of its RST, from the edit's
+       capture;
+     - its parent is the previous pin (complete or edit), so recovery can
+       fall back one step;
+     - recovery rule: verify the store and the revision as for a complete
+       pin; then, if any `sources` entry no longer matches, the edit pin is
+       not used. Recovery starts from its parent, and the changed pages are
+       read again because their RST is newer than the parent's read time.
+       Nothing is reopened in the ticket, because nothing was pending.
+     - Tests before any use: an edit pin is refused while pages are
+       pending; it is refused for an older generation; with a matching
+       source it is used; after a source change it falls back to the
+       parent and native Sphinx re-reads the page; a kill after the commit
+       and before the receipt leaves the parent pin; a partial pin's rule
+       is unchanged (the existing tests).
   3. **First, "inputs changed during render" (run17).** It must be
      resolved before T2 writes a pin in that window.
 

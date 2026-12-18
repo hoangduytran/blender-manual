@@ -1,0 +1,29 @@
+append/english equal 1
+append/translated equal 148
+append/translated refused 2
+blank-inside/translated refused 81
+delete-line/translated equal 30
+delete-line/translated refused 10
+first-word/english equal 1
+first-word/translated equal 148
+first-word/translated refused 2
+indent/translated refused 81
+mid-markup/english equal 1
+mid-markup/translated equal 133
+mid-markup/translated refused 16
+rewrap/translated equal 79
+rewrap/translated refused 2
+two-paragraphs/translated equal 116
+two-paragraphs/translated refused 32
+refused append/translated 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused blank-inside/translated 81 A blank line inside paragraph N would split it
+refused delete-line/translated 10 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused first-word/translated 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused indent/translated 81 The indentation of paragraph N changed
+refused mid-markup/translated 9 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused mid-markup/translated 7 The marker of paragraph N changed
+refused rewrap/translated 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs/translated 25 Changed lines N are outside one validated paragraph
+refused two-paragraphs/translated 4 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs/translated 3 The lines around paragraph N changed
+adapter ms per edit: median 43.04, max 84.45
