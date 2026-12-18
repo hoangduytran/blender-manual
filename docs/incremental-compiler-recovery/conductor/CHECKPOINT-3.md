@@ -1,6 +1,7 @@
-# Checkpoint 3: MIHR eligibility (in progress)
+# Checkpoint 3: MIHR eligibility
 
-Status: in progress. Ledger rows P22–P28; resume state in `RESUME.md`.
+Status: **acceptance report below (2026-12-18), open items for Hoang's review.**
+Ledger rows P22–P35; resume state in `RESUME.md`.
 
 ## Permanent architectural principle (Hoang, 2026-12-17)
 
@@ -96,3 +97,92 @@ M2 any node with its own marked element (with the dependency gate), M3 inline
 markup through Sphinx's own node update, M4 Selection/Page/All partitioning.
 The qualified fragment path stays until M1 is shown at least as fast and equally
 correct.
+
+
+## Acceptance report, 2026-12-18
+
+All development, tests and measurements in this checkpoint ran on the
+Reduced Manual (`/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test`);
+no Full Manual run was made after the Reduced-only rule. Reduced Manual
+latency does not establish Full Manual latency.
+
+### What was delivered
+
+| Step | Commit | Ledger |
+|---|---|---|
+| Definition bodies, multi-line paragraphs, admonition bodies (fragment path) | `4b5eed461` and earlier | P22–P29 |
+| Architectural correction: text opaque, Sphinx decides parse and typography | (see P28) | P28 |
+| Generic marker investigation (Full Manual scale, before the Reduced-only rule) | `a65cd73cc` | P30 |
+| M1 live marker path (switch `BF_LIVEHTML_MIHR_MARKERS`, off by default) | `a8f85a8fe` | P31 |
+| M2 paragraphs under any parent (list items, table cells, field bodies) | `2f6071713` | P32 |
+| M2b unlabelled captions, terms; reading-hint gate on every path | `542d6a0a5` | P33 |
+| M3 inline markup and cross-references | `6820bdbec` | P34 |
+| M4 part 1: value-identical records skipped; batch limit 256 | `06710d938` | P35 |
+
+### Coverage (translated messages, every occurrence in the page eligible)
+
+| | vi | fr |
+|---|---|---|
+| Fragment path at the start of CP-3 step 6 | 19.3 % | 25.5 % |
+| Marker path, M2b (shape, excluding REPEAT labels) | 25.4 % | 33.6 % |
+| Marker path, M3 (shape, excluding REPEAT labels) | 61.8 % | 61.5 % |
+
+Shape coverage is an upper bound: an edit that changes a message's set of
+cross-references, or that the reading-hint annotation would mark, goes
+native at save time. Remaining groups: section titles (other pages'
+navigation), REPEAT labels including most terms (CP-8), names, targets,
+index entries, footnotes, substitutions.
+
+### Correctness
+
+Every soak compared the live result with an independent native Sphinx
+build of the same inputs (oracle, bound and marker variants): body and
+doctree identical and self-contained in all qualifying runs; restart
+identical except process ids; rollback verified; idle with no batches; PO
+checksums unchanged. Native-equivalence unit tests cover list item, field
+body, table cell, caption, term, inline markup and `:doc:`; negative tests
+cover labelled captions, glossary terms, named links, index entries and
+changed reference sets. Suite: 694 passed, 1 skipped (switch off); 327
+translation and LiveHTML tests pass with the switch on.
+
+Runs that went native were all correct fallbacks and are kept as evidence:
+a message with markup in its English source before M3
+(`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m2/run1-msgid-markup-workload/`), French terms through the REPEAT check
+(`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m2c/`), and the 60-record page under the old 50-record limit
+(`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m4/page60-limit50/`).
+
+### Latency (Reduced Manual, concurrent vi+fr saves, median / P95 ms)
+
+| Workload | Ack vi | Ack fr | Page current fr | Batch median |
+|---|---|---|---|---|
+| M1, 3 pages, 6 paragraphs (fragment path control) | 367 / 408 | 648 / 700 | — | 198 |
+| M1, same, marker path | 370 / 417 | 659 / 718 | — | 213 |
+| M2, list items, field bodies, table cell | 399 / 454 | 696 / 766 | 701 / 770 | 219 |
+| M2b, captions | 389 / 444 | 685 / 738 | — | 214 |
+| M3, inline markup and references | 408 / 469 | 705 / 783 | — | 213 |
+| M4, "Page" of 20 records | 426 / 555 | 783 / 978 | — | 252 |
+| M4, "Page" of 60 records | 525 / 612 | 930 / 1,046 | 933 / 1,049 | 291 |
+| Same 60 records, native (old limit) | 3,354 / 3,862 | 6,534 / 7,034 | 7,429 / 7,903 | — |
+
+Against the targets: save-to-correct-HTTP below 1 s median and P95 per
+language is met for every workload except the French P95 of the 60-record
+page (1,046 ms ack, 1,049 ms page current). The stretch targets (150 ms
+median, 250 ms P95) are not met; French acknowledgement includes the
+concurrent Vietnamese save (single-save French medians are about 380–530 ms).
+The marker path costs about 15 ms per three-page batch over the fragment
+path in the same-conditions comparison.
+
+### Open items for review
+
+1. Marker switch default: on is now justified by coverage (vi 19 → 62 %,
+   fr 26 → 62 %) at a measured cost of about 15 ms a batch; left off until
+   Hoang decides.
+2. M4 part 2, per-document fallback: one refused page still sends the whole
+   generation native (protocol change to the generation publication).
+3. Section titles across pages (sidebar, contents, search titles).
+4. REPEAT labels and terms (CP-8).
+5. Carried over: P16 (one 367 ms vi Git commit), P18 (stale French
+   catalogue locations), P21 (vi 404 during override removal), B8, B10, and
+   the decisions P4, P9, Q3, P14.
+6. Full Manual qualification of CP-3 needs Hoang's approval (reason:
+   coverage and latency at full scale; expected duration about 1 hour).

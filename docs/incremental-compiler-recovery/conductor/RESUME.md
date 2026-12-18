@@ -20,7 +20,7 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
 | CP3A baseline | `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/eligibility-baseline.json` (Reduced Manual) and `eligibility-full-manual.json` (Full Manual doctrees): eligible now vi 841 / 48,372 translated (1.74 %), fr 331 / 44,005 (0.75 %); first blocking reason definition_list, stale_location, inline_markup, heading, admonition |
-| Next actions | M4 part 1 done (LEDGER P35). CP-3 acceptance report next. Open for review: per-document fallback inside one generation (M4 part 2), section titles across pages, marker switch default. Reduced Manual only. |
+| Next actions | CP-3 acceptance report written (CHECKPOINT-3.md, revision 2.5 ZIP in Downloads). Waiting on Hoang for: marker switch default, M4 part 2 (per-document fallback), Full Manual CP-3 run approval. Meanwhile CP-4 work may proceed on the Reduced Manual. |
 | Open items carried | 367 ms vi Git commit (P16); vi 404 for ≈180 ms while an override is removed under LiveHTML (P21); stale French locations (P18); queue outliers 2.0/4.7 ms; B8; B10 |
 | Outstanding user decisions | P4, P9, Q3, B8 fix, P14 (see LEDGER) |
 
