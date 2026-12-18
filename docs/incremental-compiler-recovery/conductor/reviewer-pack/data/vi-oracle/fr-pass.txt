@@ -1,0 +1,129 @@
+append equal 149
+append refused 2
+blank-inside refused 81
+delete-line equal 30
+delete-line refused 10
+first-word equal 149
+first-word refused 2
+indent refused 81
+mid-markup equal 134
+mid-markup refused 16
+rewrap different 75
+rewrap equal 4
+rewrap refused 2
+two-paragraphs equal 116
+two-paragraphs refused 32
+refused append 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused blank-inside 81 A blank line inside paragraph N would split it
+refused delete-line 10 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused first-word 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused indent 81 The indentation of paragraph N changed
+refused mid-markup 9 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused mid-markup 7 The marker of paragraph N changed
+refused rewrap 2 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs 25 Changed lines N are outside one validated paragraph
+refused two-paragraphs 4 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs 3 The lines around paragraph N changed
+adapter ms per edit: median 1.56, max 38.78
+--- addons/rigify/feature_sets:6 rewrap
+--- adapter
++++ native
+@@ -3,8 +3,7 @@
+         Ensembles de fonctionnalités
+-    <paragraph translated="0">
+-        Rigify allows third party developers to implement sub-addons, called 
++    <paragraph translated="1">
++        Rigify permet aux développeurs tiers d’implémenter des sous-addons, appelés 
+         <emphasis>
+             Feature Sets
+-        ,
+-        which can provide new 
++         (ensembles de fonctionnalités), qui peuvent fournir de nouveaux 
+         <pending_xref refdoc="addons/rigify/feature_sets" refdomain="std" refexplicit="1" reftarget="/addons/rigify/metarigs" reftype="doc" refwarn="1">
+--- addons/rigify/feature_sets:14 rewrap
+--- adapter
++++ native
+@@ -24,5 +24,4 @@
+             <definition>
+-                <paragraph translated="0">
+-                    This feature set provides the original Rigify rigs by Nathan Vegdahl, minimally ported
+-                    and repackaged to work without switching Rigify to legacy mode. Note that their names were changed, so meta-rigs designed for legacy mode aren’t directly compatible.
++                <paragraph translated="1">
++                    Cet ensemble de fonctionnalités fournit les plates-formes Rigify originales de Nathan Vegdahl, peu portées et reconditionnées pour fonctionner sans passer Rigify en mode hérité. Notez que leurs noms ont été modifiés, les méta-rigs conçus pour le mode hérité ne sont donc pas directement compatibles.
+         <definition_list_item>
+--- addons/rigify/index:40 rewrap
+--- adapter
++++ native
+@@ -21,6 +21,6 @@
+             Développement
+-        <paragraph translated="0">
+-            Developer documentation is available on the 
+-            <reference name="Blender Developer Documentation" refuri="https://developer.blender.org/docs/features/animation/rigify/">
+-                Blender Developer Documentation
++        <paragraph translated="1">
++            La documentation du développeur est disponible sur la 
++            <reference name="Documentation du développeur Blender" refuri="https://developer.blender.org/docs/features/animation/rigify/">
++                Documentation du développeur Blender
+             .
+--- addons/rigify/introduction:6 rewrap
+--- adapter
++++ native
+@@ -3,6 +3,4 @@
+         Introduction
+-    <paragraph translated="0">
+-        Rigify helps automate the creation of character rigs. It is based around a building-block approach,
+-        where you build complete rigs out of smaller rig parts (e.g. arms, legs, spines, fingers…).
+-        The rig parts are currently few in number, but as more rig parts are added to Rigify it should become more and more capable of rigging a large variety of characters and creatures.
++    <paragraph translated="1">
++        Rigify permet d’automatiser la création de rigs de personnages. Il est basé sur une approche par blocs, dans laquelle vous construisez des rigs complets à partir de pièces plus petites (par exemple, bras, jambes, colonne vertébrale, doigts…). Les pièces de rig sont actuellement peu nombreuses, mais au furet à mesure de plus en plus de pièces de rig sont ajoutées à Rigify et celui-ci devrait devenir de plus en plus capable de gréer une grande variété de personnages et de créatures.
+     <paragraph translated="1">
+--- addons/rigify/introduction:11 rewrap
+--- adapter
++++ native
+@@ -5,5 +5,4 @@
+         Rigify permet d’automatiser la création de rigs de personnages. Il est basé sur une approche par blocs, dans laquelle vous construisez des rigs complets à partir de pièces plus petites (par exemple, bras, jambes, colonne vertébrale, doigts…). Les pièces de rig sont actuellement peu nombreuses, mais au furet à mesure de plus en plus de pièces de rig sont ajoutées à Rigify et celui-ci devrait devenir de plus en plus capable de gréer une grande variété de personnages et de créatures.
+-    <paragraph translated="0">
+-        Rigify also operates on the principle that once a rig is created, that rig should no longer need Rigify.
+-        This means you can always distribute rigs created with Rigify to people who do not have it and the rigs will still function completely.
++    <paragraph translated="1">
++        Rigify fonctionne également sur le principe selon lequel une fois qu’un rig est créé, il ne devrait plus avoir besoin de Rigify. Cela signifie que vous pouvez toujours distribuer les rigs créés avec Rigify à des personnes qui ne l’ont pas et que les rigs fonctionneront toujours complètement.
+     <paragraph translated="1">
+--- addons/rigify/introduction:15 rewrap
+--- adapter
++++ native
+@@ -7,4 +7,4 @@
+         Rigify fonctionne également sur le principe selon lequel une fois qu’un rig est créé, il ne devrait plus avoir besoin de Rigify. Cela signifie que vous pouvez toujours distribuer les rigs créés avec Rigify à des personnes qui ne l’ont pas et que les rigs fonctionneront toujours complètement.
+-    <paragraph translated="0">
+-        It is important to note that Rigify only automates the creation of the rig controls and bones. It does not attach the rig to a mesh, so you still have to do skinning etc. yourself.
++    <paragraph translated="1">
++        Il est important de noter que Rigify automatise uniquement la création des contrôles et des os du rig. Il n’attache pas le rig à un maillage, vous devez donc toujours effectuer le skinning, etc… vous-même.
+     <section ids="main-features" names="main\ features caractéristiques\ principales">
+--- addons/rigify/metarigs:8 rewrap
+--- adapter
++++ native
+@@ -14,12 +14,12 @@
+         <list_item>
+-            <paragraph translated="0">
+-                Define the 
++            <paragraph translated="1">
++                Définissez 
+                 <pending_xref refdoc="addons/rigify/metarigs" refdomain="std" refexplicit="1" reftarget="bpy.types.bonecollection.rigify_ui_row" reftype="ref" refwarn="1">
+                     <inline classes="xref std std-ref">
+-                        Rigify bone collection UI
+-                , 
++                        l’interface utilisateur de la collection d’os Rigify
++                , les 
+--- addons/rigify/rig_features:6 rewrap
+--- adapter
++++ native
+@@ -3,7 +3,7 @@
+         Fonctionnalités de rig générées
+-    <paragraph translated="0">
+-        After human rig generation a new armature named 
++    <paragraph translated="1">
++        Après la génération du rig humain, une nouvelle armature nommée 
+         <literal>
+             rig
+-         will be added to your scene. This is the character rig you have generated from the human meta-rig and will contain all the features.
++         sera ajoutée à votre scène. Il s’agit du rig de personnage que vous avez généré à partir du méta-rig humain et qui contiendra toutes les fonctionnalités.
+     <section ids="common-features" names="common\ features caractéristiques\ communes">

@@ -387,6 +387,9 @@ The measurements agree:
   `english-run20` repeats the answering search at once, still while vi and
   fr render: the repeat takes 0.7–0.8 ms in every round
   (`find_ms.again_ms`), against about 122 ms for the first.
+- A query never asked before, sent right after the repeat, takes 4.1–4.6 ms
+  (`english-run21`, `find_ms.other_ms`, 5 rounds). So no answer cache explains the
+  fast repeat.
 - So the first search after each commit pays about 120 ms of lazy setup on
   the new resident index. Running one search inside `native_commit`, before
   the view is published, would move that cost before visibility. That is
@@ -506,6 +509,24 @@ started again.
 - Final state: the page and `searchindex.js` are byte-identical to native,
   and `after-build` reads nothing. RST and catalogues are unchanged.
 
+**Stale stage after a kill (review of 0c9c39706).** The run20 kill left
+`.english-edit-3w0p2b16` (holding `page` and `tree`) in the English doctree
+directory. When an English renderer starts, it now calls
+`prewarmed_sphinx.discard_stale_stages`, which removes such stages. It
+removes a directory only if:
+- it is a real directory, not a symbolic link;
+- its name has the stage prefix;
+- it holds nothing but regular files with staged names.
+
+Anything else is left in place.
+- Test: `test_a_stale_english_edit_stage_is_removed_and_nothing_else`. A
+  foreign file, a symbolic link and other files are kept.
+- Live (`english-run21`): the run started with run20's leftover
+  (`stages-before.txt`). The first renderer logged
+  `MIHR English renderer removed 1 stale edit stage(s)`. The last round's
+  kill and restart left a new stage, and the renderer after the restart
+  removed it too. No stage remained at the end (`stages-after.txt`, empty).
+
 This is SIGKILL of the processes, not power loss. Neither `cleanup()` nor
 a `finally` block runs in a killed process. Recovery rests on the
 publication order (§6): the environment is replaced last, so a kill
@@ -546,7 +567,9 @@ must depend on the catalogue:
    (refuse), unless it is later shown that the translated text can be
    parsed and patched as the PO adapter does.
 3. **New msgid with no entry, or only a fuzzy one:** the English patch,
-   marked `translated=False`. This is the 657 equal cases above.
+   marked `translated=False`. These are the 578 wording edits that
+   matched above; the 79 re-wraps differed (case 1), and 79 more edits
+   were refused.
 
 **Still open before implementation:**
 - the translated pipeline's own state: compile receipts, shard `.mo`, the
@@ -554,10 +577,29 @@ must depend on the catalogue:
   MIHR markers;
 - the translated renderers are discarded on any RST change today
   (`invalidate_warm`);
-- fr is not probed yet;
+- fr, same probe (`data/vi-oracle/fr-pass.txt`): append 149, first-word 149,
+  mid-markup 134, delete-line 30 and two-paragraphs 116 matched; rewrap
+  75 different and 4 matched (those messages have no fr entry); 0 other
+  differences;
 - the probe compares doctrees, not pages and Find.
 
-This section is design input for review; nothing of it is implemented.
+**Conditions from the review of §6g (audits/review-english-kill-and-vi-design-0c9c39706.md),
+to meet before or while building:**
+1. Decide "translated or not" from the compiled catalogue the build uses
+   (the per-document shard `.mo`), not from the `.po`. While a catalogue
+   compile is pending, render natively.
+2. Publish vi and fr through the normal render tickets and receipts, and
+   record the repository pins with the new source snapshot.
+3. Confirm that the per-document shards and the direct-common file do not
+   depend on which messages a page uses.
+4. Check reading hints and translated Find separately. Extend the probe to
+   already-translated and fuzzy cases, and compare HTML and Find, not only
+   doctrees.
+
+Order: re-wraps (case 1) first, then untranslated text (case 3). Case 2
+(already translated) stays on the native path.
+
+This section is design input; nothing of it is implemented yet.
 
 ## 7. Next increments
 

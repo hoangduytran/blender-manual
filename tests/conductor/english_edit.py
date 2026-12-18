@@ -190,6 +190,10 @@ class EnglishEdit:
                     again = time.monotonic()
                     self.soak.served_places('en', token)
                     found['again_ms'] = round((time.monotonic() - again) * 1000, 1)
+                    # A query never asked before (no answer cache can hold it).
+                    other = time.monotonic()
+                    self.soak.served_places('en', f'{token}q')
+                    found['other_ms'] = round((time.monotonic() - other) * 1000, 1)
                     # Find before the page would be a torn view.
                     found['page_first'] = 'en' in visible
             time.sleep(.01)

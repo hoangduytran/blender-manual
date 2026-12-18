@@ -1,0 +1,8 @@
+{
+  "catalogues": "untouched",
+  "implementation_changed": [
+    "tools/translations/prewarmed_sphinx.py"
+  ],
+  "moved_aside": [],
+  "sources_changed": []
+}

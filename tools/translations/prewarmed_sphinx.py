@@ -599,6 +599,37 @@ def _work(code, channel):
 ENGLISH_REFUSED = 3
 
 
+ENGLISH_STAGE_PREFIX = '.english-edit-'
+# What ``mihr_english.publish_edit`` stages, and ``write_index``'s temporary
+# file: a leftover stage holds nothing else.
+_STAGED_NAMES = frozenset({'tree', 'page', 'index', 'find', 'environment'})
+
+
+def discard_stale_stages(directory: Path) -> list[Path]:
+    """Remove English edit stages a killed watcher left in *directory*; the removed paths.
+
+    Called when an English renderer starts: the watcher runs one at a time,
+    and the previous one's stage is gone unless its process was killed. A
+    directory is removed only if it is a real directory with the stage
+    prefix that holds nothing but regular files with staged names; anything
+    else is left in place.
+    """
+    import shutil
+
+    removed = []
+    for path in sorted(Path(directory).glob(ENGLISH_STAGE_PREFIX + '*')):
+        if path.is_symlink() or not path.is_dir():
+            continue
+        entries = list(path.iterdir())
+        if all(not entry.is_symlink() and entry.is_file()
+               and (entry.name in _STAGED_NAMES or entry.name.startswith('.find.')) for entry in entries):
+            shutil.rmtree(path)
+            removed.append(path)
+    if removed:
+        print(f'MIHR English renderer removed {len(removed)} stale edit stage(s)', flush=True)
+    return removed
+
+
 class EnglishRenderer:
     """A warm English Sphinx that publishes a writer's paragraph-text edit, or refuses it.
 
@@ -615,6 +646,7 @@ class EnglishRenderer:
                 or config.for_language('en').is_translated):
             raise RuntimeError('The English renderer requires a local managed build')
         self.doctree_dir = config.for_language('en').doctree_dir
+        discard_stale_stages(self.doctree_dir)
         self.closed = False
         self.ready = False
         caller, worker = socket.socketpair()
@@ -635,7 +667,7 @@ class EnglishRenderer:
                 raise RuntimeError('The English renderer failed to start')
             self.ready = True
             print(f"MIHR English renderer captured {reply['captured']} pages", flush=True)
-        with TemporaryDirectory(prefix='.english-edit-', dir=self.doctree_dir) as stage:
+        with TemporaryDirectory(prefix=ENGLISH_STAGE_PREFIX, dir=self.doctree_dir) as stage:
             try:
                 _send(self.socket, {'doc': doc, 'stage': stage})
                 return _receive(self.stream)['status']
