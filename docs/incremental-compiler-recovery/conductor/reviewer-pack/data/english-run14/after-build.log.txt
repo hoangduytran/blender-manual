@@ -1,0 +1,103 @@
+{
+  "languages": [
+    "en"
+  ],
+  "producer": "en",
+  "shared": {
+    "_images": {
+      "files": 184,
+      "copied": 0,
+      "reused": 184,
+      "removed": 0
+    },
+    "_static": {
+      "files": 39,
+      "copied": 0,
+      "reused": 39,
+      "removed": 0
+    }
+  },
+  "per_language": {
+    "en": {
+      "links_changed": 0,
+      "shared_copies": 0,
+      "direct_common": 223,
+      "overrides": 0
+    }
+  },
+  "manual_rst_read": 0,
+  "manual_html_written": 0,
+  "sphinx_invocations": 0,
+  "generated_static": {
+    "en": {
+      "initializations": 0,
+      "generated_writes": 0,
+      "files": 8,
+      "physical_paths_skipped": 0,
+      "reference": {
+        "available": false
+      }
+    }
+  },
+  "seconds": 0.014,
+  "sphinx_build_calls": 0
+}
+Build invocation:
+  languages: en
+  build root: build/tests
+  live: no   intersphinx: cached-only (local)   jobs: 1
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+
+Configuration changes since the previous invocation:
+  INVOCATION:
+      languages: ['en', 'vi', 'fr'] -> ['en']
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      environment_git: '/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run14/private' -> '<absent>'
+      environment_git_authoritative: True -> '<absent>'
+      jobs: 'auto' -> '1'
+      live: True -> False
+      server.open_browser: False -> True
+      server.port: 53406 -> 8000
+  languages removed: fr, vi
+
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/en -j 1 -D language=en -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [en]... locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../../build/tests/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+0 added, 0 changed, 0 removed
+reading sources... 
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[search_index_builder] wrote 3938 records → /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/en/searchindex.pkl.gz
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/en.
+  [search-index] en: built by Sphinx (search_index_builder), skipping.

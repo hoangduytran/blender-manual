@@ -757,6 +757,7 @@ def _work_english(channel):
     from sphinx.util.docutils import docutils_namespace, patch_docutils
     from resources.prepared_tree import managed_root
     from translations import catalogue_capture
+    from translations.mihr_english import record_publication
 
     if sphinx.version_info[:3] != (9, 1, 0):
         raise RuntimeError('The English renderer is qualified only for Sphinx 9.1.0')
@@ -791,11 +792,10 @@ def _work_english(channel):
             _send(channel, {'status': status})
             if status:
                 return  # the watcher renders natively and starts a new renderer
-            # The fork replaced the doctree, the page and the environment; this
-            # process records the same read time and drops the cached doctree.
-            app.env.all_docs[doc] = -(new.signature[3] // -1_000)
-            app.env._pickled_doctree_cache.pop(doc, None)
-            app.env._write_doc_doctree_cache.pop(doc, None)
+            # The fork replaced the doctree, the page, the indexes and the
+            # environment; this process records the same publication, so its
+            # next one (of any page) starts from what is on disk.
+            record_publication(app, doc, new)
             captures[doc] = new
             inputs.stamp = _signature(inputs.environment)
 

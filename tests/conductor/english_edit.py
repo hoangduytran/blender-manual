@@ -53,14 +53,14 @@ def paragraph_line(source: Path, doc: str, tree_root: Path) -> int:
     raise SystemExit(f'No plain section paragraph found in {doc}')
 
 
-class EnglishEdit:
-    def __init__(self, opts):
-        self.opts = opts
-        self.soak = harness.Soak(opts)
-        self.source = self.soak.checkout / opts.source_dir / (opts.page + '.rst')
+class EditedPage:
+    """One English page the writer edits: its source, original bytes and edited line."""
+
+    def __init__(self, soak, opts, doc: str):
+        self.soak, self.doc = soak, doc
+        self.source = soak.checkout / opts.source_dir / (doc + '.rst')
         self.original = self.source.read_bytes()
-        self.line = paragraph_line(self.source, opts.page, self.soak.root / '.doctrees' / 'en')
-        self.edited = False
+        self.line = paragraph_line(self.source, doc, soak.root / '.doctrees' / 'en')
 
     def write(self, data: bytes) -> None:
         fd, name = tempfile.mkstemp(prefix='.english-edit-', dir=self.source.parent)
@@ -68,46 +68,85 @@ class EnglishEdit:
             stream.write(data)
         os.replace(name, self.source)
 
+    def edit(self, token: str) -> None:
+        lines = self.original.decode('utf-8').split('\n')
+        lines[self.line] = lines[self.line].rstrip() + f' {token}'
+        self.write('\n'.join(lines).encode('utf-8'))
+
     def served(self, lang: str, token: str) -> bool:
         try:
-            status, body = self.soak.get(f'/{lang}/{self.opts.page}.html')
+            status, body = self.soak.get(f'/{lang}/{self.doc}.html')
         except OSError:
             return False
         return status == 200 and token.encode() in body
 
+    def restore(self) -> None:
+        if self.source.read_bytes() != self.original:
+            self.write(self.original)
+
+
+class EnglishEdit:
+    def __init__(self, opts):
+        self.opts = opts
+        self.soak = harness.Soak(opts)
+        self.first = EditedPage(self.soak, opts, opts.page)
+        # With a second page, each round edits the first page, then the second
+        # while the first stays edited: Find must still answer the first.
+        self.second = EditedPage(self.soak, opts, opts.second) if opts.second else None
+
+    def served(self, lang: str, token: str) -> bool:
+        return self.first.served(lang, token)
+
+    def second_page(self, index: int, token: str) -> dict:
+        second = f'enedit{index:04d}y'
+        saved = time.monotonic()
+        self.second.edit(second)
+        while not self.second.served('en', second) and time.monotonic() - saved < 120:
+            time.sleep(.01)
+        visible = round((time.monotonic() - saved) * 1000, 1)
+        self.soak.wait(self.soak.idle, 300, f'round {index} second idle')
+        return dict(second_en_ms=visible,
+                    second_found=bool(self.soak.served_places('en', second)),
+                    first_still_found=bool(self.soak.served_places('en', token)),
+                    first_still_served=self.served('en', token))
+
     def round(self, index: int) -> dict:
         token = f'enedit{index:04d}x'
-        lines = self.original.decode('utf-8').split('\n')
-        lines[self.line] = lines[self.line].rstrip() + f' {token}'
         offset = len(self.soak.text())
         saved = time.monotonic()
-        self.write('\n'.join(lines).encode('utf-8'))
-        self.edited = True
+        self.first.edit(token)
         visible, found = {}, {}
         while (len(visible) < len(LANGUAGES) or 'en' not in found and time.monotonic() - saved < 30) and time.monotonic() - saved < 120:
             for lang in LANGUAGES:
                 if lang not in visible and self.served(lang, token):
                     visible[lang] = round((time.monotonic() - saved) * 1000, 1)
             if 'en' not in found:
+                asked = time.monotonic()
                 try:
                     places = self.soak.served_places('en', token)
                 except (OSError, ValueError):
                     places = []
                 if places:
                     found['en'] = round((time.monotonic() - saved) * 1000, 1)
+                    # When the answering request was sent: Find was ready by then at the latest.
+                    found['asked'] = round((asked - saved) * 1000, 1)
                     # Find before the page would be a torn view.
                     found['page_first'] = 'en' in visible
             time.sleep(.01)
         self.soak.wait(self.soak.idle, 300, f'round {index} idle')
+        two = self.second_page(index, token) if self.second is not None else {}
         log = self.soak.text()[offset:]
-        # Undo the edit and wait until every language serves the original again.
-        self.write(self.original)
-        self.edited = False
-        restored = time.monotonic()
-        while any(self.served(lang, token) for lang in LANGUAGES) and time.monotonic() - restored < 120:
-            time.sleep(.01)
-        self.soak.wait(self.soak.idle, 300, f'round {index} restore idle')
-        return dict(round=index, visible_ms=visible, find_ms=found,
+        # Undo the edits and wait until every language serves the original again.
+        for page in (self.first, self.second):
+            if page is None:
+                continue
+            page.write(page.original)
+            restored = time.monotonic()
+            while any(page.served(lang, token) or page.served(lang, f'enedit{index:04d}y') for lang in LANGUAGES) \
+                    and time.monotonic() - restored < 120:
+                time.sleep(.01)
+            self.soak.wait(self.soak.idle, 300, f'round {index} restore idle')
+        return dict(round=index, visible_ms=visible, find_ms=found, **two,
                     renders=re.findall(r'STAGE6 render acknowledged (\w+)', log),
                     mihr=len(re.findall(r'MIHR (?:durable|multi-document) .*?acknowledged', log)),
                     native_snapshots=re.findall(r'MIHR synchronized native snapshot (\w+)', log),
@@ -118,8 +157,9 @@ class EnglishEdit:
         try:
             self.soak.stop()
         finally:
-            if self.source.read_bytes() != self.original:
-                self.write(self.original)
+            for page in (self.first, self.second):
+                if page is not None:
+                    page.restore()
             self.soak.events.close()
 
 
@@ -129,6 +169,7 @@ def main() -> None:
     parser.add_argument('bench', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--page', required=True)
+    parser.add_argument('--second', help='a second page, edited while the first stays edited')
     parser.add_argument('--rounds', type=int, default=10)
     parser.add_argument('--pause', type=float, default=1.0)
     parser.add_argument('--build-root', default='build/tests')

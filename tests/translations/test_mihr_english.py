@@ -251,25 +251,32 @@ def test_a_page_other_pages_include_is_refused(tmp_path):
     assert b'Last paragraph, edited.' not in (tmp_path / 'html' / 'page.html').read_bytes()
 
 
-def test_the_english_find_index_equals_a_native_build_of_the_edited_source(tmp_path):
-    """The resident Find reads ``searchindex.pkl.gz`` at the native commit: it must hold the new text."""
+EXTENSIONS = Path(__file__).resolve().parents[2] / 'build_files' / 'extensions'
+FIND_CONF = (f"import sys\nsys.path.insert(0, {str(EXTENSIONS)!r})\nproject = 'p'\n"
+             "html_last_updated_fmt = None\nextensions = ['search_index_builder']\n")
+SECOND = 'Second\n======\n\nSecond page paragraph.\n'
+
+
+def build(root, page, second=SECOND):
+    """A native build with the English Find index; the edited page's source."""
+    source = make(root, page)
+    (source / 'conf.py').write_text(FIND_CONF, encoding='utf-8')
+    (source / 'index.rst').write_text(INDEX + '   second\n', encoding='utf-8')
+    (source / 'second.rst').write_text(second, encoding='utf-8')
+    app_for(root, fresh=True).build(force_all=True)
+    return source / 'page.rst'
+
+
+def records(root):
     import gzip
     import pickle
 
-    extensions = Path(__file__).resolve().parents[2] / 'build_files' / 'extensions'
-    conf = (f"import sys\nsys.path.insert(0, {str(extensions)!r})\nproject = 'p'\n"
-            "html_last_updated_fmt = None\nextensions = ['search_index_builder']\n")
+    with gzip.open(root / 'html' / 'searchindex.pkl.gz') as stream:
+        return [vars(record) for record in pickle.load(stream)]
 
-    def build(root, page):
-        source = make(root, page)
-        (source / 'conf.py').write_text(conf, encoding='utf-8')
-        app_for(root, fresh=True).build(force_all=True)
-        return source / 'page.rst'
 
-    def records(root):
-        with gzip.open(root / 'html' / 'searchindex.pkl.gz') as stream:
-            return [vars(record) for record in pickle.load(stream)]
-
+def test_the_english_find_index_equals_a_native_build_of_the_edited_source(tmp_path):
+    """The resident Find reads ``searchindex.pkl.gz`` at the native commit: it must hold the new text."""
     page = build(tmp_path / 'warm', PAGE)
     before = catalogue_capture.read(page)
     after = edit(page, 'Last paragraph.', 'Last paragraph, edited for Find.')
@@ -277,3 +284,41 @@ def test_the_english_find_index_equals_a_native_build_of_the_edited_source(tmp_p
     build(tmp_path / 'native', page.read_text(encoding='utf-8'))
     assert any(r['msgid'] == 'Last paragraph, edited for Find.' for r in records(tmp_path / 'warm'))
     assert records(tmp_path / 'warm') == records(tmp_path / 'native')
+
+
+def test_a_warm_process_publishing_through_forks_keeps_each_page_published(tmp_path):
+    """The renderer publishes in a fork, then records the same publication itself.
+
+    Without that, the second page's publication would write the first page's
+    old Find records (and environment) back.
+    """
+    import os
+
+    root = tmp_path / 'warm'
+    page = build(root, PAGE)
+    second = root / 'src' / 'second.rst'
+    warm = app_for(root)
+    environment = root / 'doctrees' / 'environment.pickle'
+
+    def in_fork(doc, old, new):
+        stage = Path(tempfile.mkdtemp(prefix='stage-', dir=root / 'doctrees'))
+        pid = os.fork()
+        if pid == 0:
+            status = 1
+            try:
+                mihr_english.publish_edit(warm, doc, old, new, stage, environment)
+                status = 0
+            finally:
+                os._exit(status)
+        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+        mihr_english.record_publication(warm, doc, new)
+
+    in_fork('page', catalogue_capture.read(page), edit(page, 'Last paragraph.', 'Last paragraph, first page.'))
+    in_fork('second', catalogue_capture.read(second),
+            edit(second, 'Second page paragraph.', 'Second page paragraph, edited.'))
+    build(tmp_path / 'native', page.read_text(encoding='utf-8'), second.read_text(encoding='utf-8'))
+    assert records(root) == records(tmp_path / 'native')
+    after = app_for(root)
+    after.build()
+    assert records(root) == records(tmp_path / 'native')  # the saved environment holds both edits too
+    assert b'Last paragraph, first page.' in (root / 'html' / 'page.html').read_bytes()

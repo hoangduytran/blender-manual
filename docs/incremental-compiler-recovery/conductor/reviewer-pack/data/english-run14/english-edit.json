@@ -1,0 +1,142 @@
+[
+  {
+    "round": 0,
+    "visible_ms": {
+      "en": 1518.5,
+      "vi": 3897.9,
+      "fr": 4051.0
+    },
+    "find_ms": {
+      "en": 1645.9,
+      "asked": 1519.8,
+      "page_first": true
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 3,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 1,
+    "visible_ms": {
+      "en": 533.9,
+      "vi": 2961.0,
+      "fr": 3111.6
+    },
+    "find_ms": {
+      "en": 660.3,
+      "asked": 535.4,
+      "page_first": true
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 2,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 2,
+    "visible_ms": {
+      "en": 509.9,
+      "vi": 2861.5,
+      "fr": 3014.1
+    },
+    "find_ms": {
+      "en": 631.6,
+      "asked": 511.2,
+      "page_first": true
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 2,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 3,
+    "visible_ms": {
+      "en": 462.5,
+      "vi": 2825.7,
+      "fr": 2974.3
+    },
+    "find_ms": {
+      "en": 584.8,
+      "asked": 463.8,
+      "page_first": true
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 2,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 4,
+    "visible_ms": {
+      "en": 471.9,
+      "vi": 2822.7,
+      "fr": 2985.7
+    },
+    "find_ms": {
+      "en": 593.7,
+      "asked": 473.3,
+      "page_first": true
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 2,
+    "reading": [
+      "interface/selecting"
+    ]
+  }
+]

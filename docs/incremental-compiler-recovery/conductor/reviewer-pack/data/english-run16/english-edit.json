@@ -1,0 +1,197 @@
+[
+  {
+    "round": 0,
+    "visible_ms": {
+      "en": 1533.4,
+      "vi": 3854.0,
+      "fr": 3998.4
+    },
+    "find_ms": {
+      "en": 1659.4,
+      "asked": 1534.7,
+      "page_first": true
+    },
+    "second_en_ms": 1537.0,
+    "second_found": true,
+    "first_still_found": true,
+    "first_still_served": true,
+    "renders": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 6,
+    "reading": [
+      "interface/selecting",
+      "interface/undo_redo"
+    ]
+  },
+  {
+    "round": 1,
+    "visible_ms": {
+      "en": 502.2,
+      "vi": 2807.1,
+      "fr": 2956.7
+    },
+    "find_ms": {
+      "en": 622.4,
+      "asked": 503.5,
+      "page_first": true
+    },
+    "second_en_ms": 901.3,
+    "second_found": true,
+    "first_still_found": true,
+    "first_still_served": true,
+    "renders": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting",
+      "interface/undo_redo"
+    ]
+  },
+  {
+    "round": 2,
+    "visible_ms": {
+      "en": 481.2,
+      "vi": 2789.0,
+      "fr": 2951.4
+    },
+    "find_ms": {
+      "en": 602.7,
+      "asked": 482.4,
+      "page_first": true
+    },
+    "second_en_ms": 858.9,
+    "second_found": true,
+    "first_still_found": true,
+    "first_still_served": true,
+    "renders": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting",
+      "interface/undo_redo"
+    ]
+  },
+  {
+    "round": 3,
+    "visible_ms": {
+      "en": 550.0,
+      "vi": 2888.0,
+      "fr": 3032.8
+    },
+    "find_ms": {
+      "en": 671.6,
+      "asked": 551.3,
+      "page_first": true
+    },
+    "second_en_ms": 944.0,
+    "second_found": true,
+    "first_still_found": true,
+    "first_still_served": true,
+    "renders": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting",
+      "interface/undo_redo"
+    ]
+  },
+  {
+    "round": 4,
+    "visible_ms": {
+      "en": 495.5,
+      "vi": 2821.7,
+      "fr": 2973.4
+    },
+    "find_ms": {
+      "en": 618.3,
+      "asked": 496.8,
+      "page_first": true
+    },
+    "second_en_ms": 921.1,
+    "second_found": true,
+    "first_still_found": true,
+    "first_still_served": true,
+    "renders": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr",
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting",
+      "interface/undo_redo"
+    ]
+  }
+]

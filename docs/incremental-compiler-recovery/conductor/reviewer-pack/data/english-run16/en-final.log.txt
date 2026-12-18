@@ -1,0 +1,4 @@
+interface/selecting.html: OK
+interface/undo_redo.html: OK
+searchindex.js: FAILED
+shasum: WARNING: 1 computed checksum did NOT match

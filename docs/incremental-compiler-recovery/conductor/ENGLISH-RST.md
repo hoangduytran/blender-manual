@@ -363,11 +363,45 @@ MIHR): en visible median 504 ms, Find answering the new text at a median
 of 622 ms; vi 2,824 ms and fr 2,968 ms (native). The publication now takes
 165–170 ms in the fork (was ~125 ms; the Find index costs ~45 ms here).
 
-Open: the page becomes visible about 121 ms before Find answers. The same
-gap appears on the native English path (round 0: 1,581 ms page, 1,709 ms
-Find). The English page is served from disk; the hold covers the resident
-Find view, not the page file. Not yet fixed; recorded as an open item.
-Also open: an interrupted publication under LiveHTML.
+The page-to-Find gap (121 ms in `english-run13`) is the Find request's
+own duration, not a torn view: `english-run14` records when the answering
+request was sent, and it was sent 1.2–1.5 ms after the page was first seen
+with the new text in every round (`find_ms.asked`).
+
+## 6e. Fourth review (0a0085fff) (P71)
+
+| Finding | Correction | Test |
+| --- | --- | --- |
+| The fork updated the English Find records and read time in its own copy of the environment only. The warm process kept the old ones, so the next publication of a **different** page wrote the first page's old Find records back, and pickled them into the environment. | `mihr_english.record_publication(app, doc, new, tree=None)`: the read time, the dropped doctree caches and the page's Find records. `publish_edit` calls it with the patched tree before pickling the environment; the warm renderer calls it after a successful fork, reading the published doctree from disk. | `test_a_warm_process_publishing_through_forks_keeps_each_page_published` (two pages, two forks; Find records equal to native, also after a following native build). Negative control: without the Find part of `record_publication` the test fails. |
+| On a whole-second volume, the next save of a page that MIHR just published always renders natively. The read time is the capture's own whole-second time, so the old capture is always "ambiguous at the read". | **Known limitation, recorded and not fixed.** It costs speed, not correctness: such saves render natively. Both Reduced Manual volumes are APFS with nanosecond times, where it does not occur. | — |
+
+Two-page live runs (`--second interface/undo_redo`). Each round edits
+`interface/selecting`, then `interface/undo_redo` while the first edit
+stays, then checks that Find still answers the first page's token and the
+page still serves it:
+
+| Run | MIHR saves | first page en / Find (median) | second page en | first still found and served |
+| --- | --- | --- | --- | --- |
+| `english-run16` | 16 of 20 | 495 / 618 ms | 901 ms | 5 of 5 rounds |
+| `english-run17` | 16 of 20 | 510 / 630 ms | 902 ms | 5 of 5 rounds |
+
+The 4 native saves in each run are round 0, before the renderer is warm.
+
+Final state in `english-run17`: both pages and `searchindex.js` are
+byte-identical to the warm native build. Copies of the native and final
+index are kept (`searchindex.native.js.gz`, `searchindex.final.js.gz`).
+`after-build` reads nothing.
+
+In `english-run16`, `searchindex.js` did **not** match the pre-run
+checksum; both pages did. The pre-run copy was not kept, so the cause is
+unknown. A native build after touching both sources produced bytes
+identical to the MIHR final index, and so did a fresh sync and warm build.
+The script now keeps both copies, and `english-run17` matched. **Recorded
+as unexplained.**
+
+Open:
+- the second page takes about 0.9 s to show, against 0.5 s for the first; not investigated yet;
+- an interrupted publication under LiveHTML.
 
 ## 7. Next increments
 

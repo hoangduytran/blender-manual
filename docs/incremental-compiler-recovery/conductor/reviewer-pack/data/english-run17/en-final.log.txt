@@ -1,0 +1,3 @@
+interface/selecting.html: OK
+interface/undo_redo.html: OK
+searchindex.js: OK

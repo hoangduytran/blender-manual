@@ -119,6 +119,26 @@ def _stage_find(app, doc: str, tree, target: Path) -> bool:
     return True
 
 
+def record_publication(app, doc: str, new: catalogue_capture.Capture, tree=None) -> None:
+    """Record in *app*'s environment that *doc* now holds *new*'s text.
+
+    ``publish_edit`` runs this before it pickles the environment. A warm
+    process that published through a fork (``prewarmed_sphinx``) runs it
+    after the fork succeeded, so that its next publication, of any page,
+    starts from what is on disk: the read time, the published doctree (read
+    from its pickle) and the page's English Find records. *tree* is the
+    published doctree when it is not yet on disk (inside ``publish_edit``).
+    """
+    env = app.env
+    env.all_docs[doc] = -(new.signature[3] // -1_000)
+    env._pickled_doctree_cache.pop(doc, None)
+    env._write_doc_doctree_cache.pop(doc, None)
+    if 'search_index_builder' in app.extensions:
+        from search_index_builder import document_records
+
+        document_records(app, doc, env.get_doctree(doc) if tree is None else tree)
+
+
 def _write_page(app, doc: str, tree, target: Path) -> None:
     """Sphinx's own writer, from *tree*, into *target* instead of the page."""
     from sphinx.util.docutils import LoggingReporter
@@ -209,16 +229,15 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         index.add(app, doc, pickle.loads(serialized))
         if not index.stage(stage / 'index', targets['index']):
             index = None
-    # The resident Find reads this index at the native commit.
+    # The resident Find reads this index at the native commit. Staging it
+    # also records the page's new Find records in the environment.
     find = before['find'] is not None and _stage_find(app, doc, pickle.loads(serialized), stage / 'find')
     # The environment records the page as read at the new capture's
     # modification time, in Sphinx's own unit (microseconds rounded up, as
     # ``sphinx.util.osutil._last_modified_time``), never a later clock: a save
     # after the capture has a later time, so Sphinx reads the page again
     # even after a crash. It is staged last and replaced last.
-    env.all_docs[doc] = -(new.signature[3] // -1_000)
-    env._pickled_doctree_cache.pop(doc, None)
-    env._write_doc_doctree_cache.pop(doc, None)
+    record_publication(app, doc, new, pickle.loads(serialized))
     _stage(stage / 'environment', environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
     if catalogue_capture.signature(source) != new.signature:
         raise Refused(f'{doc} changed while it was published')
