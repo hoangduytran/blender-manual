@@ -16,10 +16,16 @@ from threading import RLock
 import time
 import uuid
 
+from translations.mihr_repository import MihrRepository
+from translations.private_git import (
+    OID, ZERO, _git_env, _identity, _json, _owned_directory, _sync,
+)
 
-HEAD = 'refs/heads/environment'
-ZERO = '0' * 40
-OID = re.compile(r'[0-9a-f]{40}')
+
+# Refs of the per-language stores before the single repository (migrated).
+LEGACY_HEAD = 'refs/heads/environment'
+LEGACY_PIN = 'refs/mihr/pin-'
+GIT_TIMEOUT_SECONDS = 90
 PACK = re.compile(rb'pack-[0-9a-f]{40}\.pack(?=:)')
 SCHEMA = 1
 # Startup retention: receipt pins kept, and pack count that forces a rewrite.
@@ -28,11 +34,10 @@ RETENTION_PACKS = 128
 # In-session compaction threshold (CP-2 Git policy comparison: every 16 saves kept the
 # per-save cost flat at ~100 ms over 1,200 saves; each run ~100 ms, max 133 ms).
 COMPACT_PACKS = 16
+# Packs below this size are merged by in-session compaction (an environment
+# commit's pack is a few kilobytes; a catalogue snapshot is megabytes).
+SMALL_PACK_BYTES = 1 << 20
 _NATIVE_IMPORT_LOCK = RLock()
-
-
-def _json(value):
-    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(',', ':')).encode()
 
 
 def _record_path(doc):
@@ -40,49 +45,11 @@ def _record_path(doc):
     return f'documents/{key[:2]}/{key}.json'
 
 
-def _identity(folder):
-    info = folder.stat()
-    return [str(folder), info.st_dev, info.st_ino]
-
-
 def _stamp(path):
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or path.resolve(strict=True) != path:
         raise ValueError(f'Linked or non-regular environment file: {path}')
     return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
-
-
-def _sync(path, *, directory=False):
-    flags = os.O_RDONLY | os.O_NOFOLLOW
-    if directory:
-        flags |= os.O_DIRECTORY
-    fd = os.open(path, flags)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def _owned_directory(path, *, create=False, private=False):
-    if create:
-        try:
-            path.mkdir(mode=0o700)
-        except FileExistsError:
-            pass
-    info = path.lstat()
-    forbidden = 0o077 if private else 0o022
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & forbidden:
-        raise ValueError(f'Expected an owned, protected directory: {path}')
-
-
-def _create_parents(path):
-    missing = []
-    while not path.exists() and not path.is_symlink():
-        missing.append(path)
-        path = path.parent
-    for folder in reversed(missing):
-        _owned_directory(folder, create=True)
-        _sync(folder.parent, directory=True)
 
 
 def write_native_environment(env, target):
@@ -101,16 +68,34 @@ def write_native_environment(env, target):
         stage.unlink(missing_ok=True)
 
 
-def _git_env():
-    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
-    # Receipt revisions identify the stored objects, even if replace refs exist.
-    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
-               GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1')
-    return env
+def _stale_temporaries(packs):
+    """Temporary pack files older than the longest Git process of ours (left by a killed run)."""
+    limit = time.time() - GIT_TIMEOUT_SECONDS
+    found = []
+    for path in packs.glob('tmp_*'):
+        try:
+            if path.is_file() and path.stat().st_mtime < limit:
+                found.append(path)
+        except FileNotFoundError:
+            continue  # a running writer finished with it
+    return found
 
 
 class EnvironmentGit:
-    """Store verified timestamp changes in a private, bare Git repository.
+    """Store verified timestamp changes in the installation's private MIHR repository.
+
+    One language's environment history for one build root lives under
+    ``refs/environment/<build>/<lang>`` (its HEAD) and
+    ``refs/mihr/<build>/<lang>/`` (receipt pins and staging refs) in the single
+    repository of :class:`~translations.mihr_repository.MihrRepository`. A
+    store from the earlier one-repository-per-language layout
+    (``<build dir>/<lang>.git``) is migrated on first use and kept aside as
+    ``.<lang>.git.migrated-<id>``.
+
+    Synchronization strategy: every operation holds the repository lock
+    shared and this store's language lock (``<build dir>/.<lang>.lock``), in
+    that order; repacking and repair hold the repository lock exclusively,
+    because they rewrite or replace objects every store shares.
 
     The native environment and compiler receipt still control LiveHTML
     recovery. This mirror allows measuring the substitute persistence path.
@@ -127,92 +112,112 @@ class EnvironmentGit:
             if self.parent.is_relative_to(protected) or protected.is_relative_to(self.parent):
                 raise ValueError('The private Git parent must be separate from the checkout and build root')
         owner, build = _identity(checkout), _identity(build_root)
+        self.language = language
         self.identity = dict(schema=SCHEMA, checkout=owner, build=build, language=language)
-        self.checkout_dir = self.parent / (checkout.name + '-' + sha256(_json(owner)).hexdigest()[:16])
-        self.build_dir = self.checkout_dir / (build_root.name + '-' + sha256(_json(build)).hexdigest()[:16])
-        self.repo = self.build_dir / f'{language}.git'
+        self.store = MihrRepository(self.parent, checkout)
+        self.checkout_dir = self.store.home
+        build_name = sha256(_json(build)).hexdigest()[:16]
+        self.build_dir = self.checkout_dir / (build_root.name + '-' + build_name)
+        self.repo = self.store.repo
+        self.head_ref = f'refs/environment/{build_name}/{language}'
+        self.ref_prefix = f'refs/mihr/{build_name}/{language}/'
+        self.legacy = self.build_dir / f'{language}.git'
         self.lock_file = self.build_dir / f'.{language}.lock'
 
-    def _git(self, *args, data=None, check=True):
+    def _git(self, *args, data=None, check=True, env=None):
         command = ('git', '--git-dir', str(self.repo),
                    '-c', 'core.fsync=all', '-c', 'core.fsyncMethod=fsync',
                    '-c', 'core.logAllRefUpdates=false', '-c', 'core.hooksPath=' + os.devnull,
                    '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',
                    '-c', 'fastimport.unpackLimit=0', *args)
-        result = subprocess.run(command, input=data, capture_output=True, env=_git_env(), timeout=90)
+        result = subprocess.run(command, input=data, capture_output=True, env={**_git_env(), **(env or {})},
+                                timeout=GIT_TIMEOUT_SECONDS)
         if check and result.returncode:
             raise RuntimeError(f'Git {args[0]} failed: {result.stderr.decode(errors="replace").strip()}')
         return result
 
     @contextmanager
-    def _locked(self, *, create=False, repair=False):
-        if self.parent.resolve() != self.parent:
-            raise ValueError('Linked private Git parent')
-        if create:
-            _create_parents(self.parent)
-        _owned_directory(self.parent)
-        for folder in (self.checkout_dir, self.build_dir):
-            _owned_directory(folder, create=create, private=True)
-            if create:
-                _sync(folder.parent, directory=True)
-        fd = os.open(self.lock_file, os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR | os.O_NONBLOCK, 0o600)
-        with os.fdopen(fd, 'rb') as handle:
-            info = os.fstat(handle.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
-                raise ValueError(f'Unsafe environment lock: {self.lock_file}')
-            fcntl.flock(handle, fcntl.LOCK_EX)
-            if create and not self.repo.exists() and not self.repo.is_symlink():
-                self._initialize()
-            _owned_directory(self.repo, private=True)
-            try:
-                self._check_layout()
-                if repair:
-                    self._git('fsck', '--full', '--no-dangling')
-            except (OSError, ValueError, RuntimeError):
-                if not repair:
-                    raise
-                self._preserve_damaged()
-                self._check_layout()
-            yield
+    def _locked(self, *, create=False, repair=False, exclusive=False):
+        with self.store.locked(exclusive=exclusive or repair):
+            _owned_directory(self.build_dir, create=True, private=True)
+            fd = os.open(self.lock_file, os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR | os.O_NONBLOCK, 0o600)
+            with os.fdopen(fd, 'rb') as handle:
+                info = os.fstat(handle.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                    raise ValueError(f'Unsafe environment lock: {self.lock_file}')
+                fcntl.flock(handle, fcntl.LOCK_EX)
+                try:
+                    self._check_layout()
+                    if repair:
+                        self._git('fsck', '--full', '--no-dangling')
+                except (OSError, ValueError, RuntimeError):
+                    if not repair:
+                        raise
+                    self._preserve_damaged()
+                    self._check_layout()
+                self._migrate_legacy()
+                yield
 
     def _check_layout(self):
-        for folder in ('objects', 'objects/pack', 'refs', 'refs/heads', 'refs/mihr'):
+        _owned_directory(self.repo, private=True)
+        for folder in ('objects', 'objects/pack', 'refs', 'refs/heads'):
             _owned_directory(self.repo / folder)
         for file in ('HEAD', 'config'):
             _stamp(self.repo / file)
         if os.path.lexists(self.repo / 'objects' / 'info' / 'alternates'):
             raise ValueError('Object alternates are invalid for a private environment repository')
 
+    def _migrate_legacy(self):
+        """Move a per-language store's history into the single repository once.
+
+        Fetches its HEAD and receipt pins under this store's refs (object IDs
+        are unchanged, so receipts stay valid), then renames the old store
+        aside; it is never deleted.
+        """
+        if not self.legacy.is_dir() or self.legacy.is_symlink():
+            return
+        if self._git('show-ref', '--exists', self.head_ref, check=False).returncode == 0:
+            raise ValueError(f'Both {self.legacy} and {self.head_ref} hold environment history')
+        listed = subprocess.run(('git', '--git-dir', str(self.legacy), 'for-each-ref', '--format=%(refname)'),
+                                capture_output=True, env=_git_env(), timeout=GIT_TIMEOUT_SECONDS, check=True)
+        names = listed.stdout.decode().split()
+        refspecs = [f'+{LEGACY_HEAD}:{self.head_ref}'] if LEGACY_HEAD in names else []
+        if any(name.startswith(LEGACY_PIN) for name in names):
+            refspecs.append(f'+{LEGACY_PIN}*:{self.ref_prefix}pin-*')
+        if refspecs:
+            self._git('-c', 'protocol.file.allow=always', 'fetch', '--quiet', '--no-tags',
+                      '--no-write-fetch-head', '--no-auto-gc', str(self.legacy), *refspecs,
+                      env={'GIT_ALLOW_PROTOCOL': 'file'})
+            self._sync_refs(pins=True)
+        saved = self.legacy.with_name(f'.{self.legacy.name}.migrated-{uuid.uuid4().hex}')
+        os.rename(self.legacy, saved)
+        _sync(self.build_dir, directory=True)
+        print(f'LiveHTML environment Git migrated {self.legacy} into {self.repo} ({len(names)} refs); '
+              f'kept {saved}', flush=True)
+
+    def _sync_refs(self, *, pins=False):
+        """Sync the HEAD ref file and its directory (and the pin directory)."""
+        head = self.repo / self.head_ref
+        if head.exists():
+            _sync(head)
+            _sync(head.parent, directory=True)
+        pin_directory = self.repo / self.ref_prefix.rstrip('/')
+        if pins and pin_directory.exists():
+            _sync(pin_directory, directory=True)
+
     def _preserve_damaged(self):
+        # Called with the repository lock held exclusively.
         saved = self.repo.with_name(f'.{self.repo.name}.damaged-{uuid.uuid4().hex}')
         os.rename(self.repo, saved)
-        _sync(self.build_dir, directory=True)
-        self._initialize()
+        _sync(self.checkout_dir, directory=True)
+        self.store.initialize()
         print(f'LiveHTML preserved damaged environment history at {saved}', flush=True)
 
-    def _initialize(self):
-        # Init in a sibling staging directory so a killed init can be retried.
-        with tempfile.TemporaryDirectory(prefix='.environment-init-', dir=self.build_dir) as staging:
-            prepared = Path(staging) / 'repo.git'
-            prepared.mkdir(mode=0o700)
-            result = subprocess.run(
-                ('git', 'init', '--bare', '--object-format=sha1', '--initial-branch=environment',
-                 '--template=', str(prepared)), env=_git_env(), capture_output=True, timeout=90)
-            if result.returncode:
-                raise RuntimeError(result.stderr.decode(errors='replace'))
-            (prepared / 'refs' / 'mihr').mkdir()
-            for file in ('HEAD', 'config'):
-                _sync(prepared / file)
-            for folder in ('objects/pack', 'objects', 'refs/heads', 'refs/mihr', 'refs', '.'):
-                _sync(prepared / folder, directory=True)
-            os.rename(prepared, self.repo)
-            _sync(self.build_dir, directory=True)
-
     def _head(self):
-        result = self._git('show-ref', '--verify', '--hash', HEAD, check=False)
+        result = self._git('show-ref', '--verify', '--hash', self.head_ref, check=False)
         if result.returncode:
             # An absent ref is possible only in a newly initialized store.
-            exists = self._git('show-ref', '--exists', HEAD, check=False).returncode
+            exists = self._git('show-ref', '--exists', self.head_ref, check=False).returncode
             if exists == 2:
                 return ZERO
             raise RuntimeError(f'Cannot read the private environment ref: {result.stderr.decode().strip()}')
@@ -265,12 +270,11 @@ class EnvironmentGit:
                 sys.path.remove(extensions)
 
     def _publish(self, revision, parent):
-        self._git('update-ref', '--no-deref', HEAD, revision, parent)
-        _sync(self.repo / HEAD)
-        _sync(self.repo / 'refs' / 'heads', directory=True)
+        self._git('update-ref', '--no-deref', self.head_ref, revision, parent)
+        self._sync_refs()
 
     def _commit(self, parent, manifest, records, *, replace=False, expected_head=None, retain=False):
-        staging_ref = f'refs/mihr/{uuid.uuid4().hex}'
+        staging_ref = f'{self.ref_prefix}staging-{uuid.uuid4().hex}'
         title = f"Environment generation {manifest['generation']}".encode()
         body = [
             f'commit {staging_ref}\nmark :1\ncommitter Manual LiveHTML <livehtml@localhost> '
@@ -304,7 +308,7 @@ class EnvironmentGit:
                 _sync(packs, directory=True)
                 self._publish(revision, parent if expected_head is None else expected_head)
                 if retain:
-                    ref = 'refs/mihr/pin-' + revision
+                    ref = self.ref_prefix + 'pin-' + revision
                     self._git('update-ref', '--no-deref', ref, revision, ZERO)
                     _sync(self.repo / ref)
                     _sync(self.repo / ref.rsplit('/', 1)[0], directory=True)
@@ -385,7 +389,7 @@ class EnvironmentGit:
         """Verify the exact retained commit and, for a new proof, its changed records."""
         with self._locked():
             revision = self._oid(pin['revision'])
-            if self._git('show-ref', '--verify', '--hash', 'refs/mihr/pin-' + revision).stdout.strip() != revision.encode():
+            if self._git('show-ref', '--verify', '--hash', self.ref_prefix + 'pin-' + revision).stdout.strip() != revision.encode():
                 raise ValueError('The receipt commit is no longer retained')
             records = {_record_path(doc): [doc, stamp] for doc, stamp in (freshness or {}).items()}
             manifest, *values = map(json.loads, self._blobs(revision, ['manifest.json', *records]))
@@ -431,18 +435,18 @@ class EnvironmentGit:
         under it such a file belongs to no running process, and Git never reads
         one (an interrupted repack leaves the old packs complete).
         """
-        with self._locked():
+        with self._locked(exclusive=True):
             temporary = [path for path in (self.repo / 'objects' / 'pack').glob('tmp_*') if path.is_file()]
             for path in temporary:
                 path.unlink()
             if temporary:
                 _sync(self.repo / 'objects' / 'pack', directory=True)
             protected = {self._oid(revision) for revision in protected}
-            listed = self._git('for-each-ref', '--format=%(refname) %(objectname)', 'refs/mihr/').stdout.decode()
+            listed = self._git('for-each-ref', '--format=%(refname) %(objectname)', self.ref_prefix).stdout.decode()
             pins = {}
             for line in listed.splitlines():
                 name, revision = line.split()
-                if name.startswith('refs/mihr/pin-'):
+                if name.startswith(self.ref_prefix + 'pin-'):
                     pins[name] = self._oid(revision)
             head = self._head()
             missing = protected - set(pins.values()) - {head}
@@ -459,14 +463,14 @@ class EnvironmentGit:
             for name, revision in dropped:
                 self._git('update-ref', '--no-deref', '-d', name, revision)
             if dropped:
-                _sync(self.repo / 'refs' / 'mihr', directory=True)
+                _sync(self.repo / self.ref_prefix, directory=True)
             self._git('repack', '-a', '-d', '-q', '--no-write-bitmap-index')
             (packs / 'multi-pack-index').unlink(missing_ok=True)
             _sync(packs, directory=True)
             for revision in protected | {head}:
                 if revision != ZERO:
                     self._manifest(revision)
-            damaged = sorted(self.build_dir.glob(f'.{self.repo.name}.damaged-*'))
+            damaged = sorted(self.checkout_dir.glob(f'.{self.repo.name}.damaged-*'))
             return dict(pins_before=len(pins), pins_dropped=len(dropped), packs_before=pack_count,
                         packs_after=len(list(packs.glob('pack-*.pack'))), damaged_copies=len(damaged),
                         temporary_files_removed=len(temporary))
@@ -474,40 +478,60 @@ class EnvironmentGit:
     def compact(self, *, minimum_packs=COMPACT_PACKS):
         """Bound the pack count during a session without retiring history.
 
-        Every save adds one pack, and each Git process's cost grows with the
-        number of packs (measured: +69 ms per save after 1,200 saves). Once
-        *minimum_packs* packs exist, ``git repack --geometric=2 -d`` rolls the
-        small packs into larger ones, so each run touches little data, and
-        ``--write-midx`` refreshes the pack lookup table. No ref is deleted and
-        rolled-up packs keep all their objects, so every pinned revision stays
-        readable. Git writes and syncs the new pack before deleting the packs
-        it replaces; an interrupted run leaves the old packs complete plus
-        temporary files, which this method (and :meth:`retain`) removes under
-        the store lock. Call between renders: it holds the store lock.
+        Every save adds one small pack, and each Git process's cost grows with
+        the number of packs (measured: +69 ms per save after 1,200 saves).
+        Once *minimum_packs* packs smaller than :data:`SMALL_PACK_BYTES` exist,
+        ``git pack-objects --stdin-packs`` copies their objects (deltas reused)
+        into one new pack and ``multi-pack-index expire`` deletes the packs it
+        made redundant. Loose objects and large packs (the source and
+        catalogue snapshots that share this repository) are left to the
+        repository's own compaction: rolling them up here took 675-957 ms per
+        run (P44 run 1). No ref is deleted and every object stays in a pack,
+        so every pinned revision stays readable. Git writes and syncs the new
+        pack before expiring the packs it replaces.
+
+        The merge runs beside saves under the shared repository lock and the
+        maintenance lock (P44 run 2: under the exclusive lock, each run first
+        waited for the catalogue snapshot writers, 0.7-0.95 s). Temporary
+        files left by an interrupted run are removed under the exclusive lock;
+        only files older than any Git process of ours may run count, since a
+        running writer's temporary pack looks the same (P44 run 3: a fresh
+        one made a run wait 1.4 s for the exclusive lock).
         """
         started = time.perf_counter()
-        with self._locked():
-            packs = self.repo / 'objects' / 'pack'
-            temporary = [path for path in packs.glob('tmp_*') if path.is_file()]
-            for path in temporary:
-                path.unlink()
-            before = len(list(packs.glob('pack-*.pack')))
-            if before < minimum_packs:
-                if temporary:
-                    _sync(packs, directory=True)
+        packs = self.repo / 'objects' / 'pack'
+        removed = 0
+        if self.repo.is_dir() and _stale_temporaries(packs):
+            with self._locked(exclusive=True):
+                temporary = _stale_temporaries(packs)
+                for path in temporary:
+                    path.unlink()
+                _sync(packs, directory=True)
+                removed = len(temporary)
+        with self.store.maintenance():
+            small = sorted(path.name for path in packs.glob('pack-*.pack') if path.stat().st_size < SMALL_PACK_BYTES)
+            if len(small) < max(minimum_packs, 2):
                 return None
-            self._git('repack', '--geometric=2', '-d', '-q', '--write-midx', '--no-write-bitmap-index')
+            before = len(list(packs.glob('pack-*.pack')))
+            merged = self._git('pack-objects', '--stdin-packs', '-q', '--delta-base-offset', str(packs / 'pack'),
+                               data=('\n'.join(small) + '\n').encode()).stdout.decode().strip()
+            if not OID.fullmatch(merged):
+                raise RuntimeError(f'Unexpected pack name from Git: {merged!r}')
+            # Objects present in several packs resolve to the merged pack, so
+            # expire finds the small packs unreferenced and deletes them.
+            self._git('multi-pack-index', 'write', f'--preferred-pack=pack-{merged}.pack')
+            self._git('multi-pack-index', 'expire')
             _sync(packs, directory=True)
             head = self._head()
             if head != ZERO:
                 self._manifest(head)
             return dict(packs_before=before, packs_after=len(list(packs.glob('pack-*.pack'))),
-                        temporary_files_removed=len(temporary),
+                        small_packs_merged=len(small), temporary_files_removed=removed,
                         ms=round((time.perf_counter() - started) * 1000, 1))
 
     def maintain(self, *, minimum_packs=128):
         """Refresh the pack lookup table at startup without retiring history."""
-        with self._locked():
+        with self._locked(exclusive=True):
             packs = self.repo / 'objects' / 'pack'
             pack_times = [path.stat().st_mtime_ns for path in packs.glob('pack-*.idx')]
             if len(pack_times) < minimum_packs:

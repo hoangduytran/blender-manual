@@ -506,7 +506,7 @@ def test_missing_git_ref_forces_a_fresh_native_build(workspace, capsys):
     assert update.persist()
     assert authority.guarded(native.parent)
     pin = authority.read_pin(workspace.cfg)
-    store._git('update-ref', '-d', 'refs/mihr/pin-' + pin['revision'])
+    store._git('update-ref', '-d', store.ref_prefix + 'pin-' + pin['revision'])
     # Emulate a stale file left by an interrupted native invocation.
     native.write_bytes(previous)
     workspace.render()
@@ -593,7 +593,7 @@ def test_damaged_history_is_preserved_and_reanchored(workspace):
     assert authority.read_pin(workspace.cfg) is None
     replacement, size = store.bootstrap(native, repair=True)
     assert size and store._head() == replacement
-    assert any(store.build_dir.glob('.vi.git.damaged-*'))
+    assert any(store.checkout_dir.glob('.mihr.git.damaged-*'))
     assert 'Bản dịch đã xác thực' in (workspace.record.output_dir / 'z.html').read_text()
 
 

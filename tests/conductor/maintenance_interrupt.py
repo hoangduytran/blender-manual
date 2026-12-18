@@ -8,7 +8,8 @@ RECEIPTS a directory of ``<lang>.compile-receipt.json`` copies whose
 ``environment_git`` pins name its commits (the soak saves them before its
 Git-disabled rollback clears the pins). Nothing
 there is modified: for every language store the parent is APFS-cloned into
-OUT, and all maintenance runs on the clones.
+OUT, and all maintenance runs on the clones. Every store lives in the
+installation's single ``mihr.git`` (refs per build root and language).
 
 For each store:
 
@@ -47,27 +48,26 @@ import json, sys
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from translations.environment_git import EnvironmentGit
-store = EnvironmentGit.__new__(EnvironmentGit)
-repo = Path(sys.argv[2])
-store.parent, store.checkout_dir, store.build_dir = repo.parents[2], repo.parents[1], repo.parent
-store.repo, store.lock_file = repo, repo.parent / f'.{repo.name.removesuffix(".git")}.lock'
-manifest = json.loads(next(iter(store._blobs(sys.argv[3], ['manifest.json']))))
-store.identity = {key: manifest[key] for key in ('schema', 'checkout', 'build', 'language')}
-print(json.dumps(store.retain({sys.argv[3]}, keep=int(sys.argv[4]), minimum_packs=1)), flush=True)
+parent, checkout, build, language, revision, keep = sys.argv[2:8]
+store = EnvironmentGit(Path(parent), Path(checkout), Path(build), language)
+print(json.dumps(store.retain({revision}, keep=int(keep), minimum_packs=1)), flush=True)
 '''
 
 
-def store_at(repo: Path):
-    store = EnvironmentGit.__new__(EnvironmentGit)
-    store.parent, store.checkout_dir, store.build_dir = repo.parents[2], repo.parents[1], repo.parent
-    store.repo, store.lock_file = repo, repo.parent / f'.{repo.name.removesuffix(".git")}.lock'
-    # The store's identity (schema, checkout, build root, language) as the
-    # pinned commit records it; EnvironmentGit derives the same from paths.
-    head = store._git('rev-parse', 'HEAD', check=False).stdout.decode().strip()
-    if head:
-        manifest = json.loads(next(iter(store._blobs(head, ['manifest.json']))))
-        store.identity = {key: manifest[key] for key in ('schema', 'checkout', 'build', 'language')}
-    return store
+def pinned_identity(parent: Path, revision: str):
+    """Checkout, build root and language recorded in a pinned environment commit."""
+    for repo in sorted(parent.glob('*/mihr.git')):
+        shown = subprocess.run(['git', '--git-dir', str(repo), 'cat-file', 'blob', f'{revision}:manifest.json'],
+                               capture_output=True)
+        if shown.returncode == 0:
+            manifest = json.loads(shown.stdout)
+            return Path(manifest['checkout'][0]), Path(manifest['build'][0]), manifest['language']
+    return None
+
+
+def store_at(parent: Path, identity):
+    checkout, build, language = identity
+    return EnvironmentGit(parent, checkout, build, language)
 
 
 def clone(parent: Path, destination: Path):
@@ -76,10 +76,11 @@ def clone(parent: Path, destination: Path):
 
 
 def facts(store, pin):
-    refs = store._git('for-each-ref', '--format=%(objectname)', 'refs/mihr/').stdout.decode().split()
+    listed = store._git('for-each-ref', '--format=%(refname)', store.ref_prefix).stdout.decode().split()
+    refs = [name for name in listed if name.startswith(store.ref_prefix + 'pin-')]
     packs = list((store.repo / 'objects' / 'pack').glob('pack-*.pack'))
     size = sum(path.stat().st_size for path in store.repo.rglob('*') if path.is_file())
-    exact = store._git('show-ref', '--verify', '--hash', 'refs/mihr/pin-' + pin['revision'],
+    exact = store._git('show-ref', '--verify', '--hash', store.ref_prefix + 'pin-' + pin['revision'],
                        check=False).stdout.decode().strip() == pin['revision']
     temporary = [path for path in (store.repo / 'objects' / 'pack').glob('tmp_*') if path.is_file()]
     return dict(pins=len(refs), packs=len(packs), bytes=size, receipt_pin_exact=exact,
@@ -91,8 +92,10 @@ def recovered_state(store, pin):
     return dict(store.recover(pin['revision']).all_docs)
 
 
-def run_retain(repo, pin, keep, kill_after=None):
-    process = subprocess.Popen([sys.executable, '-B', '-c', _RETAIN, str(TOOLS), str(repo), pin['revision'], str(keep)],
+def run_retain(parent, identity, pin, keep, kill_after=None):
+    checkout, build, language = identity
+    process = subprocess.Popen([sys.executable, '-B', '-c', _RETAIN, str(TOOLS), str(parent), str(checkout), str(build),
+                                language, pin['revision'], str(keep)],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     _LIVE.append(process)
     started = time.monotonic()
@@ -126,22 +129,27 @@ def main():
     parent = opts.parent.resolve()
     opts.out.mkdir(parents=True, exist_ok=True)
     report = {}
-    for repo in sorted(parent.glob('*/*/*.git')):
-        language = repo.name.removesuffix('.git')
-        receipt_path = opts.receipts / f'{language}.compile-receipt.json'
-        pin = json.loads(receipt_path.read_text()).get('environment_git') if receipt_path.is_file() else None
+    for receipt_path in sorted(opts.receipts.glob('*.compile-receipt.json')):
+        language = receipt_path.name.split('.', 1)[0]
+        pin = json.loads(receipt_path.read_text()).get('environment_git')
         if language in explicit:
-            manifest = json.loads(next(iter(store_at(repo)._blobs(explicit[language], ['manifest.json']))))
-            pin = dict(revision=explicit[language], compiler=manifest['compiler'])
-        if not pin or not facts(store_at(repo), pin)['receipt_pin_exact']:
-            continue  # this store is not the one the receipt pins (another root, or no Git pin)
-        relative = repo.relative_to(parent)
+            pin = dict(revision=explicit[language])
+        if not pin:
+            continue
+        identity = pinned_identity(parent, pin['revision'])
+        if identity is None or identity[2] != language:
+            continue  # the receipt pins a commit of another private parent
+        if 'compiler' not in pin:
+            manifest = json.loads(next(iter(store_at(parent, identity)._blobs(pin['revision'], ['manifest.json']))))
+            pin = dict(revision=pin['revision'], compiler=manifest['compiler'])
+        if not facts(store_at(parent, identity), pin)['receipt_pin_exact']:
+            continue
         rows = []
         reference_parent = opts.out / f'{language}-reference'
         clone(parent, reference_parent)
-        reference = store_at(reference_parent / relative)
+        reference = store_at(reference_parent, identity)
         before = facts(reference, pin)
-        baseline = run_retain(reference.repo, pin, opts.keep)
+        baseline = run_retain(reference_parent, identity, pin, opts.keep)
         if baseline['returncode'] != 0:
             raise SystemExit(f'reference retention failed: {baseline}')
         expected = recovered_state(reference, pin)
@@ -150,12 +158,12 @@ def main():
         for fraction in map(float, opts.fractions.split(',')):
             work_parent = opts.out / f'{language}-kill-{fraction:g}'
             clone(parent, work_parent)
-            store = store_at(work_parent / relative)
-            killed = run_retain(store.repo, pin, opts.keep, kill_after=duration * fraction)
+            store = store_at(work_parent, identity)
+            killed = run_retain(work_parent, identity, pin, opts.keep, kill_after=duration * fraction)
             after_kill = facts(store, pin)
             fsck = store._git('fsck', '--full', '--no-dangling', check=False)
             same = recovered_state(store, pin) == expected
-            completed = run_retain(store.repo, pin, opts.keep)
+            completed = run_retain(work_parent, identity, pin, opts.keep)
             final = facts(store, pin)
             rows.append(dict(fraction=fraction, kill=killed, after_kill=after_kill, fsck_ok=fsck.returncode == 0,
                              recovered_identical=same, completion=completed, final=final,

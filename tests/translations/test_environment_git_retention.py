@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from translations.environment_git import _stamp
+from translations.environment_git import EnvironmentGit, _stamp
 from test_environment_git import workspace
 
 
@@ -89,7 +89,7 @@ def test_unreachable_side_commits_are_removed(tmp_path):
 def test_refuses_to_drop_an_unretained_protected_commit(tmp_path):
     store, native = workspace(tmp_path)
     pins = _history(store, native, 2)
-    store._git('update-ref', '-d', 'refs/mihr/pin-' + pins[0]['revision'])
+    store._git('update-ref', '-d', store.ref_prefix + 'pin-' + pins[0]['revision'])
     with pytest.raises(ValueError, match='not retained'):
         store.retain({pins[0]['revision']}, keep=0, minimum_packs=1)
 
@@ -154,3 +154,44 @@ def test_temporary_pack_files_of_an_interrupted_repack_are_removed(tmp_path):
     (packs / 'tmp_pack_X2').write_bytes(b'partial')
     assert store.retain({pins[0]['revision']}, keep=8, minimum_packs=100) is None
     assert not list(packs.glob('tmp_*')) and _pin_refs(store) == {pin['revision'] for pin in pins}
+
+
+def _make_legacy_store(store):
+    """Move *store*'s history into the earlier per-language layout (``<build dir>/<lang>.git``)."""
+    legacy = store.legacy
+    subprocess.run(['git', 'init', '-q', '--bare', '--template=', str(legacy)], check=True)
+    refs = store._git('for-each-ref', '--format=%(refname)', store.ref_prefix, store.head_ref).stdout.decode().split()
+    mapping = [f'{ref}:refs/heads/environment' if ref == store.head_ref
+               else f'{ref}:refs/mihr/{ref[len(store.ref_prefix):]}' for ref in refs]
+    subprocess.run(['git', '--git-dir', str(legacy), '-c', 'protocol.file.allow=always', 'fetch', '-q',
+                    str(store.repo), *mapping], check=True)
+    for ref in refs:
+        store._git('update-ref', '-d', ref)
+    return legacy
+
+
+def test_a_per_language_store_migrates_into_the_single_repository(tmp_path):
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 3)
+    head = store._head()
+    legacy = _make_legacy_store(store)
+    assert store._git('show-ref', '--exists', store.head_ref, check=False).returncode == 2
+    # A new process opens the store: the history moves in, the old store is kept aside.
+    reopened = EnvironmentGit(store.parent, tmp_path / 'checkout', tmp_path / 'checkout' / 'build', 'vi')
+    reopened.verify_authoritative(pins[-1])
+    assert reopened._head() == head
+    assert _pin_refs(reopened) == {pin['revision'] for pin in pins}
+    assert not legacy.exists() and len(list(legacy.parent.glob('.vi.git.migrated-*'))) == 1
+    # Receipts keep naming the same commits; a second open does nothing.
+    reopened.verify_authoritative(pins[0])
+    assert EnvironmentGit(store.parent, tmp_path / 'checkout', tmp_path / 'checkout' / 'build', 'vi')._head() == head
+
+
+def test_migration_refuses_two_histories_for_one_store(tmp_path):
+    store, native = workspace(tmp_path)
+    _history(store, native, 1)
+    legacy = _make_legacy_store(store)
+    store.bootstrap(native)  # migrates
+    subprocess.run(['git', 'init', '-q', '--bare', '--template=', str(legacy)], check=True)
+    with pytest.raises(ValueError, match='Both'):
+        store.bootstrap(native)

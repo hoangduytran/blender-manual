@@ -104,7 +104,7 @@ def test_stale_and_missing_store_uses_native_baseline(tmp_path):
     # existing repository remains available for diagnostics.
     store.repo.rename(store.repo.with_suffix('.saved'))
     assert store.bootstrap(native)[1] > 0
-    (store.repo / 'refs' / 'heads' / 'environment').write_text('corrupt\n')
+    (store.repo / store.head_ref).write_text('corrupt\n')
     with pytest.raises(RuntimeError, match='Cannot read'):
         store.bootstrap(native)
     assert pickle.loads(native.read_bytes()).all_docs['three'] == 4
@@ -116,7 +116,10 @@ def test_isolation_and_path_ownership(tmp_path):
     )]
     with ThreadPoolExecutor() as pool:
         revisions = list(pool.map(lambda entry: entry[0].bootstrap(entry[1])[0], entries))
-    assert len({store.repo for store, _ in entries}) == len(set(revisions)) == 4
+    # One repository per installation (checkout); separate histories per
+    # language and build root inside it.
+    assert len({store.repo for store, _ in entries}) == 2 and len(set(revisions)) == 4
+    assert len({(store.repo, store.head_ref) for store, _ in entries}) == 4
     first, native = entries[0]
     later, _ = advance(first, native)
     assert first._head() == later
@@ -202,4 +205,5 @@ def test_native_sphinx_reuses_materialized_environment(tmp_path):
     build.rename(checkout / 'retained-output')
     build.mkdir()
     replacement = EnvironmentGit(tmp_path / 'private', checkout, build, 'en')
-    assert replacement.repo != store.repo and store.recover(revision).all_docs['index'] > initial.all_docs['index']
+    assert replacement.repo == store.repo and replacement.head_ref != store.head_ref
+    assert store.recover(revision).all_docs['index'] > initial.all_docs['index']

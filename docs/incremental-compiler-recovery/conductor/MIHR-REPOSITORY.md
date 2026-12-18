@@ -132,3 +132,39 @@ Measured (Reduced Manual, 3-page concurrent saves, `/Volumes/1TB_BK/hoangduytran
 ack median 467 / P95 548 ms (without the repository 445 / 524), visible→durable
 median 627 / P95 944 ms, 12 MB repository after the session-end repack.
 Repacking is not done between saves (it cost 1.2–2.7 s each, `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/mihr-repo/live2/`).
+
+## 9. Environment history in the same repository (increment 3, P44)
+
+Each language's environment history for one build root now lives in
+`mihr.git`: its head is `refs/environment/<build>/<lang>`, its receipt pins
+and staging refs are under `refs/mihr/<build>/<lang>/`. `EnvironmentGit`
+keeps its interface; it holds the repository lock shared plus its own
+language lock (`<build dir>/.<lang>.lock`), and the exclusive repository lock
+only for startup retention (`repack -a -d`), repair and removing stale
+temporary packs. Shared plumbing (ownership checks, syncs, Git environment)
+moved to `tools/translations/private_git.py`.
+
+Migration: on first use a `<build dir>/<lang>.git` store is fetched into
+the new refs (object IDs unchanged, so receipts stay valid) and renamed to
+`.<lang>.git.migrated-<id>`; it is never deleted. If both the old store and
+the new head exist, the store refuses to open rather than choose.
+
+In-session compaction merges only the small environment packs
+(`pack-objects --stdin-packs`, then `multi-pack-index write
+--preferred-pack` and `expire`) under the shared lock and one maintenance
+lock, beside saves. Loose objects and large packs (source and catalogue
+snapshots) are left to the repository compaction at session end. Measured on
+the way (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/mihr-repo/`):
+
+| Run | Compaction | Concurrent ack median / P95 |
+|---|---|---|
+| live3b, previous code, same hour | 124–396 ms (per-language stores) | 505 / 625 ms |
+| live4, geometric repack of the shared repository, exclusive lock | 675–957 ms | 494 / 582 ms |
+| live5, `multi-pack-index repack`, exclusive lock | 727–953 ms (waiting for snapshot writers) | 485 / 614 ms |
+| live6, small packs only, beside saves | 160–168 ms; one 1,370 ms run that waited for the exclusive lock because a running writer's temporary pack looked like debris | 499–514 / 655–678 ms |
+| live7, only temporaries older than the Git timeout are debris | 144–152 ms; first run 1,096 ms | 466 / 562 ms |
+
+Startup retention now repacks the whole repository (sources and catalogues
+included): 1.9–3.2 s against 0.7 s for a per-language store, and only when
+its thresholds are reached. An environment commit on its own costs the same
+in either layout (about 87 ms median, `envbench` probe).

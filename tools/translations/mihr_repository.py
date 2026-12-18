@@ -33,7 +33,7 @@ import subprocess
 import tempfile
 import time
 
-from translations.environment_git import (
+from translations.private_git import (
     OID, ZERO, _create_parents, _git_env, _identity, _json, _owned_directory, _sync,
 )
 
@@ -76,10 +76,13 @@ class MihrRepository:
     """The installation's private MIHR repository (``<parent>/<checkout>-<hash>/mihr.git``).
 
     Synchronization strategy: an advisory repository lock is taken shared by
-    every operation and exclusively by compaction; operations that touch a
-    language's index or refs also take that language's lock (always after
-    the repository lock). Refs move by compare-and-swap, so concurrent
-    processes cannot lose an update. Any thread may call any method.
+    every operation and exclusively by compaction that deletes or rewrites
+    objects (``repack -d``); operations that touch a language's index or refs
+    also take that language's lock (always after the repository lock).
+    Merging small packs (:meth:`maintenance`) runs beside writers under the
+    shared lock, one merge at a time. Refs move by compare-and-swap, so
+    concurrent processes cannot lose an update. Any thread may call any
+    method.
     """
 
     def __init__(self, parent: Path, checkout: Path):
@@ -124,7 +127,7 @@ class MihrRepository:
             yield
 
     @contextmanager
-    def _locked(self, language=None, *, exclusive=False):
+    def locked(self, language: str | None = None, *, exclusive: bool = False):
         """Shared repository lock (+ the language's own lock), or exclusive."""
         if self.parent.resolve() != self.parent:
             raise ValueError('Linked private Git parent')
@@ -136,7 +139,7 @@ class MihrRepository:
             if not self.repo.exists() and not self.repo.is_symlink():
                 with self._flock(self.home / '.mihr.init.lock', fcntl.LOCK_EX):
                     if not self.repo.exists():
-                        self._initialize()
+                        self.initialize()
             _owned_directory(self.repo, private=True)
             if os.path.lexists(self.repo / 'objects' / 'info' / 'alternates'):
                 raise ValueError('Object alternates are invalid for the private MIHR repository')
@@ -151,7 +154,19 @@ class MihrRepository:
                     stale.unlink()
                 yield
 
-    def _initialize(self):
+    @contextmanager
+    def maintenance(self):
+        """Shared repository lock plus the single maintenance lock.
+
+        For Git maintenance that is safe beside writers (``multi-pack-index
+        repack`` and ``expire`` add a pack, then delete only packs whose
+        objects all exist elsewhere) but must not run twice at once.
+        """
+        with self.locked(), self._flock(self.home / '.mihr.maintenance.lock', fcntl.LOCK_EX):
+            yield
+
+    def initialize(self) -> None:
+        """Create the bare repository atomically (staged, then renamed into place)."""
         with tempfile.TemporaryDirectory(prefix='.mihr-init-', dir=self.home) as staging:
             prepared = Path(staging) / 'mihr.git'
             prepared.mkdir(mode=0o700)
@@ -216,13 +231,13 @@ class MihrRepository:
         because build roots render independently.
         """
         language = self._language(language)
-        with self._locked():
+        with self.locked():
             return (self._ref(OBSERVED + language),
                     self._ref(published_ref(build, language)) if build else None)
 
     def languages(self) -> list[str]:
         """Registered languages (those with an observed snapshot)."""
-        with self._locked():
+        with self.locked():
             result = self._git('for-each-ref', '--format=%(refname)', OBSERVED)
         return sorted(line[len(OBSERVED):] for line in result.stdout.decode().split())
 
@@ -235,7 +250,7 @@ class MihrRepository:
         """
         language = self._language(language)
         specs = self._pathspecs(paths)
-        with self._locked(language):
+        with self.locked(language):
             index = self.indexes / language
             self._git('add', '--all', '--force', '--', *specs, index=index)
             fd, name = tempfile.mkstemp(prefix=f'.{language}.', suffix='.idx', dir=self.indexes)
@@ -246,7 +261,7 @@ class MihrRepository:
     def unchanged(self, staged: Path, paths: list[str]) -> bool:
         """True if the working files under *paths* still match *staged*."""
         specs = self._pathspecs(paths)
-        with self._locked():
+        with self.locked():
             self._git('update-index', '-q', '--refresh', '--ignore-missing', index=staged, check=False)
             result = self._git('diff-files', '--quiet', '--', *specs, index=staged, check=False)
             if result.returncode not in (0, 1):
@@ -262,7 +277,7 @@ class MihrRepository:
         """
         language = self._language(language)
         try:
-            with self._locked(language):
+            with self.locked(language):
                 for path, data in sorted((blobs or {}).items()):
                     relative = self._pathspecs([path])[0][len(GLOB_MAGIC):]
                     oid = self._git('hash-object', '-w', '--stdin', data=data).stdout.decode().strip()
@@ -299,7 +314,7 @@ class MihrRepository:
         if not OID.fullmatch(commit):
             raise ValueError('Expected a complete commit SHA')
         name = published_ref(build, language)
-        with self._locked(language):
+        with self.locked(language):
             current = self._ref(name)
             if expected is not None and current != expected:
                 raise Conflict(f'{name} is {current}, expected {expected}')
@@ -313,7 +328,7 @@ class MihrRepository:
         observed, published = self.state(language, build)
         if observed is None or observed == published:
             return []
-        with self._locked():
+        with self.locked():
             if published is None:
                 result = self._git('ls-tree', '-r', '--name-only', '-z', observed)
             else:
@@ -325,19 +340,19 @@ class MihrRepository:
         observed, published = self.state(language, build)
         if observed is None or published is None or observed == published:
             return b''
-        with self._locked():
+        with self.locked():
             return self._git('diff', f'-U{int(context)}', '--no-renames', '--no-color',
                              published, observed, '--', Path(path).as_posix()).stdout
 
     def blob(self, revision: str, path: str) -> bytes:
         """The content of *path* in snapshot *revision*."""
-        with self._locked():
+        with self.locked():
             return self._git('cat-file', 'blob', f'{revision}:{Path(path).as_posix()}').stdout
 
     def compact(self, *, minimum_loose: int = COMPACT_LOOSE) -> dict | None:
         """Pack loose snapshot objects for every language (one policy)."""
         started = time.perf_counter()
-        with self._locked(exclusive=True):
+        with self.locked(exclusive=True):
             counts = dict(line.split(': ', 1) for line in
                           self._git('count-objects', '-v').stdout.decode().splitlines())
             if int(counts['count']) < minimum_loose:

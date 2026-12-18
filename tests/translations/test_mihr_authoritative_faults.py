@@ -41,13 +41,13 @@ def sync_git(path, *, directory=False):
     label = None
     if path == store.repo / 'objects/pack':
         label = 'pack-directory'
-    elif path.name == 'environment' and path.parent == store.repo / 'refs/heads':
+    elif path == store.repo / store.head_ref:
         label = 'head-file'
-    elif path == store.repo / 'refs/heads':
+    elif path == (store.repo / store.head_ref).parent:
         label = 'head-directory'
     elif path.name.startswith('pin-'):
         label = 'retained-file'
-    elif path == store.repo / 'refs/mihr':
+    elif path == store.repo / store.ref_prefix.rstrip('/'):
         label = 'retained-directory'
     elif path.suffix in ('.pack', '.idx'):
         label = 'pack-file' if path.suffix == '.pack' else 'pack-index'
@@ -57,8 +57,8 @@ environment_git._sync = sync_git
 run_git = store._git
 def git(*args, **kwargs):
     is_ref = args[0] == 'update-ref' and '--no-deref' in args
-    is_head = is_ref and args[2] == 'refs/heads/environment'
-    is_retained = is_ref and args[2].startswith('refs/mihr/pin-')
+    is_head = is_ref and args[2] == store.head_ref
+    is_retained = is_ref and args[2].startswith(store.ref_prefix + 'pin-')
     selected = (phase == 'fast-import' and args[0] == 'fast-import'
                 or phase == 'head-ref' and is_head or phase == 'retained-ref' and is_retained)
     return stopped(run_git, selected, *args, **kwargs)
@@ -279,7 +279,7 @@ def test_torn_pinned_storage_refuses_a_stale_pickle_and_reanchors(workspace, dam
     assert OLDER in (workspace.record.output_dir / 'y.html').read_text()
     baseline, size = store.bootstrap(native, repair=True)
     assert size and store._head() == baseline
-    assert any(store.build_dir.glob('.vi.git.damaged-*'))
+    assert any(store.checkout_dir.glob('.mihr.git.damaged-*'))
 
 
 @pytest.mark.parametrize('when', ['before', 'after'])

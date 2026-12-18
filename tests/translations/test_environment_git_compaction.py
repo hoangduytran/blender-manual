@@ -1,13 +1,16 @@
 """In-session compaction keeps the pack count bounded and every pin readable."""
 
+import os
 from pathlib import Path
 import shutil
 import signal
 import subprocess
 import sys
+import time
 
 import pytest
 
+from translations.environment_git import GIT_TIMEOUT_SECONDS, SMALL_PACK_BYTES
 from test_environment_git import workspace
 from test_environment_git_retention import _history, _pin_refs
 
@@ -61,7 +64,7 @@ from test_environment_git import workspace
 store, native = workspace(Path(sys.argv[3]))
 original = subprocess.run
 def run(command, *args, **kwargs):
-    if 'repack' in command:
+    if 'repack' in command or 'pack-objects' in command:
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    env=kwargs.get('env'))
         pack = store.repo / 'objects' / 'pack'
@@ -88,8 +91,44 @@ def test_compaction_killed_during_git_repack_loses_nothing(tmp_path):
     assert process.returncode == -signal.SIGKILL, process.stdout + process.stderr
     _all_pins_recover(store, pins)
     store._git('fsck', '--full', '--no-dangling')
-    # The next compaction removes any temporary files and completes.
+    # A temporary file as recent as a running writer's is left alone; once
+    # older than any of our Git processes, the next compaction removes it.
+    temporary = [path for path in (store.repo / 'objects' / 'pack').glob('tmp_*') if path.is_file()]
+    old = time.time() - GIT_TIMEOUT_SECONDS - 1
+    for path in temporary:
+        os.utime(path, (old, old))
     report = store.compact(minimum_packs=1)
+    assert report['temporary_files_removed'] == len(temporary)
     assert report['packs_after'] < 8
     assert not list((store.repo / 'objects' / 'pack').glob('tmp_*'))
     _all_pins_recover(store, pins)
+
+
+def test_compaction_leaves_shared_snapshot_objects_alone(tmp_path):
+    """Source and catalogue snapshots share the repository: loose objects and large packs stay as they are."""
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 4)
+    large = os.urandom(3 << 20)
+    packed = store._git('hash-object', '-w', '--stdin', data=large).stdout.decode().strip()
+    store._git('repack', '-q', '-d')  # the loose blob above becomes a large pack of its own
+    loose = store._git('hash-object', '-w', '--stdin', data=b'catalogue snapshot').stdout.decode().strip()
+    big = [pack for pack in _packs(store) if pack.stat().st_size > SMALL_PACK_BYTES]
+    for generation in range(5, 22):
+        compiler = {'generation': generation}
+        revision, _ = store.commit_authoritative(pins[-1], None, {'one': generation + 1}, compiler=compiler,
+                                                 serving=None)
+        pins.append(dict(revision=revision, compiler=compiler))
+    report = store.compact(minimum_packs=16)
+    assert report['packs_after'] <= len(big) + 1 and set(big) <= set(_packs(store))
+    assert (store.repo / 'objects' / loose[:2] / loose[2:]).is_file()
+    assert store._git('cat-file', 'blob', packed).stdout == large
+    _all_pins_recover(store, pins)
+
+
+def test_a_running_writers_temporary_pack_is_left_alone(tmp_path):
+    store, native = workspace(tmp_path)
+    _history(store, native, 2)
+    fresh = store.repo / 'objects' / 'pack' / 'tmp_pack_writer'
+    fresh.write_bytes(b'in progress')
+    assert store.compact(minimum_packs=16) is None
+    assert fresh.read_bytes() == b'in progress'
