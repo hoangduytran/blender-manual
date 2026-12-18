@@ -132,6 +132,31 @@ reference changes nothing in the set, so these are paragraphs whose
 references the standalone parse resolves differently from the page's own
 context (to be examined before the adapter claims them).
 
+### 5b. The wider oracle (review of 19ad7186e..e033dd588)
+
+The oracle now applies seven edits to every indexed paragraph, five text
+edits that must equal native Sphinx's read or be refused, and two
+structural edits that must be refused (`data/rst-edit-oracle.txt`):
+
+| Edit | Equal to native | Refused | Different | Structural accepted |
+| --- | --- | --- | --- | --- |
+| word appended to the last line | 2,662 | 40 | 0 | — |
+| word put first (after any marker) | 2,662 | 40 | 0 | — |
+| `"quoted" *emph* ``code``` inserted mid-line | 2,422 | 253 | 0 | — |
+| a continuation line deleted | 464 | 61 | 0 | — |
+| last two lines rewrapped into one | 1,147 | 26 | 0 | — |
+| two paragraphs in one save | 2,072 | 579 | 0 | — |
+| blank line inside (structural) | — | 1,173 | — | **0** |
+| indentation change (structural) | — | 1,173 | — | **0** |
+
+Refusal reasons are listed per edit in the data file. The mid-line
+refusals include 135 where the middle of a one-line list or field
+paragraph falls inside its marker; the two-paragraph refusals are mostly
+pairs separated by something outside every paragraph (476). The adapter
+takes 2.3 ms per edit (median). The comparison is of read-phase doctrees on
+a plain Sphinx build; page HTML is compared in §6b and, under the managed
+LiveHTML configuration, in the wiring qualification.
+
 ## 6. Wiring design (for review before it is built)
 
 What exists for translations and what English lacks today:
@@ -190,6 +215,28 @@ ticket like the translated languages (the design above relies on Sphinx's
 mtime rule instead); whether the cached doctree check in point 1 is
 strong enough on a coarse-timestamp volume (the racy-timestamp guard of
 `catalogue_capture` applies).
+
+### 6a. Revisions after the independent review of 19ad7186e..e033dd588
+
+`audits/review-english-rst-19ad7186e-e033dd588.md`. Each finding, the
+correction, its test, and the commit (this one unless named):
+
+| Finding | Correction | Test |
+| --- | --- | --- |
+| Marker text offset used the first occurrence of the text on the marker line (`:Open: Open` would put part of the marker into the patch) | End-anchored offset, as the index matches it (`mihr_rst_edit._paragraph_text`) | `test_mihr_rst_edit.py`: `:Open: Open` edit equals the native read |
+| Read time "now" could hide a save made after the capture (point 4) | The page's read time is the new capture's modification time in Sphinx's own unit (microseconds rounded up, `sphinx.util.osutil._last_modified_time`) | `test_mihr_english.py`: read time equals the capture's; a later save is read again by the next native build |
+| Coarse timestamps (Q2) | A new capture whose modification time is a whole second within 2 s of the read (`Capture.racy`) is refused: the page renders natively | `test_mihr_english.py`: whole-second time inside the tick refused |
+| Capture before the render, verify after (Q2) | Wiring: the watcher captures the source before it starts a native English render and keeps it as the old input only if the identity is unchanged after the render and the capture is not racy | to be tested with the wiring |
+| Oracle: one edit kind, refusals unchecked | Seven edit kinds per paragraph, two of them structural that must be refused (`scripts/rst_edit_oracle.py`, §5b) | the oracle itself |
+| Oracle: doctrees, not HTML, plain Sphinx | Page HTML equality is shown against fresh native builds for the publication (§6b); under the managed LiveHTML configuration it is part of the wiring qualification | wiring |
+| Find, QA and serving (points 3, 5) | Wiring order: doctree, page, native index, Find inputs, then the environment last; the served view is held (`native_begin` … `native_commit`, as the PO path does) so page and Find appear together. A REPEAT record change is refused, so QA files do not change | wiring |
+| Translations (point 6) | vi and fr updates go through their own compile receipts, tickets and, when authoritative, their environment Git pins; each language's environment is replaced last with the same read-time rule; "no entry" is decided against that language's compiled MO of the current generation, and a fuzzy entry counts as no entry | wiring, after English |
+| Revision binding in `covering()` is tautological from `paragraph_patches` | Recorded: what binds the cached doctree to the old bytes is the read-time check plus the capture-before/verify-after rule above | — |
+
+Known limitations (render natively): a line appended after a paragraph's
+last line (the `insert` must fall between two lines of one paragraph); a
+single-line field paragraph wrapped onto a second line (its continuation
+indentation is taken from the text start).
 
 ## 6b. Publication from a warm application (P67)
 

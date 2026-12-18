@@ -101,7 +101,9 @@ def _paragraph_text(entry: Entry, node, old: list[str], new: list[str], first: i
     if entry.marker:
         # The marker (list bullet, field name) shares the first line and must
         # stay byte for byte; only the text after it may change.
-        text_start = head.index(node.rawsource.splitlines()[0].strip())
+        # End-anchored, as ``mihr_rst_index._locate`` matched it: the text can
+        # also occur inside the marker (``:Open: Open``).
+        text_start = len(head.rstrip()) - len(node.rawsource.splitlines()[0].strip())
         if new_block[0][:text_start] != head[:text_start]:
             raise Refused(f'The marker of paragraph {entry.first + 1} changed')
         first_text = new_block[0][text_start:]

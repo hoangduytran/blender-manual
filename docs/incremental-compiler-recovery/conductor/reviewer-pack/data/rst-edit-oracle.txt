@@ -1,3 +1,41 @@
-{'equal': 2662, 'refused': 40}
-refusals {'is no longer one plain or inline paragraph with the same cross-references': 37, 'carries a target': 2, 'owns a literal block (::)': 1}
-adapter ms per edit: median 2.10, max 46.51
+append equal 2662
+append refused 40
+blank-inside refused 1173
+delete-line equal 464
+delete-line refused 61
+first-word equal 2662
+first-word refused 40
+indent refused 1173
+mid-markup equal 2422
+mid-markup refused 253
+rewrap equal 1147
+rewrap refused 26
+two-paragraphs equal 2072
+two-paragraphs refused 579
+refused append 2 Paragraph N carries a target
+refused append 37 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused append 1 Paragraph N owns a literal block (::)
+refused blank-inside 1171 A blank line inside paragraph N would split it
+refused blank-inside 2 Paragraph N carries a target
+refused delete-line 1 Paragraph N carries a target
+refused delete-line 59 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused delete-line 1 Paragraph N owns a literal block (::)
+refused first-word 2 Paragraph N carries a target
+refused first-word 37 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused first-word 1 Paragraph N owns a literal block (::)
+refused indent 2 Paragraph N carries a target
+refused indent 1 Paragraph N owns a literal block (::)
+refused indent 1170 The indentation of paragraph N changed
+refused mid-markup 2 Paragraph N carries a target
+refused mid-markup 115 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused mid-markup 1 Paragraph N owns a literal block (::)
+refused mid-markup 135 The marker of paragraph N changed
+refused rewrap 2 Paragraph N carries a target
+refused rewrap 23 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused rewrap 1 Paragraph N owns a literal block (::)
+refused two-paragraphs 476 Changed lines N are outside one validated paragraph
+refused two-paragraphs 4 Paragraph N carries a target
+refused two-paragraphs 59 Paragraph N is no longer one plain or inline paragraph with the same cross-references
+refused two-paragraphs 2 Paragraph N owns a literal block (::)
+refused two-paragraphs 38 The lines around paragraph N changed
+adapter ms per edit: median 2.33, max 153.42

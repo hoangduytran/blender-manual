@@ -30,6 +30,8 @@ over two lines with *emphasis*.
 
 :Field: Field body text.
 
+:Open: Open
+
 Term
    Definition text.
 
@@ -92,6 +94,7 @@ def patched(app, text: str):
     ('  that wraps.', '  that wraps differently.'),
     ('- Another item with ``code``.', '- Another item with ``other code``.'),
     (':Field: Field body text.', ':Field: New field body.'),
+    (':Open: Open', ':Open: Open edited'),  # the text also occurs inside the marker
     ('   Definition text.', '   Definition with ``inline`` and **strong** text.'),
     ('   Note text.', '   Note text, edited.'),
     ('Last paragraph.', 'Last paragraph, "quoted".'),

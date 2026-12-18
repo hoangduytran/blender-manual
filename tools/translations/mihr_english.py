@@ -13,7 +13,8 @@ Order (``ENGLISH-RST.md`` §6):
    the patched doctree) and the native search index;
 2. replace the doctree, then the page, then the index, and fsync their
    directories;
-3. replace the environment, with the page's read time set to now, last.
+3. replace the environment last, with the page's read time set to the new
+   source capture's modification time (never a later clock).
 
 A failure or crash before step 3 leaves the environment's read time older
 than the source's modification time, so the next native build reads the
@@ -126,6 +127,10 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         raise Refused(f'The cached doctree of {doc} may not be the captured source')
     if catalogue_capture.signature(source) != new.signature:
         raise Refused(f'{doc} changed again')
+    if new.racy():
+        # A later save in the same timestamp tick would keep this
+        # modification time, and the read time below would hide it.
+        raise Refused(f'The modification time of {doc} is too recent to tell saves apart')
     tree = env.get_doctree(doc)
     patches = paragraph_patches(app, doc, tree, old.data, new.data)
     if any(gains_reading_hint(patch.node) for patch in patches):
@@ -150,9 +155,12 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         index.add(app, doc, pickle.loads(serialized))
         if not index.stage(stage / 'index', targets['index']):
             index = None
-    # The environment records the page as read now, so a native build does
-    # not read it again; it is staged last and replaced last.
-    env.all_docs[doc] = time.time_ns() // 1_000
+    # The environment records the page as read at the new capture's
+    # modification time, in Sphinx's own unit (microseconds rounded up, as
+    # ``sphinx.util.osutil._last_modified_time``), never a later clock: a save
+    # after the capture has a later time, so Sphinx reads the page again
+    # even after a crash. It is staged last and replaced last.
+    env.all_docs[doc] = -(new.signature[3] // -1_000)
     env._pickled_doctree_cache.pop(doc, None)
     env._write_doc_doctree_cache.pop(doc, None)
     _stage(stage / 'environment', environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))

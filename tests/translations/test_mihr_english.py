@@ -166,3 +166,29 @@ def test_a_doctree_older_than_the_captured_source_is_refused(built):
     after = edit(source, 'Changed without a render.', 'Changed again.')
     with pytest.raises(Refused, match='may not be'):
         publish(root, stale, after)
+
+
+def test_the_read_time_is_the_capture_time_so_a_later_save_is_read_again(built):
+    root, source, before = built
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    publish(root, before, after)
+    native = app_for(root)
+    assert native.env.all_docs['page'] == -(after.signature[3] // -1_000)
+    import os
+    later = edit(source, 'Last paragraph, edited.', 'Saved again after the capture.')
+    os.utime(source, ns=(later.signature[3] + 1_000, later.signature[3] + 1_000))
+    native.build()
+    assert b'Saved again after the capture.' in (root / 'html' / 'page.html').read_bytes()
+
+
+def test_a_whole_second_modification_time_inside_the_tick_is_refused(built):
+    import os
+    import time
+
+    root, source, before = built
+    edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    now = time.time_ns()
+    os.utime(source, ns=(now - now % 1_000_000_000,) * 2)
+    after = catalogue_capture.read(source)
+    with pytest.raises(Refused, match='too recent'):
+        publish(root, before, after)
