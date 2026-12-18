@@ -458,7 +458,19 @@ def _work(text, lang):
     partition = re.search(rf'MIHR partition {lang} generation \d+ eligible=(\[.*?\]) refused=(\{{.*?\}})$', text, re.M)
     commits = [(kind, int(size), float(ms)) for kind, size, ms in re.findall(
         rf'LiveHTML environment Git (committed|prepared|reused) {lang} \w+ \((\d+) bytes, ([\d.]+) ms', text)]
+    # The store's own split of each commit (owner 17:19 UTC: report each separately).
+    split = {}
+    for kind, work in re.findall(
+            rf'LiveHTML environment Git (committed|prepared) {lang} \w+ \(.*?\) work (\{{.*?\}})$', text, re.M):
+        for key, value in json.loads(work).items():
+            split[f'{kind}_{key}'] = round(split.get(f'{kind}_{key}', 0) + value, 1)
+    serialization = [(float(ms), int(size)) for ms, size in re.findall(
+        rf'Environment serialization {lang}: ([\d.]+) ms, (\d+) bytes', text)]
     return dict(
+        git_split=split,
+        serialization_ms=round(sum(ms for ms, _ in serialization), 1),
+        serialization_bytes=sum(size for _, size in serialization),
+        render_lock_wait_ms=round(sum(map(float, re.findall(rf'Render lock {lang} waited ([\d.]+) ms', text))), 1),
         mihr_documents=len(json.loads(partition[1])) if partition else None,
         native_documents=len(json.loads(partition[2])) if partition else None,
         git_commits=sum(kind != 'reused' for kind, _, _ in commits),

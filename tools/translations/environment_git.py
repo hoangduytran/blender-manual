@@ -45,6 +45,19 @@ MAINTAIN_PACKS = 128
 _NATIVE_IMPORT_LOCK = RLock()
 
 
+def _ms(started: float) -> float:
+    return round((time.perf_counter() - started) * 1000, 1)
+
+
+def _pack_objects(index: Path) -> int:
+    """Object count of a version-2 pack index (the last fan-out entry)."""
+    with index.open('rb') as stream:
+        header = stream.read(8 + 256 * 4)
+    if header[:4] != b'\xfftOc':
+        raise ValueError(f'Unexpected pack index format: {index.name}')
+    return int.from_bytes(header[-4:], 'big')
+
+
 def _record_path(doc):
     key = sha256(doc.encode()).hexdigest()
     return f'documents/{key[:2]}/{key}.json'
@@ -115,15 +128,21 @@ class EnvironmentGit:
         self.ref_prefix = f'refs/mihr/{build_name}/{language}/'
         self.legacy = self.build_dir / f'{language}.git'
         self.lock_file = self.build_dir / f'.{language}.lock'
+        # Measurements of the last operation (owner 17:19 UTC): times in ms,
+        # sizes in bytes as Python sees them (not physical disk I/O).
+        self.work = {}
 
     def _git(self, *args, data=None, check=True, env=None, config=()):
         return run_git(self.repo, args, config=('fastimport.unpackLimit=0', *config), data=data, check=check, env=env)
 
     @contextmanager
     def _locked(self, *, repair=False, exclusive=False):
+        self.work = {}
+        waiting = time.perf_counter()
         with self.store.locked(exclusive=exclusive or repair):
             owned_directory(self.build_dir, create=True, private=True)
             with owned_lock(self.lock_file, fcntl.LOCK_EX):
+                self.work['lock_wait_ms'] = _ms(waiting)
                 try:
                     self._check_layout()
                 except (OSError, ValueError, RuntimeError):
@@ -320,11 +339,16 @@ class EnvironmentGit:
             body.extend([f'M 100644 inline {path}\ndata {len(contents)}\n'.encode(), contents, b'\n'])
         body.extend([b'\nget-mark :1\n', b'done\n'])
 
+        stream = b''.join(body)
+        self.work.update(logical_bytes=len(stream), records=len(records) + 1)
         with tempfile.TemporaryDirectory(prefix='.environment-pack-', dir=self.build_dir) as tmp:
             edges = Path(tmp) / 'edges'
             try:
+                started = time.perf_counter()
                 result = self._git('fast-import', '--quiet', '--done', '--depth=0',
-                                   f'--export-pack-edges={edges}', data=b''.join(body))
+                                   f'--export-pack-edges={edges}', data=stream)
+                # Hashing, object construction, compression and the pack write.
+                self.work['fast_import_ms'] = _ms(started)
                 revision = self._oid(result.stdout.decode().strip())
                 pack_names = PACK.findall(edges.read_bytes())
                 # No pack: every object already existed (an identical commit made in the
@@ -333,20 +357,27 @@ class EnvironmentGit:
                                                 check=False).returncode:
                     raise RuntimeError('Git did not report the pack containing the environment commit')
                 packs = self.repo / 'objects' / 'pack'
-                payload_bytes = 0
+                payload_bytes = objects = pack_bytes = 0
+                started = time.perf_counter()
                 for name in pack_names:
                     pack = packs / name.decode()
                     index = pack.with_suffix('.idx')
                     for path in (pack, index):
                         fsync_path(path)
                         payload_bytes += path.stat().st_size
+                    pack_bytes += pack.stat().st_size
+                    objects += _pack_objects(index)
                 fsync_path(packs, directory=True)
+                self.work.update(fsync_ms=_ms(started), new_objects=objects, pack_bytes=pack_bytes,
+                                 index_bytes=payload_bytes - pack_bytes)
+                started = time.perf_counter()
                 self._publish(revision, parent if expected_head is None else expected_head)
                 if retain:
                     ref = self.ref_prefix + PIN + revision
                     self._git('update-ref', '--no-deref', ref, revision, ZERO)
                     fsync_path(self.repo / ref)
                     fsync_path(self.repo / ref.rsplit('/', 1)[0], directory=True)
+                self.work['refs_ms'] = _ms(started)
             finally:
                 # A process exit may leave a staging ref. No reader uses it.
                 self._git('update-ref', '-d', staging_ref, check=False)
@@ -368,11 +399,18 @@ class EnvironmentGit:
             if prior and prior['native_signature'] == stamp:
                 self._git('cat-file', '-e', f'{parent}:baseline.pickle')
                 return parent, 0
+            started = time.perf_counter()
             native = native_path.read_bytes()
             if _stamp(native_path) != stamp:
                 raise RuntimeError('Native environment changed during bootstrap')
-            env, digest = self._load_native(native), sha256(native).hexdigest()
+            self.work['read_ms'] = _ms(started)
+            started = time.perf_counter()
+            env = self._load_native(native)
+            self.work['unpickle_ms'] = _ms(started)
+            started = time.perf_counter()
+            digest = sha256(native).hexdigest()
             records = [(_record_path(doc), canonical_json([doc, timestamp])) for doc, timestamp in env.all_docs.items()]
+            self.work['records_ms'] = _ms(started)
             manifest = dict(self.identity, generation=prior['generation'] + 1 if prior else 0,
                             native_signature=stamp, baseline_sha256=digest, compiler=None, serving=None)
             return self._commit(parent, manifest, [('baseline.pickle', native), *records], replace=True)

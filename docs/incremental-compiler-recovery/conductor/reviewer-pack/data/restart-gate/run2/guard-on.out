@@ -1,0 +1,2 @@
+eligible_acknowledged {"reached_ms": 742.2, "partitioned": true, "languages": ["vi", "fr"], "descendants_killed": 4, "last_lines": ["LiveHTML environment Git mirrored vi a0d898dd843eaa6d791f13e861e2f5f8ca5e86a7 (3597 bytes)", "MIHR multi-document timings {\"document_count\": 2, \"fragment_count\": 4, \"node_update_count\": 4, \"html_publication_count\": 2, \"doctree_write_count\": 2, \"environment_serialization_count\"
+{"ok": true, "reached": {"eligible_acknowledged": true}}

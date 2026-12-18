@@ -1,0 +1,44 @@
+{
+  "reached_ms": 648.7,
+  "partitioned": true,
+  "languages": [
+    "vi",
+    "fr"
+  ],
+  "descendants_killed": 4,
+  "last_lines": [
+    "MIHR multi-document timings {\"document_count\": 2, \"fragment_count\": 4, \"node_update_count\": 4, \"html_publication_count\": 2, \"doctree_write_count\": 2, \"environment_serialization_count\": 1, \"environment_git_count\": 0, \"environment_git_bytes\": 0, \"environment_git_cpu_ms\": 0.0, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 34.9, \"elapsed_ms\": 325.2, \"cpu_ms\": 144.2, \"peak_rss_os_units\": 81281024}",
+    "MIHR multi-document eligible pages published vi generation 4062",
+    "MIHR durable eligible pages acknowledged vi generation 4062: 2 pages",
+    "+ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/vi -j 1 -D language=vi -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0"
+  ],
+  "seed_round_partitioned": {
+    "vi": true,
+    "fr": true
+  },
+  "seed_restore_native": {
+    "vi": true,
+    "fr": true
+  },
+  "children_stopped_s": 0.0,
+  "served_despite_fault": false,
+  "refusal": "LiveHTML exited 1 while waiting for LiveHTML answering",
+  "ok": true,
+  "log_tail": [
+    "fault injection: Vietnamese page not written: index",
+    "fault injection: Vietnamese page not written: interface/undo_redo",
+    "writing additional pages... 404 fault injection: Vietnamese page not written: 404",
+    "managed live: Translated Sphinx build left requested documents pending"
+  ],
+  "children_stopped_after_fault_s": 0.0,
+  "restore_after_recovery": {
+    "ack_ms": {
+      "vi": 1566.72,
+      "fr": 1516.13
+    },
+    "native": {
+      "vi": true,
+      "fr": true
+    }
+  }
+}

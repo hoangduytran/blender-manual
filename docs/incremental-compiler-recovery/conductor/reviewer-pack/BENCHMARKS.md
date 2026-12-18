@@ -300,6 +300,91 @@ rebuilds.
 
 **Negative control for the restart gate** (`data/partition-interrupt-run5-no-gate-negative-control`). The kill check was run with `render_settled` forced to `True` in a scratch worktree (never committed) and restarted without synchronized serving. It was consistent at all 9 points. The pending pages were rendered before the first request anyway, so this check cannot show what the gate adds. The gate is covered by `test_render_settled.py`. A workload that can show it, a restart while the language cannot render, is not built yet.
 
+### Separate measurements, completed-pin reconciliation and the restart gate (P58, runs 8 and 9, 2026-12-18 18:3x UTC)
+
+Same lane and workload as run 7. Run 8 (30 rounds, oracle, kill check)
+qualifies the correction; run 9 (12 rounds, soak only) repeats the soak
+after a logging fix, because in run 8 the completed-environment split was
+overwritten by the next store operation before it was logged. Nothing else
+ran during either soak. Run 9, concurrent rounds, n = 14 per language:
+
+| Measure (per split save), median / P95 | vi | fr |
+| --- | --- | --- |
+| Durable acknowledgement latency, ms | 1,797 / 2,067 | 1,733 / 1,991 |
+| Visible publication latency (page current), ms | 2,531 / 2,753 | 2,860 / 3,094 |
+| Environment serialization (Sphinx's own pickle in the native part), ms | 27.1 / 32.5 | 26.1 / 29.3 |
+| Environment pickle size, bytes | 5,875,340 | 5,701,552 |
+| **Partial commit** (MIHR part): logical bytes submitted to Git | 1,142 | 1,142 |
+| Partial commit: new objects / pack bytes / index bytes | 8 / 2,267 / 1,296 | 8 / 2,268 / 1,296 |
+| Partial commit: hashing and object construction (`git fast-import`), ms | 70.1 / 83.7 | 68.6 / 84.7 |
+| Partial commit: refs (publish, pin ref, fsync), ms | 47.9 / 52.0 | 53.6 / 64.6 |
+| **Completed commit** (after the native part): read / unpickle / records, ms | 0.8 / 23.9 / 2.2 | 0.8 / 25.1 / 1.9 |
+| Completed commit: logical bytes submitted to Git | 5,884,927 | 5,711,139 |
+| Completed commit: new objects / pack bytes / index bytes | 7 / 651,044 / 1,268 | 7 / 615,738 / 1,268 |
+| Completed commit: hashing and object construction (`git fast-import`), ms | 162.1 / 175.6 | 195.4 / 416.0 |
+| Completed commit: refs, ms | 27.0 / 35.8 | 31.9 / 39.9 |
+| Pack and directory fsync, each commit, ms | 0.2 | 0.2 |
+| Lock waiting: Git store locks, each commit / render lock, ms | 0.2 / 0 | 0.2 / 0 |
+| Git time per save, all calls, ms (run 7 for comparison: 478 / 544) | 477 / 685 | 528 / 769 |
+
+Reading the table:
+
+- `git fast-import` hashes, builds and compresses the objects and writes
+  the pack in one process, so those parts cannot be timed apart from
+  outside it. The pack write is inside its figure.
+- The completed commit submits the whole 5.9 MB native pickle; Git stores
+  it as about 0.65 MB compressed. That is the second write the owner flagged.
+  The partial commit submits only 1.1 KB (two freshness records and the
+  manifest).
+- The listed parts add up to about 330 ms of the 477 ms Git time for vi.
+  The rest is the other Git calls of each operation (reading the manifest
+  and checking refs) and the completed-pin bookkeeping, each a separate
+  Git process.
+- Lock waits are negligible in this single-writer lane (no contention).
+- **The fsyncs take 0.2 ms because `fsync_path` uses plain `fsync`, which
+  on macOS does not force the drive's cache to media (that needs
+  `F_FULLFSYNC`).** Recorded as an open durability question, not changed
+  here; no durability operation was removed. Physical power loss remains
+  unverified.
+- Byte counts are sizes as Python sees them, not physical disk I/O.
+
+Run 8 (30 rounds): vi 1,817 / 2,157 ms, fr 1,731 / 1,952 ms; 27 of 28
+concurrent saves split per language; 0 full rebuilds; soak, restart,
+rollback, oracle (4 split saves, bodies and doctrees identical to native)
+pass; kill check 9/9 consistent (restart 6.8–12.6 s); PO checksums
+unchanged. Data: `data/partition-auth-run8`, `data/partition-auth-run9`.
+
+**Restart-gate negative control** (owner 17:19 UTC; `scripts/run-restart-gate.sh`,
+`scripts/restart-gate-fault-sitecustomize.py`, `data/restart-gate`). After a
+kill at `eligible_acknowledged`, LiveHTML is restarted without synchronized
+serving while Vietnamese rendering cannot complete, once with the gate as
+committed and once with `render_settled` forced to `True` in the disposable
+fixture copy (restored and checked afterwards). Three ways of making
+rendering fail were tried:
+
+| Run | Fault in every Vietnamese Sphinx run | Gate on | Gate off |
+| --- | --- | --- | --- |
+| 1 | raises at start | LiveHTML exits (`Sphinx vi exited 2`), nothing served | same |
+| 2 | exits successfully at once | exits (`returned without a render ticket`) | same |
+| 3 | runs and hands back its ticket, writes no page | exits (`left requested documents pending`) | same |
+
+In each case an earlier check stops startup before the gate is consulted,
+so the two lanes behave identically and nothing inconsistent is served.
+The gate cannot be reached by a renderer fault: startup renders with
+`require_complete`, and a render that leaves pending documents is already
+an error. It remains as a backstop for a pending set that grows after the
+startup render (covered by `test_render_settled.py`). This is reported as
+the result of the control, not as a demonstration of the gate.
+
+**Redundant PO reads (owner 16:36 UTC point 6; `scripts/run-po-reads.sh`,
+`data/po-reads-run1`).** An audit hook on opens of the translator
+catalogues, over an 8-round soak in the same lane: the LiveHTML process
+read each saved catalogue twice per save, once in `LiveSnapshots._stage`
+(`read_stable`, 28 opens, 532 MB in all) and once in
+`incremental_compiler._read_source` (26 opens, 609 MB; 6 more at startup
+`prime`). The renderer sessions, `smart_mo_compile` and the Find watcher
+opened none in this lane. This is the baseline for the shared capture.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain

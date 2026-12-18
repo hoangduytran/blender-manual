@@ -1,0 +1,42 @@
+{
+  "reached_ms": 742.2,
+  "partitioned": true,
+  "languages": [
+    "vi",
+    "fr"
+  ],
+  "descendants_killed": 4,
+  "last_lines": [
+    "LiveHTML environment Git mirrored vi a0d898dd843eaa6d791f13e861e2f5f8ca5e86a7 (3597 bytes)",
+    "MIHR multi-document timings {\"document_count\": 2, \"fragment_count\": 4, \"node_update_count\": 4, \"html_publication_count\": 2, \"doctree_write_count\": 2, \"environment_serialization_count\": 1, \"environment_git_count\": 0, \"environment_git_bytes\": 0, \"environment_git_cpu_ms\": 0.0, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 45.2, \"elapsed_ms\": 336.5, \"cpu_ms\": 180.1, \"peak_rss_os_units\": 81870848}",
+    "MIHR multi-document eligible pages published vi generation 4050",
+    "MIHR durable eligible pages acknowledged vi generation 4050: 2 pages"
+  ],
+  "seed_round_partitioned": {
+    "vi": true,
+    "fr": true
+  },
+  "seed_restore_native": {
+    "vi": true,
+    "fr": true
+  },
+  "children_stopped_s": 0.0,
+  "served_despite_fault": false,
+  "refusal": "LiveHTML exited 1 while waiting for LiveHTML answering",
+  "ok": true,
+  "log_tail": [
+    "fault injection: Vietnamese rendering skipped",
+    "managed live: Translated Sphinx build returned without a render ticket"
+  ],
+  "children_stopped_after_fault_s": 0.0,
+  "restore_after_recovery": {
+    "ack_ms": {
+      "vi": 1762.55,
+      "fr": 1711.96
+    },
+    "native": {
+      "vi": true,
+      "fr": true
+    }
+  }
+}

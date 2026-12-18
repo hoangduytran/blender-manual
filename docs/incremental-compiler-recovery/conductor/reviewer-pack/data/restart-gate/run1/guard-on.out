@@ -1,0 +1,10 @@
+eligible_acknowledged {"reached_ms": 591.9, "partitioned": true, "languages": ["vi", "fr"], "descendants_killed": 3, "last_lines": ["MIHR multi-document eligible pages published vi generation 4038", "MIHR durable eligible pages acknowledged fr generation 3850: 2 pages", "+ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/te
+Traceback (most recent call last):
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 305, in <module>
+    main()
+    ~~~~^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 297, in main
+    report = tool.check()
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 260, in check
+    raise RuntimeError(f'{lang} catalogue was not restored')
+RuntimeError: vi catalogue was not restored

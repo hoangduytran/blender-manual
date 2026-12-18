@@ -275,6 +275,38 @@ def _finish_render(app, exception):
             stack.close()
 
 
+def _environment_stamp(app):
+    from sphinx.application import ENV_PICKLE_FILENAME
+
+    try:
+        info = (Path(app.doctreedir) / ENV_PICKLE_FILENAME).stat()
+    except OSError:
+        return None
+    return info.st_mtime_ns, info.st_size
+
+
+def _serialization_started(app, env):
+    import time
+
+    app._environment_serialization = (time.perf_counter(), _environment_stamp(app))
+
+
+def _serialization_finished(app, env):
+    """Report Sphinx's own environment pickle, written between these two events.
+
+    The interval also holds Sphinx's dependent-document check, which is small
+    beside the pickle. Nothing is reported when Sphinx wrote no pickle.
+    """
+    import time
+
+    started = getattr(app, '_environment_serialization', None)
+    after = _environment_stamp(app)
+    if started is None or after is None or after == started[1]:
+        return
+    elapsed = (time.perf_counter() - started[0]) * 1000
+    logger.info('Environment serialization %s: %.1f ms, %d bytes', app.config.language, elapsed, after[1])
+
+
 def setup(app):
     from translations.mihr_fragment import CaptureFragmentSource
 
@@ -283,6 +315,10 @@ def setup(app):
     app.connect("env-get-outdated", _env_get_outdated)
     app.connect("env-get-outdated", _source_event_outdated)
     app.connect("build-finished", _finish_render, priority=999)
+    # Last env-updated listener to first consistency check: Sphinx pickles
+    # the environment in between (owner 17:19 UTC measurement).
+    app.connect("env-updated", _serialization_started, priority=10000)
+    app.connect("env-check-consistency", _serialization_finished, priority=0)
     return {
         "version": "1.0",
         "parallel_read_safe": True,

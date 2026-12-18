@@ -118,3 +118,7 @@ The verification (`audits/standards-audit-verification-058b81649.md`) found
 | Review of 94ff5ff9c: six scenarios untested | Unit tests for each, plus the live kill check | `test_mihr_partial_pins.py` | P57 |
 | Review of 94ff5ff9c: per-save counts not reported | `soak.py` `work` field and summary | run 7 `summary.json` | P57 |
 | Review of 91f0cd727: no negative control for the restart gate | Run without the gate: still consistent, so the check does not demonstrate the gate (recorded, not claimed) | `test_render_settled.py` | P57 |
+| Review of 015cc5d1f: completed-pin recovery left the eligible pages from the abandoned partial environment | Those documents are made pending again and rendered natively from the completed environment | `test_mihr_partial_pins.py` (compares with a clean native build; 4 fail without the fix); run 8 | P58 |
+| Review of 015cc5d1f: repeated-restart assertion passed on either check | Both checked | `test_restarting_twice_from_one_partial_pin…` | P58 |
+| Review of 015cc5d1f / owner 17:19: no negative control where rendering cannot complete | Three fault kinds, gate on and off: startup stops before the gate in both lanes; the gate is unreachable from the renderer side (recorded as the result, not as a demonstration) | `data/restart-gate`, `test_render_settled.py` | P58 |
+| Review of 015cc5d1f / owner 17:19: seven measurements not separate | Store, Sphinx pickle and render-lock instrumentation; run 9 table | `BENCHMARKS.md` P58 | P58 |

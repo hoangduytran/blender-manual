@@ -9,6 +9,7 @@ the language.
 
 from dataclasses import replace
 import json
+import pickle
 
 import pytest
 
@@ -57,11 +58,39 @@ def test_restarting_twice_from_one_partial_pin_materializes_the_same_environment
     workspace, store, native, _ = partial
     first = authority.prepare_native(workspace.cfg)
     data = native.read_bytes()
-    assert authority.prepare_native(workspace.cfg) == first or native.read_bytes() == data
+    assert first and authority.prepare_native(workspace.cfg)
+    assert pickle.loads(native.read_bytes()).all_docs == pickle.loads(data).all_docs
     assert capsys.readouterr().out.count('partial pin materialized') == 2
     workspace.render()
     assert not ticket(workspace.cfg).documents
     assert UPDATES[DISTINCT[1]].split('`')[1].split(' <')[0].encode() in (workspace.record.output_dir / 'z.html').read_bytes()
+
+
+def published(workspace, native):
+    """Pages, doctrees, the native search index and the environment's record of every document."""
+    env = pickle.loads(native.read_bytes())
+    out, trees = workspace.record.output_dir, workspace.record.doctree_dir
+    return dict(
+        html={doc: (out / f'{doc}.html').read_bytes() for doc in ('x', 'y', 'z', 'w')},
+        doctrees={doc: pickle.loads((trees / f'{doc}.doctree').read_bytes()).pformat() for doc in ('y', 'z', 'w')},
+        titles={doc: env.titles[doc].astext() for doc in sorted(env.all_docs)},
+        dependencies={doc: sorted(env.dependencies.get(doc, ())) for doc in sorted(env.all_docs)},
+        toc={doc: env.tocs[doc].pformat() for doc in sorted(env.all_docs)},
+        search_index=(out / 'searchindex.js').read_bytes())
+
+
+def clean_native(workspace, native):
+    """The same catalogue rendered by native Sphinx from nothing (the oracle)."""
+    workspace.config = replace(workspace.config, environment_git=False, environment_git_authoritative=False)
+    workspace.cfg = replace(workspace.cfg, build=workspace.config)
+    workspace.config.write_snapshots()
+    native.unlink()
+    for tree in workspace.record.doctree_dir.glob('*.doctree'):
+        tree.unlink()
+    for page in workspace.record.output_dir.glob('*.html'):
+        page.unlink()
+    workspace.render(durable=False)
+    return published(workspace, native)
 
 
 def test_a_second_save_while_partial_recovers_from_the_completed_pin(partial, capsys):
@@ -72,11 +101,15 @@ def test_a_second_save_while_partial_recovers_from_the_completed_pin(partial, ca
         authority.read_pin(workspace.cfg)  # the partial pin is stale for the new generation
     workspace.render()
     out = capsys.readouterr().out + workspace.log
-    assert 'completed pin materialized' in out and 'fresh native build' not in out
+    assert "completed pin materialized" in out and "documents rendered again: ['y']" in out
+    assert 'fresh native build' not in out
     assert not ticket(workspace.cfg).documents
-    page = workspace.record.output_dir
-    assert UPDATES[DISTINCT[0]].encode() in (page / 'y.html').read_bytes()
-    assert SECOND[DISTINCT[2]].encode() in (page / 'w.html').read_bytes()
+    recovered = published(workspace, native)
+    assert UPDATES[DISTINCT[0]].encode() in recovered['html']['y']
+    assert SECOND[DISTINCT[2]].encode() in recovered['html']['w']
+    # y was published from the abandoned partial environment: recovery
+    # rendered it again, so everything equals a clean native build.
+    assert recovered == clean_native(workspace, native)
 
 
 @pytest.mark.parametrize('damage', ['revision', 'retired-ref', 'sources'])
@@ -95,8 +128,10 @@ def test_a_damaged_or_stale_partial_pin_recovers_from_the_completed_pin(partial,
     assert authority.prepare_native(workspace.cfg)
     out = capsys.readouterr().out
     assert 'completed pin materialized' in out and 'fresh native build' not in out
+    assert set(ticket(workspace.cfg).documents) == {'y', 'z'}  # y, acknowledged after the completed pin, again
     workspace.render()
     assert not ticket(workspace.cfg).documents
+    assert published(workspace, native) == clean_native(workspace, native)
 
 
 def test_without_any_usable_pin_the_language_is_rebuilt_natively(partial, capsys):

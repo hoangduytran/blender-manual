@@ -128,6 +128,23 @@ pin therefore renders the pending documents natively from the last
 completed environment. It no longer rebuilds the language. Retention protects both
 pins (`protected_revisions`). Tests: `tests/translations/test_mihr_partial_pins.py`.
 
+**Recovery from the completed pin reconciles the published pages (P58,
+owner 17:19 UTC, review of 015cc5d1f).** The completed environment predates
+the partial acknowledgement, while the eligible pages' HTML, doctrees and
+Find records were already published from the abandoned partial
+environment. Before the completed pin is materialized,
+`_reopen_since_completed` puts those documents (the partial pin's `sources`)
+back in the receipt's pending set (`pending_invalidations.reopen_locked`,
+which only ever adds pending work), so native Sphinx renders them again with
+the refused ones and acknowledges the generation natively (the MIHR proof is
+dropped for that render). A receipt pin whose scope cannot be read refuses
+the fallback, which then rebuilds the language. The log line names the
+documents rendered again. Tests compare the recovered pages, doctrees, native search index,
+titles, dependencies and tables of contents with a clean native build of the
+same catalogue (`test_a_second_save_while_partial…`, `test_a_damaged_or_stale_partial_pin…`
+for a damaged revision, a retired ref and changed sources); four tests fail
+without the fix.
+
 ## 3. Increments
 
 1. Classification in `reconcile_generation`, logged as

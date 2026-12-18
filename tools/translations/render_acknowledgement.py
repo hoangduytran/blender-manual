@@ -40,9 +40,14 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
         from common.build_commands import ENV_TRACKED_DOCUMENTS, ENV_SOURCE_EVENTS
         from translations.pending_invalidations import ticket as current_ticket
 
+        before = set(current_ticket(cfg).documents)
         verified = authority.prepare_native(cfg)
         env = dict(env)
-        if not current_ticket(cfg).documents:
+        after = set(current_ticket(cfg).documents)
+        if not after or after != before:
+            # Nothing to prove, or recovery from the completed environment
+            # made acknowledged documents pending again: those have no MIHR
+            # proof inputs, so the generation is acknowledged natively.
             env.pop(MIHR_DURABLE_RENDER, None)
         if verified:
             env[authority.NATIVE_SEED] = verified

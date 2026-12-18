@@ -1,0 +1,10 @@
+eligible_acknowledged {"reached_ms": 595.5, "partitioned": true, "languages": ["vi", "fr"], "descendants_killed": 5, "last_lines": ["LiveHTML environment Git mirrored vi cbc4cc043603c5bdf8557ae9478a15489794ac99 (3591 bytes)", "MIHR multi-document timings {\"document_count\": 2, \"fragment_count\": 4, \"node_update_count\": 4, \"html_publication_count\": 2, \"doctree_write_count\": 2, \"environment_serialization_count\"
+Traceback (most recent call last):
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 305, in <module>
+    main()
+    ~~~~^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 297, in main
+    report = tool.check()
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/partition_interrupt.py", line 260, in check
+    raise RuntimeError(f'{lang} catalogue was not restored')
+RuntimeError: vi catalogue was not restored

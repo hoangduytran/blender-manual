@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from copy import deepcopy
 import fcntl
 import re
+import time
 import uuid
 
 FIELD = 'invalidation_state'
@@ -170,7 +171,12 @@ def render_lock(cfg):
         raise RuntimeError('Linked language lock refused')
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('a+b') as f:
+        waiting = time.perf_counter()
         fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        waited = (time.perf_counter() - waiting) * 1000
+        if waited >= 1:
+            # Synchronization cost (owner 17:19 UTC measurement).
+            print(f'Render lock {cfg.language} waited {waited:.1f} ms', flush=True)
         yield
 
 
@@ -252,6 +258,28 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
         previous.pop(RECEIPT_PIN, None)
     durable_json(receipt_path(cfg), previous)
     return True
+
+
+def reopen_locked(cfg, documents):
+    """Make *documents* pending again at the compiled generation (the caller holds :func:`render_lock`).
+
+    Used when recovery falls back to an environment older than their
+    acknowledgement: their published pages were rendered against an
+    environment that is no longer the one recovery continues from, so
+    native Sphinx renders them again. Pending work is only ever added here.
+    """
+    from translations.compiler_receipt import durable_json, receipt_path
+
+    previous, state = _read(cfg)
+    added = _docs(documents) - set(state['pending'])
+    if not added:
+        return set()
+    state['pending'].update(dict.fromkeys(added, state['compiled_generation']))
+    previous[FIELD] = validate(state, 'compiled')
+    previous['unconsumed_intent_documents'] = sorted(state['pending'])
+    previous.pop(FRAGMENT_BASE, None)
+    durable_json(receipt_path(cfg), previous)
+    return added
 
 
 def acknowledge(cfg, token, documents, *, success, native_environment=False):

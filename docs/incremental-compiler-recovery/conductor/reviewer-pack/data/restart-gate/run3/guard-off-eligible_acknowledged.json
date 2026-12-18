@@ -1,0 +1,44 @@
+{
+  "reached_ms": 623.0,
+  "partitioned": true,
+  "languages": [
+    "vi",
+    "fr"
+  ],
+  "descendants_killed": 3,
+  "last_lines": [
+    "LiveHTML environment Git mirrored vi 0799c9e7128e1e2fec6a4a1b0ca3278720de13e6 (3594 bytes)",
+    "MIHR multi-document timings {\"document_count\": 2, \"fragment_count\": 4, \"node_update_count\": 4, \"html_publication_count\": 2, \"doctree_write_count\": 2, \"environment_serialization_count\": 1, \"environment_git_count\": 0, \"environment_git_bytes\": 0, \"environment_git_cpu_ms\": 0.0, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 34.6, \"elapsed_ms\": 314.9, \"cpu_ms\": 148.3, \"peak_rss_os_units\": 81592320}",
+    "MIHR multi-document eligible pages published vi generation 4068",
+    "MIHR durable eligible pages acknowledged vi generation 4068: 2 pages"
+  ],
+  "seed_round_partitioned": {
+    "vi": true,
+    "fr": true
+  },
+  "seed_restore_native": {
+    "vi": true,
+    "fr": true
+  },
+  "children_stopped_s": 0.81,
+  "served_despite_fault": false,
+  "refusal": "LiveHTML exited 1 while waiting for LiveHTML answering",
+  "ok": true,
+  "log_tail": [
+    "fault injection: Vietnamese page not written: index",
+    "fault injection: Vietnamese page not written: interface/undo_redo",
+    "writing additional pages... 404 fault injection: Vietnamese page not written: 404",
+    "managed live: Translated Sphinx build left requested documents pending"
+  ],
+  "children_stopped_after_fault_s": 0.0,
+  "restore_after_recovery": {
+    "ack_ms": {
+      "vi": 1667.81,
+      "fr": 1594.03
+    },
+    "native": {
+      "vi": true,
+      "fr": true
+    }
+  }
+}

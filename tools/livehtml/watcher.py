@@ -918,12 +918,14 @@ def run_live(args,config,launcher):
                     if not config.environment_git_authoritative:
                         raise
                     revision, size = store.bootstrap(native, repair=True)
+                work = dict(store.work)  # before record_completed starts another store operation
                 completed = (record_completed(shard, store, revision)
                              if shard is not None and config.environment_git_authoritative else None)
                 action = 'prepared' if size else 'reused'
                 elapsed = (time.monotonic() - started) * 1000
                 print(f'LiveHTML environment Git {action} {code} {revision} ({size} bytes, {elapsed:.1f} ms'
-                      f'{", completed pin" if completed else ""})', flush=True)
+                      f'{", completed pin" if completed else ""}) work {json.dumps(work, sort_keys=True)}',
+                      flush=True)
                 if startup_search:
                     retain_environment_git(store, code, protected_revisions(shard) if shard is not None else ())
             except Exception as exc:

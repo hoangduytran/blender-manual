@@ -153,8 +153,12 @@ class Interrupt(harness.Soak):
         return plans, dict(reached_ms=reached, partitioned='MIHR partition vi ' in tail, languages=list(languages),
                            descendants_killed=killed, last_lines=lines[-4:])
 
-    def start_first_answer(self, label: str) -> float:
-        """Start LiveHTML and return as soon as HTTP answers (not when it is idle)."""
+    def start_first_answer(self, label: str, fault: bool = False) -> float:
+        """Start LiveHTML and return as soon as HTTP answers (not when it is idle).
+
+        With *fault*, the restart runs with ``--restart-fault`` on its
+        ``PYTHONPATH`` (a ``sitecustomize`` that makes rendering fail).
+        """
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             self.port = sock.getsockname()[1]
@@ -162,7 +166,9 @@ class Interrupt(harness.Soak):
         command = [sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'liveall', '--build-root',
                    self.opts.build_root, '--langs', 'en,vi,fr', '--jobs', 'auto', '--local', '--no-open',
                    '--port', str(self.port)]
-        env = {**self.env, **UNSYNCHRONIZED} if self.opts.restart_unsynchronized else self.env
+        env = {**self.env, **UNSYNCHRONIZED} if self.opts.restart_unsynchronized else dict(self.env)
+        if fault:
+            env['PYTHONPATH'] = os.pathsep.join(filter(None, (str(self.opts.restart_fault), env.get('PYTHONPATH'))))
         self.proc = subprocess.Popen(command, cwd=self.checkout, env=env, stdout=self.log.open('w', encoding='utf-8'),
                                      stderr=subprocess.STDOUT, start_new_session=True)
         started = time.monotonic()
@@ -203,6 +209,8 @@ class Interrupt(harness.Soak):
             index += 1
         previous: dict = {}
         for name, pattern, languages in KILL_POINTS:
+            if self.opts.points and name not in self.opts.points:
+                continue
             seeded = self.round(index, harness.LANGS, warmup=True)
             restored = self.round(index + 1, harness.LANGS, warmup=True)
             index += 2
@@ -212,6 +220,31 @@ class Interrupt(harness.Soak):
             facts['seed_round_partitioned'] = seeded['partition']
             facts['seed_restore_native'] = restored['native']
             facts['children_stopped_s'] = self.wait_for_children()
+            if self.opts.restart_fault:
+                # Rendering cannot complete at startup: the gate must refuse
+                # to serve; without it, the pages on disk would be served.
+                try:
+                    facts['restart_answer_s'] = round(self.start_first_answer(name, fault=True), 2)
+                    facts['first_answer'] = self.served(plans, previous)
+                    facts['served_despite_fault'] = True
+                    facts['ok'] = all(facts['first_answer'][lang]['consistent'] for lang in languages)
+                except RuntimeError as exc:
+                    facts['served_despite_fault'] = False
+                    facts['refusal'] = str(exc)
+                    facts['ok'] = True
+                facts['log_tail'] = [line for line in self.log.read_text(encoding='utf-8').splitlines()
+                                     if 'Cannot settle' in line or 'fault injection' in line
+                                     or 'managed live' in line][-4:]
+                self.stop()
+                facts['children_stopped_after_fault_s'] = self.wait_for_children()
+                self.start(f'{name}-resumed')
+                row = self.round(index, languages, warmup=True)  # restores the catalogues
+                index += 1
+                facts['restore_after_recovery'] = dict(ack_ms=row['ack_ms'], native=row['native'])
+                report['points'][name] = facts
+                (self.out / f'{name}.json').write_text(json.dumps(facts, indent=2), encoding='utf-8')
+                print(name, json.dumps(facts)[:400], flush=True)
+                continue
             facts['restart_answer_s'] = round(self.start_first_answer(name), 2)
             facts['first_answer'] = self.served(plans, previous)
             self.wait(self.idle, 600, f'{name} idle after restart')
@@ -252,6 +285,10 @@ def main() -> None:
                         help='all: the watcher and every renderer session; watcher: its process group only')
     parser.add_argument('--restart-unsynchronized', action='store_true',
                         help='restart without synchronized serving (the gate a session with other flags uses)')
+    parser.add_argument('--restart-fault', type=Path,
+                        help='directory with a sitecustomize that makes rendering fail, used for the restart only')
+    parser.add_argument('--points', type=lambda text: text.split(','), default=None,
+                        help='only these kill points (comma-separated)')
     harness.add_lane_options(parser)
     opts = parser.parse_args()
     if not any((opts.checkout / name).is_file() for name in ('.conductor-soak-owned', '.reduced-manual-owned')):

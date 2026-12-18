@@ -221,14 +221,39 @@ def prepare_native(cfg):
             if completed is not None:
                 store = store_for_pin(cfg, completed)
                 store.verify_completed(completed)
+                reopened = _reopen_since_completed(cfg)
                 store.materialize(completed['revision'], path)
-                print(f'MIHR Git environment completed pin materialized for {cfg.language} ({reason})', flush=True)
+                print(f'MIHR Git environment completed pin materialized for {cfg.language} ({reason}); '
+                      f'documents rendered again: {sorted(reopened)}', flush=True)
                 return json.dumps(_version(path))
         except Exception as exc:
             reason = f'{reason}; completed pin: {exc}'
         drop_native(path)
         print(f'MIHR Git environment requires a fresh native build for {cfg.language}: {reason}', flush=True)
         return None
+
+
+def _reopen_since_completed(cfg):
+    """Documents acknowledged after the completed generation become pending again.
+
+    The completed environment predates them, so their pages, doctrees and
+    Find records (published from the abandoned partial environment) must be
+    rendered again from it; otherwise the environment would describe them as
+    they were before the save. They are exactly the eligible documents of
+    the partial pin (only one partial pin can follow a completed one: a
+    stale partial pin refuses the next MIHR commit). A receipt pin whose
+    scope cannot be read refuses the completed fallback.
+    """
+    from translations.compiler_receipt import read_previous, receipt_path
+    from translations.pending_invalidations import reopen_locked
+
+    receipt, _ = read_previous(receipt_path(cfg), cfg.language)
+    pin = receipt.get(RECEIPT_PIN)
+    if pin is None:
+        return set()
+    if not isinstance(pin, dict) or pin.get('kind', PIN_COMPLETE) != PIN_PARTIAL or not isinstance(pin.get('sources'), dict):
+        raise ValueError('The documents acknowledged after the completed environment are unknown')
+    return reopen_locked(cfg, pin['sources'])
 
 
 def _read_completed(cfg):

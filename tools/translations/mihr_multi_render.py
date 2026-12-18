@@ -568,7 +568,8 @@ def _publish_generation(app, proof, prepared: _Prepared, staged: Path, index_pat
     if pin is not None:
         base['environment_pin'] = pin
         print(f'LiveHTML environment Git committed {proof.ticket.language} {pin["revision"]} '
-              f'({environment_stage["bytes"]} bytes, {environment_stage["ms"]:.1f} ms)', flush=True)
+              f'({environment_stage["bytes"]} bytes, {environment_stage["ms"]:.1f} ms) '
+              f'work {json.dumps(environment_git.work, sort_keys=True)}', flush=True)
     proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct, pin=pin, freshness=freshness)
     if environment_git is not None and pin is None:
         _mirror_environment(environment_git, proof, environment, freshness, serving_revision)
