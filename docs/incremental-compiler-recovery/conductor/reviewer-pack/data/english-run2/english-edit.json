@@ -1,0 +1,232 @@
+[
+  {
+    "round": 0,
+    "visible_ms": {
+      "en": 1619.4,
+      "vi": 4405.1,
+      "fr": 4585.2
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 3,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 1,
+    "visible_ms": {
+      "en": 2543.2,
+      "vi": 4925.8,
+      "fr": 5079.2
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 2,
+    "visible_ms": {
+      "en": 2495.3,
+      "vi": 4910.7,
+      "fr": 5065.1
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 3,
+    "visible_ms": {
+      "en": 2582.5,
+      "vi": 5021.5,
+      "fr": 5174.6
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 4,
+    "visible_ms": {
+      "en": 2505.2,
+      "vi": 4964.2,
+      "fr": 5138.6
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 5,
+    "visible_ms": {
+      "en": 2822.1,
+      "vi": 5439.0,
+      "fr": 5613.3
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 6,
+    "visible_ms": {
+      "en": 2622.5,
+      "vi": 5005.7,
+      "fr": 5175.0
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 7,
+    "visible_ms": {
+      "en": 2614.5,
+      "vi": 5015.1,
+      "fr": 5176.1
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 8,
+    "visible_ms": {
+      "en": 2521.9,
+      "vi": 4878.3,
+      "fr": 5032.4
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 9,
+    "visible_ms": {
+      "en": 2468.9,
+      "vi": 4823.2,
+      "fr": 4977.3
+    },
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 4,
+    "reading": [
+      "interface/selecting"
+    ]
+  }
+]

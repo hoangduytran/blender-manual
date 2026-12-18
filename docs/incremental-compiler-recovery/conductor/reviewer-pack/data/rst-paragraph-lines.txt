@@ -1,0 +1,4 @@
+paragraphs 2711: exact 1931, near 779, missing 0, no line or other source 1
+exact {'definition': 968, 'section': 717, 'note': 73, 'field_body': 66, 'tip': 47, 'warning': 18, 'seealso': 15, 'hint': 8, 'list_item': 7, 'admonition': 5, 'important': 4, 'block_quote': 1, 'legend': 1, 'refbox': 1}
+near {'list_item': 336, 'field_body': 325, 'entry': 103, 'tip': 10, 'note': 3, 'todo_node': 1, 'seealso': 1}
+missing {}
