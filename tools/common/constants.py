@@ -101,10 +101,21 @@ ENV_MIHR_MARKERS: str = "BF_LIVEHTML_MIHR_MARKERS"
 ENV_PARALLEL_LANGUAGES: str = "BF_LIVEHTML_PARALLEL_LANGUAGES"
 ENV_INCREMENTAL_RECOVERY: str = "BF_LIVEHTML_INCREMENTAL_RECOVERY"
 ENV_SERVING_SOCKET: str = "BLENDER_MANUAL_SERVING_SOCKET"
-# Pages one MIHR generation may update (CP-4: 12 -> 32), and pages whose
-# bound tables stay retained between generations (the pool).
-MAX_MIHR_DOCUMENTS: int = 32
+# Pages one MIHR generation may update, and pages whose bound tables stay
+# retained between generations (the pool). A save of 2..limit pages reads
+# serially if it falls back to native, so the larger limit applies only on
+# the marker path, which binds pages on demand (CP-4/CP-5, measured on the
+# Reduced Manual: 47 pages live in about 1.75 s; a serial native fallback of
+# 47 pages about 11.5 s against about 7.3 s parallel).
+MAX_MIHR_DOCUMENTS: int = 12
+MAX_MIHR_DOCUMENTS_MARKERS: int = 64
 MAX_MIHR_POOL: int = 12
+
+
+def mihr_document_limit() -> int:
+    import os
+
+    return MAX_MIHR_DOCUMENTS_MARKERS if os.environ.get(ENV_MIHR_MARKERS) == '1' else MAX_MIHR_DOCUMENTS
 ENV_JOBS: str = "BF_JOBS"
 ENV_VERBOSE: str = "BF_VERBOSE"
 ENV_SERVE_PORT: str = "BF_PORT"

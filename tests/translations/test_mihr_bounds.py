@@ -10,7 +10,9 @@ from docutils.parsers.rst import Parser
 from docutils.utils import new_document
 
 import test_gettext_identity_native as base
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, MAX_MIHR_DOCUMENTS
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, mihr_document_limit
+
+MAX_MIHR_DOCUMENTS = mihr_document_limit()
 from resources.prepared_tree import MARKER
 from translations import compiler_receipt as receipts
 from translations import pending_invalidations as pending

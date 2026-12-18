@@ -11,7 +11,7 @@ import time
 
 from sphinx.search import js_index
 
-from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL
+from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_SERVING_SOCKET, MAX_MIHR_POOL, mihr_document_limit
 from livehtml.serving import serving_call
 from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
@@ -193,7 +193,7 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
         return False
     candidates = baseline.get('documents')
     direct = baseline['direct']
-    if (not isinstance(candidates, dict) or len(candidates) > MAX_MIHR_DOCUMENTS
+    if (not isinstance(candidates, dict) or len(candidates) > mihr_document_limit()
             or proof.routes.keys() & direct['dependent_html'].keys()):
         return False
     unbound = [doc for doc in proof.routes if doc not in candidates

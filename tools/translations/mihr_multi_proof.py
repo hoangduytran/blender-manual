@@ -8,7 +8,7 @@ import os
 from os.path import normpath
 from pathlib import Path
 
-from common.constants import ENV_MIHR_MARKERS, MAX_MIHR_DOCUMENTS
+from common.constants import ENV_MIHR_MARKERS, mihr_document_limit
 from translations.compiler_receipt import PENDING_MO, _file_signature, fsync_directory, input_signature, safe_slug
 from translations import environment_authority as authority
 from translations.mihr_authoritative import NATIVE_INDEX, _qa_artifacts, native_baseline
@@ -34,7 +34,7 @@ def _snapshot(cfg, ticket, snapshot=None):
 
 
 def _routes(cfg, documents):
-    if not 0 < len(documents) <= MAX_MIHR_DOCUMENTS or not all(safe_slug(doc) for doc in documents):
+    if not 0 < len(documents) <= mihr_document_limit() or not all(safe_slug(doc) for doc in documents):
         raise RuntimeError('Invalid multi-document ticket')
     return {doc: {key: value for key, value in _outputs(cfg, doc).items() if key != 'environment'}
             for doc in documents}

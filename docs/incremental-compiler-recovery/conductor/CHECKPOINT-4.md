@@ -125,3 +125,22 @@ Vietnamese is 40–130 ms slower (both renderers share the CPU); French no
 longer waits. 0 native saves, oracle identical, restart, rollback and PO
 checks pass in both runs. Small saves now meet the 1-second target in both
 languages (P95 525 ms); 24-page saves do not (about 1.2 s).
+
+## Checkpoint 5 start: "All" and the page limit by path
+
+"All" on the Reduced Manual: one save edits one message on each of the 47
+pages that have a marker-eligible message in both languages (markers and
+parallel languages on), 10 rounds:
+
+| Page limit | Native saves | Ack median vi / fr | Page current median vi / fr | Batch |
+|---|---|---|---|---|
+| 32 (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp5/all/limit32/`) | all | 6,483 / 6,146 ms | 7,172 / 7,501 ms | native (parallel read) |
+| 64 (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp5/all/limit64/`, test copy of the constant) | 0 | 1,639 / 1,706 ms | 1,749 / 1,775 ms | 1,145 ms |
+| 64, markers off so every save falls back (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp5/all/limit64-native-serial/`) | all | 10,826 / 8,345 ms | 11,527 / 11,870 ms | native (serial read) |
+
+Oracle identical; restart, rollback and PO checks pass. A save within the
+limit that falls back reads its pages serially, about 60 % slower than the
+parallel native read above the limit. So the limit now depends on the path:
+64 on the marker path (which binds pages on demand and rarely falls back),
+12 otherwise (`mihr_document_limit()`). This also returns the default
+(markers off) to the 12 pages it had before increment 2.

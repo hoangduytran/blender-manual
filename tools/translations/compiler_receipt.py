@@ -15,7 +15,7 @@ import os
 from pathlib import Path, PurePosixPath
 import stat
 import tempfile
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, MAX_MIHR_DOCUMENTS
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, mihr_document_limit
 from translations import pending_invalidations as pending
 
 SCHEMA = 1
@@ -350,7 +350,7 @@ class Receipt:
             documents = self.state['pending']
             signatures = self.pending_mos(documents)
             expected = previous.get(PENDING_MO)
-            if self.track_multidoc_mo and len(documents) <= MAX_MIHR_DOCUMENTS:
+            if self.track_multidoc_mo and len(documents) <= mihr_document_limit():
                 expected = expected if isinstance(expected, dict) else {}
                 mismatches = {doc for doc in documents if signatures.get(doc) != expected.get(doc)}
             else:
@@ -385,7 +385,7 @@ class Receipt:
             return None
 
     def pending_mos(self, documents):
-        if (not self.track_pending_mo or len(documents) > MAX_MIHR_DOCUMENTS
+        if (not self.track_pending_mo or len(documents) > mihr_document_limit()
                 or (len(documents) != 1 and not self.track_multidoc_mo)):
             return {}
         return {doc: signature for doc in sorted(documents) if (signature := self.pending_mo(doc)) is not None}

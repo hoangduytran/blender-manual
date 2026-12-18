@@ -25,7 +25,7 @@ from common.build_config import ManagedBuildOptions, project_layout
 from common.constants import (
     ENV_ENVIRONMENT_GIT_COMPACT,
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
-    MAX_MIHR_DOCUMENTS,
+    mihr_document_limit,
 )
 from livehtml.serving import serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
@@ -1064,7 +1064,7 @@ def run_live(args,config,launcher):
                     jobs = None
                     if ENV_TRACKED_DOCUMENTS in env:
                         jobs = '1'
-                    supported_count = len(pending) == 1 or (multidoc and 1 < len(pending) <= MAX_MIHR_DOCUMENTS)
+                    supported_count = len(pending) == 1 or (multidoc and 1 < len(pending) <= mihr_document_limit())
                     if supported_count:
                         from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
                         env[PRIORITIZE_TRANSLATED_PAGE] = '1'

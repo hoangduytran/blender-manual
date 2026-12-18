@@ -11,7 +11,7 @@ import pickle
 import tempfile
 
 from common.constants import (
-    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, MAX_MIHR_DOCUMENTS,
+    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, mihr_document_limit,
 )
 from common.semantic_identity import message_key, semantic_digest
 from search.po_parser import entries_from_catalog
@@ -261,7 +261,7 @@ class IncrementalCompiler:
             values[identity] = new_value
         if not edits:
             return None                          # value-identical bytes only: conventional no-op check
-        if (multidoc and len(by_document) > MAX_MIHR_DOCUMENTS
+        if (multidoc and len(by_document) > mihr_document_limit()
                 or not multidoc and len(edits) > 1 and len(by_document) != 1):
             return None
         shard_bytes, doc_hashes = {}, {}
