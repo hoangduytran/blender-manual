@@ -20,7 +20,7 @@ All absolute paths: Hoang's `~` is `/Volumes/1TB_BK/mini_sequoia`; evidence live
 | Running (detached) | none |
 | Reduced Manual (owned fixture) | `/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test` (marker `.reduced-manual-owned`; now includes `--add-document` `modeling/curves/selecting`, `modeling/curves_new/selecting`; catalogue checksums `BLENDER-REDUCED-MANUAL-EVIDENCE/test-po.sha256`) |
 | CP3A baseline | `/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/eligibility-baseline.json` (Reduced Manual) and `eligibility-full-manual.json` (Full Manual doctrees): eligible now vi 841 / 48,372 translated (1.74 %), fr 331 / 44,005 (0.75 %); first blocking reason definition_list, stale_location, inline_markup, heading, admonition |
-| Next actions | CP-4 increments 1–3 and CP-5 "All" limit done (P36–P39). Waiting on Hoang: marker switch default, parallel-languages default, per-document fallback, Full Manual run. CP-6 onward have no written scope yet beyond their names. |
+| Next actions | Single MIHR Git repository (Hoang 2026-12-18 09:21 UTC, `MIHR-REPOSITORY.md`): increment 1, `mihr_repository.py` with tests. Selection/Page/All modes are replaced by Git differences between snapshots. Four earlier decisions still unanswered in the thread. |
 | Open items carried | 367 ms vi Git commit (P16); vi 404 for ≈180 ms while an override is removed under LiveHTML (P21); stale French locations (P18); queue outliers 2.0/4.7 ms; B8; B10 |
 | Outstanding user decisions | P4, P9, Q3, B8 fix, P14 (see LEDGER) |
 
