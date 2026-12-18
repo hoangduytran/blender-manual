@@ -193,6 +193,31 @@ def page_catalogue(app, doc: str) -> tuple[dict[str, str], tuple[Path, ...]]:
     return merged, tuple(files)
 
 
+def catalogue_candidates(app, doc: str) -> tuple[Path, ...]:
+    """Every file *doc*'s catalogue is or could be read from: the existing ones and each directory's own.
+
+    A catalogue that appears while an edit is published changes the page's
+    translation as surely as one that is replaced.
+    """
+    from sphinx.util.i18n import docname_to_domain
+
+    domain = docname_to_domain(doc, app.config.gettext_compact)
+    own = [Path(app.srcdir) / directory / app.config.language / 'LC_MESSAGES' / f'{domain}.mo'
+           for directory in app.config.locale_dirs]
+    return tuple(dict.fromkeys([*page_catalogue(app, doc)[1], *own]))
+
+
+def catalogue_versions(paths) -> tuple:
+    """The identity of each file, or None for one that does not exist."""
+    versions = []
+    for path in paths:
+        try:
+            versions.append(catalogue_capture.signature(path))
+        except FileNotFoundError:
+            versions.append(None)
+    return tuple(versions)
+
+
 def translate_patches(app, doc: str, tree, patches: list) -> list:
     """What a translated build's Locale transform makes of each English patch (ENGLISH-RST.md §6g).
 
@@ -282,8 +307,8 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     patches = paragraph_patches(app, doc, tree, old.data, new.data)
     catalogues = ()
     if app.config.language != 'en':
-        _, catalogues = page_catalogue(app, doc)
-        catalogue_versions = tuple(map(catalogue_capture.signature, catalogues))
+        catalogues = catalogue_candidates(app, doc)
+        versions = catalogue_versions(catalogues)
         patches = translate_patches(app, doc, tree, patches)
     if any(gains_reading_hint(patch.node) for patch in patches):
         raise Refused(f'A changed paragraph of {doc} gains a reading hint')
@@ -319,7 +344,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     _stage(stage / 'environment', environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
     if catalogue_capture.signature(source) != new.signature:
         raise Refused(f'{doc} changed while it was published')
-    if catalogues and tuple(map(catalogue_capture.signature, catalogues)) != catalogue_versions:
+    if catalogues and catalogue_versions(catalogues) != versions:
         raise Refused(f'The catalogue of {doc} changed while it was published')
 
     _replace(stage / 'tree', targets['tree'], before['tree'])

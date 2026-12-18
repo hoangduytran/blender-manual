@@ -1252,6 +1252,10 @@ def run_live(args,config,launcher):
         snapshots = None
         startup_snapshots = {}
         startup_search = True
+        # A due baseline is refreshed at shutdown only after a clean exit, never
+        # from an environment a failed or interrupted batch may have left.
+        clean_exit = False
+        in_batch = False
         try:
             # Watch before initial work to avoid missing edits during startup.
             # Opted-in builds poll the native batch more frequently. The
@@ -1367,26 +1371,30 @@ def run_live(args,config,launcher):
                                 and not any(coordinator.pending_sources.values())):
                             for code in sorted(needs_prime):
                                 prime(code)
-                        for code, due in sorted(baseline_due.items()):
-                            if time.monotonic() >= due and not any(coordinator.pending_sources.values()):
-                                del baseline_due[code]
-                                bootstrap_environment_git(code)
+                        for code in english_edits.due_baselines(
+                                baseline_due, time.monotonic(),
+                                idle=not (active or coordinator.pending_search or coordinator.pending_po
+                                          or any(coordinator.pending_sources.values()))):
+                            bootstrap_environment_git(code)
                         continue  # process-health check, no filesystem I/O
                     except RuntimeError:
                         # A failed watcher cannot certify the workspace. The
                         # next session must reconcile before using tracked input.
                         (root / warm.RECEIPT).unlink(missing_ok=True)
                         raise
+                    in_batch = True
                     if not coordinator.process(batch): break
+                    in_batch = False
                 print('STAGE6 counters '+json.dumps(coordinator.counters),flush=True)
+                clean_exit = True
         except KeyboardInterrupt:
-            pass
+            clean_exit = not in_batch
         finally:
             try:
-                for code in sorted(baseline_due):
-                    bootstrap_environment_git(code)  # reports its own failure
                 if coordinator is not None:
                     coordinator.close()
+                for code in english_edits.shutdown_baselines(baseline_due, clean=clean_exit):
+                    bootstrap_environment_git(code)  # reports its own failure
                 if snapshots is not None:
                     snapshots.abandon(startup_snapshots)  # startup never became visible
                     snapshots.close()

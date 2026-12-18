@@ -757,14 +757,24 @@ standing approval for autonomous development:
   (`"last": []`), but a fresh build drops it. The reference is native
   incremental, as in the English kill test.
 
+### 6h-2a. Review of 57b3eb93c, resolved
+
+| Finding | Correction | Test |
+| --- | --- | --- |
+| The shutdown refresh ran after a watcher failure, and could promote a half-rendered environment | Refreshed only on a clean exit: the loop ended, or Ctrl-C between batches (`clean_exit`, `in_batch`); and after `coordinator.close()`, once the background save has finished (`english_edits.shutdown_baselines`) | `test_shutdown_refreshes_due_baselines_only_after_a_clean_exit` |
+| The idle refresh checked only waiting sources | The guard `prime` uses (no waiting source, PO or Find work), plus no background environment save running (`english_edits.due_baselines(idle=…)`) | `test_a_baseline_is_refreshed_when_due_and_only_at_idle` |
+| A page with no `.mo` at decision time skipped the catalogue re-check | `catalogue_candidates`: the existing files plus each locale directory's own path for the page's domain; `catalogue_versions` records an absent file as `None` | `test_a_catalogue_that_appears_during_the_publication_is_refused` |
+| No test of the watcher's sequence | The watcher's build is a closure of `run_live`, and its only end-to-end check is the live run. The harness now records, per round and per translation, whether the log follows hold, then publication, then acknowledgement, then the commit of page and Find (`english_edit.sequence`, unit-tested), plus `vi_page_first`/`fr_page_first`. A kill after a translation's publication and before its Find update (`--kill-before-find=vi`) is added to the live runs | `tests/conductor/test_english_edit_sequence.py`; live runs |
+
 ### 6h-3. B: the English (and T1) environment Git baseline
 
 After a successful English edit (English or T1), the watcher no longer
 bootstraps that language's environment Git baseline on the critical path.
 It records `baseline_due[code]` and refreshes it:
 - when idle, `BASELINE_DELAY_SECONDS` (5 s) after the last edit, and only
-  when no source batch is waiting;
-- at shutdown, for every language still due.
+  when no source, PO or Find work is waiting and no background environment
+  save is running;
+- at shutdown, for every language still due, after a clean exit only.
 
 A native render of that language refreshes it at once, as before. A
 SIGKILL skips the shutdown refresh. The older baseline is then safe, at
@@ -795,6 +805,25 @@ another. It must keep the single-owner rule of mihr.git maintenance.
   the receipt (the receipt's pin is still the parent, so recovery starts
   from the parent and re-reads the page), and after the receipt.
 - Not started until T1's live runs pass.
+- **Settled before starting (review of 57b3eb93c):**
+  1. **Owner of the new receipt operation.** The receipt and the pending
+     invalidations have one owner module, `compiler_receipt.py` and
+     `pending_invalidations.py` (LEDGER T5). Its object store has another:
+     `MihrRepository` (P47). The new operation, "record a pin for an
+     acknowledged generation without documents", goes into
+     `pending_invalidations.py` next to `acknowledge_locked`, under the same
+     render lock. It is not written from `mihr_english` or the watcher. The
+     Git commit stays in `EnvironmentGit.commit_authoritative`. Both modules
+     are maintained by this component (the Conductor). No second writer is
+     added.
+  2. **Binding to the edited source.** The pin is a *partial* pin
+     (`PIN_PARTIAL`) whose `sources` maps the edited page to
+     `mihr_reconciliation.source_versions` of its RST, captured with the
+     edit (`new.signature`). Recovery (`_verify_sources`) refuses the pin
+     once that source changes, and reopens the page for native Sphinx
+     (`reopen_locked`). It is the rule partial pins already follow.
+  3. **First, "inputs changed during render" (run17).** It must be
+     resolved before T2 writes a pin in that window.
 
 ## 7. Next increments
 

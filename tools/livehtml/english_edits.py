@@ -18,6 +18,32 @@ RST_SUFFIX = '.rst'
 BASELINE_DELAY_SECONDS = 5.0
 
 
+def due_baselines(due: dict, now: float, *, idle: bool) -> list[str]:
+    """The languages whose baseline is refreshed now; they leave *due*.
+
+    Only when *idle*: no source, PO or Find work waiting and no background
+    environment save running (the conditions under which renderers start,
+    plus the save, whose repository work a refresh would compete with).
+    """
+    if not idle:
+        return []
+    ready = sorted(code for code, when in due.items() if now >= when)
+    for code in ready:
+        del due[code]
+    return ready
+
+
+def shutdown_baselines(due: dict, *, clean: bool) -> list[str]:
+    """The languages whose baseline is refreshed at shutdown: all still due, after a clean exit only.
+
+    After a failed or interrupted batch the environment may be half
+    rendered; the older baseline stays (safe: those pages are read again).
+    """
+    ready = sorted(due) if clean else []
+    due.clear()
+    return ready
+
+
 def enabled(environ, *, mihr: bool, fast: bool) -> bool:
     """The English adapter runs only under managed MIHR with warm renderers, and is off by default."""
     return mihr and fast and environ.get(ENV_MIHR_ENGLISH) == '1'

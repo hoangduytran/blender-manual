@@ -81,3 +81,19 @@ def test_no_translated_renderer_starts_under_authoritative_environment_git():
             raise AssertionError('not started')
 
     assert english_edits.start(config, Launcher(), 'vi') is None
+
+
+def test_a_baseline_is_refreshed_when_due_and_only_at_idle():
+    due = {'en': 10.0, 'vi': 20.0}
+    assert english_edits.due_baselines(due, 15.0, idle=False) == []
+    assert english_edits.due_baselines(due, 15.0, idle=True) == ['en']
+    assert due == {'vi': 20.0}
+    assert english_edits.due_baselines(due, 25.0, idle=True) == ['vi'] and due == {}
+
+
+@pytest.mark.parametrize('clean', [True, False])
+def test_shutdown_refreshes_due_baselines_only_after_a_clean_exit(clean):
+    """A failed or interrupted batch may leave a half-rendered environment: its baseline stays older."""
+    due = {'vi': 1.0, 'en': 2.0}
+    assert english_edits.shutdown_baselines(due, clean=clean) == (['en', 'vi'] if clean else [])
+    assert due == {}

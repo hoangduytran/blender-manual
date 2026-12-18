@@ -246,3 +246,26 @@ def test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translat
     assert (native.env.all_docs['page'] != read_time) == (killed_after != 'environment')
     for name in ('page.html', 'searchindex.js'):
         assert (out / name).read_bytes() == (reference / name).read_bytes(), name
+
+
+def test_a_catalogue_that_appears_during_the_publication_is_refused(built, monkeypatch):
+    root, source, before = built
+    target = root / 'locale' / 'vi' / 'LC_MESSAGES' / 'page.mo'
+    target.unlink()  # the page has no catalogue when the edit is decided
+    app_for(root).build()  # and native Sphinx has read it so
+    page = (root / 'html' / 'page.html').read_bytes()
+    before = catalogue_capture.read(source)
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    translate = mihr_english.translate_patches
+
+    def compiled_meanwhile(app, doc, tree, patches):
+        patches = translate(app, doc, tree, patches)
+        staged = target.with_suffix('.new')
+        staged.write_bytes(catalogue({**TRANSLATIONS, 'Last paragraph, edited.': 'Đoạn cuối, đã sửa.'}))
+        staged.replace(target)
+        return patches
+
+    monkeypatch.setattr(mihr_english, 'translate_patches', compiled_meanwhile)
+    with pytest.raises(Refused, match='catalogue of page changed'):
+        publish(root, before, after)
+    assert (root / 'html' / 'page.html').read_bytes() == page
