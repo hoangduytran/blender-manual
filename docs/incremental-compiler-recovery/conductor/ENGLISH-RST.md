@@ -45,16 +45,39 @@ another** (en acknowledged, then vi starts, then fr), each reading only
 the edited page. MIHR renders nothing for English edits today. The RST
 file and both catalogues were restored byte for byte.
 
-## 3. Next increments
+## 3. The validated source-line index (P64)
+
+`tools/translations/mihr_rst_index.py` builds, from Sphinx's cached
+English doctree and the page's exact `.rst` bytes, the 0-based line range
+of each of the page's own paragraphs, with its path in the doctree. Every
+entry is validated against the source lines it claims (the stripped
+`rawsource` lines; the first line may also carry a list marker or field
+name); a paragraph that cannot be validated, or whose lines another
+paragraph claims, is not indexed. Included or generated paragraphs (another
+`source`) are left out. `covering(source, changed)` returns the paragraphs
+that contain every changed line range, or `None` when any changed line is
+outside them (a heading, a blank line between paragraphs, a table, a
+directive): that edit renders natively. The index is bound to the source
+bytes' SHA-256 and refuses another revision. No RST is parsed.
+
+Coverage on the Reduced Manual (`scripts/rst_index_coverage.py`,
+`data/rst-index-coverage.txt`): 56 pages, 2,702 of 2,711 paragraphs indexed
+(1,931 at their line, 771 with a marker line), 9 left out; building one
+page's index takes 0.23 ms median, 1.54 ms at most. Tests:
+`tests/translations/test_mihr_rst_index.py` (section, list, field,
+definition paragraphs; table cell left out; edits within, across a
+boundary, on a heading; another revision refused; included content).
+
+## 4. Next increments
+
+
 
 1. Render the languages of an English save in parallel, as PO saves
    already are (`BF_LIVEHTML_PARALLEL_LANGUAGES`): vi and fr do not need
    the English render, only the source and their own catalogues. Expected
    to bring vi and fr close to the English time. Measure with the same
    harness.
-2. A validated source-range → paragraph index from the English doctree,
-   bound to the captured RST revision.
-3. A paragraph-text edit (inline change, no structural change) rendered
+2. A paragraph-text edit (inline change, no structural change) rendered
    by MIHR: parse the changed paragraph with docutils in its document's
    context, replace the node in the cached doctree, publish through the
    common MIHR publication with hex markers; everything else falls back to
