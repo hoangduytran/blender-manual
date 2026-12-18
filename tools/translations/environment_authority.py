@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 import sys
 
-from translations.environment_git import EnvironmentGit, _sync
+from translations.environment_git import EnvironmentGit
+from translations.private_git import fsync_path
 
 
 RECEIPT_PIN = 'environment_git'
@@ -99,7 +100,7 @@ def mark(folder):
 def drop_native(path):
     if os.path.lexists(path):
         path.unlink()
-        _sync(path.parent, directory=True)
+        fsync_path(path.parent, directory=True)
 
 
 def prepare_native(cfg):
@@ -156,5 +157,5 @@ def retire_native_guard(cfg):
             return False
         _durable_version(cfg.doctree_dir / 'environment.pickle')
         (cfg.doctree_dir / GUARD_FILE).unlink(missing_ok=True)
-        _sync(cfg.doctree_dir, directory=True)
+        fsync_path(cfg.doctree_dir, directory=True)
         return True

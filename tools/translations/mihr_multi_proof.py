@@ -1,6 +1,7 @@
 """Durable output proof for one language's multi-document generation."""
 
-from dataclasses import asdict
+from copy import copy
+from dataclasses import asdict, replace
 from gettext import GNUTranslations, _translations
 from hashlib import sha256
 import json
@@ -20,10 +21,17 @@ from translations.pending_invalidations import FIELD, FRAGMENT_BASE, acknowledge
 MULTI_VERSION = 3
 
 
+def _same_generation(current, ticket):
+    """The ticket is the current one, or the eligible part of it (per-document fallback)."""
+    return (current == ticket
+            or (ticket.documents and set(ticket.documents) <= set(current.documents)
+                and replace(current, documents=ticket.documents) == ticket))
+
+
 def _snapshot(cfg, ticket, snapshot=None):
     receipt, current = snapshot if snapshot is not None else render_snapshot_locked(cfg)
     po = input_signature(cfg.po_path)
-    if current != ticket or receipt.get('input_signature') != po:
+    if not _same_generation(current, ticket) or receipt.get('input_signature') != po:
         raise RuntimeError('Compiler generation no longer matches the PO')
     mo = {doc: _version(cfg.shard_lc_dir / (doc + '.mo')) for doc in ticket.documents}
     signatures = receipt.get(PENDING_MO)
@@ -99,6 +107,22 @@ class MultiDocumentProof:
         self.html_digests = {}
         self.captured = {}
         self.paragraphs = {}
+
+    def restrict(self, documents: list[str]) -> 'MultiDocumentProof':
+        """The same proof for the eligible part of the generation (decision 3).
+
+        Its ticket names only *documents*, at the same generation, so the
+        acknowledgement clears them and leaves the refused documents pending
+        for native Sphinx.
+        """
+        part = copy(self)
+        part.ticket = replace(self.ticket, documents=tuple(sorted(documents)))
+        part.routes = {doc: self.routes[doc] for doc in part.ticket.documents}
+        part.before = {doc: self.before[doc] for doc in part.routes}
+        part.sources = {doc: self.sources[doc] for doc in part.routes}
+        part.inputs = dict(self.inputs, mo={doc: self.inputs['mo'][doc] for doc in part.routes})
+        part.catalogues = [key for key, doc in zip(self.catalogues, self.routes) if doc in part.routes]
+        return part
 
     def source_versions(self, app):
         local, external = {}, {}

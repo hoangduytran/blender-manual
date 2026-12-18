@@ -44,8 +44,6 @@ from translations.environment_git import EnvironmentGit  # noqa: E402
 _LIVE = []
 # Seconds allowed for one Git query, one APFS clone and one process listing.
 COMMAND_TIMEOUT_SECONDS = 120
-# Poll interval while waiting for a kill point.
-KILL_POLL_SECONDS = .002
 
 _RETAIN = r'''
 import json, sys
@@ -113,9 +111,10 @@ def run_retain(parent: Path, identity: Identity, pin: dict, keep: int, kill_afte
     started = time.monotonic()
     repacking = False
     if kill_after is not None:
-        deadline = started + kill_after
-        while process.poll() is None and time.monotonic() < deadline:
-            time.sleep(KILL_POLL_SECONDS)
+        try:
+            process.wait(timeout=kill_after)
+        except subprocess.TimeoutExpired:
+            pass
         if process.poll() is None:
             listed = subprocess.run(['ps', '-o', 'command=', '-g', str(process.pid)], capture_output=True, text=True,
                                     timeout=COMMAND_TIMEOUT_SECONDS, check=False).stdout

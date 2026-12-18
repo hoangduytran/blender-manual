@@ -375,13 +375,21 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
             app.events.emit('builder-inited')
         multi = getattr(app, '_mihr_multi', None)
         if multi is not None:
-            from translations.mihr_multi_render import reconcile_generation
+            from translations.mihr_multi_render import PARTIAL_GENERATION, reconcile_generation
+            from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
 
             try:
-                if (getattr(app, '_tracked_documents_installed', False)
-                        and reconcile_generation(app, multi, proof, stage, environment_git=environment_git,
-                                                 authoritative=cfg.build.environment_git_authoritative,
-                                                 environment_seed=environment_seed, profile=profile)):
+                published = (getattr(app, '_tracked_documents_installed', False)
+                             and reconcile_generation(app, multi, proof, stage, environment_git=environment_git,
+                                                      authoritative=cfg.build.environment_git_authoritative,
+                                                      environment_seed=environment_seed, profile=profile))
+                if published == PARTIAL_GENERATION:
+                    # The eligible pages are published behind the served view;
+                    # a fresh native process renders the refused ones.
+                    print(f'MIHR multi-document eligible pages published {cfg.language} '
+                          f'generation {multi.ticket.generation}', flush=True)
+                    return PARTIAL_RENDER_STATUS
+                if published:
                     print(f'MIHR multi-document state published {cfg.language} '
                           f'generation {multi.ticket.generation}', flush=True)
                     return 0

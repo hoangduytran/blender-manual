@@ -1,0 +1,105 @@
+private_git.py:16 STDLIB-RE
+private_git.py:140 SUBPROCESS subprocess.run timeout=True check=True
+private_git.py:105 PRINT
+mihr_repository.py:30 STDLIB-RE
+environment_git.py:10 STDLIB-RE
+environment_git.py:256 _commit LEN41
+environment_git.py:175 PRINT
+environment_git.py:194 PRINT
+environment_authority.py:17 compiler_identity NODOC NOHINT
+environment_authority.py:21 make_pin NODOC NOHINT
+environment_authority.py:25 store_for_pin NODOC NOHINT
+environment_authority.py:29 receipt_pin NODOC NOHINT
+environment_authority.py:45 read_pin NODOC NOHINT
+environment_authority.py:61 report_bootstrap_failure NOHINT
+environment_authority.py:76 guarded NODOC NOHINT
+environment_authority.py:80 needs_native_preparation NODOC NOHINT
+environment_authority.py:89 mark NOHINT
+environment_authority.py:100 drop_native NODOC NOHINT
+environment_authority.py:106 prepare_native NOHINT
+environment_authority.py:128 guard_sphinx NOHINT
+environment_authority.py:148 retire_native_guard NOHINT
+environment_authority.py:32 INLINE-IMPORT from translations.pending_invalidations import FIELD
+environment_authority.py:46 INLINE-IMPORT from translations.compiler_receipt import read_previous, receipt_path
+environment_authority.py:83 INLINE-IMPORT from translations.compiler_receipt import read_previous, receipt_path
+environment_authority.py:91 INLINE-IMPORT from translations.compiler_receipt import durable_json
+environment_authority.py:108 INLINE-IMPORT from translations.mihr_reconciliation import _version
+environment_authority.py:109 INLINE-IMPORT from translations.pending_invalidations import render_lock
+environment_authority.py:130 INLINE-IMPORT from translations.mihr_reconciliation import _version
+environment_authority.py:137 load_verified NODOC NOHINT
+environment_authority.py:150 INLINE-IMPORT from translations.compiler_receipt import read_previous, receipt_path
+environment_authority.py:151 INLINE-IMPORT from translations.mihr_reconciliation import _durable_version
+environment_authority.py:152 INLINE-IMPORT from translations.pending_invalidations import FIELD, render_lock
+environment_authority.py:72 PRINT
+environment_authority.py:73 PRINT
+environment_authority.py:122 BROAD-EXCEPT Exception
+environment_authority.py:124 PRINT
+source_snapshots.py:19 INLINE-IMPORT from common.build_config import MultiLanguageBuildConfig
+source_snapshots.py:190 BROAD-EXCEPT Exception
+source_snapshots.py:198 BROAD-EXCEPT Exception
+source_snapshots.py:130 BROAD-EXCEPT Exception
+mihr_multi_render.py:425 reconcile_generation LEN50
+mihr_multi_render.py:34 INLINE-IMPORT from sphinx.application import Sphinx
+mihr_multi_render.py:36 INLINE-IMPORT from translations.mihr_multi_proof import MultiDocumentProof
+mihr_multi_render.py:131 add NODOC NOHINT
+mihr_multi_render.py:141 stage NODOC NOHINT
+mihr_multi_render.py:76 PRINT
+mihr_multi_render.py:200 INLINE-IMPORT from repeatable_builder import _build_context, extract_repeatable_records
+mihr_multi_render.py:286 INLINE-IMPORT from translations.mihr_multi_occurrences import bind_published
+mihr_multi_render.py:408 PRINT
+mihr_multi_render.py:413 INLINE-IMPORT from livehtml.fragments import MAX_PROOF_BYTES
+mihr_multi_render.py:652 BROAD-EXCEPT Exception
+mihr_multi_render.py:660 PRINT
+mihr_multi_render.py:561 PRINT
+mihr_multi_render.py:651 PRINT
+mihr_multi_render.py:653 PRINT
+mihr_multi_proof.py:215 acknowledge_multi_locked LEN46 NOHINT
+mihr_multi_proof.py:127 source_versions NODOC NOHINT
+mihr_multi_proof.py:135 check_inputs NODOC NOHINT
+mihr_multi_proof.py:140 capture NODOC NOHINT
+mihr_multi_proof.py:144 record_selection NODOC NOHINT
+mihr_multi_proof.py:147 record_html NODOC NOHINT
+mihr_multi_proof.py:152 confirm NODOC NOHINT
+mihr_multi_proof.py:164 write NODOC NOHINT
+mihr_multi_proof.py:175 finish NOHINT
+mihr_multi_proof.py:157 INLINE-IMPORT from translations.mihr_multi_occurrences import marker_occurrences
+render_acknowledgement.py:25 run_sphinx LEN56 NODOC NOHINT
+render_acknowledgement.py:98 write_ticket NODOC NOHINT
+render_acknowledgement.py:14 INLINE-IMPORT from translations.smart_mo_compile import ShardRunConfig
+render_acknowledgement.py:34 INLINE-IMPORT from translations.smart_mo_compile import ShardRunConfig
+render_acknowledgement.py:35 INLINE-IMPORT from translations import environment_authority as authority
+render_acknowledgement.py:89 INLINE-IMPORT from translations.mihr_multi_render import read_partition
+render_acknowledgement.py:40 INLINE-IMPORT from common.build_commands import ENV_TRACKED_DOCUMENTS, ENV_SOURCE_EVENTS
+render_acknowledgement.py:41 INLINE-IMPORT from translations.pending_invalidations import ticket as current_ticket
+render_acknowledgement.py:94 PRINT
+render_acknowledgement.py:79 PRINT
+maintenance_interrupt.py:80 SUBPROCESS subprocess.run timeout=True check=True
+maintenance_interrupt.py:107 SUBPROCESS subprocess.Popen timeout=False check=False
+maintenance_interrupt.py:210 PRINT
+maintenance_interrupt.py:64 SUBPROCESS subprocess.run timeout=True check=True
+maintenance_interrupt.py:119 SUBPROCESS subprocess.run timeout=True check=True
+repository_sessions.py:37 STDLIB-RE
+repository_sessions.py:274 PRINT
+repository_sessions.py:107 SUBPROCESS subprocess.Popen timeout=False check=False
+repository_sessions.py:239 PRINT
+git_growth.py:46 git NODOC NOHINT
+git_growth.py:58 save NODOC NOHINT
+git_growth.py:78 probe NOHINT
+git_growth.py:87 facts NODOC NOHINT
+git_growth.py:95 main LEN41 NODOC NOHINT
+git_growth.py:49 SUBPROCESS subprocess.run timeout=True check=False
+git_growth.py:106 SUBPROCESS subprocess.run timeout=False check=True
+git_growth.py:134 PRINT
+git_policy.py:35 nearest_rank NODOC NOHINT
+git_policy.py:40 main LEN46 NODOC NOHINT
+git_policy.py:76 stats NODOC NOHINT
+git_policy.py:53 SUBPROCESS subprocess.run timeout=False check=True
+git_policy.py:87 PRINT
+git_policy.py:72 SUBPROCESS subprocess.run timeout=False check=False
+git_policy.py:70 SUBPROCESS subprocess.run timeout=False check=False
+mihr_fixture.py:18 catalogue NODOC NOHINT
+mihr_fixture.py:22 paths NODOC NOHINT
+mihr_fixture.py:27 setup NOHINT
+mihr_fixture.py:46 upstream_state NODOC NOHINT
+mihr_fixture.py:51 tree NODOC NOHINT
+mihr_fixture.py:41 SUBPROCESS subprocess.run timeout=False check=True

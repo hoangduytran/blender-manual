@@ -152,6 +152,9 @@ def main():
     parser.add_argument('--workloads', type=Path, required=True)
     parser.add_argument('--marker', default=harness.MARKER,
                         help="text appended by each edit (e.g. \"l'essai\": an apostrophe SmartQuotes rewrites in French)")
+    # The oracle compares MIHR's output with a conventional build, so its soak
+    # harness always runs the MIHR lane (soak.py --native is the matched native lane).
+    parser.set_defaults(native=False)
     opts = parser.parse_args()
     harness.MARKER = opts.marker
     if not (opts.checkout / '.reduced-manual-owned').is_file():

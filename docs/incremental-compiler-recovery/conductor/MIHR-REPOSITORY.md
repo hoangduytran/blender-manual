@@ -140,14 +140,46 @@ Each language's environment history for one build root now lives in
 and staging refs are under `refs/mihr/<build>/<lang>/`. `EnvironmentGit`
 keeps its interface; it holds the repository lock shared plus its own
 language lock (`<build dir>/.<lang>.lock`), and the exclusive repository lock
-only for startup retention (`repack -a -d`), repair and removing stale
-temporary packs. Shared plumbing (ownership checks, syncs, Git environment)
+only for repair; object-store maintenance belongs to the repository (9.2). Shared plumbing (ownership checks, syncs, Git environment)
 moved to `tools/translations/private_git.py`.
 
 Migration: on first use a `<build dir>/<lang>.git` store is fetched into
 the new refs (object IDs unchanged, so receipts stay valid) and renamed to
 `.<lang>.git.migrated-<id>`; it is never deleted. If both the old store and
 the new head exist, the store refuses to open rather than choose.
+
+### 9.1 Legacy migration is transitional (owner decision, 2026-12-18 11:30 UTC)
+
+`EnvironmentGit._migrate_legacy` with `LEGACY_HEAD` and `LEGACY_PIN` is a
+compatibility mechanism kept on purpose: earlier development required safe
+migration of the per-language stores, including recovery from an
+interrupted migration, and the stores made by that development (Reduced
+Manual evidence copies and any developer installation that enabled Git
+persistence before P44) still exist. It is not dead code: the retention
+tests migrate a per-language store and resume an interrupted migration.
+
+Removal condition: remove the method, the two constants and their tests
+together in one commit once (1) no supported installation has a
+`<build dir>/<lang>.git` store left (a store renamed to
+`.<lang>.git.migrated-<id>` does not count), and (2) the owner has
+approved the removal. Production never enabled Git persistence, so no
+production store depends on it.
+
+### 9.2 One owner of object-store maintenance (independent audit, 2026-12-18)
+
+The environment histories and the source snapshots share one object
+database, so `MihrRepository` is the only component that packs, merges,
+indexes or deletes objects: `compact` (loose objects, geometric repack with a
+multi-pack index), `merge_small_packs` (in-session merge of the small
+environment packs), `refresh_pack_index`, `remove_stale_temporaries` and
+`collect_unreachable` (after retired refs; rewrites every pack and writes
+the multi-pack index, so the index is never deleted or left naming removed
+packs). `EnvironmentGit.retain`, `compact` and `maintain` keep their policy
+(which pins to keep, the thresholds) but retire only their own refs and
+delegate the object-store work. Before this change `retain` ran its own
+`repack -a -d` and deleted the multi-pack index written by
+`MihrRepository.compact`. All Git commands go through one builder,
+`private_git.run_git`, and every lock file through `private_git.owned_lock`.
 
 In-session compaction merges only the small environment packs
 (`pack-objects --stdin-packs`, then `multi-pack-index write

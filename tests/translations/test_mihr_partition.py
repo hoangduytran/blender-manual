@@ -18,6 +18,7 @@ from common.constants import (
 from livehtml.serving import ServingState, serving_control
 from search.index_builder import _strip_tones, write_index
 from search.searchable_record import SearchableRecord
+from translations import mihr_multi_render
 from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
 
@@ -124,3 +125,23 @@ def test_a_failed_native_part_leaves_the_refused_page_pending_and_the_view_uncha
     store_records(workspace, {**BEFORE, **UPDATES})
     state.native_commit('vi')
     assert state.search_view('vi').revision != view.revision
+
+
+def test_a_declined_refusal_raises_the_original_exception():
+    """Without per-document fallback the page's own error is raised, with its traceback."""
+    def failing():
+        raise RuntimeError('At least one occurrence needs native processing in a/page')
+
+    try:
+        failing()
+    except RuntimeError as error:
+        original = error
+    prepared = mihr_multi_render._Prepared(retained={}, refused={
+        'b/page': mihr_multi_render.REFUSED_UNBOUND, 'a/page': str(original)}, failures={'a/page': original})
+    with pytest.raises(RuntimeError) as raised:
+        mihr_multi_render._decline_refused(prepared)
+    assert raised.value is original
+    assert any(frame.name == 'failing' for frame in raised.traceback)
+    # Only unbound or stale pages: the generation is declined, nothing raised.
+    prepared = mihr_multi_render._Prepared(retained={}, refused={'b/page': mihr_multi_render.REFUSED_STALE_BASELINE})
+    assert mihr_multi_render._decline_refused(prepared) is False

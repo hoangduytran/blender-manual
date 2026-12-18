@@ -6,8 +6,11 @@ import pytest
 from mihr_fixture import BUILD, catalogue, paths, tree, upstream_state
 from translations.mihr_repository import Conflict, MihrRepository, OBSERVED
 
+# Longest wait for a test's worker thread (each Git command is bounded too).
+THREAD_TIMEOUT_SECONDS = 120
 
 pytestmark = pytest.mark.skipif(shutil.which('git') is None, reason='Git is required for the private store')
+
 
 def test_successive_sessions_share_one_repository(setup):
     checkout, parent, repo = setup
@@ -23,7 +26,7 @@ def test_successive_sessions_share_one_repository(setup):
     assert repo.languages() == ['en', 'fr', 'vi']
     assert repo.state('vi', BUILD) == (vi, vi)
     # Session 3: French only; a French change does not touch the others.
-    (checkout / catalogue('fr')).write_text('msgid "Page"\nmsgstr "fr-page 2"\n')
+    (checkout / catalogue('fr')).write_text('msgid "Page"\nmsgstr "fr-page 2"\n', encoding='utf-8')
     states = {code: repo.state(code, BUILD) for code in ('en', 'vi')}
     _, created = repo.record('fr', paths('fr'))
     assert created and repo.pending('fr', BUILD) == [catalogue('fr')]
@@ -45,8 +48,8 @@ def test_unchanged_content_makes_no_commit(setup):
 def test_english_change_is_pending_for_a_translation(setup):
     checkout, _, repo = setup
     repo.record('vi', paths('vi'), build=BUILD)
-    (checkout / 'manual' / 'a' / 'page.rst').write_text('Page\n====\n\nChanged.\n')
-    (checkout / 'manual' / 'new.rst').write_text('New\n===\n')
+    (checkout / 'manual' / 'a' / 'page.rst').write_text('Page\n====\n\nChanged.\n', encoding='utf-8')
+    (checkout / 'manual' / 'new.rst').write_text('New\n===\n', encoding='utf-8')
     (checkout / 'manual' / 'index.rst').unlink()
     repo.record('vi', paths('vi'))
     assert repo.pending('vi', BUILD) == ['manual/a/page.rst', 'manual/index.rst', 'manual/new.rst']
@@ -56,7 +59,7 @@ def test_english_change_is_pending_for_a_translation(setup):
 def test_failed_render_keeps_the_change_pending_across_restart(setup):
     checkout, parent, repo = setup
     published, _ = repo.record('fr', paths('fr'), build=BUILD)
-    (checkout / catalogue('fr')).write_text('msgid "Page"\nmsgstr "changed"\n')
+    (checkout / catalogue('fr')).write_text('msgid "Page"\nmsgstr "changed"\n', encoding='utf-8')
     observed, _ = repo.record('fr', paths('fr'))
     # The render fails: published is not moved. A new process sees the same.
     restarted = MihrRepository(parent, checkout)
@@ -70,7 +73,7 @@ def test_publish_is_compare_and_swap_and_only_for_recorded_snapshots(setup):
     checkout, _, repo = setup
     base, _ = repo.record('vi', paths('vi'), build=BUILD)
     other, _ = repo.record('fr', paths('fr'), build=BUILD)
-    (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "v2"\n')
+    (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "v2"\n', encoding='utf-8')
     second, _ = repo.record('vi', paths('vi'))
     with pytest.raises(ValueError, match='not a recorded snapshot'):
         repo.publish('vi', other, build=BUILD)
@@ -90,7 +93,7 @@ def test_languages_record_at_the_same_time(setup):
         try:
             barrier.wait()
             for round in range(5):
-                (checkout / catalogue(code)).write_text(f'msgid "Page"\nmsgstr "{code} {round}"\n')
+                (checkout / catalogue(code)).write_text(f'msgid "Page"\nmsgstr "{code} {round}"\n', encoding='utf-8')
                 results[code] = repo.record(code, paths(code))[0]
         except Exception as error:  # pragma: no cover - reported below
             errors.append(error)
@@ -99,7 +102,8 @@ def test_languages_record_at_the_same_time(setup):
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join()
+        thread.join(timeout=THREAD_TIMEOUT_SECONDS)
+        assert not thread.is_alive(), 'a concurrent save did not finish'
     assert not errors
     for code in ('vi', 'fr'):
         assert repo.state(code, BUILD)[0] == results[code]
@@ -115,7 +119,7 @@ def test_interrupted_snapshot_leaves_refs_and_recovers(setup):
     (repo.indexes / 'vi.lock').write_bytes(b'')
     repo._git('hash-object', '-w', '--stdin', data=b'orphan')
     assert repo.state('vi', BUILD) == (first, first)
-    (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "after"\n')
+    (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "after"\n', encoding='utf-8')
     second, created = repo.record('vi', paths('vi'))
     assert created and second != first and not (repo.indexes / 'vi.lock').exists()
 
@@ -124,7 +128,7 @@ def test_compaction_packs_every_language(setup):
     checkout, _, repo = setup
     for round in range(3):
         for code in ('vi', 'fr'):
-            (checkout / catalogue(code)).write_text(f'msgid "Page"\nmsgstr "{code} {round}"\n')
+            (checkout / catalogue(code)).write_text(f'msgid "Page"\nmsgstr "{code} {round}"\n', encoding='utf-8')
             repo.record(code, paths(code), build=BUILD if round == 0 else None)
     assert repo.compact(minimum_loose=10_000) is None
     result = repo.compact(minimum_loose=1)

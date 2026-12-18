@@ -207,3 +207,26 @@ def test_native_sphinx_reuses_materialized_environment(tmp_path):
     replacement = EnvironmentGit(tmp_path / 'private', checkout, build, 'en')
     assert replacement.repo == store.repo and replacement.head_ref != store.head_ref
     assert store.recover(revision).all_docs['index'] > initial.all_docs['index']
+
+
+def test_parent_build_root_language_and_lock_file_are_validated(tmp_path):
+    """The repository checks the parent against the checkout; the store adds its own build root."""
+    checkout, build = tmp_path / 'checkout', tmp_path / 'build'
+    checkout.mkdir()
+    build.mkdir()
+    with pytest.raises(ValueError, match='separate from the checkout'):
+        EnvironmentGit(checkout / 'git', checkout, build, 'vi')
+    with pytest.raises(ValueError, match='separate from the build root'):
+        EnvironmentGit(build / 'git', checkout, build, 'vi')
+    with pytest.raises(ValueError, match='Invalid language code'):
+        EnvironmentGit(tmp_path / 'git', checkout, build, 'VI')
+    store = EnvironmentGit(tmp_path / 'git', checkout, build, 'vi')
+    native = build / 'vi.pickle'
+    native.write_bytes(pickle.dumps(SimpleNamespace(all_docs={'one': 1}, dependencies={})))
+    store.bootstrap(native)
+    # A lock file replaced by a link is refused, never followed.
+    store.lock_file.unlink()
+    store.lock_file.symlink_to(tmp_path / 'elsewhere')
+    with pytest.raises(OSError):
+        store.bootstrap(native)
+    assert not (tmp_path / 'elsewhere').exists()

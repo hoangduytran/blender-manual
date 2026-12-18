@@ -1,5 +1,35 @@
 # Standards compliance: single MIHR repository (P44, P45) and the correction commit
 
+> **Superseded self-assessment.** This report is the implementer's own
+> assessment of `11d69a198`. The independent standards audit of 2026-12-18
+> replaces it as the authoritative review and as the baseline for later
+> reviews. It found that this report overstated compliance. The errata below
+> correct each wrong statement. `FINDINGS-RESOLUTION.md` records, for each
+> audit finding, the correction, the guarding test and the resolving commit.
+> The original text follows the errata unchanged, so the record shows what
+> was claimed.
+
+## Errata (2026-12-18, after the independent audit)
+
+| Claim in this report | What is true |
+|---|---|
+| Scope: `37f40a4ae`, `d10f1e2a0` and the correction commit | `dc56019a3` (the new `source_snapshots.py` and its `watcher.py` wiring) and `0bc846605` were skipped. `source_snapshots.py`'s public functions had no type hints |
+| Rule 2, "Pass after correction" | The correction commit itself grew `reconcile_generation` to 213 code lines |
+| Rule 3, "Pass after correction" (hints) | `source_snapshots.py` (dc56019), `reconcile_generation`, and the shared `private_git` helpers (private names, no docstrings) were missing |
+| Rule 4, "Pass after correction" (magic values) | `[:16]`, `{16}`, `'pin-'`, `0o077` and `0o600` remained as literals |
+| Rule 5, "only narrow handlers: Pass" | `reconcile_generation` reduced a `RuntimeError` to a string and raised a new `RuntimeError`, which lost the original type and traceback |
+| Rule 9, "No dead code: Pass" | `_locked(create=)` was dead. `_migrate_legacy` was a compatibility mechanism with no recorded owner approval. The owner has since approved it as transitional (`../MIHR-REPOSITORY.md` §9.1) |
+| Rule 13, "Sessions run 3 … no lock wait of 10 ms or more" | **False.** `data/sessions3/repository-sessions.json` records `.mihr.init.lock` exclusive at 30.9 ms (session 1-first) and `.mihr.lock` shared at 12.4 ms (session 3) |
+| Not listed: single owner of persistent state | `EnvironmentGit.retain` repacked the whole shared repository and deleted the multi-pack index written by `MihrRepository.compact`. Two components maintained one object store |
+| Not listed: composition root | `LiveSnapshots` and `EnvironmentGit` open their own `MihrRepository` |
+| Not listed: wasted work | After `11d69a198`, a refused page no longer stopped the work: every other page was still bound and prepared, then the generation was declined |
+| D3 names one duplicate (the two Git builders) | There were seven: also the lock-file checks, the language check, the build key, the parent validation, three `count-objects` parsers and two timeouts (90 and 120 s) |
+| D5 names one sleep | There were three more, in `tests/conductor/repository_sessions.py:121, 130` and `maintenance_interrupt.py:118` |
+| Not noticed: `11d69a198` broke `tests/conductor/oracle_check.py` | `soak.py --native` added `opts.native`, but the oracle builds its own options, so the oracle stopped with `AttributeError`. Found in the live10 run and fixed (`parser.set_defaults(native=False)`). The live9 oracle results predate the break |
+
+---
+
+
 The owner's coding standards live in a private, git-ignored `.cursor/skills/`
 folder, so a reviewer on GitHub cannot read them. This report lists each rule
 that applies to Python changes, in a short paraphrase, and checks it against:

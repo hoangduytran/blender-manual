@@ -260,8 +260,10 @@ def test_mixed_generation_stages_without_publishing_before_native_fallback(works
     # exception, which the prewarmed worker turns into native recovery.
     workspace.render('apply', status=1)
     assert 'needs native processing in z' in workspace.log
-    # Decision 3, increment 1: every document is classified; y stays eligible.
-    assert 'MIHR partition vi generation' in workspace.log and 'eligible=["y"]' in workspace.log
+    # Without per-document fallback (switch off, no serving process) the first
+    # refusal declines the generation at once: no further page is prepared
+    # only to be discarded (independent audit, rule 14).
+    assert 'MIHR partition' not in workspace.log
     assert workspace.artifacts() == original
     assert ticket(workspace.cfg).documents == ('y', 'z')
     workspace.render()

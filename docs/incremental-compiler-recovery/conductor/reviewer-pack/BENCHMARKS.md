@@ -16,9 +16,10 @@ benchmark ran during a measurement.
 - **Rounds:** 30 rounds. Four of every five rounds save vi and fr at the
   same moment ("concurrent", 24 rounds). Every fifth round saves one
   language, alternating ("single"). Then the catalogues are restored, one
-  language at a time. Four
-  warm-up rounds come first and are excluded (kept in `rounds.jsonl` with
-  `"warmup": true`).
+  language at a time (rounds 30 and 31). Six warm-up rows come first and
+  are excluded: four concurrent (two rows each for vi and fr) and two
+  single (rounds 9100 and 9101). They stay in `rounds.jsonl` with
+  `"warmup": true`.
 - **Acknowledgement time (`ack_ms`):** from the catalogue write to the
   moment the compiler receipt shows that generation rendered, with nothing
   pending. **Page-current time (`page_current_ms`):** until the served page
@@ -31,13 +32,15 @@ Concurrent rounds (vi and fr saved together), milliseconds, n = 24 each:
 
 | Run | Code | Renderer | vi median | vi P95 | fr median | fr P95 | Native saves |
 |---|---|---|---|---|---|---|---|
-| native3 | this commit | native Sphinx (MIHR and environment Git off) | 2,970 | 3,175 | 2,851 | 2,981 | 24 / 24 |
+| native3 | `11d69a198` | native Sphinx (MIHR and environment Git off) | 2,970 | 3,175 | 2,851 | 2,981 | 24 / 24 |
 | live3b | `dc56019a3` (P43, per-language stores) | MIHR | 505 | 625 | 506 | 626 | 0 |
 | live7 | `37f40a4ae` (P44) | MIHR | 466 | 562 | 466 | 563 | 0 |
 | live8 | `d10f1e2a0` (P45) | MIHR | 455 | 516 | 464 | 510 | 0 |
-| live9 | this commit (P46 increment 1) | MIHR | 461 | 539 | 462 | 564 | 0 |
+| live9 | `11d69a198` (P46 increment 1) | MIHR | 461 | 539 | 462 | 564 | 0 |
+| live10 | audit corrections (P47; see note) | MIHR | 482 | 547 | 471 | 547 | 0 |
 
-Single-language rounds (n = 4, too few for a P95): native3 vi 2,781 /
+Single-language rows (n = 4 per language, too few for a P95; these four
+include the two catalogue-restore rounds, 30 and 31): native3 vi 2,781 /
 fr 2,756 ms median; live9 vi 428 / fr 444 ms.
 
 **Reading the table**
@@ -52,15 +55,25 @@ fr 2,756 ms median; live9 vi 428 / fr 444 ms.
   adds bookkeeping when a page is refused, and no page was refused here
   (0 `MIHR partition` lines in the logs). A repeated measurement would
   confirm it.
+- live10 (11:50 to 11:52 UTC) measures the audit corrections. Its median is
+  20 ms (vi) and 9 ms (fr) above live9, and its P95 is 8 ms above (vi) and
+  17 ms below (fr). All of that is inside the ±30 ms run-to-run noise, so it
+  shows no measurable change either way. It ran the corrected code before
+  three behaviour-neutral extractions (`_stage_index`, `_mark_completed`)
+  and type hints. live11, on the exact committed tree, was still running when this was committed.
 - live9 ran from 11:08 to 11:10 UTC and native3 from 11:12 to 11:15 UTC.
   live8 ran at 10:51 UTC and live3b at 10:18 UTC.
 
 **Checks that passed in every MIHR run:** the conventional-build oracle (the
 page HTML and doctree byte-identical to an ordinary build of the same
 sources: `oracle-*.out`, `"ok": true`). Pages identical across a restart.
-Native rollback with Git disabled. Retention killed mid-repack recovers the
-exact pinned environment (`maintenance-interrupt.json`). Both catalogue
-checksums unchanged (`po-final.txt`).
+Native rollback with Git disabled. Both catalogue checksums unchanged
+(`po-final.txt`).
+
+**Checked in live7, live8 and live9 only:** retention killed mid-repack
+recovers the exact pinned environment (`maintenance-interrupt.json`). In
+live3b that file is empty (`{}`): the check did not run there, so live3b
+gives no evidence for it.
 
 ## Reproducing
 

@@ -1,6 +1,7 @@
 """LiveHTML's durable source snapshots (P41 review contract)."""
 
 import shutil
+import threading
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -34,7 +35,7 @@ def test_live_snapshots_publish_exactly_the_captured_inputs(setup):
         build = live.build
         assert repo.languages() == ['en', 'vi'] and repo.pending('vi', build) == []
         # A successful batch publishes the bytes captured before rendering.
-        (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "rendered"\n')
+        (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "rendered"\n', encoding='utf-8')
         handles = live.begin(['vi'])
         live.published(handles, ['vi'])
         live.drain()
@@ -55,10 +56,10 @@ def test_live_snapshots_never_publish_a_newer_working_catalogue(setup):
         live.published(live.begin(['vi']), ['vi'])
         live.drain()
         before = repo.state('vi', live.build)[1]
-        (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "rendered"\n')
+        (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "rendered"\n', encoding='utf-8')
         handles = live.begin(['vi'])
         # The translator saves again while the first version renders.
-        (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "newer, not rendered"\n')
+        (checkout / catalogue('vi')).write_text('msgid "Page"\nmsgstr "newer, not rendered"\n', encoding='utf-8')
         live.published(handles, ['vi'])
         live.drain()
         observed, published = repo.state('vi', live.build)
@@ -67,7 +68,7 @@ def test_live_snapshots_never_publish_a_newer_working_catalogue(setup):
         assert 'inputs changed during render' in lines[-1]
         # An English edit during the render is caught the same way.
         handles = live.begin(['vi'])
-        (checkout / 'manual' / 'index.rst').write_text('Edited during render\n')
+        (checkout / 'manual' / 'index.rst').write_text('Edited during render\n', encoding='utf-8')
         live.published(handles, ['vi'])
         live.drain()
         assert repo.state('vi', live.build)[1] == before
@@ -82,7 +83,7 @@ def test_live_snapshots_failed_batch_stays_pending_and_restart_recovers(setup):
     try:
         live.published(live.begin(['fr']), ['fr'])
         live.drain()
-        (checkout / catalogue('fr')).write_text('msgid "Page"\nmsgstr "failed"\n')
+        (checkout / catalogue('fr')).write_text('msgid "Page"\nmsgstr "failed"\n', encoding='utf-8')
         live.abandon(live.begin(['fr']))
         live.drain()
         assert repo.pending('fr', live.build) == [catalogue('fr')]
@@ -128,9 +129,65 @@ def test_live_snapshots_report_git_failures_without_raising(setup):
         live.close()
 
 
+# Longest wait for a test's worker thread (each Git command is bounded too).
+THREAD_TIMEOUT_SECONDS = 120
+
+
+def test_live_snapshots_record_languages_concurrently_with_saves_and_compaction(setup):
+    """Two sessions record two languages at once while the catalogues change and compaction runs.
+
+    Each language's published snapshot is exactly one that was captured for
+    it, every saved version is observed, and compaction never loses one.
+    """
+    checkout, parent, repo = setup
+    lines = []
+    sessions = [_live(checkout, parent, repo, lines), _live(checkout, parent, MihrRepository(parent, checkout), lines)]
+    barrier = threading.Barrier(3)
+    errors, captured = [], {'vi': set(), 'fr': set()}
+
+    def save(live, code):
+        try:
+            barrier.wait()
+            for round in range(4):
+                text = f'msgid "Page"\nmsgstr "{code} {round}"\n'
+                (checkout / catalogue(code)).write_text(text, encoding='utf-8')
+                captured[code].add(text.encode())
+                live.published(live.begin([code]), [code])
+                live.drain()
+        except Exception as error:  # pragma: no cover - reported below
+            errors.append(error)
+
+    def compact():
+        try:
+            barrier.wait()
+            for _ in range(4):
+                repo.compact(minimum_loose=1)
+        except Exception as error:  # pragma: no cover - reported below
+            errors.append(error)
+
+    threads = [threading.Thread(target=save, args=(sessions[0], 'vi')),
+               threading.Thread(target=save, args=(sessions[1], 'fr')), threading.Thread(target=compact)]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=THREAD_TIMEOUT_SECONDS)
+            assert not thread.is_alive(), 'a concurrent recorder did not finish'
+    finally:
+        for live in sessions:
+            live.close()
+    assert not errors
+    assert not any('could not' in line or 'compaction failed' in line for line in lines), lines
+    for code in ('vi', 'fr'):
+        observed, published = repo.state(code, sessions[0].build)
+        assert observed == published
+        assert repo.blob(published, catalogue(code)) == f'msgid "Page"\nmsgstr "{code} 3"\n'.encode()
+    repo._git('fsck', '--full', '--no-dangling')
+
+
 def test_source_paths_cover_every_text_input_but_no_binaries(setup):
     checkout, parent, repo = setup
-    (checkout / 'manual' / 'a' / 'part.frag').write_text('fragment\n')
+    (checkout / 'manual' / 'a' / 'part.frag').write_text('fragment\n', encoding='utf-8')
     (checkout / 'manual' / 'a' / 'video.mp4').write_bytes(b'\0')
     config = SimpleNamespace(project_root=checkout, source_dir=checkout / 'manual')
     commit, _ = repo.record('en', source_paths(config))

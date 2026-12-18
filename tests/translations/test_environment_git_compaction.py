@@ -10,7 +10,8 @@ import time
 
 import pytest
 
-from translations.environment_git import GIT_TIMEOUT_SECONDS, SMALL_PACK_BYTES
+from translations.environment_git import SMALL_PACK_BYTES
+from translations.private_git import GIT_TIMEOUT_SECONDS
 from test_environment_git import workspace
 from test_environment_git_retention import _history, _pin_refs
 

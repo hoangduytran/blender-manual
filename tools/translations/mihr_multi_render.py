@@ -1,6 +1,8 @@
 """Stage one language's changed pages against a single environment and index."""
 
 from collections import Counter, defaultdict
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 import json
 import os
@@ -8,10 +10,11 @@ from pathlib import Path
 import pickle
 import resource
 import time
+from typing import TYPE_CHECKING
 
 from sphinx.search import js_index
 
-from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_SERVING_SOCKET, MAX_MIHR_POOL, mihr_document_limit
+from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_POOL, mihr_document_limit
 from livehtml.serving import serving_call
 from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
@@ -27,10 +30,45 @@ from translations.po_delta import MAX_CHANGES
 from translations.mihr_reconciliation import _previous_version, _version
 from translations.pending_invalidations import RenderTicket
 
+if TYPE_CHECKING:  # annotations only: importing Sphinx's application here would be circular at runtime
+    from sphinx.application import Sphinx
+
+    from translations.mihr_multi_proof import MultiDocumentProof
+
 
 REFUSED_UNBOUND = 'No occurrence table binds the changed messages'
 REFUSED_STALE_BASELINE = 'The page baseline no longer matches its sources or outputs'
 REFUSED_FIND_SCOPE = 'Find and MIHR occurrence scopes differ'
+
+
+# reconcile_generation's result when it published only the eligible pages.
+PARTIAL_GENERATION = 'partial'
+PARTITION_FILE = 'partition.json'
+
+
+def partition_possible(endpoint: str | None, authoritative: bool, single_early_page: bool) -> bool:
+    """Whether this generation may be split between MIHR and native Sphinx (decision 3).
+
+    It needs the switch, a serving process to hide the eligible pages until
+    native Sphinx finishes, and the native index (the singleton early path
+    has none, so the refused pages' search terms could not be left
+    untouched). The authoritative Git environment is the next increment.
+    When it is not possible, the first refusal declines the generation
+    before any further page is bound or prepared (no wasted work).
+    """
+    return bool(endpoint and not authoritative and not single_early_page
+                and os.environ.get(ENV_MIHR_PARTITION) == '1')
+
+
+def write_partition(directory: Path, ticket: RenderTicket) -> None:
+    """Record the eligible part of the ticket that MIHR published."""
+    (directory / PARTITION_FILE).write_text(json.dumps(asdict(ticket)), encoding='utf-8')
+
+
+def read_partition(directory: Path) -> RenderTicket:
+    """The eligible part of the ticket that MIHR published before native Sphinx renders the rest."""
+    fields = json.loads((directory / PARTITION_FILE).read_text(encoding='utf-8'))
+    return RenderTicket(**{**fields, 'documents': tuple(fields['documents'])})
 
 
 def report_partition(ticket: RenderTicket, eligible: list[str], refused: dict[str, str]) -> None:
@@ -79,6 +117,12 @@ class NativeIndexUpdate:
         for term, posting in self.frozen['titleterms'].items():
             for position in self._positions(posting) & affected:
                 self.titles[position].add(term)
+
+    def exclude(self, documents: Iterable[str]) -> None:
+        """Leave the postings of refused documents untouched (native Sphinx indexes them)."""
+        dropped = {self.positions.pop(doc) for doc in documents if doc in self.positions}
+        for positions in self.desired.values():
+            positions -= dropped
 
     @staticmethod
     def _positions(posting):
@@ -186,40 +230,59 @@ def _stage_native_tree(app, doc, paths, stage, index, tree, profile):
     app.env._write_doc_doctree_cache.pop(doc, None)
 
 
-def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
-                         authoritative=False, environment_seed=None, profile=None):
-    """Publish a fully staged generation; a failed attempt leaves its ticket pending."""
-    started, cpu = time.perf_counter(), time.process_time()
-    profile = profile or RenderProfile(directory)
-    profile.point('reconcile_started', generation=proof.ticket.generation,
-                  language=proof.ticket.language, documents=len(proof.routes))
+@dataclass
+class _Prepared:
+    """The eligible documents' staged pages, the refusals and what serving needs."""
+
+    retained: dict
+    refused: dict[str, str]
+    failures: dict[str, RuntimeError] = field(default_factory=dict)
+    pending: dict[str, Path] = field(default_factory=dict)
+    digests: dict[str, str] = field(default_factory=dict)
+    patches: dict[str, object] = field(default_factory=dict)
+    updated: int = 0
+    # The singleton synchronized path stages its doctree after serving: (doc, stage, tree).
+    deferred: tuple | None = None
+
+
+def _declined(app, proof, changes, parent_pin, authoritative, environment_git, environment_seed) -> bool:
+    """Whether the generation as a whole is outside MIHR (it then renders natively, with no work done)."""
     baseline = proof.base
-    parent_pin = authority.receipt_pin(proof.receipt) if authoritative else None
     if authoritative and (environment_git is None or parent_pin != environment_seed):
-        return False
-    changes = _changes(proof)
-    if (changes is None or proof.native_only or not isinstance(baseline, dict) or baseline.get('version') != MULTI_VERSION
-            or (parent_pin is None and proof.before_env != baseline.get('environment'))
-            or parent_pin != baseline.get('environment_pin')
-            or app.config.root_doc in proof.routes or not _baseline_current(app, baseline.get('direct'))):
-        return False
-    candidates = baseline.get('documents')
-    direct = baseline['direct']
+        return True
+    return bool(changes is None or proof.native_only or not isinstance(baseline, dict)
+                or baseline.get('version') != MULTI_VERSION
+                or (parent_pin is None and proof.before_env != baseline.get('environment'))
+                or parent_pin != baseline.get('environment_pin')
+                or app.config.root_doc in proof.routes or not _baseline_current(app, baseline.get('direct')))
+
+
+def classify_documents(app: 'Sphinx', proof: 'MultiDocumentProof', changes: dict, profile: RenderProfile, *,
+                       partition: bool) -> tuple[dict, dict[str, str]] | None:
+    """The page baselines MIHR can use, and the documents refused with the reason.
+
+    ``None`` declines the whole generation before any page is prepared: too
+    many pages, a changed page that other pages embed, or an unbound page
+    while marker binding is off. With *partition* (decision 3, per-document
+    fallback) a refusal that names one document is recorded against it and
+    the other documents are still evaluated; without it the first refusal
+    declines the generation.
+    """
+    candidates = proof.base.get('documents')
+    direct = proof.base['direct']
     if (not isinstance(candidates, dict) or len(candidates) > mihr_document_limit()
             or proof.routes.keys() & direct['dependent_html'].keys()):
-        return False
+        return None
     unbound = [doc for doc in proof.routes if doc not in candidates
                or not isinstance(candidates[doc], dict) or not isinstance(candidates[doc].get('paragraphs'), dict)
                or not changes[doc].keys() <= candidates[doc]['paragraphs'].keys()]
-    # Decision 3 (per-document fallback): a refusal that names one document
-    # is recorded against it, and the other documents are still evaluated.
     refused = {}
     if unbound:
         # CP-4: a page outside the pool of the last native render, or whose
         # table no longer holds a changed message, is bound on demand (marker
         # path only), from Sphinx's render of its current state.
         if os.environ.get(ENV_MIHR_MARKERS) != '1' or proof.native_only:
-            return False
+            return None
         from translations.mihr_multi_occurrences import bind_published
 
         candidates = dict(candidates)
@@ -228,6 +291,8 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
                 table = bind_published(app.builder, doc, proof.cfg.srcdir, proof.sources[doc],
                                        proof.routes[doc]['html'].read_bytes(), prefer=changes[doc].keys())
             if not table:
+                if not partition:
+                    return None
                 refused[doc] = REFUSED_UNBOUND
                 continue
             candidates[doc] = {'sources': proof.sources[doc], 'outputs': proof.before[doc], 'paragraphs': table}
@@ -236,129 +301,305 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
         if doc not in refused and (
                 not isinstance(saved, dict) or saved.get('sources') != proof.sources[doc]
                 or saved.get('outputs') != proof.before[doc] or not isinstance(saved.get('paragraphs'), dict)):
+            if not partition:
+                return None
             refused[doc] = REFUSED_STALE_BASELINE
+    return candidates, refused
 
-    read_time = time.time_ns() // 1_000
-    if any(version is None or version[3] // 1_000 > read_time
-           for doc in proof.routes for version in (*proof.sources[doc].values(), proof.inputs['mo'][doc])):
-        return False
+
+def _staging_directory(proof, stage) -> Path:
     staged = Path(stage)
     if (staged.parent != proof.cfg.doctree_dir or not staged.name.startswith('.prewarmed-environment-')
             or not staged.is_dir() or staged.resolve(strict=True) != staged):
         raise RuntimeError('Invalid multi-document environment staging directory')
+    return staged
+
+
+def _one_device(proof, staged, authoritative) -> bool:
+    """Every destination is on the staging directory's device (publication is a rename)."""
     device = staged.stat().st_dev
     destinations = [stamp for files in proof.before.values() for stamp in files.values()]
     if not authoritative:
         destinations.append(proof.before_env)
-    if direct['index'] is not None:
-        destinations.append(direct['index'])
-    if any(stamp is None or stamp[0] != device for stamp in destinations):
-        return False
-    index_path = Path(app.outdir) / NATIVE_INDEX
-    endpoint = os.environ.get(ENV_SERVING_SOCKET)
-    serving_revision = None
-    browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == '1')
-    single_early_page = bool(endpoint and len(proof.routes) == 1)
-    with profile.span('load_native_index'):
-        index = None if single_early_page else NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
-    retained, pending, digests, updated = dict(candidates), {}, {}, 0
-    patches = {}
+    if proof.base['direct']['index'] is not None:
+        destinations.append(proof.base['direct']['index'])
+    return all(stamp is not None and stamp[0] == device for stamp in destinations)
+
+
+def _prepare_documents(app, proof, candidates, changes, refused, staged, index, profile, *,
+                       synchronized, browser, partition) -> _Prepared:
+    """Stage every document not yet refused; a document MIHR cannot render is refused with its error.
+
+    Without *partition* the first such error is raised at once (its original
+    exception), before any further page is prepared.
+    """
+    prepared = _Prepared(retained=dict(candidates), refused=refused)
     for number, doc in enumerate(proof.routes):
         if doc in refused:
             continue
         target_stage = staged / str(number)
         target_stage.mkdir()
-        pending[doc] = target_stage
+        prepared.pending[doc] = target_stage
         try:
             with profile.span('prepare_document', doc=doc):
                 table, count, digest, deferred_tree, patch = _prepare_one(
                     app, proof, doc, candidates[doc], changes[doc], target_stage, index, profile,
-                    synchronized=bool(endpoint), browser=browser,
+                    synchronized=synchronized, browser=browser,
                 )
         except RuntimeError as exc:
+            if not partition:
+                raise
             refused[doc] = str(exc)
+            prepared.failures[doc] = exc
             continue
-        if endpoint:
-            digests[doc] = digest
+        if synchronized:
+            prepared.digests[doc] = digest
         if patch is not None:
-            patches[doc] = patch
-        updated += count
-        retained[doc] = {'sources': proof.sources[doc], 'paragraphs': table}
-    if endpoint:
-        for row in proof.inputs['changes']:
-            if refused.keys() & set(row['documents']):
-                continue
-            actual = Counter((source, line) for doc in row['documents']
-                             for source, line, *_ in retained[doc]['paragraphs'][row['identity']])
-            expected = Counter((source.removeprefix('manual/'), line) for source, line in row.get('locations', ()))
-            if actual != expected:
-                refused.update(dict.fromkeys(row['documents'], REFUSED_FIND_SCOPE))
-    if refused:
-        report_partition(proof.ticket, [doc for doc in proof.routes if doc not in refused], refused)
-        # Increment 1 classifies only: any refusal still renders the whole
-        # generation natively (PER-DOCUMENT-FALLBACK.md section 3), with the
-        # same outcome as before (a raised refusal, or a declined generation).
-        raised = [reason for reason in refused.values()
-                  if reason not in (REFUSED_UNBOUND, REFUSED_STALE_BASELINE)]
-        if raised:
-            raise RuntimeError(raised[0])
-        return False
-    if endpoint:
-        # The serving process already prepared Find from this compiler delta.
-        # Both become visible before the shared durable environment is written.
-        with profile.span('validate_before_serving'):
-            proof.check_inputs(app)
-            if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
-                    or _previous_version(proof.environment) != proof.before_env):
-                raise RuntimeError('A target changed before synchronized publication')
-        ticket = proof.ticket
-        print(f'MIHR synchronized HTML staged {ticket.language} compiler generation '
-              f'{ticket.generation} at {time.monotonic_ns()} '
-              f'({(time.perf_counter() - started) * 1000:.3f} ms)', flush=True)
-        browser_fields = {}
-        if browser:
-            from livehtml.fragments import MAX_PROOF_BYTES
+            prepared.patches[doc] = patch
+        if deferred_tree is not None:
+            prepared.deferred = (doc, target_stage, deferred_tree)
+        prepared.updated += count
+        prepared.retained[doc] = {'sources': proof.sources[doc], 'paragraphs': table}
+    return prepared
 
-            if len(json.dumps(patches, ensure_ascii=True)) <= MAX_PROOF_BYTES:
-                browser_fields["patches"] = patches
-        with profile.span('publish_serving_generation'):
-            serving_revision = serving_call(
-                endpoint, 'commit', language=ticket.language,
-                key=[ticket.epoch, ticket.generation, ticket.fingerprint],
-                files={doc: str(path / 'page') for doc, path in pending.items()},
-                digests=digests, **browser_fields)
-    if single_early_page:
-        # Only the singleton path retains a tree. Larger generations still
-        # stage and release each tree in turn to bound working memory.
+
+def _refuse_find_scope(proof, prepared: _Prepared) -> None:
+    """Refuse the documents of a changed message whose Find locations differ from MIHR's occurrences."""
+    for row in proof.inputs['changes']:
+        if prepared.refused.keys() & set(row['documents']):
+            continue
+        actual = Counter((source, line) for doc in row['documents']
+                         for source, line, *_ in prepared.retained[doc]['paragraphs'][row['identity']])
+        expected = Counter((source.removeprefix('manual/'), line) for source, line in row.get('locations', ()))
+        if actual != expected:
+            prepared.refused.update(dict.fromkeys(row['documents'], REFUSED_FIND_SCOPE))
+
+
+def _decline_refused(prepared: _Prepared) -> bool:
+    """Without per-document fallback a refusal declines the whole generation.
+
+    A refusal that is an error (a page MIHR could not render, or a Find
+    scope mismatch) is raised: the original exception with its traceback
+    when there is one. An unbound or stale page only declines (``False``).
+    """
+    for doc, reason in prepared.refused.items():
+        if reason in (REFUSED_UNBOUND, REFUSED_STALE_BASELINE):
+            continue
+        if doc in prepared.failures:
+            raise prepared.failures[doc]
+        raise RuntimeError(reason)
+    return False
+
+
+def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser: bool, started: float,
+                        profile: RenderProfile) -> object:
+    """Give the serving process the staged pages; it prepared Find from the same compiler delta.
+
+    Both become visible before the shared durable environment is written.
+    Returns the serving revision recorded with the environment.
+    """
+    direct = proof.base['direct']
+    with profile.span('validate_before_serving'):
+        proof.check_inputs(app)
+        if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
+                or _previous_version(proof.environment) != proof.before_env):
+            raise RuntimeError('A target changed before synchronized publication')
+    ticket = proof.ticket
+    print(f'MIHR synchronized HTML staged {ticket.language} compiler generation '
+          f'{ticket.generation} at {time.monotonic_ns()} '
+          f'({(time.perf_counter() - started) * 1000:.3f} ms)', flush=True)
+    browser_fields = {}
+    if browser:
+        from livehtml.fragments import MAX_PROOF_BYTES
+
+        if len(json.dumps(prepared.patches, ensure_ascii=True)) <= MAX_PROOF_BYTES:
+            browser_fields['patches'] = prepared.patches
+    with profile.span('publish_serving_generation'):
+        return serving_call(
+            endpoint, 'commit', language=ticket.language,
+            key=[ticket.epoch, ticket.generation, ticket.fingerprint],
+            files={doc: str(path / 'page') for doc, path in prepared.pending.items()},
+            digests=prepared.digests, **browser_fields)
+
+
+def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: Path, stage: Path, *,
+                         environment_git: object = None,
+                         authoritative: bool = False, environment_seed: dict | None = None,
+                         profile: RenderProfile | None = None) -> bool | str:
+    """Publish a fully staged generation; a failed attempt leaves its ticket pending.
+
+    Returns ``True`` when every page was published, :data:`PARTIAL_GENERATION`
+    when only the eligible pages were (native Sphinx renders the rest before
+    the generation becomes visible), and ``False`` when the generation is
+    declined before any page is prepared.
+    """
+    started, cpu = time.perf_counter(), time.process_time()
+    profile = profile or RenderProfile(directory)
+    profile.point('reconcile_started', generation=proof.ticket.generation,
+                  language=proof.ticket.language, documents=len(proof.routes))
+    parent_pin = authority.receipt_pin(proof.receipt) if authoritative else None
+    changes = _changes(proof)
+    if _declined(app, proof, changes, parent_pin, authoritative, environment_git, environment_seed):
+        return False
+    endpoint = os.environ.get(ENV_SERVING_SOCKET)
+    browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == '1')
+    single_early_page = bool(endpoint and len(proof.routes) == 1)
+    partition = partition_possible(endpoint, authoritative, single_early_page)
+    plan = _plan(app, proof, changes, stage, authoritative, profile, partition=partition)
+    if plan is None:
+        return False
+    candidates, refused, read_time, staged = plan
+    index_path = Path(app.outdir) / NATIVE_INDEX
+    with profile.span('load_native_index'):
+        index = None if single_early_page else NativeIndexUpdate(index_path, proof.base['direct']['index'],
+                                                                 proof.routes.keys())
+    prepared = _prepare_documents(app, proof, candidates, changes, refused, staged, index, profile,
+                                  synchronized=bool(endpoint), browser=browser, partition=partition)
+    if endpoint:
+        _refuse_find_scope(proof, prepared)
+    partial = bool(refused)
+    if partial and (not partition or all(doc in refused for doc in proof.routes)):
+        # Only a Find-scope refusal can remain here without partition; with
+        # it, nothing is left for MIHR when every page is refused.
+        report_partition(proof.ticket, [doc for doc in proof.routes if doc not in refused], refused)
+        return _decline_refused(prepared)
+    if partial:
+        proof, endpoint = _begin_partition(proof, prepared, index, endpoint), None
+    serving_revision = None
+    if endpoint:
+        serving_revision = _publish_to_serving(app, proof, prepared, endpoint, browser, started, profile)
+    indexed, index_loaded = _stage_index(app, proof, prepared, index, staged, index_path, profile)
+    del index
+    freshness = dict.fromkeys(proof.routes, read_time)
+    app.env.all_docs.update(freshness)
+    app.env.__dict__.pop('master_doctree', None)
+    environment_stage = _stage_environment(app, proof, staged, profile, freshness, environment_git=environment_git,
+                                           authoritative=authoritative, parent_pin=parent_pin,
+                                           serving_revision=serving_revision)
+    _publish_generation(app, proof, prepared, staged, index_path, indexed, environment_stage, freshness,
+                        environment_git=environment_git, serving_revision=serving_revision)
+    _mark_completed(directory, proof.ticket, partial)
+    _report_timings(proof, prepared, environment_stage, index_loaded, indexed, started, cpu)
+    return PARTIAL_GENERATION if partial else True
+
+
+def _mark_completed(directory: Path, ticket: RenderTicket, partial: bool) -> None:
+    """Tell the acknowledging parent what was published: the eligible part, or every page."""
+    if partial:
+        write_partition(directory, ticket)
+        return
+    for number, _ in enumerate(ticket.documents):
+        (directory / str(number)).touch()
+
+
+def _stage_index(app, proof, prepared: _Prepared, index: 'NativeIndexUpdate | None', staged: Path,
+                 index_path: Path, profile: RenderProfile) -> tuple[bool, bool]:
+    """Stage the native search index; returns whether it changed and whether it was loaded.
+
+    The singleton synchronized path loads the index and stages its one
+    doctree only now, after serving; larger generations staged and released
+    each tree in turn to bound working memory.
+    """
+    if prepared.deferred is not None:
         with profile.span('load_native_index'):
-            index = NativeIndexUpdate(index_path, direct['index'], proof.routes.keys())
+            index = NativeIndexUpdate(index_path, proof.base['direct']['index'], proof.routes.keys())
+        doc, target_stage, deferred_tree = prepared.deferred
+        prepared.deferred = None
         _stage_native_tree(app, doc, proof.routes[doc], target_stage, index, deferred_tree, profile)
         del deferred_tree
     with profile.span('stage_native_index'):
         indexed = index.stage(staged / 'index', index_path)
-    index_loaded = index.frozen is not None
-    del index
-    app.env.all_docs.update({doc: read_time for doc in proof.routes})
-    app.env.__dict__.pop('master_doctree', None)
-    env_started = time.perf_counter()
-    pin = None
-    git_cpu_ms = 0
-    freshness = dict.fromkeys(proof.routes, read_time)
+    return indexed, index.frozen is not None
+
+
+def _plan(app, proof, changes: dict, stage: Path, authoritative: bool, profile: RenderProfile, *,
+          partition: bool) -> tuple[dict, dict[str, str], int, Path] | None:
+    """Classify the documents and check the inputs and staging area; ``None`` declines (no work done).
+
+    Returns the page baselines, the refusals, the read time recorded for the
+    rendered documents and the staging directory.
+    """
+    classified = classify_documents(app, proof, changes, profile, partition=partition)
+    if classified is None:
+        return None
+    read_time = time.time_ns() // 1_000
+    if any(version is None or version[3] // 1_000 > read_time
+           for doc in proof.routes for version in (*proof.sources[doc].values(), proof.inputs['mo'][doc])):
+        return None
+    staged = _staging_directory(proof, stage)
+    if not _one_device(proof, staged, authoritative):
+        return None
+    return (*classified, read_time, staged)
+
+
+def _begin_partition(proof, prepared: _Prepared, index: 'NativeIndexUpdate', endpoint: str):
+    """Decision 3: hide the served view, then publish only the eligible pages.
+
+    The serving process keeps showing the previous generation (native_begin)
+    while MIHR publishes the eligible pages behind it and native Sphinx
+    renders the rest; the whole generation becomes visible at native_commit.
+    Returns the proof restricted to the eligible documents.
+    """
+    eligible = [doc for doc in proof.routes if doc not in prepared.refused]
+    report_partition(proof.ticket, eligible, prepared.refused)
+    serving_call(endpoint, 'native_begin', language=proof.ticket.language)
+    index.exclude(prepared.refused)
+    prepared.pending = {doc: prepared.pending[doc] for doc in eligible}
+    return proof.restrict(eligible)
+
+
+def _publish_generation(app, proof, prepared: _Prepared, staged: Path, index_path: Path, indexed: bool,
+                        environment_stage: dict, freshness: dict, *, environment_git: object,
+                        serving_revision: object) -> None:
+    """Publish the staged files, then record the new baseline with the compiler receipt."""
+    pin = environment_stage['pin']
+    after, environment, direct = _publish_files(app, proof, prepared, staged, index_path, indexed, pin)
+    base = {'version': MULTI_VERSION, 'environment': environment,
+            'documents': _bounded_pool(prepared.retained, proof.routes), 'direct': direct}
+    if pin is not None:
+        base['environment_pin'] = pin
+        print(f'LiveHTML environment Git committed {proof.ticket.language} {pin["revision"]} '
+              f'({environment_stage["bytes"]} bytes, {environment_stage["ms"]:.1f} ms)', flush=True)
+    proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct, pin=pin, freshness=freshness)
+    if environment_git is not None and pin is None:
+        _mirror_environment(environment_git, proof, environment, freshness, serving_revision)
+
+
+def _stage_environment(app, proof, staged: Path, profile: RenderProfile, freshness: dict, *,
+                       environment_git: object, authoritative: bool, parent_pin: dict | None,
+                       serving_revision: object) -> dict:
+    """Record the environment: a commit in the authoritative Git history, or a staged pickle.
+
+    Returns the receipt pin (``None`` for the pickle), the commit's size, the
+    Git CPU time and the elapsed time.
+    """
+    started = time.perf_counter()
+    pin, size, git_cpu_ms = None, 0, 0.0
     if authoritative:
         authority.mark(proof.environment.parent)
         children = resource.getrusage(resource.RUSAGE_CHILDREN)
         revision, size = environment_git.commit_authoritative(
             parent_pin, proof.before_env, freshness, compiler=authority.compiler_identity(proof.ticket),
             serving=serving_revision)
-        finished_children = resource.getrusage(resource.RUSAGE_CHILDREN)
-        git_cpu_ms = (finished_children.ru_utime - children.ru_utime
-                      + finished_children.ru_stime - children.ru_stime) * 1000
+        finished = resource.getrusage(resource.RUSAGE_CHILDREN)
+        git_cpu_ms = (finished.ru_utime - children.ru_utime + finished.ru_stime - children.ru_stime) * 1000
         pin = authority.make_pin(environment_git, revision, proof.ticket)
     else:
         _write_stage(staged / 'environment', proof.environment,
                      lambda stream: pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL), profile)
-    env_ready = time.perf_counter()
+    return dict(pin=pin, bytes=size, git_cpu_ms=git_cpu_ms, ms=(time.perf_counter() - started) * 1000)
 
+
+def _publish_files(app, proof, prepared: _Prepared, staged: Path, index_path: Path, indexed: bool,
+                   pin: dict | None) -> tuple[dict, object, dict]:
+    """Rename the staged pages, doctrees, index and environment into place, then verify them.
+
+    Every destination is checked against the revision it was staged from;
+    a target that changed meanwhile raises and the ticket stays pending.
+    Returns the published versions of the pages, the environment and the
+    shared artifacts.
+    """
+    direct = proof.base['direct']
     proof.check_inputs(app)
     if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
             or _previous_version(proof.environment) != proof.before_env):
@@ -371,9 +612,10 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
     # receipt remains pending until all document and shared files verify.
     after = {}
     for doc, paths in proof.routes.items():
-        after[doc] = {'html': _publish(pending[doc] / 'page', paths['html'], proof.before[doc]['html']),
-                      'doctree': _publish(pending[doc] / 'tree', paths['doctree'], proof.before[doc]['doctree'])}
-        retained[doc]['outputs'] = after[doc]
+        after[doc] = {'html': _publish(prepared.pending[doc] / 'page', paths['html'], proof.before[doc]['html']),
+                      'doctree': _publish(prepared.pending[doc] / 'tree', paths['doctree'],
+                                          proof.before[doc]['doctree'])}
+        prepared.retained[doc]['outputs'] = after[doc]
     if indexed:
         direct = {**direct, 'index': _publish(staged / 'index', index_path, direct['index'])}
     environment = None if pin is not None else _publish(staged / 'environment', proof.environment, proof.before_env)
@@ -381,44 +623,50 @@ def reconcile_generation(app, proof, directory, stage, *, environment_git=None,
         path.parent for files in proof.routes.values() for path in files.values()
     }:
         fsync_directory(parent)
-
     proof.check_inputs(app)
-    if not _baseline_current(app, direct) or _versions(proof.routes) != after or _previous_version(proof.environment) != environment:
+    if (not _baseline_current(app, direct) or _versions(proof.routes) != after
+            or _previous_version(proof.environment) != environment):
         raise RuntimeError('Files changed before multi-document verification')
-    if len(retained) > MAX_MIHR_POOL:
-        # Keep this generation's pages and the most recently bound others.
-        others = [doc for doc in retained if doc not in proof.routes]
-        room = max(MAX_MIHR_POOL - len(proof.routes), 0)
-        keep = others[len(others) - room:] if room else []
-        retained = {doc: retained[doc] for doc in (*keep, *proof.routes)}
-    base = {'version': MULTI_VERSION, 'environment': environment, 'documents': retained, 'direct': direct}
-    if pin is not None:
-        base['environment_pin'] = pin
-        print(f'LiveHTML environment Git committed {proof.ticket.language} {pin["revision"]} '
-              f'({size} bytes, {(env_ready - env_started) * 1000:.1f} ms)', flush=True)
-    proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct, pin=pin, freshness=freshness)
-    if environment_git is not None and pin is None:
-        ticket = proof.ticket
-        try:
-            revision, size = environment_git.update(
-                proof.before_env, environment, dict.fromkeys(proof.routes, read_time),
-                compiler={'epoch': ticket.epoch, 'generation': ticket.generation, 'fingerprint': ticket.fingerprint},
-                serving=serving_revision)
-            print(f'LiveHTML environment Git mirrored {ticket.language} {revision} ({size} bytes)', flush=True)
-        except Exception as exc:
-            print(f'LiveHTML environment Git mirror unavailable for {ticket.language}: {exc}', flush=True)
-    for number, _ in enumerate(proof.ticket.documents):
-        (directory / str(number)).touch()
+    return after, environment, direct
+
+
+def _bounded_pool(retained: dict, routes: dict) -> dict:
+    """Keep this generation's pages and the most recently bound others, at most :data:`MAX_MIHR_POOL`."""
+    if len(retained) <= MAX_MIHR_POOL:
+        return retained
+    others = [doc for doc in retained if doc not in routes]
+    room = max(MAX_MIHR_POOL - len(routes), 0)
+    keep = others[len(others) - room:] if room else []
+    return {doc: retained[doc] for doc in (*keep, *routes)}
+
+
+def _mirror_environment(environment_git, proof, environment, freshness: dict, serving_revision) -> None:
+    """Mirror the published environment into Git (opt-in, best effort: the pickle stays authoritative)."""
+    ticket = proof.ticket
+    try:
+        revision, size = environment_git.update(
+            proof.before_env, environment, freshness,
+            compiler={'epoch': ticket.epoch, 'generation': ticket.generation, 'fingerprint': ticket.fingerprint},
+            serving=serving_revision)
+        print(f'LiveHTML environment Git mirrored {ticket.language} {revision} ({size} bytes)', flush=True)
+    except Exception as exc:  # the mirror never blocks publication; the failure is reported
+        print(f'LiveHTML environment Git mirror unavailable for {ticket.language}: {exc!r}', flush=True)
+
+
+def _report_timings(proof, prepared: _Prepared, environment_stage: dict, index_loaded: bool, indexed: bool,
+                    started: float, cpu: float) -> None:
+    pin = environment_stage['pin']
     usage = resource.getrusage(resource.RUSAGE_SELF)
     print('MIHR multi-document timings ' + json.dumps({
-        'document_count': len(proof.routes), 'fragment_count': updated, 'node_update_count': updated,
+        'document_count': len(proof.routes), 'fragment_count': prepared.updated,
+        'node_update_count': prepared.updated,
         'html_publication_count': len(proof.routes), 'doctree_write_count': len(proof.routes),
         'environment_serialization_count': int(pin is None), 'environment_git_count': int(pin is not None),
-        'environment_git_bytes': size if pin is not None else 0, 'environment_git_cpu_ms': round(git_cpu_ms, 1),
+        'environment_git_bytes': environment_stage['bytes'],
+        'environment_git_cpu_ms': round(environment_stage['git_cpu_ms'], 1),
         'native_index_load_count': int(index_loaded),
-        'native_index_update_count': int(indexed), 'environment_ms': round((env_ready - env_started) * 1000, 1),
+        'native_index_update_count': int(indexed), 'environment_ms': round(environment_stage['ms'], 1),
         'elapsed_ms': round((time.perf_counter() - started) * 1000, 1),
         'cpu_ms': round((time.process_time() - cpu) * 1000, 1),
         'peak_rss_os_units': usage.ru_maxrss,
     }), flush=True)
-    return True

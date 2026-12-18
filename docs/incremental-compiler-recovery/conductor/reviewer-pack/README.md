@@ -1,4 +1,4 @@
-# Reviewer pack: single MIHR repository and per-document fallback (increment 1)
+# Reviewer pack: single MIHR repository, per-document fallback, and the audit corrections
 
 This pack is for a reviewer who can read only GitHub. It covers the commits
 from `0bc846605` to the commit that adds this folder, on
@@ -6,7 +6,8 @@ from `0bc846605` to the commit that adds this folder, on
 
 | File | What it gives |
 |---|---|
-| `STANDARDS-COMPLIANCE.md` | Each rule of the owner's private coding standards (`.cursor/skills`, git-ignored), in a short paraphrase, checked against P44 and P45. Each row says pass or deviation, with file and line evidence |
+| `FINDINGS-RESOLUTION.md` | For each finding of the independent standards audit of `11d69a198` (the baseline): the correction, the guarding test, the resolving commit, and what is still open |
+| `STANDARDS-COMPLIANCE.md` | Each rule of the owner's private coding standards (`.cursor/skills`, git-ignored), in a short paraphrase, checked against P44 and P45. It is a superseded self-assessment: its errata list what it got wrong |
 | `BENCHMARKS.md` | Measured save-to-acknowledgement times, native Sphinx against MIHR, on the Reduced Manual, with the exact commands to run them again |
 | `data/` | Raw data: one JSON line per save (`rounds.jsonl`), each run's summary, conventional-build oracle results, the maintenance-kill results, the sessions qualification, the PO checksum checks and the standards scan |
 | `scripts/` | The run scripts used, as run (with this machine's absolute paths), the two benchmark helpers that `tests/conductor/soak.py` loads, and the AST scan used for the standards report |

@@ -25,17 +25,16 @@ the semantic compiler still decides what a change means.
 from collections.abc import Iterator
 from contextlib import contextmanager
 import fcntl
-from hashlib import sha256
 import os
 from pathlib import Path
 import re
-import stat
 import subprocess
 import tempfile
 import time
 
 from translations.private_git import (
-    OID, ZERO, _create_parents, _git_env, _identity, _json, _owned_directory, _sync, timed_flock,
+    GIT_TIMEOUT_SECONDS, KEY, OID, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory,
+    owned_lock, run_git, short_key,
 )
 
 
@@ -52,19 +51,27 @@ COMPACT_LOOSE = 16
 SESSION_COMPACT_LOOSE = 2048
 GLOB_MAGIC = ':(glob)'
 EXCLUDE_MAGIC = ':(exclude,glob)'
-GIT_TIMEOUT_SECONDS = 120
+# Snapshot commands read the checkout's files byte for byte.
+SNAPSHOT_CONFIG = ('core.autocrlf=false', 'core.safecrlf=false', 'core.quotePath=false')
 IDENTITY = dict(GIT_AUTHOR_NAME='MIHR', GIT_AUTHOR_EMAIL='mihr@localhost',
                 GIT_COMMITTER_NAME='MIHR', GIT_COMMITTER_EMAIL='mihr@localhost')
 
 
 def build_key(build_root: Path) -> str:
     """Stable name of a build root (its path and file identity)."""
-    return sha256(_json(_identity(Path(build_root).resolve(strict=True)))).hexdigest()[:16]
+    return short_key(file_identity(Path(build_root).resolve(strict=True)))
+
+
+def valid_language(language: str) -> str:
+    """*language* if it is a valid language code, else :class:`ValueError`."""
+    if not isinstance(language, str) or not LANGUAGE.fullmatch(language):
+        raise ValueError(f'Invalid language code: {language!r}')
+    return language
 
 
 def published_ref(build: str, language: str) -> str:
     """The ref naming what *build* published for *language*."""
-    if not re.fullmatch(r'[0-9a-f]{16}', build or ''):
+    if not KEY.fullmatch(build or ''):
         raise ValueError('A published ref needs a build key')
     return f'{PUBLISHED}{build}/{language}'
 
@@ -93,8 +100,7 @@ class MihrRepository:
             raise ValueError('The private Git parent must be an absolute canonical path')
         if self.parent.is_relative_to(self.checkout) or self.checkout.is_relative_to(self.parent):
             raise ValueError('The private Git parent must be separate from the checkout')
-        owner = _identity(self.checkout)
-        self.home = self.parent / (self.checkout.name + '-' + sha256(_json(owner)).hexdigest()[:16])
+        self.home = self.parent / (self.checkout.name + '-' + short_key(file_identity(self.checkout)))
         self.repo = self.home / 'mihr.git'
         self.indexes = self.home / 'index'
         self.lock_file = self.home / '.mihr.lock'
@@ -102,52 +108,33 @@ class MihrRepository:
     # -- process plumbing -------------------------------------------------
 
     def _git(self, *args, data=None, check=True, index=None):
-        env = _git_env()
-        env.update(IDENTITY)
+        env = dict(IDENTITY)
         if index is not None:
             env['GIT_INDEX_FILE'] = str(index)
-        command = ('git', '--git-dir', str(self.repo), '--work-tree', str(self.checkout),
-                   '-c', 'core.fsync=all', '-c', 'core.fsyncMethod=fsync',
-                   '-c', 'core.logAllRefUpdates=false', '-c', 'core.hooksPath=' + os.devnull,
-                   '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-c', 'core.autocrlf=false',
-                   '-c', 'core.safecrlf=false', '-c', 'core.quotePath=false', *args)
-        result = subprocess.run(command, input=data, capture_output=True, env=env, timeout=GIT_TIMEOUT_SECONDS,
-                                cwd=self.checkout)
-        if check and result.returncode:
-            raise RuntimeError(f'Git {args[0]} failed: {result.stderr.decode(errors="replace").strip()}')
-        return result
-
-    @contextmanager
-    def _flock(self, path, mode):
-        fd = os.open(path, os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600)
-        with os.fdopen(fd, 'rb') as handle:
-            info = os.fstat(handle.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
-                raise ValueError(f'Unsafe MIHR repository lock: {path}')
-            timed_flock(handle, mode, path.name)
-            yield
+        return run_git(self.repo, ('--work-tree', str(self.checkout), *args), config=SNAPSHOT_CONFIG,
+                       data=data, check=check, env=env, cwd=self.checkout)
 
     @contextmanager
     def locked(self, language: str | None = None, *, exclusive: bool = False) -> Iterator[None]:
         """Shared repository lock (+ the language's own lock), or exclusive."""
         if self.parent.resolve() != self.parent:
             raise ValueError('Linked private Git parent')
-        _create_parents(self.parent)
-        _owned_directory(self.parent)
+        create_owned_parents(self.parent)
+        owned_directory(self.parent)
         for folder in (self.home, self.indexes):
-            _owned_directory(folder, create=True, private=True)
-        with self._flock(self.lock_file, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH):
+            owned_directory(folder, create=True, private=True)
+        with owned_lock(self.lock_file, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH):
             if not self.repo.exists() and not self.repo.is_symlink():
-                with self._flock(self.home / '.mihr.init.lock', fcntl.LOCK_EX):
+                with owned_lock(self.home / '.mihr.init.lock', fcntl.LOCK_EX):
                     if not self.repo.exists():
                         self.initialize()
-            _owned_directory(self.repo, private=True)
+            owned_directory(self.repo, private=True)
             if os.path.lexists(self.repo / 'objects' / 'info' / 'alternates'):
                 raise ValueError('Object alternates are invalid for the private MIHR repository')
             if language is None:
                 yield
                 return
-            with self._flock(self.indexes / f'.{language}.lock', fcntl.LOCK_EX):
+            with owned_lock(self.indexes / f'.{language}.lock', fcntl.LOCK_EX):
                 # Holding the language lock, no Git process of ours uses this
                 # index, so a lock file left by a killed process is stale.
                 stale = self.indexes / f'{language}.lock'
@@ -163,7 +150,7 @@ class MihrRepository:
         repack`` and ``expire`` add a pack, then delete only packs whose
         objects all exist elsewhere) but must not run twice at once.
         """
-        with self.locked(), self._flock(self.home / '.mihr.maintenance.lock', fcntl.LOCK_EX):
+        with self.locked(), owned_lock(self.home / '.mihr.maintenance.lock', fcntl.LOCK_EX):
             yield
 
     def initialize(self) -> None:
@@ -171,23 +158,14 @@ class MihrRepository:
         with tempfile.TemporaryDirectory(prefix='.mihr-init-', dir=self.home) as staging:
             prepared = Path(staging) / 'mihr.git'
             prepared.mkdir(mode=0o700)
-            result = subprocess.run(
-                ('git', 'init', '--bare', '--object-format=sha1', '--initial-branch=sources',
-                 '--template=', str(prepared)), env=_git_env(), capture_output=True, timeout=GIT_TIMEOUT_SECONDS)
-            if result.returncode:
-                raise RuntimeError(result.stderr.decode(errors='replace'))
+            run_git(prepared, ('init', '--bare', '--object-format=sha1', '--initial-branch=sources',
+                               '--template=', str(prepared)))
             for file in ('HEAD', 'config'):
-                _sync(prepared / file)
+                fsync_path(prepared / file)
             for folder in ('objects/pack', 'objects', 'refs/heads', 'refs', '.'):
-                _sync(prepared / folder, directory=True)
+                fsync_path(prepared / folder, directory=True)
             os.rename(prepared, self.repo)
-            _sync(self.home, directory=True)
-
-    @staticmethod
-    def _language(language):
-        if not LANGUAGE.fullmatch(language):
-            raise ValueError(f'Invalid MIHR language: {language}')
-        return language
+            fsync_path(self.home, directory=True)
 
     @staticmethod
     def _pathspecs(paths) -> list[str]:
@@ -231,7 +209,7 @@ class MihrRepository:
         Observed is per language; published is per build and language,
         because build roots render independently.
         """
-        language = self._language(language)
+        language = valid_language(language)
         with self.locked():
             return (self._ref(OBSERVED + language),
                     self._ref(published_ref(build, language)) if build else None)
@@ -249,7 +227,7 @@ class MihrRepository:
         :meth:`commit_snapshot` completes and removes. Only files whose stat
         information changed are read, so unchanged sources cost little.
         """
-        language = self._language(language)
+        language = valid_language(language)
         specs = self._pathspecs(paths)
         with self.locked(language):
             index = self.indexes / language
@@ -276,7 +254,7 @@ class MihrRepository:
         Returns ``(commit, created)``; no commit is made when the tree equals
         the observed one. *staged* is removed.
         """
-        language = self._language(language)
+        language = valid_language(language)
         try:
             with self.locked(language):
                 for path, data in sorted((blobs or {}).items()):
@@ -311,7 +289,7 @@ class MihrRepository:
         *expected* is the published snapshot the caller last read; the ref
         moves only if it still names that snapshot.
         """
-        language = self._language(language)
+        language = valid_language(language)
         if not OID.fullmatch(commit):
             raise ValueError('Expected a complete commit SHA')
         name = published_ref(build, language)
@@ -350,9 +328,57 @@ class MihrRepository:
         with self.locked():
             return self._git('cat-file', 'blob', f'{revision}:{Path(path).as_posix()}').stdout
 
+    # -- object store maintenance (this class is its only owner) ----------
+    #
+    # Environment histories and source snapshots share one object store, so
+    # every operation that packs, rewrites or deletes objects lives here, with
+    # one locking policy: work is detected under the shared lock and the
+    # exclusive lock is taken only when there is work.
+
+    def _objects(self) -> dict[str, int]:
+        """``git count-objects -v`` as numbers."""
+        lines = self._git('count-objects', '-v').stdout.decode().splitlines()
+        return {key: int(value) for key, value in (line.split(': ', 1) for line in lines)}
+
     def _loose(self) -> int:
-        counts = dict(line.split(': ', 1) for line in self._git('count-objects', '-v').stdout.decode().splitlines())
-        return int(counts['count'])
+        return self._objects()['count']
+
+    @property
+    def packs(self) -> Path:
+        """The pack directory of the object store."""
+        return self.repo / 'objects' / 'pack'
+
+    def pack_files(self, *, smaller_than: int | None = None) -> list[Path]:
+        """Every pack (``pack-*.pack``), or only those below *smaller_than* bytes."""
+        return sorted(path for path in self.packs.glob('pack-*.pack')
+                      if smaller_than is None or path.stat().st_size < smaller_than)
+
+    def stale_temporaries(self) -> list[Path]:
+        """Temporary pack files older than any Git process of ours may run (left by a killed run).
+
+        A running writer's temporary pack looks the same, so a younger file is
+        never treated as debris (P44 run 3: one made a run wait 1.4 s).
+        """
+        limit = time.time() - GIT_TIMEOUT_SECONDS
+        found = []
+        for path in self.packs.glob('tmp_*'):
+            try:
+                if path.is_file() and path.stat().st_mtime < limit:
+                    found.append(path)
+            except FileNotFoundError:
+                continue  # its writer finished meanwhile
+        return found
+
+    def remove_stale_temporaries(self) -> int:
+        """Delete stale temporary pack files under the exclusive lock; the count removed."""
+        if not self.repo.is_dir() or not self.stale_temporaries():
+            return 0
+        with self.locked(exclusive=True):
+            temporary = self.stale_temporaries()
+            for path in temporary:
+                path.unlink()
+            fsync_path(self.packs, directory=True)
+            return len(temporary)
 
     def compact(self, *, minimum_loose: int = COMPACT_LOOSE) -> dict | None:
         """Pack loose snapshot objects for every language (one policy).
@@ -367,15 +393,75 @@ class MihrRepository:
             if self._loose() < minimum_loose:
                 return None
         with self.locked(exclusive=True):
-            counts = dict(line.split(': ', 1) for line in
-                          self._git('count-objects', '-v').stdout.decode().splitlines())
-            if int(counts['count']) < minimum_loose:
+            before = self._loose()
+            if before < minimum_loose:
                 return None
             self._git('repack', '--geometric=2', '-d', '-q', '--write-midx', '--no-write-bitmap-index')
             self._git('prune-packed', '-q')
-            _sync(self.repo / 'objects' / 'pack', directory=True)
-            after = dict(line.split(': ', 1) for line in
-                         self._git('count-objects', '-v').stdout.decode().splitlines())
-            return dict(loose_before=int(counts['count']), loose_after=int(after['count']),
-                        pack_kib=int(after['size-pack']),
+            fsync_path(self.packs, directory=True)
+            after = self._objects()
+            return dict(loose_before=before, loose_after=after['count'], pack_kib=after['size-pack'],
                         ms=round((time.perf_counter() - started) * 1000, 1))
+
+    def merge_small_packs(self, *, minimum_packs: int, smaller_than: int) -> dict | None:
+        """Merge the packs below *smaller_than* bytes once there are *minimum_packs* of them.
+
+        Every environment save adds one small pack, and each Git process's
+        cost grows with the number of packs (measured: +69 ms per save after
+        1,200 saves). ``git pack-objects --stdin-packs`` copies their objects
+        (deltas reused) into one new pack, and ``multi-pack-index expire``
+        deletes the packs it made redundant. Large packs (catalogue snapshots)
+        and loose objects are left to :meth:`compact`: rolling them up here
+        took 675-957 ms per run (P44 run 1). No ref is deleted and every
+        object stays in a pack; Git writes and syncs the new pack before it
+        expires the ones it replaces. Runs beside writers (shared lock plus
+        the maintenance lock: under the exclusive lock each run first waited
+        0.7-0.95 s for the snapshot writers, P44 run 2).
+        """
+        with self.maintenance():
+            small = [path.name for path in self.pack_files(smaller_than=smaller_than)]
+            if len(small) < max(minimum_packs, 2):
+                return None
+            before = len(self.pack_files())
+            merged = self._git('pack-objects', '--stdin-packs', '-q', '--delta-base-offset', str(self.packs / 'pack'),
+                               data=('\n'.join(small) + '\n').encode()).stdout.decode().strip()
+            if not OID.fullmatch(merged):
+                raise RuntimeError(f'Unexpected pack name from Git: {merged!r}')
+            # Objects present in several packs resolve to the merged pack, so
+            # expire finds the small packs unreferenced and deletes them.
+            self._git('multi-pack-index', 'write', f'--preferred-pack=pack-{merged}.pack')
+            self._git('multi-pack-index', 'expire')
+            fsync_path(self.packs, directory=True)
+            return dict(packs_before=before, packs_after=len(self.pack_files()), small_packs_merged=len(small))
+
+    def refresh_pack_index(self, *, minimum_packs: int) -> bool:
+        """Rewrite the multi-pack index when there are *minimum_packs* packs and it is older than one of them."""
+        with self.maintenance():
+            pack_times = [path.stat().st_mtime_ns for path in self.packs.glob('pack-*.idx')]
+            if len(pack_times) < minimum_packs:
+                return False
+            table = self.packs / 'multi-pack-index'
+            if table.is_file() and table.stat().st_mtime_ns >= max(pack_times):
+                return False
+            self._git('multi-pack-index', 'write')
+            fsync_path(self.packs, directory=True)
+            return True
+
+    def collect_unreachable(self) -> dict:
+        """Rewrite every pack into one, dropping objects no ref reaches (after refs were retired).
+
+        Runs under the exclusive lock, where no Git process of ours runs, so
+        every temporary pack file is debris and is removed. ``git repack -a -d``
+        writes and syncs the new pack before it deletes the old ones, so an
+        interruption leaves either set readable; it also writes the
+        multi-pack index, so the index never names deleted packs.
+        """
+        with self.locked(exclusive=True):
+            temporary = [path for path in self.packs.glob('tmp_*') if path.is_file()]
+            for path in temporary:
+                path.unlink()
+            before = len(self.pack_files())
+            self._git('repack', '-a', '-d', '-q', '--write-midx', '--no-write-bitmap-index')
+            fsync_path(self.packs, directory=True)
+            return dict(packs_before=before, packs_after=len(self.pack_files()),
+                        temporary_files_removed=len(temporary))

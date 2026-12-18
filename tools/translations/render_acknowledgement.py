@@ -4,15 +4,22 @@ from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+from typing import TYPE_CHECKING
 
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, acknowledge_reconciled
 from translations.mihr_profile import RenderProfile
 from translations.pending_invalidations import RenderTicket, acknowledge
 
+if TYPE_CHECKING:  # annotation only; imported lazily at runtime like the other render modules
+    from translations.smart_mo_compile import ShardRunConfig
+
 
 RENDER_PROOF_ENV = "BF_RENDER_PROOF_DIR"
 PRIORITIZE_TRANSLATED_PAGE = "BF_PRIORITIZE_TRANSLATED_PAGE"
 PREWARMED_RENDER = "BF_PREWARMED_SPHINX_RENDER"
+# Exit status of a render that published only the eligible pages of its
+# generation (per-document fallback); native Sphinx renders the rest.
+PARTIAL_RENDER_STATUS = 75
 
 
 def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_ack=None,
@@ -49,6 +56,8 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
         directory = Path(temporary)
         profile = RenderProfile(directory)
         status = run(argv, {**env, RENDER_PROOF_ENV: temporary}, check=False)
+        if status == PARTIAL_RENDER_STATUS and env.get(MIHR_DURABLE_RENDER) == '1' and not recovering:
+            acknowledge_partition(cfg, directory, code, profile)
         if status:
             return status
         if before_ack is not None:
@@ -73,6 +82,17 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
             if recovering and not authority.retire_native_guard(cfg):
                 raise RuntimeError('Native recovery did not acknowledge the complete environment')
         return 0
+
+
+def acknowledge_partition(cfg: 'ShardRunConfig', directory: Path, code: str, profile: RenderProfile) -> None:
+    """Acknowledge the eligible pages MIHR published; the refused ones stay pending for native Sphinx."""
+    from translations.mihr_multi_render import read_partition
+
+    part = read_partition(directory)
+    with profile.span('durable_receipt_partition', generation=part.generation, language=code):
+        acknowledge_reconciled(cfg, directory, part, part.documents)
+    print(f'MIHR durable eligible pages acknowledged {code} generation {part.generation}: '
+          f'{len(part.documents)} pages', flush=True)
 
 
 def write_ticket(directory, ticket):

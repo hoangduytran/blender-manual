@@ -1,0 +1,94 @@
+# Resolution of the independent standards audit of `11d69a198`
+
+**Baseline.** The independent audit of 2026-12-18
+(`audits/standards-audit-2026-12-18.md` in the project files) is the
+authoritative review of the committed state at `11d69a198`. The owner
+accepted it as the baseline for later reviews. This file does not grade the
+code again. For each finding it records what changed, which test now guards
+it, and the commit that resolves it. "Resolving commit" is the commit that
+adds this file (LEDGER P47); its SHA is reported in the project thread and
+recorded in `../LEDGER.md`.
+
+**What this is.** It is the implementer's account. It is not an independent
+review. The independent audit should verify each row against the source.
+A finding counts as resolved only once the code changed. A finding that is
+only recorded as technical debt stays **Open**.
+
+**Scope.** The audit covered `0bc846605` to `11d69a198`. This correction also
+includes per-document fallback increment 2, which the audit did not see. It
+sits behind `BF_LIVEHTML_MIHR_PARTITION` (off by default) and has unit tests
+(`tests/translations/test_mihr_partition.py`). It has **not** been qualified on
+the Reduced Manual yet, because no page in the workload was refused (see
+"Open"). It needs its own independent review.
+
+**Commit `14c6cff4a`.** The owner pushed this commit at 11:37 UTC, while the
+correction was in progress. It contains part of the correction's test changes
+(renamed helpers, the partition tests) without the matching `tools/` changes,
+so the tests at `14c6cff4a` do not pass against its own tools. The resolving
+commit completes them.
+
+## Findings and corrections
+
+| Audit finding | Correction | Guarding test | Status |
+|---|---|---|---|
+| **Rule 2(a)**: two Git command builders (`environment_git.py:132`, `mihr_repository.py:104`) | One builder, `private_git.run_git`. It runs with a sanitized environment and `GIT_CONFIG`, always has a timeout, and raises on failure. `EnvironmentGit._git`, `MihrRepository._git`, `MihrRepository.initialize` and the legacy migration's ref listing all call it. TD-3 is closed | All Git-backed tests: `test_environment_git*.py`, `test_mihr_repository.py`, `test_mihr_multidoc_native.py`, `test_mihr_authoritative_faults.py` | Resolved |
+| **Rule 2(b)**: lock-file safety written twice | `private_git.owned_lock` (O_NOFOLLOW, regular file, owner, no group or other bits, `timed_flock`) is used by both `MihrRepository.locked`/`maintenance` and `EnvironmentGit._locked` | `test_environment_git.py` (unsafe lock and link cases), `test_mihr_repository.py` | Resolved |
+| **Rule 2(c)**: the language check written twice | `mihr_repository.valid_language` is the only check. `EnvironmentGit.__init__` and every `MihrRepository` method call it (`MihrRepository._language` was removed) | `test_mihr_repository.py::test_paths_must_stay_inside_the_checkout` (`'VI'` refused) | Resolved |
+| **Rule 2(d)**: the build key recomputed | `EnvironmentGit` calls `build_key()`. Both keys use `private_git.short_key` | `test_mihr_repository.py`, `test_source_snapshots.py::test_live_snapshots_qualify_published_refs_by_build` | Resolved |
+| **Rule 2(e)**: parent validation in both constructors | `EnvironmentGit` opens `MihrRepository` first, and the repository validates the parent against the checkout. `EnvironmentGit` checks only the build root, which is its own concern | `test_environment_git.py` (parent inside the checkout or the build root refused) | Resolved |
+| **Rule 2(f)**: `count-objects -v` parsed three times | One `_objects()` parser. `_loose()` and `compact` use it | `test_mihr_repository.py::test_compaction_packs_every_language` | Resolved |
+| **Rule 2(g)**: two timeouts, 90 s and 120 s | One `private_git.GIT_TIMEOUT_SECONDS` (120 s). The compaction test imports it from there | `test_environment_git_compaction.py` | Resolved |
+| **Rule 10**: two owners of object-store maintenance; `retain` ran `repack -a -d` and deleted the multi-pack index written by `MihrRepository.compact` | `MihrRepository` is the only component that packs, merges, indexes or deletes objects: `compact`, `merge_small_packs`, `refresh_pack_index`, `remove_stale_temporaries` and `collect_unreachable`. `EnvironmentGit.retain`, `compact` and `maintain` keep only their policy (which pins to keep, and the thresholds), retire their own refs, then delegate. `collect_unreachable` writes the multi-pack index with the new pack, so the index is never deleted and never names removed packs. Design: `../MIHR-REPOSITORY.md` §9.2 | `test_environment_git_retention.py` (`multi-pack-index verify` after retention; SIGKILL before and after the owner's repack); `test_mihr_multidoc_native.py::test_interrupted_materialization_and_pack_maintenance_leave_pin_recoverable[maintenance]` (interrupts the owner's index write) | Resolved. Whether this lowers the startup retention cost has **not been measured** yet |
+| **Rule 1**: `reconcile_generation` at 213 lines | Split into named steps: `_declined`, `classify_documents`, `_plan`, `_staging_directory`, `_one_device`, `_prepare_documents`, `_refuse_find_scope`, `_decline_refused`, `_begin_partition`, `_publish_to_serving`, `_stage_index`, `_stage_environment`, `_publish_files`, `_bounded_pool`, `_publish_generation`, `_mirror_environment`, `_mark_completed` and `_report_timings`. `reconcile_generation` is now 50 code lines. It only orders these steps, but it is still above the ~40-line guide | The whole suite (365 tests), including every multi-document, authoritative and fault-injection test | Resolved for the split. The length is above the guide, and that is stated here, not hidden |
+| **Rule 14**: work wasted when fallback cannot apply | `partition_possible()` is decided before any page is bound or prepared. Without it, the first unbound or stale page declines the generation (`classify_documents` returns `None`), and the first page that MIHR cannot render raises at once (`_prepare_documents`). That is the behaviour before `11d69a198` | `test_mihr_multidoc_native.py::test_mixed_generation_stages_without_publishing_before_native_fallback` (no partition line, so no classification continues); `test_mihr_partition.py::test_partition_switch_off_keeps_whole_native` | Resolved |
+| **Rule 6 / disagreement 5**: `RuntimeError` reduced to a string, then re-raised as a new `RuntimeError` | The original exception is kept (`_Prepared.failures`) and re-raised as the same object, with its type and traceback. A Find-scope refusal has no exception and raises `RuntimeError(REFUSED_FIND_SCOPE)` as before | `test_mihr_partition.py::test_a_declined_refusal_raises_the_original_exception` (same object, and the traceback contains the raising frame) | Resolved |
+| **Rule 15**: comment "same outcome as before" overstated | Removed. The behaviour is now the same as before (see rule 14), and the docstrings of `partition_possible`, `classify_documents` and `_prepare_documents` describe it | As rule 14 | Resolved |
+| **Rule 3(a)**: dead `_locked(create=)` | Removed, together with the `bootstrap` argument | Suite | Resolved |
+| **Rule 3(b)**: `_migrate_legacy` is a compatibility shim with no recorded approval | Owner decision (2026-12-18 11:30 UTC): keep it as a documented transitional mechanism. The decision, why it exists and the removal condition are in `../MIHR-REPOSITORY.md` §9.1, the constants' comment and the method docstring. Remove the method, `LEGACY_HEAD`, `LEGACY_PIN` and their tests together once no supported installation has a `<build dir>/<lang>.git` store and the owner approves | `test_environment_git_retention.py` (migration, and an interrupted migration) | Resolved by the owner's approval. The removal is pending its condition |
+| **Rule 4 / disagreement 7**: magic values `[:16]`, `{16}`, `'pin-'`, `0o077`, `0o600` | `KEY_LENGTH`, `KEY`, `short_key`, `PRIVATE_BITS` and `PRIVATE_FILE_MODE` are in `private_git.py`. `PIN` is in `environment_git.py`. No literal remains in the three Git modules | Suite | Resolved |
+| **Rule 5**: missing type hints in dc56019's `source_snapshots.py` and on `reconcile_generation`; shared helpers with private names and no docstrings | `source_paths`, `catalogue_path`, `LiveSnapshots.__init__` (config, repository, log), `begin` and `published` have hints, with the config type under `TYPE_CHECKING`. `reconcile_generation`, `classify_documents`, `NativeIndexUpdate.exclude`, `MultiDocumentProof.restrict` and `acknowledge_partition` have hints. The shared helpers are public and documented: `canonical_json`, `file_identity`, `fsync_path`, `owned_directory`, `create_owned_parents`, `sanitized_git_env`, `short_key`, `owned_lock`, `run_git` | `pyflakes` clean on the changed files; `data/standards-scan-after.txt` | Resolved for the code in the audit's scope. Older modules this work only touched still lack hints. They are listed under "Open" |
+| **Rule 16**: `thread.join()` without a timeout; no `LiveSnapshots` concurrency test | `join(timeout=THREAD_TIMEOUT_SECONDS)` plus `assert not thread.is_alive()`. New test `test_live_snapshots_record_languages_concurrently_with_saves_and_compaction`: two sessions record vi and fr at the same time while catalogues change and compaction runs. It checks that every published snapshot is the last one captured, there are no errors or failure lines, and `fsck` is clean | `tests/translations/test_mihr_repository.py`, `tests/livehtml/test_source_snapshots.py` | Resolved |
+| **Rule 19**: `write_text` without `encoding=` | `encoding='utf-8'` in `test_mihr_repository.py` and `test_source_snapshots.py` | — | Resolved for those files |
+| **Rule 17 / disagreement 8**: sleeps | `maintenance_interrupt.py` now waits on the process (`process.wait(timeout=…)`) instead of polling, and `KILL_POLL_SECONDS` is gone | `maintenance-interrupt.json` of the live10 soak | Partly resolved. See "Open" |
+| **Rule 11**: components build their own `MihrRepository` | Not changed. `LiveSnapshots` accepts a repository, but the watcher does not pass one. `EnvironmentGit` always opens its own handle. A handle holds only paths, and every lock is a file lock, so this is not a correctness problem. It still breaks the composition-root rule | — | **Open** (TD-5) |
+| **Disagreement 6 / rule 13**: the report said sessions run 3 had no lock wait of 10 ms or more | That was false. `data/sessions3/repository-sessions.json` records `.mihr.init.lock` exclusive at 30.9 ms (session 1-first) and `.mihr.lock` shared at 12.4 ms (session 3). Corrected in `STANDARDS-COMPLIANCE.md` (errata) | — | Resolved (report) |
+| **Disagreements 1–4**: the report's scope skipped dc56019; rule 9, D3 and rule 2 overstated | Corrected in `STANDARDS-COMPLIANCE.md` (errata). This file now covers every implementation commit from `0bc846605` | — | Resolved (report) |
+| **Benchmarks**: four warm-up rounds stated; the restore rounds not mentioned; live3b's empty retention-kill file | `BENCHMARKS.md`: six warm-up rows (four concurrent, two single: 9100 and 9101); the single-language n = 4 includes the restore rounds 30 and 31; the retention-kill check holds for live7, live8 and live9 only, not live3b | — | Resolved (report) |
+
+## Found while correcting
+
+| Finding | Correction | Guarding check | Status |
+|---|---|---|---|
+| `11d69a198` broke `tests/conductor/oracle_check.py`: `soak.py --native` reads `opts.native`, and the oracle builds its own options without it (`AttributeError`) | `oracle_check.py` sets `native=False` (the oracle compares MIHR with a conventional build) | live10 oracles, below | Resolved |
+
+## Qualification of the corrections (Reduced Manual, measured)
+
+- **Tests:** `pytest -n 6` over `tests/translations`, `tests/livehtml` and
+  `tests/conductor`: 365 passed.
+- **live10 soak** (`data/live10/`): 30 rounds, concurrent vi 482 / 547 ms and fr
+  471 / 547 ms (median / P95), 0 native saves. That is within run-to-run noise
+  of live9 (461 / 539, 462 / 564). Pages were identical across the restart
+  apart from process ids. Native rollback with Git disabled: no targets out of
+  date, pins and guards cleared. Retention killed at 20, 50, 80 and 95 % of
+  its run recovered the exact pinned environment for vi and fr, now through the
+  repository's own `collect_unreachable`. Both catalogue checksums were
+  unchanged.
+- **Oracles** (final code, `BF_LIVEHTML_MIHR_MARKERS=1`): bound and marker
+  workloads `"ok": true`, 4 MIHR saves each. Page HTML and doctrees were
+  byte-identical to a conventional build. A first rerun without the marker
+  switch reported `ok` with 0 MIHR saves, so it proved nothing. It is kept as
+  `oracle-*.no-marker-env` in the evidence folder and is not counted.
+- **Not measured:** whether the single maintenance owner lowers startup
+  retention cost. live10's retention (1.3 s, 31 pins) is not comparable with
+  live9's (1.9 s, 62 pins, seeded history).
+
+## Open (not passed)
+
+| Item | Why it is still open | Plan |
+|---|---|---|
+| TD-5: composition root (rule 11) | Passing one repository from the watcher and the prewarmed child to `LiveSnapshots` and `EnvironmentGit` touches `watcher.py` (TD-1) and the child protocol | Do it with the TD-1 decomposition, so that `watcher.py` gets no new responsibility |
+| Sleeps (rule 17) | `test_environment_git_compaction.py:75` polls for Git's temporary pack file so that it can kill Git mid-write. No event exists for that file. `repository_sessions.py:121, 130` poll an external server's HTTP readiness and a quiet period in its log, each bounded by a deadline | Keep, with the reason recorded. They wait on another process's state, not on time |
+| Function length (rule 1) | `reconcile_generation` 50, `acknowledge_multi_locked` 46, `run_sphinx` 56 (both predate P42), `EnvironmentGit._commit` 41 | `reconcile_generation`: it only orders named steps. The older two: comprehensive standards audit |
+| Hints and docstrings in older modules this work only touched | `environment_authority.py` (11 functions), `mihr_multi_proof.py` (8 methods), `render_acknowledgement.run_sphinx` and `write_ticket`, `NativeIndexUpdate.add` and `stage`, and the CP-2 scripts `git_growth.py`, `git_policy.py` (also three `subprocess` calls without a timeout) and `mihr_fixture.py`. All predate P42 | Comprehensive standards audit. The scan output is in `data/standards-scan-after.txt` |
+| TD-1, TD-2, TD-4 | Repository-wide (`watcher.py`, `build_config.py`, the `regex` and `debug_log` rules from the other project, the sandbox runner) | Comprehensive standards audit, as the owner directed |
+| Per-document fallback increment 2, Reduced Manual qualification | The workload's `addons/rigify/bone_positioning` pages are no longer refused (0 `MIHR partition` lines in `partition/on`), so the run exercised nothing | Choose a page that the current code really refuses, then compare the mixed generation with whole-native, byte for byte |

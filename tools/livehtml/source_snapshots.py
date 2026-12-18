@@ -5,13 +5,18 @@ durably after the generation is visible (see :class:`LiveSnapshots`). The
 repository itself is :mod:`translations.mihr_repository`.
 """
 
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 import stat
 import time
+from typing import TYPE_CHECKING
 
 from translations.mihr_repository import COMPACT_LOOSE, SESSION_COMPACT_LOOSE, MihrRepository, build_key
+
+if TYPE_CHECKING:
+    from common.build_config import MultiLanguageBuildConfig
 
 
 # Source folders and binary suffixes left to the resource watcher.
@@ -21,7 +26,7 @@ STABLE_READ_ATTEMPTS = 3
 CAPTURE_WORKERS = 4
 
 
-def source_paths(config) -> list[str]:
+def source_paths(config: 'MultiLanguageBuildConfig') -> list[str]:
     """Checkout-relative pathspecs of the English sources every language renders from.
 
     Every text input under the source directory (RST, includes, ``conf.py``,
@@ -35,7 +40,7 @@ def source_paths(config) -> list[str]:
     return [f'{source}/**', *excluded]
 
 
-def catalogue_path(config, code) -> str | None:
+def catalogue_path(config: 'MultiLanguageBuildConfig', code: str) -> str | None:
     """Checkout-relative path of *code*'s catalogue, ``None`` for English."""
     record = config.for_language(code)
     if not record.is_translated:
@@ -100,9 +105,13 @@ class LiveSnapshots:
     a batch; the coordinator's pending state stays authoritative.
     """
 
-    def __init__(self, config, repository: MihrRepository | None = None, log=print):
-        # ``print`` is this tooling's log channel: watcher output is parsed by
-        # the acceptance tools.
+    def __init__(self, config: 'MultiLanguageBuildConfig', repository: MihrRepository | None = None,
+                 log: Callable[..., None] = print):
+        """Record *config*'s languages in *repository* (the composition root's; a new handle if ``None``).
+
+        ``print`` is this tooling's log channel: watcher output is parsed by
+        the acceptance tools.
+        """
         self.config = config
         self.repository = repository or MihrRepository(config.path_for_private_git_livehtml, config.project_root)
         self.build = build_key(config.build_root)
@@ -111,7 +120,7 @@ class LiveSnapshots:
         self.capture = ThreadPoolExecutor(CAPTURE_WORKERS, thread_name_prefix='mihr-capture')
         self.queues: dict[str, ThreadPoolExecutor] = {}
 
-    def begin(self, codes) -> dict[str, Staged]:
+    def begin(self, codes: Iterable[str]) -> dict[str, Staged]:
         """Capture each language's exact inputs; call before rendering."""
         futures = {code: self.capture.submit(self._stage, code) for code in codes}
         handles = {}
@@ -131,7 +140,7 @@ class LiveSnapshots:
         index = self.repository.stage(code, self.sources)
         return Staged(code, index, catalogue, data, signature, started)
 
-    def published(self, handles: dict[str, Staged], codes) -> None:
+    def published(self, handles: dict[str, Staged], codes: Iterable[str]) -> None:
         """Queue the durable record of languages whose generation is visible."""
         visible = time.perf_counter()
         for code in codes:
