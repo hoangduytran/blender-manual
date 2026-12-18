@@ -1,0 +1,130 @@
+{
+  "pages": [
+    "files/blend/open_save",
+    "interface/selecting",
+    "interface/undo_redo"
+  ],
+  "languages": {
+    "vi": {
+      "files/blend/open_save": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 70866,
+          "native": 70225
+        }
+      },
+      "interface/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 72786,
+          "native": 71932
+        }
+      },
+      "interface/undo_redo": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 49787,
+          "native": 50011
+        }
+      }
+    },
+    "fr": {
+      "files/blend/open_save": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 59888,
+          "native": 59438
+        }
+      },
+      "interface/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 57096,
+          "native": 56852
+        }
+      },
+      "interface/undo_redo": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 41381,
+          "native": 41909
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "vi": 1914.14,
+        "fr": 1769.93
+      },
+      "native": {
+        "vi": true,
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 972.32,
+        "fr": 972.89
+      },
+      "native": {
+        "vi": false,
+        "fr": false
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 508.4,
+        "fr": 484.16
+      },
+      "native": {
+        "vi": false,
+        "fr": false
+      }
+    }
+  ],
+  "find": {
+    "vi": {
+      "records_identical": false,
+      "records": {
+        "served": 4001,
+        "native": 4001,
+        "only_served": 6,
+        "only_native": 6
+      },
+      "sphinx_index_identical": false
+    },
+    "fr": {
+      "records_identical": false,
+      "records": {
+        "served": 3824,
+        "native": 3824,
+        "only_served": 6,
+        "only_native": 6
+      },
+      "sphinx_index_identical": false
+    }
+  },
+  "ok": true,
+  "mihr_saves": 4,
+  "partition_saves": 0
+}

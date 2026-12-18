@@ -1,0 +1,184 @@
+{
+  "pages": [
+    "files/blend/open_save",
+    "interface/selecting",
+    "interface/undo_redo"
+  ],
+  "languages": {
+    "vi": {
+      "files/blend/open_save": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 70846,
+          "native": 70205
+        }
+      },
+      "interface/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 72766,
+          "native": 71912
+        }
+      },
+      "interface/undo_redo": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 49767,
+          "native": 49991
+        }
+      }
+    },
+    "fr": {
+      "files/blend/open_save": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 59862,
+          "native": 59412
+        }
+      },
+      "interface/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 57070,
+          "native": 56826
+        }
+      },
+      "interface/undo_redo": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 41355,
+          "native": 41883
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "vi": 1736.02,
+        "fr": 1609.99
+      },
+      "native": {
+        "vi": true,
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 783.7,
+        "fr": 783.98
+      },
+      "native": {
+        "vi": false,
+        "fr": false
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 460.79,
+        "fr": 435.45
+      },
+      "native": {
+        "vi": false,
+        "fr": false
+      }
+    }
+  ],
+  "find": {
+    "vi": {
+      "records_identical": false,
+      "records": {
+        "served": 4001,
+        "native": 4001,
+        "only_served": 6,
+        "only_native": 6
+      },
+      "sphinx_index_identical": false
+    },
+    "fr": {
+      "records_identical": false,
+      "records": {
+        "served": 3824,
+        "native": 3824,
+        "only_served": 6,
+        "only_native": 6
+      },
+      "sphinx_index_identical": false
+    }
+  },
+  "served_find": {
+    "vi": {
+      "identical": false,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 4
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 6
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": [
+          "For example, if your last operation was a rotation in *Object Mode*, Blender will show you the last value changed for the angle (see Fig. :ref:`fig-interface-redo-last-object-mode` left), where you can change your action back completely by typing :kbd:`Numpad0` in the *Angle* Field. There are other useful options, based on the operator, and you cannot only Undo actions, but change them completely using the available options.",
+          "Some editors deviate from the keyboard shortcuts shown below. For example, most editors use :kbd:`Shift-LMB` to add a single item to the selection, but the :doc:`Outliner </editors/outliner/introduction>` uses :kbd:`Ctrl-LMB`. Similarly, most editors use :kbd:`Ctrl-RMB` for performing a *Lasso Select*, but :doc:`node editors </interface/controls/nodes/index>` use :kbd:`Ctrl-Alt-LMB`."
+        ]
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    },
+    "fr": {
+      "identical": false,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 4
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 6
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": [
+          "For example, if your last operation was a rotation in *Object Mode*, Blender will show you the last value changed for the angle (see Fig. :ref:`fig-interface-redo-last-object-mode` left), where you can change your action back completely by typing :kbd:`Numpad0` in the *Angle* Field. There are other useful options, based on the operator, and you cannot only Undo actions, but change them completely using the available options.",
+          "Some editors deviate from the keyboard shortcuts shown below. For example, most editors use :kbd:`Shift-LMB` to add a single item to the selection, but the :doc:`Outliner </editors/outliner/introduction>` uses :kbd:`Ctrl-LMB`. Similarly, most editors use :kbd:`Ctrl-RMB` for performing a *Lasso Select*, but :doc:`node editors </interface/controls/nodes/index>` use :kbd:`Ctrl-Alt-LMB`."
+        ]
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    }
+  },
+  "ok": true,
+  "mihr_saves": 4,
+  "partition_saves": 0
+}

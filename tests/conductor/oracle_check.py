@@ -71,6 +71,10 @@ class Oracle(harness.Soak):
         rows = [self.round(index, harness.LANGS, warmup=index == 0) for index in range(3)]
         report['rounds'] = [dict(ack_ms=row['ack_ms'], native=row['native']) for row in rows]
         self.wait(self.idle, 300, 'idle before stop')
+        # The Find view the serving process answers from (not the file on disk,
+        # which the synchronized publisher does not rewrite on every save).
+        served_find = {lang: {token: self.served_hits(lang, token) for token in ROUND_TOKENS}
+                       for lang in harness.LANGS}
         self.stop()
         mihr = self.out / 'mihr'
         for lang in harness.LANGS:
@@ -117,12 +121,34 @@ class Oracle(harness.Soak):
                         b'--- MIHR\n' + body(served) + b'\n--- native\n' + body(native))
             report['languages'][lang] = pages
             report.setdefault('find', {})[lang] = compare_find(mihr / lang, oracle / lang)
+            native = {token: native_hits(oracle / lang, token) for token in ROUND_TOKENS}
+            report.setdefault('served_find', {})[lang] = dict(
+                identical=all(served_find[lang][token] == native[token] for token in ROUND_TOKENS),
+                served={token: len(found) for token, found in served_find[lang].items()},
+                native={token: len(found) for token, found in native.items()},
+                only_native={token: sorted(set(native[token]) - set(served_find[lang][token]))
+                             for token in ROUND_TOKENS},
+                only_served={token: sorted(set(served_find[lang][token]) - set(native[token]))
+                             for token in ROUND_TOKENS})
         report['ok'] = all(page['body_identical'] and page['doctree_identical'] and page['doctree_self_contained']
                            for pages in report['languages'].values() for page in pages.values())
         report['mihr_saves'] = sum(1 for row in rows[1:] for native in row['native'].values() if not native)
         # Rounds in which MIHR published the eligible pages and native Sphinx only the refused ones.
         report['partition_saves'] = sum(1 for row in rows[1:] for done in row.get('partition', {}).values() if done)
         return report
+
+    def served_hits(self, lang: str, token: str) -> list[str]:
+        """The places (page and section) the serving process's Find returns for *token* (``/api/search``).
+
+        The endpoint lists one hit per place, so two edited messages in one
+        section are one hit; places, not messages, are compared.
+        """
+        _, body = self.get(f'/api/search?q={token}&lang={lang}&limit=1000')
+        found = set()
+        for line in body.decode('utf-8').splitlines():
+            if line.startswith('data: '):
+                found.update(f"{hit['html_page']}{hit['section_key']}" for hit in json.loads(line[6:]).get('hits', ()))
+        return sorted(found)
 
     def cleanup(self):
         """Restore the catalogues, then rebuild the managed root from them.
@@ -156,11 +182,29 @@ def find_records(path: Path) -> list[str] | None:
         return sorted(repr(record) for record in pickle.load(stream))
 
 
+# The oracle's three rounds mark their edits R0Z, R1Z, R2Z; only the last edit is current.
+ROUND_TOKENS = ('R0Z', 'R1Z', 'R2Z')
+
+
+def native_hits(language_dir: Path, token: str) -> list[str]:
+    """The places the same Find engine returns for *token* from the conventional build's index."""
+    from search.index_loader import load_index
+    from search.index_searcher import run_parallel_search
+    from search.searchable_record import SearchRequest
+
+    index = load_index(language_dir / FIND_FILES[0], language_dir.name)
+    request = SearchRequest.from_qs({'q': [token], 'lang': [language_dir.name], 'limit': ['1000']})
+    return sorted({f'{hit.html_page}{hit.section_key}' for batch in run_parallel_search(index, request)
+                   for hit in batch})
+
+
 def compare_find(served: Path, native: Path) -> dict:
     """Compare the served Find state with a conventional build's (records, and Sphinx's own index)."""
     mine, theirs = find_records(served / FIND_FILES[0]), find_records(native / FIND_FILES[0])
     sphinx = [(path / FIND_FILES[1]).read_bytes() if (path / FIND_FILES[1]).is_file() else None
               for path in (served, native)]
+    # On disk only: the synchronized publisher keeps the served view in memory,
+    # so in that mode this file can lag; ``served_find`` checks what is served.
     return dict(records_identical=mine is not None and mine == theirs,
                 records=dict(served=len(mine or ()), native=len(theirs or ()),
                              only_served=len(set(mine or ()) - set(theirs or ())),

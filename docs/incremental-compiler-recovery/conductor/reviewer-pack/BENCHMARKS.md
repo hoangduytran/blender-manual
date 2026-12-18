@@ -40,6 +40,7 @@ Concurrent rounds (vi and fr saved together), milliseconds, n = 24 each:
 | live10 | audit corrections (P47; see note) | MIHR | 482 | 547 | 471 | 547 | 0 |
 | live11 | `058b81649` exactly | MIHR | 487 | 565 | 486 | 568 | 0 |
 | live12 | `f5a0fcf30` (no catalogue copy with Git) | MIHR | 509 | 574 | 495 | 599 | 0 |
+| live13 | P51 (included occurrences, copies retired at start) | MIHR | 505 | 588 | 509 | 587 | 0 |
 
 Single-language rows (n = 4 per language, too few for a P95; these four
 include the two catalogue-restore rounds, 30 and 31): native3 vi 2,781 /
@@ -132,6 +133,25 @@ in all four runs. It stays off by default
 and gets its own independent review before it is switched on. The oracle
 reports 0 MIHR saves in this lane because every oracle round contains the
 refused page.
+
+### Served Find against a conventional build (live13, authoritative lane)
+
+`oracle-find.out` asks the serving process's Find (`/api/search`) for each
+round's token after the oracle's three rounds, and runs the same Find engine
+over the conventional build's index. The places returned (page and section)
+are identical for vi and fr: the current edit (R2Z) in 4 places, the earlier
+ones in none. Two earlier attempts are kept: `oracle-find.run1.out` and
+`run2.out` compared message identities, but the endpoint lists one hit per
+place, and two edited messages share a section in `interface/selecting` and
+`interface/undo_redo`, so 4 hits against 6 messages was an error in the check,
+not in Find.
+
+Finding for CP6: after an authoritative session, the Find index on disk
+(`searchindex.pkl.gz`) still holds round 0's text while the served view holds
+round 2's (`records_identical: false` in every authoritative oracle). The
+synchronized publisher keeps the served view in memory; whether a restart
+reads the lagging file before re-establishing the view is not yet checked.
+In the pickled-environment lane (partition3) the file was current.
 
 **Checks that passed in every MIHR run:** the conventional-build oracle (the
 page HTML and doctree byte-identical to an ordinary build of the same

@@ -145,3 +145,23 @@ def test_a_declined_refusal_raises_the_original_exception():
     # Only unbound or stale pages: the generation is declined, nothing raised.
     prepared = mihr_multi_render._Prepared(retained={}, refused={'b/page': mihr_multi_render.REFUSED_STALE_BASELINE})
     assert mihr_multi_render._decline_refused(prepared) is mihr_multi_render.Reconciliation.DECLINED
+
+
+def test_an_included_occurrence_is_found_wherever_the_process_runs(tmp_path, monkeypatch):
+    """Docutils records included content relative to the working directory; MIHR must not depend on it."""
+    from docutils import nodes
+    from translations.mihr_paragraph_group import node_source
+
+    fragment = tmp_path / 'manual' / 'shared.rst.frag'
+    fragment.parent.mkdir()
+    fragment.write_text('Included.\n', encoding='utf-8')
+    def paragraph(source):
+        node = nodes.paragraph()
+        node.source = source
+        return node
+
+    for cwd in (tmp_path, tmp_path / 'manual'):
+        monkeypatch.chdir(cwd)
+        assert node_source(paragraph(str(fragment.relative_to(cwd)))) == fragment
+    assert node_source(paragraph(str(fragment))) == fragment
+    assert node_source(paragraph(None)) is None

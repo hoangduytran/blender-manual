@@ -1,6 +1,7 @@
 """Bounded paragraph locations captured from a proven native Sphinx page."""
 
 from collections import Counter
+import os
 import re
 from pathlib import Path
 
@@ -20,6 +21,17 @@ _PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 # parse and typographic transforms (mihr_parse); this only bounds the size of
 # the strings MIHR keeps in its tables and proofs.
 MAX_MESSAGE_CHARACTERS = 768
+
+
+def node_source(node: nodes.Node) -> Path | None:
+    """The absolute source file of *node*, or ``None``.
+
+    Docutils records the content of an ``include`` relative to the process's
+    working directory (and absolute only when the two paths share nothing but
+    the root), so a relative ``node.source`` is resolved against it. Comparing
+    the raw value made included occurrences depend on where the process ran.
+    """
+    return Path(os.path.abspath(node.source)) if node.source else None
 
 
 def is_message(text):
@@ -45,8 +57,8 @@ def _plain_parent(parent):
 def is_plain_paragraph(node, source):
     """Check a standalone paragraph's shape and owning RST source."""
     return (type(node) is nodes.paragraph and _plain_parent(node.parent)
-            and len(node) == 1 and type(node[0]) is nodes.Text and node.source
-            and Path(node.source) == source and node.line and not any(
+            and len(node) == 1 and type(node[0]) is nodes.Text
+            and node_source(node) == source and node.line and not any(
                 value for key, value in node.attributes.items() if key != 'translated'
             ))
 
@@ -84,8 +96,8 @@ def is_marked_paragraph(node, source):
     writes no tag of its own (compact lists) is refused when it is bound.
     """
     return ((type(node) is nodes.paragraph or _unreferenced_caption(node) or _plain_label(node))
-            and local_inline(node) and node.source
-            and Path(node.source) == source and node.line and not any(
+            and local_inline(node)
+            and node_source(node) == source and node.line and not any(
                 value for key, value in node.attributes.items() if key != 'translated'
             ))
 

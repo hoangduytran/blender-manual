@@ -1,7 +1,6 @@
 """Native-owned paragraph occurrences for a multi-document render ticket."""
 
 from collections import defaultdict
-from pathlib import Path
 from gettext import GNUTranslations
 import os
 
@@ -13,7 +12,7 @@ from translations.mihr_fragment import FragmentUpdate
 from translations.mihr_parse import occurrence_copy, parsed_once
 from translations.mihr_paragraph_group import (
     MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, has_inline, is_marked_paragraph, is_plain_paragraph,
-    is_message,
+    is_message, node_source,
     render_paragraph, source_message,
 )
 
@@ -35,7 +34,7 @@ def _occurrences(tree, source_root, sources, identities=None):
     for node, identity in extract_messages(tree):
         if (identities is not None and identity not in identities) or not is_message(identity):
             continue
-        source = Path(node.source) if node.source else None
+        source = node_source(node)
         if source is None or not source.is_relative_to(source_root):
             rejected.add(identity)
             continue
