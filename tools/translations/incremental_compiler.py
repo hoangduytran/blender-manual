@@ -17,6 +17,7 @@ from common.semantic_identity import message_key, semantic_digest
 from search.po_parser import entries_from_catalog
 from resources.prepared_tree import MARKER, managed_root
 from translations import compiler_receipt as receipts
+from translations import catalogue_capture
 from translations import compiler_recovery as recovery
 from translations import fragment_owners
 from translations import pending_invalidations as pending
@@ -25,17 +26,14 @@ from translations.po_delta import CatalogueState, Unsupported
 
 
 def _read_source(path):
-    def signature(st):
-        return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
-
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as stream:
-        expected = signature(os.fstat(stream.fileno()))
-        source = stream.read()
-        observed = signature(os.fstat(stream.fileno()))
-    if (len(source) != expected[2] or expected != observed
-            or receipts.input_signature(path) != expected):
+    """The catalogue's bytes and identity: the save's shared capture while it is still current."""
+    try:
+        capture = catalogue_capture.shared(path)
+    except (RuntimeError, ValueError) as exc:
+        raise Unsupported('PO changed while it was being read') from exc
+    if receipts.input_signature(path) != list(capture.signature):
         raise Unsupported('PO changed while it was being read')
-    return source, expected
+    return capture.data, list(capture.signature)
 
 
 def _generation(cfg):

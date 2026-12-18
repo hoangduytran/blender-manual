@@ -414,6 +414,25 @@ read each saved catalogue twice per save, once in `LiveSnapshots._stage`
 `prime`). The renderer sessions, `smart_mo_compile` and the Find watcher
 opened none in this lane. This is the baseline for the shared capture.
 
+**Shared capture (P60, `data/po-reads-run2`).** `translations/catalogue_capture.py`
+now owns the stable read of a catalogue and keeps the latest capture per
+path in memory; the incremental compiler reuses it while the file's
+identity (device, inode, size, modification and change times) is the one
+it was read under, and reads again otherwise. Same 8-round probe soak:
+
+| LiveHTML catalogue opens (8-round soak, both languages) | run 1 (before) | run 2 (shared capture) |
+| --- | --- | --- |
+| Snapshot capture (`read_stable`), saves | 28 opens, 532 MB | 26 opens, 495 MB (now the only read per save) |
+| Incremental compiler (`_read_source`), saves | 26 opens, 495 MB | 0 (the capture is reused) |
+| Startup `prime` | 6 opens, 114 MB | 6 opens, 114 MB (no capture exists yet at startup) |
+| Total | 60 opens, 1,141 MB | 32 opens, 609 MB |
+
+Durable acknowledgement did not change measurably (vi median 1,848 →
+1,874 ms, fr 1,726 → 1,691 ms, n = 7 each): the snapshot read already ran
+in a capture thread beside the compiler's read. The gain is I/O and memory
+traffic, about 19 MB less read per language per save, not latency. Byte
+counts are sizes as Python sees them, not physical disk I/O.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain

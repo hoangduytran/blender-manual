@@ -9,10 +9,10 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-import stat
 import time
 from typing import TYPE_CHECKING
 
+from translations import catalogue_capture
 from translations.mihr_repository import COMPACT_LOOSE, SESSION_COMPACT_LOOSE, MihrRepository, build_key
 
 if TYPE_CHECKING:
@@ -22,7 +22,6 @@ if TYPE_CHECKING:
 # Source folders and binary suffixes left to the resource watcher.
 EXCLUDED_SOURCE_FOLDERS = ('images', '__pycache__')
 BINARY_SUFFIXES = ('png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'mp4', 'webm', 'ogg', 'blend', 'pyc', 'zip')
-STABLE_READ_ATTEMPTS = 3
 CAPTURE_WORKERS = 4
 
 
@@ -48,21 +47,15 @@ def catalogue_path(config: 'MultiLanguageBuildConfig', code: str) -> str | None:
     return Path(record.po_path).relative_to(Path(config.project_root)).as_posix()
 
 
-def _file_signature(path: Path) -> tuple[int, ...]:
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f'Linked or non-regular catalogue: {path}')
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
-
-
 def read_stable(path: Path) -> tuple[bytes, tuple[int, ...]]:
-    """Read *path* with a file signature that held for the whole read."""
-    for _ in range(STABLE_READ_ATTEMPTS):
-        before = _file_signature(path)
-        data = path.read_bytes()
-        if _file_signature(path) == before:
-            return data, before
-    raise RuntimeError(f'Catalogue kept changing while it was read: {path}')
+    """Read *path* with a file signature that held for the whole read.
+
+    The read is the process's shared capture (``catalogue_capture``): the
+    incremental compiler of the same save reuses these bytes instead of
+    reading the catalogue again.
+    """
+    capture = catalogue_capture.read(path)
+    return capture.data, capture.signature
 
 
 @dataclass(frozen=True)
@@ -162,7 +155,7 @@ class LiveSnapshots:
     def _inputs_unchanged(self, staged: Staged) -> bool:
         if staged.catalogue is not None:
             try:
-                current = _file_signature(Path(self.config.project_root) / staged.catalogue)
+                current = catalogue_capture.signature(Path(self.config.project_root) / staged.catalogue)
             except OSError:
                 return False
             if current != staged.signature:
