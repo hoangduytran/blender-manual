@@ -86,3 +86,16 @@ French waits for the Vietnamese generation. Oracle identical for all 24
 pages (two runs), restart and rollback pass, PO checksums unchanged. The
 1-second target is not met for 24-page saves; per-page cost is about 30 ms
 of the batch.
+
+## Tried and reverted: search terms from the marker render's tree
+
+A 24-page save spent about a third of its batch computing search terms,
+which resolves each page a second time. Reusing the tree the marker render
+had resolved was refused at run time by the existing check ("Multi-document
+MIHR would change native search title terms") on every save: Sphinx's writer
+changes the tree while it renders (the reading-hint navigation translator
+rewrites title nodes), so a rendered tree is not the tree native search
+indexes. The change was reverted the same hour; evidence
+`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp4/index-reverted-title-terms/`
+(all saves native, oracle identical). The unit test added with it, which
+compares the live search index with native's, is kept.

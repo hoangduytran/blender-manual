@@ -112,6 +112,9 @@ def test_inline_markup_and_references_match_native(workspace):
     left = pickle.loads(native[workspace.record.doctree_dir / 'z.doctree'])
     right = pickle.loads(applied[workspace.record.doctree_dir / 'z.doctree'])
     assert left.pformat() == right.pformat()
+    # CP-4: search terms come from the marker render's resolved tree.
+    index = workspace.record.output_dir / 'searchindex.js'
+    assert native[index] == applied[index]
 
 
 @pytest.mark.parametrize('message, value', [
