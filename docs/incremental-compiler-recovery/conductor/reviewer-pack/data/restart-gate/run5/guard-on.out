@@ -1,0 +1,2 @@
+eligible_acknowledged {"reached_ms": 657.0, "partitioned": true, "languages": ["vi", "fr"], "descendants_killed": 3, "last_lines": ["MIHR multi-document eligible pages published vi generation 4180", "MIHR durable eligible pages acknowledged fr generation 3984: 2 pages", "+ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/te
+{"ok": true, "reached": {"eligible_acknowledged": true}}

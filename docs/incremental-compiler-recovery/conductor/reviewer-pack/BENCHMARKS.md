@@ -306,26 +306,29 @@ Same lane and workload as run 7. Run 8 (30 rounds, oracle, kill check)
 qualifies the correction; run 9 (12 rounds, soak only) repeats the soak
 after a logging fix, because in run 8 the completed-environment split was
 overwritten by the next store operation before it was logged. Nothing else
-ran during either soak. Run 9, concurrent rounds, n = 14 per language:
+ran during either soak. Run 9, concurrent rounds without the 4 warm-up
+rounds, n = 10 per language (as in `summary.json`; corrected after the
+review of 6fb3e49aa, which found the first version counted the warm-ups;
+ten rounds are a small sample for a P95):
 
 | Measure (per split save), median / P95 | vi | fr |
 | --- | --- | --- |
-| Durable acknowledgement latency, ms | 1,797 / 2,067 | 1,733 / 1,991 |
-| Visible publication latency (page current), ms | 2,531 / 2,753 | 2,860 / 3,094 |
-| Environment serialization (Sphinx's own pickle in the native part), ms | 27.1 / 32.5 | 26.1 / 29.3 |
+| Durable acknowledgement latency, ms | 1,773 / 2,067 | 1,715 / 1,991 |
+| Visible publication latency (page current), ms | 2,536 / 2,753 | 2,867 / 3,094 |
+| Environment serialization (Sphinx's own pickle in the native part), ms | 26.8 / 32.5 | 25.9 / 29.3 |
 | Environment pickle size, bytes | 5,875,340 | 5,701,552 |
 | **Partial commit** (MIHR part): logical bytes submitted to Git | 1,142 | 1,142 |
-| Partial commit: new objects / pack bytes / index bytes | 8 / 2,267 / 1,296 | 8 / 2,268 / 1,296 |
-| Partial commit: hashing and object construction (`git fast-import`), ms | 70.1 / 83.7 | 68.6 / 84.7 |
-| Partial commit: refs (publish, pin ref, fsync), ms | 47.9 / 52.0 | 53.6 / 64.6 |
-| **Completed commit** (after the native part): read / unpickle / records, ms | 0.8 / 23.9 / 2.2 | 0.8 / 25.1 / 1.9 |
+| Partial commit: new objects / pack bytes / index bytes | 8 / 2,268 / 1,296 | 8 / 2,268 / 1,296 |
+| Partial commit: hashing and object construction (`git fast-import`), ms | 72.1 / 83.7 | 72.1 / 84.7 |
+| Partial commit: refs (publish, pin ref, fsync), ms | 47.9 / 51.5 | 51.8 / 64.6 |
+| **Completed commit** (after the native part): read / unpickle / records, ms | 0.8 / 23.9 / 2.2 | 0.8 / 25.1 / 2.0 |
 | Completed commit: logical bytes submitted to Git | 5,884,927 | 5,711,139 |
-| Completed commit: new objects / pack bytes / index bytes | 7 / 651,044 / 1,268 | 7 / 615,738 / 1,268 |
-| Completed commit: hashing and object construction (`git fast-import`), ms | 162.1 / 175.6 | 195.4 / 416.0 |
-| Completed commit: refs, ms | 27.0 / 35.8 | 31.9 / 39.9 |
-| Pack and directory fsync, each commit, ms | 0.2 | 0.2 |
+| Completed commit: new objects / pack bytes / index bytes | 7 / 651,044 / 1,268 | 7 / 615,732 / 1,268 |
+| Completed commit: hashing and object construction (`git fast-import`), ms | 162.8 / 172.8 | 195.4 / 416.0 |
+| Completed commit: refs, ms | 27.7 / 35.8 | 31.9 / 35.7 |
+| Pack and directory fsync, each commit, ms | 0.2–0.3 | 0.2 |
 | Lock waiting: Git store locks, each commit / render lock, ms | 0.2 / 0 | 0.2 / 0 |
-| Git time per save, all calls, ms (run 7 for comparison: 478 / 544) | 477 / 685 | 528 / 769 |
+| Git time per save, all calls, ms (run 7 for comparison: 478 / 544) | 479 / 685 | 530 / 769 |
 
 Reading the table:
 
@@ -348,8 +351,8 @@ Reading the table:
   unverified.
 - Byte counts are sizes as Python sees them, not physical disk I/O.
 
-Run 8 (30 rounds): vi 1,817 / 2,157 ms, fr 1,731 / 1,952 ms; 27 of 28
-concurrent saves split per language; 0 full rebuilds; soak, restart,
+Run 8 (30 rounds; n = 24 concurrent rounds per language without warm-ups):
+vi 1,761 / 2,157 ms, fr 1,705 / 1,952 ms, page current 2,605 / 2,925 ms median; 0 full rebuilds; soak, restart,
 rollback, oracle (4 split saves, bodies and doctrees identical to native)
 pass; kill check 9/9 consistent (restart 6.8–12.6 s); PO checksums
 unchanged. Data: `data/partition-auth-run8`, `data/partition-auth-run9`.
@@ -368,13 +371,39 @@ rendering fail were tried:
 | 2 | exits successfully at once | exits (`returned without a render ticket`) | same |
 | 3 | runs and hands back its ticket, writes no page | exits (`left requested documents pending`) | same |
 
-In each case an earlier check stops startup before the gate is consulted,
-so the two lanes behave identically and nothing inconsistent is served.
-The gate cannot be reached by a renderer fault: startup renders with
-`require_complete`, and a render that leaves pending documents is already
-an error. It remains as a backstop for a pending set that grows after the
-startup render (covered by `test_render_settled.py`). This is reported as
-the result of the control, not as a demonstration of the gate.
+In each of these three runs an earlier check stopped startup before the
+gate was consulted, because startup renders with `require_complete` when
+MIHR verifies document state (`watcher.py`, `verify_document_state`). The
+review of 6fb3e49aa pointed out that this holds only for that lane: with
+MIHR off at restart (or a pending set MIHR does not support), a render that
+leaves documents pending is accepted, and only the gate stops it. Runs 4
+and 5 restart with `BF_LIVEHTML_MIHR=0` (`--restart-env`), with the
+run 3 fault:
+
+| Run | Restart | Gate on | Gate off |
+| --- | --- | --- | --- |
+| 4 | MIHR off | invalid: the kill point was not reached (see below), nothing pending | same |
+| 5 | MIHR off | **LiveHTML refuses to serve**: `Cannot settle the startup generation for vi`, exit 1 | **LiveHTML serves** both languages 6.0 s after restart while Vietnamese documents are still pending in the receipt |
+
+This is the difference the gate makes: with it, a language whose pending
+documents cannot be rendered is never served; without it, the unacknowledged
+pages on disk are served. In run 5 those pages happened to be complete
+(the native part had written the refused page before the kill, only its
+acknowledgement was lost), so the served view was consistent; the gate
+does not depend on that timing. Run 4 was invalid because it ran with an
+experimental change (the completed commit moved after publication, since
+reverted): every save after the first fell back to a full native render,
+so the kill pattern never matched.
+
+**Moving the completed commit after publication (tried, reverted).** The
+completed-environment commit (about 0.24–0.45 s) runs before native pages
+are published. Moving it after publication made pages visible earlier, but
+in run 4 every following save fell back to full native rendering: the
+prewarmed renderer discarded by the native part is primed again only in
+an idle second of the event loop, and the commit after publication consumed
+that window before the harness's next save (1 s pause). The change was
+reverted; the alternative needs the renderer primed independently of the
+commit. Recorded for the native-continuation investigation (owner 17:19).
 
 **Redundant PO reads (owner 16:36 UTC point 6; `scripts/run-po-reads.sh`,
 `data/po-reads-run1`).** An audit hook on opens of the translator

@@ -1,0 +1,71 @@
+{
+  "reached_ms": null,
+  "partitioned": false,
+  "languages": [
+    "vi",
+    "fr"
+  ],
+  "descendants_killed": 3,
+  "last_lines": [
+    "\u001b[01mloading pickled environment... \u001b[39;49;00m\u001b[01mloading pickled environment... \u001b[39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')",
+    "done",
+    "The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')",
+    "done"
+  ],
+  "seed_round_partitioned": {
+    "vi": true,
+    "fr": true
+  },
+  "seed_restore_native": {
+    "vi": true,
+    "fr": true
+  },
+  "children_stopped_s": 0.0,
+  "restart_answer_s": 4.95,
+  "first_answer": {
+    "vi": {
+      "pages": {
+        "files/blend/open_save": "new",
+        "interface/selecting": "new",
+        "interface/undo_redo": "new"
+      },
+      "find_pages": [
+        "/vi/files/blend/open_save.html",
+        "/vi/interface/selecting.html",
+        "/vi/interface/undo_redo.html"
+      ],
+      "find_previous_token": [],
+      "consistent": true
+    },
+    "fr": {
+      "pages": {
+        "files/blend/open_save": "new",
+        "interface/selecting": "new",
+        "interface/undo_redo": "new"
+      },
+      "find_pages": [
+        "/fr/files/blend/open_save.html",
+        "/fr/interface/selecting.html",
+        "/fr/interface/undo_redo.html"
+      ],
+      "find_previous_token": [],
+      "consistent": true
+    }
+  },
+  "served_despite_fault": true,
+  "ok": true,
+  "log_tail": [
+    "writing additional pages... 404 fault injection: Vietnamese page not written: 404"
+  ],
+  "children_stopped_after_fault_s": 0.0,
+  "restore_after_recovery": {
+    "ack_ms": {
+      "vi": 1715.71,
+      "fr": 1634.23
+    },
+    "native": {
+      "vi": true,
+      "fr": true
+    }
+  }
+}

@@ -26,7 +26,7 @@ PYEOF
     grep -c "NEGATIVE CONTROL" $T/tools/livehtml/serving.py > $M/$lane-patched.txt
   fi
   ( cd $T && env BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1 BF_LIVEHTML_FAST=1 $PY -B tools/launcher.py build --build-root build/tests --langs en,vi,fr --jobs auto --local ) > $M/$lane-warm-build.log 2>&1
-  (cd $T && $PY $R/tests/conductor/partition_interrupt.py $T $B $M/$lane --page files/blend/open_save,interface/selecting,interface/undo_redo --refuse-page interface/undo_redo --workloads $E/partition-interrupt/workloads-seed.json --non-authoritative --restart-unsynchronized --restart-fault $E/restart-gate/fault --points eligible_acknowledged) > $M/$lane.out 2>&1
+  (cd $T && $PY $R/tests/conductor/partition_interrupt.py $T $B $M/$lane --page files/blend/open_save,interface/selecting,interface/undo_redo --refuse-page interface/undo_redo --workloads $E/partition-interrupt/workloads-seed.json --non-authoritative --restart-unsynchronized --restart-fault $E/restart-gate/fault ${=RESTART_ENV} --points eligible_acknowledged) > $M/$lane.out 2>&1
 done
 $PY -B $R/tools/reduced_manual/fixture.py sync --target $T --production $R > $M/final-sync.log 2>&1
 grep -c "NEGATIVE CONTROL" $T/tools/livehtml/serving.py > $M/final-patched.txt

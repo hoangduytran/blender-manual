@@ -1,0 +1,2 @@
+eligible_acknowledged {"reached_ms": null, "partitioned": false, "languages": ["vi", "fr"], "descendants_killed": 3, "last_lines": ["\u001b[01mloading pickled environment... \u001b[39;49;00m\u001b[01mloading pickled environment... \u001b[39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')", "done", "The configuration has changed (4 options: 'h
+{"ok": true, "reached": {"eligible_acknowledged": false}}

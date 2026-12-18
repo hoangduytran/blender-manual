@@ -142,8 +142,13 @@ the fallback, which then rebuilds the language. The log line names the
 documents rendered again. Tests compare the recovered pages, doctrees, native search index,
 titles, dependencies and tables of contents with a clean native build of the
 same catalogue (`test_a_second_save_while_partial…`, `test_a_damaged_or_stale_partial_pin…`
-for a damaged revision, a retired ref and changed sources); four tests fail
-without the fix.
+for a damaged revision, a retired ref and changed sources), and assert that
+the environment's record of each reopened document is newer than the
+completed environment's and its page was written again. That comparison
+alone does not tell a stale environment from a recovered one for a
+plain-paragraph edit (review of 6fb3e49aa); the record and rewrite checks
+do: with the reconciliation disabled, three of the four cases fail on them
+(P59; the changed-source case re-reads the page through its source event).
 
 ## 3. Increments
 

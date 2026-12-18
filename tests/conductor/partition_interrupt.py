@@ -169,6 +169,7 @@ class Interrupt(harness.Soak):
         env = {**self.env, **UNSYNCHRONIZED} if self.opts.restart_unsynchronized else dict(self.env)
         if fault:
             env['PYTHONPATH'] = os.pathsep.join(filter(None, (str(self.opts.restart_fault), env.get('PYTHONPATH'))))
+            env.update(item.split('=', 1) for item in self.opts.restart_env)
         self.proc = subprocess.Popen(command, cwd=self.checkout, env=env, stdout=self.log.open('w', encoding='utf-8'),
                                      stderr=subprocess.STDOUT, start_new_session=True)
         started = time.monotonic()
@@ -287,6 +288,8 @@ def main() -> None:
                         help='restart without synchronized serving (the gate a session with other flags uses)')
     parser.add_argument('--restart-fault', type=Path,
                         help='directory with a sitecustomize that makes rendering fail, used for the restart only')
+    parser.add_argument('--restart-env', action='append', default=[], metavar='NAME=VALUE',
+                        help='extra environment for the faulted restart only (e.g. BF_LIVEHTML_MIHR=0)')
     parser.add_argument('--points', type=lambda text: text.split(','), default=None,
                         help='only these kill points (comma-separated)')
     harness.add_lane_options(parser)

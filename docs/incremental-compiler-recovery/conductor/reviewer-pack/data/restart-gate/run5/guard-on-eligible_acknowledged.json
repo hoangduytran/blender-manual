@@ -1,0 +1,44 @@
+{
+  "reached_ms": 657.0,
+  "partitioned": true,
+  "languages": [
+    "vi",
+    "fr"
+  ],
+  "descendants_killed": 3,
+  "last_lines": [
+    "MIHR multi-document eligible pages published vi generation 4180",
+    "MIHR durable eligible pages acknowledged fr generation 3984: 2 pages",
+    "+ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/fr -j 1 -D language=fr -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/fr -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0",
+    "MIHR durable eligible pages acknowledged vi generation 4180: 2 pages"
+  ],
+  "seed_round_partitioned": {
+    "vi": true,
+    "fr": true
+  },
+  "seed_restore_native": {
+    "vi": true,
+    "fr": true
+  },
+  "children_stopped_s": 0.78,
+  "served_despite_fault": false,
+  "refusal": "LiveHTML exited 1 while waiting for LiveHTML answering",
+  "ok": true,
+  "log_tail": [
+    "fault injection: Vietnamese page not written: index",
+    "fault injection: Vietnamese page not written: interface/undo_redo",
+    "writing additional pages... 404 fault injection: Vietnamese page not written: 404",
+    "managed live: Cannot settle the startup generation for vi"
+  ],
+  "children_stopped_after_fault_s": 0.0,
+  "restore_after_recovery": {
+    "ack_ms": {
+      "vi": 1627.17,
+      "fr": 1657.7
+    },
+    "native": {
+      "vi": true,
+      "fr": true
+    }
+  }
+}

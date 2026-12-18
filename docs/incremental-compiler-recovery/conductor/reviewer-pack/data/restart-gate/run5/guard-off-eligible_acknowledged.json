@@ -1,0 +1,73 @@
+{
+  "reached_ms": 586.4,
+  "partitioned": true,
+  "languages": [
+    "vi",
+    "fr"
+  ],
+  "descendants_killed": 4,
+  "last_lines": [
+    "LiveHTML environment Git mirrored fr e5bc821dabf898e53cc5d83f3efda46900fd07d9 (3594 bytes)",
+    "MIHR multi-document timings {\"document_count\": 2, \"fragment_count\": 4, \"node_update_count\": 4, \"html_publication_count\": 2, \"doctree_write_count\": 2, \"environment_serialization_count\": 1, \"environment_git_count\": 0, \"environment_git_bytes\": 0, \"environment_git_cpu_ms\": 0.0, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 33.4, \"elapsed_ms\": 341.7, \"cpu_ms\": 138.1, \"peak_rss_os_units\": 80855040}",
+    "MIHR multi-document eligible pages published fr generation 3990",
+    "MIHR durable eligible pages acknowledged vi generation 4187: 2 pages"
+  ],
+  "seed_round_partitioned": {
+    "vi": true,
+    "fr": true
+  },
+  "seed_restore_native": {
+    "vi": true,
+    "fr": true
+  },
+  "children_stopped_s": 0.77,
+  "restart_answer_s": 6.03,
+  "first_answer": {
+    "vi": {
+      "pages": {
+        "files/blend/open_save": "new",
+        "interface/selecting": "new",
+        "interface/undo_redo": "new"
+      },
+      "find_pages": [
+        "/vi/files/blend/open_save.html",
+        "/vi/interface/selecting.html",
+        "/vi/interface/undo_redo.html"
+      ],
+      "find_previous_token": [],
+      "consistent": true
+    },
+    "fr": {
+      "pages": {
+        "files/blend/open_save": "new",
+        "interface/selecting": "new",
+        "interface/undo_redo": "new"
+      },
+      "find_pages": [
+        "/fr/files/blend/open_save.html",
+        "/fr/interface/selecting.html",
+        "/fr/interface/undo_redo.html"
+      ],
+      "find_previous_token": [],
+      "consistent": true
+    }
+  },
+  "served_despite_fault": true,
+  "ok": true,
+  "log_tail": [
+    "fault injection: Vietnamese page not written: index",
+    "fault injection: Vietnamese page not written: interface/undo_redo",
+    "writing additional pages... 404 fault injection: Vietnamese page not written: 404"
+  ],
+  "children_stopped_after_fault_s": 0.0,
+  "restore_after_recovery": {
+    "ack_ms": {
+      "vi": 1596.37,
+      "fr": 1657.39
+    },
+    "native": {
+      "vi": true,
+      "fr": true
+    }
+  }
+}

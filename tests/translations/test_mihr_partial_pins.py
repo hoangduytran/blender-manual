@@ -79,6 +79,26 @@ def published(workspace, native):
         search_index=(out / 'searchindex.js').read_bytes())
 
 
+def before_recovery(workspace, store):
+    """y's record in the completed environment, and its published page, before recovery."""
+    completed = authority.completed_pin(receipt(workspace))
+    page = (workspace.record.output_dir / 'y.html').stat()
+    return store.recover(completed['revision']).all_docs['y'], (page.st_ino, page.st_mtime_ns)
+
+
+def assert_y_read_again(workspace, native, earlier):
+    """Recovery read y again into the environment and wrote its page again.
+
+    Without the reconciliation the environment keeps y's record from the
+    completed environment (before the save) and its page is not rewritten,
+    although pages, doctrees and the search index already look current.
+    """
+    recorded, page = earlier
+    assert pickle.loads(native.read_bytes()).all_docs['y'] > recorded
+    after = (workspace.record.output_dir / 'y.html').stat()
+    assert (after.st_ino, after.st_mtime_ns) != page
+
+
 def clean_native(workspace, native):
     """The same catalogue rendered by native Sphinx from nothing (the oracle)."""
     workspace.config = replace(workspace.config, environment_git=False, environment_git_authoritative=False)
@@ -99,6 +119,7 @@ def test_a_second_save_while_partial_recovers_from_the_completed_pin(partial, ca
     assert set(ticket(workspace.cfg).documents) == {'w', 'z'}
     with pytest.raises(ValueError):
         authority.read_pin(workspace.cfg)  # the partial pin is stale for the new generation
+    earlier = before_recovery(workspace, store)
     workspace.render()
     out = capsys.readouterr().out + workspace.log
     assert "completed pin materialized" in out and "documents rendered again: ['y']" in out
@@ -107,6 +128,7 @@ def test_a_second_save_while_partial_recovers_from_the_completed_pin(partial, ca
     recovered = published(workspace, native)
     assert UPDATES[DISTINCT[0]].encode() in recovered['html']['y']
     assert SECOND[DISTINCT[2]].encode() in recovered['html']['w']
+    assert_y_read_again(workspace, native, earlier)
     # y was published from the abandoned partial environment: recovery
     # rendered it again, so everything equals a clean native build.
     assert recovered == clean_native(workspace, native)
@@ -125,12 +147,14 @@ def test_a_damaged_or_stale_partial_pin_recovers_from_the_completed_pin(partial,
     else:
         source = workspace.config.source_dir / 'y.rst'
         source.write_text(source.read_text(encoding='utf-8'), encoding='utf-8')  # new version, same text
+    earlier = before_recovery(workspace, store)
     assert authority.prepare_native(workspace.cfg)
     out = capsys.readouterr().out
     assert 'completed pin materialized' in out and 'fresh native build' not in out
     assert set(ticket(workspace.cfg).documents) == {'y', 'z'}  # y, acknowledged after the completed pin, again
     workspace.render()
     assert not ticket(workspace.cfg).documents
+    assert_y_read_again(workspace, native, earlier)
     assert published(workspace, native) == clean_native(workspace, native)
 
 
