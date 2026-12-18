@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import sys
+import time
 
 import pytest
 
@@ -55,3 +56,23 @@ def test_the_capture_is_never_written(catalogue):
     read_stable(catalogue)
     _read_source(catalogue)
     assert catalogue.read_bytes() == original and catalogue.stat().st_mtime_ns == stamp
+
+
+def test_a_capture_with_a_whole_second_time_inside_the_coarse_tick_is_read_again(catalogue):
+    """Racy-timestamp guard: a coarse file system keeps the identity of a same-second rewrite."""
+    now = time.time_ns()
+    whole = now - now % 1_000_000_000
+    os.utime(catalogue, ns=(whole, whole))
+    read_stable(catalogue)
+    before = catalogue_capture.counts()
+    _read_source(catalogue)
+    assert catalogue_capture.counts()['reads'] - before['reads'] == 1
+
+
+def test_an_old_whole_second_time_is_not_racy(catalogue):
+    old = (int(time.time()) - 10) * 1_000_000_000
+    os.utime(catalogue, ns=(old, old))
+    read_stable(catalogue)
+    before = catalogue_capture.counts()
+    _read_source(catalogue)
+    assert catalogue_capture.counts()['reused'] - before['reused'] == 1

@@ -22,8 +22,17 @@ import os
 from pathlib import Path
 import stat
 from threading import Lock
+import time
 
 STABLE_READ_ATTEMPTS = 3
+# Racy-timestamp guard, as Git's index does: on a file system that stores
+# whole seconds (HFS+ 1 s, FAT 2 s, some network volumes) a same-size
+# rewrite within the same tick keeps the identity. A capture is reused only
+# when its file's modification time is visibly older than the read by more
+# than the coarsest such tick. Times with a sub-second part come from a
+# file system with fine timestamps (APFS, ext4: nanoseconds), where the
+# identity already changes.
+COARSE_TICK_NS = 2_000_000_000
 
 
 @dataclass(frozen=True)
@@ -32,6 +41,12 @@ class Capture:
 
     data: bytes
     signature: tuple[int, ...]
+    read_ns: int
+
+    def racy(self) -> bool:
+        """The file may have changed since the read without changing its identity."""
+        modified = self.signature[3]
+        return modified % 1_000_000_000 == 0 and self.read_ns - modified < COARSE_TICK_NS
 
 
 _LOCK = Lock()
@@ -60,7 +75,7 @@ def read(path: Path) -> Capture:
         with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as stream:
             data = stream.read()
         if signature(path) == before and len(data) == before[2]:
-            capture = Capture(data, before)
+            capture = Capture(data, before, time.time_ns())
             with _LOCK:
                 _LATEST[_key(path)] = capture
                 _COUNTS['reads'] += 1
@@ -72,7 +87,7 @@ def shared(path: Path) -> Capture:
     """The latest capture of *path* if the file is still the one it was read from, else a new read."""
     with _LOCK:
         capture = _LATEST.get(_key(path))
-    if capture is not None and signature(path) == capture.signature:
+    if capture is not None and not capture.racy() and signature(path) == capture.signature:
         with _LOCK:
             _COUNTS['reused'] += 1
         return capture

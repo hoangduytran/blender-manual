@@ -204,7 +204,18 @@ durability operation:**
    it consumed the idle second in which the discarded prewarmed renderer
    is primed again, so every later save in the run fell back to full
    native rendering. It needs the renderer prime decoupled first.
-4. A smaller environment representation (per-document environment data,
+5. Commit the completed baseline lazily (review of 560af62ea..5e548f2dc):
+   once, just before the next partial commit, instead of after every
+   native render. Not a new format. It saves the write only for native
+   renders that are not followed by a split save; it moves the write
+   (about 0.24–0.45 s) into the next split save's acknowledgement path,
+   where the owner's durable-acknowledgement target is measured; and the
+   commit must still name the environment that native render produced, so
+   the native pickle would have to stay untouched until then. In the
+   qualification lane every save is split, so the lane cannot show a gain;
+   measuring it needs a mixed workload (native-only saves between split
+   saves). Recorded, not built.
+6. A smaller environment representation (per-document environment data,
    or a binary delta between pickles) would be a new persistence format.
    Not proposed without the owner's approval.
 
