@@ -605,20 +605,40 @@ ENGLISH_STAGE_PREFIX = '.english-edit-'
 _STAGED_NAMES = frozenset({'tree', 'page', 'index', 'find', 'environment'})
 
 
+def english_stage_prefix() -> str:
+    """The stage prefix of this process (the watcher that asks the English renderer)."""
+    return f'{ENGLISH_STAGE_PREFIX}{os.getpid()}-'
+
+
+def _stage_owner_alive(name: str) -> bool:
+    """Whether the process named in a stage's name still exists; True when it cannot be told."""
+    owner = name[len(ENGLISH_STAGE_PREFIX):].split('-', 1)[0]
+    if not owner.isdigit():
+        return True
+    try:
+        os.kill(int(owner), 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def discard_stale_stages(directory: Path) -> list[Path]:
     """Remove English edit stages a killed watcher left in *directory*; the removed paths.
 
-    Called when an English renderer starts: the watcher runs one at a time,
-    and the previous one's stage is gone unless its process was killed. A
-    directory is removed only if it is a real directory with the stage
-    prefix that holds nothing but regular files with staged names; anything
-    else is left in place.
+    Called when an English renderer starts. A stage's name carries the
+    process id of the watcher that made it (``.english-edit-<pid>-...``), so
+    another LiveHTML on the same build folder keeps its stage in progress:
+    a stage is stale only when that process no longer exists. A directory
+    is removed only if, besides, it is a real directory that holds nothing
+    but regular files with staged names; anything else is left in place.
     """
     import shutil
 
     removed = []
     for path in sorted(Path(directory).glob(ENGLISH_STAGE_PREFIX + '*')):
-        if path.is_symlink() or not path.is_dir():
+        if path.is_symlink() or not path.is_dir() or _stage_owner_alive(path.name):
             continue
         entries = list(path.iterdir())
         if all(not entry.is_symlink() and entry.is_file()
@@ -667,7 +687,7 @@ class EnglishRenderer:
                 raise RuntimeError('The English renderer failed to start')
             self.ready = True
             print(f"MIHR English renderer captured {reply['captured']} pages", flush=True)
-        with TemporaryDirectory(prefix=ENGLISH_STAGE_PREFIX, dir=self.doctree_dir) as stage:
+        with TemporaryDirectory(prefix=english_stage_prefix(), dir=self.doctree_dir) as stage:
             try:
                 _send(self.socket, {'doc': doc, 'stage': stage})
                 return _receive(self.stream)['status']

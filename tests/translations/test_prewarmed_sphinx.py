@@ -129,18 +129,30 @@ def test_a_stale_english_edit_stage_is_removed_and_nothing_else(tmp_path):
     """A watcher killed during an English publication leaves its stage; the next renderer removes it."""
     from translations.prewarmed_sphinx import ENGLISH_STAGE_PREFIX, discard_stale_stages
 
-    stale = tmp_path / (ENGLISH_STAGE_PREFIX + 'killed')
+    import subprocess
+    import sys
+
+    gone = subprocess.Popen([sys.executable, '-c', 'pass'])
+    gone.wait()  # a process id that no longer exists
+    dead = f'{ENGLISH_STAGE_PREFIX}{gone.pid}-'
+    stale = tmp_path / (dead + 'killed')
     stale.mkdir()
     for name in ('tree', 'page', 'environment', '.find.abc123'):
         (stale / name).write_bytes(b'staged')
-    empty = tmp_path / (ENGLISH_STAGE_PREFIX + 'empty')
+    empty = tmp_path / (dead + 'empty')
     empty.mkdir()
-    foreign = tmp_path / (ENGLISH_STAGE_PREFIX + 'foreign')
+    # Another LiveHTML on the same build folder, still running: its stage stays.
+    live = tmp_path / (f'{ENGLISH_STAGE_PREFIX}{os.getpid()}-busy')
+    live.mkdir()
+    (live / 'page').write_bytes(b'in progress')
+    unnamed = tmp_path / (ENGLISH_STAGE_PREFIX + 'noowner')
+    unnamed.mkdir()
+    foreign = tmp_path / (dead + 'foreign')
     foreign.mkdir()
     (foreign / 'notes.txt').write_text('not a stage')
     elsewhere = tmp_path / 'other'
     elsewhere.mkdir()
-    linked = tmp_path / (ENGLISH_STAGE_PREFIX + 'link')
+    linked = tmp_path / (dead + 'link')
     linked.symlink_to(elsewhere)
     keep = tmp_path / 'page.doctree'
     keep.write_bytes(b'doctree')
@@ -148,3 +160,4 @@ def test_a_stale_english_edit_stage_is_removed_and_nothing_else(tmp_path):
     assert discard_stale_stages(tmp_path) == sorted([empty, stale])
     assert not stale.exists() and not empty.exists()
     assert foreign.is_dir() and linked.is_symlink() and elsewhere.is_dir() and keep.is_file()
+    assert live.is_dir() and unnamed.is_dir()

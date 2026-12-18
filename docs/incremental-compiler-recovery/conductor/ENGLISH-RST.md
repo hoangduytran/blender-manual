@@ -518,7 +518,11 @@ removes a directory only if:
 - its name has the stage prefix;
 - it holds nothing but regular files with staged names.
 
-Anything else is left in place.
+Anything else is left in place. A stage's name carries the process id of
+the watcher that made it (`.english-edit-<pid>-…`), and a stage is stale
+only when that process no longer exists. So a second LiveHTML on the same
+build folder keeps its in-progress stage (review of 35c42e552). A reused
+process id keeps a stale stage, which is the safe direction.
 - Test: `test_a_stale_english_edit_stage_is_removed_and_nothing_else`. A
   foreign file, a symbolic link and other files are kept.
 - Live (`english-run21`): the run started with run20's leftover
@@ -568,8 +572,9 @@ must depend on the catalogue:
    parsed and patched as the PO adapter does.
 3. **New msgid with no entry, or only a fuzzy one:** the English patch,
    marked `translated=False`. These are the 578 wording edits that
-   matched above; the 79 re-wraps differed (case 1), and 79 more edits
-   were refused.
+   matched above. In vi the 79 re-wraps differed (case 1), and 226 edits
+   were refused, 162 of them structural; in fr 75 re-wraps differed and
+   4 matched.
 
 **Still open before implementation:**
 - the translated pipeline's own state: compile receipts, shard `.mo`, the
