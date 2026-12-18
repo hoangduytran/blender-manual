@@ -348,3 +348,49 @@ translated messages whose every occurrence in a page is eligible):
 
 The largest remaining groups: paragraphs with inline markup (M3), section
 titles (M4), terms and other REPEAT labels (CP-8).
+
+
+## 12. M3 result (2026-12-18): inline markup and references
+
+Marker path only. Sphinx parses the msgstr (`_publish_msgstr`, then
+`SphinxSmartQuotes`), as before; the paragraph may now hold inline markup
+whose effect stays inside the element (`local_inline`): emphasis, strong,
+literals, roles that produce inline/literal nodes (`:kbd:`, `:menuselection:`,
+`:guilabel:`...), abbreviations, external links, and cross-references
+(`pending_xref`: `:doc:`, `:ref:`, `:term:`...). Refused, so native: any node
+with ids, names, `refname` or `refid`; targets (a named link `text <url>`_
+creates a document-wide name); index entries; footnotes; citations;
+substitution references; downloads; images; raw.
+
+Two native rules are kept exactly:
+
+* Locale copies each original cross-reference's attributes onto the
+  translated one with the same (domain, type, target). MIHR's old node is the
+  previous translation, which carries the original's attributes; the copy is
+  identical only when the set of references is unchanged, so that is required
+  and then Sphinx's own `_NodeUpdater.update_pending_xrefs` is applied.
+* References are resolved by Sphinx: the page is patched in its read form and
+  then `get_and_resolve_doctree(..., doctree=tree)` runs the post-transforms,
+  as native does. Binding reads occurrences and their text from the read form
+  too (a resolved `:doc:` shows the target's title, not the read text).
+
+Tests against an independent native build: emphasis, code, `:kbd:`, `:doc:`
+and an anonymous link give byte-identical HTML and doctree; a named link, an
+index entry and a removed reference go native. One older test used emphasis
+as its "refused" example; under markers it is accepted, so it now uses a
+named link, which every path refuses.
+
+Reduced Manual soak (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m3/`): 3 pages with literals, `:kbd:` and `:doc:`,
+30 rounds vi+fr: 0 native, oracle identical and self-contained; ack median
+vi 408 ms, fr 705 ms; batch 213 ms. Restart, rollback, idle, PO unchanged.
+
+Shape coverage on the Reduced Manual (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/cp3/m3/coverage-shape.json`):
+
+| | vi | fr |
+|---|---|---|
+| Fragment path | 19.3 % | 25.5 % |
+| Marker path, M2b | 25.4 % | 33.6 % |
+| Marker path, M3 (excluding REPEAT labels) | 61.8 % | 61.5 % |
+
+Shape coverage is an upper bound: an edit that changes the set of
+references, or gains a reading hint, goes native at save time.

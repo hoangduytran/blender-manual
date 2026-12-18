@@ -71,7 +71,9 @@ def marked_elements(app, doc, language, generation, locate, patches):
     one render, exactly as ``write_doc`` would produce the new page body.
     """
     builder, env = app.builder, app.env
-    tree = env.get_and_resolve_doctree(doc, builder)
+    # Patch the read form, then resolve, as native Sphinx does: references in
+    # a new translation are resolved by Sphinx's own post-transforms.
+    tree = env.get_doctree(doc)
     found = locate(tree)
     if found.keys() != patches.keys():
         return None
@@ -83,6 +85,7 @@ def marked_elements(app, doc, language, generation, locate, patches):
             node.children = []
             node.extend(copy.children)
             tokens.setdefault(identity, []).append(transaction.mark(node, Occurrence(language, doc, identity, ordinal)))
+    env.get_and_resolve_doctree(doc, builder, tags=builder.tags, doctree=tree)
     try:
         body, spans = extract(_render(builder, doc, tree, transaction.marks))
         if transaction.verify(spans):

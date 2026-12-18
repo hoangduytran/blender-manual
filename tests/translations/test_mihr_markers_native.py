@@ -16,12 +16,16 @@ from test_mihr_multidoc_native import DISTINCT, NativeWorkspace
 LIST, FIELD, CELL = 'A list item message.', 'A field body message.', 'A table cell message.'
 CAPTION, LABELLED = 'An unlabelled figure caption.', 'A labelled figure caption.'
 TERM, GLOSSARY = 'A definition term', 'A glossary term'
+INLINE = 'An *emphasised* word, ``code``, :kbd:`Ctrl-A`, :doc:`y` and `a link <https://example.org>`__.'
+NAMED = 'A `named link <https://example.org>`_ here.'
+INDEXED = 'An :index:`indexed` word.'
 EXTRA = (f'- {LIST}\n- Another item.\n\n:Field: {FIELD}\n\n'
          f'=====  =====================\nKey    {CELL}\n=====  =====================\n\n'
          f'.. figure:: image.png\n\n   {CAPTION}\n\n'
          f'.. _labelled-figure:\n\n.. figure:: image.png\n\n   {LABELLED}\n\n'
          f'{TERM}\n   Its definition.\n\n'
-         f'.. glossary::\n\n   {GLOSSARY}\n      Its meaning.\n')
+         f'.. glossary::\n\n   {GLOSSARY}\n      Its meaning.\n\n'
+         f'{INLINE}\n\n{NAMED}\n\n{INDEXED}\n')
 
 
 class StructureWorkspace(NativeWorkspace):
@@ -34,7 +38,10 @@ class StructureWorkspace(NativeWorkspace):
 
     EXTRA = {'z': (EXTRA, {LIST: 'Mục danh sách.', FIELD: 'Nội dung trường.', CELL: 'Ô bảng.',
                   CAPTION: 'Chú thích hình.', LABELLED: 'Chú thích có nhãn.',
-                  TERM: 'Thuật ngữ', GLOSSARY: 'Thuật ngữ chú giải'})}
+                  TERM: 'Thuật ngữ', GLOSSARY: 'Thuật ngữ chú giải',
+                  INLINE: 'Một từ *nhấn mạnh*, ``mã``, :kbd:`Ctrl-A`, :doc:`y` và `liên kết <https://example.org>`__.',
+                  NAMED: 'Một `liên kết có tên <https://example.org>`_ ở đây.',
+                  INDEXED: 'Một từ :index:`chỉ mục`.'})}
 
 
 @pytest.fixture
@@ -82,3 +89,34 @@ def test_a_referenceable_caption_or_term_stays_native(workspace, message):
     workspace.change({message: 'Đã sửa.'})
     workspace.render('apply', status=1)
     assert 'At least one occurrence needs native processing in z' in workspace.log, workspace.log
+
+
+def test_inline_markup_and_references_match_native(workspace):
+    """CP-3 M3: Sphinx parses the msgstr, references are resolved by Sphinx at write."""
+    after = 'Từ *đã sửa*, ``mã mới``, :kbd:`Ctrl-B`, :doc:`y` và `liên kết <https://example.org/x>`__.'
+    compiled = workspace.change({INLINE: after})
+    workspace.render('apply')
+    applied = workspace.artifacts()
+    assert 'MIHR multi-document timings ' in workspace.log, workspace.log
+    page = applied[workspace.record.output_dir / 'z.html'].decode()
+    assert 'đã sửa' in page and 'https://example.org/x' in page and 'href="y.html"' in page
+    assert compiled.persist()
+    for path in (workspace.record.output_dir / 'z.html', workspace.record.doctree_dir / 'z.doctree'):
+        path.unlink()
+    workspace.render(with_ticket=False)
+    native = workspace.artifacts()
+    assert native[workspace.record.output_dir / 'z.html'] == applied[workspace.record.output_dir / 'z.html']
+    left = pickle.loads(native[workspace.record.doctree_dir / 'z.doctree'])
+    right = pickle.loads(applied[workspace.record.doctree_dir / 'z.doctree'])
+    assert left.pformat() == right.pformat()
+
+
+@pytest.mark.parametrize('message, value', [
+    (NAMED, 'Một `tên khác <https://example.org>`_ ở đây.'),
+    (INDEXED, 'Một từ :index:`mục khác`.'),
+    (INLINE, 'Thiếu tham chiếu *đã sửa*, ``mã``, :kbd:`Ctrl-A` và `liên kết <https://example.org>`__.'),
+])
+def test_names_index_entries_and_changed_references_stay_native(workspace, message, value):
+    workspace.change({message: value})
+    workspace.render('apply', status=1)
+    assert 'needs native processing in z' in workspace.log, workspace.log

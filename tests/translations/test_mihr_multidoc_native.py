@@ -249,18 +249,18 @@ def test_partial_multi_publication_stays_pending_until_native_recovery(workspace
 
 
 def test_mixed_generation_stages_without_publishing_before_native_fallback(workspace):
-    updates = {DISTINCT[0]: 'Một cập nhật an toàn.', DISTINCT[1]: '*Có định dạng* cần được giữ.'}
+    updates = {DISTINCT[0]: 'Một cập nhật an toàn.', DISTINCT[1]: '`Liên kết có tên <https://example.org>`_ cần được giữ.'}
     workspace.change(updates)
     original = workspace.artifacts()
-    # Sphinx's own parse (not a character list) refuses the emphasised msgstr
-    # while z is prepared, after y was staged; the in-process refusal is an
+    # Sphinx's parse gives the msgstr a named target (a document-wide name), refused
+    # on every path while z is prepared, after y was staged; the in-process refusal is an
     # exception, which the prewarmed worker turns into native recovery.
     workspace.render('apply', status=1)
     assert 'needs native processing in z' in workspace.log
     assert workspace.artifacts() == original
     assert ticket(workspace.cfg).documents == ('y', 'z')
     workspace.render()
-    assert '<em>Có định dạng</em>' in (workspace.record.output_dir / 'z.html').read_text()
+    assert 'href="https://example.org"' in (workspace.record.output_dir / 'z.html').read_text()
     assert ticket(workspace.cfg).documents == ()
 
 

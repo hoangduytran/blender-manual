@@ -84,10 +84,46 @@ def is_marked_paragraph(node, source):
     writes no tag of its own (compact lists) is refused when it is bound.
     """
     return ((type(node) is nodes.paragraph or _unreferenced_caption(node) or _plain_label(node))
-            and len(node) == 1 and type(node[0]) is nodes.Text and node.source
+            and local_inline(node) and node.source
             and Path(node.source) == source and node.line and not any(
                 value for key, value in node.attributes.items() if key != 'translated'
             ))
+
+
+# CP-3 M3: inline nodes whose effect stays inside the element. Text is opaque;
+# this is a structural test of what Sphinx's parse produced. Cross-references
+# are resolved by Sphinx at write time; anything that creates a name, an id,
+# an index entry, a footnote, a substitution or a target changes the document
+# (or other pages) and stays native.
+_LOCAL_INLINE = (nodes.Text, nodes.emphasis, nodes.strong, nodes.literal, nodes.inline,
+                 nodes.abbreviation, nodes.title_reference)
+
+
+def local_inline(node):
+    """Whether every descendant of *node* is plain text or element-local inline markup."""
+    from sphinx import addnodes
+
+    if not len(node):
+        return False
+    for child in node.findall(include_self=False):
+        if isinstance(child, nodes.Text):
+            continue
+        if child.get('ids') or child.get('names') or child.get('refname') or child.get('refid'):
+            return False
+        if type(child) in _LOCAL_INLINE:
+            continue
+        if type(child) is addnodes.pending_xref and child.get('refdomain') is not None:
+            continue
+        if type(child) is nodes.reference and child.get('refuri'):
+            # An external link. A named one (``text <url>`_``) also creates a
+            # ``target`` node, which is refused above (its name is document-wide).
+            continue
+        return False
+    return True
+
+
+def has_inline(node):
+    return not (len(node) == 1 and type(node[0]) is nodes.Text)
 
 
 def source_message(node):

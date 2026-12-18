@@ -12,7 +12,8 @@ from common.constants import ENV_MIHR_MARKERS
 from translations.mihr_fragment import FragmentUpdate
 from translations.mihr_parse import occurrence_copy, parsed_once
 from translations.mihr_paragraph_group import (
-    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, is_marked_paragraph, is_plain_paragraph, is_message,
+    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, has_inline, is_marked_paragraph, is_plain_paragraph,
+    is_message,
     render_paragraph, source_message,
 )
 
@@ -51,7 +52,9 @@ def capture_occurrences(tree, source_root, sources):
     """Record the original native gettext occurrences before translation."""
     return {identity: [[source, line] for source, line, _ in rows]
             for identity, rows in _occurrences(tree, source_root, sources).items()
-            if all(source_message(node) == identity for _, _, node in rows)}
+            if all(source_message(node) == identity or _markers() and has_inline(node)
+                   and node.get('translated') is not True
+                   and node.rawsource.replace('\n', ' ').strip() == identity for _, _, node in rows)}
 
 
 def _native_positions(page, body):
@@ -145,19 +148,25 @@ def marker_occurrences(builder, doc, source_root, sources, captured, body, page)
     if page.count(encoded) != 1:
         return None
     offset = page.index(encoded)
-    tree = builder.env.get_and_resolve_doctree(doc, builder)
+    # Occurrences and their stored text come from the read form (references
+    # unresolved, as the live path finds them); the render is of the same
+    # tree once Sphinx has resolved it.
+    tree = builder.env.get_doctree(doc)
+    occurrences = _occurrences(tree, source_root, sources, captured)
+    read = {id(node): node.astext() for rows in occurrences.values() for _, _, node in rows}
+    builder.env.get_and_resolve_doctree(doc, builder, tags=builder.tags, doctree=tree)
     if next(tree.findall(nodes.raw), None) is not None:
         return None
-    occurrences = _occurrences(tree, source_root, sources, captured)
     language = builder.config.language
     transaction, tokens = Transaction(language, doc, 'bind'), {}
-    for identity, rows in occurrences.items():
-        if ([[source, line] for source, line, _ in rows] != captured[identity]
-                or not all(node.get('translated') is True and is_message(node.astext()) for _, _, node in rows)):
+    for identity, found in occurrences.items():
+        rows = [(source, line, node, read[id(node)]) for source, line, node in found]
+        if ([[source, line] for source, line, _, _ in rows] != captured[identity]
+                or not all(node.get('translated') is True and is_message(text) for _, _, node, text in rows)):
             continue
-        tokens[identity] = [(source, line, node.astext(),
+        tokens[identity] = [(source, line, text,
                              transaction.mark(node, Occurrence(language, doc, identity, ordinal)))
-                            for ordinal, (source, line, node) in enumerate(rows)]
+                            for ordinal, (source, line, node, text) in enumerate(rows)]
     if not tokens:
         return None
     try:
@@ -299,7 +308,8 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
             # Sphinx's own parse and transforms give the text of both messages.
             # One parse by Sphinx per changed message, reused (as copies) for
             # every occurrence; the stored rows and doctree must agree.
-            patch = parsed_once(app, doc, tree, occurrences[0][2], app.env.doc2path(doc), after)
+            patch = parsed_once(app, doc, tree, occurrences[0][2], app.env.doc2path(doc), after,
+                                inline=markers)
             before_text = expected[0][2] if expected and isinstance(expected[0], list) else None
             if (patch is None or before_text is None
                     or any([source, line, before_text] != row[:3] or node.astext() != before_text
