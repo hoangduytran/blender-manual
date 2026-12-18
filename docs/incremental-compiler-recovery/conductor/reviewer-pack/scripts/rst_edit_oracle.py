@@ -5,8 +5,10 @@ Usage: python rst_edit_oracle.py <checkout> <scratch root> [--per-page N] [--lan
 With ``--language``, the cached doctree and the native read are those of
 the translated build (the checkout's catalogues copied into the scratch
 root, compiled there by Sphinx): the probe for an English edit's patch
-applied to a translation, where a changed msgid has no catalogue entry and
-so renders the new English text.
+applied to a translation through ``mihr_english.translate_patches`` (the
+page's catalogue decides: a re-wrap keeps the translation, an untranslated
+message renders the new English text, a translated one is refused). Kinds
+are split by the cached paragraph's state: ``translated`` or ``english``.
 
 Copies the checkout's English sources (``tests/manual``) into
 ``<scratch root>/src`` and builds them once with plain Sphinx (no managed
@@ -100,6 +102,7 @@ def main():
     from sphinx.application import Sphinx
     from sphinx.util.docutils import docutils_namespace, patch_docutils
 
+    from translations.mihr_english import translate_patches
     from translations.mihr_rst_edit import Refused, paragraph_patches
     from translations.mihr_rst_index import ParagraphIndex, resolve
 
@@ -147,8 +150,15 @@ def main():
                     new = '\n'.join(edited).encode('utf-8')
                     tree = app.env.get_doctree(doc)
                     started = time.perf_counter()
+                    if lang != 'en':
+                        # The cached paragraph's state, as the translation sees it.
+                        kind = f"{kind}/{'translated' if node.get('translated') else 'english'}"
                     try:
                         patches = paragraph_patches(app, doc, tree, original, new)
+                        if lang != 'en' and not structural:
+                            # What the translated adapter makes of each patch
+                            # through this page's catalogue (ENGLISH-RST §6g).
+                            patches = translate_patches(app, doc, tree, patches)
                     except Refused as exc:
                         outcome[(kind, 'refused')] += 1
                         reasons[(kind, re.sub(r'\d+(-\d+)?', 'N', str(exc)))] += 1
@@ -159,12 +169,6 @@ def main():
                         continue
                     timing.append((time.perf_counter() - started) * 1000)
                     for patch in patches:
-                        if lang != 'en':
-                            # What Sphinx's Locale transform records for a
-                            # message with no catalogue entry (the edits add
-                            # a token, so the new msgid has none): the
-                            # translated adapter must do the same.
-                            patch.node['translated'] = False
                         resolve(tree, patch.path).replace_self(patch.node)
                     path.write_bytes(new)
                     try:

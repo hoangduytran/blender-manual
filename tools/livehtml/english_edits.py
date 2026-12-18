@@ -11,6 +11,11 @@ from __future__ import annotations
 from common.constants import ENV_MIHR_ENGLISH
 
 RST_SUFFIX = '.rst'
+# After an English edit the language's environment Git baseline is older
+# than its environment: safe (the edited pages are read again after a
+# restart) but slower. It is refreshed this long after the last edit, when
+# no batch is waiting, and at shutdown (``ENGLISH-RST.md`` §6h).
+BASELINE_DELAY_SECONDS = 5.0
 
 
 def enabled(environ, *, mihr: bool, fast: bool) -> bool:
@@ -19,16 +24,30 @@ def enabled(environ, *, mihr: bool, fast: bool) -> bool:
 
 
 def start(config, launcher, code: str):
-    """A warm English renderer for *code*, or None after reporting why not."""
+    """A warm renderer of English edits for *code*, or None after reporting why not.
+
+    For a translated language it publishes only where the environment is the
+    pickle (increment T1 of ``ENGLISH-RST.md`` §6h); under authoritative
+    environment Git the language renders natively until increment T2.
+    """
+    from common.constants import ENV_MIHR_FRAGMENT, ENV_SERVING_SOCKET
     from resources.managed_sphinx_hook import TARGETED_RESOURCES
     from translations.prewarmed_sphinx import EnglishRenderer
+    from translations.render_acknowledgement import MIHR_DURABLE_RENDER
 
+    if config.for_language(code).is_translated and config.environment_git_authoritative:
+        print(f'STAGE6 English edits of {code} render natively under authoritative environment Git', flush=True)
+        return None
     try:
         environment = launcher.commands.child_environment(config, code)
         environment[TARGETED_RESOURCES] = '1'
-        return EnglishRenderer(config, environment)
+        # The edit's render ticket is written without a document proof or a
+        # serving connection: the watcher holds and commits the served view.
+        for name in (MIHR_DURABLE_RENDER, ENV_MIHR_FRAGMENT, ENV_SERVING_SOCKET):
+            environment.pop(name, None)
+        return EnglishRenderer(config, environment, code)
     except Exception as exc:
-        print(f'STAGE6 English renderer unavailable: {exc}', flush=True)
+        print(f'STAGE6 English renderer unavailable for {code}: {exc}', flush=True)
         return None
 
 
@@ -53,3 +72,32 @@ def publish(renderer, sources, *, hold=None, before_ack=None):
     if before_ack is not None:
         before_ack()
     return 0
+
+
+def publish_translation(renderer, sources, render, shard_config, *, hold=None):
+    """Publish a one-page English edit to a translated language: 0 when published, None to render natively.
+
+    *render* is the watcher's translated render (``render_acknowledgement.run_sphinx``
+    bound to the language and its command), so the edit goes through the
+    render ticket and its receipt: it refuses when a catalogue generation is
+    pending. *hold* keeps the served view until the native commit that
+    follows the language's Find update (``publish_search``), so the page and
+    Find become visible together.
+    """
+    from translations.environment_authority import needs_native_preparation
+
+    if len(sources) != 1 or not sources[0].endswith(RST_SUFFIX):
+        print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
+        return None
+    if needs_native_preparation(shard_config):
+        print(f'MIHR English edit not attempted: {renderer.code} needs native preparation', flush=True)
+        return None
+    if hold is not None:
+        hold()
+    doc = sources[0][:-len(RST_SUFFIX)]
+    try:
+        status = render(lambda argv, env, check=False: renderer.run(doc, argv, env, check=check))
+    except Exception as exc:
+        print(f'STAGE6 English renderer fallback for {renderer.code}: {exc}', flush=True)
+        return None
+    return 0 if status == 0 else None

@@ -166,6 +166,79 @@ def _write_page(app, doc: str, tree, target: Path) -> None:
         raise RuntimeError(f'Sphinx did not write the page of {doc}')
 
 
+def _own_messages(node) -> list[str]:
+    """The messages Sphinx extracts from *node* itself (not from its descendants)."""
+    from sphinx.util.nodes import extract_messages
+
+    return [message for owner, message in extract_messages(node) if owner is node]
+
+
+def page_catalogue(app, doc: str) -> tuple[dict[str, str], tuple[Path, ...]]:
+    """The messages Sphinx's Locale transform looks up for *doc*, and the files they come from.
+
+    The same domain and the same precedence as ``sphinx.transforms.i18n.Locale``
+    (the first locale directory wins), read from the files as they are now:
+    no gettext cache of this process is consulted.
+    """
+    import gettext
+    from sphinx.util.i18n import docname_to_domain
+
+    domain = docname_to_domain(doc, app.config.gettext_compact)
+    merged, files = {}, []
+    for directory in app.config.locale_dirs:
+        for found in gettext.find(domain, str(Path(app.srcdir) / directory), [app.config.language], all=True):
+            with open(found, 'rb') as stream:
+                files.append(Path(found))
+                merged = gettext.GNUTranslations(stream)._catalog | merged
+    return merged, tuple(files)
+
+
+def translate_patches(app, doc: str, tree, patches: list) -> list:
+    """What a translated build's Locale transform makes of each English patch (ENGLISH-RST.md §6g).
+
+    - The message is unchanged (a re-wrap): native Sphinx keeps the cached
+      translated paragraph; only its raw source and line move.
+    - The new message has no translation in this page's catalogue: the
+      English paragraph, marked ``translated=False``; identical to its
+      message: marked ``translated=True``.
+    - Otherwise (a translation to apply) the edit is refused: native Sphinx
+      renders it.
+
+    Returns the patches to apply.
+    """
+    from dataclasses import replace
+
+    catalogue, _ = page_catalogue(app, doc)
+    translated = []
+    for patch in patches:
+        node = patch.node
+        messages = _own_messages(node)
+        if len(messages) != 1 or any(owner is not node for owner, _ in _extracted(node)):
+            raise Refused(f'A changed paragraph of {doc} has more than one message')
+        cached = resolve(tree, patch.path)
+        translation = catalogue.get(messages[0], '')
+        if '#noqa' in translation:
+            raise Refused(f'A changed paragraph of {doc} has a translation marked noqa')
+        if not translation.strip():
+            node['translated'] = False
+        elif translation == messages[0]:
+            node['translated'] = True
+        elif _own_messages(cached) == messages and cached.get('translated'):
+            kept = cached.deepcopy()
+            kept.rawsource, kept.source, kept.line = node.rawsource, node.source, node.line
+            patch = replace(patch, node=kept)
+        else:
+            raise Refused(f'A changed paragraph of {doc} has a translation')
+        translated.append(patch)
+    return translated
+
+
+def _extracted(node):
+    from sphinx.util.nodes import extract_messages
+
+    return list(extract_messages(node))
+
+
 def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_capture.Capture,
                  stage: Path, environment: Path) -> Published:
     """Publish *doc*'s change from *old* to *new* through the warm *app*.
@@ -207,6 +280,11 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         raise Refused(f'The modification time of {doc} is too recent to tell saves apart')
     tree = env.get_doctree(doc)
     patches = paragraph_patches(app, doc, tree, old.data, new.data)
+    catalogues = ()
+    if app.config.language != 'en':
+        _, catalogues = page_catalogue(app, doc)
+        catalogue_versions = tuple(map(catalogue_capture.signature, catalogues))
+        patches = translate_patches(app, doc, tree, patches)
     if any(gains_reading_hint(patch.node) for patch in patches):
         raise Refused(f'A changed paragraph of {doc} gains a reading hint')
     for patch in patches:
@@ -241,6 +319,8 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     _stage(stage / 'environment', environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
     if catalogue_capture.signature(source) != new.signature:
         raise Refused(f'{doc} changed while it was published')
+    if catalogues and tuple(map(catalogue_capture.signature, catalogues)) != catalogue_versions:
+        raise Refused(f'The catalogue of {doc} changed while it was published')
 
     _replace(stage / 'tree', targets['tree'], before['tree'])
     _replace(stage / 'page', targets['page'], before['page'])

@@ -844,6 +844,10 @@ def run_live(args,config,launcher):
         compiled_includes = {}
         compilers = {}
         renderers = {}
+        edit_renderers = {}  # English edits of a translated language (ENGLISH-RST §6h)
+        # Environment Git baselines left behind by English edits, refreshed
+        # at idle (never during a save) or at shutdown: a code's due time.
+        baseline_due = {}
         needs_prime = set()
         completed_po_inputs = {}
         asset_checksums = {}
@@ -954,14 +958,18 @@ def run_live(args,config,launcher):
                         asset_checksums.pop(code, None)
 
         def discard_renderer(code):
-            worker = renderers.pop(code, None)
-            if worker is not None:
-                worker.close()
+            for owned in (renderers, edit_renderers):
+                worker = owned.pop(code, None)
+                if worker is not None:
+                    worker.close()
 
         def invalidate_warm(one_source=False):
             completed_po_inputs.clear()
             for code in tuple(renderers):
                 if not (one_source and english and code == 'en'):
+                    discard_renderer(code)
+            if not one_source:
+                for code in tuple(edit_renderers):
                     discard_renderer(code)
             for compiler in compilers.values():
                 compiler.invalidate()
@@ -978,6 +986,9 @@ def run_live(args,config,launcher):
             from translations.smart_mo_compile import ShardRunConfig
 
             needs_prime.discard(code)
+            if english and code not in edit_renderers and config.for_language(code).is_translated and (
+                    renderer := english_edits.start(config, launcher, code)):
+                edit_renderers[code] = renderer
             if not config.for_language(code).is_translated:
                 if english and code not in renderers and (renderer := english_edits.start(config, launcher, code)):
                     renderers[code] = renderer
@@ -1106,6 +1117,7 @@ def run_live(args,config,launcher):
                         filenames=filenames,tags=('shared_stage5d','shared_stage6'),jobs=jobs)
                     argv = [*argv, '-D', 'shared_assets_enabled=0']
                     status = None
+                    edit_published = False
                     # A cold retry may rediscover sources, but it must prove
                     # every requested page before clearing this ticket.
                     verify_document_state = mihr and not sources and supported_count and all(
@@ -1143,8 +1155,17 @@ def run_live(args,config,launcher):
                             hold = (partial(serving_call, endpoint, 'native_begin', language=code)
                                     if endpoint and not startup_search else None)
                             status = english_edits.publish(renderers[code], sources, hold=hold, before_ack=before_ack)
+                            edit_published = status == 0
                         else:
                             print('MIHR English edit not attempted: no warm English renderer', flush=True)
+                    elif status is None and english and source_only and not pending and code in edit_renderers:
+                        hold = (partial(serving_call, endpoint, 'native_begin', language=code)
+                                if endpoint and not startup_search else None)
+                        status = english_edits.publish_translation(
+                            edit_renderers[code], sources,
+                            partial(render, config, code, argv, env, require_complete=True, prewarmed=True),
+                            shard_config, hold=hold)
+                        edit_published = status == 0
                     if status != 0:
                         if endpoint and not startup_search:
                             serving_call(endpoint, 'native_begin', language=code)
@@ -1170,8 +1191,12 @@ def run_live(args,config,launcher):
                             status = render(config, code, argv, env, run_child,
                                             require_complete=require_complete, filenames=filenames)
                     if status: raise RuntimeError(f'Sphinx {code} exited {status}')
-                    if config.environment_git and not startup_search and not paired and code not in renderers:
-                        bootstrap_environment_git(code)
+                    if config.environment_git and not startup_search and not paired:
+                        if edit_published:
+                            baseline_due[code] = time.monotonic() + english_edits.BASELINE_DELAY_SECONDS
+                        elif code not in renderers:
+                            baseline_due.pop(code, None)
+                            bootstrap_environment_git(code)
                     print(f'STAGE6 render acknowledged {code}', flush=True)
                     if endpoint and not startup_search and not record.is_translated:
                         serving_call(endpoint, 'native_commit', language=code)
@@ -1342,6 +1367,10 @@ def run_live(args,config,launcher):
                                 and not any(coordinator.pending_sources.values())):
                             for code in sorted(needs_prime):
                                 prime(code)
+                        for code, due in sorted(baseline_due.items()):
+                            if time.monotonic() >= due and not any(coordinator.pending_sources.values()):
+                                del baseline_due[code]
+                                bootstrap_environment_git(code)
                         continue  # process-health check, no filesystem I/O
                     except RuntimeError:
                         # A failed watcher cannot certify the workspace. The
@@ -1354,6 +1383,8 @@ def run_live(args,config,launcher):
             pass
         finally:
             try:
+                for code in sorted(baseline_due):
+                    bootstrap_environment_git(code)  # reports its own failure
                 if coordinator is not None:
                     coordinator.close()
                 if snapshots is not None:

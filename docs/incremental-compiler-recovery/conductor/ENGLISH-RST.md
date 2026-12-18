@@ -673,6 +673,129 @@ What reading the code established (review conditions of §6g):
 Order inside T1: same-msgid re-wraps first, then untranslated text; the
 already-translated case stays native.
 
+### 6h-1. Review of §6h (9b6f4a7e9) and the decisions taken
+
+The review is `audits/review-translated-design-6h-9b6f4a7e9.md`. The
+coordinator relayed its recommendations, which are covered by Hoang's
+standing approval for autonomous development:
+
+- **A.** Build T1 now, with environment publication as a separate last
+  step that T2 can replace. The soak lane (authoritative environment Git)
+  keeps vi and fr native until T2. The product default is
+  non-authoritative (`build_config.py`: `environment_git_authoritative =
+  False`), so T1 covers the lane an ordinary LiveHTML user runs. The T2
+  design is drafted below (§6h-4).
+- **B.** A stale English baseline is safe. Refresh it off the critical
+  path: at idle after a delay, and at shutdown. Add a two-page
+  kill-and-restart test.
+
+### 6h-2. T1 as implemented
+
+- **Decision per paragraph:** `mihr_english.translate_patches`, with the
+  page's catalogue from `page_catalogue`. That is Sphinx's own domain
+  (`docname_to_domain(doc, gettext_compact)`) and precedence, read from
+  the `.mo` files as they are now, so no gettext cache is consulted.
+  1. Same message, cached paragraph translated: the cached paragraph,
+     with the new raw source, source and line.
+  2. No translation: `translated=False`. Identical translation:
+     `translated=True`.
+  3. A translation to apply, a `#noqa` translation, or a paragraph with
+     more than one message: refused.
+- **The page's catalogue is an input.** `publish_edit` takes the
+  signatures of the page's `.mo` files before deciding and compares them
+  again after staging, before anything is replaced. A compile in between
+  is refused. Test:
+  `test_a_catalogue_replaced_during_the_publication_is_refused`. A pending
+  compile is refused too, through the render ticket (below).
+- **Tickets and receipts.** The watcher calls the translated render
+  (`render_acknowledgement.run_sphinx`, `prewarmed=True`,
+  `require_complete=True`) with the renderer's `run` as the runner.
+  `builder-inited` in the publishing fork writes `ticket.json` under the
+  language's render lock, as every translated render does, and checks the
+  receipt's PO signature (`PREWARMED_RENDER`). A non-empty ticket is
+  refused. With an empty ticket nothing is acknowledged, exactly as for a
+  native render of an RST-only batch. A language that needs native
+  preparation (`needs_native_preparation`) is not attempted.
+- **Environment publication** stays the separate last step of
+  `publish_edit`: stage the pickle, then replace it last. T2 replaces only
+  this step.
+- **Served view, the missing precondition.** The vi and fr Find is built
+  from the PO and the RST sources (`index_builder_argv`: `--po`, `--rst`).
+  It is not built from the doctrees or the HTML, so it does not depend on
+  how the page was rendered. T1 keeps the native translated protocol
+  unchanged:
+  1. `native_begin` (the hold) before the publication;
+  2. the publication (page, doctree, `searchindex.js`, then the
+     environment);
+  3. "render acknowledged";
+  4. `SearchUpdate` → `publish_search`: the PO-built Find, checked by
+     `verified_search_seed` and the source inventory;
+  5. `native_commit`.
+
+  The served view moves from the previous page and Find to the new page
+  and Find in one commit, exactly as after a native vi render. A refused
+  or failed publication goes to the native render under the same hold.
+  The live harness now measures Find per language, with `vi_page_first`
+  and `fr_page_first`.
+- **Watcher.** `edit_renderers` holds one warm renderer per translated
+  language. It is kept across one-page batches and discarded with the
+  language's other renderers on any other batch, refusal or failure.
+- **Tests.** `tests/translations/test_mihr_english_translated.py` covers:
+  - a re-wrap, an untranslated message, a fuzzy message and an identical
+    translation, each against native incremental Sphinx (page and
+    `searchindex.js`), plus a following build that reads nothing;
+  - the translated-message refusal;
+  - the catalogue race;
+  - the page's own domain;
+  - SIGKILL after each replaced file, for a re-wrap and for an untranslated
+    edit. A re-wrap does not replace the index, so that combination is
+    skipped.
+
+  `tests/livehtml/test_english_edits.py` covers the watcher side.
+- **Reference found by the tests.** After an edit that removes a word's
+  only page, native *incremental* Sphinx keeps the term with no pages
+  (`"last": []`), but a fresh build drops it. The reference is native
+  incremental, as in the English kill test.
+
+### 6h-3. B: the English (and T1) environment Git baseline
+
+After a successful English edit (English or T1), the watcher no longer
+bootstraps that language's environment Git baseline on the critical path.
+It records `baseline_due[code]` and refreshes it:
+- when idle, `BASELINE_DELAY_SECONDS` (5 s) after the last edit, and only
+  when no source batch is waiting;
+- at shutdown, for every language still due.
+
+A native render of that language refreshes it at once, as before. A
+SIGKILL skips the shutdown refresh. The older baseline is then safe, at
+the cost of a re-read of the edited pages after a restart. The two-page
+kill-and-restart run checks that.
+
+### 6h-4. T2 draft: an English edit under authoritative environment Git
+
+The owner is this component (Conductor), unless the mihr.git design names
+another. It must keep the single-owner rule of mihr.git maintenance.
+
+- An English edit keeps the compiler generation (empty ticket). T2
+  therefore publishes a new environment revision **for the same
+  generation**:
+  1. `environment_git.commit_authoritative(parent_pin, before_env,
+     {doc: read_us}, compiler=compiler_identity(ticket), serving=None)`;
+  2. `make_pin`;
+  3. `drop_native(environment)` before any page or doctree is replaced,
+     as in `_publish_files`;
+  4. replace the files;
+  5. record the pin in the receipt under the render lock.
+- What is missing: a receipt write that records a new pin for an
+  acknowledged generation **without documents**. Today pins are written
+  only by `acknowledge_reconciled` for a ticket's documents. That needs a
+  new receipt operation, reviewed with the mihr.git owner's lock rules
+  (the run17 lock waits, and "inputs changed during render").
+- Kill points: before the commit (native), after the commit but before
+  the receipt (the receipt's pin is still the parent, so recovery starts
+  from the parent and re-reads the page), and after the receipt.
+- Not started until T1's live runs pass.
+
 ## 7. Next increments
 
 

@@ -651,7 +651,13 @@ def discard_stale_stages(directory: Path) -> list[Path]:
 
 
 class EnglishRenderer:
-    """A warm English Sphinx that publishes a writer's paragraph-text edit, or refuses it.
+    """A warm Sphinx of *code* that publishes a writer's English paragraph-text edit, or refuses it.
+
+    For English this is the page's own edit (ENGLISH-RST.md §6). For a
+    translated language it is the same edit seen through that language's
+    catalogue (§6g–6h, increment T1): it runs only where the environment is
+    the pickle (not authoritative environment Git), and through the render
+    ticket a translated build writes (``run``).
 
     The worker keeps, for each English page, the source bytes its cached
     doctree was read from (captured at start with a stable read, only for a
@@ -660,40 +666,54 @@ class EnglishRenderer:
     native English render discard this renderer; the next one captures again.
     """
 
-    def __init__(self, config, env):
+    def __init__(self, config, env, code='en'):
         if (sys.platform not in {'darwin', 'linux'} or not config.no_intersphinx
                 or not config.translation.no_touch_rst or config.translation.force_rebuild
                 or config.for_language('en').is_translated):
             raise RuntimeError('The English renderer requires a local managed build')
-        self.doctree_dir = config.for_language('en').doctree_dir
+        if config.for_language(code).is_translated and config.environment_git_authoritative:
+            raise RuntimeError('English edits of a translation need environment pins (increment T2)')
+        self.code = code
+        self.doctree_dir = config.for_language(code).doctree_dir
         discard_stale_stages(self.doctree_dir)
         self.closed = False
         self.ready = False
         caller, worker = socket.socketpair()
         with caller, worker:
             self.process = subprocess.Popen(
-                [sys.executable, '-B', str(Path(__file__).resolve()), '--english', str(worker.fileno())],
+                [sys.executable, '-B', str(Path(__file__).resolve()), '--english', str(worker.fileno()), code],
                 cwd=config.project_root, env=dict(env), pass_fds=(worker.fileno(),), start_new_session=True,
             )
             self.socket = caller.dup()
         self.socket.settimeout(RENDERER_TIMEOUT_SECONDS)
         self.stream = self.socket.makefile('rb')
 
-    def publish(self, doc: str) -> int:
-        """0 when *doc*'s edit was published, ENGLISH_REFUSED when it must render natively."""
+    def publish(self, doc: str, proof: str | None = None) -> int:
+        """0 when *doc*'s edit was published, ENGLISH_REFUSED when it must render natively.
+
+        *proof* is the render proof directory of a translated render
+        (``render_acknowledgement.run_sphinx``).
+        """
         if not self.ready:
             reply = _receive(self.stream)
             if not reply.get('ready'):
                 raise RuntimeError('The English renderer failed to start')
             self.ready = True
-            print(f"MIHR English renderer captured {reply['captured']} pages", flush=True)
+            print(f"MIHR English renderer {self.code} captured {reply['captured']} pages", flush=True)
         with TemporaryDirectory(prefix=english_stage_prefix(), dir=self.doctree_dir) as stage:
             try:
-                _send(self.socket, {'doc': doc, 'stage': stage})
+                _send(self.socket, {'doc': doc, 'stage': stage, 'proof': proof})
                 return _receive(self.stream)['status']
             except BaseException:
                 self.close()
                 raise
+
+    def run(self, doc: str, argv, env, *, check=False) -> int:
+        """A translated render's runner (``run_sphinx``): the edit of *doc*, or a nonzero status."""
+        status = self.publish(doc, env[RENDER_PROOF_ENV])
+        if check and status:
+            raise RuntimeError(f'English edit of {self.code} exited {status}')
+        return status
 
     close = PrewarmedRenderer.close
 
@@ -731,11 +751,11 @@ class _EnglishInputs:
     versions: tuple
 
     @classmethod
-    def of(cls, config, root, record):
+    def of(cls, config, root, record, code='en'):
         from sphinx.application import ENV_PICKLE_FILENAME
 
         environment = record.doctree_dir / ENV_PICKLE_FILENAME
-        paths = (*_configuration_inputs(config, 'en'),
+        paths = (*_configuration_inputs(config, code),
                  root/'.images.json', root/'.static.json', record.output_dir/'.prepared-overrides.json',
                  record.output_dir/'.actual-static.json', record.output_dir/'.direct-common.json')
         return cls(environment, _signature(environment), paths, tuple(map(_signature, paths)))
@@ -745,7 +765,7 @@ class _EnglishInputs:
                 and tuple(map(_signature, self.paths)) == self.versions and threading.active_count() == 1)
 
 
-def _start_english(config, root, record, inputs):
+def _start_english(config, root, record, inputs, code='en'):
     """The warm English application, checked against *inputs*."""
     from sphinx.application import Sphinx
     from sphinx.environment import CONFIG_OK
@@ -758,7 +778,7 @@ def _start_english(config, root, record, inputs):
 
     app = PreinitializedSphinx(config.source_dir, config.source_dir, record.output_dir,
                               record.doctree_dir, 'html', parallel=1,
-                              confoverrides={'language': 'en', 'shared_assets_enabled': '0'},
+                              confoverrides={'language': code, 'shared_assets_enabled': '0'},
                               tags=('shared_stage5d', 'shared_stage6'))
     if (inputs.stamp is None or not inputs.current() or app.fresh_env_used
             or app.env.config_status != CONFIG_OK):
@@ -771,7 +791,7 @@ def _start_english(config, root, record, inputs):
     return app
 
 
-def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environment) -> int:
+def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environment, proof=None) -> int:
     """Publish *doc* in a fork, so a failure leaves this warm process unchanged: its status."""
     from livehtml.watcher import lock
     from translations.mihr_english import publish_edit
@@ -784,16 +804,27 @@ def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environme
         return _wait_with_owner(channel, pid)
     status = 1
     try:
+        if proof is not None:
+            # A translated render: ``builder-inited`` writes the render ticket
+            # into the proof directory under the language's render lock, as
+            # in each translated render's fork (``_child``).
+            os.environ[RENDER_PROOF_ENV] = proof
+            os.environ[PREWARMED_RENDER] = '1'
+        if proof is None and app.config.language != 'en':
+            raise Refused('A translated edit needs its render ticket')
         with lock(root/'.lock', shared=True):
             # As each translated render's fork does (``_child``): the managed
             # hooks install their per-build state here.
             app.events.emit('builder-inited')
+            if proof is not None and app._translation_render_documents:
+                # A catalogue generation is pending: native Sphinx renders it.
+                raise Refused('A translation generation is pending')
             published = publish_edit(app, doc, old, new, stage, environment)
-        print(f'MIHR English edit published {doc}: {published.paragraphs} paragraph(s), '
-              f'{published.milliseconds:.1f} ms', flush=True)
+        print(f'MIHR English edit published {app.config.language} {doc}: {published.paragraphs} '
+              f'paragraph(s), {published.milliseconds:.1f} ms', flush=True)
         status = 0
     except Refused as exc:
-        print(f'MIHR English edit refused for {doc}: {exc}', flush=True)
+        print(f'MIHR English edit refused for {app.config.language} {doc}: {exc}', flush=True)
         status = ENGLISH_REFUSED
     except BaseException:
         import traceback
@@ -804,7 +835,7 @@ def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environme
         os._exit(status)
 
 
-def _work_english(channel):
+def _work_english(channel, code='en'):
     import sphinx
     from sphinx.util.docutils import docutils_namespace, patch_docutils
     from resources.prepared_tree import managed_root
@@ -815,11 +846,13 @@ def _work_english(channel):
         raise RuntimeError('The English renderer is qualified only for Sphinx 9.1.0')
     config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
     root = managed_root(config.project_root, config.build_root)
-    record = config.for_language('en')
-    inputs = _EnglishInputs.of(config, root, record)
+    record = config.for_language(code)
+    if record.is_translated and config.environment_git_authoritative:
+        raise RuntimeError('English edits of a translation need environment pins (increment T2)')
+    inputs = _EnglishInputs.of(config, root, record, code)
 
     with patch_docutils(config.source_dir), docutils_namespace(), channel.makefile('rb') as stream:
-        app = _start_english(config, root, record, inputs)
+        app = _start_english(config, root, record, inputs, code)
         captures = _english_captures(app)
         if not inputs.current():
             raise RuntimeError('The English environment changed while its sources were captured')
@@ -836,11 +869,11 @@ def _work_english(channel):
                     raise OSError('no captured source')
                 new = catalogue_capture.read(Path(app.env.doc2path(doc)))
             except (OSError, RuntimeError) as exc:
-                print(f'MIHR English edit refused for {doc}: {exc}', flush=True)
+                print(f'MIHR English edit refused for {code} {doc}: {exc}', flush=True)
                 _send(channel, {'status': ENGLISH_REFUSED})
                 return
             status = _publish_english_in_fork(channel, app, root, doc, old, new, Path(request['stage']),
-                                              inputs.environment)
+                                              inputs.environment, request.get('proof'))
             _send(channel, {'status': status})
             if status:
                 return  # the watcher renders natively and starts a new renderer
@@ -854,6 +887,6 @@ def _work_english(channel):
 if __name__ == '__main__':
     with socket.socket(fileno=int(sys.argv[2])) as connection:
         if sys.argv[1] == '--english':
-            _work_english(connection)
+            _work_english(connection, sys.argv[3])
         else:
             _work(sys.argv[1], connection)
