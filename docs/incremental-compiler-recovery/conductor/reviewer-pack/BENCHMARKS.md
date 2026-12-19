@@ -598,6 +598,29 @@ At `1857d2a0`, same lane.
   native finish 142) and the receipt acknowledgements (about 65 file and 65
   directory syncs each), which are separate durable acknowledgements.
 
+### English RST edits: the timings depend on save spacing (P93-P94)
+
+The MIHR timings for English edits (ENGLISH-RST §6h) **hold only when saves
+are about 3 s or more apart** (review of f257bbf32). After a native render
+the watcher discards its warm renderers and starts new ones once it is
+idle; a renderer started after the next save cannot capture the edited
+page's previous source, so that edit renders natively.
+
+Reduced Manual, `interface/selecting`, `NONAUTH=1` (pickled environment),
+build root `build/tests-t2`, medians of rounds 1 onward, visible ms:
+
+| Run | Save spacing | Prime rule | en | vi | fr | Route |
+| --- | --- | --- | --- | --- | --- | --- |
+| 32 | `PAUSE=3` | one idle second | 479-505 | 1,042-1,154 | 1,218-1,387 | MIHR in every language |
+| 31 | `PAUSE=1` | one idle second | 2,540-2,574 | 4,812-4,937 | 4,991-5,129 | native |
+| 34 | `PAUSE=1` | 0.25 s gap (P94) | 1,283-1,592 | 2,849-3,139 | 3,030-3,321 | en and fr MIHR, vi native ("no captured source") |
+
+`PAUSE` is the wait after every language is visible, so rounds are further
+apart than the pause. With saves about a second apart, the gap change helps
+but does not reach the 3 s figures: priming, the previous round's
+background work and the edit compete. Capturing a page's source before it
+is saved again (a resident capture) is the remaining step.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain

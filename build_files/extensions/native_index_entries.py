@@ -39,13 +39,30 @@ class _Parsed:
         return self.frozen
 
 
+# Checked against Sphinx 9.1. The extension relies on these private names;
+# if a later Sphinx lacks one, the build stops instead of changing silently.
+SPHINX_TESTED = (9, 1)
+_BUILDER_NAMES = ('load_indexer', 'dump_search_index')
+_INDEXER_NAMES = ('_index_entries', '_mapping', '_title_mapping', 'formats', 'load')
+
+
+def _require(owner, names) -> None:
+    missing = [name for name in names if not hasattr(owner, name)]
+    if missing:
+        import sphinx
+        raise RuntimeError(f'native_index_entries was checked against Sphinx {SPHINX_TESTED}, '
+                           f'and Sphinx {sphinx.__version__} lacks {missing}')
+
+
 def restore(indexer, frozen, keep) -> int:
-    """Put back the index entries of the pages in *keep* from *frozen*; return how many pages gained them.
+    """Set the index entries of the pages in *keep* from *frozen*; return how many pages hold entries.
 
     ``freeze`` writes each entry under its lower-cased text with the page's
     position, the target id and ``main_entry == 'main'``; the restored tuples
-    freeze to the same values. Pages Sphinx writes again are left to ``feed``,
-    and a page already holding entries (a warm process) is left as it is.
+    freeze to the same values. Kept pages always take what the loaded index
+    holds, as Sphinx does for their titles and terms, even in a warm process
+    whose memory may hold an older version (review of f257bbf32). Pages
+    Sphinx writes again are left to ``feed``.
     """
     if not isinstance(frozen, dict) or not isinstance(frozen.get('indexentries'), dict):
         return 0
@@ -56,23 +73,46 @@ def restore(indexer, frozen, keep) -> int:
             doc = names[position]
             if doc in keep:
                 found.setdefault(doc, set()).add((entry, target, 'main' if main else ''))
-    restored = 0
-    for doc in sorted(found):
-        if doc not in indexer._index_entries:
+    for doc in keep:
+        if doc in found:
             indexer._index_entries[doc] = sorted(found[doc])
-            restored += 1
-    return restored
+        else:
+            indexer._index_entries.pop(doc, None)
+    return len(found)
+
+
+def before_dump(indexer) -> None:
+    """Make an incremental index freeze as a clean build's does.
+
+    A clean build feeds pages in sorted order, and ``freeze`` lists each
+    term's references in the order of ``_index_entries``: restored pages
+    come first otherwise, so order it by page. ``prune`` leaves empty term
+    lists for words no page holds any more, which a clean build never
+    writes: drop them (owner: the clean build is the reference; deleted
+    entries are removed).
+    """
+    entries = sorted(indexer._index_entries.items())
+    indexer._index_entries.clear()
+    indexer._index_entries.update(entries)
+    for mapping in (indexer._mapping, indexer._title_mapping):
+        for word in [word for word, pages in mapping.items() if not pages]:
+            del mapping[word]
 
 
 def _install(app) -> None:
     builder = app.builder
-    # A prewarmed renderer emits builder-inited again for each render.
-    if not hasattr(builder, 'load_indexer') or getattr(builder.load_indexer, 'keeps_index_entries', False):
+    from sphinx.builders.html import StandaloneHTMLBuilder
+    if not isinstance(builder, StandaloneHTMLBuilder):
         return
-    load_indexer = builder.load_indexer
+    # A prewarmed renderer emits builder-inited again for each render.
+    if getattr(builder.load_indexer, 'keeps_index_entries', False):
+        return
+    _require(builder, _BUILDER_NAMES)
+    load_indexer, dump_search_index = builder.load_indexer, builder.dump_search_index
 
     def load_with_index_entries(docnames):
         indexer = builder.indexer
+        _require(indexer, _INDEXER_NAMES)
         parsed = None
 
         def load(stream, format):
@@ -94,8 +134,14 @@ def _install(app) -> None:
         if parsed is not None:
             restore(indexer, parsed.frozen, set(env.all_docs).difference(docnames))
 
+    def dump_as_clean_build():
+        if builder.indexer is not None:
+            before_dump(builder.indexer)
+        dump_search_index()
+
     load_with_index_entries.keeps_index_entries = True
     builder.load_indexer = load_with_index_entries
+    builder.dump_search_index = dump_as_clean_build
 
 
 def setup(app):

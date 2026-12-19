@@ -941,6 +941,45 @@ run28 (`BUILD=build/tests-t1`, a new build root; `BASEWAIT=9`;
     startup floor behaved the same as run32. The exemption was therefore
     not needed, and it was not committed.
 
+  **Review of f257bbf32 (LEDGER P95).** The first fix kept every entry but
+  was not byte-identical to a clean build:
+  - When an edited page shares an index term with a kept page, the term's
+    references came out in another order, because restored pages entered
+    `_index_entries` first. The unit tests sorted the references before
+    comparing, and the live page has no index entries, so neither caught
+    it.
+  - The extension now also wraps `dump_search_index`. It orders
+    `_index_entries` by page, as a clean build feeds them, and drops the
+    empty term lists `prune` leaves for words no page holds any more. The
+    owner's reference is the clean build, and deleted entries are removed.
+  - Kept pages always take their entries from the loaded `searchindex.js`,
+    even in a warm process, so correctness no longer depends on the
+    watcher discarding renderers after a native render.
+  - Missing private names (`load_indexer`, `dump_search_index`,
+    `_index_entries`, `_mapping`, `_title_mapping`, `formats`) stop the
+    build with the Sphinx version checked (9.1).
+  - The tests now compare `searchindex.js` byte for byte with a clean build
+    of the same sources, in en, vi and fr, serially and with `-j 4`. The
+    catalogues translate an index entry (`gettext_additional_targets =
+    ['index']`) and a glossary term. The cases are an edit of a page
+    sharing a term, an edit of the entries, a changed translation of both,
+    a removal, an addition and a warm process's stale memory.
+  - Negative controls: without the ordering, the shared-term cases fail;
+    without dropping empty terms, the removal cases fail; native Sphinx
+    alone loses the entries.
+
+  **Upstream.** This is Sphinx issue
+  [#12599](https://github.com/sphinx-doc/sphinx/issues/12599) ("indexentries
+  section missing results from search index following non-fresh project
+  rebuild"). Pull request
+  [#14877](https://github.com/sphinx-doc/sphinx/pull/14877) ("preserve index
+  entries across incremental HTML rebuilds") is open. Both were found by the
+  reviewer through GitHub search; their contents have not been read here.
+  Two points to check against #14877: whether it restores the entries in a
+  clean build's page order, and the separate empty-term-list behaviour of
+  `prune`. Once a released Sphinx carries the fix, this extension can be
+  removed for that version; the version check shows when.
+
 ### 6h-3. B: the English (and T1) environment Git baseline
 
 After a successful English edit (English or T1), the watcher no longer
