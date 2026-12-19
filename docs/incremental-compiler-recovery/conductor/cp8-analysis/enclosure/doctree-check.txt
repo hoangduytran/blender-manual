@@ -1,0 +1,14 @@
+== old
+line 333 translated True rawsource 'IK Start (Extra) :guilabel:`Optional`'
+  marker {'data-reading-hint': '(Optional)', 'data-reading-hint-offset': '45', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Optional'}
+  structure: [('#text', 'Đầu IK (Bổ Sung) [IK Start (Extra)] ', None), ('inline', 'Tùy Chọn (Optional)', ['guilabel'])]
+line 340 translated True rawsource 'IK End (Extra) :guilabel:`Optional`'
+  marker {'data-reading-hint': '(Optional)', 'data-reading-hint-offset': '44', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Optional'}
+  structure: [('#text', 'Đuôi IK (Bổ Sung) [IK End (Extra)] ', None), ('inline', 'Tùy Chọn (Optional)', ['guilabel'])]
+== new
+line 333 translated True rawsource 'IK Start (Extra) :guilabel:`Optional`'
+  marker {'data-reading-hint': '[IK Start (Extra)]', 'data-reading-hint-offset': '17', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'IK Start (Extra)'}
+  structure: [('#text', 'Đầu IK (Bổ Sung) [IK Start (Extra)] ', None), ('inline', 'Tùy Chọn (Optional)', ['guilabel'])]
+line 340 translated True rawsource 'IK End (Extra) :guilabel:`Optional`'
+  marker {'data-reading-hint': '[IK End (Extra)]', 'data-reading-hint-offset': '18', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'IK End (Extra)'}
+  structure: [('#text', 'Đuôi IK (Bổ Sung) [IK End (Extra)] ', None), ('inline', 'Tùy Chọn (Optional)', ['guilabel'])]

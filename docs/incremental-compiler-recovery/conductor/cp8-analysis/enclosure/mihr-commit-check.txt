@@ -1,0 +1,9 @@
+vi commit d7a7f65bfd1e38f958b063493467c7b5988be7b2 REPEAT files 113 prefix '' 2026-12-19 04:07:31 +0000 Environment generation 12
+  vi files byte-identical to fresh old/new extraction: 112 different: 0 missing: 0
+  STORED english row: ["f5ba71fbb27adb33", "manual/addons/rigify/rig_features.rst", 333, "term", "IK Start (Extra) :guilabel:`Optional`", "addons/rigify/rig_features.html", "spline-tentacle", false]
+  STORED msgstr: "Đầu IK (Bổ Sung) [IK Start (Extra)] Tùy Chọn (Optional)" ordinal 51
+  STORED english row: ["53815fd3dc9ccdec", "manual/addons/rigify/rig_features.rst", 340, "term", "IK End (Extra) :guilabel:`Optional`", "addons/rigify/rig_features.html", "spline-tentacle", false]
+  STORED msgstr: "Đuôi IK (Bổ Sung) [IK End (Extra)] Tùy Chọn (Optional)" ordinal 53
+  fields ['id', 'source_path', 'source_line', 'node_tagname', 'msgid', 'page', 'section_id', 'is_glossary'] schema 1
+fr commit 0b4fc6e47ce428c79632a546f2888d16e4e06a49 REPEAT files 113 prefix '' 2026-12-19 04:07:29 +0000 Environment generation 12
+  fr files byte-identical to fresh old/new extraction: 112 different: 0 missing: 0

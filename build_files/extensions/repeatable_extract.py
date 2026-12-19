@@ -43,7 +43,6 @@ from common.constants import (  # type: ignore[import-not-found]
 # docutils marks a translated node with node['translated'] == True.
 TRANSLATED_FLAG = "translated"
 
-_NOT_FOUND = -1            # str.find / rfind: no match
 # A bracket shorter than this (normalised) is too short to stand for part of a msgid.
 _MIN_FRAGMENT_CHARS = 4
 
@@ -218,15 +217,51 @@ def split_terminal_group(text: str) -> "tuple[str, str] | None":
     return None
 
 
-def _is_inside_outer_group(text: str, start: int, end: int) -> bool:
-    """True when ``text[start:end]`` is enclosed by another hint delimiter pair."""
+def _matched_delimiter_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Return the ``(start, end)`` span of every matched hint delimiter pair in *text*.
+
+    Each pair of :data:`HINT_BRACKET_PAIRS` is matched on its own stack: a
+    closing delimiter closes the innermost still-open delimiter of the same
+    pair, so ``(x) y [z] (w)`` yields three separate spans and ``(a (b) c)``
+    yields ``(b)`` inside ``(a ... c)``. ``end`` is one past the closing
+    delimiter, so ``text[start:end]`` is the whole group.
+
+    Malformed text is handled conservatively, by structure alone:
+
+    * an unmatched delimiter (``(x``, ``x)``, the first ``(`` of ``((x)``)
+      forms no span and therefore encloses nothing;
+    * pairs of different kinds that cross (``(x [y) z]``) are both spans,
+      but neither contains the other.
+
+    This is the pairing :func:`_iter_hint_groups` already uses for one
+    group (an opener with the next closer of its pair, nothing of that pair
+    between), extended to the whole text, so a group and the pairs that may
+    enclose it are delimited by the same rule.
+    """
+    spans: list[tuple[int, int]] = []
     for open_char, close_char in HINT_BRACKET_PAIRS:
-        outer_open = text.rfind(open_char, 0, start)
-        outer_close = text.find(close_char, end)
-        is_enclosed = outer_open != _NOT_FOUND and outer_close != _NOT_FOUND
-        if is_enclosed:
-            return True
-    return False
+        open_indices: list[int] = []
+        for index, char in enumerate(text):
+            if char == open_char:
+                open_indices.append(index)
+            elif char == close_char and open_indices:
+                spans.append((open_indices.pop(), index + 1))
+    return tuple(spans)
+
+
+def _is_inside_outer_group(
+    spans: tuple[tuple[int, int], ...], start: int, end: int
+) -> bool:
+    """True when a matched delimiter pair strictly contains ``text[start:end]``.
+
+    *spans* are the matched pairs of the text (:func:`_matched_delimiter_spans`).
+    The group's own pair is not an enclosure, and neither is an independent
+    or adjacent pair: in ``(x) y [z] (w)`` the ``(`` of ``(x)`` and the ``)``
+    of ``(w)`` belong to different pairs, so ``[z]`` is not enclosed.
+    """
+    return any(
+        outer_start < start and end < outer_end for outer_start, outer_end in spans
+    )
 
 
 def _iter_hint_groups(text: str) -> Iterator[_HintGroup]:
@@ -234,11 +269,12 @@ def _iter_hint_groups(text: str) -> Iterator[_HintGroup]:
 
     Scans *text* for each delimiter pair of :data:`HINT_BRACKET_PAIRS`,
     pairing each opening delimiter with the next closing one. A group is
-    kept when its bracket holds neither delimiter of its pair, it is not
-    enclosed by another delimiter pair (:func:`_is_inside_outer_group`),
+    kept when its bracket holds neither delimiter of its pair, no matched
+    delimiter pair strictly contains it (:func:`_is_inside_outer_group`),
     and both its lead (all text before it) and its bracket are non-blank.
     """
     groups: list[_HintGroup] = []
+    spans = _matched_delimiter_spans(text)
     for open_char, close_char in HINT_BRACKET_PAIRS:
         search_from = 0
         while True:
@@ -250,7 +286,7 @@ def _iter_hint_groups(text: str) -> Iterator[_HintGroup]:
                 break
             bracket = text[open_index + 1 : close_index]
             is_nested = open_char in bracket or close_char in bracket
-            is_enclosed = _is_inside_outer_group(text, open_index, close_index + 1)
+            is_enclosed = _is_inside_outer_group(spans, open_index, close_index + 1)
             lead = text[:open_index]
             has_valid_parts = bool(bracket.strip()) and bool(lead.strip())
             is_terminal_group = not is_nested and not is_enclosed and has_valid_parts

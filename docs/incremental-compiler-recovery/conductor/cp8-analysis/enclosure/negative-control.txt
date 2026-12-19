@@ -1,0 +1,11 @@
+independent (x) y [z] (w) / z -> None
+independent same kind / Mask -> None
+adjacent (x)[Mask](y) -> None
+unmatched ( [Mask] (x) -> None
+mixed [Mask] (ghi chú) -> TerminalHint(lead='Lọc ', bracket='Mask', side=<HintSide.ENGLISH_BRACKET: 'english_bracket'>, trailing=' (ghi chú)', source='Mask', exact=True)
+old enclosure (x) y [z] (w) [z] -> True
+FAILED test_neg.py::test_independent_middle_group_is_hint_when_it_matches - a...
+FAILED test_neg.py::test_independent_middle_group_same_kind_is_hint - assert ...
+FAILED test_neg.py::test_adjacent_groups_are_independent - assert None is not...
+FAILED test_neg.py::test_unmatched_opener_before_independent_pair_does_not_enclose
+4 failed, 5 passed, 36 deselected in 0.20s

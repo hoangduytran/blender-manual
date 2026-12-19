@@ -1,0 +1,42 @@
+vi marked nodes old 2125 new 2127 unchanged 2119 changed 8
+ doc addons/node_wrangler | source addons/node_wrangler.rst line 529 | tag paragraph
+   msgid: ':menuselection:`Add --> Input` for :guilabel:`Compositor`,\nor :menuselection:`Add --> Texture` for :guilabel:`Shader`'
+   text : 'Thêm (Add) ‣ Đầu Vào (Input) cho Trình Tổng Hợp (Compositor) hoặc Thêm (Add) ‣ Chất Liệu (Texture) cho Bộ Tô Bóng (Shader)'
+   old  : {'data-reading-hint': '(Shader)', 'data-reading-hint-offset': '114', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Shader'}
+   new  : {'data-reading-hint': '(Input)', 'data-reading-hint-offset': '21', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Input'}
+ doc addons/node_wrangler | source addons/node_wrangler.rst line 544 | tag paragraph
+   msgid: ':menuselection:`Add --> Input Add Image Sequence` for :guilabel:`Compositor`,\nor :menuselection:`Add --> Texture Add Image Sequence` for :guilabel:`Shader`'
+   text : 'Thêm (Add) ‣ Đầu Vào Thêm Trình Tự Hình Ảnh (Input Add Image Sequence) dành cho Trình Tổng Hợp (Compositor) hoặc Thêm (Add) ‣ Chất Liệu Thêm Trình Tự Hình Ảnh (Texture Add Image Sequence) dành cho Bộ Tô Bóng (Shader)'
+   old  : {'data-reading-hint': '(Shader)', 'data-reading-hint-offset': '208', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Shader'}
+   new  : {'data-reading-hint': '(Input Add Image Sequence)', 'data-reading-hint-offset': '44', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Input Add Image Sequence'}
+ doc addons/rigify/metarigs | source addons/rigify/metarigs.rst line 55 | tag paragraph
+   msgid: ':menuselection:`Add --> Armature --> Single Bone`'
+   text : 'Thêm (Add) ‣ Khung Rối (Armature) ‣ Xương Đơn (Single Bone)'
+   old  : {'data-reading-hint': '(Single Bone)', 'data-reading-hint-offset': '46', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Single Bone'}
+   new  : {'data-reading-hint': '(Armature)', 'data-reading-hint-offset': '23', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Armature'}
+ doc addons/rigify/rig_features | source addons/rigify/rig_features.rst line 333 | tag term
+   msgid: 'IK Start (Extra) :guilabel:`Optional`'
+   text : 'Đầu IK (Bổ Sung) [IK Start (Extra)] Tùy Chọn (Optional)'
+   old  : {'data-reading-hint': '(Optional)', 'data-reading-hint-offset': '45', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Optional'}
+   new  : {'data-reading-hint': '[IK Start (Extra)]', 'data-reading-hint-offset': '17', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'IK Start (Extra)'}
+ doc addons/rigify/rig_features | source addons/rigify/rig_features.rst line 340 | tag term
+   msgid: 'IK End (Extra) :guilabel:`Optional`'
+   text : 'Đuôi IK (Bổ Sung) [IK End (Extra)] Tùy Chọn (Optional)'
+   old  : {'data-reading-hint': '(Optional)', 'data-reading-hint-offset': '44', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Optional'}
+   new  : {'data-reading-hint': '[IK End (Extra)]', 'data-reading-hint-offset': '18', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'IK End (Extra)'}
+ doc addons/scene_gltf2 | source addons/scene_gltf2.rst line 1210 | tag paragraph
+   msgid: 'Optional backwards compatibility for non-standard render engines. Applies to lights.\nStandard: Physically-based glTF lighting units (cd, lx, nt).\nUnitless: Non-physical, unitless lighting. Useful when exposure controls are not available\nRaw (Deprecated): Blender lighting strengths with no conversion'
+   text : 'Tùy chọn cho phép khả tương thích ngược (về các bản cũ) cho các động cơ kết xuất phi chuẩn. Áp dụng cho các nguồn sáng. Tiêu Chuẩn: Đơn vị chiếu sáng glTF dựa trên vật lý (cd, lx, nt). Phi Đơn Vị: Ánh sáng phi vật lý, phi đơn vị. Hữu ích khi không có các điều khiển phơi sáng khả dụng Dạng Thô (Lỗi Thời): Cường độ chiếu sáng của Blender, không chuyển đổi'
+   old  : None
+   new  : {'data-reading-hint': '(cd, lx, nt)', 'data-reading-hint-offset': '171', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'cd, lx, nt'}
+ doc addons/scene_gltf2 | source addons/scene_gltf2.rst line 196 | tag paragraph
+   msgid: 'If you enable Shader Editor Add-ons in preferences, you will be able to add this custom node group from Menu:\nAdd > Output > glTF Material Output'
+   text : 'Nếu bật Các Trình Bổ Sung cho Trình Biên Soạn Bộ Tô Bóng trong cài đặt sở thích thì bạn có thể thêm nhóm nút tùy chỉnh này từ trình đơn: Thêm (Add) > Đầu Ra (Output) > Đầu Ra Nguyên Vật Liệu glTF (glTF Material Output)'
+   old  : {'data-reading-hint': '(glTF Material Output)', 'data-reading-hint-offset': '196', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'glTF Material Output'}
+   new  : {'data-reading-hint': '(Output)', 'data-reading-hint-offset': '157', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'Output'}
+ doc addons/scene_gltf2 | source addons/scene_gltf2.rst line 954 | tag paragraph
+   msgid: 'Optional backwards compatibility for non-standard render engines. Applies to lights.\nStandard: Physically-based glTF lighting units (cd, lx, nt).\nUnitless: Non-physical, unitless lighting. Useful when exposure controls are not available\nRaw (Deprecated): Blender lighting strengths with no conversion'
+   text : 'Tùy chọn cho phép khả tương thích ngược (về các bản cũ) cho các động cơ kết xuất phi chuẩn. Áp dụng cho các nguồn sáng. Tiêu Chuẩn: Đơn vị chiếu sáng glTF dựa trên vật lý (cd, lx, nt). Phi Đơn Vị: Ánh sáng phi vật lý, phi đơn vị. Hữu ích khi không có các điều khiển phơi sáng khả dụng Dạng Thô (Lỗi Thời): Cường độ chiếu sáng của Blender, không chuyển đổi'
+   old  : None
+   new  : {'data-reading-hint': '(cd, lx, nt)', 'data-reading-hint-offset': '171', 'data-reading-hint-side': 'english', 'data-reading-hint-source': 'cd, lx, nt'}
+fr marked nodes old 198 new 198 unchanged 198 changed 0

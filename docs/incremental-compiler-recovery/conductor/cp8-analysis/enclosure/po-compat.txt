@@ -1,0 +1,2 @@
+vi entries 1330 1330 identical (msgid, msgctxt, msgstr, locations, comments, flags): True | untranslated 44 | with msgctxt 0 | header comment differs only in revision: True
+fr entries 1330 1330 identical (msgid, msgctxt, msgstr, locations, comments, flags): True | untranslated 850 | with msgctxt 0 | header comment differs only in revision: True
