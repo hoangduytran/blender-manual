@@ -9,6 +9,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import pytest
+
 from docutils import nodes
 from sphinx.search import js_index
 
@@ -97,6 +99,10 @@ def test_additions_journal_must_be_a_valid_empty_list(tmp_path):
     assert not _supported(app)
 
 
+_C3D = 'C3d: single lane unreachable since C3c; ported in C3b'
+
+
+@pytest.mark.skip(reason=_C3D)
 class AuthoritativeMIHRNativeTests(unittest.TestCase):
     make_catalog = fixture.NativeIdentityTests.make_catalog
     write = fixture.NativeIdentityTests.write

@@ -23,10 +23,8 @@ from translations.compiler_keys import CompilationMode, PendingStateKey, Receipt
 from translations.compiler_receipt import (
     PENDING_MO, input_signature, safe_slug,
 )
-from translations.mihr_keys import InputKey, NATIVE_INDEX, OutputKey, ProofFormat, ProofKey
-from translations.pending_invalidations import (
-    FIELD, FRAGMENT_BASE, acknowledge_locked, render_lock, render_snapshot_locked,
-)
+from translations.mihr_keys import InputKey, OutputKey, ProofKey
+from translations.pending_invalidations import FIELD, FRAGMENT_BASE, render_snapshot_locked
 
 
 MIHR_DURABLE_RENDER = 'BF_MIHR_DURABLE_RENDER'
@@ -35,7 +33,6 @@ PROOF_FILE = 'document-state.json'
 
 
 _CHANGED_DURING_RECONCILIATION = 'The PO, MO or source changed during MIHR reconciliation'
-_CHANGED_BEFORE_ACKNOWLEDGEMENT = 'MIHR inputs or durable outputs changed before acknowledgement'
 
 
 def multidoc_enabled():
@@ -183,70 +180,3 @@ class ReconciliationProof:
             ProofKey.TICKET: asdict(self.ticket), ProofKey.INPUTS: self.inputs, ProofKey.SOURCES: self.sources,
             ProofKey.OUTPUTS: after, ProofKey.DEPENDENT_HTML: dependent_html,
         }), encoding='utf-8')
-
-
-def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environment=False, partial=False):
-    """Consume a successful native proof under the same lock as the compiler.
-
-    *partial*: the eligible part of a per-document-fallback generation (multi-document proofs only).
-    """
-    try:
-        if tuple(completed) != ticket.documents:
-            raise RuntimeError('Missing native HTML proof for the MIHR ticket')
-        state = json.loads((directory / PROOF_FILE).read_text(encoding='utf-8'))
-        expected = {**asdict(ticket), 'documents': list(ticket.documents)}
-        if state[ProofKey.TICKET] != expected:
-            raise RuntimeError('MIHR document state proof belongs to a different ticket')
-        is_multi_document = state.get(ProofKey.FORMAT) == ProofFormat.MULTI
-        if partial and not is_multi_document:
-            raise RuntimeError('Only a multi-document generation can be acknowledged in part')
-        with render_lock(cfg):
-            if is_multi_document:
-                from translations.mihr_multi_proof import acknowledge_multi_locked
-
-                acknowledge_multi_locked(cfg, ticket, completed, state, native_environment=native_environment,
-                                         partial=partial)
-                return
-            current_outputs = {key: file_version(path) for key, path in outputs(cfg, _document(ticket)).items()}
-            dependent_html = state[ProofKey.DEPENDENT_HTML]
-            has_valid_dependents = isinstance(dependent_html, dict) and all(safe_slug(doc) for doc in dependent_html)
-            if not has_valid_dependents:
-                raise RuntimeError('Invalid MIHR dependent HTML proof')
-            current_dependents = {
-                doc: file_version(cfg.record.output_dir / (doc + HTML_SUFFIX)) for doc in dependent_html
-            }
-            if ProofKey.NATIVE_INDEX in state:
-                _check_authoritative_artifacts(cfg, state)
-            _check_single_proof_current(cfg, ticket, state, current_outputs, dependent_html != current_dependents)
-            acknowledge_locked(cfg, ticket, completed, success=True,
-                               fragment_base=state.get(ProofKey.FRAGMENT_BASE), native_environment=native_environment)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise ReconciliationError('Missing or invalid durable MIHR document state proof') from exc
-    except RuntimeError as exc:
-        raise ReconciliationError(str(exc)) from exc
-
-
-def _check_authoritative_artifacts(cfg, state):
-    """An authoritative proof's search index and QA files are still the versions it recorded."""
-    index = state[ProofKey.NATIVE_INDEX]
-    qa = state[ProofKey.QA]
-    has_valid_qa = isinstance(qa, dict) and all(safe_slug(name) for name in qa)
-    if not has_valid_qa:
-        raise RuntimeError('Invalid authoritative MIHR QA proof')
-    out = cfg.record.output_dir
-    index_changed = index is not None and index != file_version(out / NATIVE_INDEX)
-    if index_changed or qa != {name: file_version(out / name) for name in qa}:
-        raise RuntimeError('Authoritative MIHR search or QA state changed before acknowledgement')
-
-
-def _check_single_proof_current(cfg, ticket, state, outputs, dependents_changed):
-    """A single-document proof's outputs, sources and inputs are still the ones it recorded.
-
-    Checked in turn: a later check may raise when an earlier one already failed.
-    """
-    if dependents_changed or state[ProofKey.OUTPUTS] != outputs:
-        raise RuntimeError(_CHANGED_BEFORE_ACKNOWLEDGEMENT)
-    if state[ProofKey.SOURCES] != source_versions(cfg.srcdir, state[ProofKey.SOURCES]):
-        raise RuntimeError(_CHANGED_BEFORE_ACKNOWLEDGEMENT)
-    if state[ProofKey.INPUTS] != _inputs(cfg, ticket):
-        raise RuntimeError(_CHANGED_BEFORE_ACKNOWLEDGEMENT)

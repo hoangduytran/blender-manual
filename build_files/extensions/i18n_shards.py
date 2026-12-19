@@ -15,6 +15,7 @@ import os
 from contextlib import ExitStack
 from pathlib import Path
 
+from sphinx.transforms import SphinxTransform
 from sphinx.util import logging
 
 from common.constants import (  # type: ignore[import-not-found]
@@ -60,6 +61,8 @@ _INPUT_SIGNATURE = "input_signature"
 _FINISH_PRIORITY = 999
 _LAST_PRIORITY = 10000
 _FIRST_PRIORITY = 0
+# Priority of the occurrence capture: just before Sphinx's Locale transform (20).
+_CAPTURE_PRIORITY = 19
 
 
 def _env_flag(name: str) -> bool:
@@ -229,10 +232,45 @@ def _write_translation_first(builder, document, reconciliation=None):
     builder.write_documents = write_documents
 
 
+class CaptureFragmentSource(SphinxTransform):
+    """Capture a durable render's native gettext occurrences before the Locale transform.
+
+    The occurrences of each document are what :class:`MultiDocumentProof`
+    binds to the native page after it is written (``confirm``). Nothing is
+    captured when the render holds no proof (``RenderAppAttr.MIHR_MULTI``).
+    """
+
+    default_priority = _CAPTURE_PRIORITY
+
+    def apply(self, **kwargs):
+        """Hand the document's doctree, as read before translation, to the render's proof."""
+        multi = getattr(self.app, RenderAppAttr.MIHR_MULTI.value, None)
+        if multi is not None:
+            multi.capture(self.env.current_document.docname, self.document)
+
+
 def _start_render(app):
+    """Open the render proof for a translated HTML build that acknowledges its ticket.
+
+    Runs on ``builder-inited`` when the coordinator set ``RENDER_PROOF_ENV``.
+    Under the compiler's render lock it writes the pending ticket and limits
+    Sphinx to the ticket's documents. A durable render (``MIHR_DURABLE_RENDER``)
+    gets a :class:`MultiDocumentProof` for its documents, whatever their number:
+    the one MIHR proof. A one-document ticket writes its page before the pages
+    Sphinx selects because of it when the render is durable or the coordinator
+    asked for the translated page first (``PRIORITIZE_TRANSLATED_PAGE``).
+
+    Raises:
+        RuntimeError: the builder is not a translated HTML builder, or a
+            prewarmed render finds the PO changed since its compilation.
+
+    Side effects:
+        Keeps the render lock open on the app (``RenderAppAttr.LOCK``) until
+        :func:`_finish_render`; sets ``RenderAppAttr.DOCUMENTS`` and, for a
+        durable render, ``MIHR_MULTI`` and ``MIHR_RECONCILIATION``.
+    """
     from common.build_config import MultiLanguageBuildConfig
-    from common.constants import ENV_BUILD_CONFIG, ENV_MIHR_FRAGMENT
-    from translations.mihr_reconciliation import multidoc_enabled
+    from common.constants import ENV_BUILD_CONFIG
     from translations.pending_invalidations import render_lock, render_snapshot_locked
     from translations.render_acknowledgement import (
         MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, write_ticket,
@@ -258,32 +296,20 @@ def _start_render(app):
         directory = Path(directory)
         write_ticket(directory, ticket)
         setattr(app, RenderAppAttr.DOCUMENTS.value, ticket.documents)
-        reconciliation = fragment = multi = None
+        multi = None
         if _env_flag(MIHR_DURABLE_RENDER):
-            if multidoc_enabled():
-                from translations.mihr_multi_proof import MultiDocumentProof
+            from translations.mihr_multi_proof import MultiDocumentProof
 
-                multi = reconciliation = MultiDocumentProof(app, cfg, directory, ticket, (receipt, ticket))
-                setattr(app, RenderAppAttr.MIHR_MULTI.value, multi)
-            else:
-                from translations.mihr_reconciliation import ReconciliationProof
-
-                reconciliation = ReconciliationProof(app, cfg, directory, ticket)
-                if _env_flag(ENV_MIHR_FRAGMENT):
-                    from translations.mihr_fragment import FragmentRender
-
-                    fragment = FragmentRender(app, reconciliation)
-                    setattr(app, RenderAppAttr.MIHR_FRAGMENT.value, fragment)
-            setattr(app, RenderAppAttr.MIHR_RECONCILIATION.value, reconciliation)
+            multi = MultiDocumentProof(app, cfg, directory, ticket, (receipt, ticket))
+            setattr(app, RenderAppAttr.MIHR_MULTI.value, multi)
+            setattr(app, RenderAppAttr.MIHR_RECONCILIATION.value, multi)
         if ticket.documents:
-            _record_page_writes(app.builder, directory, ticket.documents, reconciliation, fragment, multi=multi)
-        if multi is not None:
-            _write_translation_first(app.builder, None, reconciliation)
-        else:
-            is_single_document = len(ticket.documents) == 1
-            puts_page_first = reconciliation is not None or _env_flag(PRIORITIZE_TRANSLATED_PAGE)
-            if is_single_document and puts_page_first:
-                _write_translation_first(app.builder, ticket.documents[0], reconciliation)
+            _record_page_writes(app.builder, directory, ticket.documents, multi, multi=multi)
+        is_single_document = len(ticket.documents) == 1
+        puts_page_first = is_single_document and (multi is not None or _env_flag(PRIORITIZE_TRANSLATED_PAGE))
+        first = ticket.documents[0] if puts_page_first else None
+        if multi is not None or first is not None:
+            _write_translation_first(app.builder, first, multi)
         setattr(app, RenderAppAttr.LOCK.value, stack.pop_all())
 
 
@@ -355,8 +381,6 @@ def _serialization_finished(app, env):
 
 
 def setup(app):
-    from translations.mihr_fragment import CaptureFragmentSource
-
     app.add_transform(CaptureFragmentSource)
     app.connect(SphinxEvent.BUILDER_INITED, _start_render)
     app.connect(SphinxEvent.ENV_GET_OUTDATED, _env_get_outdated)

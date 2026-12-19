@@ -8,7 +8,7 @@ import json
 from typing import TYPE_CHECKING
 
 from common.constants import ENV_FLAG_ON, FILE_ENCODING, HTML_BUILDER_NAME
-from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, acknowledge_reconciled
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER
 from translations.mihr_profile import RenderProfile
 from translations.pending_invalidations import RenderTicket, acknowledge
 
@@ -108,6 +108,8 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
             raise RuntimeError("Translated Sphinx build left requested documents pending")
         with profile.span(ReceiptPhase.DURABLE_RECEIPT, generation=ticket.generation, language=code):
             if is_durable_render:
+                from translations.mihr_multi_proof import acknowledge_reconciled
+
                 acknowledge_reconciled(cfg, directory, ticket, completed, native_environment=recovering)
                 print(f'MIHR durable document state acknowledged {code} generation {ticket.generation}', flush=True)
             elif completed or recovering:
@@ -121,6 +123,7 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
 
 def acknowledge_partition(cfg: 'ShardRunConfig', directory: Path, code: str, profile: RenderProfile) -> None:
     """Acknowledge the eligible pages MIHR published; the refused ones stay pending for native Sphinx."""
+    from translations.mihr_multi_proof import acknowledge_reconciled
     from translations.mihr_multi_render import read_partition
 
     part = read_partition(directory)

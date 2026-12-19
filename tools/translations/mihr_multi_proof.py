@@ -22,9 +22,11 @@ from translations.mihr_keys import (
 )
 from translations.mihr_multi_occurrences import capture_occurrences, native_occurrences
 from translations.mihr_reconciliation import (
-    PROOF_FILE, incremental_changes, outputs, source_versions,
+    PROOF_FILE, ReconciliationError, incremental_changes, outputs, source_versions,
 )
-from translations.pending_invalidations import FIELD, FRAGMENT_BASE, acknowledge_locked, render_snapshot_locked
+from translations.pending_invalidations import (
+    FIELD, FRAGMENT_BASE, acknowledge_locked, render_lock, render_snapshot_locked,
+)
 
 
 MULTI_VERSION = 3
@@ -243,6 +245,49 @@ class MultiDocumentProof:
                     BaseKey.DOCUMENTS: {doc: {BaseKey.SOURCES: self.sources[doc], BaseKey.OUTPUTS: outputs[doc],
                                               BaseKey.PARAGRAPHS: table} for doc, table in self.paragraphs.items()}}
         self.write(outputs, environment, dependents, base=base, artifacts=artifacts)
+
+
+def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environment=False, partial=False):
+    """Consume a durable render's document state proof under the same lock as the compiler.
+
+    The proof is the one :class:`MultiDocumentProof` wrote in *directory*
+    (``PROOF_FILE``), for a generation of any number of documents. A proof in
+    any other format, such as the single-document proof of earlier releases,
+    is refused like a missing one: the coordinator then renders natively.
+
+    Parameters:
+        cfg: the language's ``ShardRunConfig``.
+        directory: the render proof directory.
+        ticket: the generation the render was given.
+        completed: the documents whose written HTML the render verified, in ticket order.
+        native_environment: the render rebuilt the environment natively (recovery).
+        partial: *ticket* is the eligible part of a per-document-fallback generation.
+
+    Raises:
+        ReconciliationError: ``'Missing or invalid durable MIHR document state proof'``
+            when the proof is missing, unreadable or not a multi-document proof;
+            otherwise the message of the check that failed. The ticket stays pending.
+
+    Side effects:
+        On success, acknowledges the generation (or its eligible part) in the
+        compiler receipt under the render lock.
+    """
+    try:
+        if tuple(completed) != ticket.documents:
+            raise RuntimeError('Missing native HTML proof for the MIHR ticket')
+        state = json.loads((directory / PROOF_FILE).read_text(encoding='utf-8'))
+        expected = {**asdict(ticket), 'documents': list(ticket.documents)}
+        if state[ProofKey.TICKET] != expected:
+            raise RuntimeError('MIHR document state proof belongs to a different ticket')
+        if state.get(ProofKey.FORMAT) != ProofFormat.MULTI:
+            raise ValueError('Not a multi-document MIHR proof')
+        with render_lock(cfg):
+            acknowledge_multi_locked(cfg, ticket, completed, state, native_environment=native_environment,
+                                     partial=partial)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ReconciliationError('Missing or invalid durable MIHR document state proof') from exc
+    except RuntimeError as exc:
+        raise ReconciliationError(str(exc)) from exc
 
 
 def acknowledge_multi_locked(cfg, ticket, completed, state, *, native_environment=False, partial=False):

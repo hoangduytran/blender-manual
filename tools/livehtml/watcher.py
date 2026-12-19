@@ -1155,8 +1155,9 @@ class LanguageRenders:
                 jobs = None
                 if ENV_TRACKED_DOCUMENTS in env:
                     jobs = SINGLE_JOB
-                is_multidocument = self.multidoc and 1 < len(pending) <= mihr_document_limit()
-                supported_count = len(pending) == 1 or is_multidocument
+                # One MIHR lane for any number of documents up to the bound.
+                fits_multi_lane = self.multidoc and 1 <= len(pending) <= mihr_document_limit()
+                supported_count = len(pending) == 1 or fits_multi_lane
                 if supported_count:
                     from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
                     env[PRIORITIZE_TRANSLATED_PAGE] = ENV_FLAG_ON

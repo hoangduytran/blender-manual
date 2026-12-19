@@ -14,6 +14,9 @@ from common.constants import ENV_MIHR_GROUPED
 from translations.mihr_reconciliation import ReconciliationError
 from translations.pending_invalidations import FRAGMENT_BASE, ticket
 
+# Every test of this module drives the single-document lane.
+pytestmark = pytest.mark.skip(reason='C3d: single lane unreachable since C3c; ported in C3b')
+
 
 class GroupFixture(baseline.AuthoritativeMIHRNativeTests):
     __test__ = False

@@ -5,6 +5,8 @@ import os
 import unittest
 from unittest.mock import patch
 
+import pytest
+
 from sphinx.application import ENV_PICKLE_FILENAME
 
 import test_render_acknowledgement_native as native
@@ -14,6 +16,9 @@ from test_gettext_identity_native import fingerprint
 from translations import compiler_receipt, pending_invalidations
 from translations.incremental_compiler import IncrementalCompiler
 from translations.render_acknowledgement import MIHR_DURABLE_RENDER, run_sphinx
+
+
+_C3D = 'C3d: single lane unreachable since C3c; ported in C3b'
 
 
 class NativeMIHRFragmentTests(unittest.TestCase):
@@ -118,6 +123,7 @@ class NativeMIHRFragmentTests(unittest.TestCase):
         self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ())
         self.assertEqual(self.state()['rendered_generation'], generation)
 
+    @pytest.mark.skip(reason=_C3D)
     def test_early_html_matches_native_output_before_doctree_acknowledgement(self):
         self.seed()
         old_doctree = self.doctree.read_bytes()
@@ -154,6 +160,7 @@ class NativeMIHRFragmentTests(unittest.TestCase):
         self.assertIn('Nội dung không bật thử nghiệm.', self.html().read_text(encoding='utf-8'))
         self.assertEqual(self.state()['rendered_generation'], job.generation)
 
+    @pytest.mark.skip(reason=_C3D)
     def test_process_exit_after_publication_keeps_native_reconciliation_pending(self):
         self.seed()
         old_doctree = self.doctree.read_bytes()
@@ -178,6 +185,7 @@ class NativeMIHRFragmentTests(unittest.TestCase):
         self.assertEqual(pending_invalidations.ticket(self.cfg).documents, ())
         self.assertEqual(self.state()['rendered_generation'], job.generation)
 
+    @pytest.mark.skip(reason=_C3D)
     def test_markup_uses_native_rendering(self):
         self.seed()
         job = self.change('*Nội dung có định dạng.*')
@@ -187,6 +195,7 @@ class NativeMIHRFragmentTests(unittest.TestCase):
         self.assert_fallback(job.generation)
         self.assertIn('<em>Nội dung có định dạng.</em>', self.html().read_text(encoding='utf-8'))
 
+    @pytest.mark.skip(reason=_C3D)
     def test_duplicate_paragraphs_use_native_rendering(self):
         self.seed(repeated=True)
         job = self.change('Nội dung lặp lại.')
@@ -196,6 +205,7 @@ class NativeMIHRFragmentTests(unittest.TestCase):
         self.assert_fallback(job.generation)
         self.assertEqual(self.html().read_text(encoding='utf-8').count('Nội dung lặp lại.'), 2)
 
+    @pytest.mark.skip(reason=_C3D)
     def test_resolved_class_and_matching_raw_html_cannot_seed_a_fragment(self):
         self.seed(extra_settings=(
             '\nobserve_setup = setup\n'
@@ -228,6 +238,7 @@ class NativeMIHRFragmentTests(unittest.TestCase):
         self.assertIn('<p class="resolved-translation">Nội dung mới.</p>', html)
         self.assertIn('<aside><p>Nội dung trước.</p>\n</aside>', html)
 
+    @pytest.mark.skip(reason=_C3D)
     def test_same_msgid_in_title_and_paragraph_uses_native_rendering(self):
         source = self.src / 'x.rst'
         source.write_text('Plain text.\n===========\n\nPlain text.\n', encoding='utf-8')
@@ -245,6 +256,7 @@ class NativeMIHRFragmentTests(unittest.TestCase):
         self.assertIn('<h1>Nội dung mới.', html)
         self.assertIn('<p>Nội dung mới.</p>', html)
 
+    @pytest.mark.skip(reason=_C3D)
     def test_changed_rst_uses_native_rendering(self):
         self.seed()
         job = self.change('Nội dung mới.')
@@ -258,6 +270,7 @@ class NativeMIHRFragmentTests(unittest.TestCase):
         self.assertIn('Nội dung mới.', html)
         self.assertIn('New source paragraph.', html)
 
+    @pytest.mark.skip(reason=_C3D)
     def test_unverified_html_uses_native_rendering(self):
         self.seed()
         job = self.change('Nội dung mới.')

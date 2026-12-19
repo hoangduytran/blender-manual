@@ -101,8 +101,6 @@ _ROOT = 'composition root (launcher, watcher)'
 ALLOWED_FEEDBACK_EDGES = {
     (T + 'mihr_reconciliation', T + 'mihr_authoritative'): ({FUNCTION}, {'native_baseline'}, Entry(
         _MIHR, 'C3', 'ReconciliationProof.finish -> native_baseline: single-document proof (retired)')),
-    (T + 'mihr_reconciliation', T + 'mihr_multi_proof'): ({FUNCTION}, {'acknowledge_multi_locked'}, Entry(
-        _MIHR, 'C3', 'acknowledge_reconciled dispatches multi-format proofs; becomes multi_proof-only')),
     (T + 'pending_invalidations', T + 'compiler_receipt'): (
         {FUNCTION}, {'CACHE_DEFERRED', 'read_previous', 'receipt_path'}, Entry(
         _COMPILER, 'C5', 'receipt read/rewrite inside pending; receipt I/O belongs to compiler_receipt')),
@@ -133,11 +131,9 @@ _KNOT = Entry(_COMPILER + ', ' + _MIHR, 'C5',
               '(report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
 _COMPOSITION = Entry(_ROOT, 'C5', 'resource modules reaching back into the watcher and launcher (edges C9, C10)')
 CYCLE_EDGES = {
-    # SCC of 21 modules, 63 edges
+    # SCC of 21 modules, 61 edges
     ('ext.i18n_shards', T + 'compiler_receipt'): ('function', _KNOT),
-    ('ext.i18n_shards', T + 'mihr_fragment'): ('function', _KNOT),
     ('ext.i18n_shards', T + 'mihr_multi_proof'): ('function', _KNOT),
-    ('ext.i18n_shards', T + 'mihr_reconciliation'): ('function', _KNOT),
     ('ext.i18n_shards', T + 'pending_invalidations'): ('function', _KNOT),
     ('ext.i18n_shards', T + 'render_acknowledgement'): ('function', _KNOT),
     ('ext.i18n_shards', T + 'smart_mo_compile'): ('function', _KNOT),
@@ -185,11 +181,14 @@ CYCLE_EDGES = {
     (T + 'mihr_multi_render', T + 'pending_invalidations'): ('top', _KNOT),
     (T + 'mihr_reconciliation', T + 'compiler_receipt'): ('top', _KNOT),
     (T + 'mihr_reconciliation', T + 'mihr_authoritative'): ('function', _KNOT),
-    (T + 'mihr_reconciliation', T + 'mihr_multi_proof'): ('function', _KNOT),
     (T + 'mihr_reconciliation', T + 'pending_invalidations'): ('top', _KNOT),
     (T + 'pending_invalidations', T + 'compiler_receipt'): ('function', _KNOT),
     (T + 'pending_invalidations', T + 'environment_authority'): ('function', _KNOT),
     (T + 'render_acknowledgement', T + 'environment_authority'): ('function', _KNOT),
+    (T + 'render_acknowledgement', T + 'mihr_multi_proof'): ('function', Entry('C5', 'C5',
+        'CP8 C3c moved acknowledge_reconciled to its owner mihr_multi_proof (multi-only); the acknowledgement '
+        'imports it at function level, pointing down, in place of its mihr_reconciliation import (R2); '
+        'it leaves with the C5 knot')),
     (T + 'render_acknowledgement', T + 'mihr_multi_render'): ('function', _KNOT),
     (T + 'render_acknowledgement', T + 'mihr_reconciliation'): ('top', _KNOT),
     (T + 'render_acknowledgement', T + 'pending_invalidations'): ('function+top', _KNOT),
@@ -403,7 +402,7 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
-    'ALLOWED_FEEDBACK_EDGES': 12, 'CYCLE_EDGES': 70, 'ALLOWED_FORWARDING': 6, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'ALLOWED_FEEDBACK_EDGES': 11, 'CYCLE_EDGES': 68, 'ALLOWED_FORWARDING': 6, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
     'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 29, 'RENAMES': 26, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }

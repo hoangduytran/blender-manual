@@ -1,25 +1,31 @@
 """Native coverage of the opt-in durable render acknowledgement gate.
 
-:class:`NativeMIHRReconciliationTests` runs on the single-document lane
-(``ReconciliationProof``). CP8 C3b ports every test to the multi lane
-(``MultiDocumentProof``) with each element locator: the subclasses at the end
-of the module set the lane's switches (``lane``) and keep every assertion.
+Since CP8 C3c every durable render takes the one MIHR proof
+(``MultiDocumentProof``). :class:`NativeMIHRReconciliationTests` runs it with
+no lane switch (the single-document lane's set-up, paragraph-table locator);
+the subclasses at the end of the module set the multi lane's switches
+(``lane``) for each element locator and keep every assertion.
 """
 
+from dataclasses import asdict
+import json
 from pathlib import Path
 import os
 import pickle
 import unittest
 from unittest.mock import patch
 
-import pytest
 from sphinx.application import ENV_PICKLE_FILENAME
 
 import test_render_acknowledgement_native as native
 from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
+from common.durability import file_version
 from test_gettext_identity_native import fingerprint
 from test_mihr_one_document_native import LANE_FLAGS, MARKERS, PARAGRAPH_TABLE
-from translations.pending_invalidations import ticket
+from translations.compiler_receipt import input_signature
+from translations.mihr_keys import InputKey, OutputKey, ProofKey
+from translations.mihr_reconciliation import PROOF_FILE, incremental_changes, source_versions
+from translations.pending_invalidations import render_lock, render_snapshot_locked, ticket
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER,
     RENDER_PROOF_ENV,
@@ -146,6 +152,46 @@ class NativeMIHRReconciliationTests(unittest.TestCase):
             self.render(mode='fail-sync')
         self.assertIn('Nội dung mới B.', self.html().read_text(encoding='utf-8'))
         self.assert_pending(self.pending)
+
+    def test_old_single_document_proof_is_refused_and_the_page_renders_natively(self):
+        """N2 (CP8 C3c): a proof in the retired single-document format is refused; native Sphinx renders the page.
+
+        The proof is what the single-document lane wrote (no ``format`` field)
+        for the current ticket, inputs, sources and outputs, so that lane's
+        acknowledgement would have accepted it. The one MIHR proof refuses it
+        as an invalid proof and the ticket stays pending; the native retry
+        (the coordinator's, here a durable render) renders and acknowledges it.
+        """
+        def render_with_old_proof(argv, env, *, check):
+            proof = Path(env[RENDER_PROOF_ENV])
+            self.html().write_text('<p>Nội dung mới B.</p>', encoding='utf-8')
+            write_ticket(proof, self.pending)
+            (proof / '0').touch()
+            with render_lock(self.cfg):
+                receipt, _ = render_snapshot_locked(self.cfg)
+            inputs = {InputKey.PO.value: input_signature(self.cfg.po_path),
+                      InputKey.MO.value: file_version(self.cfg.shard_lc_dir / 'x.mo'),
+                      InputKey.CHANGES.value: incremental_changes(receipt)}
+            outputs = {OutputKey.HTML.value: file_version(self.html()),
+                       OutputKey.DOCTREE.value: file_version(self.cfg.doctree_dir / 'x.doctree'),
+                       OutputKey.ENVIRONMENT.value: file_version(self.cfg.doctree_dir / ENV_PICKLE_FILENAME)}
+            sources = source_versions(self.src, ['x.rst', 'details.inc'])
+            (proof / PROOF_FILE).write_text(json.dumps({
+                ProofKey.FRAGMENT_BASE.value: None, ProofKey.TICKET.value: asdict(self.pending),
+                ProofKey.INPUTS.value: inputs, ProofKey.SOURCES.value: sources,
+                ProofKey.OUTPUTS.value: outputs, ProofKey.DEPENDENT_HTML.value: {},
+            }), encoding='utf-8')
+            return 0
+
+        with self.assertRaisesRegex(RuntimeError, 'Missing or invalid durable MIHR document state proof'):
+            run_sphinx(self.config, 'vi', [], {MIHR_DURABLE_RENDER: '1'}, render_with_old_proof,
+                       require_complete=True)
+        self.assert_pending(self.pending)
+        self.assertEqual(self.render(), 0)
+        self.assertEqual(ticket(self.cfg).documents, ())
+        self.assertEqual(self.state()['rendered_generation'], self.pending.generation)
+        self.assertEqual(self.last_doctrees, ['x.doctree'])
+        self.assertIn('Nội dung mới B.', self.html().read_text(encoding='utf-8'))
 
     def test_corrupt_managed_mo_cannot_acknowledge(self):
         shard = self.mo('x')
@@ -293,19 +339,10 @@ class NativeMIHRReconciliationTests(unittest.TestCase):
         self.assertEqual(self.state()['rendered_generation'], newer.generation)
 
 
-_PAGE_FIRST = ('C3c: the multi lane passes no page to _write_translation_first, so a one-document ticket does '
-               'not write its page before the dependent pages (capability c)')
-
-
 class MultiLaneParagraphTableReconciliationTests(NativeMIHRReconciliationTests):
     """The durable-proof gates on the multi lane (``MultiDocumentProof``), paragraph-table locator."""
 
     lane = {**dict.fromkeys(LANE_FLAGS, '1'), ENV_MIHR_MARKERS: PARAGRAPH_TABLE}
-
-    @pytest.mark.xfail(strict=True, reason=_PAGE_FIRST)
-    def test_dependent_html_write_failure_preserves_pending_ticket(self):
-        """Expected to fail until C3c: the page order is ``['x', 'y']``, not ``['y', 'x']``."""
-        super().test_dependent_html_write_failure_preserves_pending_ticket()
 
 
 class MultiLaneMarkersReconciliationTests(MultiLaneParagraphTableReconciliationTests):

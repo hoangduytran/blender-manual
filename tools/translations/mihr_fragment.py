@@ -7,10 +7,9 @@ from pathlib import Path
 import os
 
 from docutils import nodes
-from sphinx.transforms import SphinxTransform
 from sphinx.util.nodes import extract_messages
 
-from common.constants import ENV_FLAG_ON, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED, MO_SUFFIX, RenderAppAttr
+from common.constants import ENV_FLAG_ON, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED, MO_SUFFIX
 from common.durability import replace_file
 from translations.mihr_parse import parsed_once, translated_text, translating
 from translations.mihr_paragraph_group import (
@@ -25,8 +24,6 @@ from translations.mihr_reconciliation import _inputs, source_versions
 
 _BASE_VERSION = 1
 _GROUP_VERSION = 2
-# Priority of the capture transform: just before Sphinx's Locale transform (20).
-_CAPTURE_PRIORITY = 19
 _PARAGRAPH_START = b'<p>'
 _RST_SUFFIX = '.rst'
 _MESSAGE_FIELDS = (ChangeKey.IDENTITY, ChangeKey.BEFORE, ChangeKey.AFTER)
@@ -72,21 +69,6 @@ def _proof_unchanged(proof) -> bool:
     if proof.inputs != _inputs(proof.cfg, proof.ticket):
         return False
     return proof.sources == source_versions(proof.cfg.srcdir, proof.sources)
-
-
-class CaptureFragmentSource(SphinxTransform):
-    """Capture the native gettext occurrences before the Locale transform."""
-
-    default_priority = _CAPTURE_PRIORITY
-
-    def apply(self, **kwargs):
-        doc = self.env.current_document.docname
-        multi = getattr(self.app, RenderAppAttr.MIHR_MULTI.value, None)
-        if multi is not None:
-            multi.capture(doc, self.document)
-        fragment = getattr(self.app, RenderAppAttr.MIHR_FRAGMENT.value, None)
-        if fragment is not None and doc == fragment.proof.doc:
-            fragment.capture(self.document)
 
 
 @dataclass(frozen=True)

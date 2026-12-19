@@ -83,7 +83,7 @@ import sys
 from common import durability
 from common.build_config import MultiLanguageBuildConfig
 from translations import compiler_receipt
-from translations.mihr_reconciliation import acknowledge_reconciled
+from translations.mihr_multi_proof import acknowledge_reconciled
 from translations.pending_invalidations import RenderTicket
 from translations.smart_mo_compile import ShardRunConfig
 
