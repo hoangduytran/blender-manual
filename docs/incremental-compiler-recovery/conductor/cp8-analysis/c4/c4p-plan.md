@@ -1,3 +1,5 @@
+> **Superseded** by `c4p-plan-v2.md` and `c4p-plan-v2-addendum.md` (owner decisions 14:52, 14:59, 15:00). Kept as historical evidence.
+
 ## CP8 C4p plan: reading-hint pills move to the browser only (read-only; no files changed)
 
 I read `CLAUDE.md`, the C4p entry in §Q of `tests/project_files/CONDUCTOR-RESUME-PROGRAM.md` (lines 620–640; the file is not tracked by Git), LEDGER O8, P33 and Q4, and `REPEAT-JSON.md` §1–4. The code below was read at de319ef1e; HEAD is now 0f6c0f534. Nothing in this plan conflicts with the Git restrictions.
