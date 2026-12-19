@@ -1,0 +1,292 @@
+{
+  "rounds": {
+    "concurrent/vi": {
+      "n": 10,
+      "median": 1777.1,
+      "p95": 2062.6,
+      "max": 2062.6
+    },
+    "concurrent/vi/page_current": {
+      "n": 10,
+      "median": 2556.2,
+      "p95": 2741.5,
+      "max": 2741.5
+    },
+    "concurrent/vi/native_saves": 10,
+    "concurrent/vi/partition_saves": 10,
+    "concurrent/vi/work": {
+      "saves": 10,
+      "mihr_documents": 20,
+      "native_documents": 10,
+      "git_commits": 20,
+      "git_bytes": 6570005,
+      "git_ms_median": 479.6,
+      "pin_recoveries": 10,
+      "full_native_rebuilds": 0
+    },
+    "concurrent/fr": {
+      "n": 10,
+      "median": 1667.4,
+      "p95": 1986.9,
+      "max": 1986.9
+    },
+    "concurrent/fr/page_current": {
+      "n": 10,
+      "median": 2891.0,
+      "p95": 3087.0,
+      "max": 3087.0
+    },
+    "concurrent/fr/native_saves": 10,
+    "concurrent/fr/partition_saves": 10,
+    "concurrent/fr/work": {
+      "saves": 10,
+      "mihr_documents": 20,
+      "native_documents": 10,
+      "git_commits": 20,
+      "git_bytes": 6219847,
+      "git_ms_median": 519.75,
+      "pin_recoveries": 10,
+      "full_native_rebuilds": 0
+    },
+    "single/vi": {
+      "n": 2,
+      "median": 1628.6,
+      "p95": 1695.9,
+      "max": 1695.9
+    },
+    "single/vi/page_current": {
+      "n": 2,
+      "median": 2402.6,
+      "p95": 2580.3,
+      "max": 2580.3
+    },
+    "single/vi/native_saves": 2,
+    "single/vi/partition_saves": 2,
+    "single/vi/work": {
+      "saves": 2,
+      "mihr_documents": 4,
+      "native_documents": 2,
+      "git_commits": 4,
+      "git_bytes": 1314008,
+      "git_ms_median": 526.25,
+      "pin_recoveries": 2,
+      "full_native_rebuilds": 0
+    },
+    "single/fr": {
+      "n": 2,
+      "median": 1381.0,
+      "p95": 1475.3,
+      "max": 1475.3
+    },
+    "single/fr/page_current": {
+      "n": 2,
+      "median": 2018.6,
+      "p95": 2115.6,
+      "max": 2115.6
+    },
+    "single/fr/native_saves": 2,
+    "single/fr/partition_saves": 2,
+    "single/fr/work": {
+      "saves": 2,
+      "mihr_documents": 4,
+      "native_documents": 2,
+      "git_commits": 4,
+      "git_bytes": 1243995,
+      "git_ms_median": 434.1,
+      "pin_recoveries": 2,
+      "full_native_rebuilds": 0
+    },
+    "drift/vi": {
+      "first_quarter": {
+        "n": 3,
+        "median": 1815.9,
+        "p95": 1820.7,
+        "max": 1820.7
+      },
+      "last_quarter": {
+        "n": 3,
+        "median": 1635.8,
+        "p95": 1695.9,
+        "max": 1695.9
+      }
+    },
+    "drift/fr": {
+      "first_quarter": {
+        "n": 3,
+        "median": 1767.6,
+        "p95": 1771.7,
+        "max": 1771.7
+      },
+      "last_quarter": {
+        "n": 3,
+        "median": 1585.7,
+        "p95": 1661.6,
+        "max": 1661.6
+      }
+    }
+  },
+  "idle": [
+    {
+      "label": "after-startup",
+      "start": 1797642774.494533,
+      "end": 1797642784.500353,
+      "log_bytes": 1077,
+      "batches": 0
+    },
+    {
+      "label": "after-rounds",
+      "start": 1797642837.758413,
+      "end": 1797642847.7702029,
+      "log_bytes": 464,
+      "batches": 0
+    }
+  ],
+  "restart": {
+    "startup_s": 6.48,
+    "retention": [],
+    "unavailable": false,
+    "pins_kept": {
+      "vi": true,
+      "fr": true
+    },
+    "pages_identical": {
+      "vi": false,
+      "fr": false
+    },
+    "pages_identical_except_process_ids": {
+      "vi": true,
+      "fr": true
+    },
+    "queue_ms_max": null
+  },
+  "native_rollback": {
+    "status": 0,
+    "seconds": 0.18,
+    "no_targets_out_of_date": 0,
+    "pins_cleared": {
+      "vi": true,
+      "fr": true
+    },
+    "guards_cleared": {
+      "vi": true,
+      "fr": true
+    },
+    "pending": {
+      "vi": false,
+      "fr": false
+    },
+    "managed_build_verified": true
+  },
+  "startup_s": 5.71,
+  "warmup": [
+    {
+      "ack_ms": {
+        "vi": 1688.26,
+        "fr": 1561.03
+      },
+      "native": {
+        "vi": true,
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 1799.91,
+        "fr": 1749.04
+      },
+      "native": {
+        "vi": true,
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 1858.12,
+        "fr": 1781.79
+      },
+      "native": {
+        "vi": true,
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 1848.78,
+        "fr": 1722.81
+      },
+      "native": {
+        "vi": true,
+        "fr": true
+      }
+    }
+  ],
+  "queue_ms": [
+    0.510833,
+    0.515,
+    0.518875,
+    0.525042,
+    0.529708,
+    0.532416,
+    0.532417,
+    0.533667,
+    0.537833,
+    0.539834,
+    0.566542,
+    0.713625,
+    0.716125,
+    0.737792,
+    0.747292,
+    0.792042,
+    16.736167,
+    16.925792,
+    17.483417,
+    18.489334,
+    18.558375,
+    18.579666,
+    18.718667,
+    18.951083,
+    19.074791,
+    19.075834,
+    19.342375,
+    19.486416,
+    19.506708,
+    19.772625,
+    19.994333,
+    20.445625
+  ],
+  "git_disabled_livehtml": {
+    "startup_s": 2.73,
+    "saves": [
+      {
+        "ack_ms": {
+          "vi": 1646.7
+        },
+        "page_current_ms": {
+          "vi": 2046.23
+        },
+        "native": {
+          "vi": true
+        },
+        "pins": {
+          "vi": null
+        }
+      },
+      {
+        "ack_ms": {
+          "vi": 1392.17
+        },
+        "page_current_ms": {
+          "vi": 1753.68
+        },
+        "native": {
+          "vi": true
+        },
+        "pins": {
+          "vi": null
+        }
+      }
+    ],
+    "git_mentioned": false,
+    "private_store_unchanged": true
+  }
+}

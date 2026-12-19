@@ -1,0 +1,14 @@
+{
+  "catalogues": "untouched",
+  "implementation_changed": [
+    "tools/common/durability.py",
+    "tools/incremental_build/document_removals.py",
+    "tools/search/index_builder.py",
+    "tools/translations/environment_git.py",
+    "tools/translations/mihr_multi_proof.py",
+    "tools/translations/prewarmed_sphinx.py",
+    "tools/translations/private_git.py"
+  ],
+  "moved_aside": [],
+  "sources_changed": []
+}
