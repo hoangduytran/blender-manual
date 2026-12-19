@@ -1,0 +1,7 @@
+differs  [SearchableRecord(msgid='Rig Types', msgstr='', msgid_stripped='Rig Types', msgstr_stripped='', locations=[('manual/addo [SearchableRecord(msgid='Skin', msgstr='', msgid_stripped='Skin', msgstr_stripped='', locations=[('manual/addons/rigify/
+vi records equal: True docs 56 records 1955 | reading_hints digest equal: True | env versions 5 6
+vi env.tocs marker inlines: A 509 B 0
+fr records equal: True docs 56 records 1955 | reading_hints digest equal: True | env versions 5 6
+fr env.tocs marker inlines: A 36 B 0
+en searchindex.pkl.gz: lengths 3938 3938 | same multiset: False
+en searchindex.pkl.gz equal with each record's locations order ignored (parallel read order): True

@@ -1,0 +1,121 @@
+{
+ "vi": {
+  "table": {
+   "chrome navigation": {
+    "today": 3628,
+    "kept": 3628
+   },
+   "record node (translated)": {
+    "today": 1885,
+    "kept": 1885
+   },
+   "body navigation reference": {
+    "today": 97,
+    "kept": 81,
+    "lost": 16
+   },
+   "non-record short paragraph": {
+    "today": 236,
+    "lost": 236
+   },
+   "record node (msgstr empty: English text)": {
+    "today": 2,
+    "lost": 2
+   },
+   "chrome navigation (special page)": {
+    "today": 108,
+    "kept": 108
+   },
+   "non-record other (span)": {
+    "today": 3,
+    "kept": 3
+   }
+  },
+  "examples": {
+   "lost: non-record short paragraph": [
+    "vi/addons/node_wrangler.html|5952|(Node Wrangler)|english",
+    "vi/addons/node_wrangler.html|8511|(Node Wrangler)|english",
+    "vi/addons/node_wrangler.html|9159|(Node Wrangler)|english",
+    "vi/addons/node_wrangler.html|10002|(Geometry Nodes)|english",
+    "vi/addons/node_wrangler.html|10057|(Node Wrangler)|english",
+    "vi/addons/node_wrangler.html|10809|(Compositor)|english"
+   ],
+   "lost: body navigation reference": [
+    "vi/addons/node_wrangler.html|16139|[Join in New Frame]|english",
+    "vi/addons/node_wrangler.html|23288|[Relative Paths]|english",
+    "vi/addons/rigify/bone_positioning.html|10410|[Bone Roll]|english",
+    "vi/addons/rigify/metarigs.html|11136|[cơ_bản.bản_sao_thô]|native",
+    "vi/addons/rigify/rig_types/skin.html|6452|[cơ bản.sao_chép_siêu]|native",
+    "vi/addons/rigify/rig_types/skin.html|12425|[cơ_bản.bản_sao_thô]|native"
+   ],
+   "lost: record node (msgstr empty: English text)": [
+    "vi/addons/rigify/rig_types/spines.html|4817|(Boolean)|english",
+    "vi/addons/rigify/rig_types/spines.html|6329|(Boolean)|english"
+   ]
+  },
+  "stats": {
+   "pilled": 5705,
+   "ambiguous": 0,
+   "missing": 1,
+   "rejected": 0
+  }
+ },
+ "fr": {
+  "table": {
+   "chrome navigation": {
+    "today": 263,
+    "kept": 260,
+    "lost": 3
+   },
+   "record node (translated)": {
+    "today": 141,
+    "kept": 141
+   },
+   "body navigation reference": {
+    "today": 8,
+    "kept": 8
+   },
+   "record node (msgstr empty: English text)": {
+    "today": 40,
+    "lost": 40
+   },
+   "non-record short paragraph": {
+    "today": 15,
+    "lost": 15
+   },
+   "chrome navigation (special page)": {
+    "today": 8,
+    "kept": 8
+   }
+  },
+  "examples": {
+   "lost: record node (msgstr empty: English text)": [
+    "fr/addons/node_wrangler.html|17636|(Parent/Children)|english",
+    "fr/addons/rigify/rig_features.html|13708|(Stretch To Fit, Manual Squash & Stretch)|english",
+    "fr/addons/rigify/rig_features.html|13777|(Direct Tip Control)|english",
+    "fr/addons/rigify/rig_types/basic.html|3324|(Boolean)|english",
+    "fr/addons/rigify/rig_types/basic.html|3400|(Boolean)|english",
+    "fr/addons/rigify/rig_types/basic.html|7190|(Boolean)|english"
+   ],
+   "lost: chrome navigation": [
+    "fr/addons/node_wrangler.html|20481|(Parent/Children)|english",
+    "fr/addons/scene_gltf2.html|57443|(default)|english",
+    "fr/getting_started/configuration/hardware.html|14491|(formerly Oculus)|english"
+   ],
+   "lost: non-record short paragraph": [
+    "fr/addons/rigify/basics.html|3391|(Quadrupède de base)|native",
+    "fr/addons/rigify/basics.html|3418|(Humain)|native",
+    "fr/addons/rigify/basics.html|3431|(Chat)|native",
+    "fr/addons/rigify/basics.html|3443|(Loup)|native",
+    "fr/addons/rigify/basics.html|3456|(Cheval)|native",
+    "fr/addons/rigify/basics.html|3471|(Requin)|native"
+   ]
+  },
+  "stats": {
+   "pilled": 417,
+   "ambiguous": 0,
+   "missing": 0,
+   "rejected": 4
+  }
+ }
+}

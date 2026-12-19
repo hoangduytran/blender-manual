@@ -1,0 +1,3 @@
+pills: HEAD JS on build A vs this change on build B (text offset, group, side, host tag/class/text, region; host path separately):
+  totals {'vi head': 5705, 'vi new': 5705, 'vi nested': 0, 'vi hostPath differs only by a marker span': 29, 'fr head': 417, 'fr new': 417, 'fr nested': 0, 'fr hostPath differs only by a marker span': 8}
+  pages differing {'vi hostPath other': 0, 'fr hostPath other': 0} []

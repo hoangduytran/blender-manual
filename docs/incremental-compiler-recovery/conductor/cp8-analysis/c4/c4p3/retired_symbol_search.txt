@@ -1,0 +1,8 @@
+tests/repeatable/test_repeatable_sphinx_build.py:226:    kept = getattr(repeatable_builder, "i18n_en_hint", None)    # None: retired
+tests/repeatable/test_repeatable_sphinx_build.py:227:    retired = type("i18n_en_hint", (nodes.inline,), {"__module__": "repeatable_builder"})
+tests/repeatable/test_repeatable_sphinx_build.py:228:    setattr(repeatable_builder, "i18n_en_hint", retired)   # only to write the old pickle
+tests/repeatable/test_repeatable_sphinx_build.py:235:            delattr(repeatable_builder, "i18n_en_hint")
+tests/repeatable/test_repeatable_sphinx_build.py:237:            setattr(repeatable_builder, "i18n_en_hint", kept)
+tests/architecture/test_architecture.py:1201:                 'from build_files.extensions.reading_hint_metadata import mark_document',
+tests/architecture/test_architecture.py:1202:                 'ext.reading_hint_metadata'),
+tests/translations/test_mihr_one_document_native.py:486:    The retired MIHR gate (``gains_reading_hint``) refused it, because native

@@ -1,0 +1,3 @@
+en: pages=59 raw-equal=3 equal-after-normalisation=56 (js-checksum-only=56) markers-unwrapped=0 DIFFERENT=[] reading_hints.json-equal=(True, 'absent')
+vi: pages=59 raw-equal=0 equal-after-normalisation=56 (js-checksum-only=0) markers-unwrapped=5851 DIFFERENT=['404.html', 'genindex.html', 'search.html'] reading_hints.json-equal=True
+fr: pages=59 raw-equal=0 equal-after-normalisation=56 (js-checksum-only=0) markers-unwrapped=471 DIFFERENT=['404.html', 'genindex.html', 'search.html'] reading_hints.json-equal=True

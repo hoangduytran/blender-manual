@@ -1,0 +1,3 @@
+en: pages=59 raw-equal=1 equal-after-normalisation=58 (js-checksum-only=58) markers-unwrapped=0 DIFFERENT=[] reading_hints.json-equal=(True, 'absent')
+vi: pages=59 raw-equal=0 equal-after-normalisation=59 (js-checksum-only=0) markers-unwrapped=6013 DIFFERENT=[] reading_hints.json-equal=True
+fr: pages=59 raw-equal=0 equal-after-normalisation=59 (js-checksum-only=0) markers-unwrapped=483 DIFFERENT=[] reading_hints.json-equal=True

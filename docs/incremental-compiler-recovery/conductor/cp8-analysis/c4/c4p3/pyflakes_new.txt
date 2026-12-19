@@ -1,0 +1,13 @@
+manual/conf.py:206:4: undefined name 'tags'
+manual/conf.py:705:4: undefined name 'tags'
+manual/conf.py:707:4: undefined name 'tags'
+manual/conf.py:707:34: undefined name 'tags'
+manual/conf.py:713:4: undefined name 'tags'
+manual/conf.py:716:6: undefined name 'tags'
+manual/conf.py:745:8: undefined name 'tags'
+tests/translations/test_mihr_one_document_native.py:40:1: 'test_mihr_multidoc_native.markers' imported but unused
+tests/translations/test_mihr_one_document_native.py:195:19: redefinition of unused 'markers' from line 40
+tests/translations/test_mihr_one_document_native.py:393:56: redefinition of unused 'markers' from line 40
+tests/translations/test_mihr_one_document_native.py:529:39: redefinition of unused 'markers' from line 40
+tests/translations/test_mihr_one_document_native.py:628:76: redefinition of unused 'markers' from line 40
+tests/translations/test_mihr_one_document_native.py:740:49: redefinition of unused 'markers' from line 40

@@ -1,0 +1,5 @@
+build_files/extensions/repeatable_json.py:164:_UTF16 = "utf-16-le"
+build_files/extensions/repeatable_json.py:165:_UTF16_UNIT_BYTES = 2      # browsers count string offsets in UTF-16 code units
+build_files/extensions/repeatable_json.py:201:def _utf16_length(text: str) -> int:
+build_files/extensions/repeatable_json.py:203:    return len(text.encode(_UTF16)) // _UTF16_UNIT_BYTES
+build_files/extensions/repeatable_json.py:222:    return HintRow(text, _utf16_length(text[:start]), _utf16_length(text[:end]), hint.side.value)

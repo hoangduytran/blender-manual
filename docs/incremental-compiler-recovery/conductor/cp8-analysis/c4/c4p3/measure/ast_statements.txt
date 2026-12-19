@@ -1,0 +1,12 @@
+file                                                             statements      imports    def/class
+build_files/extensions/reading_hint_metadata.py          90 -> 0      -90    6->0       15->0    
+build_files/extensions/repeatable_builder.py            226 -> 203    -23   18->16      35->29   
+build_files/extensions/repeatable_extract.py            265 -> 262     -3   15->15      47->45   
+manual/conf.py                                          137 -> 137     +0   11->11       4->4    
+tools/common/constants.py                               194 -> 191     -3    3->3       13->13   
+tools/translations/mihr_authoritative.py                142 -> 139     -3   18->17      21->20   
+tools/translations/mihr_english.py                      208 -> 206     -2   34->34      29->29   
+tools/translations/mihr_multi_render.py                 409 -> 405     -4   30->30      44->44   
+tools/translations/prewarmed_sphinx.py                  599 -> 595     -4   74->72      51->50   
+tools/translations/sidebar_cache.py                     164 -> 160     -4   12->11      20->20   
+TOTAL                                                statements 2434 -> 2298 (-136)  imports 221 -> 209 (-12)  headers 279 -> 254 (-25)

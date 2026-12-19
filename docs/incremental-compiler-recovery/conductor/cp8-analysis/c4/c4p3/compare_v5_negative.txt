@@ -1,0 +1,15 @@
+== en: DIFFER 2, equal but the reading_hints.js checksum 56, identical 7, js checksum lines 56, symlink same 232
+   differ: searchindex.js
+   differ: searchindex.pkl.gz
+== vi: DIFFER 5, html equal after unwrapping markers 56, identical 6, js checksum lines 58, markers unwrapped in A 5851, symlink same 233
+   differ: 404.html
+   differ: genindex.html
+   differ: repeatable.po
+   differ: search.html
+   differ: searchindex.js
+== fr: DIFFER 5, html equal after unwrapping markers 56, identical 7, js checksum lines 58, markers unwrapped in A 471, symlink same 233
+   differ: 404.html
+   differ: genindex.html
+   differ: repeatable.po
+   differ: search.html
+   differ: searchindex.js

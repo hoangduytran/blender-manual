@@ -1,0 +1,2 @@
+before (HEAD tree) modules 130 edges 439 SCC sizes [2, 4, 14] | edges to ext.reading_hint_metadata: 4
+after (working tree) modules 129 edges 432 SCC sizes [2, 4, 14] | edges to ext.reading_hint_metadata: 0

@@ -1,0 +1,6 @@
+== en: DIFFER 1, identical 64, symlink same 232
+   differ: searchindex.pkl.gz
+== vi: DIFFER 1, identical 66, symlink same 233
+   differ: repeatable.po
+== fr: DIFFER 1, identical 67, symlink same 233
+   differ: repeatable.po

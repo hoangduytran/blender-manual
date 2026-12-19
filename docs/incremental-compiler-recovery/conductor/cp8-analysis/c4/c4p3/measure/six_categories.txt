@@ -1,0 +1,23 @@
+Six-category method (docs/.../c5/c5a/scripts/code_categories.py), HEAD fee3681b8 -> temp-index tree of this change
+file                                                          physical        executable       declaration           headers     documentation             blank
+build_files/extensions/reading_hint_metadata.py        230->0     -230    83->0      -83    33->0      -33    15->0      -15    64->0      -64    35->0      -35 production
+build_files/extensions/repeatable_builder.py           709->624    -85   248->221    -27    80->66     -14    36->30      -6   241->217    -24   104->90     -14 production
+build_files/extensions/repeatable_extract.py           952->937    -15   352->350     -2    65->65      +0    84->82      -2   321->314     -7   130->126     -4 production
+manual/conf.py                                         758->758     +0   118->118     +0   142->142     +0     4->4       +0   342->342     +0   152->152     +0 production
+tests/architecture/test_architecture.py               1355->1358    +3   678->681     +3   264->263     -1    90->90      +0   163->164     +1   160->160     +0 test_suite
+tests/repeatable/test_reading_hints_browser.py        1398->1399    +1   820->822     +2   178->176     -2    69->69      +0   162->163     +1   169->169     +0 test_suite
+tests/repeatable/test_repeatable_builder.py            485->471    -14   250->235    -15    32->29      -3    39->41      +2    50->53      +3   114->113     -1 test_suite
+tests/repeatable/test_repeatable_sphinx_build.py       246->309    +63   115->149    +34    14->21      +7    21->21      +0    39->57     +18    57->61      +4 test_suite
+tests/translations/test_mihr_english_translated.py     352->384    +32   174->188    +14    61->66      +5    20->21      +1    41->49      +8    56->60      +4 test_suite
+tests/translations/test_mihr_markers.py                144->127    -17    79->70      -9    15->13      -2    12->10      -2    10->9       -1    28->25      -3 test_suite
+tests/translations/test_mihr_one_document_native.py    767->794    +27   416->425     +9    61->64      +3    49->51      +2   137->145     +8   104->109     +5 test_suite
+tools/common/constants.py                              523->508    -15     1->1       +0   207->204     -3    13->13      +0   220->210    -10    82->80      -2 production
+tools/translations/mihr_authoritative.py               361->348    -13   130->127     -3    40->39      -1    21->20      -1   114->108     -6    56->54      -2 production
+tools/translations/mihr_english.py                     527->525     -2   216->214     -2    44->44      +0    31->31      +0   158->158     +0    78->78      +0 production
+tools/translations/mihr_multi_render.py                819->810     -9   443->439     -4    70->69      -1    59->59      +0   145->141     -4   102->102     +0 production
+tools/translations/prewarmed_sphinx.py                1070->1059   -11   615->611     -4   132->130     -2    54->53      -1   156->155     -1   113->110     -3 production
+tools/translations/sidebar_cache.py                    398->390     -8   168->164     -4    45->43      -2    20->20      +0   121->119     -2    44->44      +0 production
+TOTAL production                                      6347->5959  -388  2374->2245  -129   858->802    -56   337->312    -25  1882->1764  -118   896->836    -60
+TOTAL test_suite                                      4747->4842   +95  2532->2570   +38   625->632     +7   300->303     +3   602->640    +38   688->697     +9
+before whole production: {'files': 126, 'physical': 40465, 'executable': 18422, 'declaration': 5029, 'headers': 2269, 'documentation': 9530, 'blank': 5215} | js physical 2681 css 1935
+after whole production: {'files': 125, 'physical': 40077, 'executable': 18293, 'declaration': 4973, 'headers': 2244, 'documentation': 9412, 'blank': 5155} | js physical 2679 css 1935

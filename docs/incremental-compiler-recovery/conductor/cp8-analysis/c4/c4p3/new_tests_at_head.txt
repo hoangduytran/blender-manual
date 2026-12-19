@@ -1,0 +1,9 @@
+[01mloading pickled environment... [39;49;00mfailed: build environment version not current
+FAILED tests/repeatable/test_repeatable_sphinx_build.py::test_vi_html_has_no_server_pill_markup_and_keeps_literal_text
+FAILED tests/repeatable/test_repeatable_sphinx_build.py::test_a_cached_environment_holding_a_retired_pill_node_is_read_again[older-env-version]
+FAILED tests/repeatable/test_repeatable_sphinx_build.py::test_a_cached_environment_holding_a_retired_pill_node_is_read_again[current-env-version]
+FAILED tests/repeatable/test_repeatable_sphinx_build.py::test_the_extension_env_version_invalidates_marked_doctrees
+FAILED tests/translations/test_mihr_english_translated.py::test_a_translated_label_with_a_reading_hint_publishes_as_native_sphinx
+FAILED tests/translations/test_mihr_one_document_native.py::test_a_translation_that_gains_a_reading_hint_publishes_as_native[LabelDocument-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_a_translation_that_gains_a_reading_hint_publishes_as_native[LabelDocument-markers]
+7 failed, 51 passed in 5.05s

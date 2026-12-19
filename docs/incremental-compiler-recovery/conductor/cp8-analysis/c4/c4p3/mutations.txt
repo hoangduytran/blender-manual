@@ -1,0 +1,36 @@
+KILLED  M1 doctree-read annotation planted (what the retired MIHR gate guarded): MIHR page != native
+    build_files/extensions/repeatable_builder.py
+    tests: test_a_translation_that_gains_a_reading_hint_publishes_as_native
+    result: 2 failed in 3.25s
+KILLED  M2 server pill markup planted in the HTML
+    build_files/extensions/repeatable_builder.py
+    tests: test_vi_html_has_no_server_pill_markup_and_keeps_literal_text
+    result: 1 failed in 0.27s
+KILLED  M3 code points instead of UTF-16 units (owner 15:52 helper)
+    build_files/extensions/repeatable_json.py
+    tests: test_offsets_count_utf16_code_units, test_the_exporter_and_the_browser_agree_on_ranges_and_provenance
+    result: 2 failed in 0.66s
+KILLED  M4 kbd label rule dropped
+    build_files/extensions/repeatable_extract.py
+    tests: test_record_hint_of_a_shortcut_uses_the_label_before_the_key
+    result: 1 failed in 0.12s
+KILLED  M5 explicit-link label fallback dropped
+    build_files/extensions/repeatable_extract.py
+    tests: test_record_hint_of_an_explicit_link_uses_its_visible_label, test_vi_reading_hints_carry_the_labels_the_server_used_to_mark
+    result: 1 failed, 1 passed in 0.30s
+KILLED  M6 reading-label filter dropped
+    build_files/extensions/repeatable_extract.py
+    tests: test_record_hint_must_read_as_a_label, test_record_hint_ignores_untranslated_and_unrelated_parentheticals
+    result: 2 failed in 0.12s
+KILLED  M7 normalization dropped
+    build_files/extensions/repeatable_extract.py
+    tests: test_record_hint_keeps_punctuation_inside_the_label
+    result: 1 failed in 0.12s
+KILLED  M8 retired legacy node class kept
+    build_files/extensions/repeatable_builder.py
+    tests: test_a_cached_environment_holding_a_retired_pill_node_is_read_again
+    result: 1 failed, 1 passed in 0.44s
+KILLED  M9 env_version left at 5 (persisted markers would survive)
+    build_files/extensions/repeatable_builder.py
+    tests: test_the_extension_env_version_invalidates_marked_doctrees
+    result: 1 failed in 0.31s

@@ -1,0 +1,12 @@
+build_files/extensions/reading_hint_metadata.py +0 -230 net -230
+build_files/extensions/repeatable_builder.py +6 -91 net -85
+build_files/extensions/repeatable_extract.py +22 -37 net -15
+build_files/theme/js/reading_hints.js +1 -3 net -2
+manual/conf.py +4 -4 net +0
+tools/common/constants.py +2 -17 net -15
+tools/translations/mihr_authoritative.py +0 -13 net -13
+tools/translations/mihr_english.py +1 -3 net -2
+tools/translations/mihr_multi_render.py +2 -11 net -9
+tools/translations/prewarmed_sphinx.py +0 -11 net -11
+tools/translations/sidebar_cache.py +2 -10 net -8
+production total +40 -430 net -390

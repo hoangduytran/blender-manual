@@ -1,0 +1,40 @@
+KILLED  R1 repeat_unchanged always true (the guard the removed gate relied on for REPEAT records)
+    tools/translations/mihr_authoritative.py
+    1 failed, 50 passed in 82.58s (0:01:22)
+    FAILED tests/translations/test_mihr_one_document_native.py::test_a_publication_that_would_change_repeat_records_renders_natively[RepeatDocument-paragraph-table]
+SURVIVED R2 kbd label keeps its trailing colon
+    build_files/extensions/repeatable_extract.py
+    35 passed in 1.19s
+    
+KILLED  R3 native bracket accepted without letters
+    build_files/extensions/repeatable_extract.py
+    1 failed, 27 passed in 0.30s
+    FAILED tests/repeatable/test_repeatable_builder.py::test_record_hint_ignores_untranslated_and_unrelated_parentheticals
+SURVIVED R4 _hint_row delimiter check dropped
+    build_files/extensions/repeatable_json.py
+    58 passed in 5.91s
+    
+SURVIVED R5 empty-msgstr early return dropped
+    build_files/extensions/repeatable_extract.py
+    74 passed in 4.23s
+    
+SURVIVED R6 link-label fallback even when the whole msgid matched
+    build_files/extensions/repeatable_extract.py
+    74 passed in 4.25s
+    
+KILLED  R7 UTF-16 length counts a BOM (utf-16 with BOM, off by one)
+    build_files/extensions/repeatable_json.py
+    1 failed in 0.23s
+    FAILED tests/repeatable/test_reading_hints_export.py::test_only_translated_reading_labels_are_listed_by_occurrence_id
+KILLED  R8 a gate re-added on the multi lane (refuse a bracketed new translation)
+    tools/translations/mihr_multi_render.py
+    1 failed in 1.51s
+    FAILED tests/translations/test_mihr_one_document_native.py::test_a_translation_that_gains_a_reading_hint_publishes_as_native[LabelDocument-paragraph-table]
+KILLED  R9 a gate re-added on the English lane
+    tools/translations/mihr_english.py
+    1 failed in 0.54s
+    FAILED tests/translations/test_mihr_english_translated.py::test_a_translated_label_with_a_reading_hint_publishes_as_native_sphinx
+SURVIVED R10 env_version back to 5 but the retired node test only
+    build_files/extensions/repeatable_builder.py
+    2 passed in 0.43s
+    

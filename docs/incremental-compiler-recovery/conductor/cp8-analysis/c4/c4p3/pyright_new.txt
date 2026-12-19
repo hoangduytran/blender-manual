@@ -1,0 +1,92 @@
+build_files/extensions/repeatable_builder.py - error: "pop" is not a known attribute of "None" (reportOptionalMemberAccess)
+build_files/extensions/repeatable_extract.py - error: "bracket" is not a known attribute of "None" (reportOptionalMemberAccess)
+build_files/extensions/repeatable_extract.py - error: "lead" is not a known attribute of "None" (reportOptionalMemberAccess)
+build_files/extensions/repeatable_extract.py - error: "side" is not a known attribute of "None" (reportOptionalMemberAccess)
+build_files/extensions/repeatable_extract.py - error: "side" is not a known attribute of "None" (reportOptionalMemberAccess)
+build_files/extensions/repeatable_extract.py - error: "source" is not a known attribute of "None" (reportOptionalMemberAccess)
+build_files/extensions/repeatable_extract.py - error: "source" is not a known attribute of "None" (reportOptionalMemberAccess)
+build_files/extensions/repeatable_extract.py - error: Argument of type "str | None" cannot be assigned to parameter "source" of type "str" in function "__init__"
+manual/conf.py - error: "tags" is not defined (reportUndefinedVariable)
+manual/conf.py - error: "tags" is not defined (reportUndefinedVariable)
+manual/conf.py - error: "tags" is not defined (reportUndefinedVariable)
+manual/conf.py - error: "tags" is not defined (reportUndefinedVariable)
+manual/conf.py - error: "tags" is not defined (reportUndefinedVariable)
+manual/conf.py - error: "tags" is not defined (reportUndefinedVariable)
+manual/conf.py - error: "tags" is not defined (reportUndefinedVariable)
+manual/conf.py - error: Cannot access attribute "_write_mo_real" for class "type[CatalogInfo]"
+manual/conf.py - error: Cannot access attribute "_write_mo_real" for class "type[CatalogInfo]"
+manual/conf.py - error: Cannot assign to attribute "_write_mo_real" for class "type[CatalogInfo]"
+manual/conf.py - error: Cannot assign to attribute "write_mo" for class "type[CatalogInfo]"
+manual/conf.py - error: Cannot assign to attribute "write_mo" for class "type[CatalogInfo]"
+manual/conf.py - error: Import "common.build_config" could not be resolved (reportMissingImports)
+manual/conf.py - error: Import "common.constants" could not be resolved (reportMissingImports)
+manual/conf.py - error: Import "resources.prepared_tree" could not be resolved (reportMissingImports)
+manual/conf.py - error: Import "translations.environment_authority" could not be resolved (reportMissingImports)
+manual/conf.py - error: Import "translations.sphinx_ui" could not be resolved (reportMissingImports)
+manual/conf.py - error: Operator ">=" not supported for types "tuple[Literal[9], Literal[1], Literal[0], Literal['final'], Literal[0]]" and "tuple[Literal[4], Literal[3], Literal[0]]" (reportOperatorIssue)
+tests/repeatable/test_repeatable_builder.py - error: Import "_doctree_extract" could not be resolved (reportMissingImports)
+tests/repeatable/test_repeatable_builder.py - error: Import "repeatable_extract" could not be resolved (reportMissingImports)
+tests/repeatable/test_repeatable_builder.py - error: Import "repeatable_record" could not be resolved (reportMissingImports)
+tests/repeatable/test_repeatable_sphinx_build.py - error: "locations" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/repeatable/test_repeatable_sphinx_build.py - error: "locations" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/repeatable/test_repeatable_sphinx_build.py - error: Import "repeatable_builder" could not be resolved (reportMissingImports)
+tests/repeatable/test_repeatable_sphinx_build.py - error: Import "repeatable_builder" could not be resolved (reportMissingImports)
+tests/repeatable/test_repeatable_sphinx_build.py - error: Import "repeatable_extract" could not be resolved (reportMissingImports)
+tests/repeatable/test_repeatable_sphinx_build.py - error: Set entry must be hashable
+tests/translations/test_mihr_english_translated.py - error: Cannot access attribute "repeatable_records" for class "BuildEnvironment"
+tests/translations/test_mihr_english_translated.py - error: Cannot access attribute "repeatable_records" for class "BuildEnvironment"
+tests/translations/test_mihr_markers.py - error: Argument of type "list[FunctionDef | Assign]" cannot be assigned to parameter "body" of type "list[stmt]" in function "__init__"
+tests/translations/test_mihr_one_document_native.py - error: "Never" is not iterable (reportGeneralTypeIssues)
+tests/translations/test_mihr_one_document_native.py - error: "Never" is not iterable (reportGeneralTypeIssues)
+tests/translations/test_mihr_one_document_native.py - error: "flags" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/translations/test_mihr_one_document_native.py - error: "locations" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/translations/test_mihr_one_document_native.py - error: "locations" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/translations/test_mihr_one_document_native.py - error: "persist" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/translations/test_mihr_one_document_native.py - error: "string" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/translations/test_mihr_one_document_native.py - error: "string" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/translations/test_mihr_one_document_native.py - error: Cannot access attribute "log" for class "OneDocument*"
+tests/translations/test_mihr_one_document_native.py - error: Cannot assign to attribute "log" for class "OneDocument*"
+tests/translations/test_mihr_one_document_native.py - error: Import "common" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "common.constants" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "resources.prepared_tree" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "translations.compiler_keys" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "translations.compiler_receipt" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "translations.incremental_compiler" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "translations.mihr_keys" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "translations.mihr_reconciliation" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "translations.pending_invalidations" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Import "translations.render_acknowledgement" could not be resolved (reportMissingImports)
+tests/translations/test_mihr_one_document_native.py - error: Method "extra_settings" overrides class "OneDocument" in an incompatible manner
+tools/translations/mihr_authoritative.py - error: Import "_doctree_extract" could not be resolved (reportMissingImports)
+tools/translations/mihr_authoritative.py - error: Import "repeatable_builder" could not be resolved (reportMissingImports)
+tools/translations/mihr_english.py - error: "pin" is possibly unbound (reportPossiblyUnboundVariable)
+tools/translations/mihr_english.py - error: "sources" is possibly unbound (reportPossiblyUnboundVariable)
+tools/translations/mihr_english.py - error: "versions" is possibly unbound (reportPossiblyUnboundVariable)
+tools/translations/mihr_english.py - error: Argument of type "list[Unknown] | None" cannot be assigned to parameter "native_signature" of type "str" in function "commit_authoritative"
+tools/translations/mihr_english.py - error: Cannot access attribute "_catalog" for class "GNUTranslations"
+tools/translations/mihr_english.py - error: Import "search_index_builder" could not be resolved (reportMissingImports)
+tools/translations/mihr_english.py - error: Import "search_index_builder" could not be resolved (reportMissingImports)
+tools/translations/mihr_multi_render.py - error: "frozen" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/translations/mihr_multi_render.py - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/translations/mihr_multi_render.py - error: "stage" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/translations/mihr_multi_render.py - error: Argument of type "NativeIndexUpdate | None" cannot be assigned to parameter "index" of type "NativeIndexUpdate" in function "_begin_partition"
+tools/translations/mihr_multi_render.py - error: Argument of type "defaultdict[Unknown, dict[Unknown, Unknown]] | None" cannot be assigned to parameter "changes" of type "dict[Unknown, Unknown]" in function "_plan"
+tools/translations/mihr_multi_render.py - error: Argument of type "str | None" cannot be assigned to parameter "endpoint" of type "str" in function "_begin_partition"
+tools/translations/mihr_multi_render.py - error: Argument of type "str | None" cannot be assigned to parameter "value" of type "str" in function "__setitem__"
+tools/translations/mihr_multi_render.py - error: Cannot access attribute "commit_authoritative" for class "object"
+tools/translations/mihr_multi_render.py - error: Cannot access attribute "work" for class "object"
+tools/translations/mihr_multi_render.py - error: Object of type "None" cannot be used as iterable value (reportOptionalIterable)
+tools/translations/mihr_multi_render.py - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+tools/translations/mihr_multi_render.py - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+tools/translations/prewarmed_sphinx.py - error: "_translations" is not a known attribute of module "gettext" (reportAttributeAccessIssue)
+tools/translations/prewarmed_sphinx.py - error: "_translations" is not a known attribute of module "gettext" (reportAttributeAccessIssue)
+tools/translations/prewarmed_sphinx.py - error: "open" is not a known attribute of module "sphinx.builders" (reportAttributeAccessIssue)
+tools/translations/prewarmed_sphinx.py - error: "open" is not a known attribute of module "sphinx.builders" (reportAttributeAccessIssue)
+tools/translations/prewarmed_sphinx.py - error: "open" is not a known attribute of module "sphinx.builders" (reportAttributeAccessIssue)
+tools/translations/prewarmed_sphinx.py - error: "pickle" is not exported from module "sphinx.builders" (reportPrivateImportUsage)
+tools/translations/prewarmed_sphinx.py - error: "pickle" is not exported from module "sphinx.builders" (reportPrivateImportUsage)
+tools/translations/prewarmed_sphinx.py - error: "pickle" is not exported from module "sphinx.builders" (reportPrivateImportUsage)
+tools/translations/prewarmed_sphinx.py - error: Cannot access attribute "setup" for class "object"
+tools/translations/prewarmed_sphinx.py - error: Cannot access attribute "setup" for class "object"
+tools/translations/prewarmed_sphinx.py - error: Method "_init_env" overrides class "Sphinx" in an incompatible manner
+tools/translations/prewarmed_sphinx.py - error: Method "_init_env" overrides class "Sphinx" in an incompatible manner
