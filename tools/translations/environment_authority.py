@@ -18,7 +18,8 @@ RECEIPT_COMPLETED = 'environment_git_completed'
 PIN_COMPLETE, PIN_PARTIAL = 'complete', 'partial'
 # An English edit published to a translation under authoritative environment
 # Git (ENGLISH-RST §6h-4, T2): the acknowledged generation with the edited
-# pages read again. Valid only while nothing is pending and its ``sources``
+# pages read again. Written only while nothing is pending; valid, like a
+# complete pin, for the rendered generation, and used while its ``sources``
 # still match; otherwise recovery starts from its ``base`` (the complete or
 # completed pin it was committed from), and native Sphinx reads the edited
 # pages again because their sources are newer than the base's read times.
@@ -64,8 +65,10 @@ def receipt_pin(receipt):
     elif kind == PIN_EDIT:
         identity = rendered_identity(rendered)
         base = pin.get('base')
-        valid = (pin.get('compiler') == identity and not rendered['pending']
-                 and rendered['rendered_generation'] == rendered['compiled_generation']
+        # As a complete pin, it stays valid while a later catalogue
+        # generation is pending (review of e485d97a): native Sphinx renders
+        # that generation from it.
+        valid = (pin.get('compiler') == identity
                  and isinstance(pin.get('sources'), dict) and bool(pin['sources'])
                  and isinstance(base, dict) and base.get('kind') == PIN_COMPLETE
                  and base.get('compiler') == identity

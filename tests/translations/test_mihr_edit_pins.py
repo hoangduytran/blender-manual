@@ -31,6 +31,7 @@ from test_mihr_multidoc_native import DISTINCT, NativeWorkspace, git_workspace
 from unittest.mock import patch
 
 UNTRANSLATED = 'An untranslated English paragraph.'
+OTHER = 'Another untranslated English paragraph.'
 EDITED = 'An untranslated English paragraph, now edited.'
 AGAIN = 'An untranslated English paragraph, edited twice.'
 CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
@@ -92,7 +93,7 @@ with TemporaryDirectory(prefix='.english-edit-', dir=lang.doctree_dir) as stage,
 
 class EditWorkspace(NativeWorkspace):
     __test__ = False
-    EXTRA = {'y': (UNTRANSLATED + '\n', {})}
+    EXTRA = {'y': (UNTRANSLATED + '\n', {}), 'w': (OTHER + '\n', {})}
 
 
 @pytest.fixture
@@ -121,9 +122,9 @@ def receipt(state):
     return json.loads(receipt_path(state.cfg).read_bytes())
 
 
-def save(state, old, new):
-    """The writer's save of y; returns the capture of the source before it (the warm renderer's)."""
-    source = state.src / 'y.rst'
+def save(state, old, new, doc='y'):
+    """The writer's save of *doc*; returns the capture of the source before it (the warm renderer's)."""
+    source = state.src / f'{doc}.rst'
     captured = state.scratch / f'capture-{time.monotonic_ns()}'
     captured.write_bytes(pickle.dumps(catalogue_capture.read(source)))
     text = source.read_text(encoding='utf-8').replace(old, new, 1)
@@ -134,9 +135,9 @@ def save(state, old, new):
     return captured
 
 
-def edit(state, captured, mode='publish', status=0):
+def edit(state, captured, mode='publish', status=0, doc='y'):
     env = build_commands.child_environment(state.config, 'vi')
-    process = subprocess.run([sys.executable, '-B', '-c', _EDIT, 'y', str(captured), mode], env=env,
+    process = subprocess.run([sys.executable, '-B', '-c', _EDIT, doc, str(captured), mode], env=env,
                              capture_output=True, text=True)
     state.log = process.stdout + process.stderr
     assert process.returncode == status, state.log
@@ -259,13 +260,30 @@ def test_an_edit_pin_needs_the_acknowledged_generation(pinned):
         assert edit_pin_base_locked(state.cfg, current, parent)[1] == dict(parent, kind=authority.PIN_COMPLETE)
 
 
-def test_an_edit_pin_is_invalid_once_pages_are_pending(pinned):
-    """Read back with a pending generation, an edit pin no longer names the receipt's state."""
+def test_a_catalogue_change_after_an_edit_renders_from_the_edit_pin_without_a_full_rebuild(pinned, capsys):
+    """The edit pin stays valid while the next generation is pending, as a complete pin does (review of e485d97a)."""
     state, store, native, _ = pinned
     edit(state, save(state, UNTRANSLATED, EDITED))
     state.change({DISTINCT[1]: 'Một thay đổi danh mục sau khi sửa.'})
-    with pytest.raises(ValueError, match='edit environment pin'):
-        authority.read_pin(state.cfg)
+    assert authority.read_pin(state.cfg)['kind'] == authority.PIN_EDIT
+    state.render()
+    log = capsys.readouterr().out + state.log
+    assert 'edit pin materialized' in log and 'fresh native build' not in log
+    assert '0 added, 1 changed, 0 removed' in state.log  # z only: y is current in the edit pin
+    assert not ticket(state.cfg).documents
+    assert published(state, native) == clean_native(state, native)
+
+
+def test_a_catalogue_change_after_an_edit_and_a_later_save_recovers_from_the_base(pinned, capsys):
+    state, store, native, _ = pinned
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    save(state, EDITED, AGAIN)
+    state.change({DISTINCT[1]: 'Một thay đổi danh mục sau khi sửa.'})
+    state.render()
+    log = capsys.readouterr().out + state.log
+    assert 'edit pin base materialized' in log and 'fresh native build' not in log
+    assert '0 added, 2 changed, 0 removed' in state.log
+    assert published(state, native) == clean_native(state, native)
 
 
 def test_an_edit_of_the_native_environment_drops_it_and_takes_the_completed_pin_as_base(pinned, capsys):
@@ -295,3 +313,48 @@ def test_an_edit_of_the_native_environment_needs_its_completed_pin(pinned):
     captured = save(state, UNTRANSLATED, EDITED)
     assert 'needs its completed pin' in edit(state, captured, status=REFUSED)
     assert {path: path.read_bytes() for path in files} == files
+
+
+
+def test_a_second_edit_of_another_page_keeps_both_pages_sources(pinned, capsys):
+    state, store, native, _ = pinned
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    edit(state, save(state, OTHER, OTHER.replace('paragraph', 'paragraph, edited'), 'w'), doc='w')
+    pin = authority.read_pin(state.cfg)
+    assert sorted(pin['sources']) == ['w', 'y']
+    state.render()
+    assert 'edit pin materialized' in capsys.readouterr().out + state.log
+    assert '0 added, 0 changed, 0 removed' in state.log
+    assert published(state, native) == clean_native(state, native)
+
+
+def test_after_two_pages_a_later_save_of_one_recovers_both_from_the_base(pinned, capsys):
+    state, store, native, _ = pinned
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    edit(state, save(state, OTHER, OTHER.replace('paragraph', 'paragraph, edited'), 'w'), doc='w')
+    save(state, EDITED, AGAIN)
+    state.render()
+    assert 'edit pin base materialized' in capsys.readouterr().out + state.log
+    assert '0 added, 2 changed, 0 removed' in state.log
+    assert published(state, native) == clean_native(state, native)
+
+
+@pytest.mark.parametrize('mode', ['kill-before-commit', 'kill-before-receipt'])
+def test_a_kill_during_an_edit_of_the_native_environment_recovers_a_correct_build(pinned, mode, capsys):
+    state, store, native, _ = pinned
+    state.render()
+    revision, _ = store.bootstrap(native)
+    assert authority.record_completed(state.cfg, store, revision) is not None
+    before = receipt(state)
+    edit(state, save(state, UNTRANSLATED, EDITED), mode, status=83)
+    assert receipt(state) == before and authority.read_pin(state.cfg) is None
+    # Before the commit nothing changed; after it the pickle is dropped and
+    # the guard set, so recovery starts from the completed pin.
+    assert native.exists() == (mode == 'kill-before-commit')
+    state.render(durable=False)  # nothing pending: no document proof, as LiveHTML renders an English save
+    log = capsys.readouterr().out + state.log
+    assert 'fresh native build' not in log and '0 added, 1 changed, 0 removed' in state.log
+    if mode == 'kill-before-receipt':
+        assert 'completed pin materialized' in log
+    assert EDITED.encode() in page(state)
+    assert published(state, native) == clean_native(state, native)

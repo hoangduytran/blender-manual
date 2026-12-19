@@ -1102,8 +1102,12 @@ As settled in §6h-4, with these specifics:
   completed pin. The fragment base is dropped, so the next catalogue
   generation renders natively once and records a new one.
 - **Validation and recovery** (`environment_authority`): an edit pin is
-  valid only with nothing pending and a complete base for the same
-  identity. `prepare_native` uses it while its sources match; otherwise it
+  valid for the rendered generation with a complete base for the same
+  identity. It is written only with nothing pending, but stays valid while
+  a later catalogue generation is pending, as a complete pin does. The
+  first version required nothing pending at read time too. The review of
+  e485d97a found that the first PO change after an English edit then
+  rebuilt the whole language; this is corrected and tested by rendering. `prepare_native` uses it while its sources match; otherwise it
   materializes the base, and native Sphinx reads the edited pages again.
   Retention protects the base.
 - **Publication** (`mihr_english.EnvironmentEdit`, `publish_edit(edit=...)`):
