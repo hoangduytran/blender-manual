@@ -8,9 +8,10 @@ from sphinx.util.nodes import extract_messages
 
 from repeatable_extract import (
     classify_terminal_hint,
-    explicit_reference_label,
+    is_reading_label,
     is_repeatable_message,
     is_sentence_like,
+    message_reading_hint,
     normalized,
 )
 from common.constants import (
@@ -47,7 +48,6 @@ class NodeKey(StrEnum):
 # Cached navigation labels on the application: (env, {text: msgid}).
 _NAVIGATION_CACHE_ATTR = "_navigation_reading_hints"
 _INSTALLED_ATTR = "_reading_hint_metadata_installed"
-_KBD_ROLE_OPEN = ":kbd:`"
 _UTF16 = "utf-16-le"
 _UTF16_UNIT_BYTES = 2           # browsers count string offsets in UTF-16 code units
 _BRACKET_DELIMITERS = 2         # the open and close bracket around the hint
@@ -92,41 +92,6 @@ def _has_marker(node):
     return any(NodeKey.HINT in marker for marker in node.findall(nodes.inline))
 
 
-def _is_reading_label(hint):
-    if hint is None:
-        return False
-    is_english_bracket = hint.side != HintSide.ENGLISH_LEAD
-    has_words_in_bracket = any(char.isalpha() for char in hint.bracket)
-    return is_english_bracket or has_words_in_bracket
-
-
-def _message_hint(node, msgid):
-    """Classify the reading hint of a translated *node* against its source *msgid*.
-
-    A msgid that contains a ``:kbd:`` role is matched on the label before
-    the role only (its trailing colon removed), so key names never stand for
-    the label; with no label there is no hint. Otherwise the whole msgid is
-    tried, and, for a node holding a reference, the visible label of an
-    explicit RST link msgid as a fallback.
-
-    Returns the :class:`~repeatable_extract.TerminalHint`, or ``None``.
-    """
-    text = node.astext()
-    label, shortcut, _ = msgid.partition(_KBD_ROLE_OPEN)
-    if shortcut:
-        # The shortcut has its own semantics. Use only the preceding label
-        # as provenance so key names cannot take the label's place.
-        label = label.rstrip().removesuffix(":").strip()
-        return classify_terminal_hint(text, label) if label else None
-    hint = classify_terminal_hint(text, msgid)
-    has_reference = next(node.findall(nodes.reference), None) is not None
-    if hint is None and has_reference:
-        label = explicit_reference_label(msgid)
-        if label is not None:
-            return classify_terminal_hint(text, label)
-    return hint
-
-
 def mark_document(doctree):
     """Mark the reading hints of every translated short label in *doctree*.
 
@@ -148,8 +113,9 @@ def mark_document(doctree):
         is_candidate = is_short_paragraph or is_repeatable_message(node, msgid)
         if not is_candidate:
             continue
-        hint = _message_hint(node, msgid)
-        if _is_reading_label(hint):
+        has_reference = next(node.findall(nodes.reference), None) is not None
+        hint = message_reading_hint(node.astext(), msgid, has_reference)
+        if is_reading_label(hint):
             _mark(node, hint)
     doctree[NodeKey.DOCUMENT_MARKED.value] = True
 
@@ -191,7 +157,7 @@ def _navigation_candidates(root, sources):
         msgid = sources.get(normalized(text))
         if msgid is not None:
             hint = classify_terminal_hint(text, msgid)
-            if _is_reading_label(hint):
+            if is_reading_label(hint):
                 yield node, hint
 
 

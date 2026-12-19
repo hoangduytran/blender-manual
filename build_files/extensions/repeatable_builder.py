@@ -11,8 +11,10 @@ translated HTML build it:
 3. **Writes** the derived catalogue ``build/<lang>/repeatable.po`` (and the
    reading-hint QA report) atomically at ``build-finished``, from the merged
    record snapshot, when this build changed the records or the catalogue is
-   missing. With environment Git on, the records are also stored as JSON in
-   each environment commit (``repeatable_json``, ``REPEAT-JSON.md``).
+   missing; and the browser's ``reading_hints.json`` whenever its bytes,
+   derived from the records, differ from the file's. With environment Git
+   on, the records are also stored as JSON in each environment commit
+   (``repeatable_json``, ``REPEAT-JSON.md``).
 
 It is a no-op for the English/source build and for non-HTML builders.  Why the
 read/write split (and why ``rawsource`` still yields the source msgid on a
@@ -45,6 +47,7 @@ from _doctree_extract import (  # noqa: E402
     is_translated_language,
     make_rel_source,
 )
+from repeatable_json import encode_reading_hints, is_reading_hints_document  # noqa: E402
 from repeatable_extract import (  # noqa: E402
     ExtractionContext,
     build_catalog,
@@ -69,6 +72,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     HINT_CLOSE_BRACKET,
     HINT_OPEN_BRACKET,
     HTML_SUFFIX,
+    READING_HINTS_FILENAME,
     REPEATABLE_EXTENSION,
     REPEATABLE_FILE_CONF,
     REPEATABLE_PO_FORMAT,
@@ -78,7 +82,11 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     SphinxEvent,
 )
 
-from common.durability import OPEN_FILE_MODE, replace_file  # type: ignore[import-not-found]  # noqa: E402
+from common.durability import (  # type: ignore[import-not-found]  # noqa: E402
+    OPEN_FILE_MODE,
+    replace_file,
+    replace_if_changed,
+)
 from common.po_catalog import write_po_atomic  # type: ignore[import-not-found]  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -396,6 +404,12 @@ def on_build_finished(app, exception) -> None:
     A build that changed the records and failed, or that does not write the
     files (``is_check_repeatable`` off), removes them instead: files left
     behind would describe records the environment no longer holds.
+
+    ``reading_hints.json`` is not gated by ``is_check_repeatable``
+    (:func:`_export_reading_hints`). It is written before the catalogue, so
+    a build stopped between the two leaves a catalogue that does not name
+    the revision, and the next build derives the hints again. A failed
+    build that changed the records removes it, like the catalogue.
     """
     if not _is_translated_html_build(app):
         return
@@ -406,20 +420,66 @@ def on_build_finished(app, exception) -> None:
     change = _state(app).change
     records_changed = bool(change)
     build_failed = exception is not None
-    if build_failed or not _writes_files(app):
+    if build_failed:
         if records_changed:
             _remove_artifacts(app)
+            _reading_hints_path(app).unlink(missing_ok=True)
         return
     po_path = _file_path(app, RepeatableFile.PO)
     revision = getattr(env, RepeatableEnv.REVISION.value, None)
     revision_time = getattr(env, RepeatableEnv.REVISION_TIME.value, None)
     reason = po_rewrite_reason(po_path, revision, records_changed)
+    _export_reading_hints(app, store, reason)
+    if not _writes_files(app):
+        if records_changed:
+            _remove_artifacts(app)
+        return
     is_catalogue_current = not reason & (PoRewrite.MISSING | PoRewrite.STALE)
     if is_catalogue_current:
         return
     logger.info("%s regenerating %s: %s (records: %s)", _LOG_PREFIX, po_path.name, reason, change)
     all_records = [record for records in store.values() for record in records]
     _write_artifacts(app, group_records_by_doc(all_records), revision, revision_time)
+
+
+def _reading_hints_path(app) -> Path:
+    """Where this build keeps the browser's ``reading_hints.json``."""
+    return Path(app.outdir) / READING_HINTS_FILENAME
+
+
+def _export_reading_hints(app, store: dict, reason: PoRewrite) -> None:
+    """Make ``reading_hints.json`` equal the derivation from the environment's records.
+
+    The bytes are a pure function of the records
+    (:func:`repeatable_json.encode_reading_hints`); the file carries no
+    configuration and no REPEAT revision, which changes for edits that
+    leave every hint as it was. The derivation costs about 0.3 s on the
+    full Manual, so it runs only when the records may differ from the
+    file's: this build changed them, or the catalogue does not name the
+    current revision (*reason* is not ``NONE``: missing, stale, rolled
+    back), or the file is missing or not a document of this schema and
+    language. That check parses the file (about 15 ms for the full
+    Manual's 2.2 MB), a twentieth of deriving the bytes to compare them.
+    The derived bytes are then written only when they differ
+    (``common.durability.replace_if_changed``), so an unchanged file keeps
+    its stamp and its ETag. A hand-edited but valid file is not detected;
+    the browser's text checks keep it from pilling wrongly. Records the
+    derivation refuses (two occurrences sharing an id or an ordinal)
+    remove the file with a warning: the browser then shows the pages
+    unchanged.
+    """
+    path = _reading_hints_path(app)
+    must_derive = reason != PoRewrite.NONE or not is_reading_hints_document(path, app.config.language)
+    if not must_derive:
+        return
+    try:
+        data = encode_reading_hints(app.config.language, store)
+    except ValueError as error:   # records without stable occurrence ids: no hints rather than wrong ones
+        logger.warning("%s %s not derived: %s", _LOG_PREFIX, READING_HINTS_FILENAME, error)
+        path.unlink(missing_ok=True)
+        return
+    if replace_if_changed(path, data, mode=OPEN_FILE_MODE):
+        logger.info("%s wrote %s (%d bytes)", _LOG_PREFIX, READING_HINTS_FILENAME, len(data))
 
 
 def _remove_artifacts(app) -> None:

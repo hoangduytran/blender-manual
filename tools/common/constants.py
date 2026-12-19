@@ -358,6 +358,14 @@ class RepeatableFile(StrEnum):
     MISMATCH = "repeatable_mismatch.txt"    # misaligned reading-hints report (HINT_NEAR_MISS_RATIO)
 
 
+# The browser's reading-hint resource (``repeatable_json.encode_reading_hints``),
+# written beside the pages of a translated HTML build whenever its bytes change.
+# Not a RepeatableFile: it is not gated by ``is_check_repeatable``.
+READING_HINTS_FILENAME: str = "reading_hints.json"
+# The first schema of that file (CP8 C4p-1b); no earlier reading_hints.json was published.
+READING_HINTS_SCHEMA_VERSION: int = 1
+
+
 class RepeatableConf(StrEnum):
     """Names of the conf.py values the extension registers.
 

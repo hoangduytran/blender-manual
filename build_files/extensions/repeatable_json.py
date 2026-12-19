@@ -22,6 +22,11 @@ ASCII escaping), records in source order (``_source_order``), which is the
 same in every language.
 The same records always give the same bytes, so an unchanged file keeps its
 Git blob.
+
+The same module derives the browser's ``reading_hints.json`` from the records
+(:func:`encode_reading_hints`): per page and section, the occurrence ids of
+the records whose translation carries a reading-label hint. It is a pure
+function of the records, with no configuration and no revision in it.
 """
 
 from __future__ import annotations
@@ -30,12 +35,19 @@ import dataclasses
 from enum import StrEnum
 from hashlib import sha1
 import json
+import os
+from pathlib import Path
 import typing
 
-from repeatable_extract import record_sort_key
+from repeatable_extract import normalized, record_reading_hint, record_sort_key
 from repeatable_record import RepeatableRecord  # type: ignore[import-not-found]
 
-from common.constants import COMPACT_JSON_SEPARATORS  # type: ignore[import-not-found]
+from common.constants import (  # type: ignore[import-not-found]
+    COMPACT_JSON_SEPARATORS,
+    HINT_BRACKET_PAIRS,
+    READING_HINTS_SCHEMA_VERSION,
+    RepeatableTag,
+)
 from common.semantic_identity import message_key  # type: ignore[import-not-found]
 
 REPEAT_JSON_SCHEMA_VERSION = 1
@@ -149,6 +161,119 @@ def encode_document(docname: str, language: str, records) -> tuple[bytes, bytes]
                    JsonKey.ORDINAL: dict(zip(ids, (r.ordinal for r in records))),
                    JsonKey.SCHEMA: REPEAT_JSON_SCHEMA_VERSION}
     return _dumps(english), _dumps(translation)
+
+
+_UTF16 = "utf-16-le"
+_UTF16_UNIT_BYTES = 2      # browsers count string offsets in UTF-16 code units
+_BRACKET_DELIMITERS = 2    # the opening and closing delimiter around the hint
+_DELIMITERS = frozenset(HINT_BRACKET_PAIRS)
+
+
+class HintsKey(StrEnum):
+    """Keys of ``reading_hints.json`` (:func:`encode_reading_hints`)."""
+
+    SCHEMA = "schema"
+    LANGUAGE = "language"
+    HINTS = "hints"     # [[text, start, end, side], ...], deduplicated and sorted
+    PAGES = "pages"     # {page: {"body": {section id: [[id, tag, hint], ...]}, "toc": [[id, hint], ...]}}
+    BODY = "body"
+    TOC = "toc"
+
+
+class HintRow(typing.NamedTuple):
+    """One row of ``hints``: a translation and the UTF-16 range of its delimited hint."""
+
+    text: str      # the whitespace-normalized translation the page shows
+    start: int     # UTF-16 offset of the opening delimiter
+    end: int       # UTF-16 offset just past the closing delimiter
+    side: str      # the ``HintSide`` value
+
+
+class _HintEntry(typing.NamedTuple):
+    """One hint-bearing occurrence, before it is grouped by page."""
+
+    page: str
+    section: str | None    # ``None`` for a toctree entry the page owns
+    ordinal: int
+    ident: str
+    tag: str
+    row: HintRow
+
+
+def _utf16_length(text: str) -> int:
+    """The length of *text* in UTF-16 code units, as JavaScript counts it."""
+    return len(text.encode(_UTF16)) // _UTF16_UNIT_BYTES
+
+
+def _hint_row(record: RepeatableRecord) -> HintRow | None:
+    """The :class:`HintRow` of *record*'s reading-label hint, or ``None``.
+
+    *start* and *end* bound the delimited group (both delimiters included).
+    A hint whose span is not one matched delimiter pair is left out.
+    """
+    hint = record_reading_hint(record.msgid, record.msgstr)
+    if hint is None:
+        return None
+    text = normalized(record.msgstr)
+    start = len(hint.lead)
+    end = start + len(hint.bracket) + _BRACKET_DELIMITERS
+    group = text[start:end]
+    is_delimited = len(group) >= _BRACKET_DELIMITERS and (group[0], group[-1]) in _DELIMITERS
+    if not is_delimited:
+        return None
+    return HintRow(text, _utf16_length(text[:start]), _utf16_length(text[:end]), hint.side.value)
+
+
+def encode_reading_hints(language: str, records_by_doc: typing.Mapping[str, typing.Sequence[RepeatableRecord]]) -> bytes:
+    """Canonical bytes of ``reading_hints.json`` for *language* from the REPEAT records.
+
+    Only records with a non-empty msgstr whose hint reads as a label
+    (``record_reading_hint``) are listed, each under its page (without the
+    language), by its :func:`occurrence_ids` id: titles and other document
+    nodes under ``body``, grouped by section id, with their tag; toctree
+    entries the page owns under ``toc``. Entries keep the traversal ordinal
+    order. Hint rows are deduplicated into ``hints`` and referenced by index.
+    No configuration and no revision is included, so the bytes change only
+    when the hint-bearing records do.
+
+    Raises ``ValueError`` as :func:`encode_document` does for a page outside
+    ``/<language>/`` or two occurrences sharing an id.
+    """
+    entries: list[_HintEntry] = []
+    for docname in sorted(records_by_doc):
+        records = list(records_by_doc[docname])
+        for ident, record in zip(occurrence_ids(docname, records), records):
+            row = _hint_row(record)
+            if row is not None:
+                is_toc = record.node_tagname == RepeatableTag.TOCTREE.value
+                entries.append(_HintEntry(_page(record, language), None if is_toc else record.section_id,
+                                          record.ordinal, ident, record.node_tagname, row))
+    rows = sorted({entry.row for entry in entries})
+    index = {row: position for position, row in enumerate(rows)}
+    pages: dict[str, dict] = {}
+    for entry in sorted(entries, key=lambda entry: (entry.page, entry.ordinal)):
+        holder = pages.setdefault(entry.page, {})
+        if entry.section is None:
+            holder.setdefault(HintsKey.TOC.value, []).append([entry.ident, index[entry.row]])
+        else:
+            body = holder.setdefault(HintsKey.BODY.value, {})
+            body.setdefault(entry.section, []).append([entry.ident, entry.tag, index[entry.row]])
+    return _dumps({HintsKey.SCHEMA.value: READING_HINTS_SCHEMA_VERSION, HintsKey.LANGUAGE.value: language,
+                   HintsKey.HINTS.value: [list(row) for row in rows], HintsKey.PAGES.value: pages})
+
+
+def is_reading_hints_document(path: "str | os.PathLike[str]", language: str) -> bool:
+    """Whether *path* holds a ``reading_hints.json`` of this schema for *language*.
+
+    A missing, unreadable or unparsable file, or one of another schema or
+    language, is not. The entries themselves are not checked.
+    """
+    try:
+        document = json.loads(Path(path).read_bytes().decode(_JSON_ENCODING))
+    except (OSError, ValueError):
+        return False
+    return (isinstance(document, dict) and document.get(HintsKey.SCHEMA.value) == READING_HINTS_SCHEMA_VERSION
+            and document.get(HintsKey.LANGUAGE.value) == language)
 
 
 def decode_document(english: bytes, translation: bytes, language: str) -> tuple[str, tuple[RepeatableRecord, ...]]:
