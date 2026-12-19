@@ -92,7 +92,7 @@ BLENDER_MANUAL_BUILD_TESTS=1 python3 -m pytest -q -s tests/build_config/test_inc
 | 3 | Expand message-level and subtree eligibility (reverted commits `967f4b19f`, `3a2d5acb3` hold the punctuation design) | M2–M9 | deferred by user |
 | 4 | Adaptive selector | M6 | |
 | 5 | ~~Selection, Page, All operations~~ | O1, O6 | Withdrawn by the owner on 2026-12-18 at 18:59 utc. Generic single-message, multi-message, multi-document and large-change workloads stay |
-| 6 | Eliminate managed stemmer search | E4, E6 | |
+| 6 | Eliminate managed stemmer search; our Find index as JSON in MIHR Git, per language and document; Find covers untranslated English in translated pages; the Sphinx incremental index-entry defect corrected separately (owner 2026-12-19 01:01, LEDGER P87) | E4, E6 | |
 | 7 | REPEAT QA and ZIP export; REPEAT records as deterministic JSON in MIHR Git, PKZ retired after migration (owner 2026-12-19 00:51, LEDGER P84) | Q3 | after English RST |
 | 8 | Final production acceptance | all | |
 
