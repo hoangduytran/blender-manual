@@ -245,6 +245,13 @@ class EnglishEdit:
         self.soak.served_places('en', token)
         found['idle_request_ms'] = round((time.monotonic() - asked) * 1000, 1)
         two = self.second_page(index, token) if self.second is not None else {}
+        baselines = None
+        if self.opts.baseline_wait and index == self.opts.rounds - 1:
+            # The edit stays saved while LiveHTML is idle: each language's
+            # environment Git baseline is refreshed after the delay (§6h-3).
+            time.sleep(self.opts.baseline_wait)
+            baselines = sorted(set(re.findall(r'LiveHTML environment Git (?:prepared|reused) (\w+)',
+                                              self.soak.text()[offset:])))
         log = self.soak.text()[offset:]
         # Undo the edits and wait until every language serves the original again.
         for page in (self.first, self.second):
@@ -258,7 +265,7 @@ class EnglishEdit:
             self.soak.wait(self.soak.idle, 300, f'round {index} restore idle')
         return dict(round=index, visible_ms=visible, find_ms=found, **two, killed=killed,
                     published=re.findall(r'MIHR English edit published (\w+)', log),
-                    order=sequence(log),
+                    order=sequence(log), baselines=baselines,
                     renders=re.findall(r'STAGE6 render acknowledged (\w+)', log),
                     mihr=len(re.findall(r'MIHR (?:durable|multi-document) .*?acknowledged', log)),
                     native_snapshots=re.findall(r'MIHR synchronized native snapshot (\w+)', log),
@@ -286,6 +293,8 @@ def main() -> None:
                         help='in the last round, SIGKILL LiveHTML during the English publication and start it again')
     parser.add_argument('--kill-before-find', metavar='LANG',
                         help="in the last round, SIGKILL LiveHTML when LANG's edit is published, before its Find update")
+    parser.add_argument('--baseline-wait', type=float, default=0,
+                        help="in the last round, keep the edit saved this many seconds before restoring it")
     parser.add_argument('--interrupt', action='store_true',
                         help='SIGKILL the English renderer at a varying moment after each first-page save')
     parser.add_argument('--rounds', type=int, default=10)

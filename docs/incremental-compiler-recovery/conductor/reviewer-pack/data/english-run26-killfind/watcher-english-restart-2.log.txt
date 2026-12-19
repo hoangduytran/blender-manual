@@ -1,0 +1,952 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION fingerprint: unchanged
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 51786 -> 53725
+
+STAGE6 startup resources {"generated_static": {"en": {"files": 8, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "fr": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "vi": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}}, "languages": ["en", "vi", "fr"], "manual_html_written": 0, "manual_rst_read": 0, "per_language": {"en": {"direct_common": 223, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "fr": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "vi": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}}, "producer": "en", "seconds": 0.024, "shared": {"_images": {"copied": 0, "files": 184, "removed": 0, "reused": 184}, "_static": {"copied": 0, "files": 39, "removed": 0, "reused": 39}}, "sphinx_build_calls": 0, "sphinx_invocations": 0}
+MIHR English edit not attempted: no warm English renderer
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/en -j auto -D language=en -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [en]... locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../../build/tests/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+0 added, 0 changed, 0 removed
+
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[search_index_builder] wrote 3938 records → /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/en/searchindex.pkl.gz
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/en.
+STAGE6 render acknowledged en
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/translations/smart_mo_compile.py --build-config=/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.build_config.ca09a9446195.json --language=vi
+smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)
+COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "9e4533ba7f72caaa12b0a7e46ebfcba5d30fb2048681a3d12dc70581a824a4bf", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 9618120, "serialized_bytes": 9618120, "written_bytes": 0}}
+MIHR English edit not attempted for vi: not a source-only batch
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/vi -j auto -D language=vi -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 0 changed, 0 removed
+
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[repeatable_builder] inventory unchanged (1955 records across 56 docs); kept existing repeatable.pkl.gz + repeatable.po
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/vi.
+MIHR phase profile {"request": "manual-render-proof-cxywf529", "phase": "durable_receipt", "pid": 11990, "start_ns": 566399531561958, "wall_ns": 2500, "cpu_ns": 3000, "minor_faults": 5, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 91013120, "generation": 4221, "language": "vi"}
+STAGE6 render acknowledged vi
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/translations/smart_mo_compile.py --build-config=/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.build_config.ca09a9446195.json --language=fr
+smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)
+COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "188190c5398baaca61da16943685a01734be35638f578860c2ccff8a3e1628a6", "language": "fr", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.translation_cache/fr.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 8962524, "serialized_bytes": 8962524, "written_bytes": 0}}
+MIHR English edit not attempted for fr: not a source-only batch
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/fr -j auto -D language=fr -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/fr -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [fr]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 1 source files that are out of date
+updating environment: 0 added, 1 changed, 0 removed
+reading sources... [100%] interface/selecting
+
+looking for now-outdated files... none found
+pickling environment... done
+checking consistency... /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/modeling/curves/selecting.rst: WARNING: document isn't included in any toctree [toc.not_included]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/modeling/curves_new/selecting.rst: WARNING: document isn't included in any toctree [toc.not_included]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['editors/preferences/index', 'index'], selecting: index <- editors/preferences/addons
+Environment serialization fr: 24.5 ms, 5710079 bytes
+done
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:6: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [100%] interface/selecting
+
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in French (code: fr)... done
+dumping object inventory... done
+[repeatable_builder] inventory unchanged (1955 records across 56 docs); kept existing repeatable.pkl.gz + repeatable.po
+STAGE5D: prepared resource metadata unchanged
+build succeeded, 10 warnings.
+
+The HTML pages are in build/tests/fr.
+MIHR phase profile {"request": "manual-render-proof-bk7130es", "phase": "durable_receipt", "pid": 11990, "start_ns": 566400808195250, "wall_ns": 3083, "cpu_ns": 4000, "minor_faults": 3, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 91013120, "generation": 4019, "language": "fr"}
+STAGE6 render acknowledged fr
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/search/index_builder.py --po /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual --build /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/vi --lang vi --index-filename=searchindex.pkl.gz --compiled --reconcile-headings
+STAGE7 search_sections {"scanned": 1, "reused": 55, "files": 56, "full_metadata_scan": true}
+SEARCH unchanged; index not written
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/search/index_builder.py --po /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/fr/LC_MESSAGES/blender_manual.po --rst /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual --build /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/fr --lang fr --index-filename=searchindex.pkl.gz --compiled --reconcile-headings
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": true}
+SEARCH unchanged; index not written
+LiveHTML environment Git prepared en 894929d97c2b344ccefedfd94685185075fce71d (735130 bytes, 250.1 ms) work {"fast_import_ms": 163.9, "fsync_ms": 0.2, "index_bytes": 1268, "lock_wait_ms": 0.1, "logical_bytes": 6146057, "new_objects": 7, "pack_bytes": 733862, "read_ms": 0.6, "records": 58, "records_ms": 1.9, "refs_ms": 26.6, "unpickle_ms": 25.4}
+LiveHTML environment Git prepared vi 973b2d0fea34bfc6f2f72542ec3a0ad9507f9eb9 (655054 bytes, 238.4 ms) work {"fast_import_ms": 146.6, "fsync_ms": 0.1, "index_bytes": 1212, "lock_wait_ms": 0.1, "logical_bytes": 5894127, "new_objects": 5, "pack_bytes": 653842, "read_ms": 0.6, "records": 58, "records_ms": 1.8, "refs_ms": 22.1, "unpickle_ms": 38.3}
+WARNING: LiveHTML environment Git unavailable for vi: Protected environment commits are not retained: ['8cab132339b6852a10c6db9f9578a786e60fdac6']
+LiveHTML environment Git unavailable for vi: Protected environment commits are not retained: ['8cab132339b6852a10c6db9f9578a786e60fdac6']
+LiveHTML environment Git prepared fr 02ab96b3dcfdd959fe285dc4b75cb49f07061609 (619980 bytes, 218.3 ms) work {"fast_import_ms": 141.3, "fsync_ms": 0.2, "index_bytes": 1268, "lock_wait_ms": 0.1, "logical_bytes": 5719664, "new_objects": 7, "pack_bytes": 618712, "read_ms": 0.6, "records": 58, "records_ms": 1.8, "refs_ms": 24.1, "unpickle_ms": 21.1}
+WARNING: LiveHTML environment Git unavailable for fr: Protected environment commits are not retained: ['7c81cbb1364e893d9f7f5381ee7e0a340c8fdbbb']
+LiveHTML environment Git unavailable for fr: Protected environment commits are not retained: ['7c81cbb1364e893d9f7f5381ee7e0a340c8fdbbb']
+MIHR English renderer removed 1 stale edit stage(s)
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+MIHR durable acknowledgement en ac60469e1743 created=True visible_to_durable_ms=838.4 capture_to_durable_ms=5022.1
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+[01mloading translations [fr]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mConverting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+STAGE6 opted-in fast translation path ready
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/serve_docs.py --build-config=/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.build_config.ca09a9446195.json --no-search-html-rebuild --stage6-external-watch --serving-socket /tmp/manual-view-4b0hlyyd/control --serving-owner 11990 &
+[01mRunning Sphinx v9.1.0[39;49;00m
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /vi/index.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /api/search?q=enedit0002x&lang=vi&limit=1000 HTTP/1.1" 200 -
+[01mloading translations [fr]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /api/search?q=enedit0002x&lang=fr&limit=1000 HTTP/1.1" 200 -
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /api/search?q=enedit0002x&lang=en&limit=1000 HTTP/1.1" 200 -
+MIHR durable acknowledgement fr f7e489487682 created=True visible_to_durable_ms=2026.7 capture_to_durable_ms=6209.7
+MIHR durable acknowledgement vi f5b0fb7f1b4e created=True visible_to_durable_ms=2038.9 capture_to_durable_ms=6222.2
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /api/search?q=enedit0002x&lang=en&limit=1000 HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /api/search?q=enedit0002xq&lang=en&limit=1000 HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /api/search?q=enedit0002x&lang=en&limit=1000 HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+STAGE6 batch started
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+MIHR English edit not attempted: no warm English renderer
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+MIHR synchronized native snapshot en: 59 pages in 11.1 ms
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/en -j 1 -D language=en -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:13] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+Running Sphinx v9.1.0
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+loading translations [en]... locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+locale_dir /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/../locale/en/LC_MESSAGES does not exist
+done
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+Adding copy buttons to code blocks...
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... 127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+STAGE6 reused Sphinx inventory for 1 document(s)
+building [html]: targets for 1 source files that are out of date
+updating environment: 0 added, 1 changed, 0 removed
+reading sources... [100%] interface/selecting
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+
+looking for now-outdated files... none found
+pickling environment... 127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+done
+checking consistency... /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/modeling/curves/selecting.rst: WARNING: document isn't included in any toctree [toc.not_included]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/modeling/curves_new/selecting.rst: WARNING: document isn't included in any toctree [toc.not_included]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['editors/preferences/index', 'index'], selecting: index <- editors/preferences/addons
+Environment serialization en: 24.2 ms, 6135910 bytes
+done
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [ 50%] index
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+writing output... [100%] interface/selecting
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:6: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:13: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:13: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:108: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+generating indices... genindex 127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+done
+writing additional pages... 404 search 127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+[search_index_builder] wrote 3938 records → /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/en/searchindex.pkl.gz
+STAGE5D: prepared resource metadata unchanged
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+build succeeded, 10 warnings.
+
+The HTML pages are in build/tests/en.
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+LiveHTML environment Git prepared en 7534ad9293683e550db6e688fe908d0112eb7304 (735138 bytes, 236.0 ms) work {"fast_import_ms": 156.2, "fsync_ms": 0.2, "index_bytes": 1268, "lock_wait_ms": 0.2, "logical_bytes": 6145495, "new_objects": 7, "pack_bytes": 733870, "read_ms": 0.6, "records": 58, "records_ms": 1.9, "refs_ms": 24.1, "unpickle_ms": 19.1}
+STAGE6 render acknowledged en
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+MIHR synchronized native publication en generation 459bbbce1f204dd9a44a737dee00a4d9-4
+MIHR synchronized native snapshot vi: 59 pages in 8.6 ms
+MIHR English renderer vi captured 56 pages
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+MIHR English edit refused for vi interface/selecting: A changed paragraph of interface/selecting has a translation
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/vi -j 1 -D language=vi -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:14] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+Running Sphinx v9.1.0
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+loading translations [vi]... done
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... 127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+STAGE6 reused Sphinx inventory for 1 document(s)
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+building [html]: targets for 1 source files that are out of date
+updating environment: 127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+0 added, 1 changed, 0 removed
+reading sources... [100%] interface/selecting
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+
+looking for now-outdated files... none found
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+pickling environment... 127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+done
+checking consistency... /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/modeling/curves/selecting.rst: WARNING: document isn't included in any toctree [toc.not_included]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/modeling/curves_new/selecting.rst: WARNING: document isn't included in any toctree [toc.not_included]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['editors/preferences/index', 'index'], selecting: index <- editors/preferences/addons
+Environment serialization vi: 26.7 ms, 5883979 bytes
+done
+preparing documents... 127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+done
+copying assets... 
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [ 50%] index
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+writing output... [100%] interface/selecting
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+generating indices... genindex 127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+done
+writing additional pages... 404 search 127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... 127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+done
+dumping object inventory... done
+[repeatable_builder] inventory unchanged (1955 records across 56 docs); kept existing repeatable.pkl.gz + repeatable.po
+STAGE5D: prepared resource metadata unchanged
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+build succeeded, 10 warnings.
+
+The HTML pages are in build/tests/vi.
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+MIHR phase profile {"request": "manual-render-proof-jppnz3ep", "phase": "durable_receipt", "pid": 11990, "start_ns": 566406075986666, "wall_ns": 1375, "cpu_ns": 2000, "minor_faults": 3, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 503971840, "generation": 4221, "language": "vi"}
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:15] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+LiveHTML environment Git prepared vi 1adfe93d0e51c5519ce8f5276b9ead781669dc39 (655207 bytes, 246.1 ms) work {"fast_import_ms": 144.6, "fsync_ms": 0.2, "index_bytes": 1268, "lock_wait_ms": 0.2, "logical_bytes": 5893564, "new_objects": 7, "pack_bytes": 653939, "read_ms": 0.8, "records": 58, "records_ms": 1.9, "refs_ms": 23.3, "unpickle_ms": 41.0}
+STAGE6 render acknowledged vi
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+MIHR synchronized native snapshot fr: 59 pages in 7.6 ms
+MIHR English renderer fr captured 56 pages
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+MIHR English edit refused for fr interface/selecting: A changed paragraph of interface/selecting has a translation
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/fr -j 1 -D language=fr -d /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/.doctrees/fr -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+Running Sphinx v9.1.0
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+loading translations [fr]... done
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... 127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+STAGE6 reused Sphinx inventory for 1 document(s)
+building [html]: targets for 1 source files that are out of date
+updating environment: 0 added, 1 changed, 0 removed
+reading sources... [100%] interface/selecting
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+
+looking for now-outdated files... none found
+pickling environment... 127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+done
+checking consistency... /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/modeling/curves/selecting.rst: WARNING: document isn't included in any toctree [toc.not_included]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/modeling/curves_new/selecting.rst: WARNING: document isn't included in any toctree [toc.not_included]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['editors/preferences/index', 'index'], selecting: index <- editors/preferences/addons
+Environment serialization fr: 26.3 ms, 5709850 bytes
+done
+preparing documents... 127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [ 50%] index
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+writing output... [100%] interface/selecting
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+generating indices... genindex done
+writing additional pages... 404 127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in French (code: fr)... 127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+done
+dumping object inventory... 127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+done
+[repeatable_builder] inventory unchanged (1955 records across 56 docs); kept existing repeatable.pkl.gz + repeatable.po
+STAGE5D: prepared resource metadata unchanged
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+build succeeded, 10 warnings.
+
+The HTML pages are in build/tests/fr.
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+MIHR phase profile {"request": "manual-render-proof-st520853", "phase": "durable_receipt", "pid": 11990, "start_ns": 566407157083166, "wall_ns": 1500, "cpu_ns": 1000, "minor_faults": 2, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 503971840, "generation": 4019, "language": "fr"}
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:16] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+LiveHTML environment Git prepared fr 476f913861b1278d8a0489694fd9fa7d50690766 (619963 bytes, 230.0 ms) work {"fast_import_ms": 146.8, "fsync_ms": 0.2, "index_bytes": 1268, "lock_wait_ms": 0.2, "logical_bytes": 5719435, "new_objects": 7, "pack_bytes": 618695, "read_ms": 0.6, "records": 58, "records_ms": 1.8, "refs_ms": 24.5, "unpickle_ms": 21.8}
+STAGE6 render acknowledged fr
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/search/index_builder.py --po /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual --build /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/vi --lang vi --index-filename=searchindex.pkl.gz --compiled
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+STAGE7 search_sections {"scanned": 1, "reused": 55, "files": 56, "full_metadata_scan": false}
+SEARCH unchanged; index not written
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+MIHR synchronized native publication vi generation 459bbbce1f204dd9a44a737dee00a4d9-5
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tools/search/index_builder.py --po /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/locale/fr/LC_MESSAGES/blender_manual.po --rst /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/tests/manual --build /Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests/fr --lang fr --index-filename=searchindex.pkl.gz --compiled
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": false}
+SEARCH unchanged; index not written
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /en/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 23:53:17] "GET /fr/interface/selecting.html HTTP/1.1" 200 -
+MIHR synchronized native publication fr generation 459bbbce1f204dd9a44a737dee00a4d9-6
+STAGE6 batch complete
+MIHR durable acknowledgement en 297f99a87c75 created=True visible_to_durable_ms=239.1 capture_to_durable_ms=3797.0
+MIHR durable acknowledgement fr bf70faa07d09 created=True visible_to_durable_ms=607.8 capture_to_durable_ms=4165.6
+MIHR durable acknowledgement vi 8038b373becf created=True visible_to_durable_ms=622.8 capture_to_durable_ms=4180.6
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [en]... [39;49;00m[01mloading translations [fr]... [39;49;00mdone
+done
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00m[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [fr]... [39;49;00mdone
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mConverting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+LiveHTML environment Git compaction vi: {"ms": 2871.5, "packs_after": 1, "packs_before": 16, "small_packs_merged": 16, "temporary_files_removed": 0}
+MIHR repository compacted {'loose_before': 164, 'loose_after': 0, 'pack_kib': 11753, 'ms': 1386.8}

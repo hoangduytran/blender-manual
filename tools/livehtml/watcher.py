@@ -792,6 +792,350 @@ def select_live(args,repo):
     return True
 
 
+class LanguageRenders:
+    """One LiveHTML session's per-language renders: what a batch asks of each language.
+
+    The warm compilers and renderers, the render of one language for one
+    batch (``build``) and its Find update (``publish_search``). It was the
+    body of ``run_live``; as a component, its whole sequence (the served
+    view's hold, the render, its acknowledgement, the Find update and the
+    commit) is unit-tested with a fake launcher and serving process
+    (``tests/livehtml/test_language_renders.py``).
+
+    ``startup_search`` is True until the startup generation is visible.
+    ``bootstrap_environment_git`` is the session's environment Git upkeep
+    for a language (set by ``run_live``).
+    """
+
+    def __init__(self, *, config, launcher, codes, root, endpoint, run_child, descriptors=(), fast, mihr,
+                 multidoc, english, quiet, read_includes, bootstrap_environment_git=None):
+        self.config, self.launcher, self.codes, self.root = config, launcher, codes, root
+        self.endpoint, self.run_child, self.descriptors = endpoint, run_child, descriptors
+        self.fast, self.mihr, self.multidoc, self.english, self.quiet = fast, mihr, multidoc, english, quiet
+        self.read_includes = read_includes
+        self.bootstrap_environment_git = bootstrap_environment_git
+        self.startup_search = True
+        self.compiled_includes = {}
+        self.compilers = {}
+        self.renderers = {}
+        self.edit_renderers = {}  # English edits of a translated language (ENGLISH-RST §6h)
+        # Environment Git baselines left behind by English edits, refreshed
+        # at idle (never during a save) or at shutdown: a code's due time.
+        self.baseline_due = {}
+        self.needs_prime = set()
+        self.completed_po_inputs = {}
+        self.asset_checksums = {}
+
+    def discard_renderer(self, code, *, edits=True):
+        for owned in (self.renderers, self.edit_renderers) if edits else (self.renderers,):
+            worker = owned.pop(code, None)
+            if worker is not None:
+                worker.close()
+
+    @staticmethod
+    def batch_discards(renderers, edit_renderers, *, one_source: bool, english: bool) -> tuple[list, list]:
+        """Which warm renderers a batch closes: (renderers, English-edit renderers of translations).
+
+        Any batch closes the translations' prewarmed PO renderers. A batch of
+        one edited page keeps the English renderer (``'en'`` in *renderers*)
+        and every translation's English-edit renderer: each checks its own
+        captured source, dependencies, catalogue and inputs. Any other batch
+        closes them all.
+        """
+        kept = {'en'} if one_source and english else set()
+        return ([code for code in renderers if code not in kept],
+                [] if one_source else list(edit_renderers))
+
+    def invalidate_warm(self, one_source=False):
+        self.completed_po_inputs.clear()
+        closed, closed_edits = self.batch_discards(self.renderers, self.edit_renderers, one_source=one_source,
+                                                   english=self.english)
+        for code in closed:
+            self.discard_renderer(code, edits=False)
+        for code in closed_edits:
+            self.discard_renderer(code)
+        for compiler in self.compilers.values():
+            compiler.invalidate()
+        self.compilers.clear()
+        if self.fast:
+            self.needs_prime.update(code for code in self.codes if self.config.for_language(code).is_translated
+                               or self.english and code == 'en' and code not in self.renderers)
+
+    def prime(self, code):
+        from resources.managed_sphinx_hook import TARGETED_RESOURCES
+        from translations.incremental_compiler import IncrementalCompiler
+        from translations.prewarmed_sphinx import PrewarmedRenderer
+        from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
+        from translations.smart_mo_compile import ShardRunConfig
+
+        self.needs_prime.discard(code)
+        if self.english and code not in self.edit_renderers and self.config.for_language(code).is_translated and (
+                renderer := english_edits.start(self.config, self.launcher, code)):
+            self.edit_renderers[code] = renderer
+        if not self.config.for_language(code).is_translated:
+            if self.english and code not in self.renderers and (renderer := english_edits.start(self.config, self.launcher, code)):
+                self.renderers[code] = renderer
+            return
+        if code not in self.compilers:
+            try:
+                compiler = IncrementalCompiler(ShardRunConfig.from_build_config(self.config, code))
+                if compiler.prime() is not False:
+                    self.compilers[code] = compiler
+            except Exception as exc:
+                print(f'STAGE6 warm compiler unavailable for {code}: {exc}', flush=True)
+        if code in self.compilers and code not in self.renderers:
+            try:
+                env = self.launcher.commands.child_environment(self.config, code)
+                env.update({TARGETED_RESOURCES: '1', PRIORITIZE_TRANSLATED_PAGE: '1'})
+                env.pop(ENV_SERVING_SOCKET, None)
+                if self.endpoint:
+                    env[ENV_SERVING_SOCKET] = self.endpoint
+                self.renderers[code] = PrewarmedRenderer(self.config, code, env, pass_fds=self.descriptors)
+            except Exception as exc:
+                print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
+
+    def build(self, code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None):
+        from translations.compiler_receipt import SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path
+        from translations.pending_invalidations import ticket
+        from translations.smart_mo_compile import ShardRunConfig
+        from resources.managed_sphinx_hook import TRACKED_ASSET_CHECKSUMS
+
+        render = self.launcher.run_sphinx if before_ack is None else partial(self.launcher.run_sphinx, before_ack=before_ack)
+        env=self.launcher.commands.child_environment(self.config,code,source_events=sources)
+        record=self.config.for_language(code)
+        po_only = record.is_translated and record.po_path.is_file() and po and docs == []
+        startup = docs is None and not sources and not po
+        deferred = None
+        paired = False
+        previous_search = None
+        env.pop(ENV_SERVING_SOCKET, None)
+        if self.endpoint and not self.startup_search:
+            env[ENV_SERVING_SOCKET] = self.endpoint
+        if startup or (sources and self.launcher.commands.ENV_SOURCE_EVENTS not in env):
+            env[ENV_RECONCILE_SHARD_SOURCES] = '1'
+        env.pop(ENV_TRACKED_DOCUMENTS, None)
+        env.pop(TRACKED_ASSET_CHECKSUMS, None)
+        env.pop(MIHR_DURABLE_RENDER, None)
+        tracked_sources = tracked and bool(sources) and self.launcher.commands.ENV_SOURCE_EVENTS in env
+        if tracked_sources:
+            env[ENV_TRACKED_DOCUMENTS] = '1'
+        filenames=[]
+        for name in docs or []:
+            p=Path(name)
+            if p.is_absolute() or '..' in p.parts: raise ValueError('Unsafe document name')
+            target=self.config.source_dir/(name+'.rst')
+            if target.is_file(): filenames.append(str(target))
+        if docs is not None and not filenames and not po_only: return
+        # Same lock as Stage 5C manager, held across the Sphinx child.
+        # External editors can still change direct override sources; the
+        # Stage 5D fingerprint guard detects that race and the next batch
+        # retries. No resource publication happens during rendering.
+        with lock(self.root/'.lock',shared=True):
+            if self.fast and po_only:
+                try:
+                    signature = tuple(input_signature(record.po_path))
+                except FileNotFoundError:
+                    signature = None
+                if signature is not None and signature == self.completed_po_inputs.get(code):
+                    print(f'STAGE6 ignored duplicate PO notification {code}', flush=True)
+                    return None
+            source_only = not record.is_translated
+            if record.is_translated:
+                shard_config = ShardRunConfig.from_build_config(self.config, code)
+                if self.endpoint and po_only and not self.startup_search:
+                    previous, _ = read_previous(receipt_path(shard_config), code)
+                    previous_search = (previous or {}).get(SEARCH_FINGERPRINT)
+                includes = self.read_includes(self.config.for_language('en').doctree_dir)
+                source_only = bool(sources) and not po and all(
+                    (self.config.source_dir / name).is_file() for name in sources
+                ) and all(
+                    (record.doctree_dir / (name[:-4] + '.doctree')).is_file()
+                    and (shard_config.shard_lc_dir / (name[:-4] + '.mo')).is_file()
+                    for name in sources if name.endswith('.rst')
+                ) and self.compiled_includes.get(code) == includes
+                if source_only:
+                    try:
+                        ticket(shard_config, require_persisted_cache=self.fast)
+                    except RuntimeError:
+                        source_only = False  # Missing or damaged receipt needs reconciliation.
+                if not source_only:
+                    if po_only and code in self.compilers:
+                        try:
+                            deferred = self.compilers[code].compile()
+                            if deferred is not None:
+                                print(f'STAGE6 incremental compiler {code} {deferred.generation}', flush=True)
+                        except Exception as exc:
+                            print(f'STAGE6 incremental compiler fallback for {code}: {exc}', flush=True)
+                    if deferred is None:
+                        self.discard_renderer(code)
+                        compiler = self.compilers.pop(code, None)
+                        if compiler is not None:
+                            compiler.invalidate()
+                        if self.fast:
+                            self.needs_prime.add(code)
+                        if self.run_child(self.launcher.commands.smart_mo_argv(self.config,code),env,check=False):
+                            raise RuntimeError(f'MO compilation failed: {code}')
+                self.compiled_includes[code] = includes
+            inspect_ticket = po_only or (self.mihr and record.is_translated and record.po_path.is_file())
+            pending = ticket(shard_config).documents if inspect_ticket else ()
+            if not po_only or pending:
+                if tracked and deferred is not None and pending:
+                    env[ENV_TRACKED_DOCUMENTS] = '1'
+                if tracked_sources and code in self.asset_checksums:
+                    env[TRACKED_ASSET_CHECKSUMS] = self.asset_checksums[code]
+                if po_only or (sources and self.launcher.commands.ENV_SOURCE_EVENTS in env):
+                    from resources.managed_sphinx_hook import TARGETED_RESOURCES
+                    env[TARGETED_RESOURCES] = '1'
+                jobs = None
+                if ENV_TRACKED_DOCUMENTS in env:
+                    jobs = '1'
+                supported_count = len(pending) == 1 or (self.multidoc and 1 < len(pending) <= mihr_document_limit())
+                if supported_count:
+                    from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
+                    env[PRIORITIZE_TRANSLATED_PAGE] = '1'
+                    # A parallel one-document read serializes the whole Sphinx
+                    # environment between the worker and its parent.
+                    jobs = '1'
+                argv=self.launcher.commands.sphinx_build_argv(self.config,code,quiet=self.quiet,
+                    filenames=filenames,tags=('shared_stage5d','shared_stage6'),jobs=jobs)
+                argv = [*argv, '-D', 'shared_assets_enabled=0']
+                status = None
+                edit_published = False
+                # A cold retry may rediscover sources, but it must prove
+                # every requested page before clearing this ticket.
+                verify_document_state = self.mihr and not sources and supported_count and all(
+                    (self.config.source_dir / (doc + '.rst')).is_file()
+                    and (shard_config.shard_lc_dir / (doc + '.mo')).is_file() for doc in pending
+                )
+                prewarmed = deferred is not None and code in self.renderers and (
+                    len(pending) == 1 or verify_document_state
+                )
+                if verify_document_state:
+                    env[MIHR_DURABLE_RENDER] = '1'
+                require_complete = deferred is not None or verify_document_state or bool(sources and pending)
+                if self.endpoint and not self.startup_search and prewarmed:
+                    try:
+                        if not verify_document_state or not deferred.changes:
+                            raise ValueError('No verified incremental serving delta')
+                        serving_call(self.endpoint, 'prepare', language=code,
+                                     key=deferred.token[:3], changes=deferred.changes)
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        print(f'STAGE6 resident Find requires native recovery: {exc}', flush=True)
+                        prewarmed = False
+                if prewarmed:
+                    try:
+                        status = render(self.config, code, argv, env, self.renderers[code].run,
+                                        require_complete=True, prewarmed=True)
+                    except Exception as exc:
+                        print(f'STAGE6 prewarmed renderer fallback for {code}: {exc}', flush=True)
+                    if status == 0:
+                        if self.endpoint and not self.startup_search:
+                            serving_call(self.endpoint, 'settle', language=code, key=deferred.token[:3])
+                            paired = True
+                        print(f'STAGE6 prewarmed render accepted {code}', flush=True)
+                if status is None and self.english and not record.is_translated:
+                    if code in self.renderers:
+                        hold = (partial(serving_call, self.endpoint, 'native_begin', language=code)
+                                if self.endpoint and not self.startup_search else None)
+                        status = english_edits.publish(self.renderers[code], sources, hold=hold, before_ack=before_ack)
+                        edit_published = status == 0
+                    else:
+                        print('MIHR English edit not attempted: no warm English renderer', flush=True)
+                elif status is None and self.english and record.is_translated and not (
+                        source_only and not pending and code in self.edit_renderers):
+                    print(f'MIHR English edit not attempted for {code}: '
+                          f'{"no warm renderer" if source_only and not pending else "not a source-only batch"}',
+                          flush=True)
+                elif status is None and self.english and source_only and not pending and code in self.edit_renderers:
+                    hold = (partial(serving_call, self.endpoint, 'native_begin', language=code)
+                            if self.endpoint and not self.startup_search else None)
+                    status = english_edits.publish_translation(
+                        self.edit_renderers[code], sources,
+                        partial(render, self.config, code, argv, env, require_complete=True, prewarmed=True),
+                        shard_config, hold=hold)
+                    edit_published = status == 0
+                if status != 0:
+                    if self.endpoint and not self.startup_search:
+                        serving_call(self.endpoint, 'native_begin', language=code)
+                    self.discard_renderer(code)
+                    if self.fast and (record.is_translated or self.english):
+                        self.needs_prime.add(code)
+                    if prewarmed:
+                        env.pop(ENV_TRACKED_DOCUMENTS, None)
+                    try:
+                        status = render(self.config, code, argv, env, self.run_child,
+                                        require_complete=require_complete, filenames=filenames)
+                    except ReconciliationError as exc:
+                        # A cold environment can learn include ownership on
+                        # its first pass. Prove it with one native retry.
+                        env.pop(ENV_TRACKED_DOCUMENTS, None)
+                        env.pop(TRACKED_ASSET_CHECKSUMS, None)
+                        print(f'MIHR retrying native document reconciliation for {code}: {exc}', flush=True)
+                        status = render(self.config, code, argv, env, self.run_child,
+                                        require_complete=True, filenames=filenames)
+                    if status and env.pop(ENV_TRACKED_DOCUMENTS, None) is not None:
+                        env.pop(TRACKED_ASSET_CHECKSUMS, None)
+                        print(f'STAGE6 reconciling after scoped render failure {code}', flush=True)
+                        status = render(self.config, code, argv, env, self.run_child,
+                                        require_complete=require_complete, filenames=filenames)
+                if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+                if self.config.environment_git and not self.startup_search and not paired:
+                    if edit_published:
+                        self.baseline_due[code] = time.monotonic() + english_edits.BASELINE_DELAY_SECONDS
+                    elif code not in self.renderers:
+                        self.baseline_due.pop(code, None)
+                        self.bootstrap_environment_git(code)
+                print(f'STAGE6 render acknowledged {code}', flush=True)
+                if self.endpoint and not self.startup_search and not record.is_translated:
+                    serving_call(self.endpoint, 'native_commit', language=code)
+            elif self.endpoint and not self.startup_search:
+                # A formatting-only PO rewrite has no visible generation.
+                # If Find semantics changed without an MO mutation, pair
+                # the native Find refresh with the unchanged page set.
+                after, _ = read_previous(receipt_path(shard_config), code)
+                if previous_search and previous_search == (after or {}).get(SEARCH_FINGERPRINT):
+                    return None
+                serving_call(self.endpoint, 'native_begin', language=code)
+            if deferred is not None:
+                # Only suppress identical notifications after rendering
+                # succeeded and the generation is ready for maintenance.
+                self.completed_po_inputs[code] = deferred.input_signature
+            index = record.output_dir / 'searchindex.pkl.gz'
+            if record.is_translated and record.po_path.is_file() and (
+                    po or sources or startup or not index.is_file() or self.endpoint and not self.startup_search):
+                return SearchUpdate(None if startup else tuple(sources), deferred, paired)
+        return None
+
+    def publish_search(self, code, update):
+        from translations.compiler_receipt import input_signature
+
+        po_path = self.config.for_language(code).po_path
+        signature = input_signature(po_path) if self.fast else None
+        if update.cache is not None:
+            if not update.cache.persist():
+                return False
+            print(f'STAGE6 deferred cache installed {code} {update.cache.generation}', flush=True)
+        if update.resident:
+            return True
+        sources = update.source_events
+        env = self.launcher.commands.child_environment(self.config, code, source_events=sources or ())
+        argv = [*self.launcher.commands.index_builder_argv(self.config, code), "--compiled"]
+        if sources is None or (sources and self.launcher.commands.ENV_SOURCE_EVENTS not in env):
+            argv.append("--reconcile-headings")
+        if self.fast and not self.startup_search and self.endpoint is None:
+            env['BF_LIVEHTML_BACKGROUND_SEARCH'] = '1'
+        if self.run_child(argv, env, check=False):
+            if self.fast and input_signature(po_path) != signature:
+                return False
+            raise RuntimeError(f'Search index failed: {code}')
+        if self.endpoint and not self.startup_search:
+            if not verified_search_seed(self.config, code):
+                raise RuntimeError('Native Find output does not match its compiler receipt')
+            if update.source_versions:
+                SourceInventory(self.config.source_dir, {}).verify(update.source_versions)
+            serving_call(self.endpoint, 'native_commit', language=code)
+        return True
+
 def run_live(args,config,launcher):
     repo=launcher.PROJECT_ROOT.resolve()
     if args.command=='stop': return request_stop(repo, config.build_root)
@@ -841,16 +1185,6 @@ def run_live(args,config,launcher):
             return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes},
                                   build_root=root)
         from translations.fragment_owners import read as read_includes
-        compiled_includes = {}
-        compilers = {}
-        renderers = {}
-        edit_renderers = {}  # English edits of a translated language (ENGLISH-RST §6h)
-        # Environment Git baselines left behind by English edits, refreshed
-        # at idle (never during a save) or at shutdown: a code's due time.
-        baseline_due = {}
-        needs_prime = set()
-        completed_po_inputs = {}
-        asset_checksums = {}
 
         def retain_environment_git(store, code, protected):
             report = store.retain(protected)
@@ -916,7 +1250,7 @@ def run_live(args,config,launcher):
                     if pin is not None:
                         store = store_for_pin(shard, pin)
                         store.verify_authoritative(pin)
-                        if startup_search:
+                        if renders.startup_search:
                             retain_environment_git(store, code, {pin['revision']} | protected_revisions(shard))
                     return
                 store = for_language(config, code)
@@ -935,12 +1269,12 @@ def run_live(args,config,launcher):
                 print(f'LiveHTML environment Git {action} {code} {revision} ({size} bytes, {elapsed:.1f} ms'
                       f'{", completed pin" if completed else ""}) work {json.dumps(work, sort_keys=True)}',
                       flush=True)
-                if startup_search:
+                if renders.startup_search:
                     retain_environment_git(store, code, protected_revisions(shard) if shard is not None else ())
             except Exception as exc:
                 from translations.environment_authority import report_bootstrap_failure
 
-                report_bootstrap_failure(config, code, exc, startup=startup_search)
+                report_bootstrap_failure(config, code, exc, startup=renders.startup_search)
 
         def refresh_checksums():
             from resources.managed_sphinx_hook import published_stylesheet_checksums
@@ -957,307 +1291,18 @@ def run_live(args,config,launcher):
                     else:
                         asset_checksums.pop(code, None)
 
-        def discard_renderer(code, *, edits=True):
-            for owned in (renderers, edit_renderers) if edits else (renderers,):
-                worker = owned.pop(code, None)
-                if worker is not None:
-                    worker.close()
-
-        def invalidate_warm(one_source=False):
-            completed_po_inputs.clear()
-            for code in tuple(renderers):
-                if not (one_source and english and code == 'en'):
-                    # One edited page keeps a translation's English-edit renderer.
-                    discard_renderer(code, edits=not one_source)
-            if not one_source:
-                for code in tuple(edit_renderers):
-                    discard_renderer(code)
-            for compiler in compilers.values():
-                compiler.invalidate()
-            compilers.clear()
-            if fast:
-                needs_prime.update(code for code in codes if config.for_language(code).is_translated
-                                   or english and code == 'en' and code not in renderers)
-
-        def prime(code):
-            from resources.managed_sphinx_hook import TARGETED_RESOURCES
-            from translations.incremental_compiler import IncrementalCompiler
-            from translations.prewarmed_sphinx import PrewarmedRenderer
-            from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
-            from translations.smart_mo_compile import ShardRunConfig
-
-            needs_prime.discard(code)
-            if english and code not in edit_renderers and config.for_language(code).is_translated and (
-                    renderer := english_edits.start(config, launcher, code)):
-                edit_renderers[code] = renderer
-            if not config.for_language(code).is_translated:
-                if english and code not in renderers and (renderer := english_edits.start(config, launcher, code)):
-                    renderers[code] = renderer
-                return
-            if code not in compilers:
-                try:
-                    compiler = IncrementalCompiler(ShardRunConfig.from_build_config(config, code))
-                    if compiler.prime() is not False:
-                        compilers[code] = compiler
-                except Exception as exc:
-                    print(f'STAGE6 warm compiler unavailable for {code}: {exc}', flush=True)
-            if code in compilers and code not in renderers:
-                try:
-                    env = launcher.commands.child_environment(config, code)
-                    env.update({TARGETED_RESOURCES: '1', PRIORITIZE_TRANSLATED_PAGE: '1'})
-                    env.pop(ENV_SERVING_SOCKET, None)
-                    if endpoint:
-                        env[ENV_SERVING_SOCKET] = endpoint
-                    renderers[code] = PrewarmedRenderer(config, code, env, pass_fds=descriptors)
-                except Exception as exc:
-                    print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
-
-        def build(code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None):
-            from translations.compiler_receipt import SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path
-            from translations.pending_invalidations import ticket
-            from translations.smart_mo_compile import ShardRunConfig
-            from resources.managed_sphinx_hook import TRACKED_ASSET_CHECKSUMS
-
-            render = launcher.run_sphinx if before_ack is None else partial(launcher.run_sphinx, before_ack=before_ack)
-            env=launcher.commands.child_environment(config,code,source_events=sources)
-            record=config.for_language(code)
-            po_only = record.is_translated and record.po_path.is_file() and po and docs == []
-            startup = docs is None and not sources and not po
-            deferred = None
-            paired = False
-            previous_search = None
-            env.pop(ENV_SERVING_SOCKET, None)
-            if endpoint and not startup_search:
-                env[ENV_SERVING_SOCKET] = endpoint
-            if startup or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
-                env[ENV_RECONCILE_SHARD_SOURCES] = '1'
-            env.pop(ENV_TRACKED_DOCUMENTS, None)
-            env.pop(TRACKED_ASSET_CHECKSUMS, None)
-            env.pop(MIHR_DURABLE_RENDER, None)
-            tracked_sources = tracked and bool(sources) and launcher.commands.ENV_SOURCE_EVENTS in env
-            if tracked_sources:
-                env[ENV_TRACKED_DOCUMENTS] = '1'
-            filenames=[]
-            for name in docs or []:
-                p=Path(name)
-                if p.is_absolute() or '..' in p.parts: raise ValueError('Unsafe document name')
-                target=config.source_dir/(name+'.rst')
-                if target.is_file(): filenames.append(str(target))
-            if docs is not None and not filenames and not po_only: return
-            # Same lock as Stage 5C manager, held across the Sphinx child.
-            # External editors can still change direct override sources; the
-            # Stage 5D fingerprint guard detects that race and the next batch
-            # retries. No resource publication happens during rendering.
-            with lock(root/'.lock',shared=True):
-                if fast and po_only:
-                    try:
-                        signature = tuple(input_signature(record.po_path))
-                    except FileNotFoundError:
-                        signature = None
-                    if signature is not None and signature == completed_po_inputs.get(code):
-                        print(f'STAGE6 ignored duplicate PO notification {code}', flush=True)
-                        return None
-                source_only = not record.is_translated
-                if record.is_translated:
-                    shard_config = ShardRunConfig.from_build_config(config, code)
-                    if endpoint and po_only and not startup_search:
-                        previous, _ = read_previous(receipt_path(shard_config), code)
-                        previous_search = (previous or {}).get(SEARCH_FINGERPRINT)
-                    includes = read_includes(config.for_language('en').doctree_dir)
-                    source_only = bool(sources) and not po and all(
-                        (config.source_dir / name).is_file() for name in sources
-                    ) and all(
-                        (record.doctree_dir / (name[:-4] + '.doctree')).is_file()
-                        and (shard_config.shard_lc_dir / (name[:-4] + '.mo')).is_file()
-                        for name in sources if name.endswith('.rst')
-                    ) and compiled_includes.get(code) == includes
-                    if source_only:
-                        try:
-                            ticket(shard_config, require_persisted_cache=fast)
-                        except RuntimeError:
-                            source_only = False  # Missing or damaged receipt needs reconciliation.
-                    if not source_only:
-                        if po_only and code in compilers:
-                            try:
-                                deferred = compilers[code].compile()
-                                if deferred is not None:
-                                    print(f'STAGE6 incremental compiler {code} {deferred.generation}', flush=True)
-                            except Exception as exc:
-                                print(f'STAGE6 incremental compiler fallback for {code}: {exc}', flush=True)
-                        if deferred is None:
-                            discard_renderer(code)
-                            compiler = compilers.pop(code, None)
-                            if compiler is not None:
-                                compiler.invalidate()
-                            if fast:
-                                needs_prime.add(code)
-                            if run_child(launcher.commands.smart_mo_argv(config,code),env,check=False):
-                                raise RuntimeError(f'MO compilation failed: {code}')
-                    compiled_includes[code] = includes
-                inspect_ticket = po_only or (mihr and record.is_translated and record.po_path.is_file())
-                pending = ticket(shard_config).documents if inspect_ticket else ()
-                if not po_only or pending:
-                    if tracked and deferred is not None and pending:
-                        env[ENV_TRACKED_DOCUMENTS] = '1'
-                    if tracked_sources and code in asset_checksums:
-                        env[TRACKED_ASSET_CHECKSUMS] = asset_checksums[code]
-                    if po_only or (sources and launcher.commands.ENV_SOURCE_EVENTS in env):
-                        from resources.managed_sphinx_hook import TARGETED_RESOURCES
-                        env[TARGETED_RESOURCES] = '1'
-                    jobs = None
-                    if ENV_TRACKED_DOCUMENTS in env:
-                        jobs = '1'
-                    supported_count = len(pending) == 1 or (multidoc and 1 < len(pending) <= mihr_document_limit())
-                    if supported_count:
-                        from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
-                        env[PRIORITIZE_TRANSLATED_PAGE] = '1'
-                        # A parallel one-document read serializes the whole Sphinx
-                        # environment between the worker and its parent.
-                        jobs = '1'
-                    argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,
-                        filenames=filenames,tags=('shared_stage5d','shared_stage6'),jobs=jobs)
-                    argv = [*argv, '-D', 'shared_assets_enabled=0']
-                    status = None
-                    edit_published = False
-                    # A cold retry may rediscover sources, but it must prove
-                    # every requested page before clearing this ticket.
-                    verify_document_state = mihr and not sources and supported_count and all(
-                        (config.source_dir / (doc + '.rst')).is_file()
-                        and (shard_config.shard_lc_dir / (doc + '.mo')).is_file() for doc in pending
-                    )
-                    prewarmed = deferred is not None and code in renderers and (
-                        len(pending) == 1 or verify_document_state
-                    )
-                    if verify_document_state:
-                        env[MIHR_DURABLE_RENDER] = '1'
-                    require_complete = deferred is not None or verify_document_state or bool(sources and pending)
-                    if endpoint and not startup_search and prewarmed:
-                        try:
-                            if not verify_document_state or not deferred.changes:
-                                raise ValueError('No verified incremental serving delta')
-                            serving_call(endpoint, 'prepare', language=code,
-                                         key=deferred.token[:3], changes=deferred.changes)
-                        except (OSError, RuntimeError, ValueError) as exc:
-                            print(f'STAGE6 resident Find requires native recovery: {exc}', flush=True)
-                            prewarmed = False
-                    if prewarmed:
-                        try:
-                            status = render(config, code, argv, env, renderers[code].run,
-                                            require_complete=True, prewarmed=True)
-                        except Exception as exc:
-                            print(f'STAGE6 prewarmed renderer fallback for {code}: {exc}', flush=True)
-                        if status == 0:
-                            if endpoint and not startup_search:
-                                serving_call(endpoint, 'settle', language=code, key=deferred.token[:3])
-                                paired = True
-                            print(f'STAGE6 prewarmed render accepted {code}', flush=True)
-                    if status is None and english and not record.is_translated:
-                        if code in renderers:
-                            hold = (partial(serving_call, endpoint, 'native_begin', language=code)
-                                    if endpoint and not startup_search else None)
-                            status = english_edits.publish(renderers[code], sources, hold=hold, before_ack=before_ack)
-                            edit_published = status == 0
-                        else:
-                            print('MIHR English edit not attempted: no warm English renderer', flush=True)
-                    elif status is None and english and record.is_translated and not (
-                            source_only and not pending and code in edit_renderers):
-                        print(f'MIHR English edit not attempted for {code}: '
-                              f'{"no warm renderer" if source_only and not pending else "not a source-only batch"}',
-                              flush=True)
-                    elif status is None and english and source_only and not pending and code in edit_renderers:
-                        hold = (partial(serving_call, endpoint, 'native_begin', language=code)
-                                if endpoint and not startup_search else None)
-                        status = english_edits.publish_translation(
-                            edit_renderers[code], sources,
-                            partial(render, config, code, argv, env, require_complete=True, prewarmed=True),
-                            shard_config, hold=hold)
-                        edit_published = status == 0
-                    if status != 0:
-                        if endpoint and not startup_search:
-                            serving_call(endpoint, 'native_begin', language=code)
-                        discard_renderer(code)
-                        if fast and (record.is_translated or english):
-                            needs_prime.add(code)
-                        if prewarmed:
-                            env.pop(ENV_TRACKED_DOCUMENTS, None)
-                        try:
-                            status = render(config, code, argv, env, run_child,
-                                            require_complete=require_complete, filenames=filenames)
-                        except ReconciliationError as exc:
-                            # A cold environment can learn include ownership on
-                            # its first pass. Prove it with one native retry.
-                            env.pop(ENV_TRACKED_DOCUMENTS, None)
-                            env.pop(TRACKED_ASSET_CHECKSUMS, None)
-                            print(f'MIHR retrying native document reconciliation for {code}: {exc}', flush=True)
-                            status = render(config, code, argv, env, run_child,
-                                            require_complete=True, filenames=filenames)
-                        if status and env.pop(ENV_TRACKED_DOCUMENTS, None) is not None:
-                            env.pop(TRACKED_ASSET_CHECKSUMS, None)
-                            print(f'STAGE6 reconciling after scoped render failure {code}', flush=True)
-                            status = render(config, code, argv, env, run_child,
-                                            require_complete=require_complete, filenames=filenames)
-                    if status: raise RuntimeError(f'Sphinx {code} exited {status}')
-                    if config.environment_git and not startup_search and not paired:
-                        if edit_published:
-                            baseline_due[code] = time.monotonic() + english_edits.BASELINE_DELAY_SECONDS
-                        elif code not in renderers:
-                            baseline_due.pop(code, None)
-                            bootstrap_environment_git(code)
-                    print(f'STAGE6 render acknowledged {code}', flush=True)
-                    if endpoint and not startup_search and not record.is_translated:
-                        serving_call(endpoint, 'native_commit', language=code)
-                elif endpoint and not startup_search:
-                    # A formatting-only PO rewrite has no visible generation.
-                    # If Find semantics changed without an MO mutation, pair
-                    # the native Find refresh with the unchanged page set.
-                    after, _ = read_previous(receipt_path(shard_config), code)
-                    if previous_search and previous_search == (after or {}).get(SEARCH_FINGERPRINT):
-                        return None
-                    serving_call(endpoint, 'native_begin', language=code)
-                if deferred is not None:
-                    # Only suppress identical notifications after rendering
-                    # succeeded and the generation is ready for maintenance.
-                    completed_po_inputs[code] = deferred.input_signature
-                index = record.output_dir / 'searchindex.pkl.gz'
-                if record.is_translated and record.po_path.is_file() and (
-                        po or sources or startup or not index.is_file() or endpoint and not startup_search):
-                    return SearchUpdate(None if startup else tuple(sources), deferred, paired)
-            return None
-
-        def publish_search(code, update):
-            from translations.compiler_receipt import input_signature
-
-            po_path = config.for_language(code).po_path
-            signature = input_signature(po_path) if fast else None
-            if update.cache is not None:
-                if not update.cache.persist():
-                    return False
-                print(f'STAGE6 deferred cache installed {code} {update.cache.generation}', flush=True)
-            if update.resident:
-                return True
-            sources = update.source_events
-            env = launcher.commands.child_environment(config, code, source_events=sources or ())
-            argv = [*launcher.commands.index_builder_argv(config, code), "--compiled"]
-            if sources is None or (sources and launcher.commands.ENV_SOURCE_EVENTS not in env):
-                argv.append("--reconcile-headings")
-            if fast and not startup_search and endpoint is None:
-                env['BF_LIVEHTML_BACKGROUND_SEARCH'] = '1'
-            if run_child(argv, env, check=False):
-                if fast and input_signature(po_path) != signature:
-                    return False
-                raise RuntimeError(f'Search index failed: {code}')
-            if endpoint and not startup_search:
-                if not verified_search_seed(config, code):
-                    raise RuntimeError('Native Find output does not match its compiler receipt')
-                if update.source_versions:
-                    SourceInventory(config.source_dir, {}).verify(update.source_versions)
-                serving_call(endpoint, 'native_commit', language=code)
-            return True
+        renders = LanguageRenders(config=config, launcher=launcher, codes=codes, root=root, endpoint=endpoint,
+                                  run_child=run_child, descriptors=descriptors, fast=fast, mihr=mihr,
+                                  multidoc=multidoc, english=english, quiet=args.quiet,
+                                  read_includes=read_includes, bootstrap_environment_git=bootstrap_environment_git)
+        invalidate_warm, prime = renders.invalidate_warm, renders.prime
+        build, publish_search = renders.build, renders.publish_search
+        compiled_includes, asset_checksums = renders.compiled_includes, renders.asset_checksums
+        needs_prime, baseline_due = renders.needs_prime, renders.baseline_due
         server=None
         coordinator = None
         snapshots = None
         startup_snapshots = {}
-        startup_search = True
         # A due baseline is refreshed at shutdown only after a clean exit, never
         # from an environment a failed or interrupted batch may have left.
         clean_exit = False
@@ -1329,7 +1374,7 @@ def run_live(args,config,launcher):
                         bootstrap_environment_git(code)
                     # The startup generation is visible: record it durably.
                     snapshots.published(startup_snapshots, codes)
-                startup_search = False
+                renders.startup_search = False
                 if fast:
                     if verified and not source_links:
                         refresh_checksums()

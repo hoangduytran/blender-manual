@@ -773,7 +773,7 @@ standing approval for autonomous development:
 
 | | accepted, equal to native | different | refused |
 | --- | --- | --- | --- |
-| vi | 656 (79 re-wraps) | 0 | 226 |
+| vi | 657 (79 re-wraps) | 0 | 226 |
 | fr | 657 (79 re-wraps) | 0 | 226 |
 
 The probe's catalogue is one compact 11 MB `.mo`, read on every edit, so
@@ -819,6 +819,18 @@ translation's English edit was not attempted.
   during the English publication and restarted (7.6 s). Final files equal
   native; the after-build reads nothing.
 
+**A separate finding: translated Find and untranslated English text.**
+The vi and fr Find (built from the PO by `index_builder`) does not answer
+the English words of an untranslated message on a translated page. This
+holds natively too: in run22, where vi/fr rendered natively, no round's vi
+or fr Find answered the edit's token. The harness therefore waits only for
+English Find. Whether a translation's Find should index untranslated
+English text is a product question, separate from T1.
+
+**run26 restart evidence** is in the repository:
+`data/english-run26-killfind/watcher-english-restart-2.log.txt`. At
+startup vi reads nothing again; fr reads `interface/selecting`.
+
 **A finding that is not T1.** In this lane every startup logs `LiveHTML
 environment Git unavailable for vi|fr: Protected environment commits are
 not retained`, in run22 (vi/fr native) as well. The receipts in the
@@ -826,6 +838,63 @@ fixture's build root keep pins from earlier authoritative runs, while each
 harness run uses a new private Git directory. This is a property of the
 harness (lane switch on a reused fixture), recorded for the mihr.git
 owner. It does not change any output above.
+
+### 6h-2c. The per-language renders as a component (review of ec4d43c94)
+
+The body of `run_live` that renders one language for a batch is now
+`watcher.LanguageRenders`: the warm compilers and renderers, `prime`,
+`invalidate_warm`, `build` and `publish_search`. `run_live` builds one and
+uses its methods. The rule for which warm renderers a batch closes is
+`LanguageRenders.batch_discards`.
+
+`tests/livehtml/test_language_renders.py` uses a fake launcher, serving
+process and renderer, and covers:
+- the whole sequence of a published edit: `native_begin`, the edit through
+  the translated render, the acknowledgement, the PO-built Find, then
+  `native_commit`;
+- a refused edit: the native render under the same hold;
+- no warm edit renderer: native;
+- the batch rule;
+- run22's defect.
+
+Negative control: with the run22 defect put back (a one-page batch closes
+the edit renderers), 3 of the 7 tests fail.
+
+### 6h-2d. run28: a fresh build folder, the baseline refresh, and a reference question
+
+run28 (`BUILD=build/tests-t1`, a new build root; `BASEWAIT=9`;
+`data/english-run28-clean-baseline`):
+
+- No "Protected environment commits are not retained" message: environment
+  Git works for vi and fr in a fresh build folder.
+- **The baseline refresh at idle is exercised:** in the last round the edit
+  stayed saved for 9 s, and en, vi and fr each logged `LiveHTML
+  environment Git prepared` after the 5 s delay (`baselines: [en, fr, vi]`).
+- Timings and order as in run25: vi 1.09 s, fr 1.28 s, en 0.48–0.53 s;
+  order true. The pages and `searchindex.pkl.gz` equal the reference. The
+  after-build reads nothing.
+- **`searchindex.js` differs from the reference in en, vi and fr.** The
+  reference here is the *fresh* warm build. The final index has:
+  1. **no `indexentries`.** Native Sphinx 9.1's incremental build loses
+     the index entries of every page it does not read again:
+     `IndexBuilder.load` restores the terms and titles, but not
+     `_index_entries`. Checked on a small project: a fresh build has the
+     glossary entry, and a native incremental build after an edit of
+     *another* page has `{}`. In run28 the first native render of round 0
+     (en before its renderer was warm, and vi/fr restore saves) dropped
+     them. The MIHR paths kept what they found (`NativeIndexUpdate` leaves
+     `indexentries` untouched).
+  2. **empty term lists for the removed edit tokens** (`"enedit0000x":
+     []`). That is native incremental behaviour too (§6h-2).
+
+  In the reused `build/tests` folder both had already happened before
+  run20, so its reference matched. **A question for the owner:** where a
+  page's edit is published by MIHR while other pages have index entries,
+  MIHR keeps those entries (equal to a fresh build) and native incremental
+  Sphinx drops them. "Equal to native" and "equal to a fresh build" then
+  differ. My recommendation: keep the entries, and treat native's loss as
+  a Sphinx defect that a managed native build could repair. Not changed
+  until decided.
 
 ### 6h-3. B: the English (and T1) environment Git baseline
 
