@@ -1,0 +1,40 @@
+== auth-restart  rc=0  rounds=3  load: 3.78 4.29 4.31 -> 3.32 4.12 4.25
+   en: visible first=1240.3 later p50=5100 max=9027.2 | published 3 of 5 renders, native 2
+   vi: visible first=2031.1 later p50=5463 max=9028.0 | published 2 of 5 renders, native 3
+   fr: visible first=2244.9 later p50=5559 max=9028.5 | published 2 of 5 renders, native 3
+   not attempted: {'no warm English renderer': 2}
+   refused: {'vi PAGE: A changed paragraph of PAGE has a translation': 3, 'fr PAGE: A changed paragraph of PAGE has a translation': 3}
+   fallbacks: {}
+   renderer captures (pre-C4d, one per started renderer used): 0 x [] pages Counter()
+   startup observation (C4d): []
+   startup drain (C4e): [('en,fr,vi', '3', '430'), ('en,fr,vi', '3', '572')]; Git previous version unavailable: []
+   MIHR durable acknowledgements: {'en': 7, 'fr': 5, 'vi': 5}
+   en Find answered p50=5408; order ok=True
+   kill/restart: [{'killed_after': 'MIHR synchronized native snapshot en', 'killed_group_after_ms': 80, 'published_before_kill': False, 'find_committed_before_kill': False, 'restart_s': 8.1}]
+   sources restored: 3/3; after-build out-of-date: 3/3 "no targets are out of date"
+== auth-short  rc=0  rounds=4  load: 3.59 4.24 4.29 -> 4.62 4.48 4.38
+   en: visible first=1160.7 later p50=2498 max=2534.2 | published 6 of 8 renders, native 2
+   vi: visible first=1917.8 later p50=3293 max=3308.4 | published 4 of 8 renders, native 4
+   fr: visible first=2114.5 later p50=3534 max=3571.8 | published 4 of 8 renders, native 4
+   not attempted: {'no warm English renderer': 2}
+   refused: {'vi PAGE: A changed paragraph of PAGE has a translation': 4, 'fr PAGE: A changed paragraph of PAGE has a translation': 4}
+   fallbacks: {}
+   renderer captures (pre-C4d, one per started renderer used): 0 x [] pages Counter()
+   startup observation (C4d): []
+   startup drain (C4e): [('en,fr,vi', '3', '584')]; Git previous version unavailable: []
+   MIHR durable acknowledgements: {'en': 9, 'fr': 8, 'vi': 8}
+   en Find answered p50=2655; order ok=True
+   sources restored: 3/3; after-build out-of-date: 3/3 "no targets are out of date"
+== nonauth-short  rc=0  rounds=4  load: 4.62 4.48 4.38 -> 3.78 4.29 4.31
+   en: visible first=1158.5 later p50=2017 max=2052.7 | published 6 of 8 renders, native 2
+   vi: visible first=1811.5 later p50=2639 max=2666.3 | published 4 of 8 renders, native 4
+   fr: visible first=2010.7 later p50=2833 max=2868.8 | published 4 of 8 renders, native 4
+   not attempted: {'no warm English renderer': 2}
+   refused: {'vi PAGE: A changed paragraph of PAGE has a translation': 4, 'fr PAGE: A changed paragraph of PAGE has a translation': 4}
+   fallbacks: {}
+   renderer captures (pre-C4d, one per started renderer used): 0 x [] pages Counter()
+   startup observation (C4d): []
+   startup drain (C4e): [('en,fr,vi', '3', '598')]; Git previous version unavailable: []
+   MIHR durable acknowledgements: {'en': 9, 'fr': 8, 'vi': 8}
+   en Find answered p50=2169; order ok=True
+   sources restored: 3/3; after-build out-of-date: 3/3 "no targets are out of date"

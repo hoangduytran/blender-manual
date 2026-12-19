@@ -1,0 +1,4 @@
+vi/addons/scene_gltf2.html: markers=341 styled_elements=1023 dom_elements=3680 text_chars=60853 apply_ms median=2.15 min=2.00 max=2.50 (n=10, 2 warm-up dropped)
+vi/glossary/index.html: markers=262 styled_elements=786 dom_elements=2990 text_chars=53721 apply_ms median=1.55 min=1.50 max=1.80 (n=10, 2 warm-up dropped)
+vi/genindex.html: markers=49 styled_elements=147 dom_elements=1463 text_chars=11978 apply_ms median=0.40 min=0.30 max=0.50 (n=10, 2 warm-up dropped)
+fr/addons/scene_gltf2.html: markers=17 styled_elements=39 dom_elements=2198 text_chars=58218 apply_ms median=0.35 min=0.20 max=0.40 (n=10, 2 warm-up dropped)

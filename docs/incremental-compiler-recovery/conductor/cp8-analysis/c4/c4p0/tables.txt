@@ -1,0 +1,100 @@
+
+== variant A vi: today=5095 sim=4897
+   category                                      today  kept  lost gained
+   body navigation reference                        83    83     0      0
+   chrome navigation                              3048  3048     0      0
+   chrome navigation (special page)                 98    98     0     49
+   cross-reference span in body                      0     0     0      8
+   genindex entry (strong)                           0     0     0    192
+   non-record short paragraph                      162     3   159      0
+   record node (msgstr empty: English text)          2     0     2      0
+   record node (translated)                       1702  1416   286      0
+   TOTAL                                          5095  4648   447    249
+
+== variant C vi: today=5095 sim=5183
+   category                                      today  kept  lost gained
+   body navigation reference                        83    83     0      0
+   chrome navigation                              3048  3048     0      0
+   chrome navigation (special page)                 98    98     0     49
+   cross-reference span in body                      0     0     0      8
+   genindex entry (strong)                           0     0     0    192
+   non-record short paragraph                      162     3   159      0
+   record node (msgstr empty: English text)          2     0     2      0
+   record node (translated)                       1702  1702     0      0
+   TOTAL                                          5095  4934   161    249
+  ## lost: non-record short paragraph
+      vi/addons/node_wrangler.html #merge-selected-nodes>div:1>dl:1>dd:1>p:1 <p> 'Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected ' group=(Node Wrangler) side=english
+      vi/addons/node_wrangler.html #merge-using-mix-node>div:1>dl:1>dd:1>p:1 <p> 'Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected ' group=(Node Wrangler) side=english
+      vi/addons/node_wrangler.html #merge-using-math-node>div:1>dl:1>dd:1>p:1 <p> 'Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected ' group=(Node Wrangler) side=english
+      vi/addons/node_wrangler.html geometry-to-instance-node>div:1>dl:1>dd:1>p:1 <p> 'Các Nút Hình Học (Geometry Nodes)' group=(Geometry Nodes) side=english
+      vi/addons/node_wrangler.html geometry-to-instance-node>div:1>dl:1>dd:2>p:1 <p> 'Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected ' group=(Node Wrangler) side=english
+  ## lost: record node (msgstr empty: English text)
+      vi/addons/rigify/rig_types/spines.html #spines-super-spine>dl:1>dt:4 <dt> 'X, Y, Z (Boolean)' group=(Boolean) side=english
+      vi/addons/rigify/rig_types/spines.html #spines-basic-tail>dl:1>dt:2 <dt> 'X, Y, Z (Boolean)' group=(Boolean) side=english
+  ## gained: chrome navigation (special page)
+      vi/404.html aside:1>div:1>div:1>div:2>div:1>ul:1>li:1>a:1 <a> group=[Add-ons] side=english
+      vi/404.html v:1>div:1>div:2>div:1>ul:1>li:1>ul:1>li:1>a:1 <a> group=[Node Wrangler] side=english
+      vi/404.html div:2>div:1>ul:1>li:1>ul:1>li:2>ul:1>li:1>a:1 <a> group=[Introduction] side=english
+      vi/404.html div:2>div:1>ul:1>li:1>ul:1>li:2>ul:1>li:2>a:1 <a> group=[Basic Usage] side=english
+      vi/404.html div:2>div:1>ul:1>li:1>ul:1>li:2>ul:1>li:3>a:1 <a> group=[Bone Positioning Guide] side=english
+  ## gained: cross-reference span in body
+      vi/addons/rigify/metarigs.html #actions>p:1>a:1>span:1 <span> group=(Action) side=english
+      vi/addons/rigify/rig_features.html #rig-bake-settings>p:1>a:1>span:1 <span> group=(Action) side=english
+      vi/animation/constraints/relationship/action.html #action-constraint>p:1>a:1>span:1 <span> group=(Action) side=english
+      vi/animation/markers.html #types>ul:1>li:2>p:1>a:1>span:1 <span> group=(Action) side=english
+      vi/editors/dope_sheet/modes/action.html annels-move-to-new-action>dd:2>p:1>a:1>span:1 <span> group=[Push Down Action] side=english
+  ## gained: genindex entry (strong)
+      vi/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:1>a:1>strong:1 <strong> group=[Đang Hoạt Động] side=native
+      vi/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:3>a:1>strong:1 <strong> group=[Premultiplied Alpha] side=english
+      vi/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:4>a:1>strong:1 <strong> group=[Straight Alpha] side=english
+      vi/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:5>a:1>strong:1 <strong> group=[Độ Che Khuất Ánh Sáng Môi Trường] side=native
+      vi/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:6>a:1>strong:1 <strong> group=[Hoạt Họa] side=native
+
+== variant A fr: today=447 sim=478
+   category                                      today  kept  lost gained
+   body navigation reference                         7     7     0      0
+   chrome navigation                               240   237     3      0
+   chrome navigation (special page)                  8     8     0      4
+   genindex entry (strong)                           0     0     0     86
+   non-record short paragraph                       15     0    15      0
+   record node (msgstr empty: English text)         40     0    40      0
+   record node (translated)                        137   136     1      0
+   TOTAL                                           447   388    59     90
+
+== variant C fr: today=447 sim=479
+   category                                      today  kept  lost gained
+   body navigation reference                         7     7     0      0
+   chrome navigation                               240   237     3      0
+   chrome navigation (special page)                  8     8     0      4
+   genindex entry (strong)                           0     0     0     86
+   non-record short paragraph                       15     0    15      0
+   record node (msgstr empty: English text)         40     0    40      0
+   record node (translated)                        137   137     0      0
+   TOTAL                                           447   389    58     90
+  ## lost: record node (msgstr empty: English text)
+      fr/addons/node_wrangler.html #select-within-frame-parent-children>h2:1 <h2> 'Select within Frame (Parent/Children)' group=(Parent/Children) side=english
+      fr/addons/rigify/rig_features.html #id1>figcaption:1>p:1>span:1 <span> 'Spline Tentacle (Stretch To Fit, Manual Squash & Stretch)' group=(Stretch To Fit, Manual Squash & Stretch) side=english
+      fr/addons/rigify/rig_features.html #id2>figcaption:1>p:1>span:1 <span> 'Spline Tentacle (Direct Tip Control)' group=(Direct Tip Control) side=english
+      fr/addons/rigify/rig_types/basic.html #basic-copy-chain>dl:1>dt:1 <dt> 'Control (Boolean)' group=(Boolean) side=english
+      fr/addons/rigify/rig_types/basic.html #basic-copy-chain>dl:1>dt:2 <dt> 'Deform (Boolean)' group=(Boolean) side=english
+  ## lost: chrome navigation
+      fr/addons/node_wrangler.html :1>div:1>div:2>div:1>ul:1>li:1>ul:1>li:26>a:1 <a> 'Select within Frame (Parent/Children)' group=(Parent/Children) side=english
+      fr/addons/scene_gltf2.html 1>ul:1>li:1>ul:1>li:8>ul:1>li:2>ul:1>li:1>a:1 <a> 'Actions (default)' group=(default) side=english
+      fr/getting_started/configuration/hardware.html 1>ul:1>li:1>ul:1>li:3>ul:1>li:2>ul:1>li:4>a:1 <a> 'Meta (formerly Oculus)' group=(formerly Oculus) side=english
+  ## lost: non-record short paragraph
+      fr/addons/rigify/basics.html #add-a-predefined-meta-rig>ul:1>li:2>p:1 <p> 'Basic Quadruped (Quadrupède de base)' group=(Quadrupède de base) side=native
+      fr/addons/rigify/basics.html #add-a-predefined-meta-rig>ul:1>li:3>p:1 <p> 'Human (Humain)' group=(Humain) side=native
+      fr/addons/rigify/basics.html #add-a-predefined-meta-rig>ul:1>li:4>p:1 <p> 'Cat (Chat)' group=(Chat) side=native
+      fr/addons/rigify/basics.html #add-a-predefined-meta-rig>ul:1>li:5>p:1 <p> 'Wolf (Loup)' group=(Loup) side=native
+      fr/addons/rigify/basics.html #add-a-predefined-meta-rig>ul:1>li:6>p:1 <p> 'Horse (Cheval)' group=(Cheval) side=native
+  ## gained: chrome navigation (special page)
+      fr/404.html aside:1>div:1>div:1>div:2>div:1>ul:1>li:1>a:1 <a> group=(modules supplémentaires) side=native
+      fr/404.html side:1>div:1>div:1>div:2>div:1>ul:2>li:12>a:1 <a> group=(Barre Latérale) side=native
+      fr/404.html side:1>div:1>div:1>div:2>div:1>ul:2>li:16>a:1 <a> group=(modules supplémentaires) side=native
+      fr/404.html :1>div:1>div:2>div:1>ul:2>li:17>ul:1>li:1>a:1 <a> group=(modules supplémentaires) side=native
+  ## gained: genindex entry (strong)
+      fr/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:1>a:1>strong:1 <strong> group=(Souris 3D) side=native
+      fr/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:7>a:1>strong:1 <strong> group=(Lumière Ambiante) side=native
+      fr/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:8>a:1>strong:1 <strong> group=(Occlusion ambiante) side=native
+      fr/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:1>a:1>strong:1 <strong> group=(précalcul) side=native
+      fr/genindex.html le:1>tbody:1>tr:1>td:1>ul:1>li:4>a:1>strong:1 <strong> group=(Profondeur de Bits) side=native

@@ -1,0 +1,54 @@
+== B1: read_ns taken after the staging (3a760471a): FAILS as required
+   E       AssertionError: assert False
+   E        +  where False = racy()
+   E        +    where racy = Capture(data=b'New revision.\n', signature=(16777229, 164037175, 43, 1797691439013126792, 1797691439013126792), read_ns=1797691439043233000).racy
+   FAILED tests/livehtml/test_source_snapshots.py::test_a_save_during_the_startup_staging_is_a_racy_startup_capture
+   FAILED tests/livehtml/test_language_renders.py::test_a_save_during_the_startup_staging_gives_a_racy_first_previous_version
+   2 failed in 0.84s
+== M6 stage failure gives empty copies: FAILS as required
+   E               assert ["MIHR reposi...mfe777n.idx'"] == ['MIHR reposi...index locked']
+   E                 
+   E                 At index 0 diff: "MIHR repository could not capture en: [Errno 2] No such file or directory: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-1353/test_a_failed_english_staging_0/livehtml_git_repo/blender-manual-e8557eb93eb07d3f/index/.en.1m3gjk0q.idx'" != 'MIHR repository could not capture en: index locked'
+   E                 Use -v to get more diff
+   FAILED tests/livehtml/test_source_snapshots.py::test_a_failed_english_staging_captures_no_language
+   1 failed in 0.33s
+== M12 capture read_ns = now: FAILS as required
+   E           AssertionError: assert (b'Page\n====...1440694241000) == (b'Page\n====...1440402341000)
+   E             
+   E             At index 2 diff: 1797691440694241000 != 1797691440402341000
+   E             Use -v to get more diff
+   FAILED tests/livehtml/test_source_snapshots.py::test_a_save_during_the_startup_staging_is_a_racy_startup_capture
+   1 failed in 0.51s
+== M16 Git read failure not caught: FAILS as required
+           with patch.object(repository, 'blob', side_effect=RuntimeError('git cat-file failed')):
+   E               RuntimeError: git cat-file failed
+   FAILED tests/livehtml/test_language_renders.py::test_a_failed_git_read_of_the_startup_snapshot_renders_natively
+   1 failed in 0.55s
+== M18 bind version from current stat: FAILS as required
+   E       assert False
+   E        +  where False = all(<generator object test_the_startup_binding_is_the_trusted_inventory_version.<locals>.<genexpr> at 0x10c1c26b0>)
+   FAILED tests/livehtml/test_language_renders.py::test_the_startup_binding_is_the_trusted_inventory_version
+   1 failed in 0.47s
+== S1: unbounded startup wait: FAILS as required
+   E               AssertionError: assert ['en', 'vi'] == ['en']
+   E                 
+   E                 Left contains one more item: 'vi'
+   E                 Use -v to get more diff
+   FAILED tests/livehtml/test_source_snapshots.py::test_the_startup_wait_is_bounded_and_leaves_late_languages_unbound
+   1 failed in 120.63s (0:02:00)
+== S1: timeout not logged: FAILS as required
+   E                      AssertionError: assert 'MIHR repository startup records not decided within 0.5 s: vi; their first English edits render natively' in ['MIHR repository could not record fr: disk full', 'MIHR durable acknowledgement en 0310aaf069e9 created=True visible_to_durable_ms=143.1 capture_to_durable_ms=183.9']
+   FAILED tests/livehtml/test_source_snapshots.py::test_the_startup_wait_is_bounded_and_leaves_late_languages_unbound
+   1 failed in 0.93s
+== S1: decision signalled only after compaction: FAILS as required
+   E               AssertionError: assert [] == ['en', 'fr', 'vi']
+   E                 
+   E                 Right contains 3 more items, first extra item: 'en'
+   E                 Use -v to get more diff
+   FAILED tests/livehtml/test_source_snapshots.py::test_the_startup_wait_does_not_wait_for_compaction
+   1 failed in 10.65s
+== S1: a failed record never signals its decision: FAILS as required
+   E                      AssertionError: assert 'MIHR repository startup records not decided within 0.5 s: vi; their first English edits render natively' in ['MIHR repository could not record fr: disk full', 'MIHR durable acknowledgement en 7a36e1ff190e created=True visible_...s=208.6', 'MIHR repository startup records not decided within 0.5 s: fr,vi; their first English edits render natively']
+   FAILED tests/livehtml/test_source_snapshots.py::test_the_startup_wait_is_bounded_and_leaves_late_languages_unbound
+   1 failed in 0.94s
+== unmutated copy: 7 passed in 2.60s
