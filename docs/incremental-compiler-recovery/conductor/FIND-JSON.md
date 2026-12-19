@@ -68,7 +68,7 @@ Loading merges them by message identity (`common.semantic_identity`) into
 the same `SearchableRecord` values.
 
 **Shared with REPEAT (requirement 12):** the canonical JSON bytes
-(`environment_git.canonical_json`), the document-key path scheme, blob
+(`private_git.canonical_json`), the document-key path scheme, blob
 reuse by object id for unchanged documents (`_commit(reused=...)`), the
 commit, pin, retention and recovery machinery, and message identity. Not
 shared: the record models and their semantics (REPEAT records are
