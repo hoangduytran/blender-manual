@@ -1,4 +1,10 @@
-"""Native coverage of the opt-in durable render acknowledgement gate."""
+"""Native coverage of the opt-in durable render acknowledgement gate.
+
+:class:`NativeMIHRReconciliationTests` runs on the single-document lane
+(``ReconciliationProof``). CP8 C3b ports every test to the multi lane
+(``MultiDocumentProof``) with each element locator: the subclasses at the end
+of the module set the lane's switches (``lane``) and keep every assertion.
+"""
 
 from pathlib import Path
 import os
@@ -6,11 +12,13 @@ import pickle
 import unittest
 from unittest.mock import patch
 
+import pytest
 from sphinx.application import ENV_PICKLE_FILENAME
 
 import test_render_acknowledgement_native as native
-from common.constants import ENV_LIVEHTML_MIHR
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
 from test_gettext_identity_native import fingerprint
+from test_mihr_one_document_native import LANE_FLAGS, MARKERS, PARAGRAPH_TABLE
 from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER,
@@ -21,6 +29,8 @@ from translations.render_acknowledgement import (
 
 
 class NativeMIHRReconciliationTests(unittest.TestCase):
+    # Environment switches of the lane under test, set for the whole test (compiler and renderer).
+    lane = {}
     make_catalog = native.NativeRenderTests.make_catalog
     write = native.NativeRenderTests.write
     mo = native.NativeRenderTests.mo
@@ -28,6 +38,9 @@ class NativeMIHRReconciliationTests(unittest.TestCase):
     state = native.NativeRenderTests.state
 
     def setUp(self):
+        switches = patch.dict(os.environ, self.lane)
+        switches.start()
+        self.addCleanup(switches.stop)
         native.NativeRenderTests.setUp(self)
         self.include = self.src / 'details.inc'
         self.include.write_text('Original include text.\n', encoding='utf-8')
@@ -278,3 +291,24 @@ class NativeMIHRReconciliationTests(unittest.TestCase):
         self.assertIn('Nội dung mới C.', self.html().read_text(encoding='utf-8'))
         self.assertEqual(ticket(self.cfg).documents, ())
         self.assertEqual(self.state()['rendered_generation'], newer.generation)
+
+
+_PAGE_FIRST = ('C3c: the multi lane passes no page to _write_translation_first, so a one-document ticket does '
+               'not write its page before the dependent pages (capability c)')
+
+
+class MultiLaneParagraphTableReconciliationTests(NativeMIHRReconciliationTests):
+    """The durable-proof gates on the multi lane (``MultiDocumentProof``), paragraph-table locator."""
+
+    lane = {**dict.fromkeys(LANE_FLAGS, '1'), ENV_MIHR_MARKERS: PARAGRAPH_TABLE}
+
+    @pytest.mark.xfail(strict=True, reason=_PAGE_FIRST)
+    def test_dependent_html_write_failure_preserves_pending_ticket(self):
+        """Expected to fail until C3c: the page order is ``['x', 'y']``, not ``['y', 'x']``."""
+        super().test_dependent_html_write_failure_preserves_pending_ticket()
+
+
+class MultiLaneMarkersReconciliationTests(MultiLaneParagraphTableReconciliationTests):
+    """The durable-proof gates on the multi lane, marker locator."""
+
+    lane = {**dict.fromkeys(LANE_FLAGS, '1'), ENV_MIHR_MARKERS: MARKERS}

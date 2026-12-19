@@ -328,6 +328,76 @@ def test_an_early_fragment_page_is_not_published_over_a_changed_proof(tmp_path):
     assert render.published == (durability.file_version(page), hashlib.sha256(b'early').digest())
 
 
+def _staged_mihr_output(tmp_path, data):
+    """``mihr_multi_render._write_stage``: a staged copy of ``doc.doctree`` holding *data*, and its target."""
+    from translations import mihr_multi_render
+    from translations.mihr_profile import RenderProfile
+
+    output = tmp_path / 'doc.doctree'
+    if not output.exists():
+        output.write_bytes(b'old')
+        output.chmod(0o664)
+    stage = tmp_path / 'stage'
+    stage.mkdir(exist_ok=True)
+    staged = stage / 'tree'
+    mihr_multi_render._write_stage(staged, output, lambda out: out.write(data), RenderProfile(stage))
+    return staged, output
+
+
+def test_a_published_mihr_output_keeps_its_bits_and_a_concurrent_change_is_refused(tmp_path):
+    """CP8 C3b port of the ``_write_owned`` test to the multi lane: ``_write_stage`` then ``_publish``.
+
+    Exact bits and mode, a rename only over the version the proof recorded; a
+    file another writer replaced meanwhile is neither overwritten nor removed.
+    """
+    from translations import mihr_multi_render
+
+    staged, output = _staged_mihr_output(tmp_path, b'new')
+    before = durability.file_version(output)
+    assert staged.stat().st_mode & 0o777 == 0o664
+    after = mihr_multi_render._publish(staged, output, before)
+    assert output.read_bytes() == b'new' and output.stat().st_mode & 0o777 == 0o664
+    assert after == durability.file_version(output) and sorted(os.listdir(tmp_path)) == ['doc.doctree', 'stage']
+    assert os.listdir(tmp_path / 'stage') == []
+
+    staged, _ = _staged_mihr_output(tmp_path, b'mine')
+    (tmp_path / 'other').write_bytes(b'theirs')
+    os.replace(tmp_path / 'other', output)
+    with pytest.raises(RuntimeError, match='Unexpected destination revision'):
+        mihr_multi_render._publish(staged, output, after)
+    assert output.read_bytes() == b'theirs' and staged.read_bytes() == b'mine'
+
+
+def test_a_staged_mihr_output_is_not_published_over_a_changed_proof_or_from_another_device(tmp_path):
+    """CP8 C3b port of the early-fragment test: ``_publish`` refuses a target the proof no longer describes.
+
+    The proof records the target's version (``before``); a different recorded
+    version, or a stage on another device than that version (no atomic
+    rename), is refused before the rename, and the target keeps its bytes.
+    """
+    from translations import mihr_multi_render
+
+    staged, output = _staged_mihr_output(tmp_path, b'early')
+    current = durability.file_version(output)
+    changed_proof = list(current)
+    changed_proof[4] += 1                                       # another ctime: another version
+    with pytest.raises(RuntimeError, match='Unexpected destination revision'):
+        mihr_multi_render._publish(staged, output, changed_proof)
+    from types import SimpleNamespace
+
+    class OnAnotherDevice(type(staged)):
+        """The staged file as seen from another device than the recorded target version."""
+
+        def stat(self, **kwargs):
+            return SimpleNamespace(st_dev=super().stat(**kwargs).st_dev + 1)
+
+    with pytest.raises(RuntimeError, match='Unexpected destination revision'):
+        mihr_multi_render._publish(OnAnotherDevice(staged), output, current)
+    assert output.read_bytes() == b'old' and staged.read_bytes() == b'early'
+    assert mihr_multi_render._publish(staged, output, current) == durability.file_version(output)
+    assert output.read_bytes() == b'early' and output.stat().st_mode & 0o777 == 0o664
+
+
 def test_a_traced_sync_reads_the_policy_once_and_survives_a_failed_trace_write(tmp_path, monkeypatch):
     """D1 fixes: one ``policy()`` call per sync; an ``os.write`` error of the trace is not raised."""
     trace = tmp_path / 'syncs.log'

@@ -10,14 +10,14 @@ from docutils.parsers.rst import Parser
 from docutils.utils import new_document
 
 import test_gettext_identity_native as base
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, mihr_document_limit
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC, mihr_document_limit
 
 MAX_MIHR_DOCUMENTS = mihr_document_limit()
 from resources.prepared_tree import MARKER
 from translations import compiler_receipt as receipts
 from translations import pending_invalidations as pending
 from translations.incremental_compiler import IncrementalCompiler
-from translations.mihr_multi_occurrences import _splice, _valid_table
+from translations.mihr_multi_occurrences import _splice, _valid_table, native_occurrences
 from translations.mihr_paragraph_group import (
     MAX_BASELINE_CHARACTERS, MAX_MESSAGE_CHARACTERS, MAX_PARAGRAPHS, assemble_page, native_paragraphs,
 )
@@ -240,3 +240,61 @@ class ParagraphBoundTests(unittest.TestCase):
         self.assertTrue(_valid_table(kept, sources))
         self.assertEqual(list(kept), full[:len(kept)])              # released from the end
         self.assertLess(len(kept), len(full))
+
+
+class OccurrenceBoundTests(unittest.TestCase):
+    """CP8 C3b: the paragraph-table bounds on the multi lane's occurrence table (``native_occurrences``).
+
+    Ports of the first two :class:`ParagraphBoundTests` (``native_paragraphs``
+    and ``assemble_page``, which retire with the single-document lane). The
+    third, the refusal of an over-bound table, is
+    ``test_multi_document_occurrence_table_enforces_both_bounds`` already.
+    """
+
+    def setUp(self):
+        from pathlib import Path
+        self.root = Path('/fixture/manual')
+        self.source = self.root / 'page.rst'
+        self.sources = {'page.rst'}
+
+    def table(self, texts):
+        """The paragraph-table occurrence rows ``native_occurrences`` binds in a page of *texts*."""
+        tree = _doctree(texts, self.source)
+        captured = {text: [['page.rst', line]] for line, text in enumerate(texts, 1)}
+        body, page = _page(texts)
+        with patch.dict('os.environ', {ENV_MIHR_MARKERS: '0'}):
+            table = native_occurrences(_Builder, tree, self.root, self.sources, captured, body, page)
+        return table, page
+
+    def test_occurrence_table_is_capped_at_256_rows(self):
+        texts = [sentence(index) for index in range(MAX_PARAGRAPHS + 44)]
+        table, page = self.table(texts)
+        self.assertEqual(sum(map(len, table.values())), MAX_PARAGRAPHS)
+        self.assertEqual(set(table), set(texts[:MAX_PARAGRAPHS]))
+        self.assertTrue(_valid_table(table, self.sources))
+        # A later edit to a paragraph beyond the bound is not in the table, so
+        # prepare_document refuses it (changes.keys() <= table.keys()).
+        self.assertNotIn(texts[-1], table)
+        # An edit inside the bound still splices, moving every later row.
+        inside = texts[0]
+        start, end = table[inside][0][3:]
+        spliced = _splice(page, table, {inside: ('Replacement value text.', page[start:end],
+                                                 b'<p>Replacement value text.</p>\n')})
+        self.assertIsNotNone(spliced)
+        updated_page, updated = spliced
+        self.assertIn(b'<p>Replacement value text.</p>\n', updated_page)
+        self.assertEqual(updated[inside][0][2], 'Replacement value text.')
+        for text in texts[1:MAX_PARAGRAPHS]:
+            row = updated[text][0]
+            self.assertEqual(updated_page[row[3]:row[4]], f'<p>{text}</p>\n'.encode())
+
+    def test_occurrence_table_is_capped_at_48000_characters(self):
+        texts = [sentence(index, 140) for index in range(80)]
+        size = len(texts[0]) + len('page.rst') + len(texts[0])
+        self.assertGreater(size * len(texts), MAX_BASELINE_CHARACTERS)
+        table, _ = self.table(texts)
+        used = sum(len(identity) + sum(len(row[0]) + len(row[2]) for row in rows) for identity, rows in table.items())
+        self.assertLessEqual(used, MAX_BASELINE_CHARACTERS)
+        self.assertGreater(used + size, MAX_BASELINE_CHARACTERS)
+        self.assertLess(len(table), len(texts))
+        self.assertTrue(_valid_table(table, self.sources))

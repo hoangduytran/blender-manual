@@ -3,6 +3,7 @@ from pathlib import Path
 
 from docutils import nodes
 from docutils.core import publish_doctree, publish_parts
+import pytest
 
 from translations.mihr_paragraph_group import PARAGRAPH_PARENTS, is_plain_paragraph  # pyright: ignore
 
@@ -59,6 +60,29 @@ def test_multi_line_source_paragraph_proves_its_gettext_message(tmp_path):
     assert source_message(node) == 'First line of one paragraph continues here.'
     captured = capture_source(tree, source)
     assert set(captured) == {'First line of one paragraph continues here.', 'Wrapped definition sentence.'}
+
+
+@pytest.mark.parametrize('markers, expected', [
+    ('0', {'First line of one paragraph continues here.', 'Wrapped definition sentence.'}),
+    ('1', {'First line of one paragraph continues here.', 'Term', 'Wrapped definition sentence.'}),
+], ids=['paragraph-table', 'markers'])
+def test_multi_line_source_paragraph_proves_its_occurrences(tmp_path, monkeypatch, markers, expected):
+    """CP8 C3b port of the ``capture_source`` test to the multi lane's ``capture_occurrences``.
+
+    Both locators prove a paragraph written over several source lines by its
+    gettext message; the markers also capture the definition term.
+    """
+    from common.constants import ENV_MIHR_MARKERS
+    from translations.mihr_multi_occurrences import capture_occurrences
+
+    monkeypatch.setenv(ENV_MIHR_MARKERS, markers)
+    source = tmp_path / 'x.rst'
+    text = "Title\n=====\n\nFirst line of one\nparagraph continues here.\n\nTerm\n   Wrapped definition\n   sentence.\n"
+    tree = publish_doctree(text, source_path=str(source), settings_overrides={'report_level': 5})
+    captured = capture_occurrences(tree, tmp_path, {'x.rst'})
+    assert set(captured) == expected
+    assert captured['First line of one paragraph continues here.'] == [['x.rst', 4]]
+    assert captured['Wrapped definition sentence.'] == [['x.rst', 8]]
 
 
 def test_message_check_is_opaque_and_only_bounds_size():
