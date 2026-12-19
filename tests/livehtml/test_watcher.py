@@ -369,13 +369,13 @@ class Stage6Tests(unittest.TestCase):
         directory.rename(relocated)
         directory.write_text('An editor temporary path can reuse the directory name.')
         include.unlink()
-        effective, changes = inventory.classify({'chapter.v1', 'moved/', 'fragment.data'}, {},
+        effective, changes, _ = inventory.classify({'chapter.v1', 'moved/', 'fragment.data'}, {},
                                                 {'chapter.v1', 'moved/', 'fragment.data'})
         self.assertEqual(effective, {'chapter.v1/topic.rst', 'moved/topic.rst', 'fragment.data'})
         self.assertIsNone(changes['chapter.v1/topic.rst'])
         inventory.commit(changes)
         include.write_text('Restored bytes')
-        effective, changes = inventory.classify({'fragment.data'}, {}, {'fragment.data'})
+        effective, changes, _ = inventory.classify({'fragment.data'}, {}, {'fragment.data'})
         self.assertEqual(effective, {'fragment.data'})
         self.assertIsNotNone(changes['fragment.data'])
 
@@ -412,6 +412,61 @@ class Stage6Tests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             coordinator.process({self.old: {Change.deleted}, new: {Change.added}})
         build.assert_not_called()
+
+    def _saved_page(self):
+        """The index page saved by an editor, read by the watcher after its debounce (not racy)."""
+        import os
+        from translations import catalogue_capture
+
+        self.rst.write_text('Edited fixture.\n')
+        past = time.time_ns() - 10 * 10**9
+        os.utime(self.rst, ns=(past, past))
+        time.sleep(catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005)
+
+    def test_one_save_is_read_once_and_shared_by_every_language(self):
+        """CP8 C4d, test 2: an en+vi+fr save reads the page once (before C4d, 1 + one per renderer)."""
+        from watchfiles import Change
+        from common.durability import file_stamp
+        from livehtml.source_inventory import SourceInventory
+        from translations import catalogue_capture
+
+        fr = self.repo/'locale/fr/LC_MESSAGES/a.po'; fr.parent.mkdir(parents=True); fr.write_text('po')
+        router = Routing(self.repo, ['en', 'vi', 'fr'], [])
+        inventory = SourceInventory(self.repo/'manual', {'index.rst': file_stamp(self.rst.stat())})
+        build = Mock(return_value=None)
+        coordinator = Coordinator(router, self.prepare, build, track_documents=True, source_inventory=inventory,
+                                  initial_images=self.c.images)
+        self._saved_page()
+        reads = catalogue_capture.counts()['reads']
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(coordinator.process({self.rst: {Change.modified}}))
+        self.assertEqual(catalogue_capture.counts()['reads'], reads + 1)
+        self.assertEqual(sorted(call.args[0] for call in build.call_args_list), ['en', 'fr', 'vi'])
+        shared = {id(call.kwargs['captures']['index.rst']) for call in build.call_args_list}
+        self.assertEqual(len(shared), 1)
+        capture = build.call_args_list[0].kwargs['captures']['index.rst']
+        self.assertEqual(capture.data, self.rst.read_bytes())
+        self.assertEqual(capture.signature, catalogue_capture.signature(self.rst))
+        self.assertEqual(coordinator.source_captures, {})  # cleared with the source updates
+
+    def test_without_a_trusted_inventory_one_modified_page_is_read_once(self):
+        """CP8 C4d: the untrusted one-page case makes the one read in ``Coordinator.process``."""
+        from translations import catalogue_capture
+
+        build = Mock(return_value=None)
+        coordinator = Coordinator(self.router, self.prepare, build, initial_images=self.c.images)
+        self._saved_page()
+        reads = catalogue_capture.counts()['reads']
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(coordinator.process({self.rst}, modifications={self.rst}))
+        self.assertEqual(catalogue_capture.counts()['reads'], reads + 1)
+        captures = [call.kwargs['captures']['index.rst'] for call in build.call_args_list]
+        self.assertEqual(len(captures), 2)
+        self.assertIs(captures[0], captures[1])
+        build.reset_mock()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(coordinator.process({self.rst, self.po}, modifications={self.rst, self.po}))
+        self.assertTrue(all('captures' not in call.kwargs for call in build.call_args_list))
 
     def test_rename_halves_in_separate_batches_each_reconcile_exactly(self):
         from watchfiles import Change
@@ -703,3 +758,77 @@ class Stage6Tests(unittest.TestCase):
             save.assert_called_once()
 
 if __name__=='__main__':unittest.main()
+
+
+def _inventory(tmp_path, name='page.rst'):
+    from common.durability import file_stamp
+    from livehtml.source_inventory import SourceInventory
+
+    page = tmp_path / name
+    page.write_text('Original.\n')
+    return SourceInventory(tmp_path, {name: file_stamp(page.lstat())}), page
+
+
+def test_a_source_that_keeps_changing_while_it_is_read_is_uncertain(tmp_path, monkeypatch):
+    """CP8 C4d, test 5 (R1): ``catalogue_capture.read``'s RuntimeError is the inventory's ValueError."""
+    import pytest
+    from livehtml import source_inventory
+
+    inventory, page = _inventory(tmp_path)
+    page.write_text('Saved.\n')
+
+    def unstable(path):
+        raise RuntimeError(f'File kept changing while it was read: {path}')
+
+    monkeypatch.setattr(source_inventory.catalogue_capture, 'read', unstable)
+    with pytest.raises(ValueError, match='changed while classifying'):
+        inventory.classify({'page.rst'}, {})
+
+
+def test_a_source_replaced_between_its_stat_and_its_read_is_uncertain(tmp_path, monkeypatch):
+    """CP8 C4d, test 5: the capture must have the version the classification saw."""
+    import dataclasses
+    import pytest
+    from livehtml import source_inventory
+
+    inventory, page = _inventory(tmp_path)
+    page.write_text('Saved.\n')
+    read = source_inventory.catalogue_capture.read
+
+    def replaced(path):
+        capture = read(path)
+        return dataclasses.replace(capture, signature=(*capture.signature[:-1], capture.signature[-1] + 1))
+
+    monkeypatch.setattr(source_inventory.catalogue_capture, 'read', replaced)
+    with pytest.raises(ValueError, match='changed while classifying'):
+        inventory.classify({'page.rst'}, {})
+
+
+def test_a_linked_or_non_regular_source_is_uncertain(tmp_path):
+    """CP8 C4d, test 5: a symbolic link and a FIFO each raise ValueError, before any read."""
+    import os
+    import pytest
+
+    inventory, page = _inventory(tmp_path)
+    target = tmp_path / 'elsewhere.rst'
+    target.write_text('Linked.\n')
+    page.unlink()
+    page.symlink_to(target)
+    with pytest.raises(ValueError, match='Linked or non-regular source'):
+        inventory.classify({'page.rst'}, {})
+    page.unlink()
+    os.mkfifo(page)
+    with pytest.raises(ValueError, match='Linked or non-regular source'):
+        inventory.classify({'page.rst'}, {})
+
+
+def test_a_changed_source_is_classified_from_its_one_capture(tmp_path):
+    """The record's digest is the SHA-256 of the capture's bytes, and the capture is returned."""
+    from hashlib import sha256
+
+    inventory, page = _inventory(tmp_path)
+    page.write_text('Saved.\n')
+    effective, updates, captures = inventory.classify({'page.rst'}, {})
+    assert effective == {'page.rst'}
+    assert captures['page.rst'].data == b'Saved.\n'
+    assert updates['page.rst'] == (captures['page.rst'].signature, sha256(b'Saved.\n').digest())

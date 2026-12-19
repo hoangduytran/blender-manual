@@ -13,6 +13,11 @@ modified and the file is never written here.
 This is a cache of one read, not a second store: nothing is persisted, and
 the identity check is the same one the compiler already relied on after its
 own read.
+
+The same stable read captures a saved English source (CP8 C4d): the
+watcher reads each changed source once (``SourceInventory.classify``) and
+every language's English edit shares that capture
+(``watcher.LanguageRenders.rendered_sources``).
 """
 
 from __future__ import annotations
@@ -121,7 +126,7 @@ def signature(path: Path) -> tuple[int, ...]:
     """The identity of a regular file, without following a symbolic link."""
     info = Path(path).lstat()
     if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f'Linked or non-regular catalogue: {path}')
+        raise ValueError(f'Linked or non-regular file: {path}')
     return file_stamp(info)
 
 
@@ -149,7 +154,7 @@ def read(path: Path) -> Capture:
                 _LATEST[_key(path)] = capture
                 _COUNTS[CaptureCount.READS] += 1
             return capture
-    raise RuntimeError(f'Catalogue kept changing while it was read: {path}')
+    raise RuntimeError(f'File kept changing while it was read: {path}')
 
 
 def shared(path: Path) -> Capture:

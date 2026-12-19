@@ -4,6 +4,11 @@ The watcher owns the renderers; this module owns what is particular to the
 English one: how it is started, which batches it may take, and how its
 answer maps onto the watcher's render status. A ``None`` status means
 "render natively", exactly as for a refused translated render.
+
+The watcher also owns the two source captures an edit needs (CP8 C4d):
+*old*, the source the language's cached doctree was read from, with
+whether that language published it (*old_published*), and *new*, the
+saved source. Without *old* an edit is not attempted.
 """
 
 from __future__ import annotations
@@ -75,19 +80,19 @@ def start(config, launcher, code: str):
         return None
 
 
-def publish(renderer, sources, *, hold=None, before_ack=None):
-    """Publish a one-page edit through *renderer*: 0 when published, None to render natively.
+def publish(renderer, sources, old, new, *, old_published: bool, hold=None, before_ack=None):
+    """Publish a one-page edit from *old* to *new* through *renderer*: 0 when published, None to render natively.
 
     *hold* keeps the served view until the native commit, so the page and
-    Find become visible together.
+    Find become visible together. Without *old* or *new* nothing is held
+    and the renderer is not asked.
     """
-    if not _is_single_rst_edit(sources):
-        print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
+    if not _is_attempted(renderer, sources, old, new):
         return None
     if hold is not None:
         hold()
     try:
-        status = renderer.publish(sources[0][:-len(RST_SUFFIX)])
+        status = renderer.publish(sources[0][:-len(RST_SUFFIX)], old, new, old_published=old_published)
     except Exception as exc:
         print(f'STAGE6 English renderer fallback: {exc}', flush=True)
         return None
@@ -98,13 +103,24 @@ def publish(renderer, sources, *, hold=None, before_ack=None):
     return SUCCESS_STATUS
 
 
-def _is_single_rst_edit(sources) -> bool:
-    """The English adapter takes exactly one edited RST source per batch."""
-    return len(sources) == 1 and sources[0].endswith(RST_SUFFIX)
+def _is_attempted(renderer, sources, old, new) -> bool:
+    """Whether an edit is attempted: one edited RST source, with both captures; otherwise why not is logged.
+
+    The English adapter takes exactly one edited RST source per batch, and
+    needs the previous source of the language's cached doctree.
+    """
+    if not (len(sources) == 1 and sources[0].endswith(RST_SUFFIX)):
+        print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
+        return False
+    if old is None or new is None:
+        reason = 'no previous source' if old is None else 'no capture of the saved source'
+        print(f'MIHR English edit not attempted for {renderer.code}: {reason}', flush=True)
+        return False
+    return True
 
 
-def publish_translation(renderer, sources, render, shard_config, *, hold=None):
-    """Publish a one-page English edit to a translated language: 0 when published, None to render natively.
+def publish_translation(renderer, sources, old, new, render, shard_config, *, old_published: bool, hold=None):
+    """Publish an English edit from *old* to *new* to a translated language: 0 when published, None to render natively.
 
     *render* is the watcher's translated render (``render_acknowledgement.run_sphinx``
     bound to the language and its command), so the edit goes through the
@@ -116,8 +132,7 @@ def publish_translation(renderer, sources, render, shard_config, *, hold=None):
     """
     from translations.environment_authority import needs_edit_preparation
 
-    if not _is_single_rst_edit(sources):
-        print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
+    if not _is_attempted(renderer, sources, old, new):
         return None
     if needs_edit_preparation(shard_config):
         print(f'MIHR English edit not attempted: {renderer.code} needs native preparation', flush=True)
@@ -126,7 +141,8 @@ def publish_translation(renderer, sources, render, shard_config, *, hold=None):
         hold()
     doc = sources[0][:-len(RST_SUFFIX)]
     try:
-        status = render(lambda argv, env, check=False: renderer.run(doc, argv, env, check=check))
+        status = render(lambda argv, env, check=False: renderer.run(doc, old, new, argv, env,
+                                                                    old_published=old_published, check=check))
     except Exception as exc:
         print(f'STAGE6 English renderer fallback for {renderer.code}: {exc}', flush=True)
         return None

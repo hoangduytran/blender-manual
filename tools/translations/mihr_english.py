@@ -377,35 +377,51 @@ def _extracted(node):
     return list(extract_messages(node))
 
 
-def _cached_doctree_is_capture(old: catalogue_capture.Capture, read_us) -> bool:
+def _cached_doctree_is_capture(old: catalogue_capture.Capture, read_us, *, clock_floor: bool) -> bool:
     """Whether Sphinx read the page no earlier than *old*'s modification (checked in turn).
 
-    The last test: on a whole-second volume a save in the same tick as
-    Sphinx's read is not later than the read time.
+    Sphinx's own rule (``_last_modified_time``: microseconds rounded up):
+    the cached doctree is current only if the old source is not newer than
+    the read time *read_us*. The last test: on a whole-second volume a save
+    in the same tick as Sphinx's read is not later than the read time.
+
+    *clock_floor* is True for an *observed* capture: one the watcher read
+    while native Sphinx, in another process, read the page at its own
+    clock. A save within one clock tick of that read could keep a time that
+    is not later, so such a capture must not be racy and its modification
+    time must be older than the read by more than the tick, with the clock
+    floor (``catalogue_capture.CLOCK_TICK_FLOOR_NS``; review of 2b59f799b).
+    A capture this language *published* (False) set the read time itself
+    to its own modification time, so the comparison has no floor, as
+    Sphinx's own outdated check has none.
     """
     if read_us is None or _read_time_us(old.signature) > read_us:
         return False
-    return not old.ambiguous_at(read_us * NS_PER_US, change_time=False, clock_floor=False)
+    if clock_floor and old.racy():
+        return False
+    return not old.ambiguous_at(read_us * NS_PER_US, change_time=False, clock_floor=clock_floor)
 
 
 def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_capture.Capture,
-                 stage: Path, environment: Path, edit: EnvironmentEdit | None = None) -> Published:
+                 stage: Path, environment: Path, edit: EnvironmentEdit | None = None, *,
+                 old_published: bool) -> Published:
     """Publish *doc*'s change from *old* to *new* through the warm *app*.
 
     *old* is the capture of the source the cached doctree was read from: the
-    environment's read time of *doc* must be later than its modification
-    time. *new* is the current source. *stage* is an empty directory on the
-    output's device; *environment* is the pickled environment to replace,
-    or, with *edit*, the native pickle to drop once the environment is
-    committed to Git.
+    environment's read time of *doc* must not be older than its modification
+    time. *old_published* says where *old* comes from: True when this
+    language published it through MIHR (the read time is its modification
+    time), False when it was observed (native Sphinx read it; the clock
+    floor applies, :func:`_cached_doctree_is_capture`). *new* is the current
+    source. *stage* is an empty directory on the output's device;
+    *environment* is the pickled environment to replace, or, with *edit*,
+    the native pickle to drop once the environment is committed to Git.
     """
     started = time.perf_counter()
     env = app.env
     source = Path(env.doc2path(doc))
     read_us = env.all_docs.get(doc)
-    # Sphinx's own rule (``_last_modified_time``: microseconds rounded up):
-    # the cached doctree is current only if the old source is not newer.
-    if not _cached_doctree_is_capture(old, read_us):
+    if not _cached_doctree_is_capture(old, read_us, clock_floor=not old_published):
         raise Refused(f'The cached doctree of {doc} may not be the captured source')
     if _included_by_others(env, doc, source):
         # Pages that include this one would keep the old paragraph.

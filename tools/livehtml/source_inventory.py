@@ -7,11 +7,11 @@ from stat import S_ISREG
 
 from common.constants import RST_SUFFIX
 from common.durability import file_stamp
+from translations import catalogue_capture
 from translations.compiler_receipt import SOURCE_SUFFIXES
 
 DIRECTORY_SEPARATOR = '/'
 HIDDEN_PREFIX = '.'
-HASH_CHUNK_BYTES = 64 * 1024
 # Positions in a file record (version, content digest); pending records
 # arrive from the watcher as plain tuples.
 RECORD_VERSION = 0
@@ -19,7 +19,11 @@ RECORD_DIGEST = 1
 
 
 class SourceInventory:
-    """Keep the watcher's source versions in memory, with lazy content hashes."""
+    """Keep the watcher's source versions in memory, with lazy content hashes.
+
+    Used by the coordinator thread only (``watcher.Coordinator``); it holds
+    no lock.
+    """
 
     def __init__(self, source_dir, signatures):
         self.root = source_dir
@@ -27,8 +31,29 @@ class SourceInventory:
         self.missing_includes = set()
 
     def classify(self, sources, pending, structural=()):
-        # Pending updates can already have been rendered in some languages.
-        # A later event for one of these paths must supersede that snapshot.
+        """Which touched *sources* changed content, from one stable read of each changed file.
+
+        Pending updates can already have been rendered in some languages, so
+        a later event for one of these paths supersedes that snapshot.
+        *pending* maps a name to its record not yet committed; *structural*
+        names the events that may add, remove or move a path.
+
+        Each source whose version changed is read once, through
+        ``catalogue_capture.read``. That capture is the one read of the save
+        that every language shares (CP8 C4d); its SHA-256 decides whether
+        the content changed.
+
+        Returns:
+            ``(effective, updates, captures)``: the names whose content
+            changed or that were removed; each changed or removed name's new
+            record ``(version, digest)``, or None when removed; and the
+            capture of each name that was read.
+
+        Raises:
+            ValueError: a source is linked, not a regular file, replaced by a
+                directory, or changed while it was read.
+            OSError: a source could not be read.
+        """
         candidates = set()
         for name in sources:
             directory = self.root / name
@@ -66,7 +91,7 @@ class SourceInventory:
                     if is_tracked:
                         candidates.add(relative)
 
-        effective, updates = set(), {}
+        effective, updates, captures = set(), {}, {}
         for name in sorted(candidates):
             path = self.root / name
             prior = pending.get(name, self.files.get(name))
@@ -90,21 +115,20 @@ class SourceInventory:
             is_unchanged_version = prior is not None and version == prior[RECORD_VERSION]
             if is_unchanged_version:
                 continue
-            with path.open('rb') as stream:
-                before = file_stamp(os.fstat(stream.fileno()))
-                digest = sha256()
-                while chunk := stream.read(HASH_CHUNK_BYTES):
-                    digest.update(chunk)
-                after = file_stamp(os.fstat(stream.fileno()))
-            is_stable = version == before == after == file_stamp(path.lstat())
-            if not is_stable:
+            try:
+                capture = catalogue_capture.read(path)
+            except RuntimeError as exc:
+                # The coordinator treats a ValueError as an uncertain inventory (R1).
+                raise ValueError(f'Source changed while classifying: {name}') from exc
+            if capture.signature != version:
                 raise ValueError(f'Source changed while classifying: {name}')
-            value = digest.digest()
+            value = sha256(capture.data).digest()
             updates[name] = (version, value)
+            captures[name] = capture
             has_new_content = prior is None or prior[RECORD_DIGEST] != value
             if has_new_content:
                 effective.add(name)
-        return effective, updates
+        return effective, updates, captures
 
     def verify(self, updates):
         for name, expected in updates.items():

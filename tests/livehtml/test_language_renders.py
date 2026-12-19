@@ -6,32 +6,68 @@ English edit published through the translated render, its acknowledgement,
 the language's Find update, then one commit of page and Find (ENGLISH-RST
 §6h-2). A refused edit renders natively under the same hold. Also the rule
 for which warm renderers a batch keeps.
+
+CP8 C4d: the previous version an edit needs is each language's entry in
+``LanguageRenders.rendered_sources``, kept by the watcher across renderer
+restarts, and the saved source is the watcher's one capture of the batch.
 """
 
+import os
+from pathlib import Path
+import time
 from types import SimpleNamespace
 
 import pytest
 
 from livehtml import watcher  # pyright: ignore
+from livehtml.source_inventory import SourceInventory  # pyright: ignore
 from livehtml.watcher import LanguageRenders, SearchUpdate  # pyright: ignore
+from translations import catalogue_capture  # pyright: ignore
 from translations import environment_authority, pending_invalidations, smart_mo_compile  # pyright: ignore
+from translations.catalogue_capture import Capture  # pyright: ignore
 
 DOC = 'interface/selecting'
+NAME = f'{DOC}.rst'
 INCLUDES = {'includes': 'same'}
+# A capture of an earlier revision of the page, observed by native Sphinx.
+OLD = Capture(b'Old revision.\n', (1, 2, 14, 1_000, 1_000), 2_000)
+CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
+
+
+def revise(path: Path, text: str) -> Capture:
+    """Save *text* into *path*, as a writer's save the watcher reads after its debounce (not racy)."""
+    path.write_text(text, encoding='utf-8')
+    past = time.time_ns() - 10 * 10**9
+    os.utime(path, ns=(past, past))
+    time.sleep(CLOCK_TICK)  # the change time utime set
+    return catalogue_capture.read(path)
 
 
 class Renderer:
     code = 'vi'
 
-    def __init__(self, events, status):
-        self.events, self.status, self.closed = events, status, False
+    def __init__(self, events, status, change=None):
+        self.events, self.status, self.closed, self.change = events, status, False, change
+        self.sent = []
 
-    def run(self, doc, argv, env, *, check=False):
+    def run(self, doc, old, new, argv, env, *, old_published, check=False):
         self.events.append(('english edit', doc))
+        self.sent.append((old, new, old_published))
+        if self.change is not None:
+            self.change()
         return self.status
 
     def close(self):
         self.closed = True
+
+
+class EnglishRenderer(Renderer):
+    """The English language's own renderer (``EnglishRenderer.publish``)."""
+
+    code = 'en'
+
+    def publish(self, doc, old, new, *, old_published):
+        return self.run(doc, old, new, None, None, old_published=old_published)
 
 
 class Commands:
@@ -73,7 +109,9 @@ def session(tmp_path, monkeypatch):
         path.write_text('x', encoding='utf-8')
     record = SimpleNamespace(is_translated=True, po_path=tmp_path / 'vi.po', doctree_dir=doctrees,
                              output_dir=tmp_path / 'html')
-    config = SimpleNamespace(source_dir=source, environment_git=False, for_language=lambda code: record)
+    english = SimpleNamespace(is_translated=False, po_path=None, doctree_dir=doctrees, output_dir=tmp_path / 'html')
+    config = SimpleNamespace(source_dir=source, environment_git=False,
+                             for_language=lambda code: english if code == 'en' else record)
     monkeypatch.setattr(smart_mo_compile.ShardRunConfig, 'from_build_config',
                         classmethod(lambda cls, config, code: SimpleNamespace(shard_lc_dir=shards)))
     monkeypatch.setattr(pending_invalidations, 'ticket',
@@ -84,27 +122,35 @@ def session(tmp_path, monkeypatch):
 
     def run_child(argv, env, check=False):
         events.append(('child', argv[0]))
-        return 0
+        return int(argv[:2] == ['sphinx-build', 'fr'])  # fr's native render fails
 
-    renders = LanguageRenders(config=config, launcher=Launcher(events), codes=['en', 'vi'], root=tmp_path,
+    renders = LanguageRenders(config=config, launcher=Launcher(events), codes=['en', 'vi', 'fr'], root=tmp_path,
                               endpoint='/socket', run_child=run_child, fast=True, mihr=True,
                               english=True, quiet=True, read_includes=lambda directory: INCLUDES)
     renders.startup_search = False
-    renders.compiled_includes['vi'] = INCLUDES
+    renders.compiled_includes.update(dict.fromkeys(['vi', 'fr'], INCLUDES))
+    renders.page = source / NAME
+    renders.new = revise(renders.page, 'New revision.\n')
+    for code in renders.codes:
+        renders.rendered_sources[code][NAME] = (OLD, False)
     return renders, events
 
 
-def save(renders):
-    update = renders.build('vi', [DOC], sources=[f'{DOC}.rst'], before_ack=lambda: renders.launcher.events.append(
-        ('acknowledged', 'vi')))
+def save(renders, code='vi', new=None):
+    """One batch of the page's save for *code*, with the watcher's capture *new* (default: the fixture's)."""
+    update = renders.build(code, None, sources=[NAME], captures={NAME: new or renders.new},
+                           before_ack=lambda: renders.launcher.events.append(('acknowledged', code)))
+    if code == 'en':
+        return
     assert isinstance(update, SearchUpdate)
-    assert renders.publish_search('vi', update)
+    assert renders.publish_search(code, update)
 
 
 def test_a_published_edit_holds_the_view_until_page_and_find_commit_together(session):
     renders, events = session
     renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
     save(renders)
+    assert renderer.sent == [(OLD, renders.new, False)]
     assert events == [
         ('native_begin', 'vi'),           # the served view is held
         ('english edit', DOC),            # the page is published
@@ -182,3 +228,139 @@ def test_a_native_render_records_the_environment_baseline_only_after_startup(ses
     renders.startup_search = startup
     renders.build('vi', [DOC], sources=[f'{DOC}.rst'])
     assert calls == ([] if startup else [('vi', shard, False)])
+
+
+def test_a_restarted_renderer_publishes_the_next_save_from_the_kept_previous_version(session):
+    """CP8 C4d, test 1 (§M run 34): v1 → v2 published, the renderer discarded, v3 published from v2.
+
+    The previous version lives in the watcher, so a new renderer gets it; the
+    builds read no source (the watcher's capture is the one read).
+    """
+    renders, events = session
+    renders.edit_renderers['vi'] = first = Renderer(events, 0)
+    reads = catalogue_capture.counts()[catalogue_capture.CaptureCount.READS]
+    save(renders)
+    assert renders.rendered_sources['vi'][NAME] == (renders.new, True)
+    renders.discard_renderer('vi')
+    assert first.closed and 'vi' not in renders.edit_renderers
+    renders.edit_renderers['vi'] = second = Renderer(events, 0)
+    v2 = renders.new
+    v3 = revise(renders.page, 'Third revision.\n')
+    reads += 1  # the test's own read of v3, standing for the watcher's
+    save(renders, new=v3)
+    assert second.sent == [(v2, v3, True)]
+    assert renders.rendered_sources['vi'][NAME] == (v3, True)
+    assert catalogue_capture.counts()[catalogue_capture.CaptureCount.READS] == reads
+
+
+def test_each_language_keeps_its_own_previous_version(session):
+    """CP8 C4d, test 3: en publishes v2, vi is refused and renders v2 natively, fr's native render fails.
+
+    The next save sends each language its own previous version: en the v2 it
+    published, vi the v2 native Sphinx read (observed). fr's failed render
+    may have read v2 or not, so it has no previous version: its next save
+    renders natively without asking its renderer.
+    """
+    renders, events = session
+    renders.renderers['en'] = english = EnglishRenderer(events, 0)
+    renders.edit_renderers['vi'] = vietnamese = Renderer(events, 3)
+    renders.edit_renderers['fr'] = french = Renderer(events, 3)  # refused, then the native render fails
+    french.code = 'fr'
+    v2 = renders.new
+    save(renders, 'en')
+    save(renders, 'vi')
+    with pytest.raises(RuntimeError, match='Sphinx fr exited 1'):
+        renders.build('fr', None, sources=[NAME], captures={NAME: v2})
+    assert renders.rendered_sources['en'][NAME] == (v2, True)
+    assert renders.rendered_sources['vi'][NAME] == (v2, False)
+    assert NAME not in renders.rendered_sources['fr']
+    assert french.sent == [(OLD, v2, False)]
+
+    v3 = revise(renders.page, 'Third revision.\n')
+    renders.edit_renderers['vi'] = vietnamese = Renderer(events, 0)
+    save(renders, 'en', v3)
+    save(renders, 'vi', v3)
+    events.clear()
+    with pytest.raises(RuntimeError):
+        renders.build('fr', None, sources=[NAME], captures={NAME: v3})
+    assert english.sent[-1] == (v2, v3, True)
+    assert vietnamese.sent == [(v2, v3, False)]
+    assert len(french.sent) == 1 and ('english edit', DOC) not in events
+
+
+@pytest.mark.parametrize('case', ['changed during the render', 'racy', 'taken after the render started'])
+def test_a_capture_not_proven_read_by_the_render_is_not_kept(session, case):
+    """CP8 C4d, test 4: verify-after, the racy guard and the capture's time before the render."""
+    renders, events = session
+    new = renders.new
+    change = None
+    if case == 'changed during the render':
+        change = lambda: renders.page.write_text('Saved again during the render.\n', encoding='utf-8')
+    elif case == 'racy':
+        new = Capture(new.data, new.signature, new.signature[catalogue_capture.IdentityField.MODIFIED_NS] + 1)
+        assert new.racy()
+    else:
+        new = Capture(new.data, new.signature, time.time_ns() + 10**12)
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0, change)
+    save(renders, new=new)
+    assert renderer.sent == [(OLD, new, False)]
+    assert NAME not in renders.rendered_sources['vi']
+
+
+def test_without_a_previous_version_the_edit_is_not_attempted(session, capsys):
+    """CP8 C4d, test 6: no round trip to the renderer, no hold before it; the page renders natively."""
+    renders, events = session
+    renders.rendered_sources['vi'].clear()
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
+    save(renders)
+    assert renderer.sent == []
+    assert events == [('native_begin', 'vi'), ('child', 'sphinx-build'), ('render', 'native', 0),
+                      ('acknowledged', 'vi'), ('child', 'index-builder'), ('native_commit', 'vi')]
+    assert 'MIHR English edit not attempted for vi: no previous source' in capsys.readouterr().out
+    assert renders.rendered_sources['vi'][NAME] == (renders.new, False)  # what native Sphinx read
+
+
+@pytest.mark.parametrize('environment_git', [False, True])
+def test_startup_reads_every_english_page_once_for_all_languages(session, environment_git):
+    """CP8 C4d, tests 8 and Q1: one read per page, shared by every language, as an observed source.
+
+    Environment Git does not change the population yet (C4e replaces it
+    there). A page saved since its inventory version, and a source that is
+    not a page, are not kept.
+    """
+    renders, events = session
+    renders.config.environment_git = environment_git
+    for code in renders.codes:
+        renders.rendered_sources[code].clear()
+    source = renders.config.source_dir
+    other, include, saved = source / 'other.rst', source / 'part.inc', source / 'saved.rst'
+    for path in (other, include, saved):
+        revise(path, f'{path.name}\n')
+    inventory = SourceInventory(source, {name: catalogue_capture.signature(source / name)
+                                         for name in (NAME, 'other.rst', 'part.inc', 'saved.rst')})
+    revise(saved, 'Saved after startup.\n')
+    reads = catalogue_capture.counts()[catalogue_capture.CaptureCount.READS]
+    assert renders.observe_english_sources(inventory) == 2
+    assert catalogue_capture.counts()[catalogue_capture.CaptureCount.READS] == reads + 3
+    kept = renders.rendered_sources['en']
+    assert sorted(kept) == [NAME, 'other.rst'] and all(published is False for _, published in kept.values())
+    assert all(renders.rendered_sources[code] == kept for code in renders.codes)
+    assert renders.rendered_sources['vi'][NAME][0] is kept[NAME][0]  # one object, shared
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
+    v2 = revise(renders.page, 'Edited after startup.\n')
+    save(renders, new=v2)
+    assert renderer.sent == [(kept[NAME][0], v2, False)]
+
+
+def test_an_english_edit_batch_writes_no_catalogue(session):
+    """CP8 C4d, test 10: the English path never writes a PO file (R9)."""
+    renders, events = session
+    po = renders.config.for_language('vi').po_path
+    before = (po.read_bytes(), catalogue_capture.signature(po))
+    renders.renderers['en'] = EnglishRenderer(events, 0)
+    renders.edit_renderers['vi'] = Renderer(events, 0)
+    save(renders, 'en')
+    save(renders, 'vi')
+    renders.edit_renderers['vi'] = Renderer(events, 3)  # refused: the native fallback too
+    save(renders, 'vi', revise(renders.page, 'Third revision.\n'))
+    assert (po.read_bytes(), catalogue_capture.signature(po)) == before

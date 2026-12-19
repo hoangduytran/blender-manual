@@ -27,7 +27,7 @@ from common.launcher_command import LauncherCommand
 from common.constants import (
     DOCTREE_SUFFIX,
     COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
-    RST_SUFFIX,
+    MS_PER_SECOND, RST_SUFFIX,
     SEARCH_INDEX_FILENAME,
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
@@ -35,7 +35,7 @@ from common.constants import (
 from livehtml import english_edits
 from livehtml.serving import ServingOperation, render_settled, serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
-from translations import environment_authority
+from translations import catalogue_capture, environment_authority
 from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import (
     ROOT, MARKER, GeneratedStaticReport, PreparationReport, load_manifest, lock, managed_root,
@@ -52,7 +52,7 @@ from livehtml.sphinx_documents import (
 from translations.compiler_receipt import SOURCE_SUFFIXES
 from translations.sphinx_ui import RENDER_TAGS
 from livehtml.reload_response import RELOAD
-from livehtml.source_inventory import SourceInventory
+from livehtml.source_inventory import RECORD_VERSION, SourceInventory
 
 # Launcher commands served by this coordinator.
 LIVE = {LauncherCommand.LIVEHTML, LauncherCommand.LIVEALL, LauncherCommand.STOP}
@@ -562,6 +562,18 @@ class SearchUpdate:
 
 
 class Coordinator:
+    """Route the watcher's batches of changed paths and render, publish and acknowledge them.
+
+    Runs on the watcher's main thread. ``source_updates`` holds the batch's
+    new source records (``SourceInventory.classify``) and
+    ``source_captures`` the one stable read of each changed source
+    (``catalogue_capture.Capture``, immutable) that every language's
+    English edit shares (CP8 C4d). Both are touched on this thread only
+    (a parallel batch is catalogue-only and reads neither), are kept for a
+    retry after a failed batch, and are cleared together when the batch
+    commits or the inventory becomes uncertain; they need no lock.
+    """
+
     def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None,
                  background_search=False, invalidate_warm=None, track_documents=False, refresh_checksums=None,
                  source_inventory=None, browser_endpoint=None, after_batch=None, snapshots=None):
@@ -575,6 +587,7 @@ class Coordinator:
         self.track_documents = track_documents
         self.source_inventory = source_inventory
         self.source_updates = {}
+        self.source_captures = {}
         self.pending_events = {}
         self.refresh_checksums = refresh_checksums
         self.browser_endpoint = browser_endpoint
@@ -630,6 +643,7 @@ class Coordinator:
         except (OSError, ValueError):
             self.source_inventory = None
             self.source_updates.clear()
+            self.source_captures.clear()
             self.track_documents = False
             raise
 
@@ -637,6 +651,7 @@ class Coordinator:
         if self.source_inventory is not None:
             self.source_inventory.commit(self.source_updates)
         self.source_updates.clear()
+        self.source_captures.clear()
 
     def process(self, paths, *, modifications=()):
         """Route one batch of changed paths and publish its resources, documents and search.
@@ -666,14 +681,19 @@ class Coordinator:
         if can_classify_sources:
             try:
                 structural = {name for name in b.sources if self.router.source / name not in modifications}
-                b.sources, updates = self.source_inventory.classify(b.sources, self.source_updates, structural)
+                b.sources, updates, captures = self.source_inventory.classify(b.sources, self.source_updates,
+                                                                              structural)
             except (OSError, ValueError) as exc:
                 print(f'STAGE6 using native Sphinx discovery: source inventory uncertain ({exc})', flush=True)
                 self.source_inventory = None
                 self.source_updates.clear()
+                self.source_captures.clear()
                 self.track_documents = False
             else:
                 self.source_updates.update(updates)
+                for name in updates.keys() - captures.keys():
+                    self.source_captures.pop(name, None)  # removed
+                self.source_captures.update(captures)
                 exact_sources = True
         has_untracked_dependencies = any(
             name.endswith(DIRECTORY_SUFFIX) or (self.router.source/name).is_symlink() for name in b.sources)
@@ -702,7 +722,8 @@ class Coordinator:
                         self._report_failed_batch(error)
                 if self.invalidate_warm is not None:
                     # One edited page keeps the warm English renderer: it
-                    # checks its own captured source, dependencies and inputs.
+                    # checks the shared captures against its own environment,
+                    # dependencies and inputs.
                     is_one_source_edit = not changes_render_inputs and len(b.sources) == 1
                     self.invalidate_warm(one_source=is_one_source_edit)
             if b.resources:
@@ -792,6 +813,15 @@ class Coordinator:
             is_one_modified_page = (not b.po and len(b.sources) == 1
                                     and all(name.endswith(RST_SUFFIX) and self.router.source/name in modifications
                                             for name in b.sources))
+            if is_one_modified_page and not exact_sources:
+                # Without a trusted inventory: the one read of this save that
+                # every language's English edit shares (CP8 C4d).
+                name = next(iter(b.sources))
+                try:
+                    self.source_captures[name] = catalogue_capture.read(self.router.source / name)
+                except (OSError, RuntimeError, ValueError) as exc:
+                    self.source_captures.pop(name, None)
+                    print(f'STAGE6 no capture of {name}: {exc}', flush=True)
             has_known_sources = (exact_sources and bool(b.sources)) or is_one_modified_page
             scoped_source = not retrying and not changes_render_inputs and has_known_sources
 
@@ -821,6 +851,9 @@ class Coordinator:
                 has_classified_sources = any(name in self.source_updates for name in sources)
                 if self.source_inventory is not None and has_classified_sources:
                     build = partial(build, before_ack=partial(self.verify_sources, sources))
+                captures = {name: self.source_captures[name] for name in sources if name in self.source_captures}
+                if captures:
+                    build = partial(build, captures=captures)
                 if self.track_documents:
                     tracked = ((scoped_source and not doc_changes and set(sources) == b.sources)
                                or (scope_po and c in b.po and files == []))
@@ -961,6 +994,21 @@ class LanguageRenders:
     ``environment_shards`` maps each translated language to the
     ``ShardRunConfig`` its environment Git upkeep
     (``environment_authority.bootstrap``) is given (set by ``run_live``).
+
+    ``rendered_sources[code][name]`` is ``(capture, published)``: the English
+    source *name* that language *code*'s environment was last read from
+    (``catalogue_capture.Capture``), and whether that language published it
+    through MIHR (True) or it was observed (False: native Sphinx read it;
+    ``mihr_english.publish_edit`` then applies the clock floor). It is the
+    previous version an English edit needs (CP8 C4d), so it lives here and
+    not in a renderer: ``discard_renderer`` never touches it. One capture
+    object is shared by every language that rendered it. Thread and lock
+    strategy: the per-language dictionaries are created here for every
+    code, so the outer mapping never changes size; each language's
+    dictionary is read and written only by that language's ``build`` and,
+    before the coordinator starts, by :meth:`observe_english_sources` on
+    the main thread. Parallel builds (``Coordinator``) are catalogue-only
+    and touch no entry. Captures are immutable. No lock is needed.
     """
 
     def __init__(self, *, config, launcher, codes, root, endpoint, run_child, descriptors=(), fast, mihr,
@@ -975,12 +1023,41 @@ class LanguageRenders:
         self.compilers = {}
         self.renderers = {}
         self.edit_renderers = {}  # English edits of a translated language (ENGLISH-RST §6h)
+        self.rendered_sources = {code: {} for code in codes}
         # Environment Git baselines left behind by English edits, refreshed
         # at idle (never during a save) or at shutdown: a code's due time.
         self.baseline_due = {}
         self.needs_prime = set()
         self.completed_po_inputs = {}
         self.asset_checksums = {}
+
+    def observe_english_sources(self, inventory) -> int:
+        """Read every English page once, as each language's observed previous source; the pages kept.
+
+        CP8 C4d, owner decision Q1: after startup settles, with a trusted
+        *inventory* (``SourceInventory``, whose versions every language's
+        environment was verified to have read) and the English adapter on,
+        one read replaces the one each renderer made of the whole tree. A
+        page is kept only if it still has its inventory version; a save
+        meanwhile is a batch of its own. The entries are observed
+        (``published`` False), so the renderer applies the clock floor.
+        With environment Git on the same population runs for now; C4e
+        replaces it there with the language's MIHR Git startup commit.
+        Main thread, before the coordinator starts.
+        """
+        captures = {}
+        for name, record in sorted(inventory.files.items()):
+            if not name.endswith(RST_SUFFIX):
+                continue
+            try:
+                capture = catalogue_capture.read(inventory.root / name)
+            except (OSError, RuntimeError, ValueError):
+                continue  # renders natively at its first edit
+            if capture.signature == record[RECORD_VERSION]:
+                captures[name] = capture
+        for code in self.codes:
+            self.rendered_sources[code].update((name, (capture, False)) for name, capture in captures.items())
+        return len(captures)
 
     def discard_renderer(self, code, *, edits=True):
         for owned in (self.renderers, self.edit_renderers) if edits else (self.renderers,):
@@ -995,8 +1072,8 @@ class LanguageRenders:
         Any batch closes the translations' prewarmed PO renderers. A batch of
         one edited page keeps the English renderer (``'en'`` in *renderers*)
         and every translation's English-edit renderer: each checks its own
-        captured source, dependencies, catalogue and inputs. Any other batch
-        closes them all.
+        dependencies, catalogue and inputs, and the shared source captures
+        it is sent. Any other batch closes them all.
         """
         kept = {DEFAULT_LANGUAGE} if one_source and english else set()
         return ([code for code in renderers if code not in kept],
@@ -1061,7 +1138,7 @@ class LanguageRenders:
             except Exception as exc:
                 print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
 
-    def build(self, code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None):
+    def build(self, code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None,captures=None):
         """Compile and render one language for a batch of changed documents, PO edits or sources.
 
         Chooses the cheapest proven route and falls back to a native render:
@@ -1069,6 +1146,13 @@ class LanguageRenders:
         MIHR, a ticket of one to ``mihr_document_limit()`` pending documents is
         a durable render on the one MIHR lane (``MultiDocumentProof``); a
         refused proof (``ReconciliationError``) gets one native retry.
+
+        *captures* maps a source name to the watcher's one read of it for
+        this batch (``Coordinator.source_captures``). An English edit is sent
+        the language's previous source (``rendered_sources``) and this
+        capture. Each rendered source's entry is removed before the render
+        and replaced only after it succeeded, by a capture that passes
+        :meth:`_is_rendered_capture`.
 
         :raises ValueError: a requested document name is absolute or leaves the source tree.
         :raises RuntimeError: compilation, the final native render, the search index or the
@@ -1186,6 +1270,15 @@ class LanguageRenders:
                 argv = [*argv, *SHARED_ASSETS_OFF]
                 status = None
                 edit_published = False
+                # The previous version of each source this render reads goes:
+                # a failed render may have read it, and a success replaces it.
+                rendered = self.rendered_sources[code]
+                prior_sources = {name: rendered.pop(name) for name in sources if name in rendered}
+                captures = captures or {}
+                edited = sources[0] if len(sources) == 1 else None
+                old, old_published = prior_sources.get(edited, (None, False))
+                new = captures.get(edited)
+                render_started_ns = time.time_ns()
                 # A cold retry may rediscover sources, but it must prove
                 # every requested page before clearing this ticket.
                 are_pending_pages_compiled = all(
@@ -1229,7 +1322,8 @@ class LanguageRenders:
                     if code in self.renderers:
                         hold = (partial(serving_call, self.endpoint, ServingOperation.NATIVE_BEGIN, language=code)
                                 if serves_generations else None)
-                        status = english_edits.publish(self.renderers[code], sources, hold=hold, before_ack=before_ack)
+                        status = english_edits.publish(self.renderers[code], sources, old, new,
+                                                       old_published=old_published, hold=hold, before_ack=before_ack)
                         edit_published = status == SUCCESS_STATUS
                     else:
                         print('MIHR English edit not attempted: no warm English renderer', flush=True)
@@ -1241,9 +1335,9 @@ class LanguageRenders:
                     hold = (partial(serving_call, self.endpoint, ServingOperation.NATIVE_BEGIN, language=code)
                             if serves_generations else None)
                     status = english_edits.publish_translation(
-                        self.edit_renderers[code], sources,
+                        self.edit_renderers[code], sources, old, new,
                         partial(render, self.config, code, argv, env, require_complete=True, prewarmed=True),
-                        shard_config, hold=hold)
+                        shard_config, old_published=old_published, hold=hold)
                     edit_published = status == SUCCESS_STATUS
                 if status != SUCCESS_STATUS:
                     if serves_generations:
@@ -1270,6 +1364,11 @@ class LanguageRenders:
                         status = render(self.config, code, argv, env, self.run_child,
                                         require_complete=require_complete, filenames=filenames)
                 if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+                if self.english:
+                    for name in sources:
+                        capture = captures.get(name)
+                        if self._is_rendered_capture(capture, name, render_started_ns):
+                            rendered[name] = (capture, edit_published)
                 needs_environment_baseline = self.config.environment_git and not self.startup_search and not paired
                 if needs_environment_baseline:
                     if edit_published:
@@ -1303,6 +1402,21 @@ class LanguageRenders:
             if has_catalogue_now and needs_find_update:
                 return SearchUpdate(None if startup else tuple(sources), deferred, paired)
         return None
+
+    def _is_rendered_capture(self, capture, name, render_started_ns) -> bool:
+        """Whether a successful render read *capture* of source *name*: its new previous version.
+
+        The capture was taken before the render started, is not racy (a
+        later save in the same tick would keep its identity), and the file
+        still has its identity after the render (verify-after, ENGLISH-RST
+        §6a).
+        """
+        if capture is None or capture.read_ns > render_started_ns or capture.racy():
+            return False
+        try:
+            return catalogue_capture.signature(self.config.source_dir / name) == capture.signature
+        except (OSError, ValueError):
+            return False
 
     @staticmethod
     def _are_pages_compiled(record, shard_config, sources):
@@ -1572,6 +1686,11 @@ def run_live(args,config,launcher):
                     print('STAGE6 opted-in fast translation path ready', flush=True)
                 is_trusted_inventory = verified and not source_links
                 inventory = SourceInventory(config.source_dir, source_signatures) if is_trusted_inventory else None
+                if english and inventory is not None:
+                    observed_started = time.perf_counter()
+                    observed = renders.observe_english_sources(inventory)
+                    print(f'STAGE6 English sources observed: {observed} pages, '
+                          f'{(time.perf_counter() - observed_started) * MS_PER_SECOND:.0f} ms', flush=True)
                 compacts_environment_git = config.environment_git
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
                                           source_inventory=inventory,
@@ -1609,8 +1728,10 @@ def run_live(args,config,launcher):
                     active = coordinator.maintenance is not None and coordinator.maintenance.active is not None
                     # A renderer to prime waits for a quarter-second gap, not a
                     # whole idle second: saves a second apart must find it warm
-                    # (english-run31). It starts in the background and captures
-                    # its sources before the next save (ENGLISH-RST §6h-2d).
+                    # (english-run31). It starts in the background (ENGLISH-RST
+                    # §6h-2d); since CP8 C4d it no longer reads the sources, the
+                    # previous versions stay in ``rendered_sources``. The gap is
+                    # kept until it is measured (C5, owner decision Q5).
                     wait = (MAINTENANCE_POLL_SECONDS if active
                             else PRIME_GAP_SECONDS if needs_prime else IDLE_POLL_SECONDS)
                     try: batch=events.get(timeout=wait)

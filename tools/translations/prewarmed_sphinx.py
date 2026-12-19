@@ -1,6 +1,7 @@
 """Fork-isolated warm Sphinx 9.1 HTML builds for the managed watcher."""
 from __future__ import annotations
 
+import base64
 import builtins
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -30,8 +31,9 @@ from common.constants import (
     RenderAppAttr, SphinxEvent,
 )
 from common.durability import file_stamp, sync_directory, sync_fd
+from translations.catalogue_capture import Capture, IdentityField
 from translations.mihr_keys import (
-    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NS_PER_US, PERMISSION_BITS, EnglishStage, MihrOutcome, PinKey,
+    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, PERMISSION_BITS, EnglishStage, MihrOutcome, PinKey,
     ProofKey,
 )
 from translations.mihr_profile import RenderProfile
@@ -79,18 +81,51 @@ _TARGET_PAGE_PROOF = str(0)
 
 
 class _Message(StrEnum):
-    """Fields of the JSON lines a coordinator and its worker exchange."""
+    """Fields of the JSON lines a coordinator and its worker exchange.
+
+    ``OLD`` and ``NEW`` carry an English edit's two source captures, each
+    encoded as ``DATA`` (base64), ``SIGNATURE`` and ``READ_NS``
+    (:func:`_encode_capture`).
+    """
 
     READY = 'ready'
     STATUS = 'status'
-    CAPTURED = 'captured'
     DOC = 'doc'
     STAGE = 'stage'
     PROOF = 'proof'
+    OLD = 'old'
+    NEW = 'new'
+    OLD_PUBLISHED = 'old_published'
+    DATA = 'data'
+    SIGNATURE = 'signature'
+    READ_NS = 'read_ns'
 
 
-def _ready_message(**fields) -> dict:
-    return {_Message.READY: True, **fields}
+def _ready_message() -> dict:
+    """The line a worker sends once it is ready for requests."""
+    return {_Message.READY: True}
+
+
+def _encode_capture(capture: Capture) -> dict:
+    """*capture* as plain JSON values for a request line (bytes as ASCII base64, no newline)."""
+    return {_Message.DATA: base64.b64encode(capture.data).decode('ascii'),
+            _Message.SIGNATURE: list(capture.signature), _Message.READ_NS: capture.read_ns}
+
+
+def _decode_capture(fields: dict) -> Capture:
+    """The capture :func:`_encode_capture` encoded.
+
+    Raises:
+        KeyError, TypeError: a field is missing or of the wrong kind.
+        ValueError: the identity or read time is malformed, or the data is not base64.
+    """
+    signature = tuple(fields[_Message.SIGNATURE])
+    read_ns = fields[_Message.READ_NS]
+    values = (*signature, read_ns)
+    is_well_formed = len(signature) == len(IdentityField) and all(type(value) is int for value in values)
+    if not is_well_formed:
+        raise ValueError('Malformed source capture')
+    return Capture(base64.b64decode(fields[_Message.DATA], validate=True), signature, read_ns)
 
 
 def _conf_overrides(code: str) -> dict:
@@ -760,11 +795,15 @@ class EnglishRenderer:
     receipt pin's, and the edit is committed and recorded as an edit pin
     (T2, ``mihr_english.EnvironmentEdit``).
 
-    The worker keeps, for each English page, the source bytes its cached
-    doctree was read from (captured at start with a stable read, only for a
-    page whose environment read time is not older than the capture's
-    modification time and whose capture is not racy). A refused edit and any
-    native English render discard this renderer; the next one captures again.
+    The worker never reads an English source. Each request carries the
+    page's two captures, both read once by the watcher and shared by every
+    language (CP8 C4d): *old*, the source this language's cached doctree was
+    read from, with whether this language published it through MIHR
+    (``watcher.LanguageRenders.rendered_sources``), and *new*, the saved
+    source. ``mihr_english.publish_edit`` checks both against this worker's
+    own environment. A refused edit and any native English render discard
+    this renderer; the previous version stays with the watcher, so the next
+    renderer receives it.
     """
 
     def __init__(self, config, env, code=DEFAULT_LANGUAGE):
@@ -786,71 +825,36 @@ class EnglishRenderer:
         self.socket.settimeout(RENDERER_TIMEOUT_SECONDS)
         self.stream = self.socket.makefile('rb')
 
-    def publish(self, doc: str, proof: str | None = None) -> int:
-        """0 when *doc*'s edit was published, ENGLISH_REFUSED when it must render natively.
+    def publish(self, doc: str, old: Capture, new: Capture, *, old_published: bool,
+                proof: str | None = None) -> int:
+        """0 when *doc*'s edit from *old* to *new* was published, ENGLISH_REFUSED when it must render natively.
 
-        *proof* is the render proof directory of a translated render
-        (``render_acknowledgement.run_sphinx``).
+        *old_published* is True when this language published *old* through
+        MIHR (``mihr_english.publish_edit``). *proof* is the render proof
+        directory of a translated render (``render_acknowledgement.run_sphinx``).
         """
         if not self.ready:
-            reply = _receive(self.stream)
-            if not reply.get(_Message.READY):
+            if _receive(self.stream) != _ready_message():
                 raise RuntimeError('The English renderer failed to start')
             self.ready = True
-            print(f"MIHR English renderer {self.code} captured {reply[_Message.CAPTURED]} pages", flush=True)
+        request = {_Message.DOC: doc, _Message.PROOF: proof, _Message.OLD: _encode_capture(old),
+                   _Message.NEW: _encode_capture(new), _Message.OLD_PUBLISHED: old_published}
         with TemporaryDirectory(prefix=english_stage_prefix(), dir=self.doctree_dir) as stage:
             try:
-                _send(self.socket, {_Message.DOC: doc, _Message.STAGE: stage, _Message.PROOF: proof})
+                _send(self.socket, {**request, _Message.STAGE: stage})
                 return _receive(self.stream)[_Message.STATUS]
             except BaseException:
                 self.close()
                 raise
 
-    def run(self, doc: str, argv, env, *, check=False) -> int:
-        """A translated render's runner (``run_sphinx``): the edit of *doc*, or a nonzero status."""
-        status = self.publish(doc, env[RENDER_PROOF_ENV])
+    def run(self, doc: str, old: Capture, new: Capture, argv, env, *, old_published: bool, check=False) -> int:
+        """A translated render's runner (``run_sphinx``): the edit of *doc* from *old* to *new*, or a nonzero status."""
+        status = self.publish(doc, old, new, old_published=old_published, proof=env[RENDER_PROOF_ENV])
         if check and status:
             raise RuntimeError(f'English edit of {self.code} exited {status}')
         return status
 
     close = PrewarmedRenderer.close
-
-
-def _english_captures(app):
-    """The source each cached English doctree was read from, by page."""
-    from sphinx.util.osutil import _last_modified_time
-    from translations import catalogue_capture
-
-    captures = {}
-    source_dir = Path(app.srcdir)
-    for doc in sorted(app.env.found_docs):
-        path = Path(app.env.doc2path(doc))
-        is_read_source = path.is_relative_to(source_dir) and doc in app.env.all_docs
-        if not is_read_source:
-            continue
-        try:
-            capture = catalogue_capture.read(path)
-        except (OSError, RuntimeError):
-            continue
-        # Sphinx's own rule: the page is current when its source's time, in
-        # microseconds rounded up, is not later than the read time. Sphinx
-        # read the page in another process, so a save within one clock tick
-        # of that read could keep a time that is not later: such a page is
-        # left to native Sphinx (the clock floor, review of 2b59f799b).
-        # ``publish_edit`` later compares without the floor, as Sphinx does.
-        read_us = app.env.all_docs[doc]
-        if _capture_is_current(capture, path, read_us, _last_modified_time, catalogue_capture.signature):
-            captures[doc] = capture
-    return captures
-
-
-def _capture_is_current(capture, path, read_us, last_modified_time, signature) -> bool:
-    """Whether a stable capture is the source Sphinx read (checked in turn; each check reads the file)."""
-    if capture.racy() or last_modified_time(path) > read_us:
-        return False
-    if capture.ambiguous_at(read_us * NS_PER_US, change_time=False):
-        return False
-    return signature(path) == capture.signature
 
 
 @dataclass
@@ -918,8 +922,12 @@ def _start_english(config, root, record, inputs, code=DEFAULT_LANGUAGE, cfg=None
 
 
 def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environment, proof=None,
-                             cfg=None, seed=None) -> int:
-    """Publish *doc* in a fork, so a failure leaves this warm process unchanged: its status."""
+                             cfg=None, seed=None, *, old_published: bool) -> int:
+    """Publish *doc* in a fork, so a failure leaves this warm process unchanged: its status.
+
+    *old* and *new* are the watcher's captures; *old_published* is the
+    provenance of *old* (``mihr_english.publish_edit``).
+    """
     from resources.prepared_tree import lock
     from translations.mihr_english import publish_edit
     from translations.mihr_rst_edit import Refused
@@ -948,9 +956,10 @@ def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environme
                 # A catalogue generation is pending: native Sphinx renders it.
                 raise Refused('A translation generation is pending')
             if cfg is None:
-                published = publish_edit(app, doc, old, new, stage, environment)
+                published = publish_edit(app, doc, old, new, stage, environment, old_published=old_published)
             else:
-                published = _publish_pinned(app, cfg, seed, proof, doc, old, new, stage, environment)
+                published = _publish_pinned(app, cfg, seed, proof, doc, old, new, stage, environment,
+                                            old_published=old_published)
         print(f'MIHR English edit published {app.config.language} {doc}: {published.paragraphs} '
               f'paragraph(s), {published.milliseconds:.1f} ms', flush=True)
         status = 0
@@ -966,7 +975,7 @@ def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environme
         os._exit(status)
 
 
-def _publish_pinned(app, cfg, seed, proof, doc, old, new, stage, environment):
+def _publish_pinned(app, cfg, seed, proof, doc, old, new, stage, environment, *, old_published: bool):
     """An edit of a translation under authoritative environment Git (T2).
 
     ``builder-inited`` (``i18n_shards._start_render``) took the language's
@@ -981,14 +990,19 @@ def _publish_pinned(app, cfg, seed, proof, doc, old, new, stage, environment):
         raise RuntimeError('An edit pin needs the render lock of its ticket')
     fields = json.loads((Path(proof) / TICKET_FILENAME).read_text(encoding='utf-8'))
     fields[_TICKET_DOCUMENTS] = tuple(fields[_TICKET_DOCUMENTS])
-    return publish_edit(app, doc, old, new, stage, environment, EnvironmentEdit(cfg, seed, RenderTicket(**fields)))
+    return publish_edit(app, doc, old, new, stage, environment, EnvironmentEdit(cfg, seed, RenderTicket(**fields)),
+                        old_published=old_published)
 
 
 def _work_english(channel, code=DEFAULT_LANGUAGE):
+    """Serve English edits of *code* over *channel*, one request at a time, until one is not published.
+
+    The worker reads no English source: each request carries the edit's two
+    captures (:meth:`EnglishRenderer.publish`).
+    """
     import sphinx
     from sphinx.util.docutils import docutils_namespace, patch_docutils
     from resources.prepared_tree import managed_root
-    from translations import catalogue_capture
     from translations.mihr_english import record_publication
 
     if not _is_qualified_sphinx(sphinx.version_info):
@@ -1011,28 +1025,28 @@ def _work_english(channel, code=DEFAULT_LANGUAGE):
 
     with patch_docutils(config.source_dir), docutils_namespace(), channel.makefile('rb') as stream:
         app = _start_english(config, root, record, inputs, code, cfg, seed)
-        captures = _english_captures(app)
-        if not inputs.current():
-            raise RuntimeError('The English environment changed while its sources were captured')
-        _send(channel, _ready_message(**{_Message.CAPTURED: len(captures)}))
+        _send(channel, _ready_message())
 
         for request in stream:
             if not inputs.current():
                 raise RuntimeError('The English renderer inputs changed')
             request = json.loads(request)
             doc = request[_Message.DOC]
-            old = captures.get(doc)
             try:
-                if old is None or doc not in app.env.found_docs:
-                    raise OSError('no captured source')
-                new = catalogue_capture.read(Path(app.env.doc2path(doc)))
-            except (OSError, RuntimeError) as exc:
+                if doc not in app.env.found_docs:
+                    raise ValueError('not a page of this environment')
+                old, new = _decode_capture(request[_Message.OLD]), _decode_capture(request[_Message.NEW])
+                old_published = request[_Message.OLD_PUBLISHED]
+                if type(old_published) is not bool:
+                    raise TypeError('Malformed provenance of the previous source')
+            except (KeyError, TypeError, ValueError) as exc:
                 print(f'MIHR English edit refused for {code} {doc}: {exc}', flush=True)
                 _send(channel, {_Message.STATUS: ENGLISH_REFUSED})
                 return
             stage = Path(request[_Message.STAGE])
             status = _publish_english_in_fork(channel, app, root, doc, old, new, stage,
-                                              inputs.environment, request.get(_Message.PROOF), cfg, seed)
+                                              inputs.environment, request.get(_Message.PROOF), cfg, seed,
+                                              old_published=old_published)
             if not status and cfg is not None:
                 # The next edit is committed from the pin this one recorded.
                 seed = json.loads((stage / _STAGED_PIN).read_text(encoding='utf-8'))
@@ -1043,7 +1057,6 @@ def _work_english(channel, code=DEFAULT_LANGUAGE):
             # environment; this process records the same publication, so its
             # next one (of any page) starts from what is on disk.
             record_publication(app, doc, new)
-            captures[doc] = new
             inputs.stamp = _signature(inputs.environment)
 
 if __name__ == '__main__':

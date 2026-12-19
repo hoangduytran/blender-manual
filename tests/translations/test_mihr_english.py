@@ -62,6 +62,10 @@ def make(root: Path, page: str) -> Path:
     (source / 'index.rst').write_text(INDEX, encoding='utf-8')
     (source / 'page.rst').write_text(page, encoding='utf-8')
     (source / 'part.inc').write_text('Included text.\n', encoding='utf-8')
+    # A build reads these sources more than a clock tick after they were
+    # saved, as LiveHTML's startup does: the edit's previous source is then
+    # an observed capture past the clock floor (``publish_edit``).
+    time.sleep(CLOCK_TICK)
     return source
 
 
@@ -102,10 +106,12 @@ def edit(source: Path, old: str, new: str) -> catalogue_capture.Capture:
     return catalogue_capture.read(source)
 
 
-def publish(root: Path, old, new):
+def publish(root: Path, old, new, *, old_published=False):
+    """Publish the edit from *old*, observed after a native build unless *old_published* (an earlier publication)."""
     warm = app_for(root)
     stage = Path(tempfile.mkdtemp(prefix='stage-', dir=root / 'doctrees'))
-    return mihr_english.publish_edit(warm, 'page', old, new, stage, root / 'doctrees' / 'environment.pickle')
+    return mihr_english.publish_edit(warm, 'page', old, new, stage, root / 'doctrees' / 'environment.pickle',
+                                     old_published=old_published)
 
 
 @pytest.mark.parametrize('old, new', [
@@ -223,7 +229,7 @@ def test_the_next_save_of_a_published_paragraph_is_published_too(built):
     first = edit(source, 'Last paragraph.', 'Last paragraph, edited once.')
     publish(root, before, first)
     second = edit(source, 'Last paragraph, edited once.', 'Last paragraph.')
-    assert publish(root, first, second).paragraphs == 1
+    assert publish(root, first, second, old_published=True).paragraphs == 1
     assert (root / 'html' / 'page.html').read_bytes() == native_page(source.read_text(encoding='utf-8'))
 
 
@@ -317,7 +323,7 @@ def test_a_warm_process_publishing_through_forks_keeps_each_page_published(tmp_p
         if pid == 0:
             status = 1
             try:
-                mihr_english.publish_edit(warm, doc, old, new, stage, environment)
+                mihr_english.publish_edit(warm, doc, old, new, stage, environment, old_published=False)
                 status = 0
             finally:
                 os._exit(status)
@@ -377,7 +383,8 @@ def test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result(t
                     os.kill(os.getpid(), signal.SIGKILL)
 
             os.replace = killing
-            mihr_english.publish_edit(warm, 'page', before, after, stage, doctrees / 'environment.pickle')
+            mihr_english.publish_edit(warm, 'page', before, after, stage, doctrees / 'environment.pickle',
+                                      old_published=False)
         finally:
             os._exit(3)  # not reached when the kill landed
     assert os.waitpid(pid, 0)[1] == signal.SIGKILL
@@ -392,12 +399,15 @@ def test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result(t
     assert records(root) == records(reference)  # in native incremental order too
 
 
-def test_startup_captures_leave_a_page_saved_within_a_clock_tick_of_sphinx_read(tmp_path):
-    """Review of 2b59f799b: the clock floor stays for captures compared with another process's read time."""
-    import os
-    from types import SimpleNamespace
+def test_an_observed_capture_saved_within_a_clock_tick_of_sphinx_read_is_refused(tmp_path):
+    """Review of 2b59f799b: the clock floor stays for captures compared with another process's read time.
 
-    from translations.prewarmed_sphinx import _english_captures  # pyright: ignore
+    CP8 C4d: the watcher observes the capture and the renderer checks it
+    (``mihr_english._cached_doctree_is_capture``); before C4d each renderer
+    made the same check of its own startup read. A capture this language
+    published compares without the floor, as Sphinx's own check does.
+    """
+    import os
 
     pages = {}
     for name in ('close', 'far'):
@@ -411,8 +421,116 @@ def test_startup_captures_leave_a_page_saved_within_a_clock_tick_of_sphinx_read(
     time.sleep(CLOCK_TICK)  # the change time set by utime
     read_us = {'close': -(-(stamp + 7 + 5_000_000) // 1_000),  # Sphinx read 5 ms after the save
                'far': -(-(stamp + 7 + 500_000_000) // 1_000)}  # and 500 ms after
-    env = SimpleNamespace(found_docs=set(pages), all_docs=read_us, doc2path=lambda doc: str(pages[doc]))
-    assert sorted(_english_captures(SimpleNamespace(srcdir=str(tmp_path), env=env))) == ['far']
+    captures = {name: catalogue_capture.read(path) for name, path in pages.items()}
+    current = {name for name in pages
+               if mihr_english._cached_doctree_is_capture(captures[name], read_us[name], clock_floor=True)}
+    assert current == {'far'}
+    assert all(mihr_english._cached_doctree_is_capture(captures[name], read_us[name], clock_floor=False)
+               for name in pages)
+
+
+def test_publication_applies_the_clock_floor_to_an_observed_capture_only(built):
+    """CP8 C4d (R3): the provenance decides the floor, in ``publish_edit`` itself.
+
+    The old capture's modification time is set 5 ms before Sphinx's read:
+    observed (another process's read), it is refused; published by this
+    language, the same comparison passes, as Sphinx's own does.
+    """
+    import dataclasses
+
+    root, source, before = built
+    read_us = app_for(root).env.all_docs['page']
+    close = read_us * 1_000 - 5_000_000
+    signature = (*before.signature[:3], close, close)
+    old = dataclasses.replace(before, signature=signature, read_ns=close + 10 * 1_000_000_000)
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    with pytest.raises(Refused, match='may not be'):
+        publish(root, old, after)
+    assert publish(root, old, after, old_published=True).paragraphs == 1
+
+
+def test_a_racy_observed_capture_is_refused(tmp_path):
+    """An observed capture read within a tick of its own modification may not hold the bytes Sphinx read."""
+    import dataclasses
+
+    page = tmp_path / 'page.rst'
+    page.write_text('Text.\n', encoding='utf-8')
+    time.sleep(CLOCK_TICK)
+    capture = catalogue_capture.read(page)
+    modified = capture.signature[catalogue_capture.IdentityField.MODIFIED_NS]
+    racy = dataclasses.replace(capture, read_ns=modified + 1)
+    read_us = -(-(modified + 10**9) // 1_000)
+    assert mihr_english._cached_doctree_is_capture(capture, read_us, clock_floor=True)
+    assert not mihr_english._cached_doctree_is_capture(racy, read_us, clock_floor=True)
+
+
+def test_the_capture_protocol_round_trips_a_capture_exactly():
+    """CP8 C4d: the request carries both captures in its one JSON line (``prewarmed_sphinx``)."""
+    import json
+
+    from translations import prewarmed_sphinx  # pyright: ignore
+
+    capture = catalogue_capture.Capture('Ünïcode\nlines\r\n'.encode('utf-8') + bytes(range(256)),
+                                        (1, 2, 3, 4_000_000_007, 5_000_000_011), 6_000_000_013)
+    line = json.dumps(prewarmed_sphinx._encode_capture(capture), ensure_ascii=True)
+    assert '\n' not in line
+    assert prewarmed_sphinx._decode_capture(json.loads(line)) == capture
+    for damaged in ({'signature': [1, 2]}, {'read_ns': '1'}, {'data': '***'}):
+        with pytest.raises((ValueError, TypeError)):
+            prewarmed_sphinx._decode_capture({**json.loads(line), **damaged})
+
+
+def test_the_english_worker_reads_no_source(tmp_path, monkeypatch):
+    """CP8 C4d, test 2: the worker publishes the captures it is sent; it reads no RST.
+
+    The worker loop (``prewarmed_sphinx._work_english``) runs in this
+    process, its Sphinx application and fork replaced: one request, then
+    the connection closes.
+    """
+    import json
+    import socket
+    from types import SimpleNamespace
+
+    import resources.prepared_tree  # pyright: ignore
+    from translations import prewarmed_sphinx  # pyright: ignore
+
+    page = tmp_path / 'page.rst'
+    page.write_text('New text.\n', encoding='utf-8')
+    record = SimpleNamespace(is_translated=False)
+    config = SimpleNamespace(project_root=tmp_path, build_root=None, source_dir=tmp_path,
+                             environment_git_authoritative=False, for_language=lambda code: record)
+    inputs = SimpleNamespace(current=lambda: True, environment=tmp_path / 'environment.pickle', stamp=None)
+    app = SimpleNamespace(env=SimpleNamespace(found_docs={'page'}, doc2path=lambda doc: str(page)))
+    published, recorded = [], []
+
+    def fork(channel, app, root, doc, old, new, stage, environment, proof=None, cfg=None, seed=None, *,
+             old_published):
+        published.append((doc, old, new, old_published, proof))
+        return 0
+
+    monkeypatch.setenv(prewarmed_sphinx.ENV_BUILD_CONFIG, '{}')
+    monkeypatch.setattr(prewarmed_sphinx.MultiLanguageBuildConfig, 'from_json', staticmethod(lambda text: config))
+    monkeypatch.setattr(resources.prepared_tree, 'managed_root', lambda project, build: tmp_path)
+    monkeypatch.setattr(prewarmed_sphinx._EnglishInputs, 'of', classmethod(lambda cls, *args: inputs))
+    monkeypatch.setattr(prewarmed_sphinx, '_start_english', lambda *args: app)
+    monkeypatch.setattr(prewarmed_sphinx, '_publish_english_in_fork', fork)
+    monkeypatch.setattr(mihr_english, 'record_publication', lambda app, doc, new: recorded.append((doc, new)))
+    old = catalogue_capture.Capture(b'Old text.\n', (1, 2, 10, 3_000, 3_000), 4_000)
+    new = catalogue_capture.Capture(b'New text.\n', (1, 3, 10, 5_000, 5_000), 6_000)
+    request = {'doc': 'page', 'stage': str(tmp_path), 'proof': None, 'old': prewarmed_sphinx._encode_capture(old),
+               'new': prewarmed_sphinx._encode_capture(new), 'old_published': True}
+    caller, worker = socket.socketpair()
+    with caller, worker:
+        caller.sendall(json.dumps(request).encode() + b'\n')
+        caller.shutdown(socket.SHUT_WR)
+        reads = catalogue_capture.counts()[catalogue_capture.CaptureCount.READS]
+        prewarmed_sphinx._work_english(worker, 'en')
+        assert catalogue_capture.counts()[catalogue_capture.CaptureCount.READS] == reads
+        worker.shutdown(socket.SHUT_WR)
+        replies = caller.makefile('rb').read().splitlines()
+    assert [json.loads(reply) for reply in replies] == [{'ready': True}, {'status': 0}]
+    assert published == [('page', old, new, True, None)]
+    assert recorded == [('page', new)]
 
 
 INDEXED = PAGE.replace('First paragraph', '.. index:: Widget; Alpha\n\nFirst paragraph', 1) + '''

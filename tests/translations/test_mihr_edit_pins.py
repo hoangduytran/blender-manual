@@ -60,7 +60,7 @@ from translations.smart_mo_compile import ShardRunConfig
 config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
 lang = config.for_language('vi')
 cfg = ShardRunConfig.from_build_config(config, 'vi')
-doc, old, mode = sys.argv[1:4]
+doc, old, mode, provenance = sys.argv[1:5]
 seed = authority.read_pin(cfg)
 if mode == 'kill-before-commit':
     EnvironmentEdit.commit = lambda *args: os._exit(83)
@@ -87,7 +87,8 @@ with TemporaryDirectory(prefix='.english-edit-', dir=lang.doctree_dir) as stage,
         with render_lock(cfg):
             edit = EnvironmentEdit(cfg, seed, ticket_locked(cfg))
             publish_edit(app, doc, pickle.loads(Path(old).read_bytes()), new, Path(stage),
-                         lang.doctree_dir / 'environment.pickle', edit)
+                         lang.doctree_dir / 'environment.pickle', edit,
+                         old_published=provenance == 'published')
     except Refused as exc:
         print(f'refused: {exc}')
         sys.exit(3)
@@ -136,9 +137,11 @@ def save(state, old, new, doc='y'):
     return captured
 
 
-def edit(state, captured, mode='publish', status=0, doc='y'):
+def edit(state, captured, mode='publish', status=0, doc='y', *, published=False):
+    """Publish the save from *captured*: observed after a native build, or *published* by the previous edit."""
     env = build_commands.child_environment(state.config, 'vi')
-    process = subprocess.run([sys.executable, '-B', '-c', _EDIT, doc, str(captured), mode], env=env,
+    provenance = 'published' if published else 'observed'
+    process = subprocess.run([sys.executable, '-B', '-c', _EDIT, doc, str(captured), mode, provenance], env=env,
                              capture_output=True, text=True)
     state.log = process.stdout + process.stderr
     assert process.returncode == status, state.log
@@ -214,7 +217,7 @@ def test_a_second_edit_accumulates_its_sources_over_the_same_base(pinned):
     state, store, native, parent = pinned
     edit(state, save(state, UNTRANSLATED, EDITED))
     first = authority.read_pin(state.cfg)
-    edit(state, save(state, EDITED, AGAIN))
+    edit(state, save(state, EDITED, AGAIN), published=True)
     second = authority.read_pin(state.cfg)
     assert second['base'] == first['base'] and second['revision'] != first['revision']
     assert second['sources']['y'] != first['sources']['y']

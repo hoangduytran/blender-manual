@@ -90,6 +90,10 @@ def make(root: Path, page: str, extensions=('native_index_entries',)) -> Path:
     messages = root / 'locale' / 'vi' / 'LC_MESSAGES'
     messages.mkdir(parents=True)
     (messages / 'page.mo').write_bytes(catalogue())
+    # A build reads these sources more than a clock tick after they were
+    # saved, as LiveHTML's startup does: the edit's previous source is then
+    # an observed capture past the clock floor (``publish_edit``).
+    time.sleep(CLOCK_TICK)
     return source
 
 
@@ -137,7 +141,8 @@ def edit(source: Path, old: str, new: str) -> catalogue_capture.Capture:
 def publish(root: Path, old, new):
     warm = app_for(root)
     stage = Path(tempfile.mkdtemp(prefix='stage-', dir=root / 'doctrees'))
-    return mihr_english.publish_edit(warm, 'page', old, new, stage, root / 'doctrees' / 'environment.pickle')
+    return mihr_english.publish_edit(warm, 'page', old, new, stage, root / 'doctrees' / 'environment.pickle',
+                                     old_published=False)
 
 
 @pytest.mark.parametrize('old, new, shown', [
@@ -246,7 +251,8 @@ def test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translat
                     os.kill(os.getpid(), signal.SIGKILL)
 
             os.replace = killing
-            mihr_english.publish_edit(warm, 'page', before, after, stage, doctrees / 'environment.pickle')
+            mihr_english.publish_edit(warm, 'page', before, after, stage, doctrees / 'environment.pickle',
+                                      old_published=False)
         finally:
             os._exit(3)  # not reached when the kill landed
     assert os.waitpid(pid, 0)[1] == signal.SIGKILL
@@ -328,3 +334,19 @@ def test_an_edit_that_adds_a_line_numbers_the_following_nodes_as_native_sphinx(b
     clean = pickle.loads((native.parent / 'doctrees' / 'page.doctree').read_bytes())
     assert lines(published) == lines(clean)
     assert (root / 'html' / 'page.html').read_bytes() == (native / 'page.html').read_bytes()
+
+
+def test_a_published_translated_edit_leaves_the_catalogue_unchanged(built):
+    """CP8 C4d, test 10 (R9): the English path never writes a PO file, nor the compiled catalogue."""
+    import os
+
+    root, source, before = built
+    messages = root / 'locale' / 'vi' / 'LC_MESSAGES'
+    po = messages / 'page.po'
+    po.write_text('msgid ""\nmsgstr ""\n', encoding='utf-8')
+    older = (messages / 'page.mo').stat().st_mtime_ns - 10**9  # Sphinx compiles no PO older than its MO
+    os.utime(po, ns=(older, older))
+    files = {path: (path.read_bytes(), catalogue_capture.signature(path)) for path in (po, messages / 'page.mo')}
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    assert publish(root, before, after).paragraphs == 1
+    assert {path: (path.read_bytes(), catalogue_capture.signature(path)) for path in files} == files

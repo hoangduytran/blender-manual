@@ -242,7 +242,7 @@ Verification of 73b37ad42 (`audits/review-english-rst-fixes-73b37ad42.md`):
 | Oracle totals misreported (13,431; "seven" edits) | 11,429 text edits equal, 999 refused, 0 different; eight edit kinds (§5b) | — |
 | §6b still said "now" | Corrected | — |
 | Moving the read time forward can hide a dependency (include, image) changed since the last read: Sphinx compares dependencies with the same read time | `publish_edit` refuses when any of the page's recorded dependencies is newer than the old read time (or cannot be checked) | `test_mihr_english.py`: an include changed since the last read is refused |
-| Same-second ambiguity of the old capture | The English renderer keeps an old capture only when it is not racy and Sphinx's rule holds for it (`prewarmed_sphinx._english_captures`) | live qualification |
+| Same-second ambiguity of the old capture | The English renderer keeps an old capture only when it is not racy and Sphinx's rule holds for it (`prewarmed_sphinx._english_captures`; since CP8 C4d `mihr_english._cached_doctree_is_capture`, with the clock floor for an observed capture) | live qualification |
 
 Known limitations (render natively): a line appended after a paragraph's
 last line (the `insert` must fall between two lines of one paragraph); a
@@ -284,14 +284,41 @@ the consolidation audit.
 
 - `prewarmed_sphinx.EnglishRenderer` / `_work_english`: a warm English Sphinx
   (managed tags, the same configuration and resource checks as the
-  translated renderers). At start it captures, with a stable read, every
-  English page whose source is current by Sphinx's own rule and whose
-  capture is not racy (the old input of §6 point 1; no new persistence).
+  translated renderers). Since CP8 C4d it reads no English source. Each
+  request carries the page's two captures inside its JSON line: *old*, the
+  source this language's cached doctree was read from, with whether this
+  language published it (`old_published`), and *new*, the saved source.
   Each request forks; the fork emits `builder-inited` (as each translated
-  fork does) and runs `publish_edit`. A refusal or failure ends the
-  renderer; the watcher renders natively and starts a new one in an idle
-  second. After a publication the renderer records the new read time and
-  the new capture.
+  fork does) and runs `publish_edit`, which checks both captures against
+  the worker's own environment. A refusal or failure ends the renderer; the
+  watcher renders natively and starts a new one in an idle second. After a
+  publication the renderer records the new read time.
+- The watcher owns the captures (CP8 C4d, one read per save, shared by
+  every language; no new persistence):
+  - `SourceInventory.classify` reads each changed source once through
+    `catalogue_capture.read` and hashes that capture; without a trusted
+    inventory, `Coordinator.process` reads the one modified page.
+    `Coordinator.source_captures` holds them beside `source_updates` and
+    `build(captures=)` receives them.
+  - `LanguageRenders.rendered_sources[code][name] = (capture, published)`
+    is each language's previous version (the old input of §6 point 1). A
+    source's entry is removed before a render that reads it and replaced
+    only after the render succeeded, by a capture taken before the render,
+    not racy, and whose file still has its identity afterwards
+    (verify-after, §6a). `published` is True only when that language
+    published the capture through MIHR. Discarding a renderer leaves the
+    entries, so a restarted renderer publishes the next save (§M run 34).
+  - Without a previous version the edit is not attempted ("not attempted:
+    no previous source"): no hold, no request, the page renders natively.
+  - Startup (owner decision Q1): with a trusted inventory and the adapter
+    on, the watcher reads every English page once after startup settles
+    (`LanguageRenders.observe_english_sources`), as observed entries for
+    every language. Environment Git on does the same until C4e replaces it
+    with the language's MIHR Git startup commit.
+  - The clock-floor rule moved to `mihr_english._cached_doctree_is_capture`:
+    an observed capture must not be racy and its modification time must be
+    older than Sphinx's read by more than a tick, with the floor; a capture
+    the language published compares without the floor, as Sphinx does.
 - `watcher.build`: an English batch of exactly one `.rst` event, with the
   renderer warm, holds the served view (`native_begin`), asks the renderer,
   and on success goes on exactly as after a native English render
