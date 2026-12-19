@@ -22,7 +22,7 @@ from translations.mihr_keys import (
 )
 from translations.mihr_multi_occurrences import capture_occurrences, native_occurrences
 from translations.mihr_reconciliation import (
-    _PROOF_FILE, _outputs, incremental_changes, source_versions,
+    PROOF_FILE, incremental_changes, outputs, source_versions,
 )
 from translations.pending_invalidations import FIELD, FRAGMENT_BASE, acknowledge_locked, render_snapshot_locked
 
@@ -60,11 +60,12 @@ def _routes(cfg, documents):
     is_within_limit = 0 < len(documents) <= mihr_document_limit()
     if not is_within_limit or not all(safe_slug(doc) for doc in documents):
         raise RuntimeError('Invalid multi-document ticket')
-    return {doc: {key: value for key, value in _outputs(cfg, doc).items() if key != OutputKey.ENVIRONMENT}
+    return {doc: {key: value for key, value in outputs(cfg, doc).items() if key != OutputKey.ENVIRONMENT}
             for doc in documents}
 
 
-def _versions(routes, version=file_version):
+def versions(routes, version=file_version):
+    """The version of every routed file (``{doc: {OutputKey: version}}``), read with *version*."""
     return {doc: {key: version(path) for key, path in files.items()} for doc, files in routes.items()}
 
 
@@ -100,7 +101,7 @@ class MultiDocumentProof:
 
     def __init__(self, app, cfg, directory, ticket, snapshot):
         self.cfg, self.ticket = cfg, ticket
-        self.file = directory / _PROOF_FILE
+        self.file = directory / PROOF_FILE
         self.routes = _routes(cfg, ticket.documents)
         self.environment = cfg.doctree_dir / ENVIRONMENT_PICKLE
         first = Path(app.srcdir) / app.config.locale_dirs[0] if app.config.locale_dirs else None
@@ -116,7 +117,7 @@ class MultiDocumentProof:
         self.catalogues = [(GNUTranslations, str(cfg.shard_lc_dir / (doc + MO_SUFFIX))) for doc in self.routes]
         for key in self.catalogues:
             _translations.pop(key, None)
-        self.before = _versions(self.routes, previous_version)
+        self.before = versions(self.routes, previous_version)
         self.before_env = previous_version(self.environment)
         self.inputs = _snapshot(cfg, ticket, snapshot)
         self.sources, self.native_only = self.source_versions(app)
@@ -278,15 +279,15 @@ def _check_multi_proof_current(cfg, ticket, state, routes, environment, pin):
                                      state[ProofKey.NATIVE_ONLY])
     if state[ProofKey.INPUTS] != _snapshot(cfg, ticket):
         raise RuntimeError(_STALE_PROOF)
-    if state[ProofKey.OUTPUTS] != _versions(routes) or state[ProofKey.ENVIRONMENT] != environment:
+    if state[ProofKey.OUTPUTS] != versions(routes) or state[ProofKey.ENVIRONMENT] != environment:
         raise RuntimeError(_STALE_PROOF)
     has_no_environment = pin is None and environment is None
     if has_no_environment:
         raise RuntimeError(_STALE_PROOF)
     if dependents != {doc: file_version(root / (doc + HTML_SUFFIX)) for doc in dependents}:
         raise RuntimeError(_STALE_PROOF)
-    current_sources = {doc: source_versions(cfg.srcdir, versions) if versions else {}
-                       for doc, versions in sources.items()}
+    current_sources = {doc: source_versions(cfg.srcdir, recorded) if recorded else {}
+                       for doc, recorded in sources.items()}
     if sources != current_sources:
         raise RuntimeError(_STALE_PROOF)
     if external != {name: _native_dependency(Path(name)) for name in external}:

@@ -26,7 +26,7 @@ from translations import environment_authority as authority
 from translations.compiler_keys import ChangeKey
 from translations.mihr_authoritative import (
     gains_reading_hint, has_repeat_extension,
-    _baseline_current, _index_terms, pickle_doctree, _replace_leaves, repeat_unchanged,
+    baseline_current, index_terms, pickle_doctree, replace_leaves, repeat_unchanged,
     verified_repeat,
 )
 from translations.mihr_keys import (
@@ -34,7 +34,7 @@ from translations.mihr_keys import (
     InputKey, NativeBaseline, OutputKey, PinKey, SearchIndexKey, TimingMetric, elapsed_ms,
 )
 from translations.mihr_multi_occurrences import prepare_document
-from translations.mihr_multi_proof import MULTI_VERSION, _versions
+from translations.mihr_multi_proof import MULTI_VERSION, versions
 from translations.mihr_profile import RenderProfile
 from translations.mihr_paragraph_group import is_message
 from translations.po_delta import MAX_CHANGES
@@ -190,7 +190,7 @@ class NativeIndexUpdate:
     def add(self, app, doc, tree):
         if self.frozen is None:
             return
-        terms, titles = _index_terms(app, doc, tree, self.frozen)
+        terms, titles = index_terms(app, doc, tree, self.frozen)
         position = self.positions[doc]
         if titles.keys() != self.titles[position]:
             raise RuntimeError('Multi-document MIHR would change native search title terms')
@@ -254,7 +254,7 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
                               proof.cfg.shard_lc_dir / (doc + MO_SUFFIX), baseline[BaseKey.PARAGRAPHS], changes,
                               browser=browser, profile=profile)
     with profile.span('replace_doctree_leaves', doc=doc):
-        if update is None or not _replace_leaves(app, update, app.env.doc2path(doc), doc):
+        if update is None or not replace_leaves(app, update, app.env.doc2path(doc), doc):
             raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
     if has_repeat_extension(app):
         # The project's doctree-read annotation (reading hints) runs once per
@@ -319,7 +319,7 @@ def _declined(app, proof, changes, parent_pin, authoritative, environment_git, e
     if has_moved_environment or not authority.same_pin(parent_pin, baseline.get(BaseKey.ENVIRONMENT_PIN)):
         return True
     renders_root = app.config.root_doc in proof.routes
-    return renders_root or not _baseline_current(app, baseline.get(BaseKey.DIRECT))
+    return renders_root or not baseline_current(app, baseline.get(BaseKey.DIRECT))
 
 
 def _binds_changes(candidate, changes: dict) -> bool:
@@ -486,9 +486,9 @@ def _targets_unchanged(app, proof, direct, documents, environment) -> bool:
 
     Checked in turn: a later check may raise when an earlier one already failed.
     """
-    if not _baseline_current(app, direct):
+    if not baseline_current(app, direct):
         return False
-    if _versions(proof.routes) != documents:
+    if versions(proof.routes) != documents:
         return False
     return previous_version(proof.environment) == environment
 
@@ -640,7 +640,7 @@ def _plan(app, proof, changes: dict, stage: Path, authoritative: bool, profile: 
     read_time = time.time_ns() // NS_PER_US
     inputs = ((*proof.sources[doc].values(), proof.inputs[InputKey.MO][doc]) for doc in proof.routes)
     has_missing_or_newer_input = any(version is None or FileVersion(*version).mtime_ns // NS_PER_US > read_time
-                                     for versions in inputs for version in versions)
+                                     for document_inputs in inputs for version in document_inputs)
     if has_missing_or_newer_input:
         return None
     staged = _staging_directory(proof, stage)

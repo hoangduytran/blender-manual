@@ -266,20 +266,11 @@ PRIVATE_BASELINE = {
         '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_write_shard_if_changed', '_rst_path_for_slug')},
     (T + 'mihr_authoritative', T + 'mihr_reconciliation', '_inputs'): _LANE,
     (T + 'mihr_authoritative', T + 'mihr_reconciliation', '_source_names'): _LANE,
-    (T + 'mihr_authoritative', 'incremental_build.document_removals', '_read_journal'): Entry(
-        _MIHR, 'C3', 'becomes a public pending_changes(app) in document_removals (report-cycles §4)'),
     (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'): _MIHR_PRIVATE,
     (T + 'mihr_authoritative', 'ext.reading_hint_metadata', '_has_marker'): _MIHR_PRIVATE,
     (T + 'mihr_fragment', T + 'mihr_reconciliation', '_inputs'): _LANE,
     (T + 'mihr_multi_occurrences', T + 'mihr_paragraph_group', '_PARAGRAPH'): _MIHR_PRIVATE,
     (T + 'mihr_multi_occurrences', T + 'mihr_marker_render', '_render'): _MIHR_PRIVATE,
-    (T + 'mihr_multi_proof', T + 'mihr_reconciliation', '_PROOF_FILE'): _LANE,
-    (T + 'mihr_multi_proof', T + 'mihr_reconciliation', '_outputs'): _LANE,
-    (T + 'mihr_multi_render', T + 'mihr_authoritative', '_baseline_current'): _LANE,
-    (T + 'mihr_multi_render', T + 'mihr_authoritative', '_index_terms'): _LANE,
-    (T + 'mihr_multi_render', T + 'mihr_authoritative', '_replace_leaves'): _LANE,
-    (T + 'mihr_multi_render', T + 'mihr_multi_proof', '_versions'): _LANE,
-    (T + 'prewarmed_sphinx', T + 'mihr_reconciliation', '_PROOF_FILE'): _LANE,
 }
 
 # ---------------------------------------------------------------- d. durability and locking
@@ -413,7 +404,7 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 12, 'CYCLE_EDGES': 70, 'ALLOWED_FORWARDING': 6, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 37, 'RENAMES': 26, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 29, 'RENAMES': 26, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }
 

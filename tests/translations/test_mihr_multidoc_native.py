@@ -197,12 +197,33 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         )}
 
 
+# The two element locators of the multi lane (``BF_LIVEHTML_MIHR_MARKERS``): the paragraph table (``0``, the
+# default) and the markers (``1``). Every test of this module runs with each (CP8 C3a N3).
+LOCATORS = pytest.mark.parametrize('markers', ['0', '1'], ids=['paragraph-table', 'markers'], indirect=True)
+pytestmark = LOCATORS
+
+
 @pytest.fixture
-def workspace(request):
+def markers(request):
+    """The ``BF_LIVEHTML_MIHR_MARKERS`` value of the test: ``'0'`` (paragraph table) or ``'1'`` (markers).
+
+    Modules that import :func:`workspace` without :data:`LOCATORS` keep the markers (``'1'``), as before.
+    """
+    return getattr(request, 'param', '1')
+
+
+@pytest.fixture
+def workspace(request, markers):
+    """A three-page native workspace with the multi lane on, for the locator *markers* selects.
+
+    ``request.param``, when given (``indirect``), is the workspace class.
+    """
     state = getattr(request, 'param', NativeWorkspace)()
-    with patch.dict(os.environ, {flag: '1' for flag in (
-        ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
-    )}):
+    with patch.dict(os.environ, {
+        **{flag: '1' for flag in (
+            ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC)},
+        ENV_MIHR_MARKERS: markers,
+    }):
         try:
             state.setUp()
             yield state
@@ -219,8 +240,7 @@ def test_shared_repeated_included_and_distinct_edits_match_native(workspace):
     before = workspace.artifacts()
     workspace.render('apply')
     after = workspace.artifacts()
-    timing = next(json.loads(line.split('MIHR multi-document timings ', 1)[1])
-                  for line in workspace.log.splitlines() if line.startswith('MIHR multi-document timings '))
+    timing = multi_timings(workspace)
     assert timing['fragment_count'] == 8
     assert timing['document_count'] == timing['html_publication_count'] == timing['doctree_write_count'] == 3
     assert timing['environment_serialization_count'] == timing['native_index_load_count']         == timing['native_index_update_count'] == 1
@@ -231,6 +251,21 @@ def test_shared_repeated_included_and_distinct_edits_match_native(workspace):
     assert '0 added, 0 changed, 0 removed' in workspace.log
     assert all(path.read_bytes() == data for path, data in after.items()
                if path.suffix in {'.html', '.doctree'})
+    assert_native_render_matches(workspace, before, after)
+
+
+def multi_timings(workspace):
+    """The timings the multi lane logged for its last generation."""
+    return next(json.loads(line.split('MIHR multi-document timings ', 1)[1])
+                for line in workspace.log.splitlines() if line.startswith('MIHR multi-document timings '))
+
+
+def assert_native_render_matches(workspace, before, after):
+    """Restore *before* (outputs and the pending receipt), render natively and compare with *after*.
+
+    Pages compare as bytes, doctrees by their ``pformat`` and the search index
+    as loaded data; a following native build then has nothing left to do.
+    """
     for path, data in before.items():
         path.write_bytes(data)
     workspace.render()
@@ -244,6 +279,29 @@ def test_shared_repeated_included_and_distinct_edits_match_native(workspace):
             assert js_index.loads(path.read_text()) == js_index.loads(data.decode())
     workspace.render(with_ticket=False)
     assert '0 added, 0 changed, 0 removed' in workspace.log
+
+
+def test_one_document_one_message_without_git_matches_native(workspace):
+    """N1 (CP8 C3a): a one-document, one-message generation goes through the multi lane, Git off.
+
+    The ticket holds one page; ``reconcile_generation`` publishes it directly
+    (exit 0: a decline would exit 84), and the result equals what native
+    Sphinx renders from the same pending receipt.
+    """
+    compiled = workspace.change({DISTINCT[1]: 'Một thông điệp duy nhất trên một trang.'})
+    assert ticket(workspace.cfg).documents == ('z',)
+    before = workspace.artifacts()
+    workspace.render('apply')
+    after = workspace.artifacts()
+    timing = multi_timings(workspace)
+    assert timing['document_count'] == timing['html_publication_count'] == timing['fragment_count'] == 1
+    assert 'Một thông điệp duy nhất trên một trang.' in (workspace.record.output_dir / 'z.html').read_text()
+    for doc in ('x', 'y', 'w'):
+        page = workspace.record.output_dir / (doc + '.html')
+        assert after[page] == before[page]
+    assert ticket(workspace.cfg).documents == ()
+    assert compiled.persist()
+    assert_native_render_matches(workspace, before, after)
 
 
 @pytest.mark.parametrize('point', ['exit-y.html', 'exit-z.html', 'exit-searchindex.js',

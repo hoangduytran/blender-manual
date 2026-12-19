@@ -51,6 +51,17 @@ def read(app):
     return pending
 
 
+def pending_changes(app) -> bool:
+    """Whether a removal or an addition recorded in the journals is still to be published.
+
+    The journals live in *app*'s doctree directory; an unsafe or invalid
+    removal journal raises ``ValueError`` (see :func:`read`).
+    """
+    has_removals = bool(read(app))
+    has_additions = _read_journal(app, ADDITIONS_JOURNAL, []) != []
+    return has_removals or has_additions
+
+
 def safe_parts(name):
     path = PurePosixPath(name)
     is_plain_relative = bool(path.parts) and not path.is_absolute() and path.as_posix() == name

@@ -77,15 +77,6 @@ def _footer(app):
     return format_date(fmt, language=app.config.language, local_time=not app.config.html_last_updated_use_utc)
 
 
-def _has_pending_document_changes(app) -> bool:
-    """Whether the document-removal extension still has a removal or an addition to publish."""
-    from incremental_build.document_removals import ADDITIONS_JOURNAL, _read_journal, read
-
-    has_removals = bool(read(app))
-    has_additions = _read_journal(app, ADDITIONS_JOURNAL, []) != []
-    return has_removals or has_additions
-
-
 def _listeners_are_native_or_managed(app) -> bool:
     """Whether every listener of the checked events is native Sphinx, a supported extension or managed."""
     native_packages = _NATIVE_LISTENER_PACKAGES | {extension.partition('.')[0] for extension in _EXTENSIONS}
@@ -100,6 +91,12 @@ def _listeners_are_native_or_managed(app) -> bool:
 
 
 def _supported(app):
+    """Whether MIHR may replace a native render of *app*: known extensions, theme and index, no pending journal.
+
+    A configuration MIHR cannot reproduce exactly (an unknown extension or
+    listener, another theme or search index, ``reread_always``, or a document
+    addition or removal still to publish) makes every page render natively.
+    """
     # In order, as each check is only defined when the previous ones hold
     # (a non-HTML builder has no ``searchindex_filename``).
     has_only_known_extensions = set(app.config.extensions) <= _EXTENSIONS
@@ -113,8 +110,13 @@ def _supported(app):
     if not uses_native_index:
         return False
     has_document_extension = _PreviewExtension.DOCUMENT in app.config.extensions
-    if has_document_extension and _has_pending_document_changes(app):
-        return False
+    if has_document_extension:
+        # Function level, as before C3a: only configurations with the document extension load it, and the
+        # edge is recorded with the function kind in CYCLE_EDGES (the C5 knot).
+        from incremental_build.document_removals import pending_changes
+
+        if pending_changes(app):
+            return False
     return _listeners_are_native_or_managed(app)
 
 
@@ -172,7 +174,14 @@ def _read_baseline(stored) -> NativeBaseline | None:
         return None
 
 
-def _baseline_current(app, stored):
+def baseline_current(app, stored):
+    """Whether a stored native page baseline still matches this application's native state.
+
+    The baseline holds only while the configuration is supported, the footer,
+    the dependent pages, the QA files and the search index are the versions it
+    recorded. An unreadable baseline, or any error reading the current state,
+    counts as not current.
+    """
     baseline = _read_baseline(stored)
     if baseline is None:
         return False
@@ -196,7 +205,7 @@ def _baseline_current(app, stored):
         return False
 
 
-def _replace_leaves(app, update, source, doc):
+def replace_leaves(app, update, source, doc):
     """Validate all native locale replacements before changing the doctree."""
     # Prepared paths hand over the paragraph Sphinx's parse already produced
     # (one parse per changed message); a plain msgstr is parsed here.
@@ -232,7 +241,7 @@ def _shared_stems(lang):
     lang.stem = cached
 
 
-def _index_terms(app, doc, tree, frozen):
+def index_terms(app, doc, tree, frozen):
     """Read the native title and body term sets from one updated document."""
     builder, env = app.builder, app.env
     indexer = IndexBuilder(env, app.config.html_search_language or app.config.language,
@@ -265,7 +274,7 @@ def _index_data(app, doc, tree, stream):
     """Replace only the changed document's native body terms."""
     frozen = js_index.load(stream)
     position = frozen[SearchIndexKey.DOCNAMES].index(doc)
-    terms, title_terms = _index_terms(app, doc, tree, frozen)
+    terms, title_terms = index_terms(app, doc, tree, frozen)
     prior_titles = {term for term, offsets in frozen[SearchIndexKey.TITLE_TERMS].items() if _posting_holds(offsets, position)}
     if prior_titles != title_terms.keys():
         raise ValueError('Direct MIHR would change native search title terms')
@@ -421,7 +430,7 @@ def _proof_still_current(app, proof, after, direct) -> bool:
         return False
     if after != {key: file_version(path) for key, path in proof.outputs.items()}:
         return False
-    return _baseline_current(app, direct)
+    return baseline_current(app, direct)
 
 
 def reconcile_fragment(app, fragment, directory):
@@ -431,11 +440,11 @@ def reconcile_fragment(app, fragment, directory):
     stored_baseline = (fragment.base or {}).get(BaseKey.DIRECT)
     proof, env = fragment.proof, app.env
     is_root_document = proof.doc == app.config.root_doc
-    if is_root_document or not _baseline_current(app, stored_baseline):
+    if is_root_document or not baseline_current(app, stored_baseline):
         return False
     baseline = NativeBaseline.from_dict(stored_baseline)
     update = fragment.prepare_authoritative()
-    if update is None or not _replace_leaves(app, update, fragment.source, proof.doc):
+    if update is None or not replace_leaves(app, update, fragment.source, proof.doc):
         return False
     read_time = time.time_ns() // NS_PER_US
     has_newer_input = any(_read_after(version, read_time)

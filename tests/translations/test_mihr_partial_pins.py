@@ -18,7 +18,7 @@ from translations.compiler_receipt import receipt_path
 from translations.pending_invalidations import FIELD, ticket
 from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
 
-from test_mihr_multidoc_native import DISTINCT, git_workspace, workspace  # noqa: F401  (fixture)
+from test_mihr_multidoc_native import DISTINCT, git_workspace, markers, workspace  # noqa: F401  (fixtures)
 from test_mihr_partition import UPDATES, served  # noqa: F401  (fixture)
 
 SECOND = {DISTINCT[2]: 'Một thay đổi thứ hai trong khi trang z còn chờ.'}

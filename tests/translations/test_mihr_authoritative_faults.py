@@ -12,7 +12,7 @@ import sys
 import pytest
 
 from common import build_commands
-from test_mihr_multidoc_native import DISTINCT, _WORKER, git_workspace, workspace
+from test_mihr_multidoc_native import DISTINCT, _WORKER, git_workspace, markers, workspace  # noqa: F401  (fixtures)
 from translations import environment_authority as authority
 from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import MIHR_DURABLE_RENDER, RENDER_PROOF_ENV

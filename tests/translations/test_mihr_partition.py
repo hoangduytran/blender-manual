@@ -22,7 +22,7 @@ from translations import mihr_multi_render
 from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
 
-from test_mihr_multidoc_native import DISTINCT, workspace  # noqa: F401  (fixture)
+from test_mihr_multidoc_native import DISTINCT, markers, workspace  # noqa: F401  (fixtures)
 
 # z's new translation gains a document-wide named target: refused on every MIHR path.
 UPDATES = {DISTINCT[0]: 'Một cập nhật an toàn.',

@@ -546,7 +546,7 @@ def _work(code, channel):
     from resources.managed_sphinx_hook import warm_resources
     from resources.prepared_tree import lock
     from translations import environment_authority as authority
-    from translations.mihr_reconciliation import _PROOF_FILE
+    from translations.mihr_reconciliation import PROOF_FILE
     from translations.smart_mo_compile import ShardRunConfig
 
     if not _is_qualified_sphinx(sphinx.version_info):
@@ -655,7 +655,7 @@ def _work(code, channel):
                 ticket = json.loads((Path(proof) / TICKET_FILENAME).read_bytes())
                 documents = ticket[_TICKET_DOCUMENTS]
             if not status and config.environment_git_authoritative and reconcile:
-                evidence = json.loads((Path(proof) / _PROOF_FILE).read_bytes())
+                evidence = json.loads((Path(proof) / PROOF_FILE).read_bytes())
             _send(channel, {_Message.STATUS: status})
             profile.point('worker_replied')
             if status:

@@ -30,7 +30,8 @@ from translations.pending_invalidations import (
 
 
 MIHR_DURABLE_RENDER = 'BF_MIHR_DURABLE_RENDER'
-_PROOF_FILE = 'document-state.json'
+# The proof file a durable MIHR render leaves in its proof directory (both proof formats).
+PROOF_FILE = 'document-state.json'
 
 
 _CHANGED_DURING_RECONCILIATION = 'The PO, MO or source changed during MIHR reconciliation'
@@ -74,7 +75,8 @@ def incremental_changes(receipt):
     return receipt.get(ReceiptField.CHANGED_EFFECTIVE_TRANSLATIONS) if is_incremental else None
 
 
-def _outputs(cfg, doc):
+def outputs(cfg, doc):
+    """The HTML page, doctree and environment pickle a native render of *doc* writes, keyed by ``OutputKey``."""
     return {
         OutputKey.HTML.value: cfg.record.output_dir / (doc + HTML_SUFFIX),
         OutputKey.DOCTREE.value: cfg.doctree_dir / (doc + DOCTREE_SUFFIX),
@@ -103,10 +105,10 @@ class ReconciliationProof:
 
     def __init__(self, app, cfg, directory, ticket):
         self.cfg = cfg
-        self.file = directory / _PROOF_FILE
+        self.file = directory / PROOF_FILE
         self.ticket = ticket
         self.doc = _document(ticket)
-        self.outputs = _outputs(cfg, self.doc)
+        self.outputs = outputs(cfg, self.doc)
         first_locale = Path(app.srcdir) / app.config.locale_dirs[0] if app.config.locale_dirs else None
         if app.parallel != 1:
             raise RuntimeError('MIHR requires a single Sphinx reader and writer')
@@ -191,7 +193,7 @@ def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environm
     try:
         if tuple(completed) != ticket.documents:
             raise RuntimeError('Missing native HTML proof for the MIHR ticket')
-        state = json.loads((directory / _PROOF_FILE).read_text(encoding='utf-8'))
+        state = json.loads((directory / PROOF_FILE).read_text(encoding='utf-8'))
         expected = {**asdict(ticket), 'documents': list(ticket.documents)}
         if state[ProofKey.TICKET] != expected:
             raise RuntimeError('MIHR document state proof belongs to a different ticket')
@@ -205,7 +207,7 @@ def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environm
                 acknowledge_multi_locked(cfg, ticket, completed, state, native_environment=native_environment,
                                          partial=partial)
                 return
-            outputs = {key: file_version(path) for key, path in _outputs(cfg, _document(ticket)).items()}
+            current_outputs = {key: file_version(path) for key, path in outputs(cfg, _document(ticket)).items()}
             dependent_html = state[ProofKey.DEPENDENT_HTML]
             has_valid_dependents = isinstance(dependent_html, dict) and all(safe_slug(doc) for doc in dependent_html)
             if not has_valid_dependents:
@@ -215,7 +217,7 @@ def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environm
             }
             if ProofKey.NATIVE_INDEX in state:
                 _check_authoritative_artifacts(cfg, state)
-            _check_single_proof_current(cfg, ticket, state, outputs, dependent_html != current_dependents)
+            _check_single_proof_current(cfg, ticket, state, current_outputs, dependent_html != current_dependents)
             acknowledge_locked(cfg, ticket, completed, success=True,
                                fragment_base=state.get(ProofKey.FRAGMENT_BASE), native_environment=native_environment)
     except (OSError, ValueError, KeyError, TypeError) as exc:
