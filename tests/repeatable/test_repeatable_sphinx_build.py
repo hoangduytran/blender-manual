@@ -75,7 +75,6 @@ _CONF_PY = dedent(f"""\
     locale_dirs = ["locale"]
     gettext_compact = "messages"
     repeatable_po_filename = "repeatable.po"
-    is_pilling_repeatable = True
     """)
 
 _PO = dedent("""\

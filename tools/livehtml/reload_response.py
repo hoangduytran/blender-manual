@@ -1,4 +1,6 @@
-"""Restrict the opt-in HTTP shared route to manager-owned resource files."""
+"""Restrict the opt-in HTTP shared route to manager-owned resource files; revalidate served files by ETag."""
+from collections.abc import Mapping
+from email.message import Message
 from hashlib import sha256
 from http import HTTPStatus
 from os import fstat
@@ -94,6 +96,17 @@ def resource_token(build_dir, code):
         return NO_RELOAD_TOKEN
 
 
+def etag_matches(headers: Message | Mapping[str, str], tag: str) -> bool:
+    """Whether the request *headers*' ``If-None-Match`` names the entity tag *tag* (``"..."``) or ``*``.
+
+    Each listed validator is compared without its weak prefix (``W/``), so a
+    weak or strong form of *tag* matches. No header matches nothing.
+    """
+    validators = {value.strip().removeprefix(WEAK_ETAG_PREFIX)
+                  for value in headers.get(HttpHeader.IF_NONE_MATCH, '').split(ETAG_LIST_SEPARATOR)}
+    return ANY_ETAG in validators or tag in validators
+
+
 def serve_revalidated_asset(handler, path, content_type):
     """Send the file at *path* on the HTTP *handler* with a weak ETag and ``Cache-Control: no-cache``.
 
@@ -108,9 +121,7 @@ def serve_revalidated_asset(handler, path, content_type):
         with open(path, 'rb') as stream:
             identity = file_stamp(fstat(stream.fileno()))
             tag = '"' + sha256(repr(identity).encode()).hexdigest() + '"'
-            validators = {value.strip().removeprefix(WEAK_ETAG_PREFIX)
-                          for value in handler.headers.get(HttpHeader.IF_NONE_MATCH, '').split(ETAG_LIST_SEPARATOR)}
-            unchanged = ANY_ETAG in validators or tag in validators
+            unchanged = etag_matches(handler.headers, tag)
             data = None if unchanged else stream.read()
     except FileNotFoundError:
         handler.send_response(HTTPStatus.NOT_FOUND)

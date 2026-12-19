@@ -306,16 +306,22 @@ def _remove_stale_temporaries(directory: Path, prefix: str) -> None:
                     os.unlink(entry.path)
 
 
-def durable_json(path: str | os.PathLike[str], value: object) -> None:
-    """Durably replace *path* by the canonical JSON of *value* (one line); identical bytes are kept.
+def replace_if_changed(path: str | os.PathLike[str], data: bytes, *, mode: int | None = None) -> bool:
+    """Durably replace *path* by *data* unless it already holds exactly these bytes.
 
-    Receipts, journals and other records whose content later runs trust.
-    No lock is taken: a caller with concurrent writers serializes them
-    itself; the last rename wins, and a reader sees one whole version.
+    A file left unchanged keeps its inode, times and version stamp
+    (:func:`file_stamp`), so a derived export whose content is the same
+    keeps the ETag it is served with. No lock is taken: a caller with
+    concurrent writers serializes them itself; the last rename wins.
 
     Parameters:
-        path: the record file.
-        value: a JSON-serializable value (``common.utils.canonical_json``).
+        path: the file.
+        data: its complete new content.
+        mode: as for :func:`replace_file`: :data:`OPEN_FILE_MODE` for a file
+            others read (served output); ``None`` keeps it private (0o600).
+
+    Returns:
+        Whether the file was written.
 
     Raises:
         RuntimeError: *path* is a symbolic link.
@@ -324,17 +330,35 @@ def durable_json(path: str | os.PathLike[str], value: object) -> None:
     Side effects:
         Creates the parent directory; writes, syncs and renames through
         :func:`replace_file` (data and directory synced) unless the file
-        already holds these bytes.
+        already holds *data*.
     """
     path = Path(path)
-    data = canonical_json(value) + JSON_LINE_END.encode()
     if path.is_symlink():
         raise RuntimeError(f'Linked record refused: {path}')
     is_unchanged = path.is_file() and path.read_bytes() == data
     if is_unchanged:
-        return
+        return False
     path.parent.mkdir(parents=True, exist_ok=True)
-    replace_file(path, data)
+    replace_file(path, data, mode=mode)
+    return True
+
+
+def durable_json(path: str | os.PathLike[str], value: object, *, mode: int | None = None) -> None:
+    """Durably replace *path* by the canonical JSON of *value* (one line); identical bytes are kept.
+
+    Receipts, journals, derived exports and other records whose content later
+    runs trust, written by :func:`replace_if_changed`.
+
+    Parameters:
+        path: the record file.
+        value: a JSON-serializable value (``common.utils.canonical_json``).
+        mode: as for :func:`replace_if_changed` (default private).
+
+    Raises:
+        RuntimeError: *path* is a symbolic link.
+        OSError: from reading, creating the directory or :func:`replace_file`.
+    """
+    replace_if_changed(path, canonical_json(value) + JSON_LINE_END.encode(), mode=mode)
 
 
 class FileVersion(NamedTuple):

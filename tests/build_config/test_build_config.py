@@ -127,6 +127,7 @@ def _all_fingerprints(cfg: MultiLanguageBuildConfig) -> dict[str, str]:
         "invocation": cfg.invocation_fingerprint(),
         "post_build": cfg.post_build_fingerprint(),
         "runtime": cfg.runtime_fingerprint(),
+        "client": cfg.client_fingerprint(),
     }
     for lang in _codes(cfg):
         fps[f"env:{lang}"] = cfg.sphinx_env_fingerprint(lang)
@@ -142,6 +143,7 @@ def _all_projections(cfg: MultiLanguageBuildConfig) -> dict[str, dict]:
         "invocation": cfg.invocation_projection(),
         "post_build": cfg.post_build_projection(),
         "runtime": cfg.runtime_projection(),
+        "client": cfg.client_projection(),
     }
     for lang in _codes(cfg):
         projections[f"env:{lang}"] = cfg.sphinx_env_projection(lang)
@@ -577,18 +579,19 @@ def test_check_repeatable_toggle_changes_only_the_post_build_projection(project:
 
 
 # ---------------------------------------------------------------------------
-# Legacy IS_PILLING_REPEATABLE is independent of output identity
+# IS_PILLING_REPEATABLE changes only the client projection (C4p)
 # ---------------------------------------------------------------------------
 
 
-def test_pilling_repeatable_toggle_preserves_build_fingerprints(project: Path) -> None:
+def test_pilling_repeatable_toggle_changes_only_the_client_fingerprint(project: Path) -> None:
+    """A toggle changes the client fingerprint and nothing Sphinx or the build sees."""
     off = _from_env(project, IS_PILLING_REPEATABLE="0")
     on = _from_env(project, IS_PILLING_REPEATABLE="1")
     assert off.pilling_repeatable is False and on.pilling_repeatable is True
+    _assert_only_these_changed(_all_fingerprints(on), _all_fingerprints(off), {"client"})
     for lang in _codes(off):
-        assert off.sphinx_html_fingerprint(lang) == on.sphinx_html_fingerprint(lang)
-        assert off.sphinx_env_fingerprint(lang) == on.sphinx_env_fingerprint(lang), f"env must not change for {lang}"
-    assert on.sphinx_values("vi")["is_pilling_repeatable"] is True
+        assert off.sphinx_values(lang) == on.sphinx_values(lang), lang
+        assert "is_pilling_repeatable" not in on.sphinx_values(lang)
 
 
 # ---------------------------------------------------------------------------
@@ -703,14 +706,15 @@ def test_adding_a_language_leaves_existing_language_fingerprints_unchanged(proje
     assert _codes(three) == ("en", "vi", "ru")
     before = _all_fingerprints(two)
     after = {key: value for key, value in _all_fingerprints(three).items() if not key.endswith(":ru")}
-    _assert_only_these_changed(before, after, {"invocation"})
+    # The client projection lists the built language codes (the language switcher).
+    _assert_only_these_changed(before, after, {"invocation", "client"})
 
 
 def test_removing_a_language_leaves_remaining_language_fingerprints_unchanged(project: Path) -> None:
     four = MultiLanguageBuildConfig.from_inputs(project, languages=REQUESTED)
     three = MultiLanguageBuildConfig.from_inputs(project, languages=("en", "vi", "zh-hans"))
     before = {key: value for key, value in _all_fingerprints(four).items() if not key.endswith(":ru")}
-    _assert_only_these_changed(before, _all_fingerprints(three), {"invocation"})
+    _assert_only_these_changed(before, _all_fingerprints(three), {"invocation", "client"})
 
 
 # ---------------------------------------------------------------------------
@@ -876,7 +880,7 @@ def test_sphinx_values_expose_exact_conf_py_names_for_a_translated_language(proj
     values = cfg.sphinx_values("vi")
     required = {
         "language", "locale_dirs", "gettext_compact", "html_use_opensearch",
-        "is_check_repeatable", "is_pilling_repeatable", "intersphinx_cache_limit",
+        "is_check_repeatable", "intersphinx_cache_limit",
         "shared_assets_enabled", "shared_assets_subdirs", "shared_assets_link_mode",
         "shared_assets_copy_new", "shared_assets_root", "shared_assets_override_root",
     }

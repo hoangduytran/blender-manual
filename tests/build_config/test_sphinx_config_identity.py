@@ -31,7 +31,7 @@ Expected today (before the resolver lands):
 * ``BF_CHECK_REPEATABLE`` 1 -> 0 -> 1: GREEN or RED depending on the scope
   ``repeatable_builder.py`` registers ``is_check_repeatable`` with (design
   section 6.1 requires scope ``''``);
-* ``IS_PILLING_REPEATABLE`` toggle: env and HTML hashes are stable;
+* ``IS_PILLING_REPEATABLE`` toggle: not a Sphinx value; env and HTML hashes are stable;
 * ``NO_INTERSPHINX`` toggle: RED -- ``manual/conf.py:102`` still adds/removes
   ``sphinx.ext.intersphinx`` from ``extensions`` (design section 6.3);
 * the four upstream keys test: GREEN -- it documents Sphinx/furo/copybutton
@@ -43,6 +43,7 @@ Run: python3 -m pytest tests/build_config/test_sphinx_config_identity.py -q
 from __future__ import annotations
 
 import io
+import json
 import os
 import pickle
 from pathlib import Path
@@ -177,21 +178,50 @@ def test_check_repeatable_toggle_leaves_env_identity_and_html_hash_unchanged(
 
 
 # ---------------------------------------------------------------------------
-# Legacy IS_PILLING_REPEATABLE has no Sphinx rebuild scope
+# IS_PILLING_REPEATABLE is browser configuration: Sphinx never sees it (C4p)
 # ---------------------------------------------------------------------------
 
 
 def test_pilling_repeatable_toggle_preserves_native_identity(
     tmp_path: Path, clean_env: pytest.MonkeyPatch
 ) -> None:
+    """The setting reaches no Sphinx config value: env and HTML identities are equal."""
     off = make_app(tmp_path, "off", clean_env, IS_PILLING_REPEATABLE="0")
     on = make_app(tmp_path, "on", clean_env, IS_PILLING_REPEATABLE="1")
-    assert off.config.is_pilling_repeatable is False
-    assert on.config.is_pilling_repeatable is True
+    assert "is_pilling_repeatable" not in off.config and "is_pilling_repeatable" not in on.config
     off_env, on_env = env_identity(off), env_identity(on)
     assert off_env == on_env, _env_diff(off_env, on_env)
-    assert "is_pilling_repeatable" not in off_env
     assert html_identity(off) == html_identity(on)
+
+
+def _client_configuration_writers(app: Sphinx) -> list:
+    """The ``build-finished`` listeners conf.py connects to write ``manual_config.json``."""
+    return [listener.handler for listener in app.events.listeners.get("build-finished", ())
+            if listener.handler.__name__ == "_write_client_configuration"]
+
+
+def test_static_builds_derive_manual_config_json_from_the_client_projection(
+    tmp_path: Path, clean_env: pytest.MonkeyPatch
+) -> None:
+    """An unmanaged HTML build writes the client document, rewriting it only when it changes."""
+    documents = {}
+    for value in ("0", "1"):
+        app = make_app(tmp_path, f"pilling-{value}", clean_env, IS_PILLING_REPEATABLE=value)
+        (writer,) = _client_configuration_writers(app)
+        path = Path(app.outdir) / "manual_config.json"
+        writer(app, RuntimeError("failed build"))
+        assert not path.exists(), "a failed build writes nothing"
+        writer(app, None)
+        stamp = path.stat()
+        writer(app, None)
+        assert (path.stat().st_ino, path.stat().st_mtime_ns) == (stamp.st_ino, stamp.st_mtime_ns)
+        mask = os.umask(0)
+        os.umask(mask)
+        assert path.stat().st_mode & 0o777 == 0o666 & ~mask, "served output, created like open() creates files"
+        documents[value] = json.loads(path.read_bytes())
+    assert documents["0"]["config"]["pilling_repeatable"] is False
+    assert documents["1"]["config"]["pilling_repeatable"] is True
+    assert documents["0"]["fingerprint"] != documents["1"]["fingerprint"]
 
 
 # ---------------------------------------------------------------------------

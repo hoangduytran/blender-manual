@@ -541,9 +541,8 @@ def _write_text_atomic(text: str, path: Path) -> None:
 def setup(app):
     """Register config values, the legacy hint nodes, and the lifecycle handlers.
 
-    The config values (``is_check_repeatable``, the retained
-    ``is_pilling_repeatable`` key and the artifact file names) have rebuild
-    scope "" or none, so changing them never re-reads or re-writes a page.
+    The config values (``is_check_repeatable`` and the artifact file names)
+    have rebuild scope "", so changing them never re-reads or re-writes a page.
     The legacy hint nodes keep doctrees of the former pill renderer loadable.
     ``doctree-read`` runs at priority 350, before handlers at the default 500.
 
@@ -553,8 +552,6 @@ def setup(app):
         write are safe: records are merged at ``env-merge-info``.
     """
     app.add_config_value(RepeatableConf.IS_CHECK.value, True, _CONFIG_REBUILD_SCOPE, [bool])
-    # Retain the old configuration key for callers. Presentation is client-side.
-    app.add_config_value(RepeatableConf.IS_PILLING.value, False, "", [bool])
     for file, conf in REPEATABLE_FILE_CONF.items():
         app.add_config_value(conf.value, file.value, _CONFIG_REBUILD_SCOPE, [str])
     app.add_node(i18n_en_hint, html=(visit_legacy_hint, depart_legacy_hint))

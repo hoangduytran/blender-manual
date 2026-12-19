@@ -67,9 +67,11 @@ from livehtml import serving_trace
 from livehtml.serving import ExpiredGeneration, GENERATION_HEADER
 from livehtml.browser_http import ALL_LANGUAGES, DomStreams, EVENTS_PATH, FRAGMENT_PATH, SCRIPT_PATH, WORKER_PATH
 from livehtml.http_names import (
-    ACCEL_BUFFERING_OFF, ANY_ORIGIN, CacheDirective, ContentType, DomPayloadKey, HttpHeader,
+    ACCEL_BUFFERING_OFF, ANY_ORIGIN, WEAK_ETAG_PREFIX, CacheDirective, ContentType, DomPayloadKey, HttpHeader,
 )
 from livehtml.serving_trace import RequestKind, TraceEvent
+from livehtml.reload_response import etag_matches, serve_revalidated_asset
+from common.utils import canonical_json  # type: ignore[import-not-found]
 
 _logger = _get_logger(__name__)
 
@@ -643,6 +645,7 @@ class Route(StrEnum):
 
     LIVERELOAD = "/__livereload"
     API_SEARCH = "/api/search"
+    API_GET_CONFIG = "/api/get_config"   # the client configuration document (read-only)
     SHARED_PREFIX = "/shared/"
 
 
@@ -703,6 +706,9 @@ RESTARTING_MESSAGE = "Managed preview is restarting"
 TOKEN_FORMAT = ".6f"
 NO_RELOAD_TOKEN = 0.0
 SEARCH_UNAVAILABLE_BODY = b'{"error":"search engine not available"}'
+# Injected into served pages: where the browser's configuration object reads
+# its document. Static pages have no such link and read manual_config.json.
+MANUAL_CONFIG_LINK = f'<link rel="manual-config" href="{Route.API_GET_CONFIG}">'
 
 
 def _first(query, name, default=""):
@@ -738,6 +744,12 @@ class DocsHandler(BaseHTTPRequestHandler):
     search_index_filename: str = SEARCH_INDEX_FILENAME
     html_builder_name: str = HTML_BUILDER_NAME
     default_language: str = DEFAULT_LANGUAGE
+    # The resolved build configuration's client document (its canonical JSON)
+    # and fingerprint, set in main(): computed once, never read from disk.
+    # Empty: not configured. Fixed for the process; a changed setting is a
+    # new launcher invocation, so a new server.
+    client_config: bytes = b""
+    client_fingerprint: str = ""
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         if self.quiet:
@@ -793,7 +805,7 @@ class DocsHandler(BaseHTTPRequestHandler):
                 self._send_404()
                 return
             ctype, _ = mimetypes.guess_type(str(asset))
-            self._serve_static(str(asset), ctype or DEFAULT_CONTENT_TYPE)
+            serve_revalidated_asset(self, str(asset), ctype or DEFAULT_CONTENT_TYPE)
             return
 
         # Redirect root to default language
@@ -809,6 +821,10 @@ class DocsHandler(BaseHTTPRequestHandler):
         if path == Route.LIVERELOAD:
             qs = urllib.parse.parse_qs(parsed.query)
             self._handle_livereload(qs)
+            return
+
+        if path == Route.API_GET_CONFIG:
+            self._handle_get_config()
             return
 
         # PO-based search SSE endpoint — language-agnostic route
@@ -868,7 +884,7 @@ class DocsHandler(BaseHTTPRequestHandler):
         if is_html:
             self._serve_html(fs_path, lang, ctype)
         else:
-            self._serve_static(fs_path, ctype)
+            serve_revalidated_asset(self, fs_path, ctype)
 
     def _serve_managed_page(self, lang, fs_path, ctype, qs) -> None:
         try:
@@ -976,6 +992,35 @@ class DocsHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def _handle_get_config(self) -> None:
+        """Answer ``GET /api/get_config`` with the client configuration document.
+
+        The body is :meth:`MultiLanguageBuildConfig.client_document` of the
+        resolved configuration, held in memory. It carries a weak ETag of the
+        client fingerprint and ``Cache-Control: no-cache``; a request whose
+        ``If-None-Match`` names it gets ``304`` without a body. The query string
+        is ignored and the answer is the same for every language. A server
+        started without a configuration answers ``404``. Only GET is defined, so
+        every other method is answered ``501`` by the base handler.
+        """
+        if not self.client_config:
+            self._send_404()
+            return
+        tag = f'"{self.client_fingerprint}"'
+        unchanged = etag_matches(self.headers, tag)
+        self.send_response(HTTPStatus.NOT_MODIFIED if unchanged else HTTPStatus.OK)
+        self.send_header(HttpHeader.ETAG, WEAK_ETAG_PREFIX + tag)
+        self.send_header(HttpHeader.CACHE_CONTROL, CacheDirective.NO_CACHE)
+        if not unchanged:
+            self.send_header(HttpHeader.CONTENT_TYPE, JSON_UTF8_CONTENT_TYPE)
+            self.send_header(HttpHeader.CONTENT_LENGTH, str(len(self.client_config)))
+        self.end_headers()
+        if not unchanged:
+            try:
+                self.wfile.write(self.client_config)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
     # ------------------------------------------------------------------
     def _handle_api_search(self, qs: dict) -> None:
@@ -1123,22 +1168,6 @@ class DocsHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _serve_static(self, fs_path: str, ctype: str) -> None:
-        if getattr(self, "stage6_external_watch", False):
-            from livehtml.reload_response import serve_revalidated_asset
-            serve_revalidated_asset(self, fs_path, ctype)
-            return
-        with open(fs_path, "rb") as fh:
-            data = fh.read()
-        self.send_response(HTTPStatus.OK)
-        self.send_header(HttpHeader.CONTENT_TYPE, ctype)
-        self.send_header(HttpHeader.CONTENT_LENGTH, str(len(data)))
-        self.end_headers()
-        try:
-            self.wfile.write(data)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-
     def _serve_html(self, fs_path: str, lang: str, ctype: str, *, page=None) -> None:
         resource_version = None
         if getattr(self, "stage6_external_watch", False):
@@ -1156,6 +1185,8 @@ class DocsHandler(BaseHTTPRequestHandler):
 
         # Inject lang-switcher + search UI + live-reload before </body>
         snippet = _make_lang_switcher_js(lang, self.available_langs)
+        if self.client_config:
+            snippet += MANUAL_CONFIG_LINK
         if _SEARCH_AVAILABLE:
             snippet += _make_search_ui_snippet(lang)
         if resource_version is not None:
@@ -1573,6 +1604,8 @@ def main() -> None:
     DocsHandler.available_langs = available
     DocsHandler.quiet = args.quiet
     DocsHandler.stage6_external_watch = args.stage6_external_watch
+    DocsHandler.client_config = canonical_json(build_config.client_document())
+    DocsHandler.client_fingerprint = build_config.client_fingerprint()
 
     workers = max(MIN_WORKERS, (os.cpu_count() or FALLBACK_CPU_COUNT) - RESERVED_CPUS)
     try:

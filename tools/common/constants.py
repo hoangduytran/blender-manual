@@ -143,6 +143,11 @@ PO_FILENAME: str = "blender_manual.po"
 
 BUILD_CONFIG_SNAPSHOT_FILENAME: str = ".build_config.json"   # <build_root>/…
 BUILD_CONFIG_SCHEMA_VERSION: int = 1
+# The client configuration document (``MultiLanguageBuildConfig.client_document``):
+# the body of ``GET /api/get_config`` and, for static builds, the derived
+# ``<lang output>/manual_config.json`` with the same bytes (CP8 C4p).
+CLIENT_CONFIG_SCHEMA_VERSION: int = 1
+CLIENT_CONFIG_FILENAME: str = "manual_config.json"
 
 ENV_BUILD_CONFIG: str = "BF_BUILD_CONFIG"          # child boundary: snapshot path
 ENV_LANGUAGE: str = "BF_LANG"                      # child boundary: this child's language
@@ -150,6 +155,8 @@ ENV_LANGUAGES: str = "BF_LANGS"                    # invocation input: requested
 ENV_BUILD_ROOT: str = "BUILDDIR"
 ENV_NO_INTERSPHINX: str = "NO_INTERSPHINX"
 ENV_CHECK_REPEATABLE: str = "BF_CHECK_REPEATABLE"
+# Reading-hint pills, a browser presentation setting (default off). Resolved by
+# build_config into the client projection only: it reaches no Sphinx value.
 ENV_PILLING_REPEATABLE: str = "IS_PILLING_REPEATABLE"
 ENV_SHARED_ASSETS: str = "BF_SHARED_ASSETS"
 ENV_SHARED_SUBDIRS: str = "BF_SHARED_SUBDIRS"
@@ -358,15 +365,11 @@ class RepeatableConf(StrEnum):
     only that write: records are always extracted on translated HTML builds,
     so the environment and the MIHR commits never have gaps
     (``BF_CHECK_REPEATABLE=0`` turns it off for timing runs).
-    ``IS_PILLING``: the reading-hint "pill" rendering only (doctree-resolved
-    nodes and navigation titles); independent of extraction and of the
-    files. Defaults to False while the pill component is reimplemented.
     """
 
     PO_FILENAME = "repeatable_po_filename"
     MISMATCH_FILENAME = "repeatable_mismatch_filename"
     IS_CHECK = "is_check_repeatable"
-    IS_PILLING = "is_pilling_repeatable"
 
 
 # The conf.py value that names each file.
