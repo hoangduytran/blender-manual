@@ -304,9 +304,12 @@ class IncrementalCompiler:
             receipt.prepare(by_document, 'incremental', raw_hash)
             # Each MO file is synced as it is written; each directory once,
             # after all of them and before the receipt acknowledges them.
-            written = {target.parent for target, body in shard_bytes.items()
-                       if compiler._write_shard_if_changed(target, body, durable=True, sync_parent=False)}
-            for parent in sorted(written):
+            # Every target's directory, not only the rewritten ones: a retry
+            # after a kill skips an identical file whose rename may not be
+            # durable yet (review of 6248bd934).
+            for target, body in shard_bytes.items():
+                compiler._write_shard_if_changed(target, body, durable=True, sync_parent=False)
+            for parent in sorted({target.parent for target in shard_bytes}):
                 sync_directory(parent)
             payload = self._updated_projection(signature, raw_hash, values, doc_hashes, edits, entries, record)
             completed = receipt.finish(payload, scoped_changes=edits, recovery=record)

@@ -573,9 +573,26 @@ At `1857d2a0`, same lane.
   standard, whose syncs total 0.2 s per run. The change cannot explain a
   rise under standard. This series ran with the owner's desktop
   applications active (load average about 4 afterwards; earlier runs were
-  not recorded), so it is treated as environmental noise. It is recorded, not
-  excluded. Strict minus standard within this series: page +0.14 to +0.30 s
-  (mean 0.21 s), acknowledgement +0.15 to +0.21 s.
+  not recorded). **The cause is not established** (review of 6248bd934): it
+  is recorded, not excluded, and not called noise. The next durability
+  series records the load during each run and alternates before-and-after
+  builds. Strict minus standard within this series: page +0.14 to +0.30 s
+  (mean 0.21 s), acknowledgement +0.15 to +0.21 s. The figure to use for
+  strict's cost stays **about 0.25 s per save** from runs 25-28.
+- The MO batch synced only the directories of rewritten files, so a retry
+  after a kill that found an identical file skipped that directory's sync.
+  It now syncs the directory of every target, with a test (P91).
+- Design items for the return to durability (review of 6248bd934, not
+  started; search-index correctness and the Git-authoritative lane come
+  first):
+  - **a.** The render acknowledgement syncs again the MO files and
+    directories that the compile step already synced: about 120 syncs per
+    run.
+  - **b.** Under strict, use a plain `fsync` per file and one
+    `F_FULLFSYNC` just before each acknowledgement, instead of about 1,930
+    full flushes. On APFS, `F_FULLFSYNC` flushes the device's write cache
+    for the whole device. First check that every file is on one device,
+    and how APFS orders the writes.
 - Conclusion: the MO batch is a small, safe reduction. The large remaining
   sources are the per-publication directory syncs (`mihr_multi_render` 186,
   native finish 142) and the receipt acknowledgements (about 65 file and 65

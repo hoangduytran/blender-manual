@@ -85,6 +85,28 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.assertLess(max(i for i, (kind, _) in enumerate(events) if kind == 'directory'),
                         events.index(('finish', None)))
 
+    def test_mo_batch_syncs_the_directory_of_an_identical_target_too(self):
+        """Review of 6248bd934: a retry that finds an identical MO still syncs its directory before the receipt."""
+        from translations import incremental_compiler
+
+        synced = []
+        sync_directory = incremental_compiler.sync_directory
+        self.catalog.get('Add', context='Brush').string = 'Retried brush text'
+        self.write()
+        write = compiler._write_shard_if_changed
+
+        def already_written(target, body, **kwargs):
+            # As after a kill between the rename and its directory sync: the
+            # file already holds the new bytes, so no write happens.
+            target.write_bytes(body)
+            return write(target, body, **kwargs)
+
+        with patch.object(compiler, '_write_shard_if_changed', already_written), \
+                patch.object(incremental_compiler, 'sync_directory',
+                             side_effect=lambda path: (synced.append(Path(path)), sync_directory(path))):
+            self.assertIsNotNone(self.fast.compile())
+        self.assertIn(self.mo('x').parent, synced)
+
     def test_contextual_rapid_saves_retain_latest_generation(self):
         untouched = base.fingerprint(self.mo('y'))
         self.catalog.get('Add', context='Brush').string = 'New brush text'
