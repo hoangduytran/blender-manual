@@ -1,0 +1,244 @@
+bringing up nodes...
+bringing up nodes...
+
+.....uuu.............................uu........u..u..u..u.u..u.u........ [  6%]
+...uu.............................................................s..... [ 13%]
+.................u.uu................................................... [ 21%]
+..............uu.............u.u.u...................................... [ 28%]
+........................................................................ [ 36%]
+........................................................................ [ 43%]
+...........................................uuuuu........................ [ 51%]
+......................................................................s. [ 58%]
+.............................................................u..u....... [ 66%]
+........................................................................ [ 73%]
+........................................................F............... [ 81%]
+........................................................................ [ 89%]
+.....................................................................F.. [ 97%]
+............................                                             [100%]
+=================================== FAILURES ===================================
+______ test_a_todo_title_is_the_same_english_occurrence_in_every_language ______
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0')
+
+    def test_a_todo_title_is_the_same_english_occurrence_in_every_language(tmp_path):
+        _write_project(tmp_path)
+        conf = tmp_path / "conf.py"
+        conf.write_text(conf.read_text().replace('extensions = ["repeatable_builder"]',
+                                                 'extensions = ["repeatable_builder", "sphinx.ext.todo"]')
+                        + "todo_include_todos = True\n")
+        (tmp_path / "child.rst").write_text("Child Page\n==========\n\n.. todo:: Write this page.\n")
+        po = tmp_path / "locale" / "vi" / "LC_MESSAGES" / "messages.po"
+        po.write_text(po.read_text() + '\nmsgid "Todo"\nmsgstr "Todo [Việc cần làm]"\n')
+        vi, fr = _records(tmp_path, "vi"), _records(tmp_path, "fr")
+        vi_todo = [record for record in vi["child"] if record.msgid == "Todo"]
+        fr_todo = [record for record in fr["child"] if record.msgid == "Todo"]
+        assert len(vi_todo) == len(fr_todo) == 1
+>       assert vi_todo[0].msgstr == "Todo [Việc cần làm]"
+E       AssertionError: assert 'À faire' == 'Todo [Việc cần làm]'
+E         
+E         - Todo [Việc cần làm]
+E         + À faire
+
+tests/repeatable/test_repeatable_generated_titles.py:23: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+[01mmaking output directory... [39;49;00mdone
+[01mbuilding [mo]: [39;49;00mtargets for 1 po files that are out of date
+[01mwriting output... [39;49;00m[100%] [32mlocale/vi/LC_MESSAGES/messages.mo[39;49;00m
+
+[01mbuilding [html]: [39;49;00mtargets for 2 source files that are out of date
+[01mupdating environment: [39;49;00m[new config] 2 added, 0 changed, 0 removed
+[01mreading sources... [39;49;00m[ 50%] [35mchild[39;49;00m
+[01mreading sources... [39;49;00m[100%] [35mindex[39;49;00m
+
+[01mlooking for now-outdated files... [39;49;00mnone found
+[01mpickling environment... [39;49;00mdone
+[01mchecking consistency... [39;49;00mdone
+[01mpreparing documents... [39;49;00mdone
+[01mcopying assets... [39;49;00m
+[01mcopying static files... [39;49;00m
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/vi/_static/basic.css
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/vi/_static/language_data.js
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/vi/_static/documentation_options.js
+[01mcopying static files: [39;49;00mdone
+[01mcopying extra files... [39;49;00m
+[01mcopying extra files: [39;49;00mdone
+[01mcopying assets: [39;49;00mdone
+[01mwriting output... [39;49;00m[ 50%] [32mchild[39;49;00m
+[01mwriting output... [39;49;00m[100%] [32mindex[39;49;00m
+
+[01mgenerating indices... [39;49;00mgenindex done
+[01mwriting additional pages... [39;49;00msearch done
+[01mdumping search index in English (code: en)... [39;49;00mdone
+[01mdumping object inventory... [39;49;00mdone
+[repeatable_builder] regenerating repeatable.po: PoRewrite.RECORDS_CHANGED|MISSING (records: RecordChange.READ)
+[repeatable_builder] wrote 8 records across 2 docs → repeatable.po
+[01mbuild succeeded, 11 warnings.[39;49;00m
+
+The HTML pages are in ../../../../../../../../private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/vi.
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [fr]... [39;49;00mdone
+[01mmaking output directory... [39;49;00mdone
+[01mbuilding [mo]: [39;49;00mtargets for 0 po files that are out of date
+[01mwriting output... [39;49;00m
+[01mbuilding [html]: [39;49;00mtargets for 2 source files that are out of date
+[01mupdating environment: [39;49;00m[new config] 2 added, 0 changed, 0 removed
+[01mreading sources... [39;49;00m[ 50%] [35mchild[39;49;00m
+[01mreading sources... [39;49;00m[100%] [35mindex[39;49;00m
+
+[01mlooking for now-outdated files... [39;49;00mnone found
+[01mpickling environment... [39;49;00mdone
+[01mchecking consistency... [39;49;00mdone
+[01mpreparing documents... [39;49;00mdone
+[01mcopying assets... [39;49;00m
+[01mcopying static files... [39;49;00m
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/fr/_static/basic.css
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/fr/_static/language_data.js
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/fr/_static/documentation_options.js
+[01mcopying static files: [39;49;00mdone
+[01mcopying extra files... [39;49;00m
+[01mcopying extra files: [39;49;00mdone
+[01mcopying assets: [39;49;00mdone
+[01mwriting output... [39;49;00m[ 50%] [32mchild[39;49;00m
+[01mwriting output... [39;49;00m[100%] [32mindex[39;49;00m
+
+[01mgenerating indices... [39;49;00mgenindex done
+[01mwriting additional pages... [39;49;00msearch done
+[01mdumping search index in French (code: fr)... [39;49;00mdone
+[01mdumping object inventory... [39;49;00mdone
+[repeatable_builder] regenerating repeatable.po: PoRewrite.RECORDS_CHANGED|MISSING (records: RecordChange.READ)
+[repeatable_builder] wrote 8 records across 2 docs → repeatable.po
+[01mbuild succeeded, 63 warnings.[39;49;00m
+
+The HTML pages are in ../../../../../../../../private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/fr.
+----------------------------- Captured stderr call -----------------------------
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'version-deprecated' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'deprecated' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'version-added' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'versionadded' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'version-changed' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'versionchanged' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'version-removed' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'versionremoved' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.index: directive 'index' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.index: role 'index' is already registered and will not be overridden [app.add_role][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.math: role 'eq' is already registered and will not be overridden [app.add_role][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'toctree' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_signature' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_signature_line' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_content' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_inline' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_name' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_addname' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_type' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_returns' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_parameterlist' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_type_parameter_list' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_parameter' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_type_parameter' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_optional' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_annotation' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_operator' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_space' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_punctuation' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_keyword' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_name' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_keyword_type' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_literal_number' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_literal_string' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'desc_sig_literal_char' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'versionmodified' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'seealso' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'productionlist' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'production' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'index' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'centered' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'acks' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'hlist' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'hlistcol' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'compact_paragraph' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'glossary' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'only' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'start_of_file' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'highlightlang' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'tabular_col_spec' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'pending_xref' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'number_reference' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'download_reference' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'literal_emphasis' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'literal_strong' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.addnodes: node class 'manpage' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'version-deprecated' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'deprecated' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'version-added' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'versionadded' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'version-changed' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'versionchanged' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'version-removed' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.changeset: directive 'versionremoved' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.index: directive 'index' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.index: role 'index' is already registered and will not be overridden [app.add_role][39;49;00m
+[91mWARNING: while setting up extension sphinx.domains.math: role 'eq' is already registered and will not be overridden [app.add_role][39;49;00m
+[91mWARNING: while setting up extension repeatable_builder: node class 'i18n_en_hint' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension repeatable_builder: node class 'i18n_native_hint' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.ext.todo: node class 'todolist' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.ext.todo: node class 'todo_node' is already registered, its visitors will be overridden [app.add_node][39;49;00m
+[91mWARNING: while setting up extension sphinx.ext.todo: directive 'todo' is already registered and will not be overridden [app.add_directive][39;49;00m
+[91mWARNING: while setting up extension sphinx.ext.todo: directive 'todolist' is already registered and will not be overridden [app.add_directive][39;49;00m
+_ test_a_lost_or_damaged_catalogue_is_regenerated_without_reading_sources[no_revision] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+project = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_lost_or_damaged_catalog1')
+damage = <Damage.NO_REVISION: 2>
+
+    @pytest.mark.parametrize("damage", Damage, ids=lambda damage: damage.name.lower())
+    def test_a_lost_or_damaged_catalogue_is_regenerated_without_reading_sources(project: Path, damage: Damage):
+        assert _build(project) == 0
+        po = _catalogue(project)
+        expected = po.read_bytes()
+        _damage(po, damage)
+        environment = _identity(_env_path(project))
+        assert _build(project) == 0
+>       assert po.read_bytes() == expected
+E       assert b'# Vietnames...rangler]"\n\n' == b'# Vietnames...rangler]"\n\n'
+E         
+E         At index 393 diff: b'7' != b'6'
+E         Use -v to get more diff
+
+tests/repeatable/test_repeatable_revision.py:260: AssertionError
+=============================== warnings summary ===============================
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_english.py:316: DeprecationWarning: This process (pid=8659) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[page]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[index]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[find]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[environment]
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_english.py:369: DeprecationWarning: This process (pid=8659) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-environment]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-index]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-environment]
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_english_translated.py:238: DeprecationWarning: This process (pid=8659) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_markers.py: 10 warnings
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/marker_probe.py:162: RemovedInSphinx11Warning: 'tags' will become a required keyword argument for global_toctree_for_doc() in Sphinx 11.0.
+    tree = app.env.get_and_resolve_doctree(doc, app.builder)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/repeatable/test_repeatable_generated_titles.py::test_a_todo_title_is_the_same_english_occurrence_in_every_language
+FAILED tests/repeatable/test_repeatable_revision.py::test_a_lost_or_damaged_catalogue_is_regenerated_without_reading_sources[no_revision]
+2 failed, 931 passed, 2 skipped, 24 warnings, 29 subtests passed in 269.43s (0:04:29)

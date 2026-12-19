@@ -1,0 +1,166 @@
+C2b intermittent failure record (working tree, uncommitted C2b changes on top of b29ef0076)
+
+Run: targeted suite, 55 test files, -n 4 -p no:cacheprovider -q (default --tb=auto)
+Result line: 1 failed, 564 passed, 1 skipped, 17 warnings, 4 errors, 29 subtests passed in 174.19s
+FAILED tests/repeatable/test_repeatable_revision.py::test_a_lost_or_damaged_catalogue_is_regenerated_without_reading_sources[other_revision]
+(4 errors were tests/manual_shared_acceptance.py collection IndexError: not a suite test, a script
+ under tests/ outside the suite directories; picked up only because the targeted file list included it.)
+
+FULL TRACEBACK NOT CAPTURED: the run's stdout was piped through `tail -15`; only the summary
+survived. This is a capture mistake on my side, not a claim that no detail existed.
+
+Reproduction attempts (all passed):
+- the test alone, serial, 4 params: 4 passed in 3.39s
+- tests/repeatable with -n 4 --tb=long, 5 consecutive runs: 89 passed each (6.5-7.6s)
+
+Test body (tests/repeatable/test_repeatable_revision.py:253): build; damage the catalogue by
+appending "0" to the revision comment (OTHER_REVISION); record the environment pickle identity;
+build again; assert the catalogue bytes are regenerated identically and the environment pickle
+identity is unchanged ("nothing re-read"). Under 4-worker load, either assertion depending on
+file identity (_identity of env pickle) or on the build exit status could be timing-sensitive.
+Same family as the C2 intermittent (test_repeatable_generated_titles), also in tests/repeatable.
+Note: _build (line 156) runs Sphinx in a subprocess with capture_output=True and timeout=BUILD_TIMEOUT_S, and returns only the exit status, so even a full pytest traceback would not show the child's stderr; a subprocess.TimeoutExpired under -n 4 load is one candidate cause.
+
+=== Full suite run (c2b-full.txt): 2 failed, 931 passed, 2 skipped in 269.43s; both failures on xdist worker gw0 ===
+=================================== FAILURES ===================================
+______ test_a_todo_title_is_the_same_english_occurrence_in_every_language ______
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0')
+
+    def test_a_todo_title_is_the_same_english_occurrence_in_every_language(tmp_path):
+        _write_project(tmp_path)
+        conf = tmp_path / "conf.py"
+        conf.write_text(conf.read_text().replace('extensions = ["repeatable_builder"]',
+                                                 'extensions = ["repeatable_builder", "sphinx.ext.todo"]')
+                        + "todo_include_todos = True\n")
+        (tmp_path / "child.rst").write_text("Child Page\n==========\n\n.. todo:: Write this page.\n")
+        po = tmp_path / "locale" / "vi" / "LC_MESSAGES" / "messages.po"
+        po.write_text(po.read_text() + '\nmsgid "Todo"\nmsgstr "Todo [Việc cần làm]"\n')
+        vi, fr = _records(tmp_path, "vi"), _records(tmp_path, "fr")
+        vi_todo = [record for record in vi["child"] if record.msgid == "Todo"]
+        fr_todo = [record for record in fr["child"] if record.msgid == "Todo"]
+        assert len(vi_todo) == len(fr_todo) == 1
+>       assert vi_todo[0].msgstr == "Todo [Việc cần làm]"
+E       AssertionError: assert 'À faire' == 'Todo [Việc cần làm]'
+E         
+E         - Todo [Việc cần làm]
+E         + À faire
+
+tests/repeatable/test_repeatable_generated_titles.py:23: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+[01mmaking output directory... [39;49;00mdone
+[01mbuilding [mo]: [39;49;00mtargets for 1 po files that are out of date
+[01mwriting output... [39;49;00m[100%] [32mlocale/vi/LC_MESSAGES/messages.mo[39;49;00m
+
+[01mbuilding [html]: [39;49;00mtargets for 2 source files that are out of date
+[01mupdating environment: [39;49;00m[new config] 2 added, 0 changed, 0 removed
+[01mreading sources... [39;49;00m[ 50%] [35mchild[39;49;00m
+[01mreading sources... [39;49;00m[100%] [35mindex[39;49;00m
+
+[01mlooking for now-outdated files... [39;49;00mnone found
+[01mpickling environment... [39;49;00mdone
+[01mchecking consistency... [39;49;00mdone
+[01mpreparing documents... [39;49;00mdone
+[01mcopying assets... [39;49;00m
+[01mcopying static files... [39;49;00m
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/vi/_static/basic.css
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/vi/_static/language_data.js
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/vi/_static/documentation_options.js
+[01mcopying static files: [39;49;00mdone
+[01mcopying extra files... [39;49;00m
+[01mcopying extra files: [39;49;00mdone
+[01mcopying assets: [39;49;00mdone
+[01mwriting output... [39;49;00m[ 50%] [32mchild[39;49;00m
+[01mwriting output... [39;49;00m[100%] [32mindex[39;49;00m
+
+[01mgenerating indices... [39;49;00mgenindex done
+[01mwriting additional pages... [39;49;00msearch done
+[01mdumping search index in English (code: en)... [39;49;00mdone
+[01mdumping object inventory... [39;49;00mdone
+[repeatable_builder] regenerating repeatable.po: PoRewrite.RECORDS_CHANGED|MISSING (records: RecordChange.READ)
+[repeatable_builder] wrote 8 records across 2 docs → repeatable.po
+[01mbuild succeeded, 11 warnings.[39;49;00m
+
+The HTML pages are in ../../../../../../../../private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/vi.
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [fr]... [39;49;00mdone
+[01mmaking output directory... [39;49;00mdone
+[01mbuilding [mo]: [39;49;00mtargets for 0 po files that are out of date
+[01mwriting output... [39;49;00m
+[01mbuilding [html]: [39;49;00mtargets for 2 source files that are out of date
+[01mupdating environment: [39;49;00m[new config] 2 added, 0 changed, 0 removed
+[01mreading sources... [39;49;00m[ 50%] [35mchild[39;49;00m
+[01mreading sources... [39;49;00m[100%] [35mindex[39;49;00m
+
+[01mlooking for now-outdated files... [39;49;00mnone found
+[01mpickling environment... [39;49;00mdone
+[01mchecking consistency... [39;49;00mdone
+[01mpreparing documents... [39;49;00mdone
+[01mcopying assets... [39;49;00m
+[01mcopying static files... [39;49;00m
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/fr/_static/basic.css
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/fr/_static/language_data.js
+Writing evaluated template result to /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/fr/_static/documentation_options.js
+[01mcopying static files: [39;49;00mdone
+[01mcopying extra files... [39;49;00m
+[01mcopying extra files: [39;49;00mdone
+[01mcopying assets: [39;49;00mdone
+[01mwriting output... [39;49;00m[ 50%] [32mchild[39;49;00m
+[01mwriting output... [39;49;00m[100%] [32mindex[39;49;00m
+
+[01mgenerating indices... [39;49;00mgenindex done
+[01mwriting additional pages... [39;49;00msearch done
+[01mdumping search index in French (code: fr)... [39;49;00mdone
+[01mdumping object inventory... [39;49;00mdone
+[repeatable_builder] regenerating repeatable.po: PoRewrite.RECORDS_CHANGED|MISSING (records: RecordChange.READ)
+[repeatable_builder] wrote 8 records across 2 docs → repeatable.po
+[01mbuild succeeded, 63 warnings.[39;49;00m
+
+The HTML pages are in ../../../../../../../../private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_todo_title_is_the_same_0/fr.
+----------------------------- Captured stderr call -----------------------------
+_ test_a_lost_or_damaged_catalogue_is_regenerated_without_reading_sources[no_revision] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+project = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-791/popen-gw0/test_a_lost_or_damaged_catalog1')
+damage = <Damage.NO_REVISION: 2>
+
+    @pytest.mark.parametrize("damage", Damage, ids=lambda damage: damage.name.lower())
+    def test_a_lost_or_damaged_catalogue_is_regenerated_without_reading_sources(project: Path, damage: Damage):
+        assert _build(project) == 0
+        po = _catalogue(project)
+        expected = po.read_bytes()
+        _damage(po, damage)
+        environment = _identity(_env_path(project))
+        assert _build(project) == 0
+>       assert po.read_bytes() == expected
+E       assert b'# Vietnames...rangler]"\n\n' == b'# Vietnames...rangler]"\n\n'
+E         
+E         At index 393 diff: b'7' != b'6'
+E         Use -v to get more diff
+
+tests/repeatable/test_repeatable_revision.py:260: AssertionError
+=============================== warnings summary ===============================
+=========================== short test summary info ============================
+FAILED tests/repeatable/test_repeatable_generated_titles.py::test_a_todo_title_is_the_same_english_occurrence_in_every_language
+FAILED tests/repeatable/test_repeatable_revision.py::test_a_lost_or_damaged_catalogue_is_regenerated_without_reading_sources[no_revision]
+2 failed, 931 passed, 2 skipped, 24 warnings, 29 subtests passed in 269.43s (0:04:29)
+
+=== Analysis (C2b agent) ===
+1. test_repeatable_generated_titles::test_a_todo_title_is_the_same_english_occurrence_in_every_language
+   (the same test as C2's unexplained intermittent). The vi build's Todo record has msgstr 'À faire'
+   (French) instead of the project's vi translation. The test runs Sphinx in-process (captured stdout).
+   sphinx.locale.init() keeps translators in the process-global dict sphinx.locale.translators and,
+   when a translator already exists, only add_fallback()s the new language's catalogue. So if an
+   earlier test on the same xdist worker initialised Sphinx's own catalogue in French, a later vi app
+   in that process keeps answering _('Todo') in French. Order-dependent on xdist distribution, hence
+   intermittent; independent of C2b. No test in tests/ clears sphinx.locale.translators.
+2. test_repeatable_revision::test_a_lost_or_damaged_catalogue_is_regenerated_without_reading_sources[no_revision]
+   (and [other_revision] in the earlier targeted run). The regenerated catalogue differs from the
+   first at byte 393, '7' vs '6', in the PO header. repeatable_extract.build_catalog creates
+   babel Catalog(...) without creation_date, so babel stamps datetime.now() into POT-Creation-Date at
+   minute resolution; the test's byte-equality assertion fails whenever the two builds straddle a
+   minute boundary (more likely under -n 4 load). Probable cause; the header bytes at 393 were not
+   printed to confirm it is the minute digit. Independent of C2b.
