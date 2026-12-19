@@ -2,6 +2,7 @@
 
 import shutil
 import threading
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ import pytest
 
 from livehtml.source_snapshots import LiveSnapshots, source_paths
 from mihr_fixture import OTHER_BUILD, catalogue, tree
+from translations import catalogue_capture
 from translations.mihr_repository import MihrRepository
 
 
@@ -171,6 +173,134 @@ def test_live_snapshots_report_git_failures_without_raising(setup):
 
 # Longest wait for a test's worker thread (each Git command is bounded too).
 THREAD_TIMEOUT_SECONDS = 120
+# Seconds past the clock floor (a save "during" a staging that long).
+CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
+# The startup wait of the timeout tests: short, but ample for a local Git commit.
+STARTUP_WAIT_SECONDS = 10
+
+
+def test_a_save_during_the_startup_staging_is_a_racy_startup_capture(setup):
+    """Review of 3a760471a, B1 (the reviewer's probe, ported): ``read_ns`` precedes the staging.
+
+    The page is saved after Git read it, while the rest of the staging runs,
+    and undone before the startup record, which is then exact and holds the
+    original bytes; the version taken after the staging (``warm.inputs``)
+    names the saved bytes. The capture of the startup snapshot under that
+    version is racy, so it is never accepted as an observed capture. Its read
+    time is the staging's lower bound, not the time of the read from Git
+    (M12).
+    """
+    checkout, parent, repo = setup
+    page = checkout / 'manual' / 'a' / 'page.rst'
+    original = page.read_bytes()
+    lines = []
+    live = _live(checkout, parent, repo, lines)
+    stage = repo.stage
+    before = []
+
+    def stage_then_save(language, paths):
+        before.append(time.time_ns())
+        staged = stage(language, paths)
+        page.write_bytes(b'Page\n====\n\nSaved during the staging.\n')
+        time.sleep(CLOCK_TICK)  # the rest of a large staging
+        return staged
+
+    try:
+        with patch.object(repo, 'stage', stage_then_save):
+            handles = live.begin(['en'])
+        read_ns = handles['en'].read_ns
+        assert read_ns <= before[0]
+        version = catalogue_capture.signature(page)  # warm.inputs, after the staging
+        time.sleep(CLOCK_TICK)
+        page.write_bytes(original)  # undone before the record
+        live.published(handles, ['en'], startup=True)
+        assert live.exact_startup(STARTUP_WAIT_SECONDS) == ['en']
+        old = live.startup_source('en', 'a/page.rst', version)
+        assert (old.data, old.signature, old.read_ns) == (original, version, read_ns)
+        assert old.racy()
+    finally:
+        live.close()
+
+
+def test_a_failed_english_staging_captures_no_language(setup):
+    """Review of 3a760471a, S2 (M6): no language is captured, or recorded, without the English sources."""
+    checkout, parent, repo = setup
+    lines = []
+    live = _live(checkout, parent, repo, lines)
+    try:
+        with patch.object(repo, 'stage', side_effect=RuntimeError('index locked')), \
+                patch.object(repo, 'copy_index', wraps=repo.copy_index) as copy_index:
+            handles = live.begin(['en', 'vi'])
+        assert handles == {} and copy_index.call_count == 0
+        assert sorted(line for line in lines if 'could not capture' in line) == [
+            'MIHR repository could not capture en: index locked',
+            'MIHR repository could not capture vi: index locked']
+        live.published(handles, ['en', 'vi'], startup=True)
+        assert live.exact_startup(STARTUP_WAIT_SECONDS) == []
+        assert repo.state('vi', live.build) == (None, None)
+    finally:
+        live.close()
+
+
+def test_the_startup_wait_is_bounded_and_leaves_late_languages_unbound(setup):
+    """Review of 3a760471a, S1: a startup record not decided in time is left out, and the timeout logged.
+
+    vi's record is held (a repository lock held elsewhere); fr's fails, which
+    decides it at once (no startup snapshot); en's is exact. The wait returns
+    en alone after the timeout, without vi; vi's record still completes.
+    """
+    checkout, parent, repo = setup
+    lines = []
+    live = _live(checkout, parent, repo, lines)
+    commit_snapshot, release = repo.commit_snapshot, threading.Event()
+
+    def held(code, index, blobs):
+        if code == 'vi':
+            release.wait(THREAD_TIMEOUT_SECONDS)
+        if code == 'fr':
+            raise RuntimeError('disk full')
+        return commit_snapshot(code, index, blobs)
+
+    try:
+        with patch.object(repo, 'commit_snapshot', side_effect=held):
+            codes = ['en', 'vi', 'fr']
+            live.published(live.begin(codes), codes, startup=True)
+            started = time.monotonic()
+            assert live.exact_startup(0.5) == ['en']
+            assert time.monotonic() - started < STARTUP_WAIT_SECONDS
+            assert 'MIHR repository startup records not decided within 0.5 s: vi; ' \
+                   'their first English edits render natively' in lines
+            release.set()
+            live.drain()
+        assert repo.state('vi', live.build)[1] is not None
+    finally:
+        release.set()
+        live.close()
+
+
+def test_the_startup_wait_does_not_wait_for_compaction(setup):
+    """Review of 3a760471a, S1: each language's startup decision is signalled before its compaction."""
+    checkout, parent, repo = setup
+    lines = []
+    live = _live(checkout, parent, repo, lines)
+    compacting, release = threading.Event(), threading.Event()
+
+    def held(minimum_loose):
+        compacting.set()
+        release.wait(THREAD_TIMEOUT_SECONDS)
+
+    try:
+        with patch.object(repo, 'compact', side_effect=held):
+            codes = ['en', 'vi', 'fr']
+            live.published(live.begin(codes), codes, startup=True)
+            assert live.exact_startup(STARTUP_WAIT_SECONDS) == sorted(codes)
+            assert compacting.is_set() and not release.is_set()
+            assert not any('not decided' in line for line in lines)
+            release.set()
+            live.drain()
+    finally:
+        release.set()
+        live.close()
 
 
 def test_live_snapshots_record_languages_concurrently_with_saves_and_compaction(setup):

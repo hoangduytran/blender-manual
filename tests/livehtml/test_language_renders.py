@@ -422,12 +422,14 @@ needs_git = pytest.mark.skipif(shutil.which('git') is None, reason='Git is requi
 
 @pytest.fixture
 def restart(session, tmp_path_factory):
-    """Start a session again with environment Git: ``restart(during_startup=None)`` -> ``(repository, bound)``.
+    """Start a session again with environment Git: ``restart(during_startup=None, during_staging=None)`` -> ``(repository, bound)``.
 
     The association is empty, as after a restart. The startup inputs are
-    staged, *during_startup* runs (while the startup generation renders), the
-    startup records are queued, and every page is bound to the exact startup
-    snapshots with its version before *during_startup* (``warm.inputs``).
+    staged (*during_staging* runs once Git has staged the English sources,
+    before ``stage`` returns), the page's version is taken after the staging
+    (``warm.inputs``, as ``run_live`` orders them), *during_startup* runs
+    (while the startup generation renders), the startup records are queued,
+    and every page is bound to the exact startup snapshots with that version.
     """
     renders, events = session
     config = renders.config  # the environment Git baselines are another test's (environment_git stays False)
@@ -435,15 +437,23 @@ def restart(session, tmp_path_factory):
     config.path_for_private_git_livehtml = tmp_path_factory.mktemp('private').resolve()
     repository = MihrRepository(config.path_for_private_git_livehtml, config.project_root)
     lines, sessions = [], []
+    stage = repository.stage
 
-    def start(during_startup=None):
+    def start(during_startup=None, during_staging=None):
         live = LiveSnapshots(config, repository, log=lambda line, **_: lines.append(line))
         sessions.append(live)
         renders.snapshots = live
         for code in renders.codes:
             renders.rendered_sources[code].clear()
+
+        def stage_and_save(language, paths):
+            staged = stage(language, paths)
+            during_staging()
+            return staged
+
+        with patch.object(repository, 'stage', stage_and_save if during_staging else stage):
+            handles = live.begin(renders.codes)
         versions = {NAME: catalogue_capture.signature(renders.page)}
-        handles = live.begin(renders.codes)
         if during_startup is not None:
             during_startup()
         live.published(handles, renders.codes, startup=True)
@@ -535,3 +545,72 @@ def test_a_page_saved_during_another_batchs_render_loses_its_startup_binding(ses
     with patch.object(repository, 'blob', wraps=repository.blob) as blob:
         save(renders, new=revise(renders.page, 'P, saved again.\n'))
     assert renderer.sent == [] and blob.call_count == 0
+
+
+@needs_git
+def test_a_save_during_the_startup_staging_gives_a_racy_first_previous_version(session, restart):
+    """Review of 3a760471a, B1 (the reviewer's probe): a save while the startup inputs are staged.
+
+    Git has read the page when it is saved (the rest of a large staging
+    still runs), so the version ``warm.inputs`` takes names the saved bytes;
+    the save is undone before the startup record, which is therefore exact
+    and holds the original bytes. The first edit is sent those bytes under
+    the saved version: the capture must be racy (its read time precedes the
+    staging), so that ``publish_edit`` refuses it and the page renders
+    natively, never a capture that claims bytes the version does not name.
+    """
+    renders, events = session
+    original = renders.page.read_bytes()
+    times = {}
+
+    def save_during_staging():
+        renders.page.write_bytes(b'Saved while Git staged the startup inputs.\n')
+        times['saved'] = catalogue_capture.signature(renders.page)
+        time.sleep(CLOCK_TICK)  # the rest of the staging (longer than the clock floor)
+
+    def undo_before_the_record():
+        time.sleep(CLOCK_TICK)
+        renders.page.write_bytes(original)
+
+    repository, bound = restart(during_startup=undo_before_the_record, during_staging=save_during_staging)
+    assert bound == ['en', 'fr', 'vi'] and renders.startup_sources['vi'] == {NAME: times['saved']}
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
+    save(renders, new=revise(renders.page, 'Edited after the restart.\n'))
+    (old, new, old_published), = renderer.sent
+    assert (old.data, old.signature, old_published) == (original, times['saved'], False)
+    assert old.racy()
+
+
+@needs_git
+def test_a_failed_git_read_of_the_startup_snapshot_renders_natively(session, restart, capsys):
+    """Review of 3a760471a, S2 (M16): Git cannot read the page from the startup commit.
+
+    The error is reported and the edit renders natively; the batch does not
+    fail, and the binding is spent.
+    """
+    renders, events = session
+    repository, bound = restart()
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
+    with patch.object(repository, 'blob', side_effect=RuntimeError('git cat-file failed')):
+        save(renders, new=revise(renders.page, 'Edited after the restart.\n'))
+    assert renderer.sent == [] and NAME not in renders.startup_sources['vi']
+    out = capsys.readouterr().out
+    assert f'MIHR English previous version unavailable for vi {NAME}: git cat-file failed' in out
+    assert 'MIHR English edit not attempted for vi: no previous source' in out
+
+
+@needs_git
+def test_the_startup_binding_is_the_trusted_inventory_version(session, restart):
+    """Review of 3a760471a, S2 (M18): a page is bound with its inventory version, not its current status.
+
+    The trusted inventory names the version every environment read; the
+    page's status at binding time may differ (a touch), and is not what the
+    startup render read.
+    """
+    renders, events = session
+    restart()
+    current = catalogue_capture.signature(renders.page)
+    inventory_version = (*current[:-2], current[-2] - 10**9, current[-1] - 10**9)
+    bound = renders.bind_startup_snapshots(SourceInventory(renders.config.source_dir, {NAME: inventory_version}))
+    assert bound == ['en', 'fr', 'vi']
+    assert all(renders.startup_sources[code] == {NAME: inventory_version} for code in renders.codes)

@@ -1099,18 +1099,26 @@ class LanguageRenders:
 
         CP8 C4e, with environment Git, in place of
         :meth:`observe_english_sources`: no page is read at startup.
-        ``LiveSnapshots.exact_startup`` waits for the startup records (owner
+        ``LiveSnapshots.exact_startup`` waits, at most
+        :data:`SERVING_READY_TIMEOUT_SECONDS`, for the startup decisions (owner
         decision Q2) and names the languages whose startup snapshot was
-        exact. Each page is bound with its version in the trusted *inventory*
-        (``SourceInventory`` at startup, whose versions every language's
-        environment was verified to have read). The binding is sound:
-        ``run_live`` stages the startup inputs before ``warm.inputs`` takes
-        those versions; a trusted inventory means no version changed during
-        startup (the verified warm receipt, or its stable re-check after
-        the startup render); and exactness proves the working files still
-        held the staged bytes once the startup generation was visible. So
-        the commit holds the bytes of that version. A page's first edit then
-        reads its previous version from Git, once (``build``); a language
+        exact; a language not decided in time is not bound. Each page is
+        bound with its version in the trusted *inventory* (``SourceInventory``
+        at startup, whose versions every language's environment was verified
+        to have read).
+
+        What the binding proves, and what guards the rest: exactness proves
+        that the working files held the staged bytes once the startup
+        generation was visible, and a trusted inventory that no version
+        changed after ``warm.inputs`` took them. It does not prove that the
+        inventory version names the staged bytes: a save during the staging
+        (after Git read the page, before ``warm.inputs``), undone before the
+        record, gives an exact snapshot of the old bytes under the new
+        version. Such a version's modification time is not visibly older
+        than the staging, which ``Staged.read_ns`` (taken before the staging)
+        bounds from below; so the capture is racy and ``publish_edit`` refuses
+        it as an observed capture (review of 3a760471a, B1). A page's first
+        edit reads its previous version from Git, once (``build``); a language
         without an exact startup snapshot renders its first edits natively.
 
         Provenance: the previous version is *observed* (``published``
@@ -1125,7 +1133,7 @@ class LanguageRenders:
 
         Main thread, before the coordinator starts.
         """
-        codes = self.snapshots.exact_startup()
+        codes = self.snapshots.exact_startup(SERVING_READY_TIMEOUT_SECONDS)
         pages = {name: tuple(record[RECORD_VERSION]) for name, record in inventory.files.items()
                  if name.endswith(RST_SUFFIX)}
         for code in codes:
@@ -1810,7 +1818,7 @@ def run_live(args,config,launcher):
                     population_started = time.perf_counter()
                     if snapshots is not None:
                         bound = renders.bind_startup_snapshots(inventory)
-                        print(f'STAGE6 MIHR startup records drained: exact {",".join(bound) or "none"} of '
+                        print(f'STAGE6 MIHR startup records decided: exact {",".join(bound) or "none"} of '
                               f'{len(codes)} languages, '
                               f'{(time.perf_counter() - population_started) * MS_PER_SECOND:.0f} ms', flush=True)
                     else:

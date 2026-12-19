@@ -314,16 +314,21 @@ the consolidation audit.
     on, the watcher reads every English page once after startup settles
     (`LanguageRenders.observe_english_sources`), as observed entries for
     every language. With environment Git (CP8 C4e, owner decision Q2) no
-    page is read: the watcher waits for the startup records
-    (`LiveSnapshots.exact_startup`) and binds every page, with its inventory
-    version, to each language whose startup snapshot was exact
-    (`LanguageRenders.bind_startup_snapshots`). A page's first edit reads its
-    previous version from that commit once (`LiveSnapshots.startup_source`),
-    as an observed capture: the commit proves the bytes, not who set the
-    read time. A render drops a binding whose file changed, as it drops an
-    entry. A language whose startup snapshot was not exact renders its first
-    edits natively. The English tree is staged once per batch and copied for
-    each language (C4f).
+    page is read: the watcher waits for the startup decisions
+    (`LiveSnapshots.exact_startup`, at most `SERVING_READY_TIMEOUT_SECONDS`
+    and not for the compaction that follows a record) and binds every page,
+    with its inventory version, to each language whose startup snapshot was
+    exact (`LanguageRenders.bind_startup_snapshots`); a language not decided
+    in time is logged and not bound. A page's first edit reads its previous
+    version from that commit once (`LiveSnapshots.startup_source`), as an
+    observed capture: the commit proves the bytes, not who set the read
+    time. Its read time is taken just before the English sources are staged
+    (review of 3a760471a, B1), so a save during the staging, after Git read
+    the page, gives a racy capture that is refused, not a capture whose
+    version names other bytes. A render drops a binding whose file changed,
+    as it drops an entry. A language whose startup snapshot was not exact
+    renders its first edits natively. The English tree is staged once per
+    batch and copied for each language (C4f).
   - The clock-floor rule moved to `mihr_english._cached_doctree_is_capture`:
     an observed capture must not be racy and its modification time must be
     older than Sphinx's read by more than a tick, with the floor; a capture
