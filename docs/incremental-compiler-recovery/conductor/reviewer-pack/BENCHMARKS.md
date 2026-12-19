@@ -555,6 +555,32 @@ Medians in ms, concurrent vi + fr rounds (n = 10 per language per run).
   syncs of receipts and MO compiles are reduced (P88 began with the MO
   batch).
 
+### After the MO batch directory sync (P88, runs 29-32)
+
+At `1857d2a0`, same lane.
+
+| Run | Policy | Syncs per run | Strict flush time | vi ack | vi page | fr ack | fr page |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 29 | standard | 1,933 | 0.2 s | 1,853 | 2,767 | 1,781 | 3,110 |
+| 30 | strict | 1,930 | 11.4 s | 2,065 | 2,902 | 1,932 | 3,264 |
+| 31 | standard | 1,933 | 0.2 s | 2,031 | 2,753 | 1,809 | 3,100 |
+| 32 | strict | 1,930 | 10.7 s | 2,219 | 3,025 | 2,014 | 3,405 |
+
+- The MO batch removed 34 directory syncs per run (102 per-file directory
+  syncs became 68 batched ones), about 2% of the remaining syncs. Total
+  strict flush time did not change measurably (10.7-11.4 s).
+- **Latency rose in both policies**, by about 0.15 s on pages, including
+  standard, whose syncs total 0.2 s per run. The change cannot explain a
+  rise under standard. This series ran with the owner's desktop
+  applications active (load average about 4 afterwards; earlier runs were
+  not recorded), so it is treated as environmental noise. It is recorded, not
+  excluded. Strict minus standard within this series: page +0.14 to +0.30 s
+  (mean 0.21 s), acknowledgement +0.15 to +0.21 s.
+- Conclusion: the MO batch is a small, safe reduction. The large remaining
+  sources are the per-publication directory syncs (`mihr_multi_render` 186,
+  native finish 142) and the receipt acknowledgements (about 65 file and 65
+  directory syncs each), which are separate durable acknowledgements.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain

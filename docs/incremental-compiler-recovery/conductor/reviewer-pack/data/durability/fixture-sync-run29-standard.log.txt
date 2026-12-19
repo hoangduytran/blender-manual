@@ -1,0 +1,9 @@
+{
+  "catalogues": "untouched",
+  "implementation_changed": [
+    "tools/translations/incremental_compiler.py",
+    "tools/translations/smart_mo_compile.py"
+  ],
+  "moved_aside": [],
+  "sources_changed": []
+}
