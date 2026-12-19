@@ -182,3 +182,120 @@ class IndependentResourcesTests(unittest.TestCase):
         ctx={'pathto':lambda p:p,'logo_url':'https://example.org/logo.svg','favicon_url':'_static/local.ico'}
         page_context(app,'index',None,ctx,None)
         self.assertEqual(ctx['logo_url'],'https://example.org/logo.svg');self.assertEqual(ctx['favicon_url'],'_static/local.ico')
+
+
+class ManagedRootLockTests(unittest.TestCase):
+    """C2 (D8): the one managed-root lock refuses a symbolic link in place of its file."""
+
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.dir=Path(self.tmp.name)
+
+    def test_lock_refuses_a_symbolic_link_and_leaves_its_target_alone(self):
+        from resources.prepared_tree import lock
+        target=self.dir/'elsewhere'; target.write_text('kept')
+        link=self.dir/'.lock'; link.symlink_to(target)
+        with self.assertRaises(OSError):
+            with lock(link):
+                pass
+        self.assertEqual(target.read_text(),'kept')
+        self.assertTrue(link.is_symlink())
+
+    def test_lock_creates_a_private_file_and_reports_contention(self):
+        from resources.prepared_tree import lock
+        path=self.dir/'.lock'
+        with lock(path):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            with self.assertRaisesRegex(RuntimeError,'Another integrated'):
+                with lock(path, nonblocking=True):
+                    pass
+        with lock(path, shared=True), lock(path, shared=True, nonblocking=True):
+            pass
+
+
+class SurvivingResourceHelpersTests(unittest.TestCase):
+    """Coverage restored for production helpers whose tests went with the preview modules in C1 (review of 87d80f89d, §2)."""
+
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.base=Path(self.tmp.name).resolve()
+
+    def test_image_inventory_refuses_case_folded_names_and_source_links(self):
+        from resources.images import inventory
+        root=self.base/'images'; (root/'nested').mkdir(parents=True)
+        (root/'a.png').write_bytes(b'a')
+        self.assertEqual(set(inventory(root,flatten=True)),{'a.png'})
+        (root/'nested/A.png').write_bytes(b'A')
+        with self.assertRaisesRegex(ValueError,'Ambiguous asset name'):
+            inventory(root,flatten=True)
+        (root/'nested/A.png').unlink()
+        (root/'link.png').symlink_to(root/'a.png')
+        with self.assertRaisesRegex(ValueError,'Source symlink'):
+            inventory(root,flatten=True)
+
+    def test_static_collect_leaves_out_generated_and_templates_and_refuses_case_collisions(self):
+        from resources.static_assets import collect
+        first,second=self.base/'pkg',self.base/'theme'
+        first.mkdir(); second.mkdir()
+        for name in ('translations.js','x.js.jinja','doctools.js'):
+            (first/name).write_text(name)
+        self.assertEqual(set(collect([first])),{'doctools.js'})
+        (second/'a.js').write_text('theme')
+        (first/'A.js').write_text('package')   # same name ignoring case, in another source root
+        with self.assertRaisesRegex(ValueError,'Ambiguous static path'):
+            collect([first,second])
+
+    def test_prepare_through_an_aliased_repository_path_override_then_removal(self):
+        real=self.base/'physical/nested/repo'
+        for d in ('manual/images','build_files/theme','packages'):
+            (real/d).mkdir(parents=True)
+        (real/'manual/images/a.svg').write_text('English A')
+        (real/'build_files/theme/favicon.png').write_text('icon')
+        alias=self.base/'alias'; alias.symlink_to(real,target_is_directory=True)
+        def run():
+            with patch('subprocess.run',side_effect=AssertionError('No Sphinx allowed')):
+                return prepare(alias,['vi','en'],roots=[alias/'packages'])
+        run()
+        root=real/ROOT
+        self.assertTrue((root/'vi/_images').is_symlink())
+        own=alias/'locale/vi/_images'; own.mkdir(parents=True); (own/'a.svg').write_text('Vietnamese A')
+        run()
+        self.assertEqual((root/'vi/_images/a.svg').read_text(),'Vietnamese A')
+        self.assertEqual((root/'shared/_images/a.svg').read_text(),'English A')
+        self.assertEqual(run()['per_language']['vi']['links_changed'],0)
+        (own/'a.svg').unlink(); run()
+        self.assertTrue((root/'vi/_images').is_symlink())
+        self.assertEqual((root/'vi/_images/a.svg').read_text(),'English A')
+
+
+class SharedCopyRecoveryTests(unittest.TestCase):
+    """Review of 87d80f89d §1.3: a shared copy whose rename never reached storage is copied again, never reused."""
+
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        base=Path(self.tmp.name).resolve()
+        self.shared=base/'shared'; (self.shared/'sub').mkdir(parents=True)
+        self.source=base/'source.png'; self.source.write_bytes(b'version 1')
+        self.sources={'sub/a.png':self.source}
+
+    def test_a_lost_rename_or_a_lost_file_is_copied_again(self):
+        from resources.prepared_tree import sync_shared
+        import os
+        target=self.shared/'sub/a.png'
+        first,_=sync_shared(self.shared,self.sources,{})
+        kept=self.shared.parent/'old-inode'; os.link(target,kept)   # the directory entry before the next rename
+        self.source.write_bytes(b'version 2')
+        second,stats=sync_shared(self.shared,self.sources,first)
+        self.assertEqual((stats['copied'],target.read_bytes()),(1,b'version 2'))
+        # As after a crash that lost the unsynced directory entry of that rename:
+        # the name still points at the previous file, while the durable manifest names the new copy.
+        os.replace(kept,target)
+        self.assertEqual(target.read_bytes(),b'version 1')
+        third,stats=sync_shared(self.shared,self.sources,second)
+        self.assertEqual((stats['copied'],stats['reused'],target.read_bytes()),(1,0,b'version 2'))
+        # As after a crash that lost the entry of a first copy: the name is missing.
+        target.unlink()
+        fourth,stats=sync_shared(self.shared,self.sources,third)
+        self.assertEqual((stats['copied'],target.read_bytes()),(1,b'version 2'))
+        _,stats=sync_shared(self.shared,self.sources,fourth)
+        self.assertEqual((stats['copied'],stats['reused']),(0,1))

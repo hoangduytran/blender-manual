@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import test_gettext_identity_native as base
 from resources.prepared_tree import MARKER
-from common import build_commands
+from common import build_commands, durability
 from common.build_commands import ENV_SOURCE_EVENTS
 from search import index_builder, section_map
 from translations import compiler_receipt as receipt
@@ -148,7 +148,7 @@ class NativeSearchTests(unittest.TestCase):
         self.assertIn("/vi/temporary/page.html", pages())
         old_receipt = self.state()
         del old_receipt[receipt.SEARCH_ACK]["source_ownership_version"]
-        receipt.durable_json(receipt.receipt_path(self.cfg), old_receipt)
+        durability.durable_json(receipt.receipt_path(self.cfg), old_receipt)
         with patch.object(section_map, "_scan_rst", side_effect=AssertionError("redundant RST scan")):
             index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
         self.assertEqual(self.state()[receipt.SEARCH_ACK]["source_ownership_version"], 1)

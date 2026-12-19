@@ -12,8 +12,10 @@ import hashlib
 from itertools import chain
 import json
 
+from common.constants import COMPACT_JSON_SEPARATORS
+
 _PREFIX = "\x00"
-_ENCODER = json.JSONEncoder(ensure_ascii=True, separators=(",", ":"))
+_ENCODER = json.JSONEncoder(ensure_ascii=True, separators=COMPACT_JSON_SEPARATORS)
 FUZZY_FLAG = "fuzzy"           # gettext flag of an entry that is not yet a translation
 _DIGEST_BYTES = 32             # semantic_digest: BLAKE2b digest size
 _FRAME_LENGTH_BYTES = 8        # semantic_digest: big-endian length prefix of each row

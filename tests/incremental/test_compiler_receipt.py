@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[2]/'tools'
 sys.path.insert(0,str(TOOLS))
+from common import durability
 from translations import compiler_receipt as r
 
 
@@ -134,9 +135,9 @@ with r.transaction(cfg, None) as tx:
         self.assertEqual(self.cfg.po_path.read_text(),'A')
 
     def test_atomic_write_failure_preserves_previous_and_cleans_temp(self):
-        r.durable_json(self.path,{'a':1});before=self.path.read_bytes()
-        with patch.object(r.os,'replace',side_effect=OSError('injected failure')):
-            with self.assertRaises(OSError):r.durable_json(self.path,{'a':2})
+        durability.durable_json(self.path,{'a':1});before=self.path.read_bytes()
+        with patch.object(durability.os,'replace',side_effect=OSError('injected failure')):
+            with self.assertRaises(OSError):durability.durable_json(self.path,{'a':2})
         self.assertEqual(self.path.read_bytes(),before)
         self.assertEqual(list(self.path.parent.iterdir()),[self.path])
 

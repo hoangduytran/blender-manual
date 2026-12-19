@@ -16,6 +16,7 @@ from resources.resource_names import (
 )
 from resources.urls import page_context
 from common.build_config import project_layout, project_root_for
+from common.durability import file_stamp
 from common.constants import DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, SHARED_ASSETS_DIRNAME, SphinxEvent
 
 FURO_THEME = 'furo'
@@ -82,7 +83,7 @@ def _validate_resource(actual, target, canonical, canonical_signature, direct, l
         except FileNotFoundError:
             meta = None
         is_prepared_canonical = (meta is not None and S_ISREG(meta.st_mode) and canonical.resolve() == canonical
-                                 and _stat_signature(meta) == canonical_signature)
+                                 and list(file_stamp(meta)) == canonical_signature)
         if not is_prepared_canonical:
             raise RuntimeError(f'Unprepared shared resource: {canonical}')
     if direct:
@@ -154,17 +155,13 @@ def _is_safe_name(relative):
     return bool(relative.parts) and not relative.is_absolute() and '..' not in relative.parts
 
 
-def _stat_signature(info):
-    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
-
-
 def fingerprint(paths):
     # Metadata only. Includes link identity and resolved target identity.
     result = {}
     for path in paths:
         link = path.lstat()
         target = path.stat() if S_ISLNK(link.st_mode) else link
-        result[str(path)] = (link.st_ino, link.st_mtime_ns, _stat_signature(target))
+        result[str(path)] = (link.st_ino, link.st_mtime_ns, list(file_stamp(target)))
     return result
 
 

@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from common.constants import (  # type: ignore[import-not-found]
+    COMPACT_JSON_SEPARATORS,
     ENV_TEST_MODE,
     PROJECT_SETTINGS_FILENAME,
     TEST_BUILD_DIR,
@@ -98,7 +99,6 @@ from common.constants import (  # type: ignore[import-not-found]
     LIVE_WATCH_DIRS,
     LOCALE_DIR,
     MO_SUFFIX,
-    TEMP_SUFFIX,
     OPENSEARCH_URL_TEMPLATE,
     OVERRIDE_SUBDIRS,
     PO_CATALOG_NAME,
@@ -110,6 +110,7 @@ from common.constants import (  # type: ignore[import-not-found]
     SHARED_ASSETS_DIRNAME,
     TRANSLATION_CACHE_DIRNAME,
 )
+from common.durability import OPEN_FILE_MODE, replace_file  # type: ignore[import-not-found]
 
 __all__ = [
     "ENV_BUILD_CONFIG",
@@ -383,7 +384,7 @@ def _rel_between(target: Path, start: Path) -> str:
 
 def _fingerprint(projection: Mapping[str, Any]) -> str:
     canonical = json.dumps(
-        projection, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        projection, sort_keys=True, separators=COMPACT_JSON_SEPARATORS, ensure_ascii=False
     )
     return hashlib.sha256(canonical.encode(FILE_ENCODING)).hexdigest()
 
@@ -1233,12 +1234,8 @@ class MultiLanguageBuildConfig:
     def to_json(self, path: str | os.PathLike[str] | None = None) -> Path:
         target = Path(path) if path is not None else self.snapshot_path
         target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_suffix(target.suffix + TEMP_SUFFIX)
-        tmp.write_text(
-            json.dumps(self.snapshot(), indent=2, sort_keys=True, ensure_ascii=False) + "\n",
-            encoding=FILE_ENCODING,
-        )
-        os.replace(tmp, target)
+        text = json.dumps(self.snapshot(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+        replace_file(target, text.encode(FILE_ENCODING), durable=False, mode=OPEN_FILE_MODE)
         return target
 
     @classmethod

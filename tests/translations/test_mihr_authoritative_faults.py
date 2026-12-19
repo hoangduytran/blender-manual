@@ -65,12 +65,12 @@ def publish_native(staged, target, version):
     return stopped(publish, target.name == phase, staged, target, version)
 mihr_multi_render._publish = publish_native
 
-native_sync = mihr_multi_render.fsync_directory
+native_sync = mihr_multi_render.sync_directory
 def sync_native(path):
     selected = (phase == 'html-directory' and path == lang.output_dir
                 or phase == 'doctree-directory' and path == lang.doctree_dir)
     return stopped(native_sync, selected, path)
-mihr_multi_render.fsync_directory = sync_native
+mihr_multi_render.sync_directory = sync_native
 '''
 
 
@@ -80,6 +80,7 @@ import os
 from pathlib import Path
 import signal
 import sys
+from common import durability
 from common.build_config import MultiLanguageBuildConfig
 from translations import compiler_receipt
 from translations.mihr_reconciliation import acknowledge_reconciled
@@ -94,7 +95,7 @@ fields['documents'] = tuple(fields['documents'])
 ticket = RenderTicket(**fields)
 receipt = compiler_receipt.receipt_path(cfg)
 replace = os.replace
-sync = compiler_receipt.fsync_directory
+sync = durability.sync_directory
 
 def replace_receipt(source, target):
     if target == receipt and phase == 'before-replace':
@@ -109,7 +110,7 @@ def sync_receipt(path):
         os.kill(os.getpid(), signal.SIGKILL)
 
 os.replace = replace_receipt
-compiler_receipt.fsync_directory = sync_receipt
+durability.sync_directory = sync_receipt
 acknowledge_reconciled(cfg, proof, ticket, ticket.documents)
 '''
 

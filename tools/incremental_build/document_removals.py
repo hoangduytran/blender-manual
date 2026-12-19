@@ -6,14 +6,13 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
 from common.build_commands import ENV_SOURCE_EVENTS
-from common.constants import DOCTREES_DIRNAME, FILE_ENCODING
-from common.durability import sync_directory
-from translations.compiler_receipt import durable_json, fsync_directory
+from common.constants import DOCTREES_DIRNAME, DOCTREE_SUFFIX, FILE_ENCODING
+from common import durability
+from common.durability import durable_version, previous_version, sync_directory
 
 
 JOURNAL = ".pending-document-removals.json"
 ADDITIONS_JOURNAL = ".pending-document-additions.json"
-DOCTREE_SUFFIX = ".doctree"
 SOURCES_DIR = "_sources"
 # Characters a Sphinx document name never contains.
 _FORBIDDEN_NAME_CHARACTERS = ("\\", "\x00")
@@ -24,6 +23,7 @@ class LifecycleAppAttr(StrEnum):
     """Application attributes this module sets and reads back (``getattr`` takes ``.value``)."""
 
     ADDITIONS = "_managed_document_additions"
+    OWNERS = "_managed_document_owners"
     REMOVALS = "_managed_document_removals"
     LIFECYCLE_HTML = "_managed_lifecycle_html"
 
@@ -98,14 +98,12 @@ def collect(app, env, added, changed, removed):
         additions.update(added - env.all_docs.keys())
     active_additions = additions & env.found_docs
     if active_additions:
-        from translations.mihr_reconciliation import _previous_version
-
         doctrees = Path(app.doctreedir)
-        app._managed_document_additions = {
-            path: _previous_version(path)
+        setattr(app, LifecycleAppAttr.ADDITIONS.value, {
+            path: previous_version(path)
             for doc in active_additions
             for path in (app.builder.get_output_path(doc), doctrees / (doc + DOCTREE_SUFFIX))
-        }
+        })
     previous = read(app)
     # Sphinx forgets documents that it excludes as well as documents whose
     # source was removed. Keep ownership of an excluded document until its
@@ -120,11 +118,11 @@ def collect(app, env, added, changed, removed):
         if not source.is_file() and not source.is_symlink():
             pending[doc] = parents
     if previous != owners:
-        durable_json(Path(app.doctreedir) / JOURNAL, owners)
+        durability.durable_json(Path(app.doctreedir) / JOURNAL, owners)
     if active_additions != set(previous_additions):
-        durable_json(Path(app.doctreedir) / ADDITIONS_JOURNAL, sorted(active_additions))
-    app._managed_document_owners = owners
-    app._managed_document_removals = pending
+        durability.durable_json(Path(app.doctreedir) / ADDITIONS_JOURNAL, sorted(active_additions))
+    setattr(app, LifecycleAppAttr.OWNERS.value, owners)
+    setattr(app, LifecycleAppAttr.REMOVALS.value, pending)
     reread = {parent for doc, parents in pending.items() if doc not in env.found_docs
               for parent in parents if parent in env.found_docs}
     affects_glob_toctree = bool(removed and env.glob_toctrees & env.found_docs)
@@ -149,7 +147,8 @@ def _require_lifecycle_html(app):
     builder = app.builder
     write = builder.write_documents
     app.parallel = 1
-    verified = app._managed_lifecycle_html = set()
+    verified = set()
+    setattr(app, LifecycleAppAttr.LIFECYCLE_HTML.value, verified)
 
     def write_documents(documents):
         original = builder.handle_page
@@ -196,9 +195,9 @@ def finish(app, exception):
             unlink_artifact(out, SOURCES_DIR + "/" + doc + suffix)
         retired.add(doc)
     if retired:
-        owners = app._managed_document_owners
-        durable_json(doctrees / JOURNAL, {doc: parents for doc, parents in owners.items()
-                                           if doc not in retired})
+        owners = getattr(app, LifecycleAppAttr.OWNERS.value)
+        durability.durable_json(doctrees / JOURNAL, {doc: parents for doc, parents in owners.items()
+                                                      if doc not in retired})
         print("MANAGED retired documents " + json.dumps(sorted(retired)), flush=True)
 
 
@@ -209,20 +208,19 @@ def _verify_lifecycle(app):
     if not (added or removed):
         return
     from sphinx.application import ENV_PICKLE_FILENAME
-    from translations.mihr_reconciliation import _durable_version
 
     environment = Path(app.doctreedir) / ENV_PICKLE_FILENAME
-    _durable_version(environment)
+    durable_version(environment)
     for path, previous in added.items():
-        if _durable_version(path) == previous:
+        if durable_version(path) == previous:
             raise RuntimeError(f"Native Sphinx did not publish new document state: {path}")
     parents = {environment.parent, *(path.parent for path in added)}
     for doc in getattr(app, LifecycleAppAttr.LIFECYCLE_HTML.value, ()) or ():
         path = app.builder.get_output_path(doc)
         if path not in added:
-            _durable_version(path)
+            durable_version(path)
             parents.add(path.parent)
     for directory in parents:
-        fsync_directory(directory)
+        sync_directory(directory)
     if added:
-        durable_json(environment.parent / ADDITIONS_JOURNAL, [])
+        durability.durable_json(environment.parent / ADDITIONS_JOURNAL, [])

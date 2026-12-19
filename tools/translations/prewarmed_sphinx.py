@@ -29,7 +29,7 @@ from common.constants import (
     DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_MARKERS,
     RenderAppAttr, SphinxEvent,
 )
-from common.durability import sync_directory, sync_fd
+from common.durability import file_stamp, sync_directory, sync_fd
 from translations.mihr_keys import (
     ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NS_PER_US, PERMISSION_BITS, EnglishStage, PinKey, ProofKey,
 )
@@ -120,7 +120,7 @@ def _signature(path):
         return None
     if S_ISLNK(info.st_mode):
         raise RuntimeError(f'Linked prewarmed renderer input: {path}')
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    return file_stamp(info)
 
 
 def _configuration_inputs(config, code):
@@ -544,7 +544,7 @@ def _work(code, channel):
     from sphinx.util.docutils import docutils_namespace, patch_docutils
     from resources.prepared_tree import managed_root
     from resources.managed_sphinx_hook import warm_resources
-    from livehtml.watcher import lock
+    from resources.prepared_tree import lock
     from translations import environment_authority as authority
     from translations.mihr_reconciliation import _PROOF_FILE
     from translations.smart_mo_compile import ShardRunConfig
@@ -894,7 +894,7 @@ def _start_english(config, root, record, inputs, code=DEFAULT_LANGUAGE, cfg=None
     from sphinx.application import Sphinx
     from sphinx.environment import CONFIG_OK
     from resources.managed_sphinx_hook import warm_resources
-    from livehtml.watcher import lock
+    from resources.prepared_tree import lock
     from translations import environment_authority as authority
 
     class PreinitializedSphinx(Sphinx):
@@ -928,7 +928,7 @@ def _start_english(config, root, record, inputs, code=DEFAULT_LANGUAGE, cfg=None
 def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environment, proof=None,
                              cfg=None, seed=None) -> int:
     """Publish *doc* in a fork, so a failure leaves this warm process unchanged: its status."""
-    from livehtml.watcher import lock
+    from resources.prepared_tree import lock
     from translations.mihr_english import publish_edit
     from translations.mihr_rst_edit import Refused
 

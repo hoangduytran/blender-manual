@@ -33,6 +33,7 @@ import tempfile
 import time
 import uuid
 
+from common.constants import LOCK_SUFFIX, MS_PER_SECOND
 from translations.git_commands import GIT_TIMEOUT_SECONDS, run_git
 from translations.private_git import (
     KEY, OID, PRIVATE_DIRECTORY_MODE, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory,
@@ -70,7 +71,6 @@ _LOCK_NAME = '.mihr.lock'
 _INIT_LOCK_NAME = '.mihr.init.lock'
 _MAINTENANCE_LOCK_NAME = '.mihr.maintenance.lock'
 _INIT_STAGE_PREFIX = '.mihr-init-'
-_LOCK_SUFFIX = '.lock'
 _INDEX_COPY_SUFFIX = '.idx'
 # Object alternates would let another repository's objects into this one.
 ALTERNATES = Path('objects', 'info', 'alternates')
@@ -89,7 +89,6 @@ _PATHSPEC_MAGIC = ':'
 _FILES_MATCH, _FILES_DIFFER = 0, 1
 # Fewer than this many packs are never merged.
 _MIN_MERGED_PACKS = 2
-MS_PER_SECOND = 1000
 _TIMING_DECIMALS = 1
 
 
@@ -201,10 +200,10 @@ class MihrRepository:
             if language is None:
                 yield
                 return
-            with owned_lock(self.indexes / f'.{language}{_LOCK_SUFFIX}', fcntl.LOCK_EX):
+            with owned_lock(self.indexes / f'.{language}{LOCK_SUFFIX}', fcntl.LOCK_EX):
                 # Holding the language lock, no Git process of ours uses this
                 # index, so a lock file left by a killed process is stale.
-                stale = self.indexes / f'{language}{_LOCK_SUFFIX}'
+                stale = self.indexes / f'{language}{LOCK_SUFFIX}'
                 is_stale_lock = stale.is_file() and not stale.is_symlink()
                 if is_stale_lock:
                     stale.unlink()

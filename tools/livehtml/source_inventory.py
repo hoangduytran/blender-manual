@@ -6,6 +6,7 @@ from pathlib import Path
 from stat import S_ISREG
 
 from common.constants import RST_SUFFIX
+from common.durability import file_stamp
 from translations.compiler_receipt import SOURCE_SUFFIXES
 
 DIRECTORY_SEPARATOR = '/'
@@ -15,10 +16,6 @@ HASH_CHUNK_BYTES = 64 * 1024
 # arrive from the watcher as plain tuples.
 RECORD_VERSION = 0
 RECORD_DIGEST = 1
-
-
-def _version(info):
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
 class SourceInventory:
@@ -89,17 +86,17 @@ class SourceInventory:
             is_regular_unlinked = S_ISREG(info.st_mode) and path.resolve(strict=True) == path
             if not is_regular_unlinked:
                 raise ValueError(f'Linked or non-regular source: {name}')
-            version = _version(info)
+            version = file_stamp(info)
             is_unchanged_version = prior is not None and version == prior[RECORD_VERSION]
             if is_unchanged_version:
                 continue
             with path.open('rb') as stream:
-                before = _version(os.fstat(stream.fileno()))
+                before = file_stamp(os.fstat(stream.fileno()))
                 digest = sha256()
                 while chunk := stream.read(HASH_CHUNK_BYTES):
                     digest.update(chunk)
-                after = _version(os.fstat(stream.fileno()))
-            is_stable = version == before == after == _version(path.lstat())
+                after = file_stamp(os.fstat(stream.fileno()))
+            is_stable = version == before == after == file_stamp(path.lstat())
             if not is_stable:
                 raise ValueError(f'Source changed while classifying: {name}')
             value = digest.digest()
@@ -113,7 +110,7 @@ class SourceInventory:
         for name, expected in updates.items():
             path = self.root / name
             try:
-                version = _version(path.lstat())
+                version = file_stamp(path.lstat())
             except (FileNotFoundError, NotADirectoryError):
                 version = None
             expected_version = expected[RECORD_VERSION] if expected is not None else None

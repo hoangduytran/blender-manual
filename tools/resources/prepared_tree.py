@@ -6,6 +6,7 @@ Generated assets are deliberately not claimed ready for production here.
 """
 from __future__ import annotations
 import argparse
+import contextlib
 import fcntl
 from functools import cache
 import importlib.util
@@ -21,12 +22,14 @@ from resources.static_assets import (
     THEME_STATIC_SOURCE, collect, package_roots, validate_names, real_dir, reconcile, link_tree,
 )
 from resources.resource_names import (
-    DEFAULT_FIXTURE_LANGUAGES, IMAGES_DIR, JSON_INDENT, LOCK_FILE_MODE, LOCK_FILENAME, MANUAL_IMAGES_DIR,
+    DEFAULT_FIXTURE_LANGUAGES, IMAGES_DIR, JSON_INDENT, LOCK_FILENAME, MANUAL_IMAGES_DIR,
     PREPARED_OVERRIDES_FILENAME, STATIC_DIR, DIRECT_COMMON_FILENAME, TEMPLATE_SUFFIXES, resource_key,
     shared_manifest_filename, split_languages,
 )
 from common.build_config import project_layout
-from common.constants import DEFAULT_LANGUAGE, FILE_ENCODING, LOCALE_DIR, RST_SOURCE_DIR, SHARED_ASSETS_DIRNAME
+from common.constants import (
+    DEFAULT_LANGUAGE, FILE_ENCODING, LOCALE_DIR, LOCK_FILE_MODE, RST_SOURCE_DIR, SHARED_ASSETS_DIRNAME,
+)
 
 ROOT = 'build-resource-preview-independent'
 MARKER = '.resource-only-v1'
@@ -36,6 +39,7 @@ STEMMER_SOURCE_DIR = 'non-minified-js'
 STEMMER_GLOB = '*-stemmer.js'
 REFRESHABLE_STATIC_SUFFIXES = frozenset({'.css', '.js'})
 SHARED_PUBLICATION_PREFIX = '.shared-publication-'
+SESSION_LOCK = '.stage6-session.lock'
 PUBLICATION_PREFIX = 'existing-'          # report 'publication': existing-images / existing-static
 # Top-level checkout trees a managed build root must never overlap.
 PROTECTED_TREES = (RST_SOURCE_DIR, LOCALE_DIR, 'build_files', 'tools', 'tests')
@@ -193,6 +197,36 @@ def managed_root(repo, requested=None):
     return root
 
 
+def marked_root(repo, build_root=None):
+    root = managed_root(repo, build_root)
+    if not root.exists():
+        root.mkdir(parents=True); (root/MARKER).touch()  # nested only in test mode (managed_root)
+    return root
+
+
+@contextlib.contextmanager
+def lock(path, *, shared=False, nonblocking=False):
+    """The managed build root's file lock (``root / LOCK_FILENAME``, the session lock): its descriptor.
+
+    The one implementation: a symbolic link in place of the lock file is
+    refused (``O_NOFOLLOW``), a new file is private (``LOCK_FILE_MODE``).
+    *nonblocking* turns contention into ``RuntimeError``.
+    """
+    fd = os.open(path, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, LOCK_FILE_MODE)
+    with os.fdopen(fd,'a') as file:
+        try: fcntl.flock(file, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (fcntl.LOCK_NB if nonblocking else 0))
+        except BlockingIOError as exc: raise RuntimeError('Another integrated build/live session is active') from exc
+        yield file.fileno()
+
+
+@contextlib.contextmanager
+def session(repo, build_root=None):
+    """Hold the managed root's session lock (one integrated build or live session at a time): the root."""
+    root = marked_root(repo, build_root)
+    with lock(root/SESSION_LOCK, nonblocking=True):
+        yield root
+
+
 def owned_generated(out):
     record = load_manifest(out/ACTUAL_MANIFEST)
     names = record.get(ActualManifestKey.NAMES, [])
@@ -252,8 +286,7 @@ def _refresh_shared(repo, root, codes, paths, source_root, kind):
     are_sources_under_root = all(source.is_relative_to(source_root) for source in paths)
     if not paths or not are_sources_under_root:
         return None
-    with os.fdopen(os.open(root / LOCK_FILENAME, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, LOCK_FILE_MODE), 'a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with lock(root / LOCK_FILENAME):
         managed_root(repo, root)
         if shared.resolve() != shared or not shared.is_dir():
             return None
@@ -367,9 +400,7 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
             overrides[code][kind] = own
     if not root.exists():
         root.mkdir(); marker.touch()
-    fd = os.open(root/LOCK_FILENAME, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, LOCK_FILE_MODE)
-    with os.fdopen(fd,'a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with lock(root/LOCK_FILENAME):
         if root.is_symlink() or not is_marked_dir(root, MARKER):
             raise ValueError('Resource marker changed')
         layout = root / STABLE_LAYOUT
@@ -467,7 +498,6 @@ def main():
     parser.add_argument('--languages',default=DEFAULT_FIXTURE_LANGUAGES)
     args=parser.parse_args()
     repo=Path(__file__).resolve().parents[2]
-    from livehtml.watcher import session
     with session(repo):
         print(json.dumps(prepare(repo,split_languages(args.languages)),indent=JSON_INDENT))
 

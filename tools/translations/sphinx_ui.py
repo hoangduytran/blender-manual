@@ -4,16 +4,14 @@ from __future__ import annotations
 from enum import StrEnum
 from hashlib import sha256
 from io import BytesIO
-import os
 from pathlib import Path
 import re
-import tempfile
 
 from babel.messages.mofile import write_mo
-from sphinx_intl.catalog import load_po
 
 from common.constants import I18N_SHARDS_DIRNAME, LC_MESSAGES, LOCALE_DIR
-from common.durability import sync_directory, sync_fd
+from common.durability import file_stamp, replace_file
+from common.po_catalog import load_po
 from resources.prepared_tree import managed_root
 from common.build_config import project_layout, project_root_for
 
@@ -46,8 +44,7 @@ LOCALE_SEPARATOR = "_"
 
 
 def _source_version(source):
-    info = source.stat()
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    return file_stamp(source.stat())
 
 
 def _source_changed_ns(source_version):
@@ -76,19 +73,9 @@ def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
         raise RuntimeError(f"Sphinx interface catalog changed while compiling: {source}")
     if payload != previous:
         target.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
-            pending = Path(stream.name)
-            try:
-                stream.write(payload)
-                stream.flush()
-                # Reused by modification time alone, so its bytes must be on
-                # storage before the name points at them.
-                sync_fd(stream.fileno())
-                stream.close()
-                os.replace(pending, target)
-                sync_directory(target.parent)
-            finally:
-                pending.unlink(missing_ok=True)
+        # Reused by modification time alone, so its bytes must be on storage
+        # before the name points at them.
+        replace_file(target, payload)
     return sha256(payload).hexdigest()
 
 

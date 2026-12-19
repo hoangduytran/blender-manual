@@ -639,11 +639,11 @@ def test_git_ack_rejects_artifact_replaced_after_proof(workspace, artifact):
 
 
 def test_interruption_after_receipt_commit_keeps_new_environment_authoritative(workspace, monkeypatch):
-    from translations import compiler_receipt
+    from common import durability
 
     store, native = git_workspace(workspace)
     changed = workspace.change({DISTINCT[0]: 'Đoạn văn được giữ sau khi đã xác nhận.'})
-    original = compiler_receipt.durable_json
+    original = durability.durable_json
 
     def interrupt(path, receipt):
         original(path, receipt)
@@ -651,7 +651,7 @@ def test_interruption_after_receipt_commit_keeps_new_environment_authoritative(w
             raise RuntimeError('injected interruption after durable receipt update')
 
     with monkeypatch.context() as scoped:
-        scoped.setattr(compiler_receipt, 'durable_json', interrupt)
+        scoped.setattr(durability, 'durable_json', interrupt)
         with pytest.raises(ReconciliationError, match='after durable receipt'):
             workspace.render('git-direct')
     pin = authority.read_pin(workspace.cfg)

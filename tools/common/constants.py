@@ -14,6 +14,10 @@ from enum import Enum, StrEnum
 
 EMPTY_STRING: str = ""
 DOT_SLASH: str = "./"          # prefix stripped from PO location paths via lstrip
+# Separators of compact JSON (no spaces) and the end of a JSON record file.
+COMPACT_JSON_SEPARATORS = (",", ":")
+JSON_LINE_END = "\n"
+MS_PER_SECOND = 1000
 
 # ---------------------------------------------------------------------------
 # File extensions
@@ -23,7 +27,12 @@ RST_SUFFIX: str = ".rst"
 HTML_SUFFIX: str = ".html"
 PO_SUFFIX: str = ".po"
 MO_SUFFIX: str = ".mo"
-TEMP_SUFFIX: str = ".tmp"      # suffix for atomic-write temporary files
+DOCTREE_SUFFIX: str = ".doctree"
+JSON_SUFFIX: str = ".json"
+LOCK_SUFFIX: str = ".lock"
+BUILDINFO_FILENAME: str = ".buildinfo"           # Sphinx's HTML build information
+ENVIRONMENT_PICKLE: str = "environment.pickle"   # Sphinx's pickled environment in the doctree directory
+LOCK_FILE_MODE = 0o600                           # a new lock file is private
 
 # ---------------------------------------------------------------------------
 # Search / build defaults (mirror manual/conf.py values)

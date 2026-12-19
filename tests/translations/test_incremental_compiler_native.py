@@ -12,6 +12,7 @@ import test_gettext_identity_native as base
 from common.constants import (
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND,
 )
+from common import durability
 from resources.prepared_tree import MARKER
 from translations import compiler_receipt as receipts
 from translations import compiler_recovery as recovery
@@ -61,7 +62,7 @@ class IncrementalCompilerTests(unittest.TestCase):
 
         events = []
         sync_directory, finish = incremental_compiler.sync_directory, receipts.Receipt.finish
-        directory = compiler._receipt.fsync_directory
+        directory = durability.sync_directory
 
         def record_directory(path):
             events.append(('directory', Path(path)))
@@ -75,7 +76,7 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.write()
         with patch.object(incremental_compiler, 'sync_directory', record_directory), \
                 patch.object(receipts.Receipt, 'finish', record_finish), \
-                patch.object(compiler._receipt, 'fsync_directory',
+                patch.object(durability, 'sync_directory',
                              side_effect=lambda path: (events.append(('per-file', Path(path))), directory(path))):
             self.assertIsNotNone(self.fast.compile())
         mo_directories = {self.mo('x').parent, self.mo('z').parent}
@@ -298,7 +299,7 @@ class IncrementalCompilerTests(unittest.TestCase):
                 stream.write('\n.. include:: shared.rst.frag\n')
         self.source_before = {path.name: base.fingerprint(path) for path in self.src.glob('*.rst')}
         self.cfg.doctree_dir.mkdir(parents=True, exist_ok=True)
-        receipts.durable_json(self.cfg.doctree_dir / fragment_owners.FILENAME, {'shared.rst.frag': ['x', 'y']})
+        durability.durable_json(self.cfg.doctree_dir / fragment_owners.FILENAME, {'shared.rst.frag': ['x', 'y']})
         self.catalog.add('Shared paragraph.', 'Shared A', locations=[('manual/shared.rst.frag', 1)])
         self.write()
         self.compile()
@@ -529,14 +530,14 @@ os._exit(75)
         path = recovery._baseline_path(self.cfg, prior['baseline']['digest'])
         self.catalog.get('Add', context='Strip').string = 'Changed second document'
         self.write()
-        publish_receipt = receipts.durable_json
+        publish_receipt = durability.durable_json
 
         def verify_prior(destination, state):
             self.assertTrue(path.is_file())
             publish_receipt(destination, state)
 
         with (patch.object(recovery, 'MAX_GENERATIONS', 1),
-              patch.object(receipts, 'durable_json', side_effect=verify_prior) as publish):
+              patch.object(durability, 'durable_json', side_effect=verify_prior) as publish):
             latest = self.fast.compile()
         self.assertTrue(latest.compact)
         self.assertFalse(path.exists())
@@ -558,7 +559,7 @@ os._exit(75)
         self.assertTrue(latest.compact and latest.persist())
         broken = self.receipt()
         del broken[recovery.FIELD]
-        receipts.durable_json(receipts.receipt_path(self.cfg), broken)
+        durability.durable_json(receipts.receipt_path(self.cfg), broken)
         self.assertFalse(IncrementalCompiler(self.cfg).prime())
         self.po.write_bytes(self.old_source)
         self.assertFalse(latest.persist())
@@ -669,7 +670,7 @@ os._exit(77)
                 receipt = self.receipt()
                 if artifact == 'checksum':
                     receipt[recovery.FIELD]['checksum'] = '0' * 64
-                    receipts.durable_json(receipts.receipt_path(self.cfg), receipt)
+                    durability.durable_json(receipts.receipt_path(self.cfg), receipt)
                 elif artifact == 'baseline':
                     target = recovery._baseline_path(self.cfg, receipt[recovery.FIELD]['baseline']['digest'])
                     target.unlink()
@@ -731,3 +732,70 @@ os._exit(77)
         self.assertEqual(self.translations('y').gettext('Plain text.'), 'Generation B')
         self.assertEqual(self.translations('y').pgettext('Strip', 'Add'), 'Add')
         self.assertEqual(self.translations('x').gettext('Paragraph 04'), 'Paragraph 04')
+
+
+def _non_plain_strings(value, where='payload'):
+    """Every place in a pickled payload that holds a str subclass (a StrEnum member) or an Enum instead of a plain str."""
+    import enum
+    found = []
+    if isinstance(value, enum.Enum) or (isinstance(value, str) and type(value) is not str):
+        found.append(f'{where}: {type(value).__module__}.{type(value).__qualname__}')
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            found += _non_plain_strings(key, f'{where} key {key!r}')
+            found += _non_plain_strings(item, f'{where}[{key!r}]')
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        for item in value:
+            found += _non_plain_strings(item, f'{where} item')
+    return found
+
+
+class PickledPayloadKeyTests(unittest.TestCase):
+    """Review of 87d80f89d §4.4: compiler pickles hold plain strings only, so they never depend on an enum's class path."""
+
+    setUp = IncrementalCompilerTests.setUp
+    make_catalog = IncrementalCompilerTests.make_catalog
+    write = IncrementalCompilerTests.write
+    compile = IncrementalCompilerTests.compile
+    change = IncrementalCompilerTests.change
+    enable_recovery = IncrementalCompilerTests.enable_recovery
+
+    def payloads(self):
+        import pickle
+        paths = [self.cfg.cache_path, *sorted(self.cfg.cache_dir.glob('*.pkl'))]
+        return {path.name: pickle.loads(path.read_bytes()) for path in paths if path.is_file()}
+
+    def assert_plain(self, payloads):
+        self.assertTrue(payloads)
+        for name, payload in payloads.items():
+            self.assertEqual(_non_plain_strings(payload, name), [])
+
+    def test_every_written_compiler_pickle_has_plain_string_keys_and_values(self):
+        self.assert_plain(self.payloads())               # full compile (smart_mo_compile._write_cache)
+        self.catalog.get('Add', context='Brush').string = 'Deferred projection'
+        self.write()
+        self.assertTrue(self.fast.compile().persist())   # deferred projection (DeferredCache.persist)
+        self.assert_plain(self.payloads())
+
+    def test_recovery_baselines_have_plain_string_keys_and_values(self):
+        self.enable_recovery()
+        self.change('Generation B')
+        self.assertTrue(self.fast.compile().persist())
+        self.catalog.get('Add', context='Strip').string = 'Changed second document'
+        self.write()
+        with patch.object(recovery, 'MAX_GENERATIONS', 1):
+            self.assertTrue(self.fast.compile().compact)
+        self.assertTrue(list(self.cfg.cache_dir.glob('*.recovery-baseline-*.pkl')))   # compiler_recovery.baseline
+        self.assert_plain(self.payloads())
+
+    def test_a_cache_written_with_plain_spelled_keys_is_accepted(self):
+        """Stored data stays compatible: the readers index with members, the files hold the plain spellings."""
+        import pickle
+        current = pickle.loads(self.cfg.cache_path.read_bytes())
+        stored = {''.join(key): value for key, value in current.items()}   # rebuilt as plain str objects
+        self.assertLessEqual({'version', 'po_mtime_ns', 'po_size', 'raw_hash', 'semantic_hash', 'layout_hash',
+                              'old_map', 'msgid_to_docs', 'doc_to_msgids', 'doc_hashes', 'runtime_metadata'}, set(stored))
+        self.cfg.cache_path.write_bytes(pickle.dumps(stored, protocol=pickle.HIGHEST_PROTOCOL))
+        self.assertIsNotNone(compiler._read_cache(self.cfg.cache_path))
+        self.assertTrue(IncrementalCompiler(self.cfg).prime())
+        self.assertIn('tier 1', self.compile())

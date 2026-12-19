@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import json
 from enum import StrEnum
 from functools import wraps
 from time import perf_counter
 from typing import Any, ParamSpec, TypeVar
 
+from common.constants import COMPACT_JSON_SEPARATORS, MS_PER_SECOND
+
 P = ParamSpec("P")
 R = TypeVar("R")
 
-MS_PER_SECOND = 1000.0
 SECONDS_PER_MINUTE = 60.0
 
 
@@ -30,6 +32,11 @@ def format_duration(seconds: float) -> str:
         return f"{seconds:.3f}s"
     minutes, remaining = divmod(seconds, SECONDS_PER_MINUTE)
     return f"{int(minutes)}m{remaining:05.2f}s"
+
+
+def canonical_json(value: object) -> bytes:
+    """Deterministic JSON bytes (sorted keys, ASCII, no spaces) for hashing, manifests and records."""
+    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=COMPACT_JSON_SEPARATORS).encode()
 
 
 def _log(
@@ -87,4 +94,4 @@ def timing(
     return decorate
 
 
-__all__ = ["format_duration", "timing"]
+__all__ = ["canonical_json", "format_duration", "timing"]

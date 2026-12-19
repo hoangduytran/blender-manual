@@ -14,6 +14,7 @@ from common.constants import (
     ENV_FLAG_ON, ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, mihr_document_limit,
 )
 from common.semantic_identity import message_key, semantic_digest
+from common import durability
 from common.durability import sync_directory, sync_fd
 from search.po_parser import entries_from_catalog
 from resources.prepared_tree import MARKER, managed_root
@@ -175,13 +176,13 @@ class DeferredCache:
                 os.replace(temporary, path)
             if not copy:
                 compiler.retire_po_snapshot(self.cfg)
-            receipts.fsync_directory(self.cfg.cache_dir)
+            sync_directory(self.cfg.cache_dir)
             if not _is_current_input(self.cfg, self.token):
                 return False
             current[ReceiptField.SEMANTIC_FINGERPRINT.value] = payload[CacheKey.SEMANTIC_HASH]
             current[receipts.SEARCH_FINGERPRINT] = payload[receipts.SEARCH_FINGERPRINT]
             del current[receipts.CACHE_DEFERRED]
-            receipts.durable_json(receipts.receipt_path(self.cfg), current)
+            durability.durable_json(receipts.receipt_path(self.cfg), current)
             return True
 
 
@@ -389,8 +390,7 @@ class IncrementalCompiler:
                 return record
         # Reclaim unreferenced baselines left by an interrupted consolidation.
         recovery.discard_superseded(cfg, prior)
-        anchor = recovery.baseline(cfg, token, self.cache, self.recovery_seed if prior is None else None,
-                                   compiler._atomic_write_bytes)
+        anchor = recovery.baseline(cfg, token, self.cache, self.recovery_seed if prior is None else None)
         record = recovery.extend(cfg, token, None, anchor, raw_hash, edits, hashes, shards, generation)
         if record is None:
             recovery.discard_superseded(cfg, prior)

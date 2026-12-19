@@ -44,14 +44,14 @@ import time
 
 from docutils import nodes
 
-from common.constants import DEFAULT_LANGUAGE, ManualExtension, SEARCH_INDEX_FILENAME
-from common.durability import sync_fd
+from common.constants import DEFAULT_LANGUAGE, DOCTREE_SUFFIX, MO_SUFFIX, SEARCH_INDEX_FILENAME, ManualExtension
+from common.durability import sync_directory, sync_fd
 from translations import catalogue_capture
-from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
     NATIVE_INDEX, gains_reading_hint, pickle_doctree, repeat_unchanged, verified_repeat,
 )
-from translations.mihr_keys import MS_PER_SECOND, NS_PER_US, PERMISSION_BITS, EnglishStage
+from common.constants import MS_PER_SECOND
+from translations.mihr_keys import NS_PER_US, PERMISSION_BITS, TRANSLATED_ATTRIBUTE, EnglishStage
 from translations.mihr_multi_render import NativeIndexUpdate
 from translations.mihr_rst_edit import Refused, paragraph_patches
 from translations.mihr_rst_index import resolve
@@ -61,10 +61,7 @@ S = EnglishStage
 
 # Sphinx's default page template (``StandaloneHTMLBuilder.handle_page``).
 _PAGE_TEMPLATE = 'page.html'
-_DOCTREE_SUFFIX = '.doctree'
-_MO_SUFFIX = '.mo'
 _MESSAGES_FOLDER = 'LC_MESSAGES'
-_TRANSLATED = 'translated'
 # A translation carrying this marker keeps the English text on purpose.
 _NOQA_MARKER = '#noqa'
 
@@ -303,7 +300,7 @@ def catalogue_candidates(app, doc: str) -> tuple[Path, ...]:
     from sphinx.util.i18n import docname_to_domain
 
     domain = docname_to_domain(doc, app.config.gettext_compact)
-    own = [Path(app.srcdir) / directory / app.config.language / _MESSAGES_FOLDER / f'{domain}{_MO_SUFFIX}'
+    own = [Path(app.srcdir) / directory / app.config.language / _MESSAGES_FOLDER / f'{domain}{MO_SUFFIX}'
            for directory in app.config.locale_dirs]
     return tuple(dict.fromkeys([*page_catalogue(app, doc)[1], *own]))
 
@@ -347,9 +344,9 @@ def translate_patches(app, doc: str, tree, patches: list) -> list:
         if _NOQA_MARKER in translation:
             raise Refused(f'A changed paragraph of {doc} has a translation marked noqa')
         if not translation.strip():
-            node[_TRANSLATED] = False
+            node[TRANSLATED_ATTRIBUTE] = False
         elif translation == messages[0]:
-            node[_TRANSLATED] = True
+            node[TRANSLATED_ATTRIBUTE] = True
         elif _keeps_cached_translation(cached, messages):
             kept = cached.deepcopy()
             kept.rawsource, kept.source, kept.line = node.rawsource, node.source, node.line
@@ -362,7 +359,7 @@ def translate_patches(app, doc: str, tree, patches: list) -> list:
 
 def _keeps_cached_translation(cached, messages) -> bool:
     """Whether the cached paragraph is the translated form of the same message (a re-wrap)."""
-    return _own_messages(cached) == messages and bool(cached.get(_TRANSLATED))
+    return _own_messages(cached) == messages and bool(cached.get(TRANSLATED_ATTRIBUTE))
 
 
 def _extracted(node):
@@ -436,7 +433,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     _check_repeat(app, doc, tree)
 
     out = Path(app.outdir)
-    targets = {S.TREE: Path(app.doctreedir) / f'{doc}{_DOCTREE_SUFFIX}', S.PAGE: Path(builder_page(app, doc)),
+    targets = {S.TREE: Path(app.doctreedir) / f'{doc}{DOCTREE_SUFFIX}', S.PAGE: Path(builder_page(app, doc)),
                S.INDEX: out / NATIVE_INDEX, S.FIND: out / SEARCH_INDEX_FILENAME, S.ENVIRONMENT: environment}
     before = {name: _stat(path) for name, path in targets.items()}
     lacks_environment = before[S.ENVIRONMENT] is None and edit is None
@@ -490,10 +487,10 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     if find:
         _replace(stage / S.FIND, targets[S.FIND], before[S.FIND])
     for directory in {targets[S.TREE].parent, targets[S.PAGE].parent, out}:
-        fsync_directory(directory)
+        sync_directory(directory)
     if edit is None:
         _replace(stage / S.ENVIRONMENT, environment, before[S.ENVIRONMENT])
-        fsync_directory(environment.parent)
+        sync_directory(environment.parent)
     else:
         (stage / S.PIN).write_text(json.dumps(edit.acknowledge(pin, sources)), encoding='utf-8')
     return Published(doc, len(patches), targets[S.PAGE].stat().st_size, index is not None,

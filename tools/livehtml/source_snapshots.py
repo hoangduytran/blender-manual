@@ -12,6 +12,7 @@ from pathlib import Path
 import time
 from typing import TYPE_CHECKING
 
+from common.constants import MS_PER_SECOND
 from translations import catalogue_capture
 from translations.mihr_repository import COMPACT_LOOSE, SESSION_COMPACT_LOOSE, MihrRepository, build_key
 
@@ -25,7 +26,6 @@ BINARY_SUFFIXES = ('png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'mp4', 'webm', 'o
 CAPTURE_WORKERS = 4
 # Abbreviated commit name in log lines.
 SHORT_COMMIT_LENGTH = 12
-MS_PER_SECOND = 1000
 # Position of the published commit in ``MihrRepository.state`` (observed, published).
 STATE_PUBLISHED = 1
 

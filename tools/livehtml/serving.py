@@ -21,17 +21,17 @@ from time import monotonic_ns, perf_counter, time
 from typing import NamedTuple
 from uuid import uuid4
 
-from common.constants import HTML_SUFFIX, SEARCH_INDEX_FILENAME
+from common.constants import HTML_SUFFIX, MS_PER_SECOND, SEARCH_INDEX_FILENAME
 from livehtml import serving_trace
 from livehtml.fragments import FragmentHistory, verified_patches
-from livehtml.http_names import COMPACT_JSON_SEPARATORS, DomPayloadKey, HttpHeader
+from common.constants import COMPACT_JSON_SEPARATORS
+from livehtml.http_names import DomPayloadKey, HttpHeader
 from resources.prepared_tree import MARKER as RESOURCE_ONLY_MARKER
 from search.search_keys import DeltaField, SearchAckField
 from translations.mihr_keys import ENVIRONMENT_STAGE_PREFIX
 
 
 BYTES_PER_MIB = 1024 * 1024
-MS_PER_SECOND = 1000
 PROTOCOL_LIMIT = 2 * BYTES_PER_MIB
 PAGE_LIMIT = 64 * BYTES_PER_MIB
 GENERATION_HEADER = HttpHeader.MANUAL_GENERATION

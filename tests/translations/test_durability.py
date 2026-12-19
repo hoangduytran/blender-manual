@@ -99,20 +99,25 @@ def test_no_other_module_syncs_on_its_own():
 # (reviews of 8cf1ce807 and 2b59f799b). The check is per function, so one
 # durable write in a module cannot hide another that is not. Every other
 # function that renames must itself call the helper (``sync_fd``,
-# ``sync_directory``) or one of its documented wrappers.
+# ``sync_directory``) or one of its documented wrappers. A call of
+# ``durability.replace_file`` with ``durable=False`` or ``sync_parent=False``
+# is such a rename.
 NOT_SYNCED_HERE = {
     # Durable, with the syncs split between functions:
     'tools/translations/mihr_english.py::_replace':
         'data synced by _stage; publish_edit syncs each directory after the renames',
     'tools/translations/mihr_multi_render.py::_publish':
-        'data synced by _write_stage/_sync; the caller syncs each directory (fsync_directory)',
+        'data synced by _write_stage/_sync; the caller syncs each directory (sync_directory)',
     'tools/translations/mihr_authoritative.py::_write_owned':
-        'publish_authoritative syncs every output directory (fsync_directory) before verification',
+        'publish_authoritative syncs every output directory (sync_directory) before verification',
     'tools/translations/mihr_fragment.py::publish_page':
         'early fragment page; publish_authoritative syncs its directory before the receipt',
     'tools/translations/prewarmed_sphinx.py::handle_page':
         "native translated page; NativeProof.finish syncs each page's directory before acknowledgement",
-    'tools/resources/images.py::atomic_copy': 'prepare() syncs the shared folder once after all copies',
+    'tools/resources/images.py::atomic_copy':
+        'data synced; directory entry not: every reuse re-verifies the copy signature (prepared_tree.sync_shared, '
+        '_verify_shared_files) or content (actual-static worker), so a lost rename is copied again '
+        '(test_prepared_tree.SharedCopyRecoveryTests)',
     'tools/resources/images.py::set_link':
         'a symbolic link to the shared folder; the manifest written after it is durable',
     # Deliberately not durable: regenerated or verified on use.
@@ -134,14 +139,23 @@ NOT_SYNCED_HERE = {
 # A rename is durable only once its directory is synced: a file sync alone
 # (``sync_fd``) does not count (review of 0cd0b3d26). These calls sync the
 # directory themselves (``fsync_path`` only with ``directory=True``).
-DIRECTORY_SYNCS = {'sync_directory', 'fsync_directory', 'durable_json', '_durable_bytes', '_write_po_snapshot',
-                   'atomic_json', 'write_po_atomic'}
+DIRECTORY_SYNCS = {'sync_directory', 'durable_json', '_write_po_snapshot', 'atomic_json', 'write_po_atomic'}
+# Keywords of ``durability.replace_file`` that, given as ``False``, leave the rename unsynced.
+_UNSYNCED_REPLACE_KEYWORDS = {'durable', 'sync_parent'}
 
 
 def _syncs_directory(call) -> bool:
     name = _call_name(call)
+    if name == 'replace_file':
+        return not _unsynced_replace(call)
     return name in DIRECTORY_SYNCS or name == 'fsync_path' and any(
         keyword.arg == 'directory' and getattr(keyword.value, 'value', False) is True for keyword in call.keywords)
+
+
+def _unsynced_replace(call) -> bool:
+    return _call_name(call) == 'replace_file' and any(
+        keyword.arg in _UNSYNCED_REPLACE_KEYWORDS and isinstance(keyword.value, ast.Constant)
+        and keyword.value.value is False for keyword in call.keywords)
 
 
 def _call_name(call):
@@ -151,6 +165,8 @@ def _call_name(call):
 
 def _renames(call) -> bool:
     """``os.replace``/``os.rename``, ``Path.rename``, or ``Path.replace(target)`` (not ``str``/``dataclasses``)."""
+    if _unsynced_replace(call):
+        return True
     func = call.func
     if not isinstance(func, ast.Attribute):
         return False
@@ -267,3 +283,58 @@ def test_git_flushes_the_packs_and_refs_it_writes_under_our_config(tmp_path):
     assert flushes('update-ref', '--no-deref', 'refs/pin/a', 'refs/heads/x', '0' * 40) >= 1
     assert flushes('update-ref', '--no-deref', 'refs/pin/b', 'refs/heads/x', '0' * 40,
                    config=('core.fsync=none',)) == 0
+
+
+def _syncs(monkeypatch):
+    made = []
+    monkeypatch.setattr(durability, 'sync_fd', lambda fd: made.append('file'))
+    monkeypatch.setattr(durability, 'sync_directory', lambda path: made.append('directory'))
+    return made
+
+
+@pytest.mark.parametrize(('options', 'expected'), [
+    ({}, ['file', 'directory']),
+    ({'sync_parent': False}, ['file']),
+    ({'durable': False}, []),
+])
+def test_replace_file_syncs_as_asked(tmp_path, monkeypatch, options, expected):
+    made = _syncs(monkeypatch)
+    target = tmp_path / 'record'
+    durability.replace_file(target, b'new', **options)
+    assert target.read_bytes() == b'new' and made == expected and os.listdir(tmp_path) == ['record']
+
+
+def test_replace_file_modes_and_writer(tmp_path):
+    """Private by default (``mkstemp``); ``OPEN_FILE_MODE`` as ``open()`` creates (the umask decides)."""
+    private, shared = tmp_path / 'private', tmp_path / 'shared'
+    durability.replace_file(private, lambda stream: stream.write(b'streamed'), durable=False)
+    umask = os.umask(0o022)
+    try:
+        durability.replace_file(shared, b'x', durable=False, mode=durability.OPEN_FILE_MODE)
+    finally:
+        os.umask(umask)
+    assert private.read_bytes() == b'streamed'
+    assert private.stat().st_mode & 0o777 == 0o600 and shared.stat().st_mode & 0o777 == 0o644
+
+
+@pytest.mark.parametrize('mode', [None, durability.OPEN_FILE_MODE])
+def test_replace_file_failure_keeps_the_target_and_removes_the_temporary(tmp_path, monkeypatch, mode):
+    target = tmp_path / 'record'
+    target.write_bytes(b'old')
+    monkeypatch.setattr(durability.os, 'replace', lambda *a: (_ for _ in ()).throw(PermissionError('injected')))
+    with pytest.raises(PermissionError, match='injected'):
+        durability.replace_file(target, b'new', mode=mode)
+    assert target.read_bytes() == b'old' and os.listdir(tmp_path) == ['record']
+
+
+def test_durable_json_is_canonical_skips_identical_bytes_and_refuses_a_link(tmp_path, monkeypatch):
+    target = tmp_path / 'sub' / 'record.json'
+    durability.durable_json(target, {'b': 1, 'a': 'é'})
+    assert target.read_bytes() == b'{"a":"\\u00e9","b":1}\n'
+    made = _syncs(monkeypatch)
+    durability.durable_json(target, {'a': 'é', 'b': 1})
+    assert made == []
+    link = tmp_path / 'link.json'
+    link.symlink_to(target)
+    with pytest.raises(RuntimeError, match='Linked'):
+        durability.durable_json(link, {})

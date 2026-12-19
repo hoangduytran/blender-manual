@@ -9,7 +9,6 @@ import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import copy
 import importlib.util
-import fcntl
 import json
 import os
 import queue
@@ -25,7 +24,10 @@ from enum import StrEnum
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
 from common.build_config import BuildSwitchEnv, ManagedBuildOptions, project_layout
 from common.constants import (
-    DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX, RST_SUFFIX,
+    DOCTREE_SUFFIX,
+    MS_PER_SECOND,
+    COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
+    RST_SUFFIX,
     SEARCH_INDEX_FILENAME,
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
@@ -35,9 +37,10 @@ from livehtml.serving import ServingOperation, render_settled, serving_call, ver
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import (
-    ROOT, MARKER, load_manifest, managed_root, override_inventory, refresh_shared_images, refresh_shared_static,
-    save_manifest,
+    ROOT, MARKER, SESSION_LOCK, load_manifest, lock, managed_root, marked_root, override_inventory,
+    refresh_shared_images, refresh_shared_static, save_manifest, session,
 )
+from resources.resource_names import LOCK_FILENAME
 from resources.images import inventory, signature
 from resources.generated_assets import language_codes
 from resources.static_assets import package_roots
@@ -66,9 +69,6 @@ IMAGES = IMAGE_SUFFIXES
 PRIME_GAP_SECONDS = 0.25
 # Name of the stop request inside the control directory.
 STOP_REQUEST = 'stop'
-SESSION_LOCK = '.stage6-session.lock'
-RENDER_LOCK = '.lock'
-LOCK_FILE_MODE = 0o600
 HIDDEN_PREFIX = '.'
 PYCACHE_DIRECTORY = '__pycache__'
 PARENT_DIRECTORY = '..'
@@ -78,7 +78,6 @@ SPHINX_CATALOGUE = 'sphinx.po'
 SHARED_IMAGES = 'shared/_images'
 # Image directories of one language (both accepted alias names).
 LOCALE_IMAGE_DIRECTORIES = ('_images', 'images')
-DOCTREE_SUFFIX = '.doctree'
 # Template sources end with '_t' (Sphinx's static template convention).
 TEMPLATE_NAME_SUFFIX = '_t'
 # Repository directories holding the build's own configuration and code.
@@ -118,10 +117,8 @@ SERVING_READY_TIMEOUT_SECONDS = 45
 SERVING_READY_RETRY_SECONDS = 0.01
 # Startup renders attempted before a language must be settled.
 STARTUP_SETTLE_ATTEMPTS = 2
-MS_PER_SECOND = 1000
 # Stylesheet checksums are passed to renders through the environment.
 MAX_CHECKSUM_PAYLOAD = 32_768
-COMPACT_JSON_SEPARATORS = (',', ':')
 SUCCESS_STATUS = 0
 SERVING_SOCKET_PREFIX = 'manual-view-'
 SERVING_SOCKET_PARENT = '/tmp'
@@ -188,35 +185,6 @@ def _is_valid_resource_report(report, languages):
 def below(path, parent):
     try: return path.relative_to(parent)
     except ValueError: return None
-
-
-def marked_root(repo, build_root=None):
-    root = managed_root(repo, build_root)
-    if not root.exists():
-        root.mkdir(parents=True); (root/MARKER).touch()  # nested only in test mode (managed_root)
-    return root
-
-
-@contextlib.contextmanager
-def lock(path, *, shared=False, nonblocking=False):
-    fd = os.open(path, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, LOCK_FILE_MODE)
-    with os.fdopen(fd,'a') as file:
-        try: fcntl.flock(file, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (fcntl.LOCK_NB if nonblocking else 0))
-        except BlockingIOError as exc: raise RuntimeError('Another integrated build/live session is active') from exc
-        yield file.fileno()
-
-
-@contextlib.contextmanager
-def _locked_session(repo, build_root):
-    root = marked_root(repo, build_root)
-    with lock(root/SESSION_LOCK, nonblocking=True) as descriptor:
-        yield root, descriptor
-
-
-@contextlib.contextmanager
-def session(repo, build_root=None):
-    with _locked_session(repo, build_root) as (root, _):
-        yield root
 
 
 @dataclass
@@ -1133,7 +1101,7 @@ class LanguageRenders:
         # External editors can still change direct override sources; the
         # Stage 5D fingerprint guard detects that race and the next batch
         # retries. No resource publication happens during rendering.
-        with lock(self.root/RENDER_LOCK,shared=True):
+        with lock(self.root/LOCK_FILENAME,shared=True):
             if self.fast and po_only:
                 try:
                     signature = tuple(input_signature(record.po_path))
@@ -1393,7 +1361,8 @@ def run_live(args,config,launcher):
     has_incremental_recovery = os.environ.get(ENV_INCREMENTAL_RECOVERY) == ENV_FLAG_ON
     if has_incremental_recovery and not synchronized:
         raise ValueError('Incremental compiler recovery requires synchronized Find')
-    with _locked_session(repo, config.build_root) as (root, descriptor), contextlib.ExitStack() as serving_stack:
+    root = marked_root(repo, config.build_root)
+    with lock(root/SESSION_LOCK, nonblocking=True) as descriptor, contextlib.ExitStack() as serving_stack:
         # Let active writers and HTTP readers drain before another session or
         # one-shot build can open this root after an abrupt watcher exit.
         descriptors = (descriptor,) if synchronized else ()
@@ -1510,7 +1479,7 @@ def run_live(args,config,launcher):
         def refresh_checksums():
             from resources.managed_sphinx_hook import published_stylesheet_checksums
 
-            with lock(root/RENDER_LOCK, shared=True):
+            with lock(root/LOCK_FILENAME, shared=True):
                 for code in codes:
                     try:
                         values = published_stylesheet_checksums(config.for_language(code).output_dir)

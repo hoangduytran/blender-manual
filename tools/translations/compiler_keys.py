@@ -84,6 +84,7 @@ class ReceiptField(StrEnum):
     UNRESOLVED_SOURCE_REFERENCES = 'unresolved_source_references'
     COMPILATION_MODE = 'compilation_mode'
     CHANGED_EFFECTIVE_TRANSLATIONS = 'changed_effective_translations'
+    MO_SHARDS = 'mo_shards'
 
 
 class CompilationMode(StrEnum):

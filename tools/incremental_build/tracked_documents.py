@@ -7,12 +7,10 @@ from stat import S_ISREG
 from unicodedata import normalize
 
 from common.build_commands import ENV_SOURCE_EVENTS, ENV_TRACKED_DOCUMENTS
-from common.constants import ENV_FLAG_ON, RST_SUFFIX, RenderAppAttr
+from common.constants import BUILDINFO_FILENAME, DOCTREE_SUFFIX, ENV_FLAG_ON, RST_SUFFIX, RenderAppAttr
 
 VERIFIED_SPHINX_VERSION = (9, 1, 0)
 _NO_SOURCE_EVENTS = '[]'
-BUILDINFO_FILENAME = '.buildinfo'
-DOCTREE_SUFFIX = '.doctree'
 
 
 def _reconcile(reason):

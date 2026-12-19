@@ -11,7 +11,7 @@ from docutils import nodes
 from sphinx.transforms import SphinxTransform
 from sphinx.util.nodes import extract_messages
 
-from common.constants import ENV_FLAG_ON, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED, RenderAppAttr
+from common.constants import ENV_FLAG_ON, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED, MO_SUFFIX, RenderAppAttr
 from common.durability import sync_fd
 from translations.mihr_parse import parsed_once, translated_text, translating
 from translations.mihr_paragraph_group import (
@@ -19,8 +19,9 @@ from translations.mihr_paragraph_group import (
     native_paragraphs, paragraph_nodes, render_paragraph,
 )
 from translations.compiler_keys import ChangeKey
-from translations.mihr_keys import PERMISSION_BITS, BaseKey, InputKey, OutputKey
-from translations.mihr_reconciliation import _MO_SUFFIX, _inputs, source_versions, _version
+from translations.mihr_keys import PERMISSION_BITS, TRANSLATED_ATTRIBUTE, BaseKey, InputKey, OutputKey
+from common.durability import file_version
+from translations.mihr_reconciliation import _inputs, source_versions
 
 
 _BASE_VERSION = 1
@@ -29,7 +30,6 @@ _GROUP_VERSION = 2
 _CAPTURE_PRIORITY = 19
 _PARAGRAPH_START = b'<p>'
 _RST_SUFFIX = '.rst'
-_TRANSLATED = 'translated'
 _MESSAGE_FIELDS = (ChangeKey.IDENTITY, ChangeKey.BEFORE, ChangeKey.AFTER)
 
 
@@ -68,7 +68,7 @@ def _proof_unchanged(proof) -> bool:
 
     Checked in turn: a later check may raise when an earlier one already failed.
     """
-    if proof.before != {key: _version(path) for key, path in proof.outputs.items()}:
+    if proof.before != {key: file_version(path) for key, path in proof.outputs.items()}:
         return False
     if proof.inputs != _inputs(proof.cfg, proof.ticket):
         return False
@@ -201,13 +201,13 @@ class FragmentRender:
         if stored != expected:
             return None
         identity, after = entry[ChangeKey.IDENTITY], entry[ChangeKey.AFTER]
-        shard = proof.cfg.shard_lc_dir / (proof.doc + _MO_SUFFIX)
+        shard = proof.cfg.shard_lc_dir / (proof.doc + MO_SUFFIX)
         with shard.open('rb') as stream:
             if GNUTranslations(stream)._catalog.get(identity) != after:
                 return None
         doctree = self.app.env.get_doctree(proof.doc)
         node = _sole_paragraph(doctree, identity, self.source)
-        if node is None or node.get(_TRANSLATED) is not True:
+        if node is None or node.get(TRANSLATED_ATTRIBUTE) is not True:
             return None
         patch = parsed_once(self.app, proof.doc, doctree, node, self.source, after)
         if patch is None:
@@ -235,7 +235,7 @@ class FragmentRender:
         if not self.changes or not is_current_base or not binds_changes:
             return None
 
-        shard = proof.cfg.shard_lc_dir / (proof.doc + _MO_SUFFIX)
+        shard = proof.cfg.shard_lc_dir / (proof.doc + MO_SUFFIX)
         with shard.open('rb') as stream:
             catalogue = GNUTranslations(stream)._catalog
         doctree = self.app.env.get_doctree(proof.doc)
@@ -253,7 +253,7 @@ class FragmentRender:
             patch = parsed_once(self.app, proof.doc, doctree, node, self.source, after)
             if patch is None or not _row_binds(row, node):
                 return None
-            is_native_translation = catalogue.get(identity) == after and node.get(_TRANSLATED) is True
+            is_native_translation = catalogue.get(identity) == after and node.get(TRANSLATED_ATTRIBUTE) is True
             if not is_native_translation:
                 return None
             old_html = render_paragraph(self.app.builder, node.astext())
@@ -289,7 +289,7 @@ class FragmentRender:
                 if not _proof_unchanged(proof):
                     return False
                 os.replace(stage, target)
-                self.published = (_version(target), sha256(body).digest())
+                self.published = (file_version(target), sha256(body).digest())
             finally:
                 stage.unlink(missing_ok=True)
         return True
@@ -299,5 +299,5 @@ class FragmentRender:
         if self.published is None:
             return False
         version, digest = self.published
-        self.matches_native = digest == self.proof.html_digests.get(self.proof.doc) and version == _version(target)
+        self.matches_native = digest == self.proof.html_digests.get(self.proof.doc) and version == file_version(target)
         return self.matches_native

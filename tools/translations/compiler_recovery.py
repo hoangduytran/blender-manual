@@ -13,14 +13,16 @@ import re
 from stat import S_ISREG
 
 from common.semantic_identity import FUZZY_FLAG, message_key, message_value, semantic_digest
-from common.durability import sync_fd
+from common import durability
+from common.constants import MO_SUFFIX
+from common.durability import file_stamp, sync_directory, sync_fd
+from common.utils import canonical_json
 from translations import compiler_receipt as receipts
 from translations import pending_invalidations as pending
 from translations.catalogue_capture import IdentityField
 from translations.compiler_keys import (
     CACHE_VERSION, CacheKey, ChangeKey, PendingStateKey, ReceiptField, ReceiptStatus, RecoveryKey,
 )
-from translations.private_git import canonical_json
 
 
 FIELD = receipts.INCREMENTAL_RECOVERY
@@ -62,7 +64,7 @@ def _regular_signature(path):
     is_unlinked_regular_file = S_ISREG(st.st_mode) and path.resolve() == path
     if not is_unlinked_regular_file:
         raise ValueError('Compiler recovery requires an owned regular file')
-    return receipts._file_signature(st)
+    return list(file_stamp(st))
 
 
 def seed_data(cfg):
@@ -75,14 +77,14 @@ def seed_data(cfg):
     return _hash(body), signature
 
 
-def baseline(cfg, token, cache, seed, write):
+def baseline(cfg, token, cache, seed):
     """Retain a verified legacy inode or install a new immutable projection."""
     if seed is None:
         body = pickle.dumps(cache, protocol=pickle.HIGHEST_PROTOCOL)
         digest = _hash(body)
         target = _baseline_path(cfg, digest)
         if not target.exists():
-            write(target, body, durable=True)
+            durability.replace_file(target, body)
     else:
         digest, signature = seed
         target = _baseline_path(cfg, digest)
@@ -90,11 +92,11 @@ def baseline(cfg, token, cache, seed, write):
             raise ValueError('Legacy projection changed before recovery started')
         if not target.exists():
             with cfg.cache_path.open('rb') as stream:
-                if receipts._file_signature(os.fstat(stream.fileno())) != signature:
+                if list(file_stamp(os.fstat(stream.fileno()))) != signature:
                     raise ValueError('Compiler projection changed before archive creation')
                 sync_fd(stream.fileno())
             os.link(cfg.cache_path, target, follow_symlinks=False)
-            receipts.fsync_directory(target.parent)
+            sync_directory(target.parent)
     file_signature = _regular_signature(target)
     is_same_file = seed is not None and file_signature[:IdentityField.SIZE] == signature[:IdentityField.SIZE]
     if not is_same_file and _hash(target.read_bytes()) != digest:
@@ -258,7 +260,7 @@ def _follows(frame, generation, raw):
 
 def _verify_shard_bytes(cfg, doc, digest):
     """Require the MO shard of *doc* to hold the bytes with SHA-256 *digest*, stable while read."""
-    target = cfg.shard_lc_dir / (doc + receipts.MO_SUFFIX)
+    target = cfg.shard_lc_dir / (doc + MO_SUFFIX)
     signature = _regular_signature(target)
     matches_proof = _hash(target.read_bytes()) == digest and _regular_signature(target) == signature
     if not matches_proof:
@@ -327,4 +329,4 @@ def discard_superseded(cfg, active):
             path.unlink()
             changed = True
     if changed:
-        receipts.fsync_directory(cfg.cache_dir)
+        sync_directory(cfg.cache_dir)

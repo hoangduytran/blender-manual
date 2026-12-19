@@ -52,6 +52,7 @@ else:
     from search.searchable_record import SearchableRecord  # type: ignore[import]
     from search.section_map import SectionMap, build_section_map, resolve_section_key  # type: ignore[import]
 
+from common import durability
 from common.durability import sync_directory, sync_fd
 from common.semantic_identity import message_key, search_forms, semantic_digest
 from common.constants import (  # type: ignore[import-not-found]
@@ -396,7 +397,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
                 SearchAckField.SOURCE_OWNERSHIP_VERSION: ownership_version,
                 SearchAckField.OUTPUT_SIGNATURE: receipt.input_signature(out_path),
             }
-            receipt.durable_json(path, latest)
+            durability.durable_json(path, latest)
 
         def guarded_publish(temporary):
             with render_lock(cfg):

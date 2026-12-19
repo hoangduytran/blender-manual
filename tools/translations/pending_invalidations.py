@@ -10,11 +10,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from copy import deepcopy
 import fcntl
+import os
 import re
 import time
 import uuid
 
-from common.constants import DEFAULT_LANGUAGE
+from common import durability
+from common.durability import OPEN_FILE_MODE
+from common.constants import DEFAULT_LANGUAGE, LOCK_SUFFIX, MS_PER_SECOND
 from translations.compiler_keys import ORPHAN, PendingStateKey as Key, ReceiptField, ReceiptStatus
 from translations.mihr_keys import PinKey
 
@@ -26,9 +29,7 @@ _UNSAFE_SLUG_CHARACTERS = ('\\', '\x00')
 _UNSAFE_SLUG_SEGMENTS = frozenset({'', '.', '..'})
 _EPOCH_PATTERN = re.compile('[0-9a-f]{32}')
 _LANGUAGE_PATTERN = re.compile(r'[A-Za-z0-9_-]+')
-_LOCK_SUFFIX = '.lock'
 _LOCK_PATH_ATTRIBUTE = 'lock_path'
-MS_PER_SECOND = 1000
 # Lock waits at least this long (ms) are logged (owner 17:19 UTC measurement).
 _LOGGED_LOCK_WAIT_MS = 1
 # A schema-1 receipt's documents are imported as pending in this generation.
@@ -217,11 +218,12 @@ def render_lock(cfg):
     is_translated = cfg.language != DEFAULT_LANGUAGE and _LANGUAGE_PATTERN.fullmatch(cfg.language)
     if not is_translated:
         raise ValueError('Expected translated language')
-    path = getattr(cfg, _LOCK_PATH_ATTRIBUTE, cfg.cache_dir / (cfg.language + _LOCK_SUFFIX))
+    path = getattr(cfg, _LOCK_PATH_ATTRIBUTE, cfg.cache_dir / (cfg.language + LOCK_SUFFIX))
     if path.is_symlink():
         raise RuntimeError('Linked language lock refused')
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open('a+b') as f:
+    # O_NOFOLLOW: a link created after the check above is refused too.
+    with os.fdopen(os.open(path, os.O_CREAT | os.O_RDWR | os.O_APPEND | os.O_NOFOLLOW, OPEN_FILE_MODE), 'a+b') as f:
         waiting = time.perf_counter()
         fcntl.flock(f.fileno(), fcntl.LOCK_EX)
         waited = (time.perf_counter() - waiting) * MS_PER_SECOND
@@ -269,7 +271,7 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
     """
     if success is not True:
         return False
-    from translations.compiler_receipt import receipt_path, durable_json
+    from translations.compiler_receipt import receipt_path
     previous, state = _read(cfg)
     done = _docs(documents)
     if not _ticket_current(token, cfg, state):
@@ -304,7 +306,7 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
             else {**environment_pin, PinKey.KIND.value: PIN_COMPLETE})
     elif native_environment and rendered_whole_ticket and not pending:
         previous.pop(RECEIPT_PIN, None)
-    durable_json(receipt_path(cfg), previous)
+    durability.durable_json(receipt_path(cfg), previous)
     return True
 
 
@@ -385,7 +387,7 @@ def record_edit_pin_locked(cfg, token, parent, pin, sources):
     The fragment base names the environment before the edit, so the next
     catalogue generation renders natively and records a new one.
     """
-    from translations.compiler_receipt import durable_json, receipt_path
+    from translations.compiler_receipt import receipt_path
     from translations import environment_authority as authority
 
     previous, base, earlier = edit_pin_base_locked(cfg, token, parent)
@@ -396,7 +398,7 @@ def record_edit_pin_locked(cfg, token, parent, pin, sources):
                                        PinKey.SOURCES.value: {**earlier, **sources}, PinKey.BASE.value: base}
     previous.pop(FRAGMENT_BASE, None)
     authority.receipt_pin(previous)  # the record it writes must read back as valid
-    durable_json(receipt_path(cfg), previous)
+    durability.durable_json(receipt_path(cfg), previous)
     return previous[authority.RECEIPT_PIN]
 
 
@@ -408,7 +410,7 @@ def reopen_locked(cfg, documents):
     environment that is no longer the one recovery continues from, so
     native Sphinx renders them again. Pending work is only ever added here.
     """
-    from translations.compiler_receipt import durable_json, receipt_path
+    from translations.compiler_receipt import receipt_path
 
     previous, state = _read(cfg)
     added = _docs(documents) - set(state[Key.PENDING])
@@ -418,7 +420,7 @@ def reopen_locked(cfg, documents):
     previous[FIELD] = validate(state, ReceiptStatus.COMPILED)
     previous[ReceiptField.UNCONSUMED_INTENT_DOCUMENTS.value] = sorted(state[Key.PENDING])
     previous.pop(FRAGMENT_BASE, None)
-    durable_json(receipt_path(cfg), previous)
+    durability.durable_json(receipt_path(cfg), previous)
     return added
 
 

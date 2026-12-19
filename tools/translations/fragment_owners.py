@@ -7,7 +7,7 @@ import json
 import re
 
 from common.constants import FILE_ENCODING, RST_SUFFIX
-from translations.compiler_receipt import durable_json
+from common import durability
 
 
 FILENAME = ".included-source-owners.json"
@@ -74,7 +74,7 @@ def publish(app):
         if is_absent_with_owners:
             state[path] = remaining
     if previous != state:
-        durable_json(doctree_dir / FILENAME, state)
+        durability.durable_json(doctree_dir / FILENAME, state)
 
 
 def discover(srcdir):

@@ -12,6 +12,7 @@ from unittest.mock import patch
 import test_gettext_identity_native as base
 from translations import smart_mo_compile as compiler
 from translations import compiler_receipt as receipt
+from common import durability
 from common.semantic_identity import message_key
 
 
@@ -130,14 +131,15 @@ sys.path.insert(0,sys.argv[1])
 from common.build_config import MultiLanguageBuildConfig
 from translations import smart_mo_compile as c
 from translations import compiler_receipt as r
+from common import durability
 cfg=c.ShardRunConfig.from_build_config(MultiLanguageBuildConfig.from_json(sys.argv[2]),'vi')
-real=c._atomic_write_bytes
-def fail(path,data):
-    real(path,data)
+real=durability.replace_file
+def fail(path,data,**options):
+    real(path,data,**options)
     if path.suffix=='.mo':
         assert r.receipt_path(cfg).is_file()
         os._exit(79)
-c._atomic_write_bytes=fail
+durability.replace_file=fail
 sys.exit(c._main_shard(cfg))
 '''
         p=subprocess.run([sys.executable,'-c',child,str(base.REPO/'tools'),str(self.config.invocation_snapshot_path)],capture_output=True,text=True)
@@ -152,6 +154,17 @@ sys.exit(c._main_shard(cfg))
         self.assertEqual(self.translations('x').pgettext('Brush','Add'),'brush B')
         self.assertEqual(self.translations('z').pgettext('Brush','Add'),'brush B')
 
+    def test_language_locks_refuse_a_linked_lock_file(self):
+        """C2 (D8): the compiler and render_lock no longer follow a symbolic link in place of the language lock."""
+        from translations.pending_invalidations import render_lock
+        self.compile_read()
+        outside=self.cfg.cache_dir.parent/'outside-lock-target'; outside.write_text('kept')
+        lock=self.cfg.lock_path; lock.unlink(missing_ok=True); lock.symlink_to(outside)
+        with self.assertRaises(OSError):compiler._main_shard(self.cfg)
+        with self.assertRaises(RuntimeError):
+            with render_lock(self.cfg):pass
+        self.assertEqual(outside.read_text(),'kept')
+
     def test_failure_after_cache_before_final_receipt(self):
         self.compile_read();self.mutate()
         with patch.object(receipt.Receipt,'finish',side_effect=RuntimeError('injected after cache')):
@@ -164,13 +177,13 @@ sys.exit(c._main_shard(cfg))
         self.assertEqual(b['affected_documents'],['x','z'])
 
     def test_input_changes_during_mo_write_cannot_ack_newer_po(self):
-        a=self.compile_read();self.mutate();real=compiler._atomic_write_bytes;changed=False
-        def edit_after_write(path,data):
+        a=self.compile_read();self.mutate();real=durability.replace_file;changed=False
+        def edit_after_write(path,data,**options):
             nonlocal changed
-            real(path,data)
+            real(path,data,**options)
             if path.suffix=='.mo' and not changed:
                 changed=True;self.mutate('brush C')
-        with patch.object(compiler,'_atomic_write_bytes',side_effect=edit_after_write):
+        with patch.object(durability,'replace_file',side_effect=edit_after_write):
             with self.assertRaisesRegex(RuntimeError,'PO changed during compilation'):compiler._main_shard(self.cfg)
         self.assertTrue(changed);self.assertEqual(self.read()['status'],'prepared')
         self.assertEqual(compiler._read_cache(self.cfg.cache_path)['raw_hash'],a['input_fingerprint'])

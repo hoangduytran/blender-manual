@@ -19,7 +19,6 @@ MANUAL_IMAGES_DIR = 'images'          # manual/images and the historical locale/
 LOCK_FILENAME = '.lock'
 DIRECT_COMMON_FILENAME = '.direct-common.json'       # English resources addressed in shared/
 PREPARED_OVERRIDES_FILENAME = '.prepared-overrides.json'
-BUILDINFO_FILENAME = '.buildinfo'
 MANIFEST_SUFFIX = '.json'
 
 # Generated assets other modules look at by name.
@@ -31,7 +30,6 @@ OPENSEARCH_PAGENAME = 'opensearch'
 
 TEMPLATE_NAME_SUFFIX = '_t'            # Sphinx static templates: <name>_t renders to <name>
 TEMPLATE_SUFFIXES = ('.jinja', TEMPLATE_NAME_SUFFIX)   # theme template sources, never copied as assets
-LOCK_FILE_MODE = 0o600
 JSON_INDENT = 2                        # human-readable receipts and reports
 LANGUAGE_SEPARATORS = ','              # --languages accepts commas or spaces
 DEFAULT_FIXTURE_LANGUAGES = 'en,vi'    # --languages default of the preview commands

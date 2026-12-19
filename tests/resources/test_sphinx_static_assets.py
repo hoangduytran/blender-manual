@@ -173,3 +173,14 @@ for p in (scratch/'a.rst',scratch/'a.doctree',scratch/'environment.pickle',scrat
             self.assertEqual(css.read_text(),full)
         app.build.assert_not_called()
         app.events.emit.assert_not_called()
+
+
+class ActualStaticWorkerGuardTests(unittest.TestCase):
+    """Review of b78a2c8f8 §3.3: a wrong scratch scope is refused before the inputs are resolved or validated."""
+
+    def test_wrong_scratch_is_refused_before_an_invalid_language_code_is_parsed(self):
+        from resources.sphinx_static_assets import worker
+        with tempfile.TemporaryDirectory() as tmp:
+            repo=Path(tmp).resolve(); scratch=repo/'not-a-scratch'; scratch.mkdir()
+            with self.assertRaisesRegex(RuntimeError,'Unexpected actual-static scratch scope'):
+                worker(repo,scratch,'not a language!',scratch/'physical.json')

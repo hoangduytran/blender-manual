@@ -7,7 +7,8 @@ from common.constants import DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME
 from common.launcher_command import PREPARING_COMMANDS, LauncherCommand
 from resources.prepared_tree import MARKER, PreparationReport, managed_root
 from resources.generated_assets import language_codes
-from resources.resource_names import BUILDINFO_FILENAME, JSON_INDENT, LOCK_FILENAME
+from common.constants import BUILDINFO_FILENAME
+from resources.resource_names import JSON_INDENT, LOCK_FILENAME
 from resources.sphinx_static_assets import prepare_actual
 from translations.render_acknowledgement import run_sphinx
 from translations.sphinx_ui import RENDER_TAGS
@@ -75,8 +76,8 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
     if args.command==LauncherCommand.SEARCH_INDEX:
         launcher.cmd_search_index(config); return 0
     from contextlib import nullcontext
-    from livehtml.watcher import GEOMETRY, lock, startup_geometry
-    from resources.prepared_tree import save_manifest
+    from livehtml.watcher import GEOMETRY, startup_geometry
+    from resources.prepared_tree import lock, save_manifest
 
     geometry = None
     image_docs = {}

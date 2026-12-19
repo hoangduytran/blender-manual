@@ -14,17 +14,17 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import stat
-import tempfile
 from common.constants import (
-    ENV_FLAG_ON, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, FILE_ENCODING, RST_SOURCE_DIR, mihr_document_limit,
+    COMPACT_JSON_SEPARATORS, ENV_FLAG_ON, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, FILE_ENCODING, JSON_LINE_END, JSON_SUFFIX,
+    MO_SUFFIX, RST_SOURCE_DIR, mihr_document_limit,
 )
-from common.durability import sync_directory, sync_fd
+from common import durability
+from common.utils import canonical_json
 from translations import pending_invalidations as pending
 from translations.compiler_keys import (
     CACHE_VERSION, ORPHAN, CacheKey, ChangeKey, CompilationMode, MutationKind, PendingStateKey, ReceiptField,
     ReceiptStatus, RecoveryKey,
 )
-from translations.private_git import COMPACT_JSON_SEPARATORS
 
 SCHEMA = 1
 INPUT = 'receipt_input_signature'
@@ -39,8 +39,6 @@ RECOVERY_SHARDS = 'recovery_baseline_shards'
 PENDING_MO = 'pending_mo_signature'
 _ACTIVE = ContextVar('compiler_receipt', default=None)
 RECEIPT_SUFFIX = '.compile-receipt.json'
-MO_SUFFIX = '.mo'
-JSON_LINE_END = '\n'
 # Path segments a shard slug must not contain (empty, current or parent folder),
 # and characters it must not contain (a Windows separator, a NUL).
 _UNSAFE_SLUG_SEGMENTS = frozenset({'', os.curdir, os.pardir})
@@ -50,7 +48,6 @@ _POSIX_SEPARATOR = '/'
 _RECORD_NAME_DIGEST_LENGTH = 32
 # Name of an unresolved-reference record: ``<language>.unresolved-<digest>.json``.
 _UNRESOLVED_RECORD_INFIX = '.unresolved-'
-_JSON_SUFFIX = '.json'
 # Receipt ``render_status``: the compiler never acknowledges rendering.
 _RENDER_NOT_TRACKED = 'not_tracked'
 
@@ -110,17 +107,8 @@ class RecoveryStatus(StrEnum):
     NORMAL = 'normal'
 
 
-def _compact_json(value, **options):
-    """Compact ASCII JSON text (no spaces), as receipts and records are written."""
-    return json.dumps(value, ensure_ascii=True, separators=COMPACT_JSON_SEPARATORS, **options)
-
-
 def input_signature(path):
-    return _file_signature(path.stat())
-
-
-def _file_signature(st):
-    return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+    return list(durability.file_stamp(path.stat()))
 
 
 def receipt_path(cfg):
@@ -134,24 +122,6 @@ def safe_slug(slug):
     has_unsafe_segment = any(part in _UNSAFE_SLUG_SEGMENTS for part in slug.split(_POSIX_SEPARATOR))
     has_unsafe_character = any(character in slug for character in _UNSAFE_SLUG_CHARACTERS)
     return not has_unsafe_segment and not has_unsafe_character
-
-
-def durable_json(path, value):
-    """Atomic replace with file fsync; directory fsync where supported."""
-    data = (_compact_json(value, sort_keys=True) + JSON_LINE_END).encode()
-    if path.is_symlink():
-        raise RuntimeError(f'Linked compiler receipt refused: {path}')
-    if path.is_file() and path.read_bytes() == data:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix=path.name+'.', dir=path.parent)
-    try:
-        with os.fdopen(fd, 'wb') as f:
-            f.write(data); f.flush(); sync_fd(f.fileno())
-        os.replace(name, path)
-        fsync_directory(path.parent)
-    finally:
-        Path(name).unlink(missing_ok=True)
 
 
 UNRESOLVED_RECORD_VERSION = 1
@@ -240,7 +210,7 @@ def reference_scope(cfg):
 
 
 def unresolved_record_name(language, digest):
-    return f'{language}{_UNRESOLVED_RECORD_INFIX}{digest[:_RECORD_NAME_DIGEST_LENGTH]}{_JSON_SUFFIX}'
+    return f'{language}{_UNRESOLVED_RECORD_INFIX}{digest[:_RECORD_NAME_DIGEST_LENGTH]}{JSON_SUFFIX}'
 
 
 def _file_identity(path):
@@ -276,7 +246,7 @@ def write_unresolved(cfg, rows):
     for row in rows:
         counts[scope.classify(row[UnresolvedKey.REFERENCE])] += 1
     record = {UnresolvedKey.VERSION: UNRESOLVED_RECORD_VERSION, UnresolvedKey.ROWS: rows}
-    data = (_compact_json(record, sort_keys=True) + JSON_LINE_END).encode()
+    data = canonical_json(record) + JSON_LINE_END.encode()
     digest = hashlib.sha256(data).hexdigest()
     name = unresolved_record_name(cfg.language, digest)
     path = cfg.cache_dir / name
@@ -288,7 +258,10 @@ def write_unresolved(cfg, rows):
         read = len(existing)
         reused = hashlib.sha256(existing).hexdigest() == digest
     if not reused:
-        _durable_bytes(path, data)
+        if path.is_symlink():
+            raise RuntimeError(f'Linked compiler record refused: {path}')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        durability.replace_file(path, data)
     summary = {UnresolvedKey.RECORD: name, UnresolvedKey.SHA256: digest, UnresolvedKey.COUNT: len(rows),
                UnresolvedKey.BYTES: len(data), UnresolvedKey.CLASSES: counts,
                UnresolvedKey.PARTIAL_SCOPE: scope.partial,
@@ -330,28 +303,10 @@ def retire_unresolved(cfg, keep):
     """
     keep = {keep} if isinstance(keep, str) else set(keep)
     prefix = f'{cfg.language}{_UNRESOLVED_RECORD_INFIX}'
-    for path in cfg.cache_dir.glob(f'{prefix}*{_JSON_SUFFIX}'):
+    for path in cfg.cache_dir.glob(f'{prefix}*{JSON_SUFFIX}'):
         is_superseded_record = path.name not in keep and not path.is_symlink() and path.is_file()
         if is_superseded_record:
             path.unlink()
-
-
-def _durable_bytes(path, data):
-    if path.is_symlink():
-        raise RuntimeError(f'Linked compiler record refused: {path}')
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
-    try:
-        with os.fdopen(fd, 'wb') as f:
-            f.write(data); f.flush(); sync_fd(f.fileno())
-        os.replace(name, path)
-        fsync_directory(path.parent)
-    finally:
-        Path(name).unlink(missing_ok=True)
-
-
-def fsync_directory(path):
-    sync_directory(path)
 
 
 # Receipt fields that hold lists of shard slugs.
@@ -493,7 +448,7 @@ class Receipt:
                 is_unlinked_regular_file = path.resolve() == path and stat.S_ISREG(st.st_mode)
                 if not is_unlinked_regular_file:
                     raise RuntimeError(f'Invalid compiler shard refused: {path}')
-                return _file_signature(st)
+                return list(durability.file_stamp(st))
             return input_signature(path)
         except FileNotFoundError:
             return None
@@ -548,7 +503,7 @@ class Receipt:
         self.prepared_state = pending.prepare(self.state, raw_hash,
             self.planned | self.recovery)
         retained = {INCREMENTAL_RECOVERY: self.previous_recovery} if self.previous_recovery else {}
-        durable_json(self.path, dict(self.base(), status=ReceiptStatus.PREPARED.value, **retained,
+        durability.durable_json(self.path, dict(self.base(), status=ReceiptStatus.PREPARED.value, **retained,
                          **{pending.FIELD: self.prepared_state},
                          compilation_mode=mode, input_fingerprint=raw_hash,
                          affected_documents=sorted(self.planned - {ORPHAN}),
@@ -633,7 +588,7 @@ class Receipt:
                    effective_document_translations_changed=None if docs is None else bool(docs),
                    affected_documents=sorted(affected),
                    unconsumed_intent_documents=sorted(state[PendingStateKey.PENDING]),
-                   mo_shards={k:sorted(v) for k,v in self.mutations.items()},
+                   **{ReceiptField.MO_SHARDS.value: {k: sorted(v) for k, v in self.mutations.items()}},
                    unresolved_source_references=write_unresolved(self.cfg, cache.get(UNRESOLVED, [])),
                    recovery_status=recovery_status.value,
                    reconciliation_required=bool(self.recovery or self.old is None))
@@ -649,7 +604,7 @@ class Receipt:
             rec[INCREMENTAL_RECOVERY] = recovery
         elif scoped_changes is not None:
             rec[CACHE_DEFERRED] = True
-        durable_json(self.path, rec)
+        durability.durable_json(self.path, rec)
         unresolved = rec[ReceiptField.UNRESOLVED_SOURCE_REFERENCES]
         retire_unresolved(self.cfg, {unresolved[UnresolvedKey.RECORD], self.previous_unresolved} - {None})
         print(_RECEIPT_LOG_PREFIX + json.dumps({
@@ -677,7 +632,7 @@ def active(): return _ACTIVE.get()
 
 def search_fingerprint(entries):
     fingerprint = hashlib.sha256()
-    encode = json.JSONEncoder(ensure_ascii=True, separators=(',', ':')).encode
+    encode = json.JSONEncoder(ensure_ascii=True, separators=COMPACT_JSON_SEPARATORS).encode
     for entry in entries:
         fingerprint.update(encode(vars(entry)).encode())
     return fingerprint.hexdigest()

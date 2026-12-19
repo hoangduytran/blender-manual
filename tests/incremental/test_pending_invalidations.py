@@ -17,6 +17,7 @@ import json,os,sys
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,sys.argv[1])
+from common import durability
 from translations import compiler_receipt as r,pending_invalidations as p
 root=Path(sys.argv[2]);lang,op,mode=sys.argv[3:6]; raw=sys.argv[6]
 cfg=SimpleNamespace(language=lang,po_path=root/(lang+'.po'),cache_dir=root/'cache',shard_lc_dir=root/(lang+'-mo'))
@@ -39,7 +40,7 @@ if op=='compile':
                     existed=path.exists();slug=r.before_mutation(path);path.write_bytes(data)
                     r.record_mutation('modified' if existed else 'created',slug)
                     if mode=='die_mo': os._exit(79)
-            new=tx.before_cache(new);r.durable_json(cp,new)
+            new=tx.before_cache(new);durability.durable_json(cp,new)
             if mode=='die_cache': os._exit(79)
         else: new=old
         tx.finish(new)

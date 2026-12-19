@@ -29,11 +29,12 @@ import time
 from enum import StrEnum
 from itertools import count
 
+from common.constants import COMPACT_JSON_SEPARATORS
+
 
 ENV_SERVING_TRACE = 'BF_LIVEHTML_SERVING_TRACE'
 # Seconds between background flushes of buffered events.
 FLUSH_INTERVAL_SECONDS = .2
-TRACE_JSON_SEPARATORS = (',', ':')
 TRACE_LINE_END = '\n'
 
 
@@ -96,7 +97,7 @@ class _Tracer:
             events, self.events = self.events, []
         if events:
             with open(self.path, 'a', encoding='utf-8') as stream:
-                stream.write(''.join(json.dumps(event, separators=TRACE_JSON_SEPARATORS) + TRACE_LINE_END
+                stream.write(''.join(json.dumps(event, separators=COMPACT_JSON_SEPARATORS) + TRACE_LINE_END
                                      for event in events))
 
     def _drain(self):

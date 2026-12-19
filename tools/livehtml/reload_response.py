@@ -2,6 +2,8 @@
 from hashlib import sha256
 from http import HTTPStatus
 from os import fstat
+
+from common.durability import file_stamp
 from pathlib import Path
 from urllib.parse import unquote
 from livehtml.http_names import (
@@ -76,8 +78,7 @@ def resource_token(build_dir, code):
 def serve_revalidated_asset(handler, path, content_type):
     try:
         with open(path, 'rb') as stream:
-            stat = fstat(stream.fileno())
-            identity = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+            identity = file_stamp(fstat(stream.fileno()))
             tag = '"' + sha256(repr(identity).encode()).hexdigest() + '"'
             validators = {value.strip().removeprefix(WEAK_ETAG_PREFIX)
                           for value in handler.headers.get(HttpHeader.IF_NONE_MATCH, '').split(ETAG_LIST_SEPARATOR)}

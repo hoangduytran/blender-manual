@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
+from common.constants import MS_PER_SECOND
+
 
 # Sphinx's own search index file in the output directory.
 NATIVE_INDEX = 'searchindex.js'
@@ -20,7 +22,8 @@ NS_PER_US = 1_000
 NATIVE_BASELINE_VERSION = 1
 # A staged file takes the permission bits of the file it replaces.
 PERMISSION_BITS = 0o777
-MS_PER_SECOND = 1000
+# Docutils node attribute Sphinx's Locale transform sets on a translated node.
+TRANSLATED_ATTRIBUTE = 'translated'
 # Decimal places of the millisecond figures in timing reports.
 TIMING_DECIMALS = 1
 
@@ -55,7 +58,7 @@ class TimingMetric(StrEnum):
 
 
 class FileVersion(NamedTuple):
-    """Named view of a file version stamp (``mihr_reconciliation._version``).
+    """Named view of a file version stamp (``common.durability.file_stamp``).
 
     The stamp itself stays a list, because it is stored in JSON and compared
     with stored lists; this view only names its positions.

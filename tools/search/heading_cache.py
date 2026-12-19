@@ -9,20 +9,17 @@ import fcntl
 import hashlib
 import json
 import os
-import tempfile
 from enum import StrEnum
 from pathlib import Path
 
-from common.constants import RST_SUFFIX
+from common.constants import COMPACT_JSON_SEPARATORS, LOCK_FILE_MODE, LOCK_SUFFIX, RST_SUFFIX
+from common.durability import file_stamp, replace_file
 
-LOCK_SUFFIX = '.lock'
-LOCK_FILE_MODE = 0o600
 CACHE_FILENAME = '.stage7-search-sections.json'
 CACHE_TEMP_PREFIX = '.stage7-sections-'
 DIRECTORY_SUFFIX = '/'
 PARENT_DIRECTORY = '..'
 RST_GLOB = '*' + RST_SUFFIX
-COMPACT_JSON_SEPARATORS = (',', ':')
 
 
 class CacheField(StrEnum):
@@ -58,8 +55,7 @@ def _is_safe_dirty_path(rel, is_directory):
 
 
 def identity(p):
-    s = p.stat()
-    return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns]
+    return list(file_stamp(p.stat()))
 
 
 def cached_sections(rst_root, cache_path, scanner, section_type, *, version, dirty=None):
@@ -138,13 +134,8 @@ def cached_sections(rst_root, cache_path, scanner, section_type, *, version, dir
         new = {CacheField.ROOT: str(rst_root), CacheField.VERSION: version, CacheField.FILES: files}
         needs_write = old != new or not cache_path.is_file()
         if needs_write:
-            fd, tmp = tempfile.mkstemp(prefix=CACHE_TEMP_PREFIX, dir=cache_path.parent)
-            try:
-                with os.fdopen(fd,'w',encoding='utf-8') as out:
-                    json.dump(new,out,ensure_ascii=False,sort_keys=True,separators=COMPACT_JSON_SEPARATORS)
-                os.replace(tmp,cache_path)
-            finally:
-                Path(tmp).unlink(missing_ok=True)
+            data = json.dumps(new, ensure_ascii=False, sort_keys=True, separators=COMPACT_JSON_SEPARATORS)
+            replace_file(cache_path, data.encode('utf-8'), durable=False, prefix=CACHE_TEMP_PREFIX)
         metrics = {ScanMetric.SCANNED: scanned, ScanMetric.REUSED: reused, ScanMetric.FILES: len(files),
                    ScanMetric.FULL_METADATA_SCAN: not incremental}
         print('STAGE7 search_sections '+json.dumps(metrics),flush=True)

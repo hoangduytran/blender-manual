@@ -16,21 +16,21 @@ from typing import TYPE_CHECKING
 from sphinx.search import js_index
 
 from common.constants import (
+    MO_SUFFIX, MS_PER_SECOND,
     ENV_FLAG_ON, ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_POOL,
     mihr_document_limit,
 )
-from common.durability import sync_fd
+from common.durability import file_version, previous_version, sync_directory, sync_fd
 from livehtml.serving import serving_call
 from translations import environment_authority as authority
 from translations.compiler_keys import ChangeKey
-from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
     gains_reading_hint, has_repeat_extension,
     _baseline_current, _index_terms, pickle_doctree, _replace_leaves, repeat_unchanged,
     verified_repeat,
 )
 from translations.mihr_keys import (
-    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, MS_PER_SECOND, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TIMING_DECIMALS, BaseKey,
+    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TIMING_DECIMALS, BaseKey,
     FileVersion, InputKey, NativeBaseline, OutputKey, PinKey, SearchIndexKey, TimingMetric, elapsed_ms,
 )
 from translations.mihr_multi_occurrences import prepare_document
@@ -38,7 +38,6 @@ from translations.mihr_multi_proof import MULTI_VERSION, _versions
 from translations.mihr_profile import RenderProfile
 from translations.mihr_paragraph_group import is_message
 from translations.po_delta import MAX_CHANGES
-from translations.mihr_reconciliation import _MO_SUFFIX, _previous_version, _version
 from translations.pending_invalidations import RenderTicket
 
 if TYPE_CHECKING:  # annotations only: importing Sphinx's application here would be circular at runtime
@@ -249,17 +248,17 @@ def _write_stage(path, destination, writer, profile):
 
 
 def _publish(stage, target, before):
-    is_same_destination = _version(target) == before
+    is_same_destination = file_version(target) == before
     if not is_same_destination or stage.stat().st_dev != FileVersion(*before).device:
         raise RuntimeError(f'Unexpected destination revision for {target}')
     os.replace(stage, target)
-    return _version(target)
+    return file_version(target)
 
 
 def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, synchronized, browser):
     paths = proof.routes[doc]
     update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths[OutputKey.HTML],
-                              proof.cfg.shard_lc_dir / (doc + _MO_SUFFIX), baseline[BaseKey.PARAGRAPHS], changes,
+                              proof.cfg.shard_lc_dir / (doc + MO_SUFFIX), baseline[BaseKey.PARAGRAPHS], changes,
                               browser=browser, profile=profile)
     with profile.span('replace_doctree_leaves', doc=doc):
         if update is None or not _replace_leaves(app, update, app.env.doc2path(doc), doc):
@@ -498,7 +497,7 @@ def _targets_unchanged(app, proof, direct, documents, environment) -> bool:
         return False
     if _versions(proof.routes) != documents:
         return False
-    return _previous_version(proof.environment) == environment
+    return previous_version(proof.environment) == environment
 
 
 def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser: bool, started: float,
@@ -748,7 +747,7 @@ def _publish_files(app, proof, prepared: _Prepared, staged: Path, index_path: Pa
     for parent in {proof.environment.parent, index_path.parent} | {
         path.parent for files in proof.routes.values() for path in files.values()
     }:
-        fsync_directory(parent)
+        sync_directory(parent)
     proof.check_inputs(app)
     if not _targets_unchanged(app, proof, direct, after, environment):
         raise RuntimeError('Files changed before multi-document verification')

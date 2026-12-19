@@ -11,7 +11,7 @@ from pathlib import Path
 import shutil
 import tempfile
 from common.constants import FILE_ENCODING
-from common.durability import sync_directory, sync_fd
+from common.durability import file_stamp, replace_file, sync_fd
 from resources.resource_names import JSON_INDENT
 
 _STAGING_LINK_NAME = 'link'
@@ -58,17 +58,20 @@ def inventory(root: Path, *, flatten: bool) -> dict[str, Path]:
 
 
 def signature(path: Path) -> list[int]:
-    s = path.stat()
-    return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns]
+    return list(file_stamp(path.stat()))
 
 
 def atomic_copy(src: Path, dst: Path, *, scratch: Path | None = None) -> None:
     """Copy *src* to *dst* atomically, its data durable before the rename.
 
-    A copy is reused later by its signature alone (``.images.json``), so its
-    bytes must be on storage before the name points at them. The caller
-    syncs the directory once for a whole copy pass, before its manifest
-    (:func:`prepare`).
+    A copy is reused later by its signature alone (the shared manifest), so
+    its bytes must be on storage before the name points at them. The
+    directory entry is not synced: every reuse re-verifies the copy's own
+    signature against the manifest (``prepared_tree.sync_shared``, and
+    ``_verify_shared_files`` for read-only consumers; the actual-static
+    worker compares contents), so a rename lost with its unsynced directory
+    leaves the previous file or none, which the next preparation copies
+    again (``SharedCopyRecoveryTests``).
     """
     dst.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=dst.parent if scratch is None else scratch, delete=False) as f:
@@ -87,16 +90,7 @@ def atomic_copy(src: Path, dst: Path, *, scratch: Path | None = None) -> None:
 
 def atomic_json(dst: Path, value: dict) -> None:
     """Write a manifest atomically and durably: the English renderer and later runs trust it."""
-    with tempfile.NamedTemporaryFile(mode='w', encoding=FILE_ENCODING, dir=dst.parent, delete=False) as f:
-        tmp = Path(f.name)
-        json.dump(value, f, sort_keys=True, indent=JSON_INDENT)
-        f.flush()
-        sync_fd(f.fileno())
-    try:
-        os.replace(tmp, dst)
-        sync_directory(dst.parent)
-    finally:
-        tmp.unlink(missing_ok=True)
+    replace_file(dst, json.dumps(value, sort_keys=True, indent=JSON_INDENT).encode(FILE_ENCODING))
 
 
 def remove_owned(path: Path) -> None:

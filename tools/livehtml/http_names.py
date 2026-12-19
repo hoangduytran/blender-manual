@@ -69,5 +69,3 @@ WEAK_ETAG_PREFIX = "W/"
 ANY_ETAG = "*"
 # Separator between entity tags in an If-None-Match list.
 ETAG_LIST_SEPARATOR = ","
-# Compact JSON separators used for every payload sent to the browser.
-COMPACT_JSON_SEPARATORS = (",", ":")

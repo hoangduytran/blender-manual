@@ -32,6 +32,7 @@ from resources.resource_names import (
 )
 from common.build_config import SphinxSetting, project_layout
 from common.constants import (
+    ENVIRONMENT_PICKLE,
     DOCTREES_DIRNAME, ENV_FLAG_ON, FILE_ENCODING, HTML_BUILDER_NAME, HTML_SUFFIX, LC_MESSAGES, SphinxEvent,
 )
 from common.launcher_command import LauncherCommand
@@ -58,7 +59,6 @@ KEY_PACKAGES = ('Sphinx', 'furo', 'sphinx-basic-ng', 'sphinx-copybutton', 'Pygme
 IO_FAILURE_MARKERS = ('failed to copy', 'cannot copy static', 'error writing file', 'no space left')
 # Opened by Sphinx only when it reads documents or its environment cache.
 DOCUMENT_SUFFIXES = frozenset({'.rst', '.doctree'})
-ENVIRONMENT_PICKLE = 'environment.pickle'
 _FURO_DARK_MARKERS = ('prefers-color-scheme: dark', 'body[data-theme="dark"]')
 _URL_SCHEME_SEPARATOR = '://'
 _CURRENT_PAGE = '#'
@@ -318,8 +318,10 @@ def worker(repo, scratch, code, physical_file):
     worker_marker = scratch/WORKER_MARKER
     is_owned_scratch = (scratch.parent == repo and scratch.name.startswith(SCRATCH_PREFIX)
                         and not scratch.is_symlink() and worker_marker.is_file() and not worker_marker.is_symlink())
+    if not is_owned_scratch:
+        raise RuntimeError('Unexpected actual-static scratch scope')
     is_expected_input = physical_file.resolve() == scratch/PHYSICAL_FILENAME and language_codes([code])[-1] == code
-    if not (is_owned_scratch and is_expected_input):
+    if not is_expected_input:
         raise RuntimeError('Unexpected actual-static scratch scope')
     physical=json.loads(physical_file.read_text())
     out=scratch/code; static=out/STATIC_DIR; doctrees=scratch/DOCTREES_DIRNAME/code
@@ -452,7 +454,7 @@ def main():
     parser.add_argument('--languages',default=DEFAULT_ACTUAL_LANGUAGES)
     parser.add_argument('--refresh-generated',action='store_true')
     args=parser.parse_args()
-    from livehtml.watcher import session
+    from resources.prepared_tree import session
     with session(repo):
         print(json.dumps(prepare_actual(repo,split_languages(args.languages),refresh=args.refresh_generated),
                          indent=JSON_INDENT))

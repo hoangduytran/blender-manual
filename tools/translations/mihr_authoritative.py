@@ -21,14 +21,14 @@ from translations.mihr_parse import translated_paragraph, translating
 from sphinx.util.docutils import LoggingReporter
 from sphinx.util.i18n import format_date
 
-from common.constants import ManualExtension, RepeatableEnv
-from common.durability import sync_fd
-from translations.compiler_receipt import fsync_directory, safe_slug
+from common.constants import HTML_SUFFIX, ManualExtension, RepeatableEnv
+from common.durability import file_version, sync_directory, sync_fd
+from translations.compiler_receipt import safe_slug
 from translations.mihr_keys import (
     MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, BaseKey, SearchIndexKey, FileVersion, InputKey, NativeBaseline, OutputKey,
     ProofKey, TimingMetric, elapsed_ms,
 )
-from translations.mihr_reconciliation import _inputs, _source_names, source_versions, _version
+from translations.mihr_reconciliation import _inputs, _source_names, source_versions
 
 
 class _PreviewExtension(StrEnum):
@@ -68,7 +68,6 @@ _LAST_UPDATED = 'last_updated'
 _NO_SEARCH_METADATA = frozenset({'no-search', 'nosearch'})
 # The term maps an ``IndexBuilder`` aliases from the environment.
 _INDEXER_MAPS = ('_titles', '_filenames', '_mapping', '_title_mapping', '_all_titles', '_index_entries')
-_HTML_SUFFIX = '.html'
 
 
 def _footer(app):
@@ -139,11 +138,11 @@ def qa_artifacts(app):
 
 
 def _qa_versions(app, out: Path) -> dict:
-    return {name: _version(out / name) for name in qa_artifacts(app)}
+    return {name: file_version(out / name) for name in qa_artifacts(app)}
 
 
 def _index_version(app, out: Path):
-    return _version(out / NATIVE_INDEX) if app.builder.search else None
+    return file_version(out / NATIVE_INDEX) if app.builder.search else None
 
 
 def native_baseline(app, dependent_html):
@@ -184,7 +183,7 @@ def _baseline_current(app, stored):
             return False
         if baseline.footer != _footer(app):
             return False
-        current_dependents = {doc: _version(out / (doc + _HTML_SUFFIX)) for doc in dependents}
+        current_dependents = {doc: file_version(out / (doc + HTML_SUFFIX)) for doc in dependents}
         if dependents != current_dependents:
             return False
         if baseline.qa != _qa_versions(app, out):
@@ -301,7 +300,7 @@ def _index_data(app, doc, tree, stream):
 
 def _write_owned(path, before, write):
     """Atomically replace an owned output whose old version is known."""
-    if _version(path) != before:
+    if file_version(path) != before:
         raise RuntimeError(f'MIHR output changed while preparing {path}')
     mode = path.stat().st_mode & PERMISSION_BITS
     with NamedTemporaryFile(dir=path.parent, prefix='.' + path.name + '.', delete=False) as target:
@@ -312,10 +311,10 @@ def _write_owned(path, before, write):
             target.flush()
             sync_fd(target.fileno())
             target.close()
-            if _version(path) != before:
+            if file_version(path) != before:
                 raise RuntimeError(f'MIHR output changed before publication: {path}')
             os.replace(stage, path)
-            return _version(path)
+            return file_version(path)
         finally:
             stage.unlink(missing_ok=True)
 
@@ -409,7 +408,7 @@ def _proof_still_current(app, proof, after, direct) -> bool:
         return False
     if proof.sources != source_versions(proof.cfg.srcdir, _source_names(app, proof.cfg, proof.doc)):
         return False
-    if after != {key: _version(path) for key, path in proof.outputs.items()}:
+    if after != {key: file_version(path) for key, path in proof.outputs.items()}:
         return False
     return _baseline_current(app, direct)
 
@@ -469,7 +468,7 @@ def reconcile_fragment(app, fragment, directory):
     env_ready = time.perf_counter()
 
     for parent in {path.parent for path in proof.outputs.values()} | {index_path.parent}:
-        fsync_directory(parent)
+        sync_directory(parent)
     direct = replace(baseline, index=index).to_dict()
     if not _proof_still_current(app, proof, after, direct):
         raise RuntimeError('Inputs or durable files changed during authoritative MIHR')

@@ -13,7 +13,7 @@ from sphinx.util.docutils import docutils_namespace, patch_docutils
 
 import test_gettext_identity_native as base
 from translations import environment_authority as authority
-from translations.mihr_reconciliation import _version
+from common.durability import file_version
 
 
 CONF = (
@@ -104,7 +104,7 @@ def test_guarded_root_rebuilds_a_fresh_native_environment(workspace, kind):
 
 def test_verified_seed_is_the_only_pickle_the_guard_loads(workspace):
     authority.mark(workspace.cfg.doctree_dir)
-    seed = json.dumps(_version(workspace.pickle))
+    seed = json.dumps(file_version(workspace.pickle))
     with patch.dict(os.environ, {authority.NATIVE_SEED: seed}):
         fresh, _ = workspace.build()
     assert fresh is False

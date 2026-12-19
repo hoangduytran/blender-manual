@@ -1,11 +1,8 @@
-"""PO file reader backed by sphinx_intl.catalog.load_po.
+"""PO file reader backed by sphinx_intl.catalog.load_po (through ``common.po_catalog``, the one PO reader and writer).
 
 sphinx_intl's load_po pre-reads the file to detect the charset from the
 Catalog's ``Content-Type`` header entry, then re-reads with that charset —
 identical to how sphinx-intl itself handles PO files during doc builds.
-
-dump_po (sphinx_intl.catalog.dump_po) is re-exported for callers that
-need to write updated PO files back to disk.
 """
 
 from __future__ import annotations
@@ -13,8 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sphinx_intl.catalog import load_po
 from common.constants import DOT_SLASH, EMPTY_STRING  # type: ignore[import-not-found]
+from common.po_catalog import load_po  # type: ignore[import-not-found]
 
 
 @dataclass

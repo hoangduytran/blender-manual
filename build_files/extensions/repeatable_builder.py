@@ -24,7 +24,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import enum
-import os
 import sys
 from pathlib import Path
 import uuid
@@ -71,13 +70,13 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     REPEATABLE_EXTENSION,
     REPEATABLE_FILE_CONF,
     REPEATABLE_PO_FORMAT,
-    TEMP_SUFFIX,
     RepeatableConf,
     RepeatableEnv,
     RepeatableFile,
     SphinxEvent,
 )
 
+from common.durability import OPEN_FILE_MODE, replace_file  # type: ignore[import-not-found]  # noqa: E402
 from common.po_catalog import write_po_atomic  # type: ignore[import-not-found]  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -481,15 +480,9 @@ def _report_hint_mismatches(app, records_by_doc: dict) -> None:
 
 
 def _write_text_atomic(text: str, path: Path) -> None:
-    """Write *text* to *path* via a temp sibling + os.replace."""
+    """Write *text* to *path* through a uniquely named temporary sibling (not durable: a QA report)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.parent / (path.name + TEMP_SUFFIX)
-    try:
-        tmp_path.write_text(text, encoding=FILE_ENCODING)
-        os.replace(tmp_path, path)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    replace_file(path, text.encode(FILE_ENCODING), durable=False, mode=OPEN_FILE_MODE)
 
 
 # ---------------------------------------------------------------------------

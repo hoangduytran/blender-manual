@@ -35,12 +35,12 @@ import typing
 from repeatable_extract import record_sort_key
 from repeatable_record import RepeatableRecord  # type: ignore[import-not-found]
 
+from common.constants import COMPACT_JSON_SEPARATORS  # type: ignore[import-not-found]
 from common.semantic_identity import message_key  # type: ignore[import-not-found]
 
 REPEAT_JSON_SCHEMA_VERSION = 1
 OCCURRENCE_ID_HEX_LENGTH = 16   # hex digits of the SHA-1 kept as an occurrence id
 _JSON_ENCODING = "utf-8"
-_COMPACT_SEPARATORS = (",", ":")
 
 
 class JsonKey(StrEnum):
@@ -75,7 +75,7 @@ _TYPES = {name: _RECORD_TYPES[_HTML_PAGE if name == PAGE_FIELD else name] for na
 
 def _dumps(value) -> bytes:
     return json.dumps(value, ensure_ascii=False, sort_keys=True,
-                      separators=_COMPACT_SEPARATORS).encode(_JSON_ENCODING) + b"\n"
+                      separators=COMPACT_JSON_SEPARATORS).encode(_JSON_ENCODING) + b"\n"
 
 
 def _source_order(record: RepeatableRecord) -> tuple:
@@ -100,7 +100,7 @@ def occurrence_ids(docname: str, records) -> list[str]:
     seen: dict[str, int] = {}
     for index, record in sorted(enumerate(records), key=lambda item: _source_order(item[1])):
         key = message_key(record.msgid)
-        payload = json.dumps([docname, key, seen.get(key, 0)], ensure_ascii=True, separators=_COMPACT_SEPARATORS)
+        payload = json.dumps([docname, key, seen.get(key, 0)], ensure_ascii=True, separators=COMPACT_JSON_SEPARATORS)
         seen[key] = seen.get(key, 0) + 1
         ids[index] = sha1(payload.encode()).hexdigest()[:OCCURRENCE_ID_HEX_LENGTH]
     result = [ids[index] for index in range(len(records))]

@@ -189,7 +189,7 @@ The implementation addresses the legacy problems as follows.
 7. Publish a consistent per-language state.
 
    A POSIX advisory lock serializes concurrent compiler runs for one language.
-   ``_atomic_write_bytes()`` uses ``mkstemp`` followed by ``os.replace()`` for
+   ``common.durability.replace_file()`` uses ``mkstemp`` followed by ``os.replace()`` for
    MO shards and cache data; ``_write_po_snapshot()`` uses the same temporary
    file and replace pattern. In both full and partial paths, the calls are
    ordered as shard updates, legacy-MO removal, snapshot write, then cache
@@ -246,11 +246,10 @@ import fcntl      # POSIX advisory file lock (LOCK_EX) -- serialises concurrent 
 import hashlib    # blake2b for the semantic hash; sha256 for the raw-bytes tier.
 import io         # BytesIO for in-memory shard composition (byte-compare before write).
 import json
-import os         # os.utime (mtime stamping), os.replace (atomic rename), os.fdopen.
+import os         # os.utime (mtime stamping), os.environ.
 import pickle     # tiered-cache file format (mtime + hashes + old_map).
 from functools import cached_property
 import sys        # sys.stderr / sys.exit / __name__ entry point.
-import tempfile   # mkstemp / NamedTemporaryFile for atomic writes to .mo, .hash, .cache.
 import time       # tier-4 wall-time logging.
 import dataclasses  # dataclasses.replace() on the frozen build config
 from dataclasses import dataclass, replace
@@ -295,7 +294,7 @@ _CACHE_COMPAT_VERSIONS = {CACHE_VERSION}
 _NO_SOURCE_EVENTS = "[]"
 _FOLDER_EVENT_SUFFIX = "/"
 from common.constants import ENV_FLAG_ON, RST_SUFFIX  # noqa: E402
-from common.durability import sync_fd  # noqa: E402
+from common import durability  # noqa: E402
 from common.po_catalog import write_po_atomic  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
@@ -435,12 +434,12 @@ class ShardRunConfig:
 
 
 # All PO/MO I/O lives behind these two imports.
-#   - sphinx_intl.catalog.load_po: thin wrapper over babel that matches the
+#   - sphinx_intl.catalog.load_po (via common.po_catalog): thin wrapper over babel that matches the
 #     rest of this repo's translation tooling (see tools/translations/update_po.py).
 #   - babel.messages.mofile.write_mo: sphinx-intl does not expose a .mo
 #     writer, so we fall back to babel directly for the binary catalog.
 try:
-    from sphinx_intl.catalog import load_po
+    from common.po_catalog import load_po
     from babel.messages.mofile import write_mo
 except ImportError as exc:
     # Hard fail with a precise install hint -- the script is useless without these.
@@ -678,7 +677,7 @@ def retire_po_snapshot(config_record: ShardRunConfig) -> None:
     path = config_record.snapshot_path
     if path.is_file() and not path.is_symlink():
         path.unlink()
-        _receipt.fsync_directory(path.parent)
+        durability.sync_directory(path.parent)
 
 
 def _publish_po_snapshot(config_record, catalog, source_bytes: bytes | None) -> None:
@@ -689,10 +688,8 @@ def _publish_po_snapshot(config_record, catalog, source_bytes: bytes | None) -> 
     durable = receipt is not None and receipt.replacing_recovery
     if source_bytes is None:
         _write_po_snapshot(catalog, config_record.snapshot_path, durable=durable)
-    elif durable:
-        _atomic_write_bytes(config_record.snapshot_path, source_bytes, durable=True)
     else:
-        _atomic_write_bytes(config_record.snapshot_path, source_bytes)
+        durability.replace_file(config_record.snapshot_path, source_bytes, durable=durable)
 
 
 def _changed_msgids_vs_snapshot(current_catalog, snapshot_catalog) -> set[str]:
@@ -787,38 +784,6 @@ def _touch_rsts_for_snapshot_diff(
 
 
 # ---------------------------------------------------------------------------
-# Atomic file writes -- so a crash mid-write never leaves a torn .mo / .hash.
-# ---------------------------------------------------------------------------
-
-def _atomic_write_bytes(path: Path, data: bytes, *, durable: bool = False, sync_parent: bool = True) -> None:
-    """Write `data` to `path` atomically via tempfile + os.replace.
-
-    os.replace is atomic on POSIX (single rename(2) syscall), so readers
-    either see the old file or the new file -- never a half-written one.
-    The tempfile lives in the same directory as the target so the rename
-    cannot cross filesystem boundaries (which would defeat atomicity).
-    """
-    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-            if durable:
-                f.flush()
-                sync_fd(f.fileno())
-        os.replace(tmp, path)
-        if durable and sync_parent:
-            _receipt.fsync_directory(path.parent)
-    except Exception:
-        # On any failure (write error, permission, disk full), clean up the
-        # tempfile so it does not get gitignore-leaked or confuse a later run.
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-
-
-# ---------------------------------------------------------------------------
 # Tiered cache: mtime+size -> raw sha256 -> semantic blake2b -> slow path.
 # Cache file lives at <po>.cache and contains a single pickled dict.
 # ---------------------------------------------------------------------------
@@ -903,10 +868,7 @@ def _write_cache(cache_path: Path, payload: dict) -> None:
         if receipt is not None and cache_path == receipt.cfg.cache_path:
             payload = receipt.before_cache(payload)
         data = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
-        if receipt is not None and receipt.replacing_recovery:
-            _atomic_write_bytes(cache_path, data, durable=True)
-        else:
-            _atomic_write_bytes(cache_path, data)
+        durability.replace_file(cache_path, data, durable=receipt is not None and receipt.replacing_recovery)
         if receipt is not None and cache_path == receipt.cfg.cache_path:
             receipt.committed = payload
     except Exception as exc:
@@ -1153,10 +1115,7 @@ def _write_shard_if_changed(target: Path, new_bytes: bytes, *, durable: bool = F
     target.parent.mkdir(parents=True, exist_ok=True)
     existed = target.is_file()
     slug = _receipt.before_mutation(target)
-    if durable:
-        _atomic_write_bytes(target, new_bytes, durable=True, sync_parent=sync_parent)
-    else:
-        _atomic_write_bytes(target, new_bytes)
+    durability.replace_file(target, new_bytes, durable=durable, sync_parent=sync_parent)
     _receipt.record_mutation(MutationKind.MODIFIED if existed else MutationKind.CREATED, slug)
     return True
 
@@ -2035,7 +1994,10 @@ def _main_shard(config_record: ShardRunConfig) -> int:
     config_record.cache_dir.mkdir(parents=True, exist_ok=True)
     config_record.shard_root.mkdir(parents=True, exist_ok=True)
 
-    with open(config_record.lock_path, "w") as lock_fp:
+    # The language lock render_lock also takes; a symbolic link in its place is refused (O_NOFOLLOW).
+    lock_fd = os.open(config_record.lock_path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW,
+                      durability.OPEN_FILE_MODE)
+    with os.fdopen(lock_fd, "w") as lock_fp:
         fcntl.flock(lock_fp.fileno(), fcntl.LOCK_EX)
         return _shard_locked_body(replace(config_record))
 

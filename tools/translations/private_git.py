@@ -10,7 +10,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 import fcntl
 from hashlib import sha256
-import json
 import os
 from pathlib import Path
 import re
@@ -19,15 +18,14 @@ import time
 import typing
 
 from common.durability import sync_directory, sync_fd
+from common.utils import canonical_json
+from common.constants import MS_PER_SECOND
 
 
 # Hex digits of a Git (SHA-1) object name.
 OID_LENGTH = 40
 ZERO = '0' * OID_LENGTH
 OID = re.compile(rf'[0-9a-f]{{{OID_LENGTH}}}')
-MS_PER_SECOND = 1000
-# Separators of compact JSON (no spaces).
-COMPACT_JSON_SEPARATORS = (',', ':')
 # Lock waits at least this long are logged (lock contention evidence).
 LOCK_WAIT_REPORT_MS = 10
 # Hex digits of the keys naming a checkout's or a build root's place.
@@ -39,11 +37,6 @@ PRIVATE_FILE_MODE = 0o600
 PRIVATE_DIRECTORY_MODE = 0o700
 # Permission bits a shared (non-private) owned directory must not have: write by others.
 OTHERS_WRITE_BITS = 0o022
-
-
-def canonical_json(value: object) -> bytes:
-    """Deterministic JSON bytes (sorted keys, ASCII) for hashing and manifests."""
-    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=COMPACT_JSON_SEPARATORS).encode()
 
 
 def file_identity(folder: Path) -> list:

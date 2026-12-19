@@ -9,9 +9,12 @@ import os
 from os.path import normpath
 from pathlib import Path
 
-from common.constants import ENV_FLAG_ON, ENV_MIHR_MARKERS, mihr_document_limit
+from common.constants import (
+    ENVIRONMENT_PICKLE, ENV_FLAG_ON, ENV_MIHR_MARKERS, HTML_SUFFIX, MO_SUFFIX, mihr_document_limit,
+)
+from common.durability import durable_version, file_stamp, file_version, previous_version, sync_directory
 from translations.compiler_keys import PendingStateKey, ReceiptField
-from translations.compiler_receipt import PENDING_MO, _file_signature, fsync_directory, input_signature, safe_slug
+from translations.compiler_receipt import PENDING_MO, input_signature, safe_slug
 from translations import environment_authority as authority
 from translations.mihr_authoritative import qa_artifacts, native_baseline
 from translations.mihr_keys import (
@@ -19,8 +22,7 @@ from translations.mihr_keys import (
 )
 from translations.mihr_multi_occurrences import capture_occurrences, native_occurrences
 from translations.mihr_reconciliation import (
-    _ENVIRONMENT, _HTML_SUFFIX, _MO_SUFFIX, _PROOF_FILE, _durable_version, _outputs, _previous_version,
-    incremental_changes, source_versions, _version,
+    _PROOF_FILE, _outputs, incremental_changes, source_versions,
 )
 from translations.pending_invalidations import FIELD, FRAGMENT_BASE, acknowledge_locked, render_snapshot_locked
 
@@ -46,7 +48,7 @@ def _snapshot(cfg, ticket, snapshot=None):
     is_current_po = receipt.get(ReceiptField.INPUT_SIGNATURE) == po
     if not _same_generation(current, ticket) or not is_current_po:
         raise RuntimeError('Compiler generation no longer matches the PO')
-    mo = {doc: _version(cfg.shard_lc_dir / (doc + _MO_SUFFIX)) for doc in ticket.documents}
+    mo = {doc: file_version(cfg.shard_lc_dir / (doc + MO_SUFFIX)) for doc in ticket.documents}
     signatures = receipt.get(PENDING_MO)
     matches_receipt = isinstance(signatures, dict) and all(signatures.get(doc) == stamp for doc, stamp in mo.items())
     if not matches_receipt:
@@ -62,7 +64,7 @@ def _routes(cfg, documents):
             for doc in documents}
 
 
-def _versions(routes, version=_version):
+def _versions(routes, version=file_version):
     return {doc: {key: version(path) for key, path in files.items()} for doc, files in routes.items()}
 
 
@@ -71,9 +73,9 @@ def _native_dependency(path):
     if not path.is_absolute():
         raise RuntimeError('Native dependency path must be absolute')
     try:
-        link = _file_signature(path.lstat())
+        link = list(file_stamp(path.lstat()))
         resolved = path.resolve(strict=True)
-        return [link, str(resolved), _file_signature(resolved.stat())]
+        return [link, str(resolved), list(file_stamp(resolved.stat()))]
     except FileNotFoundError:
         return None
 
@@ -100,7 +102,7 @@ class MultiDocumentProof:
         self.cfg, self.ticket = cfg, ticket
         self.file = directory / _PROOF_FILE
         self.routes = _routes(cfg, ticket.documents)
-        self.environment = cfg.doctree_dir / _ENVIRONMENT
+        self.environment = cfg.doctree_dir / ENVIRONMENT_PICKLE
         first = Path(app.srcdir) / app.config.locale_dirs[0] if app.config.locale_dirs else None
         is_single_process = app.parallel == 1
         is_compact_off = app.config.gettext_compact is False
@@ -111,11 +113,11 @@ class MultiDocumentProof:
         if not (is_single_process and is_compact_off and uses_shard_root and uses_ticket_doctrees
                 and writes_ticket_html):
             raise RuntimeError('Native paths do not match multi-document MIHR')
-        self.catalogues = [(GNUTranslations, str(cfg.shard_lc_dir / (doc + _MO_SUFFIX))) for doc in self.routes]
+        self.catalogues = [(GNUTranslations, str(cfg.shard_lc_dir / (doc + MO_SUFFIX))) for doc in self.routes]
         for key in self.catalogues:
             _translations.pop(key, None)
-        self.before = _versions(self.routes, _previous_version)
-        self.before_env = _previous_version(self.environment)
+        self.before = _versions(self.routes, previous_version)
+        self.before_env = previous_version(self.environment)
         self.inputs = _snapshot(cfg, ticket, snapshot)
         self.sources, self.native_only = self.source_versions(app)
         receipt, _ = snapshot
@@ -166,7 +168,7 @@ class MultiDocumentProof:
         self.selected_pages.update(documents)
 
     def record_html(self, document, path, rendered):
-        is_expected_destination = path == self.cfg.record.output_dir / (document + _HTML_SUFFIX)
+        is_expected_destination = path == self.cfg.record.output_dir / (document + HTML_SUFFIX)
         if not safe_slug(document) or not is_expected_destination:
             raise RuntimeError('Unexpected multi-document HTML destination')
         self.html_digests[document] = sha256(rendered).digest()
@@ -205,16 +207,16 @@ class MultiDocumentProof:
         if not (selected_every_route and wrote_every_selected and loaded_every_catalogue):
             raise RuntimeError('Native MIHR did not reconcile every selected page and catalogue')
         self.check_inputs(app)
-        outputs = {doc: {OutputKey.HTML.value: _durable_version(files[OutputKey.HTML], digest=self.html_digests[doc]),
-                         OutputKey.DOCTREE.value: _durable_version(files[OutputKey.DOCTREE])}
+        outputs = {doc: {OutputKey.HTML.value: durable_version(files[OutputKey.HTML], digest=self.html_digests[doc]),
+                         OutputKey.DOCTREE.value: durable_version(files[OutputKey.DOCTREE])}
                    for doc, files in self.routes.items()}
-        environment = _durable_version(self.environment)
+        environment = durable_version(self.environment)
         kept_environment = environment == self.before_env
         kept_document = any(outputs[doc][key] == self.before[doc][key] for doc in self.routes for key in self.routes[doc])
         if kept_environment or kept_document:
             raise RuntimeError('Native Sphinx left one of the previous document versions')
         root = self.cfg.record.output_dir
-        dependents = {doc: _durable_version(root / (doc + _HTML_SUFFIX), digest=digest)
+        dependents = {doc: durable_version(root / (doc + HTML_SUFFIX), digest=digest)
                       for doc, digest in self.html_digests.items() if doc not in self.routes}
         # Native Sphinx renamed every file into place before this point, so
         # one sync of each directory, the output root included (search index
@@ -222,7 +224,7 @@ class MultiDocumentProof:
         for parent in {self.environment.parent, root} | {
             path.parent for files in self.routes.values() for path in files.values()
         } | {(root / doc).parent for doc in dependents}:
-            fsync_directory(parent)
+            sync_directory(parent)
         index_file = app.builder.searchindex_filename if app.builder.search else None
         has_unsafe_index_path = index_file is not None and not safe_slug(index_file)
         if has_unsafe_index_path:
@@ -231,8 +233,8 @@ class MultiDocumentProof:
         if not all(safe_slug(name) for name in qa):
             raise RuntimeError('Unexpected native QA path')
         artifacts = NativeArtifacts(index_file=index_file,
-                                    index=_durable_version(root / index_file) if index_file is not None else None,
-                                    qa={name: _durable_version(root / name) for name in qa})
+                                    index=durable_version(root / index_file) if index_file is not None else None,
+                                    qa={name: durable_version(root / name) for name in qa})
         direct = native_baseline(app, dependents) if self.paragraphs else None
         base = None
         if direct is not None:
@@ -254,7 +256,7 @@ def acknowledge_multi_locked(cfg, ticket, completed, state, *, native_environmen
     if not (has_valid_external and has_valid_dependents and has_route_sources):
         raise RuntimeError('Invalid multi-document proof scope')
     pin = state.get(ProofKey.ENVIRONMENT_PIN)
-    environment = _previous_version(cfg.doctree_dir / _ENVIRONMENT)
+    environment = previous_version(cfg.doctree_dir / ENVIRONMENT_PICKLE)
     _check_multi_proof_current(cfg, ticket, state, routes, environment, pin)
     if pin is not None:
         _verify_git_environment(cfg, ticket, state, routes, environment, pin, native_environment=native_environment)
@@ -281,7 +283,7 @@ def _check_multi_proof_current(cfg, ticket, state, routes, environment, pin):
     has_no_environment = pin is None and environment is None
     if has_no_environment:
         raise RuntimeError(_STALE_PROOF)
-    if dependents != {doc: _version(root / (doc + _HTML_SUFFIX)) for doc in dependents}:
+    if dependents != {doc: file_version(root / (doc + HTML_SUFFIX)) for doc in dependents}:
         raise RuntimeError(_STALE_PROOF)
     current_sources = {doc: source_versions(cfg.srcdir, versions) if versions else {}
                        for doc, versions in sources.items()}
@@ -306,11 +308,11 @@ def _verify_git_environment(cfg, ticket, state, routes, environment, pin, *, nat
     if not has_route_freshness or ProofKey.NATIVE_INDEX not in state:
         raise RuntimeError(_INVALID_GIT_PROOF)
     for doc in routes:
-        mo = cfg.shard_lc_dir / (doc + _MO_SUFFIX)
-        if _durable_version(mo) != state[ProofKey.INPUTS][InputKey.MO][doc]:
+        mo = cfg.shard_lc_dir / (doc + MO_SUFFIX)
+        if durable_version(mo) != state[ProofKey.INPUTS][InputKey.MO][doc]:
             raise RuntimeError('The MO changed before Git environment acknowledgement')
-    for parent in {(cfg.shard_lc_dir / (doc + _MO_SUFFIX)).parent for doc in routes}:
-        fsync_directory(parent)
+    for parent in {(cfg.shard_lc_dir / (doc + MO_SUFFIX)).parent for doc in routes}:
+        sync_directory(parent)
     authority.store_for_pin(cfg, pin).verify_authoritative(pin, freshness)
 
 
@@ -323,7 +325,7 @@ def _check_native_artifacts(root, state):
         raise RuntimeError(_ARTIFACTS_CHANGED)
     if index is not None:
         has_safe_index_file = isinstance(index_file, str) and bool(safe_slug(index_file))
-        if not has_safe_index_file or index != _version(root / index_file):
+        if not has_safe_index_file or index != file_version(root / index_file):
             raise RuntimeError(_ARTIFACTS_CHANGED)
-    if qa != {name: _version(root / name) for name in qa}:
+    if qa != {name: file_version(root / name) for name in qa}:
         raise RuntimeError(_ARTIFACTS_CHANGED)

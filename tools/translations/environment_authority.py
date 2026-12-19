@@ -5,6 +5,9 @@ import os
 from pathlib import Path
 import sys
 
+from common import durability
+from common.durability import durable_version, file_version
+from common.constants import ENVIRONMENT_PICKLE
 from translations.compiler_keys import PendingStateKey
 from translations.environment_git import EnvironmentGit
 from translations.mihr_keys import CompilerKey, PinKey
@@ -30,7 +33,6 @@ GUARD_FILE = '.mihr-environment-git'
 # The contents of the guard file.
 _GUARD_SCHEMA = {'schema': 1}
 NATIVE_SEED = 'BF_MIHR_GIT_NATIVE_SEED'
-_NATIVE_ENVIRONMENT = 'environment.pickle'
 # The fields that name a pin's commit for one compiler generation.
 _PIN_IDENTITY = (PinKey.PARENT, PinKey.REVISION, PinKey.COMPILER)
 
@@ -153,7 +155,7 @@ def record_completed(cfg, store, revision):
     retention keeps it. Nothing is recorded while documents are pending: the
     pickle would then not be the rendered generation's.
     """
-    from translations.compiler_receipt import durable_json, read_previous, receipt_path
+    from translations.compiler_receipt import read_previous, receipt_path
     from translations.pending_invalidations import FIELD, render_lock
 
     with render_lock(cfg):
@@ -166,7 +168,7 @@ def record_completed(cfg, store, revision):
                PinKey.NATIVE_SIGNATURE.value: signature}
         if receipt.get(RECEIPT_COMPLETED) != pin:
             receipt[RECEIPT_COMPLETED] = pin
-            durable_json(receipt_path(cfg), receipt)
+            durability.durable_json(receipt_path(cfg), receipt)
         return pin
 
 
@@ -236,11 +238,10 @@ def needs_native_preparation(cfg):
 
 def mark(folder):
     """Persist the native-cache guard before invalidating the old pickle."""
-    from translations.compiler_receipt import durable_json
 
     marker = folder / GUARD_FILE
     if not guarded(folder):
-        durable_json(marker, _GUARD_SCHEMA)
+        durability.durable_json(marker, _GUARD_SCHEMA)
     elif marker.is_symlink() or not marker.is_file():
         raise ValueError('Invalid Git environment guard')
 
@@ -253,10 +254,9 @@ def drop_native(path):
 
 def prepare_native(cfg):
     """Return the pinned materialization token or select a fresh native build."""
-    from translations.mihr_reconciliation import _version
     from translations.pending_invalidations import render_lock
 
-    path = cfg.doctree_dir / _NATIVE_ENVIRONMENT
+    path = cfg.doctree_dir / ENVIRONMENT_PICKLE
     with render_lock(cfg):
         mark(cfg.doctree_dir)
         try:
@@ -265,7 +265,7 @@ def prepare_native(cfg):
                 raise ValueError('No valid receipt-pinned Git environment')
             if pin.get(PinKey.KIND) == PIN_EDIT:
                 _materialize_edit(cfg, pin, path)
-                return json.dumps(_version(path))
+                return json.dumps(file_version(path))
             if pin.get(PinKey.KIND) == PIN_PARTIAL:
                 _verify_sources(cfg, pin)
             store = store_for_pin(cfg, pin)
@@ -273,7 +273,7 @@ def prepare_native(cfg):
             store.materialize(pin[PinKey.REVISION], path)
             print(f'MIHR Git environment {pin.get(PinKey.KIND, PIN_COMPLETE)} pin materialized for {cfg.language}',
                   flush=True)
-            return json.dumps(_version(path))
+            return json.dumps(file_version(path))
         except Exception as exc:
             reason = exc
         # The pin is missing, damaged or stale (a second save superseded a
@@ -288,7 +288,7 @@ def prepare_native(cfg):
                 store.materialize(completed[PinKey.REVISION], path)
                 print(f'MIHR Git environment completed pin materialized for {cfg.language} ({reason}); '
                       f'documents rendered again: {sorted(reopened)}', flush=True)
-                return json.dumps(_version(path))
+                return json.dumps(file_version(path))
         except Exception as exc:
             reason = f'{reason}; completed pin: {exc}'
         drop_native(path)
@@ -366,7 +366,6 @@ def _verify_sources(cfg, pin):
 
 def guard_sphinx(app, _config):
     """Keep an unverified pickle out of the native loader during recovery."""
-    from translations.mihr_reconciliation import _version
 
     if not guarded(Path(app.doctreedir)):
         return
@@ -375,7 +374,7 @@ def guard_sphinx(app, _config):
 
     def load_verified(path):
         try:
-            if os.environ.get(NATIVE_SEED) == json.dumps(_version(Path(path))):
+            if os.environ.get(NATIVE_SEED) == json.dumps(file_version(Path(path))):
                 return load(path)
         except (OSError, RuntimeError, ValueError):
             pass
@@ -387,14 +386,13 @@ def guard_sphinx(app, _config):
 def retire_native_guard(cfg):
     """Remove the guard only after a complete native acknowledgement."""
     from translations.compiler_receipt import read_previous, receipt_path
-    from translations.mihr_reconciliation import _durable_version
     from translations.pending_invalidations import FIELD, render_lock
 
     with render_lock(cfg):
         receipt, corrupt = read_previous(receipt_path(cfg), cfg.language)
         if corrupt or not receipt or RECEIPT_PIN in receipt or receipt[FIELD][PendingStateKey.PENDING]:
             return False
-        _durable_version(cfg.doctree_dir / _NATIVE_ENVIRONMENT)
+        durable_version(cfg.doctree_dir / ENVIRONMENT_PICKLE)
         (cfg.doctree_dir / GUARD_FILE).unlink(missing_ok=True)
         fsync_path(cfg.doctree_dir, directory=True)
         return True

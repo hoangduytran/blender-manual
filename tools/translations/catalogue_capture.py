@@ -25,6 +25,8 @@ import stat
 from threading import Lock
 import time
 
+from common.durability import file_stamp
+
 STABLE_READ_ATTEMPTS = 3
 # Racy-timestamp guard, as Git's index does: a rewrite of the same size
 # within one tick of the file system's timestamp resolution keeps the
@@ -115,16 +117,12 @@ _LATEST: dict[str, Capture] = {}
 _COUNTS = {CaptureCount.READS: 0, CaptureCount.REUSED: 0}
 
 
-def _identity(info: os.stat_result) -> tuple[int, ...]:
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
-
-
 def signature(path: Path) -> tuple[int, ...]:
     """The identity of a regular file, without following a symbolic link."""
     info = Path(path).lstat()
     if not stat.S_ISREG(info.st_mode):
         raise ValueError(f'Linked or non-regular catalogue: {path}')
-    return _identity(info)
+    return file_stamp(info)
 
 
 def _key(path: Path) -> str:
@@ -140,9 +138,9 @@ def read(path: Path) -> Capture:
             # The opened descriptor must be the file the path named (no
             # replacement between the lstat and the open) and stay so while
             # it is read.
-            opened = _identity(os.fstat(stream.fileno()))
+            opened = file_stamp(os.fstat(stream.fileno()))
             data = stream.read()
-            held = _identity(os.fstat(stream.fileno()))
+            held = file_stamp(os.fstat(stream.fileno()))
         kept_identity = opened == before == held == signature(path)
         read_whole_file = len(data) == before[IdentityField.SIZE]
         if kept_identity and read_whole_file:

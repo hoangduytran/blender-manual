@@ -8,9 +8,9 @@ from threading import BoundedSemaphore
 from http import HTTPStatus
 from time import monotonic
 
+from common.constants import COMPACT_JSON_SEPARATORS
 from livehtml.http_names import (
     ACCEL_BUFFERING_OFF,
-    COMPACT_JSON_SEPARATORS,
     CacheDirective,
     ContentType,
     DomPayloadKey,

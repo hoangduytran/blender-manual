@@ -31,7 +31,7 @@ from search.searchable_record import SearchableRecord  # noqa: E402
 from livehtml.browser_http import DomStreams  # noqa: E402
 from serve_docs import DocsHandler, ThreadedHTTPServer  # noqa: E402
 from livehtml.serving import GENERATION_HEADER, ServingState  # noqa: E402
-from livehtml.watcher import lock  # noqa: E402
+from resources.prepared_tree import lock  # noqa: E402
 
 
 class Client:
@@ -585,7 +585,7 @@ while not release.exists() and time.monotonic() < deadline:
 import os, sys
 from pathlib import Path
 import launcher
-from livehtml.watcher import lock
+from resources.prepared_tree import lock
 from translations.render_acknowledgement import RENDER_PROOF_ENV
 lease, ready, release, writer, render_proof = sys.argv[1:]
 env = dict(os.environ)

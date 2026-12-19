@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
-from livehtml.watcher import (Routing,Coordinator,SearchUpdate,EventStream,session,lock,CONTROL,STABLE,REFS,ROOT,MARKER,affected_documents,image_size,request_stop)
+from resources.prepared_tree import lock, session
+from livehtml.watcher import (Routing,Coordinator,SearchUpdate,EventStream,CONTROL,STABLE,REFS,ROOT,MARKER,affected_documents,image_size,request_stop)
 from resources.prepared_tree import prepare,override_inventory
 from resources.images import signature
 from livehtml.sphinx_documents import referenced_images
@@ -328,9 +329,10 @@ class Stage6Tests(unittest.TestCase):
 
     def test_atomic_rst_save_and_duplicate_events_preserve_identity(self):
         from watchfiles import Change
-        from livehtml.source_inventory import SourceInventory, _version
+        from common.durability import file_stamp
+        from livehtml.source_inventory import SourceInventory
 
-        inventory = SourceInventory(self.repo/'manual', {'index.rst': _version(self.rst.stat())})
+        inventory = SourceInventory(self.repo/'manual', {'index.rst': file_stamp(self.rst.stat())})
         build = Mock()
         coordinator = Coordinator(self.router, self.prepare, build, track_documents=True,
                                   source_inventory=inventory, initial_images=self.c.images)
@@ -351,7 +353,8 @@ class Stage6Tests(unittest.TestCase):
         self.assertEqual(build.call_count, 2)
 
     def test_directory_lifecycle_and_include_restoration_are_classified(self):
-        from livehtml.source_inventory import SourceInventory, _version
+        from common.durability import file_stamp
+        from livehtml.source_inventory import SourceInventory
 
         manual = self.repo/'manual'
         directory = manual/'chapter.v1'
@@ -360,8 +363,8 @@ class Stage6Tests(unittest.TestCase):
         chapter.write_text('Topic')
         include = manual/'fragment.data'
         include.write_text('Original bytes')
-        inventory = SourceInventory(manual, {'chapter.v1/topic.rst': _version(chapter.stat()),
-                                             'fragment.data': _version(include.stat())})
+        inventory = SourceInventory(manual, {'chapter.v1/topic.rst': file_stamp(chapter.stat()),
+                                             'fragment.data': file_stamp(include.stat())})
         relocated = manual/'moved'
         directory.rename(relocated)
         directory.write_text('An editor temporary path can reuse the directory name.')
@@ -377,12 +380,13 @@ class Stage6Tests(unittest.TestCase):
         self.assertIsNotNone(changes['fragment.data'])
 
     def _rename_coordinator(self, *, inventory=True):
-        from livehtml.source_inventory import SourceInventory, _version
+        from common.durability import file_stamp
+        from livehtml.source_inventory import SourceInventory
 
         self.old = self.repo/'manual/old.rst'
         self.old.write_text('Old\n===\n\nRenamed page.\n')
-        source = SourceInventory(self.repo/'manual', {'index.rst': _version(self.rst.stat()),
-                                                      'old.rst': _version(self.old.stat())}) if inventory else None
+        source = SourceInventory(self.repo/'manual', {'index.rst': file_stamp(self.rst.stat()),
+                                                      'old.rst': file_stamp(self.old.stat())}) if inventory else None
         build = Mock(return_value=None)
         coordinator = Coordinator(self.router, self.prepare, build, track_documents=True,
                                   source_inventory=source, initial_images=self.c.images)

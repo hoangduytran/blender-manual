@@ -39,6 +39,8 @@ import hashlib
 import json
 import re
 
+from common.constants import COMPACT_JSON_SEPARATORS
+
 MARK_ATTRIBUTE = 'data-mihr-id'
 TOKEN_PREFIX = 'ZXMIHR_'
 TOKEN_SUFFIX = '_QXZ'
@@ -92,7 +94,7 @@ class Occurrence:
 
     def payload(self):
         return json.dumps([self.language, self.document, self.message, self.ordinal],
-                          ensure_ascii=True, separators=(',', ':'))
+                          ensure_ascii=True, separators=COMPACT_JSON_SEPARATORS)
 
 
 class Transaction:

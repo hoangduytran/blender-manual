@@ -16,16 +16,18 @@ from threading import RLock
 import time
 import uuid
 
-from common.constants import RepeatableEnv
-from common.durability import sync_fd
+from common.constants import JSON_SUFFIX, RepeatableEnv
+from common.durability import file_stamp, replace_file
+from common.utils import canonical_json
 from translations.git_commands import run_git
-from translations.mihr_keys import MASTER_DOCTREE_CACHE, MS_PER_SECOND, TIMING_DECIMALS, PinKey
+from common.constants import MS_PER_SECOND
+from translations.mihr_keys import MASTER_DOCTREE_CACHE, TIMING_DECIMALS, PinKey
 from translations.mihr_repository import (
     ALTERNATES, FILE_MODE, FILE_PROTOCOL_ENV, TEMPORARY_PACKS, MaintenanceMetric, MihrRepository, build_key,
     valid_language,
 )
 from translations.private_git import (
-    OID, ZERO, canonical_json, file_identity, fsync_path, owned_directory, owned_lock,
+    OID, ZERO, file_identity, fsync_path, owned_directory, owned_lock,
 )
 
 
@@ -55,7 +57,6 @@ MANIFEST_FILE = 'manifest.json'
 BASELINE_FILE = 'baseline.pickle'
 DOCUMENTS_FOLDER = 'documents/'
 REPEAT_FOLDER = 'repeat/'
-_JSON_SUFFIX = '.json'
 # Leading hex digits of a record key used as its fan-out folder.
 _FANOUT_DIGITS = 2
 # A version-2 pack index: magic and version (8 bytes), then 256 four-byte fan-out counts.
@@ -134,7 +135,7 @@ def _pack_objects(index: Path) -> int:
 def _hashed_name(doc) -> str:
     """``<fan-out>/<sha256>.json``: the file name of a document's record under its folder."""
     key = sha256(doc.encode()).hexdigest()
-    return f'{key[:_FANOUT_DIGITS]}/{key}{_JSON_SUFFIX}'
+    return f'{key[:_FANOUT_DIGITS]}/{key}{JSON_SUFFIX}'
 
 
 def _record_path(doc):
@@ -165,23 +166,15 @@ def _stamp(path):
     is_regular_file = stat.S_ISREG(info.st_mode)
     if not is_regular_file or path.resolve(strict=True) != path:
         raise ValueError(f'Linked or non-regular environment file: {path}')
-    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+    return list(file_stamp(info))
 
 
 def write_native_environment(env: object, target: str | os.PathLike) -> None:
     """Durably materialize the regular Sphinx pickle."""
     target = Path(target)
-    fd, name = tempfile.mkstemp(prefix='.environment-', dir=target.parent)
-    stage = Path(name)
-    try:
-        with os.fdopen(fd, 'wb') as stream:
-            pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL)
-            stream.flush()
-            sync_fd(stream.fileno())
-        os.replace(stage, target)
-        fsync_path(target.parent, directory=True)
-    finally:
-        stage.unlink(missing_ok=True)
+    replace_file(target, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL), sync_parent=False,
+                 prefix='.environment-')
+    fsync_path(target.parent, directory=True)
 
 
 class EnvironmentGit:

@@ -381,7 +381,8 @@ def _overrides_managed_root(extra_serve_opts: Sequence[str]) -> bool:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
     from resources.managed_command import select, run_managed
-    from livehtml.watcher import LIVE, select_live, run_live, session
+    from livehtml.watcher import LIVE, select_live, run_live
+    from resources.prepared_tree import session
     try:
         managed_options = ManagedBuildOptions.from_environment(os.environ)
         if managed_options.one_shot or args.command == LauncherCommand.RESOURCES:
