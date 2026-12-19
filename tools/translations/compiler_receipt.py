@@ -17,7 +17,7 @@ import stat
 from typing import Any
 
 from common.constants import (
-    COMPACT_JSON_SEPARATORS, ENV_FLAG_ON, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, FILE_ENCODING, JSON_LINE_END, JSON_SUFFIX,
+    COMPACT_JSON_SEPARATORS, ENV_FLAG_ON, ENV_LIVEHTML_MIHR, FILE_ENCODING, JSON_LINE_END, JSON_SUFFIX,
     MO_SUFFIX, RST_SOURCE_DIR, mihr_document_limit,
 )
 from common import durability
@@ -412,19 +412,19 @@ class Receipt:
             # every old cache tier, even if the source returned to the old bytes.
             self.interrupted = True
             self.recovery.update(set(previous[ReceiptField.PLANNED_SHARDS]) - {ORPHAN})
+        # Under MIHR each pending document's MO shard is stamped (PENDING_MO),
+        # so a durable render proves the shards it read are the compiled ones.
         self.track_pending_mo = os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON
-        self.track_multidoc_mo = self.track_pending_mo and os.environ.get(ENV_MIHR_MULTIDOC) == ENV_FLAG_ON
-        if self.previous_compilation:
-            documents = self.state[PendingStateKey.PENDING]
+        documents = self.state[PendingStateKey.PENDING]
+        checks_pending_mo = (self.previous_compilation and self.track_pending_mo
+                             and len(documents) <= mihr_document_limit())
+        if checks_pending_mo:
             signatures = self.pending_mos(documents)
             expected = previous.get(PENDING_MO)
-            tracks_each_document = self.track_multidoc_mo and len(documents) <= mihr_document_limit()
-            if tracks_each_document:
-                expected = expected if isinstance(expected, dict) else {}
-                mismatches = {doc for doc in documents if signatures.get(doc) != expected.get(doc)}
-            else:
-                has_changed_signatures = bool(signatures) and expected != signatures
-                mismatches = set(signatures) if has_changed_signatures else set()
+            # A shard whose stamp is missing or differs (an older receipt, or a
+            # shard rewritten since) is recovered, not trusted.
+            expected = expected if isinstance(expected, dict) else {}
+            mismatches = {doc for doc in documents if signatures.get(doc) != expected.get(doc)}
             if mismatches:
                 self.interrupted = True
                 self.recovery.update(mismatches)
@@ -441,24 +441,35 @@ class Receipt:
         self.reused_recovery = False
 
     def pending_mo(self, document):
+        """The stamp of *document*'s MO shard (``durability.file_stamp`` as a list), or ``None``.
+
+        ``None`` when the shard is absent, lies under a linked directory or is
+        not a regular file: such a shard is not stamped, so no durable MIHR
+        render can prove it (``MultiDocumentProof`` refuses it) while the
+        native compiler and render still complete (review of C3e SF1). The
+        watcher refuses a linked shard directory at session start.
+
+        Raises:
+            RuntimeError: the shard itself is a link.
+        """
         path = self.cfg.shard_lc_dir / (document + MO_SUFFIX)
         if path.is_symlink():
             raise RuntimeError(f'Linked compiler shard refused: {path}')
         try:
-            if self.track_multidoc_mo:
-                st = path.lstat()
-                is_unlinked_regular_file = path.resolve() == path and stat.S_ISREG(st.st_mode)
-                if not is_unlinked_regular_file:
-                    raise RuntimeError(f'Invalid compiler shard refused: {path}')
-                return list(durability.file_stamp(st))
-            return input_signature(path)
+            st = path.lstat()
         except FileNotFoundError:
             return None
+        is_unlinked_regular_file = path.resolve() == path and stat.S_ISREG(st.st_mode)
+        return list(durability.file_stamp(st)) if is_unlinked_regular_file else None
 
     def pending_mos(self, documents):
-        is_within_limit = len(documents) <= mihr_document_limit()
-        is_trackable_count = len(documents) == 1 or self.track_multidoc_mo
-        if not (self.track_pending_mo and is_within_limit and is_trackable_count):
+        """``{doc: stamp}`` (:meth:`pending_mo`) of the present shards of *documents*, or ``{}``.
+
+        Stamped only under MIHR and for at most ``mihr_document_limit()``
+        documents; a larger ticket is never a durable MIHR render.
+        """
+        is_tracked = self.track_pending_mo and len(documents) <= mihr_document_limit()
+        if not is_tracked:
             return {}
         return {doc: signature for doc in sorted(documents) if (signature := self.pending_mo(doc)) is not None}
 

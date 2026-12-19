@@ -74,6 +74,7 @@ def translated_paragraph(app, doctree, node, source, translation, *, inline=Fals
 
 
 def _detached(patch):
+    """*patch*, with every node resolving its document through its parent (not the scratch parse)."""
     for child in patch.findall():
         child._document = None
     return patch
@@ -82,12 +83,6 @@ def _detached(patch):
 def occurrence_copy(patch):
     """A copy of *patch* for one more occurrence (deepcopy re-links the scratch document)."""
     return _detached(patch.deepcopy())
-
-
-def translated_text(app, doctree, node, source, translation):
-    """The text native Sphinx gives *node* for *translation*, or None."""
-    patch = translated_paragraph(app, doctree, node, source, translation)
-    return None if patch is None else patch.astext()
 
 
 def parsed_once(app, doc, doctree, node, source, translation, *, inline=False):

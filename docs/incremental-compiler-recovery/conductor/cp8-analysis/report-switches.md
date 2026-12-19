@@ -36,7 +36,7 @@ Read/set sites are `file:line` at b78a2c8f8. "Setters" = who sets it outside the
 | BF_MANAGED_BUILD | build_config.py:148, 626 (ManagedBuildOptions) | off | managed one-shot/live producer (launcher.py:386-394, watcher.py:1380-1383, index_builder.py:317) | run-*.sh, soak.sh, soak.py:98, oracle_check.py:62, override_lifecycle.py:89 | Keep. Conventional unmanaged build when off. |
 | BF_LIVEHTML_MIHR | constants.py:145; watcher.py:1382; compiler_receipt.py:457 | off | MIHR live rendering | run-*.sh, soak/oracle/repository_sessions | Keep; should become the single MIHR switch (F5). |
 | BF_LIVEHTML_ENVIRONMENT_GIT | build_config.py:154, 955 | off | private environment Git (runtime_projection 1094-1098) | soak.py GIT_FLAGS, tests | **Must stay opt-in** (owner). Correct today. |
-| …_ENVIRONMENT_GIT_AUTHORITATIVE | build_config.py:155, 956; implies ENVIRONMENT_GIT (864) | off | Git-authoritative environments; requires multidoc (watcher.py:1386) | soak.py GIT_AUTHORITATIVE_FLAG | Opt-in; keep. Its "requires multidoc" check becomes "requires BF_LIVEHTML_MIHR" after F5. |
+| …_ENVIRONMENT_GIT_AUTHORITATIVE | build_config.py:155, 956; implies ENVIRONMENT_GIT (864) | off | Git-authoritative environments; requires multidoc (watcher.py:1386) | soak.py GIT_AUTHORITATIVE_FLAG | Opt-in; keep. Its "requires multidoc" check became "requires BF_LIVEHTML_MIHR" in C3e (F5). |
 | BF_PATH_FOR_PRIVATE_GIT_LIVEHTML | build_config.py:156, 958 | `../livehtml_git_repo` (797) | location of mihr.git | tests (6 refs) | Keep. |
 | BF_DURABILITY | durability.py:41, 68 | `standard` (fsync); `strict` = F_FULLFSYNC | every `sync_fd` | reviewer-pack durability-runs*.sh | Matches owner decision; unknown value raises (no silent default). Keep. |
 | BF_TEST_MODE | constants.py:113; build_config.py:513 | project config.py | Reduced Manual layout | test_project_layout.py:67 | Keep. |
@@ -72,10 +72,10 @@ ENVIRONMENT_GIT_AUTHORITATIVE requires multidoc; PARTITION requires a serving so
 
 | Switch | Read sites | Lower-stage path it keeps alive |
 |---|---|---|
-| FRAGMENT | i18n_shards.py:272; mihr_reconciliation.py:44; english_edits.py:73 (popped) | single-document `FragmentRender` (mihr_fragment.py:102-303) |
-| AUTHORITATIVE | mihr_fragment.py:118; mihr_reconciliation.py:44, 211; prewarmed_sphinx.py:508 | non-authoritative single fragment |
-| GROUPED | mihr_fragment.py:119; mihr_reconciliation.py:44 | one-change limit (mihr_fragment.py:126) |
-| MULTIDOC | compiler_receipt.py:458; incremental_compiler.py:285; mihr_reconciliation.py:44 | single-document scope (incremental_compiler.py:316-317; compiler_receipt.py:463, 490, 502) and `ReconciliationProof` (mihr_reconciliation.py:138-222, 245-256, 277-287) |
+| FRAGMENT (removed C3e) | i18n_shards.py:272; mihr_reconciliation.py:44; english_edits.py:73 (popped) | single-document `FragmentRender` (mihr_fragment.py:102-303) |
+| AUTHORITATIVE (removed C3e) | mihr_fragment.py:118; mihr_reconciliation.py:44, 211; prewarmed_sphinx.py:508 | non-authoritative single fragment |
+| GROUPED (removed C3e) | mihr_fragment.py:119; mihr_reconciliation.py:44 | one-change limit (mihr_fragment.py:126) |
+| MULTIDOC (folded into BF_LIVEHTML_MIHR, C3e) | compiler_receipt.py:458; incremental_compiler.py:285; mihr_reconciliation.py:44 | single-document scope (incremental_compiler.py:316-317; compiler_receipt.py:463, 490, 502) and `ReconciliationProof` (mihr_reconciliation.py:138-222, 245-256, 277-287) |
 | SYNC_FIND | watcher.py:954 (only to print a traceback), 1388; incremental_compiler.py:253, 335 | unsynchronized serving (background search, watcher.py:1628) |
 | DOM | watcher.py:1389; serve_docs.py:1449; mihr_multi_render.py:556 | Find without browser DOM patches |
 | INCREMENTAL_RECOVERY | watcher.py:1394; incremental_compiler.py:252 | compiler without recovery records |
@@ -108,6 +108,17 @@ ENVIRONMENT_GIT_AUTHORITATIVE requires multidoc; PARTITION requires a serving so
 - Risk: environments pickled with the `shared_manual_guard_preview` extension (preview roots only; the module says it exists for that) would fail to load; mihr_authoritative.py:37, 56 lists both names and must be edited with it. Tests to retire: test_legacy_command.py (34), test_legacy_acceptance.py (77); test_managed_command.py imports `BRANCH`.
 
 ### F5 — Collapse the MIHR staircase into BF_LIVEHTML_MIHR — MEDIUM, ~370 production lines, 7 names
+
+**Status (CP8 C3, 2026-12-19): 4 of 7 names done; 3 left for C5.**
+- C3c/C3d retired the single-document lane (`mihr_fragment.py`, `ReconciliationProof`, the single branch of `acknowledge_reconciled`).
+- C3e removed the four lane switches `BF_LIVEHTML_MIHR_FRAGMENT`, `_AUTHORITATIVE`, `_GROUPED` and `_MULTIDOC` (their constants and `multidoc_enabled`). Production no longer reads them; this report keeps their names as history.
+  - `compiler_receipt` (pending MO stamps) and `incremental_compiler` (each change row's `documents`, the 1..`mihr_document_limit()` scope) read `BF_LIVEHTML_MIHR`.
+  - The watcher chain is now: authoritative environment Git requires `BF_LIVEHTML_MIHR`; SYNC_FIND requires `BF_LIVEHTML_MIHR`; DOM and INCREMENTAL_RECOVERY require SYNC_FIND.
+- The architecture switch check (`tests/architecture/test_architecture.py`, check g) reads the next line: a name on it fails if production reads it again.
+
+Retired switches (production must not read them): BF_LIVEHTML_MIHR_{FRAGMENT,AUTHORITATIVE,GROUPED,MULTIDOC}
+
+- Left for C5 (Conductor decision Q1): SYNC_FIND, DOM and INCREMENTAL_RECOVERY, which are serving and recovery features, not lane selectors; and FAST (below).
 - Production meaning: BF_LIVEHTML_MIHR=1 ⇒ fragment + authoritative + grouped + multidoc + synchronized Find + DOM + incremental recovery + warm renderers (what soak.py, repository_sessions.py and run-smoke qualify).
 - Removable once only the top stage exists:
   - mihr_fragment.py `FragmentRender` 102-303 (~200; keep `CaptureFragmentSource`, `FragmentUpdate`, which mihr_multi_occurrences.py:11 uses);

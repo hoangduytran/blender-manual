@@ -496,6 +496,10 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
                     print(f'MIHR multi-document state published {cfg.language} '
                           f'generation {multi.ticket.generation}', flush=True)
                     return 0
+                # Declined before any work (no proven base, an unbound or stale
+                # page, or document tracking not installed): native renders it.
+                print(f'MIHR multi-document generation declined {cfg.language} '
+                      f'generation {multi.ticket.generation}', flush=True)
             except Exception as exc:
                 print(f'MIHR multi-document reconciliation requires native recovery: {exc}', flush=True)
             # This fork may contain speculative doctree and index state. A

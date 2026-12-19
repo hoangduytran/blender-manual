@@ -605,8 +605,12 @@ class Benchmark:
             except Conflict as exc:
                 failure = ' '.join(filter(None, (failure, str(exc))))
         if workload == 'mihr-paragraph':
-            counters.update(fragment_publications=log.count('MIHR fragment published '),
-                            fragment_matches=log.count('MIHR native page matches published fragment'),
+            # The MIHR lane's outcome lines (prewarmed_sphinx): direct, partial, declined, failed.
+            counters.update(mihr_publications=log.count('MIHR multi-document state published '),
+                            mihr_partial_publications=log.count('MIHR multi-document eligible pages published '),
+                            mihr_declines=log.count('MIHR multi-document generation declined '),
+                            mihr_reconciliation_errors=log.count(
+                                'MIHR multi-document reconciliation requires native recovery'),
                             final_html_sha256={key: sha256(path.read_bytes()).hexdigest()
                                                 for key, path in http_files.items()})
         self.add({'case': case, 'trial': trial, 'workload': workload, 'saved_at': saved, 'started_monotonic': start,

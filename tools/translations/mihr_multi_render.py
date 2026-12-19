@@ -249,13 +249,25 @@ def _publish(stage, target, before):
 
 
 def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, synchronized, browser):
+    """Prepare and stage *doc*'s direct publication from *baseline* and *changes* (into *stage*).
+
+    Returns:
+        The moved occurrence table, the number of replaced nodes, the page
+        digest (``None`` unless *synchronized*), the updated doctree (``None``
+        once staged with *index*) and the live-DOM patch.
+
+    Raises:
+        RuntimeError: an occurrence needs native processing, a new translation
+            gains a reading hint, or the native REPEAT output changed.
+    """
     paths = proof.routes[doc]
     update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths[OutputKey.HTML],
                               proof.cfg.shard_lc_dir / (doc + MO_SUFFIX), baseline[BaseKey.PARAGRAPHS], changes,
                               browser=browser, profile=profile)
     with profile.span('replace_doctree_leaves', doc=doc):
-        if update is None or not replace_leaves(app, update, app.env.doc2path(doc), doc):
+        if update is None:
             raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
+        replace_leaves(update)
     if has_repeat_extension(app):
         # The project's doctree-read annotation (reading hints) runs once per
         # read; a live translation must not be one it would now annotate.

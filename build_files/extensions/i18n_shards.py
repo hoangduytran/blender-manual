@@ -224,13 +224,20 @@ def _record_page_writes(builder, directory, documents, verified=None, *, multi=N
     builder.handle_page = handle_page
 
 
-def _write_translation_first(builder, document, reconciliation=None):
-    """Let the edited page precede dependent output selected by Sphinx."""
+def _write_translation_first(builder, document, multi=None):
+    """Wrap *builder*'s ``write_documents`` so the edited page precedes the output it makes Sphinx select.
+
+    Parameters:
+        builder: the HTML builder whose ``write_documents`` is replaced.
+        document: the ticket's one document, written first; ``None`` keeps Sphinx's order.
+        multi: the durable render's :class:`MultiDocumentProof`, which records
+            every document Sphinx selects (``record_selection``); ``None`` records nothing.
+    """
     write = builder.write_documents
 
     def write_documents(documents):
-        if reconciliation is not None:
-            reconciliation.record_selection(documents)
+        if multi is not None:
+            multi.record_selection(documents)
         precedes_others = document in documents and len(documents) > 1
         if precedes_others:
             write({document})
@@ -270,8 +277,11 @@ def _start_render(app):
     asked for the translated page first (``PRIORITIZE_TRANSLATED_PAGE``).
 
     Raises:
-        RuntimeError: the builder is not a translated HTML builder, or a
-            prewarmed render finds the PO changed since its compilation.
+        RuntimeError: the builder is not a translated HTML builder, a
+            prewarmed render finds the PO changed since its compilation, or
+            :class:`MultiDocumentProof` refuses the durable render (an invalid
+            ticket or output path, a PO or MO shard that no longer matches the
+            compiler generation).
 
     Side effects:
         Keeps the render lock open on the app (``RenderAppAttr.LOCK``) until

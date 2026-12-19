@@ -6,10 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from common.constants import (
-    ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS,
-    ENV_MIHR_MULTIDOC,
-)
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
 from translations.pending_invalidations import ticket
 from test_mihr_multidoc_native import DISTINCT, NativeWorkspace
 
@@ -50,9 +47,7 @@ class StructureWorkspace(NativeWorkspace):
 @pytest.fixture
 def workspace():
     state = StructureWorkspace()
-    flags = (ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED,
-             ENV_MIHR_MULTIDOC, ENV_MIHR_MARKERS)
-    with patch.dict(os.environ, {flag: '1' for flag in flags}):
+    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: '1'}):
         try:
             state.setUp()
             yield state

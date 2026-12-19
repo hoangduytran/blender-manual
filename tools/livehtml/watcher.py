@@ -35,7 +35,7 @@ from common.constants import (
 )
 from livehtml import english_edits
 from livehtml.serving import ServingOperation, render_settled, serving_call, verified_search_seed
-from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
 from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import (
     ROOT, MARKER, GeneratedStaticReport, PreparationReport, load_manifest, lock, managed_root,
@@ -961,10 +961,10 @@ class LanguageRenders:
     """
 
     def __init__(self, *, config, launcher, codes, root, endpoint, run_child, descriptors=(), fast, mihr,
-                 multidoc, english, quiet, read_includes, bootstrap_environment_git=None):
+                 english, quiet, read_includes, bootstrap_environment_git=None):
         self.config, self.launcher, self.codes, self.root = config, launcher, codes, root
         self.endpoint, self.run_child, self.descriptors = endpoint, run_child, descriptors
-        self.fast, self.mihr, self.multidoc, self.english, self.quiet = fast, mihr, multidoc, english, quiet
+        self.fast, self.mihr, self.english, self.quiet = fast, mihr, english, quiet
         self.read_includes = read_includes
         self.bootstrap_environment_git = bootstrap_environment_git
         self.startup_search = True
@@ -1063,13 +1063,16 @@ class LanguageRenders:
 
         Chooses the cheapest proven route and falls back to a native render:
         the incremental compiler, then a prewarmed or cold Sphinx render. With
-        MIHR, a ticket of one pending document (up to ``mihr_document_limit()``
-        with the multi-document switches on) is a durable render on the one
-        MIHR lane (``MultiDocumentProof``); a refused proof
-        (``ReconciliationError``) gets one native retry.
+        MIHR, a ticket of one to ``mihr_document_limit()`` pending documents is
+        a durable render on the one MIHR lane (``MultiDocumentProof``); a
+        refused proof (``ReconciliationError``) gets one native retry.
 
         Raises:
-            RuntimeError: compilation or the final native render failed.
+            ValueError: a requested document name is absolute or leaves the source tree.
+            RuntimeError: compilation, the final native render, the search index or the
+                Find check failed.
+            ReconciliationError: the native retry of a refused durable render could not
+                prove its document state either; the ticket stays pending.
         """
         from translations.compiler_receipt import SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path
         from translations.pending_invalidations import ticket
@@ -1167,9 +1170,9 @@ class LanguageRenders:
                 jobs = None
                 if ENV_TRACKED_DOCUMENTS in env:
                     jobs = SINGLE_JOB
-                # One MIHR lane for any number of documents up to the bound.
-                fits_multi_lane = self.multidoc and 1 <= len(pending) <= mihr_document_limit()
-                supported_count = len(pending) == 1 or fits_multi_lane
+                # One MIHR lane for one to mihr_document_limit() documents.
+                fits_mihr_lane = self.mihr and 1 <= len(pending) <= mihr_document_limit()
+                supported_count = len(pending) == 1 or fits_mihr_lane
                 if supported_count:
                     from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
                     env[PRIORITIZE_TRANSLATED_PAGE] = ENV_FLAG_ON
@@ -1349,7 +1352,11 @@ def run_live(args,config,launcher):
     :returns: the process exit status (``request_stop``'s result for ``stop``).
     :raises ValueError: when the configuration cannot run a managed live session
         (not the HTML builder, ``no_touch_rst`` off, destructive server options,
-        or private environment Git without managed LiveHTML, among others).
+        or private environment Git without managed LiveHTML), or when a feature
+        lacks the one it needs: authoritative environment Git and synchronized
+        Find need managed MIHR (``BF_LIVEHTML_MIHR``); live DOM updates and
+        incremental compiler recovery need synchronized Find; managed MIHR
+        refuses a linked compiler shard directory.
     """
     repo=launcher.PROJECT_ROOT.resolve()
     if args.command==LauncherCommand.STOP: return request_stop(repo, config.build_root)
@@ -1365,19 +1372,26 @@ def run_live(args,config,launcher):
         raise ValueError('Private environment Git requires managed LiveHTML')
     mihr = options.managed and os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON
     fast = options.managed and (mihr or options.fast)
-    multidoc = mihr and multidoc_enabled()
     english = english_edits.enabled(os.environ, mihr=mihr, fast=fast)
-    if config.environment_git_authoritative and not multidoc:
-        raise ValueError('Authoritative environment Git requires managed multi-document MIHR')
+    if config.environment_git_authoritative and not mihr:
+        raise ValueError('Authoritative environment Git requires managed MIHR')
     synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
     dom = os.environ.get(ENV_MIHR_DOM) == ENV_FLAG_ON
     if dom and not synchronized:
         raise ValueError('Live DOM updates require synchronized Find')
-    if synchronized and not multidoc:
-        raise ValueError('Synchronized Find requires managed multi-document authoritative MIHR')
+    if synchronized and not mihr:
+        raise ValueError('Synchronized Find requires managed MIHR')
     has_incremental_recovery = os.environ.get(ENV_INCREMENTAL_RECOVERY) == ENV_FLAG_ON
     if has_incremental_recovery and not synchronized:
         raise ValueError('Incremental compiler recovery requires synchronized Find')
+    if mihr:
+        # A durable MIHR render proves each MO shard by its unlinked path
+        # (compiler_receipt.pending_mo, mihr_multi_proof): refuse a linked
+        # shard directory once here rather than failing every save.
+        for code in codes:
+            record = config.for_language(code)
+            if record.is_translated and record.shard_lc_dir.resolve() != record.shard_lc_dir:
+                raise ValueError(f'Managed MIHR refuses a linked compiler shard directory: {record.shard_lc_dir}')
     root = marked_root(repo, config.build_root)
     with lock(root/SESSION_LOCK, nonblocking=True) as descriptor, contextlib.ExitStack() as serving_stack:
         # Let active writers and HTTP readers drain before another session or
@@ -1511,7 +1525,7 @@ def run_live(args,config,launcher):
 
         renders = LanguageRenders(config=config, launcher=launcher, codes=codes, root=root, endpoint=endpoint,
                                   run_child=run_child, descriptors=descriptors, fast=fast, mihr=mihr,
-                                  multidoc=multidoc, english=english, quiet=args.quiet,
+                                  english=english, quiet=args.quiet,
                                   read_includes=read_includes, bootstrap_environment_git=bootstrap_environment_git)
         invalidate_warm, prime = renders.invalidate_warm, renders.prime
         build, publish_search = renders.build, renders.publish_search

@@ -1,6 +1,6 @@
 # Receipt-pinned Git environment qualification
 
-The experimental authoritative path starts from `737a68b8c`. Enable it on a disposable managed LiveHTML build with `BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE=1` and the existing authoritative multi-document MIHR flags. The existing SSE and synchronized Find controls still select their respective paths. The repository parent uses the existing `path_for_private_git_livehtml` setting. `BF_LIVEHTML_ENVIRONMENT_GIT=1` continues to select the native-plus-Git mirror if the authoritative flag is off.
+The experimental authoritative path starts from `737a68b8c`. Enable it on a disposable managed LiveHTML build with `BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE=1` and managed MIHR (`BF_LIVEHTML_MIHR=1`; since CP8 C3e it alone enables the MIHR lane, and the watcher refuses authoritative environment Git without it). The existing SSE and synchronized Find controls still select their respective paths. The repository parent uses the existing `path_for_private_git_livehtml` setting. `BF_LIVEHTML_ENVIRONMENT_GIT=1` continues to select the native-plus-Git mirror if the authoritative flag is off.
 
 ## Publication and acknowledgement
 
@@ -28,9 +28,7 @@ For an English, Vietnamese and French LiveHTML fixture with synchronized Find an
 
 ```sh
 BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 \
-BF_LIVEHTML_MIHR=1 BF_LIVEHTML_MIHR_FRAGMENT=1 BF_LIVEHTML_MIHR_AUTHORITATIVE=1 \
-BF_LIVEHTML_MIHR_GROUPED=1 BF_LIVEHTML_MIHR_MULTIDOC=1 \
-BF_LIVEHTML_MIHR_SYNC_FIND=1 BF_LIVEHTML_MIHR_DOM=1 \
+BF_LIVEHTML_MIHR=1 BF_LIVEHTML_MIHR_SYNC_FIND=1 BF_LIVEHTML_MIHR_DOM=1 \
 BF_LIVEHTML_INCREMENTAL_RECOVERY=1 BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE=1 \
   make liveall BUILDDIR=build-managed BF_LANGS=en,vi,fr
 ```

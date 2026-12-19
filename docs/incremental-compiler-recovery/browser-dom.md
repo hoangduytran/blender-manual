@@ -4,13 +4,11 @@ Revision 1.9 was qualified at `379ebdf87` before this separate checkpoint. The q
 
 ## Preview setup
 
-Use a disposable managed build root. Start the existing synchronized MIHR watcher with these preview options. Use the intended private checkout for `$PWD`.
+Use a disposable managed build root. Start the existing synchronized MIHR watcher with these preview options. Use the intended private checkout for `$PWD`. Since CP8 C3e, `BF_LIVEHTML_MIHR=1` alone enables the MIHR lane; the earlier `BF_LIVEHTML_MIHR_FRAGMENT`, `_AUTHORITATIVE`, `_GROUPED` and `_MULTIDOC` switches are no longer read.
 
 ```bash
 BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 \
-BF_LIVEHTML_MIHR=1 BF_LIVEHTML_MIHR_FRAGMENT=1 \
-BF_LIVEHTML_MIHR_AUTHORITATIVE=1 BF_LIVEHTML_MIHR_GROUPED=1 \
-BF_LIVEHTML_MIHR_MULTIDOC=1 BF_LIVEHTML_MIHR_SYNC_FIND=1 \
+BF_LIVEHTML_MIHR=1 BF_LIVEHTML_MIHR_SYNC_FIND=1 \
 BF_LIVEHTML_INCREMENTAL_RECOVERY=1 BF_LIVEHTML_MIHR_DOM=1 \
 python3 tools/launcher.py liveall --langs en,vi,fr --local \
   --build-root browser-preview --no-open

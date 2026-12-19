@@ -9,8 +9,9 @@ for a ticket of one document:
 - ``test_mihr_authoritative_native``: the ``direct_*`` tests and the REPEAT variants;
 - ``test_mihr_grouped_native``: the ``group_*`` tests.
 
-Every test runs with each element locator of the multi lane
-(``BF_LIVEHTML_MIHR_MARKERS``: ``0`` the paragraph table, ``1`` the markers).
+Every test runs with ``BF_LIVEHTML_MIHR`` as the only MIHR switch (CP8 C3e
+folded the four lane switches into it) and with each element locator of the
+lane (``BF_LIVEHTML_MIHR_MARKERS``: ``0`` the paragraph table, ``1`` the markers).
 Where the two locators take a different path for the same edit (a direct
 publication or a native render), the test names the path each one takes;
 the published result is the native one either way.
@@ -34,22 +35,19 @@ from sphinx.search import js_index
 
 import test_gettext_identity_native as fixture
 from common import build_commands
-from common.constants import (
-    ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
-)
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
 from resources.prepared_tree import MARKER
 from test_mihr_multidoc_native import _WORKER, LOCATORS, markers  # noqa: F401  (fixture)
+from translations.compiler_keys import ChangeKey
 from translations.compiler_receipt import receipt_path
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_keys import BaseKey
-from translations.mihr_reconciliation import ReconciliationError
+from translations.mihr_reconciliation import ReconciliationError, incremental_changes
 from translations.pending_invalidations import FIELD, FRAGMENT_BASE, ticket
 from translations.render_acknowledgement import MIHR_DURABLE_RENDER, run_sphinx
 
 pytestmark = LOCATORS
 
-# The multi lane: the four lane switches of C3 (folded in C3e) and MIHR itself.
-LANE_FLAGS = (ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC)
 # Exit statuses of the worker: an interruption, and a declined generation (no work done).
 INTERRUPTED, DECLINED, REFUSED = 83, 84, 1
 PARAGRAPH_TABLE, MARKERS = '0', '1'
@@ -173,14 +171,24 @@ class OneDocument(fixture.NativeIdentityTests):
         return json.loads(self.receipt.read_bytes())[FIELD]['rendered_generation']
 
 
+def mihr_alone(locator):
+    """Patch ``os.environ`` to ``BF_LIVEHTML_MIHR=1`` and *locator*, with every other MIHR switch removed."""
+    switches = patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: locator})
+    switches.start()
+    for name in [name for name in os.environ if name.startswith(ENV_LIVEHTML_MIHR + '_') and name != ENV_MIHR_MARKERS]:
+        del os.environ[name]
+    return switches
+
+
 def _start(state, locator):
-    """Set *state* up with the multi lane on and *locator* (the markers switch), yield it, then clean it up."""
-    with patch.dict(os.environ, {**dict.fromkeys(LANE_FLAGS, '1'), ENV_MIHR_MARKERS: locator}):
-        try:
-            state.setUp()
-            yield state
-        finally:
-            state.doCleanups()
+    """Set *state* up under :func:`mihr_alone` with *locator* (the markers switch), yield it, then clean it up."""
+    switches = mihr_alone(locator)
+    try:
+        state.setUp()
+        yield state
+    finally:
+        state.doCleanups()
+        switches.stop()
 
 
 @pytest.fixture
@@ -277,6 +285,25 @@ def test_direct_publication_equals_native_and_normal_incremental_reuses_state(pa
     assert page.html.read_bytes() == published[page.html]
     assert_native_equal(page, prior, published)
     assert page.source_before == {path.name: fixture.fingerprint(path) for path in page.src.glob('*.rst')}
+
+
+def test_mihr_switch_alone_publishes_one_document_directly(page):
+    """Review of C3c/C3d S1 (CP8 C3e): ``BF_LIVEHTML_MIHR=1`` with no other MIHR switch.
+
+    The incremental compiler names the change's document, so the durable
+    one-document render publishes directly. Before the fold it needed
+    ``BF_LIVEHTML_MIHR_MULTIDOC``: without it the generation had no
+    documents, declined (:data:`DECLINED`) and fell back to a cold native
+    render on every save.
+    """
+    assert {name for name in os.environ if name.startswith(ENV_LIVEHTML_MIHR)} == {ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS}
+    assert page.change('Nội dung chỉ với MIHR.') is not None
+    rows = incremental_changes(json.loads(page.receipt.read_bytes()))
+    assert [row[ChangeKey.DOCUMENTS] for row in rows] == [['y']]
+    assert page.render('apply') == 0
+    assert multi_timings(page)['document_count'] == 1
+    assert ticket(page.cfg).documents == ()
+    assert 'Nội dung chỉ với MIHR.' in page.html.read_text(encoding='utf-8')
 
 
 @WITH_AND_WITHOUT_REPEAT

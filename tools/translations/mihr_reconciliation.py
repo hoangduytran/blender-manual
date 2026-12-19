@@ -5,14 +5,7 @@ in ``PROOF_FILE`` (``mihr_multi_proof``) before the coordinator acknowledges
 its ticket; :class:`ReconciliationError` is how an unproven render is
 reported. An interrupted build leaves the existing compiler receipt pending.
 """
-import os
-
-from common.constants import (
-    ENVIRONMENT_PICKLE,
-    DOCTREE_SUFFIX,
-    HTML_SUFFIX,
-    ENV_FLAG_ON, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
-)
+from common.constants import ENVIRONMENT_PICKLE, DOCTREE_SUFFIX, HTML_SUFFIX
 from translations.compiler_keys import CompilationMode, ReceiptField
 from translations.mihr_keys import OutputKey
 
@@ -20,12 +13,6 @@ from translations.mihr_keys import OutputKey
 MIHR_DURABLE_RENDER = 'BF_MIHR_DURABLE_RENDER'
 # The proof file a durable MIHR render leaves in its proof directory.
 PROOF_FILE = 'document-state.json'
-
-
-def multidoc_enabled():
-    """Keep the multi-document renderer behind the existing MIHR opt-in flags."""
-    return all(os.environ.get(flag) == ENV_FLAG_ON for flag in
-               (ENV_MIHR_FRAGMENT, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC))
 
 
 class ReconciliationError(RuntimeError):

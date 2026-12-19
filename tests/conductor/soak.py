@@ -42,15 +42,13 @@ import time
 from urllib.request import urlopen
 
 
-FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_AUTHORITATIVE',
-         'BF_LIVEHTML_MIHR_GROUPED', 'BF_LIVEHTML_MIHR_MULTIDOC', 'BF_LIVEHTML_MIHR_SYNC_FIND',
+FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_SYNC_FIND',
          'BF_LIVEHTML_INCREMENTAL_RECOVERY', 'BF_LIVEHTML_MIHR_DOM', 'BF_LIVEHTML_MIHR_PROFILE',
          'BF_LIVEHTML_FAST')
 GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
 LANGS = ('vi', 'fr')
 MARKER = 'soak'
-# The authoritative Git environment (not BF_LIVEHTML_MIHR_AUTHORITATIVE, which
-# multi-document MIHR and synchronized Find need).
+# The authoritative Git environment (it needs managed MIHR, BF_LIVEHTML_MIHR).
 GIT_AUTHORITATIVE_FLAG = 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE'
 # A named hyperlink in a translation: Sphinx gives it a document-wide target
 # name, so MIHR refuses the page and native Sphinx must render it.

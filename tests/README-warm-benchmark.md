@@ -157,122 +157,71 @@ full-document rendering and the browser's existing JavaScript REPEAT pills.
 Fragment and subtree rendering, occurrence selection, and DOM patches are
 subsequent integration checkpoints.
 
-## Compare a safe MIHR paragraph with native rendering
+## Compare MIHR direct publication with native rendering
+
+`BF_LIVEHTML_MIHR=1` enables one MIHR lane for a save of one to
+`mihr_document_limit()` documents (12 with the paragraph table, 64 with
+`BF_LIVEHTML_MIHR_MARKERS=1`). CP8 C3e folded the four earlier lane switches
+(`BF_LIVEHTML_MIHR_FRAGMENT`, `_AUTHORITATIVE`, `_GROUPED` and `_MULTIDOC`)
+into it; they are no longer read. For a native control, run the same edits
+with `BF_LIVEHTML_MIHR` cleared, in a separate disposable root.
 
 Run this from a disposable full Manual checkout with a warm `author-preview`
-root. Keep the normal durable gate enabled in both runs. The fragment option
-adds early publication for one plain-text paragraph. Its first eligible
-native render records the paragraph and page versions so the next save can
-use them. Later saves fall back to native rendering if the identity, source,
-cached outputs, or compiler generation differs.
+root. The first eligible native render records the document's occurrence
+table (the multi-document base) so the next save can publish directly.
+Later saves fall back to native rendering if the identity, source, cached
+outputs or compiler generation differs.
 
 ```bash
 export BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1
-for fragment in 0 1; do
-    python3 -B tools/launcher.py build --build-root author-preview \
-        --langs en,vi,fr --jobs auto --local || break
-    BF_LIVEHTML_MIHR_FRAGMENT="$fragment" python3 -B tests/manual_warm_benchmark.py \
-        --build-root author-preview --langs en,vi,fr --fast-livehtml \
-        --mihr-paragraph --repeats 5 --poll-ms 10 || break
-done
+python3 -B tools/launcher.py build --build-root author-preview \
+    --langs en,vi,fr --jobs auto --local
+python3 -B tests/manual_warm_benchmark.py \
+    --build-root author-preview --langs en,vi,fr --fast-livehtml \
+    --mihr-paragraph --repeats 5 --poll-ms 10
 ```
 
-Compare the same edit and exact restoration from trial 2 onward. Check the
-watcher log for `MIHR fragment published` and
-`MIHR native page matches published fragment`. The JSON results contain
-those counts, the final page SHA-256, HTTP time, reload signal time, durable
-render acknowledgement, and search time. The native page bytes must match
-across modes. This workload measures a single Vietnamese paragraph on Align
-Objects. It qualifies only that safe class of edit.
+Compare the same edit and exact restoration from trial 2 onward, and exclude
+the cold seed pair. The watcher logs one outcome line per prewarmed
+generation: `MIHR multi-document state published` for a direct publication,
+`MIHR multi-document eligible pages published` for a partial one (native
+Sphinx renders the refused pages), `MIHR multi-document generation declined`
+when the lane declines before any work (for example the first save after a
+seed, with no proven base yet), and
+`MIHR multi-document reconciliation requires native recovery` when the
+reconciliation itself fails. A native render follows each of the last two.
+The `--mihr-paragraph` JSON results count these lines (`mihr_publications`,
+`mihr_partial_publications`, `mihr_declines`, `mihr_reconciliation_errors`)
+beside the final page
+SHA-256, HTTP time, reload signal time, durable render acknowledgement and
+search time. `MIHR multi-document timings` gives the fragment, document and
+publication counts of each generation. The page bytes must match the native
+control. This workload measures a single Vietnamese paragraph on Align
+Objects; it qualifies only that class of edit.
 
-## Compare authoritative MIHR with native and early rendering
-
-Use the same disposable warm Manual checkout and build root for all three
-modes. Keep `BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1` set
-for the comparison. Refresh the managed warm receipt before switching modes.
-
-| Mode | Extra flags |
-| --- | --- |
-| Scoped native | `BF_LIVEHTML_MIHR_FRAGMENT=0 BF_LIVEHTML_MIHR_AUTHORITATIVE=0` |
-| Early fragment, native reconciliation | `BF_LIVEHTML_MIHR_FRAGMENT=1 BF_LIVEHTML_MIHR_AUTHORITATIVE=0` |
-| Authoritative fragment | `BF_LIVEHTML_MIHR_FRAGMENT=1 BF_LIVEHTML_MIHR_AUTHORITATIVE=1` |
-
-Run `tests/manual_warm_benchmark.py --fast-livehtml --mihr-paragraph` with
-the owned build root and configured languages. The first qualified native
-render seeds the paragraph, page proof, and native index version. In direct
-mode look for `MIHR authoritative document state published` followed by
-`MIHR durable document state acknowledged`. Exclude the cold seed pair
-when comparing warm repeats. Keep full-page byte, native search, managed
-Find, QA and later ordinary-build checks alongside timing observations.
-
-A direct save writes the changed doctree and the native environment atomically.
-It updates Sphinx's body-term search projection, while managed Find publishes
-through its existing independent acknowledgement. An unsupported page or an
-unproven artifact uses the existing native reconciliation path. Clear
-`BF_LIVEHTML_MIHR_AUTHORITATIVE` to return to the previous early fragment
-mode in the same checkout.
-
-## Grouped authoritative MIHR
-
-Set `BF_LIVEHTML_MIHR_GROUPED=1` alongside the three MIHR flags for the
-authoritative mode. Use a disposable managed root. A native render records
-safe paragraph boundaries for the target document. Save an eligible
-selection a second time to measure the direct path. Use the prior
-authoritative mode with the grouped flag cleared as the single-message
-control.
-
-The grouped path requires 1–50 changed messages with the same document
-owner and a currently verified baseline. It checks all members before
-publishing one complete page and persisting the document and environment.
-A save containing an unsupported node, an uncertain PO record or a
-different document uses native reconciliation. The watcher log includes
-counts for changed fragments, updated nodes, HTML and doctree writes,
-environment serialization and native index replacement.
+A direct save writes the changed pages, doctrees, the native index and the
+shared language environment, and the coordinator acknowledges only after all
+of them are verified against the full current compiler ticket. Managed Find
+publishes through its own acknowledgement. HTTP readers can observe different
+revisions of individual pages during the brief publication loop. An
+unproved occurrence, untrusted dependency or mismatched output takes native
+processing for the complete generation (or, with `BF_LIVEHTML_MIHR_PARTITION=1`
+and a serving socket, for the refused pages only). Keep the pending receipt
+and build root in place if a publication was interrupted.
 
 Run the isolated native parity and recovery tests with the project's
 configured Python.
 
 ```bash
 export PYTHONPATH="$PWD/tools:$PWD/build_files/extensions"
-python3 -B -m pytest -q tests/translations/test_mihr_one_document_native.py -k group
+python3 -B -m pytest -q tests/translations/test_mihr_one_document_native.py \
+    tests/translations/test_mihr_multidoc_native.py
 ```
-
-Clear `BF_LIVEHTML_MIHR_GROUPED` to restore the previous single-paragraph
-authoritative mode. The next save can establish a native seed in that mode
-if the saved paragraph proof belongs to grouped mode.
-
-## Multi-document authoritative MIHR
-
-Use `BF_LIVEHTML_MIHR_MULTIDOC=1` with the existing MIHR, fragment,
-authoritative and grouped flags in a disposable managed root. Compare with
-the same grouped flags and the multi-document flag cleared. Use a separate
-scoped native lane for the exact same edits and restorations.
-
-The bounded fast path covers up to 50 changed records and 12 document
-owners in a language generation. The initial native save establishes the
-occurrence map for the affected scope. Use the same seeded document pool
-for timing. Later direct saves can edit subsets of that pool. A native
-revalidation establishes a fresh pool. An unproved occurrence, untrusted
-dependency or mismatched output takes native processing for the complete
-generation.
-
-The watcher logs `MIHR multi-document state published` and
-`MIHR multi-document timings` with fragment, document and publication
-counts. The verification uses the full current compiler ticket. The
-coordinator acknowledges only after all pages, doctrees, the native index
-and the shared language environment are verified. HTTP readers can observe
-different revisions of individual pages during the brief publication loop.
-
-Clear the multi-document flag to return to the previous grouped
-single-document renderer. It may require a fresh native baseline after
-switching modes. Keep the pending receipt and build root in place if a
-publication was interrupted.
 
 ## Synchronized HTML and resident Find
 
 In a disposable managed root, opt in with `BF_LIVEHTML_MIHR_SYNC_FIND=1` in addition
-to the MIHR, authoritative paragraph, grouped and multi-document settings
-above. The ordinary launcher serves its existing HTML and Find routes.
+to `BF_LIVEHTML_MIHR=1` (the watcher refuses synchronized Find without it). The ordinary launcher serves its existing HTML and Find routes.
 
 The watcher prepares the resident Find delta from the accepted compiler group.
 The renderer releases the verified page set and matching Find view together

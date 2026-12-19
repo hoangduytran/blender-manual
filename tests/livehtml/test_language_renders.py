@@ -87,7 +87,7 @@ def session(tmp_path, monkeypatch):
         return 0
 
     renders = LanguageRenders(config=config, launcher=Launcher(events), codes=['en', 'vi'], root=tmp_path,
-                              endpoint='/socket', run_child=run_child, fast=True, mihr=True, multidoc=True,
+                              endpoint='/socket', run_child=run_child, fast=True, mihr=True,
                               english=True, quiet=True, read_includes=lambda directory: INCLUDES)
     renders.startup_search = False
     renders.compiled_includes['vi'] = INCLUDES

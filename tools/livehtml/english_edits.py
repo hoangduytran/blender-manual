@@ -8,7 +8,7 @@ answer maps onto the watcher's render status. A ``None`` status means
 
 from __future__ import annotations
 
-from common.constants import ENV_FLAG_ON, ENV_MIHR_ENGLISH, RST_SUFFIX
+from common.constants import ENV_FLAG_ON, ENV_MIHR_ENGLISH, ENV_SERVING_SOCKET, RST_SUFFIX
 
 # Status of a render or publication that succeeded.
 SUCCESS_STATUS = 0
@@ -60,7 +60,6 @@ def start(config, launcher, code: str):
     (increment T1 of ``ENGLISH-RST.md`` §6h) or, under authoritative
     environment Git, commits the edit and records an edit pin (T2).
     """
-    from common.constants import ENV_MIHR_FRAGMENT, ENV_SERVING_SOCKET
     from resources.managed_sphinx_hook import TARGETED_RESOURCES
     from translations.prewarmed_sphinx import EnglishRenderer
     from translations.render_acknowledgement import MIHR_DURABLE_RENDER
@@ -70,7 +69,7 @@ def start(config, launcher, code: str):
         environment[TARGETED_RESOURCES] = ENV_FLAG_ON
         # The edit's render ticket is written without a document proof or a
         # serving connection: the watcher holds and commits the served view.
-        for name in (MIHR_DURABLE_RENDER, ENV_MIHR_FRAGMENT, ENV_SERVING_SOCKET):
+        for name in (MIHR_DURABLE_RENDER, ENV_SERVING_SOCKET):
             environment.pop(name, None)
         return EnglishRenderer(config, environment, code)
     except Exception as exc:

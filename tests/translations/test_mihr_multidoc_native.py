@@ -13,9 +13,7 @@ from sphinx.search import js_index
 
 import test_gettext_identity_native as fixture
 from common import build_commands
-from common.constants import (
-    ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
-)
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
 from resources.prepared_tree import MARKER
 from translations import environment_authority as authority
 from translations.compiler_receipt import receipt_path
@@ -214,16 +212,12 @@ def markers(request):
 
 @pytest.fixture
 def workspace(request, markers):
-    """A three-page native workspace with the multi lane on, for the locator *markers* selects.
+    """A three-page native workspace with MIHR on (``BF_LIVEHTML_MIHR``), for the locator *markers* selects.
 
     ``request.param``, when given (``indirect``), is the workspace class.
     """
     state = getattr(request, 'param', NativeWorkspace)()
-    with patch.dict(os.environ, {
-        **{flag: '1' for flag in (
-            ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC)},
-        ENV_MIHR_MARKERS: markers,
-    }):
+    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: markers}):
         try:
             state.setUp()
             yield state

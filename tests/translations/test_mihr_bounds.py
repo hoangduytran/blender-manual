@@ -10,7 +10,7 @@ from docutils.parsers.rst import Parser
 from docutils.utils import new_document
 
 import test_gettext_identity_native as base
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC, mihr_document_limit
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS, mihr_document_limit
 
 MAX_MIHR_DOCUMENTS = mihr_document_limit()
 from resources.prepared_tree import MARKER
@@ -21,7 +21,7 @@ from translations.mihr_multi_occurrences import _splice, _valid_table, native_oc
 from translations.mihr_paragraph_group import MAX_BASELINE_CHARACTERS, MAX_MESSAGE_CHARACTERS, MAX_PARAGRAPHS
 
 
-MULTIDOC = {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MULTIDOC: '1'}
+MIHR = {ENV_LIVEHTML_MIHR: '1'}
 PAGES = [f'p{index:02}' for index in range(MAX_MIHR_DOCUMENTS + 1)]
 
 
@@ -61,7 +61,7 @@ class DocumentBoundTests(unittest.TestCase):
     def test_twelve_documents_compile_and_thirteen_fall_back_to_native(self):
         allowed = PAGES[:MAX_MIHR_DOCUMENTS]
         self.change(allowed, 'Updated')
-        with patch.dict('os.environ', MULTIDOC):
+        with patch.dict('os.environ', MIHR):
             job = self.fast.compile()
         self.assertIsNotNone(job)
         self.assertEqual(self.receipt()['planned_shards'], allowed)
@@ -72,13 +72,13 @@ class DocumentBoundTests(unittest.TestCase):
 
         self.change(PAGES, 'Again')
         receipt_before, shards_before = self.receipt(), self.mo_state()
-        with patch.dict('os.environ', MULTIDOC):
+        with patch.dict('os.environ', MIHR):
             self.assertIsNone(self.fast.compile())
         # Nothing of the 13-document generation is published incrementally.
         self.assertEqual(self.receipt(), receipt_before)
         self.assertEqual(self.mo_state(), shards_before)
         # The whole generation goes through the native compiler instead.
-        with patch.dict('os.environ', MULTIDOC):
+        with patch.dict('os.environ', MIHR):
             self.compile()
         self.assertNotEqual(self.receipt().get('compilation_mode'), 'incremental')
         self.assertEqual(sorted(pending.ticket(self.cfg).documents), PAGES)
@@ -86,9 +86,9 @@ class DocumentBoundTests(unittest.TestCase):
             self.assertEqual(self.translations(page).gettext(f'Message of page {page}.'), f'Again {page}')
 
     def test_pending_mo_tracking_is_disabled_beyond_twelve_documents(self):
-        with patch.dict('os.environ', MULTIDOC):
+        with patch.dict('os.environ', MIHR):
             state = receipts.Receipt(self.cfg, None)
-        self.assertTrue(state.track_multidoc_mo)
+        self.assertTrue(state.track_pending_mo)
         self.assertEqual(len(state.pending_mos(PAGES[:MAX_MIHR_DOCUMENTS])), MAX_MIHR_DOCUMENTS)
         self.assertEqual(state.pending_mos(PAGES), {})
 

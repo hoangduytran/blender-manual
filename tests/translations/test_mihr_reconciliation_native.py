@@ -1,11 +1,11 @@
 """Native coverage of the opt-in durable render acknowledgement gate.
 
 Since CP8 C3c every durable render takes the one MIHR proof
-(``MultiDocumentProof``); the single-document lane retired in C3d.
-:class:`NativeMIHRReconciliationTests` runs it with no lane switch
-(paragraph-table locator); the subclasses at the end of the module set the
-multi lane's switches (``lane``) for each element locator and keep every
-assertion. The three collapse into one when C3e removes the lane switches.
+(``MultiDocumentProof``); the single-document lane retired in C3d and its
+lane switches in C3e. :class:`NativeMIHRReconciliationTests` runs it with
+``BF_LIVEHTML_MIHR`` alone (paragraph-table locator) and
+:class:`MarkersReconciliationTests` with the marker locator, keeping every
+assertion.
 """
 
 from dataclasses import asdict
@@ -22,7 +22,7 @@ import test_render_acknowledgement_native as native
 from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
 from common.durability import file_version
 from test_gettext_identity_native import fingerprint
-from test_mihr_one_document_native import LANE_FLAGS, MARKERS, PARAGRAPH_TABLE
+from test_mihr_one_document_native import MARKERS
 from translations.compiler_receipt import input_signature
 from translations.mihr_keys import InputKey, OutputKey, ProofKey
 from translations.environment_authority import source_versions
@@ -38,8 +38,9 @@ from translations.render_acknowledgement import (
 
 class NativeMIHRReconciliationTests(unittest.TestCase):
     # Environment switches of the lane under test, set for the whole test (compiler and renderer).
-    lane = {}
+    lane = {ENV_LIVEHTML_MIHR: '1'}
     make_catalog = native.NativeRenderTests.make_catalog
+    compile = native.NativeRenderTests.compile
     write = native.NativeRenderTests.write
     mo = native.NativeRenderTests.mo
     html = native.NativeRenderTests.html
@@ -65,10 +66,6 @@ class NativeMIHRReconciliationTests(unittest.TestCase):
         self.compile()
         self.pending = ticket(self.cfg)
         self.assertEqual(self.pending.documents, ('x',))
-
-    def compile(self):
-        with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1'}):
-            return native.NativeRenderTests.compile(self)
 
     def render(self, *, mode='normal', after_child=None):
         def guarded(config, code, argv, env, run, *, require_complete):
@@ -341,13 +338,7 @@ class NativeMIHRReconciliationTests(unittest.TestCase):
         self.assertEqual(self.state()['rendered_generation'], newer.generation)
 
 
-class MultiLaneParagraphTableReconciliationTests(NativeMIHRReconciliationTests):
-    """The durable-proof gates on the multi lane (``MultiDocumentProof``), paragraph-table locator."""
+class MarkersReconciliationTests(NativeMIHRReconciliationTests):
+    """The durable-proof gates with the marker locator."""
 
-    lane = {**dict.fromkeys(LANE_FLAGS, '1'), ENV_MIHR_MARKERS: PARAGRAPH_TABLE}
-
-
-class MultiLaneMarkersReconciliationTests(MultiLaneParagraphTableReconciliationTests):
-    """The durable-proof gates on the multi lane, marker locator."""
-
-    lane = {**dict.fromkeys(LANE_FLAGS, '1'), ENV_MIHR_MARKERS: MARKERS}
+    lane = {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: MARKERS}

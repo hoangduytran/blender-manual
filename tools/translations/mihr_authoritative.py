@@ -15,11 +15,9 @@ import pickle
 import threading
 import weakref
 
-from docutils import nodes
 from docutils.utils import DependencyList, new_document
 from sphinx.search import IndexBuilder
 from sphinx.transforms.i18n import _NodeUpdater
-from translations.mihr_parse import translated_paragraph, translating
 from sphinx.util.docutils import LoggingReporter
 from sphinx.util.i18n import format_date
 
@@ -205,19 +203,14 @@ def baseline_current(app, stored):
         return False
 
 
-def replace_leaves(app, update, source, doc):
-    """Validate all native locale replacements before changing the doctree."""
-    # Prepared paths hand over the paragraph Sphinx's parse already produced
-    # (one parse per changed message); a plain msgstr is parsed here.
-    with translating(app, doc):
-        patches = [(node, value if isinstance(value, nodes.paragraph)
-                    else translated_paragraph(app, update.doctree, node, source, value))
-                   for node, value in update.replacements]
-    if any(patch is None for _, patch in patches):
-        return False
-    for node, patch in patches:
+def replace_leaves(update):
+    """Replace each translated node of *update*'s doctree as native Locale does (``update_leaves``).
+
+    Every replacement is already Sphinx's own parse of its message, validated
+    by ``mihr_multi_occurrences.prepare_document``.
+    """
+    for node, patch in update.replacements:
         _NodeUpdater(node, patch, update.doctree, noqa=False).update_leaves()
-    return True
 
 
 # CP-5: one stem memo per search language object kind, shared by every

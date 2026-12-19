@@ -19,7 +19,9 @@ a. Import cycles: every runtime edge between two modules of one cycle is in
    :data:`CYCLE_EDGES` (no new edge inside a cycle, no new module joining one,
    no kind gained); the runtime graph minus :data:`ALLOWED_FEEDBACK_EDGES` is
    acyclic and the top-level graph has no cycle at all; no import of a
-   re-exported internal name; no computed dynamic import.
+   re-exported internal name; no computed dynamic import; no import of a
+   module of an internal package that does not exist (a retired module
+   imported again, even lazily).
 b. Layers (§2): ``common`` imports nothing above it, ``translations`` never
    imports ``livehtml``, no module imports an orchestrator
    (:data:`ORCHESTRATORS`), production never imports test code (also through
@@ -35,7 +37,8 @@ f. Git: a Git command (``"git"``, a path ending in ``/git``, a string starting
    ``git ``, or a ``git_command``/``git_executable`` name heading an argument
    list) only in the Git owner and the recorded per-function exceptions.
 g. Configuration (§16): every ``BF_*`` name in production is in the switch
-   inventory (:data:`SWITCH_INVENTORY`).
+   inventory (:data:`SWITCH_INVENTORY`) and not on its retired list
+   (:data:`RETIRED_SWITCHES`).
 
 Every baseline and exception entry is an :class:`Entry`: owner, retirement
 (the increment that removes it, or ``permanent: <condition>`` for a different
@@ -80,6 +83,9 @@ PERMANENT = 'permanent: '
 T = 'translations.'
 # The documented switch inventory (§16): every name read in production is listed there.
 SWITCH_INVENTORY = Path('docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md')
+# A line of the inventory that starts with this lists retired switches: production must not read them,
+# whatever else the inventory says about them (history).
+RETIRED_SWITCHES = 'Retired switches (production must not read them):'
 
 
 @dataclass(frozen=True)
@@ -157,7 +163,7 @@ CYCLE_EDGES = {
     (T + 'mihr_multi_render', 'livehtml.serving'): ('top', _KNOT),
     (T + 'mihr_multi_render', T + 'mihr_authoritative'): ('top', _KNOT),
     (T + 'mihr_multi_render', T + 'mihr_multi_proof'): ('top', _KNOT),
-    (T + 'render_acknowledgement', T + 'mihr_multi_proof'): ('function', Entry('C5', 'C5',
+    (T + 'render_acknowledgement', T + 'mihr_multi_proof'): ('function', Entry(T + 'render_acknowledgement', 'C5',
         'CP8 C3c moved acknowledge_reconciled to its owner mihr_multi_proof (multi-only); the acknowledgement '
         'imports it at function level, pointing down, in place of its mihr_reconciliation import (R2); '
         'it leaves with the C5 knot')),
@@ -955,10 +961,8 @@ def po_io_violations(graph: Graph) -> list[str]:
     return problems + _stale(PO_IO_OWNERS, used, 'PO_IO_OWNERS')
 
 
-def documented_switches(root: Path) -> set[str]:
-    """``BF_*`` names of the switch inventory, with its brace lists (``BF_SHARED_{ROOT,…}``) expanded."""
-    path = root / SWITCH_INVENTORY
-    text = path.read_text(encoding='utf-8') if path.is_file() else ''
+def _switch_names(text: str) -> set[str]:
+    """``BF_*`` names in *text*, with its brace lists (``BF_SHARED_{ROOT,…}``) expanded."""
     names = set()
     for match in _DOCUMENTED_BF.finditer(text):
         prefix, choices, suffix = match.group(1), match.group(2), match.group(3) or ''
@@ -966,23 +970,93 @@ def documented_switches(root: Path) -> set[str]:
     return names
 
 
+def _inventory(root: Path) -> str:
+    """The text of the switch inventory under *root* (empty when it is missing)."""
+    path = root / SWITCH_INVENTORY
+    return path.read_text(encoding='utf-8') if path.is_file() else ''
+
+
+def retired_switches(root: Path) -> set[str]:
+    """``BF_*`` names on the inventory's :data:`RETIRED_SWITCHES` lines."""
+    return set().union(*(_switch_names(line) for line in _inventory(root).splitlines()
+                         if line.startswith(RETIRED_SWITCHES)))
+
+
+def documented_switches(root: Path) -> set[str]:
+    """``BF_*`` names of the switch inventory that are not retired (:func:`retired_switches`)."""
+    return _switch_names(_inventory(root)) - retired_switches(root)
+
+
 def switch_violations(graph: Graph) -> list[str]:
-    """Check g: every ``BF_*`` name in production code is in the documented inventory (§16)."""
+    """Check g: every ``BF_*`` name in production code is in the documented inventory (§16), and none is retired."""
     used = defaultdict(list)
     for module, tree in graph.trees.items():
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and _BF_NAME.fullmatch(node.value):
                 used[node.value].append(f'{graph.modules[module].as_posix()}:{node.lineno}')
-    documented = documented_switches(graph.root)
-    return [f'Switch {name} ({where[0]}) is not in {SWITCH_INVENTORY}: record it (§16)'
+    documented, retired = documented_switches(graph.root), retired_switches(graph.root)
+    return [f'Switch {name} ({where[0]}) is retired in {SWITCH_INVENTORY}: do not read it again'
+            if name in retired else f'Switch {name} ({where[0]}) is not in {SWITCH_INVENTORY}: record it (§16)'
             for name, where in sorted(used.items()) if name not in documented]
 
 
 
+def _absolute_import(graph: Graph, record: Import) -> str:
+    """The absolute dotted name *record* imports (a relative import resolved against its module)."""
+    level = len(record.dotted) - len(record.dotted.lstrip('.'))
+    if not level:
+        return record.dotted
+    parts = record.src.split('.')
+    base = parts if graph.modules[record.src].name == '__init__.py' else parts[:-1]
+    base = base[:len(base) - (level - 1)]
+    rest = record.dotted[level:]
+    return '.'.join(base + ([rest] if rest else []))
+
+
+def _bound_names(tree: ast.Module) -> set[str]:
+    """Names a package's ``__init__`` defines or binds by importing them."""
+    imported = {alias.asname or alias.name.split('.')[0] for node in ast.walk(tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
+    return _top_level_names(tree) | imported
+
+
+def missing_module_violations(graph: Graph) -> list[str]:
+    """Check a: no import names a module of an internal package that does not exist (review of C3c/C3d S6).
+
+    An internal package is one production code imports through its name
+    (``translations``, ``livehtml``, ``common`` …; ``build_files.extensions.X``
+    is the extension ``ext.X``). Such an import, even a lazy one inside a
+    function, names an existing module, package, or a name its package's
+    ``__init__`` binds; a retired module imported again would otherwise fail
+    only at run time. A flat extension import (``import i18n_shards``) looks
+    like an external one and is not checked.
+    """
+    packages = {edge.dst.split('.')[0] for edge in graph.edges if '.' in edge.dst} | {'build_files'}
+    containers = {'.'.join(name.split('.')[:i]) for name in graph.modules for i in range(1, name.count('.') + 1)}
+    known = set(graph.modules) | containers
+    problems = []
+    for record in graph.imports:
+        dotted = _absolute_import(graph, record)
+        if dotted == 'build_files.extensions' or dotted.startswith('build_files.extensions.'):
+            dotted = 'ext' + dotted[len('build_files.extensions'):]
+        if dotted.split('.')[0] not in packages:
+            continue
+        missing = [] if dotted in known else [dotted]
+        if not missing and dotted in containers:
+            bound = _bound_names(graph.trees[dotted]) if dotted in graph.modules else set()
+            missing = [f'{dotted}.{name}' for name in record.names
+                       if name != '*' and f'{dotted}.{name}' not in known and name not in bound]
+        problems += [f'Import of a module that does not exist: {name} '
+                     f'({graph.modules[record.src].as_posix()}:{record.line}); a retired module must not be '
+                     'imported again' for name in missing]
+    return problems
+
+
 def all_violations(graph: Graph) -> list[str]:
     """Every failure of checks a to g."""
-    return (cycle_violations(graph) + layer_violations(graph) + private_violations(graph)
-            + infrastructure_violations(graph) + po_io_violations(graph) + switch_violations(graph))
+    return (cycle_violations(graph) + missing_module_violations(graph) + layer_violations(graph)
+            + private_violations(graph) + infrastructure_violations(graph) + po_io_violations(graph)
+            + switch_violations(graph))
 
 
 def _entries(name: str) -> list[Entry]:
@@ -999,7 +1073,8 @@ class ArchitectureTests(unittest.TestCase):
         started = time.perf_counter()
         cls.graph = build_graph()
         cls.results = {
-            'cycles': cycle_violations(cls.graph), 'layers': layer_violations(cls.graph),
+            'cycles': cycle_violations(cls.graph), 'missing': missing_module_violations(cls.graph),
+            'layers': layer_violations(cls.graph),
             'private': private_violations(cls.graph), 'infrastructure': infrastructure_violations(cls.graph),
             'po_io': po_io_violations(cls.graph), 'switches': switch_violations(cls.graph),
         }
@@ -1019,6 +1094,9 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_a_no_unjustified_cycles(self):
         self._assert_clean('cycles')
+
+    def test_a_no_import_of_a_missing_module(self):
+        self._assert_clean('missing')
 
     def test_b_layers(self):
         self._assert_clean('layers')
@@ -1120,6 +1198,35 @@ class NegativeControls(unittest.TestCase):
             problems = cycle_violations(self._tree(planted, real=True))
             self.assertTrue(any(expected in p for p in problems), (planted, problems))
 
+    def test_a_a_retired_module_imported_again_fails(self):
+        """Review of C3c/C3d S6: a lazy production import of a retired module, in each written form."""
+        lazy = '+\n\ndef _planted():\n    {}\n'
+        for rel, statement, missing in (
+                ('tools/translations/mihr_multi_occurrences.py',
+                 'from translations.mihr_fragment import FragmentUpdate', T + 'mihr_fragment'),
+                ('tools/translations/mihr_multi_occurrences.py',
+                 'from translations import mihr_fragment', T + 'mihr_fragment'),
+                ('tools/translations/mihr_multi_occurrences.py', 'import translations.mihr_fragment',
+                 T + 'mihr_fragment'),
+                ('tools/search/index_builder.py', 'from .gone import x', 'search.gone'),
+                ('tools/livehtml/watcher.py', 'from build_files.extensions.gone import x', 'ext.gone'),
+                ('tools/livehtml/watcher.py', 'import importlib; importlib.import_module("livehtml.gone")',
+                 'livehtml.gone')):
+            problems = missing_module_violations(self._tree({rel: lazy.format(statement)}, real=True))
+            self.assertEqual(1, len(problems), (statement, problems))
+            self.assertIn(f'does not exist: {missing} ', problems[0])
+            self.assertIn(rel, problems[0])
+
+    def test_a_existing_modules_and_package_names_pass(self):
+        graph = self._tree({'tools/pkg/__init__.py': 'from pkg.inner import BOUND\nDEFINED = 1\n',
+                            'tools/pkg/inner.py': 'BOUND = 1\n',
+                            'tools/pkg/user.py': 'import pkg.inner\nfrom pkg import inner, BOUND, DEFINED\n'
+                                                 'from . import inner\nfrom .inner import BOUND\n'
+                                                 'from pkg import *\nimport sphinx.gone\n'
+                                                 'from pkg import absent\n'})
+        self.assertEqual(['pkg.absent'], [p.split(': ', 1)[1].split(' ')[0]
+                                          for p in missing_module_violations(graph)])
+
     def test_a_entries_must_still_match(self):
         """S1: a dropped feedback edge, and an extra entry in every cycle collection, fail."""
         graph = build_graph()
@@ -1220,6 +1327,25 @@ class NegativeControls(unittest.TestCase):
                             str(SWITCH_INVENTORY): 'BF_LIVE and BF_SHARED_{ROOT,LINK_MODE} are documented.\n'})
         self.assertEqual({'BF_LIVE', 'BF_SHARED_ROOT', 'BF_SHARED_LINK_MODE'}, documented_switches(graph.root))
         self.assertEqual(1, len(switch_violations(graph)))
+
+    def test_g_a_retired_switch_read_again_fails(self):
+        """Review of C3e SF4: a name the inventory lists as retired fails, though its history still names it."""
+        graph = self._tree({'tools/pkg/flags.py': "ENV_OLD = 'BF_OLD_SWITCH'\nENV_KEPT = 'BF_KEPT'\n",
+                            str(SWITCH_INVENTORY): '| BF_OLD_SWITCH and BF_KEPT | history |\n'
+                                                   f'{RETIRED_SWITCHES} BF_OLD_{{SWITCH,OTHER}}.\n'})
+        self.assertEqual({'BF_OLD_SWITCH', 'BF_OLD_OTHER'}, retired_switches(graph.root))
+        self.assertEqual({'BF_KEPT'}, documented_switches(graph.root))
+        problems = switch_violations(graph)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn('Switch BF_OLD_SWITCH (tools/pkg/flags.py:1) is retired', problems[0])
+
+    def test_g_the_c3e_lane_switches_are_retired(self):
+        """CP8 C3e: the four folded MIHR lane switches are listed as retired in the real inventory."""
+        self.assertLessEqual({'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_AUTHORITATIVE', 'BF_LIVEHTML_MIHR_GROUPED',
+                              'BF_LIVEHTML_MIHR_MULTIDOC'}, retired_switches(ROOT))
+        graph = self._tree({'tools/translations/mihr_reconciliation.py':
+                            "+\n\ndef _planted():\n    return 'BF_LIVEHTML_MIHR_MULTIDOC'\n"}, real=True)
+        self.assertTrue(any('BF_LIVEHTML_MIHR_MULTIDOC' in p and 'retired' in p for p in switch_violations(graph)))
 
 
 def report(root: Path = ROOT) -> None:

@@ -386,7 +386,7 @@ def main():
     job = Benchmark(repo, root, directory, SimpleNamespace(
         languages=LANGUAGES, fixture=False, timeout=args.timeout, audit=False,
         fast_livehtml=True, poll_ms=50))
-    job.env.update(BF_LIVEHTML_MIHR='1', BF_LIVEHTML_MIHR_FRAGMENT='1')
+    job.env.update(BF_LIVEHTML_MIHR='1')
     with job.exclusive():
         try:
             job.preflight()

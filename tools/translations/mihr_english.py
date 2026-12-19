@@ -104,6 +104,7 @@ class EnvironmentEdit:
 
         Raises:
             Refused: *source* is outside the managed sources.
+            RuntimeError: its relative name is not an owned source path (``source_versions``).
         """
         from translations.environment_authority import source_versions
 

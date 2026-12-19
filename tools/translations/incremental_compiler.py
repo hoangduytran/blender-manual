@@ -11,7 +11,7 @@ import pickle
 import tempfile
 
 from common.constants import (
-    ENV_FLAG_ON, ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, mihr_document_limit,
+    ENV_FLAG_ON, ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, mihr_document_limit,
 )
 from common.semantic_identity import message_key, semantic_digest
 from common import durability
@@ -271,6 +271,12 @@ class IncrementalCompiler:
         return result
 
     def _compile_locked(self, cfg):
+        """Patch the MO shards of the PO's delta under the render lock; ``None`` leaves it to the native compiler.
+
+        Under MIHR (``BF_LIVEHTML_MIHR``) each change row names its documents
+        and a save may touch up to ``mihr_document_limit()`` documents;
+        otherwise one message or one document.
+        """
         _, token = _generation(cfg)
         is_retained_generation = (token == self.token
                                   and self.cache.get(fragment_owners.FILENAME) == cfg.published_includes)
@@ -283,7 +289,9 @@ class IncrementalCompiler:
             return None
         if delta is None:
             return None
-        multidoc = os.environ.get(ENV_MIHR_MULTIDOC) == ENV_FLAG_ON
+        # Under MIHR each change row names its documents (ChangeKey.DOCUMENTS),
+        # which the MIHR lane needs for any count up to mihr_document_limit().
+        mihr = os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON
         ownership = compiler._build_msgid_to_docs(tuple(change.before for change in delta.changes), cfg)
         edits, by_document, changed_messages, values = [], {}, {}, {}
         for change in delta.changes:
@@ -305,14 +313,14 @@ class IncrementalCompiler:
             for slug in docs:
                 by_document.setdefault(slug, set()).add(identity)
             edit = {ChangeKey.IDENTITY: identity, ChangeKey.BEFORE: old_value, ChangeKey.AFTER: new_value}
-            if multidoc:
+            if mihr:
                 edit[ChangeKey.DOCUMENTS] = sorted(docs)
             edits.append(edit)
             changed_messages[identity] = change.after
             values[identity] = new_value
         if not edits:
             return None                          # value-identical bytes only: conventional no-op check
-        if multidoc:
+        if mihr:
             fits_scope = len(by_document) <= mihr_document_limit()
         else:
             fits_scope = len(edits) <= 1 or len(by_document) == 1
@@ -334,14 +342,14 @@ class IncrementalCompiler:
 
         entries = list(entries_from_catalog(changed_messages.values()))
         synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
-        if synchronized and multidoc:
+        if synchronized and mihr:
             for edit, entry in zip(edits, entries, strict=True):
                 edit[ChangeKey.LOCATIONS] = entry.locations
         raw_hash = sha256(source).hexdigest()
         with receipts.transaction(cfg, self.cache, warm=True) as receipt:
             if receipt.interrupted or receipt.signature != signature:
                 return None
-            compact = self._recovery_enabled() and multidoc
+            compact = self._recovery_enabled() and mihr
             next_sequence = receipt.state[PendingStateKey.SEQUENCE] + 1
             record = self._recovery_record(cfg, token, next_sequence, raw_hash,
                                            edits, doc_hashes, shard_bytes) if compact else None

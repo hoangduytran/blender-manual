@@ -18,9 +18,7 @@ import time
 
 import pytest
 
-from common.constants import (
-    ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
-)
+from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
 from common import build_commands
 from translations import catalogue_capture
 from translations import environment_authority as authority
@@ -100,9 +98,7 @@ class EditWorkspace(NativeWorkspace):
 def pinned(tmp_path):
     """A complete pin of a catalogue generation published through MIHR, with nothing pending."""
     state = EditWorkspace()
-    with patch.dict(os.environ, {flag: '1' for flag in (
-        ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
-    )}):
+    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: '1'}):
         try:
             state.setUp()
             store, native = git_workspace(state)

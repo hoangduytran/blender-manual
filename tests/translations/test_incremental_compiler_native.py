@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import test_gettext_identity_native as base
 from common.constants import (
-    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND,
+    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND,
 )
 from common import durability
 from resources.prepared_tree import MARKER
@@ -21,7 +21,9 @@ from translations import pending_invalidations as pending
 from translations import smart_mo_compile as compiler
 from translations.incremental_compiler import IncrementalCompiler
 
-MULTIDOC_FLAGS = {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MULTIDOC: '1'}
+# MIHR tracks each change's documents (one to mihr_document_limit()); without it one message or one document.
+MIHR_FLAGS = {ENV_LIVEHTML_MIHR: '1'}
+MIHR_OFF = {ENV_LIVEHTML_MIHR: '0'}
 
 
 class IncrementalCompilerTests(unittest.TestCase):
@@ -241,12 +243,104 @@ class IncrementalCompilerTests(unittest.TestCase):
             self.assertTrue(self.fast.prime())
             self.po.write_bytes(candidate)
             receipt_before, shards_before = self.receipt(), self.mo_state()
-            with patch.dict('os.environ', {ENV_MIHR_MULTIDOC: '0'}):
+            with patch.dict('os.environ', MIHR_OFF):
                 self.assertIsNone(self.fast.compile())
             self.assertEqual(self.receipt(), receipt_before)
             self.assertEqual(self.mo_state(), shards_before)
             self.po.write_bytes(self.old_source)
             self.compile()
+
+    def test_documents_and_pending_shards_are_tracked_only_under_mihr(self):
+        """CP8 C3e: ``BF_LIVEHTML_MIHR`` alone names each change's documents and stamps its shards.
+
+        Before C3e this took ``BF_LIVEHTML_MIHR_MULTIDOC`` as well; without it
+        a durable one-document render had no documents to publish and declined
+        (review of C3c/C3d S1). With MIHR off nothing is tracked.
+        """
+        for flags, tracked in ((MIHR_OFF, False), (MIHR_FLAGS, True)):
+            with self.subTest(flags=flags):
+                self.assertTrue(self.fast.prime())
+                self.change(f'Tracked {tracked}')
+                with patch.dict('os.environ', flags):
+                    job = self.fast.compile()
+                self.assertIsNotNone(job)
+                state = self.receipt()
+                rows = state['changed_effective_translations']
+                self.assertEqual([row.get('documents') for row in rows], [['x'] if tracked else None])
+                self.assertEqual(state.get(receipts.PENDING_MO),
+                                 {'x': receipts.input_signature(self.mo('x'))} if tracked else None)
+                self.assertTrue(job.persist())
+                ticket = pending.ticket(self.cfg)
+                self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
+
+    def test_linked_shard_directory_still_compiles_natively_under_mihr(self):
+        """Review of C3e SF1: under ``BF_LIVEHTML_MIHR`` a linked shard directory is not stamped, never fatal.
+
+        Its shards cannot be proven by a durable MIHR render (the watcher
+        refuses the layout at session start), but the native compiler still
+        completes with documents pending, as before the fold.
+        """
+        language = self.cfg.shard_lc_dir.parent
+        real = language.with_name(language.name + '-real')
+        language.rename(real)
+        language.symlink_to(real, target_is_directory=True)
+        with patch.dict('os.environ', MIHR_FLAGS):
+            for value in ('Linked generation', 'Linked generation again'):
+                self.change(value)
+                self.compile()
+                state = self.receipt()
+                self.assertEqual(state['status'], 'compiled')
+                self.assertIn('x', pending.ticket(self.cfg).documents)
+                self.assertNotIn(receipts.PENDING_MO, state)
+                self.assertEqual(self.translations('x').gettext('Plain text.'), value)
+
+    def test_old_pending_mo_signatures_lead_to_recovery_not_failure(self):
+        """N4 (CP8 C3e): a receipt written before the fold is read, never refused.
+
+        The single lane stamped a one-document ticket's shard with
+        ``input_signature`` (``stat``); the one lane stamps it with ``lstat``.
+        For a regular, unlinked shard the two are the same value, so such a
+        receipt is still current. A missing, stale or malformed stamp (a
+        receipt of a ticket the single lane did not stamp, or a shard
+        rewritten since) marks the receipt interrupted and recovers the
+        document; the native compiler then completes it.
+        """
+        self.change('Generation N4')
+        with patch.dict('os.environ', MIHR_FLAGS):
+            job = self.fast.compile()
+        self.assertTrue(job is not None and job.persist())
+        written = self.receipt()
+        signature = receipts.input_signature(self.mo('x'))
+        self.assertEqual(written[receipts.PENDING_MO], {'x': signature})
+        path = receipts.receipt_path(self.cfg)
+
+        def reopen(stamps):
+            old = {key: value for key, value in written.items() if key != receipts.PENDING_MO}
+            if stamps is not None:
+                old[receipts.PENDING_MO] = stamps
+            path.write_text(json.dumps(old), encoding='utf-8')
+            with patch.dict('os.environ', MIHR_FLAGS):
+                return receipts.Receipt(self.cfg, compiler._read_cache(self.cfg.cache_path, allow_legacy=True))
+
+        current = reopen({'x': signature})
+        self.assertFalse(current.interrupted)
+        self.assertNotIn('x', current.recovery)
+        stale = [*signature[:3], signature[3] - 1, signature[4]]
+        for old_stamps in (None, {'x': stale}, [signature]):
+            with self.subTest(old_stamps=old_stamps):
+                state = reopen(old_stamps)
+                self.assertTrue(state.interrupted)
+                self.assertIn('x', state.recovery)
+        with patch.dict('os.environ', MIHR_FLAGS):
+            self.compile()
+        recovered = self.receipt()
+        self.assertEqual(recovered['status'], 'compiled')
+        self.assertIn('x', recovered['recovery_documents'])
+        self.assertEqual(recovered[receipts.PENDING_MO], {'x': receipts.input_signature(self.mo('x'))})
+        self.assertEqual(self.translations('x').gettext('Plain text.'), 'Generation N4')
+        ticket = pending.ticket(self.cfg)
+        self.assertIn('x', ticket.documents)
+        self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
 
     def test_multidoc_save_records_shared_and_repeated_ownership(self):
         shared = self.catalog.get('Add', context='Brush')
@@ -259,7 +353,7 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.catalog.get('Add', context='Strip').string = 'Page Y translation'
         self.write()
 
-        with (patch.dict('os.environ', MULTIDOC_FLAGS),
+        with (patch.dict('os.environ', MIHR_FLAGS),
               patch.object(compiler, '_write_shard_if_changed', wraps=compiler._write_shard_if_changed) as writes):
             job = self.fast.compile()
         self.assertIsNotNone(job)
@@ -283,7 +377,7 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
         shared.string = 'Second shared update'
         self.write()
-        with patch.dict('os.environ', MULTIDOC_FLAGS):
+        with patch.dict('os.environ', MIHR_FLAGS):
             self.assertIsNotNone(self.fast.compile())
         state = self.receipt()
         self.assertEqual(state['changed_effective_translation_count'], 1)
@@ -310,7 +404,7 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.catalog.get('Shared paragraph.').string = 'Shared B'
         self.catalog.get('Paragraph 00').string = 'Distinct page X'
         self.write()
-        with (patch.dict('os.environ', MULTIDOC_FLAGS),
+        with (patch.dict('os.environ', MIHR_FLAGS),
               patch.object(fragment_owners, 'discover', side_effect=AssertionError('unexpected RST walk'))):
             job = self.fast.compile()
         self.assertIsNotNone(job)
@@ -325,7 +419,7 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.catalog.get('Plain text.').string = 'Grouped X'
         self.catalog.get('Add', context='Strip').string = 'Grouped Y'
         self.write()
-        with patch.dict('os.environ', MULTIDOC_FLAGS):
+        with patch.dict('os.environ', MIHR_FLAGS):
             job = self.fast.compile()
             self.assertIsNotNone(job)
             y = self.mo('y')
@@ -429,7 +523,7 @@ os._exit(75)
         cases = [(boundary, 'grouped') for boundary in ('before_mo', 'after_mo', 'compiled_receipt', 'render_ack')]
         cases.append(('after_mo', 'multidoc'))
         for boundary, scope in cases:
-            flags = MULTIDOC_FLAGS if scope == 'multidoc' else {ENV_MIHR_MULTIDOC: '0'}
+            flags = MIHR_FLAGS if scope == 'multidoc' else MIHR_OFF
             with self.subTest(boundary=boundary, scope=scope), patch.dict('os.environ', flags):
                 result = subprocess.run(
                     [sys.executable, '-B', '-c', child, str(base.REPO / 'tools'), str(self.root), boundary, scope],
@@ -458,7 +552,7 @@ os._exit(75)
                 self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
 
     def enable_recovery(self):
-        flags = {**MULTIDOC_FLAGS, ENV_MIHR_SYNC_FIND: '1', ENV_INCREMENTAL_RECOVERY: '1'}
+        flags = {**MIHR_FLAGS, ENV_MIHR_SYNC_FIND: '1', ENV_INCREMENTAL_RECOVERY: '1'}
         scope = patch.dict('os.environ', flags)
         scope.start()
         self.addCleanup(scope.stop)
