@@ -1,0 +1,2 @@
+448494db8+fix pins_kept= {'vi': True, 'fr': True} mbv= True ntood= 0
+lastpins: --pin vi=66bf4f6b7c1034d65a4265d0963e3c7bacfa61f8 --pin fr=7938f8970ff1db463883886aaf2dcf12951819ba 
