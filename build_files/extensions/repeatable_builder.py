@@ -85,14 +85,34 @@ _ENV_ATTR = "repeatable_records"
 # catalogue is simply rewritten (``on_build_finished``).
 _CONFIG_REBUILD_SCOPE = ""
 
-# Set on the application when this build changed the record store: a
-# document re-read, purged or merged from a worker, or a removed document
-# pruned. Only then is the derived catalogue rewritten.
+# Set on the application when this build changed the records: a document
+# re-read or merged from a worker with records that differ from the ones it
+# had, a document removed while it had records, or one pruned. Only then is
+# the derived catalogue rewritten. A re-read that yields the same records
+# (an edit with no REPEAT effect) leaves the catalogue alone.
 _CHANGED_ATTR = "_repeatable_records_changed"
+
+# Records a purged document had, kept on the application for this build
+# until the document is read again (or merged from a worker) and compared.
+_PURGED_ATTR = "_repeatable_purged_records"
 
 
 def _mark_changed(app) -> None:
     setattr(app, _CHANGED_ATTR, True)
+
+
+def _purged(app) -> dict:
+    purged = getattr(app, _PURGED_ATTR, None)
+    if purged is None:
+        purged = {}
+        setattr(app, _PURGED_ATTR, purged)
+    return purged
+
+
+def _settle(app, docname: str, records) -> None:
+    """Mark the build changed when *docname*'s new records differ from those it had."""
+    if tuple(_purged(app).pop(docname, ())) != tuple(records):
+        _mark_changed(app)
 
 
 # ---------------------------------------------------------------------------
@@ -126,16 +146,6 @@ def _is_translated_html_build(app) -> bool:
     incremental, and the inventories persist in the Sphinx environment.
     """
     return is_html_builder(app) and is_translated_language(app.config.language)
-
-
-def _should_write_inventory(app) -> bool:
-    """True when ``build-finished`` should write ``repeatable.po`` and the QA report.
-
-    ``is_check_repeatable`` (conf.py, default True; ``BF_CHECK_REPEATABLE=0``)
-    gates only this post-build write. It is registered with rebuild scope ""
-    on purpose: toggling it must leave ``targets for 0 source files`` intact.
-    """
-    return _is_translated_html_build(app) and app.config.is_check_repeatable
 
 
 def _build_context(app, docname: str) -> ExtractionContext:
@@ -176,17 +186,22 @@ def on_doctree_read(app, doctree) -> None:
     if not docname:
         return
     context = _build_context(app, docname)
-    _records_store(env)[docname] = extract_repeatable_records(doctree, context)
-    _mark_changed(app)
+    records = extract_repeatable_records(doctree, context)
+    _records_store(env)[docname] = records
+    _settle(app, docname, records)
     app._navigation_reading_hints = None
     mark_document(doctree)
 
 
 def on_env_purge_doc(app, env, docname) -> None:
-    """Drop a document's records before it is re-read (clears stale entries)."""
+    """Drop a document's records before it is re-read (clears stale entries).
+
+    The records are kept for this build so the re-read can be compared with
+    them; a document that is not read again was removed (``build-finished``).
+    """
     store = getattr(env, _ENV_ATTR, None)
-    if store is not None and store.pop(docname, None) is not None:
-        _mark_changed(app)
+    if store is not None and docname in store:
+        _purged(app)[docname] = store.pop(docname)
     app._navigation_reading_hints = None
 
 
@@ -197,7 +212,7 @@ def on_env_merge_info(app, env, docnames, other) -> None:
     for docname in docnames:
         if docname in source:
             destination[docname] = source[docname]
-            _mark_changed(app)
+            _settle(app, docname, source[docname])
     app._navigation_reading_hints = None
 
 
@@ -238,16 +253,25 @@ def on_build_finished(app, exception) -> None:
         return
     if _prune_absent_docs(store, env.found_docs):
         _mark_changed(app)
+    if any(_purged(app).values()):  # purged with records and not read again: removed
+        _mark_changed(app)
     changed = getattr(app, _CHANGED_ATTR, False)
     po_path = Path(app.outdir) / app.config.repeatable_po_filename
     if exception is not None or not app.config.is_check_repeatable:
         if changed:
-            po_path.unlink(missing_ok=True)
+            _remove_artifacts(app)
         return
     if not changed and po_path.is_file():
         return
     all_records = [record for records in store.values() for record in records]
     _write_artifacts(app, group_records_by_doc(all_records))
+
+
+def _remove_artifacts(app) -> None:
+    """Remove the catalogue and the QA report, which describe records this build changed."""
+    outdir = Path(app.outdir)
+    for name in (app.config.repeatable_po_filename, app.config.repeatable_mismatch_filename):
+        (outdir / name).unlink(missing_ok=True)
 
 
 def _prune_absent_docs(store: dict, found_docs) -> bool:

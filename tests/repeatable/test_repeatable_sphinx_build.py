@@ -183,29 +183,81 @@ def test_a_missing_catalogue_is_written_again(project: Path):
     assert (outdir / "repeatable.po").read_bytes() == expected
 
 
-@pytest.mark.parametrize("failed", [True, False])
-def test_a_changed_build_that_writes_no_catalogue_removes_it(project: Path, failed: bool):
-    """A failed build, or one with ``is_check_repeatable`` off, that changed the records."""
+def test_a_reread_with_the_same_records_keeps_the_catalogue(project: Path):
+    """An edit with no REPEAT effect re-reads the document but changes no record."""
+    outdir = _build(project, "vi", "vi")
+    before = _identity(outdir / "repeatable.po")
+    text = (project / "index.rst").read_text(encoding="utf-8")
+    (project / "index.rst").write_text(text.replace("left untranslated", "left alone"), encoding="utf-8")
+    app = _app(project, "vi", "vi", fresh=False)
+    assert "index" in app.env.all_docs and _identity(outdir / "repeatable.po") == before
+    assert not getattr(app, "_repeatable_records_changed", False)
+
+
+def test_a_line_only_change_rewrites_the_catalogue(project: Path):
+    """Locations are in the catalogue, so records that only moved are a change."""
+    outdir = _build(project, "vi", "vi")
+    before = _identity(outdir / "repeatable.po")
+    (project / "child.rst").write_text("\n\n" + _CHILD_RST, encoding="utf-8")
+    _app(project, "vi", "vi", fresh=False)
+    assert _identity(outdir / "repeatable.po") != before
+    from sphinx_intl.catalog import load_po
+
+    catalog = load_po(str(outdir / "repeatable.po"))
+    assert [line for path, line in catalog.get("Child Page").locations if path.endswith("/child.rst")] == [4]  # was 2
+
+
+def test_a_removed_document_with_records_rewrites_the_catalogue(project: Path):
+    outdir = _build(project, "vi", "vi")
+    (project / "child.rst").unlink()
+    text = (project / "index.rst").read_text(encoding="utf-8")
+    (project / "index.rst").write_text(text.replace("       Child Page <child>\n", "").replace(
+        "          :doc:`child`\n", "          Card\n"), encoding="utf-8")
+    _app(project, "vi", "vi", fresh=False)
+    from sphinx_intl.catalog import load_po
+
+    catalog = load_po(str(outdir / "repeatable.po"))
+    assert catalog.get("Child Page") is None
+
+
+@pytest.mark.parametrize("remove", [True, False], ids=["fix", "negative-control"])
+def test_a_failed_build_that_changed_records_removes_the_catalogue_and_report(project: Path, remove: bool):
+    """The unlink itself is observed right after the failure, before any later build.
+
+    Sphinx drops ``environment.pickle`` after a failed build, so the build
+    after it re-reads everything and would rewrite the catalogue anyway: that
+    cannot tell the unlink apart. The negative control disables the unlink
+    and shows the catalogue would stay, describing records that changed.
+    """
     import repeatable_builder
 
     outdir = _build(project, "vi", "vi")
+    stale_po = (outdir / "repeatable.po").read_bytes()
     (project / "child.rst").write_text(_CHILD_RST + "\n.. rubric:: Mask\n", encoding="utf-8")
-    if failed:
-        original = repeatable_builder._write_artifacts
+    originals = repeatable_builder._write_artifacts, repeatable_builder._remove_artifacts
 
-        def fail(app, records_by_doc):
-            raise RuntimeError("a later build-finished step failed")
-        repeatable_builder._write_artifacts = fail
-        try:
-            app = _app(project, "vi", "vi", fresh=False)
-        except Exception:
-            app = None
-        finally:
-            repeatable_builder._write_artifacts = original
-        assert app is None
-        # Sphinx calls build-finished again with the exception.
+    def fail(app, records_by_doc):
+        (Path(app.outdir) / app.config.repeatable_mismatch_filename).write_text("stale", encoding="utf-8")
+        raise RuntimeError("a later build-finished step failed")
+    repeatable_builder._write_artifacts = fail
+    if not remove:
+        repeatable_builder._remove_artifacts = lambda app: None
+    try:
+        with pytest.raises(Exception):
+            _app(project, "vi", "vi", fresh=False)
+    finally:
+        repeatable_builder._write_artifacts, repeatable_builder._remove_artifacts = originals
+    if remove:
+        assert not (outdir / "repeatable.po").exists()
+        assert not any(outdir.glob("repeatable_mismatch*"))
     else:
-        _app(project, "vi", "vi", fresh=False, is_check_repeatable=False)
+        assert (outdir / "repeatable.po").read_bytes() == stale_po  # what the fix prevents
+
+
+def test_a_changed_build_with_the_check_off_removes_the_catalogue(project: Path):
+    outdir = _build(project, "vi", "vi")
+    (project / "child.rst").write_text(_CHILD_RST + "\n.. rubric:: Mask\n", encoding="utf-8")
+    _app(project, "vi", "vi", fresh=False, is_check_repeatable=False)
     assert not (outdir / "repeatable.po").exists()
     _app(project, "vi", "vi", fresh=False)
     assert (outdir / "repeatable.po").is_file()

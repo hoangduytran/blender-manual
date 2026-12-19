@@ -1,5 +1,11 @@
 # Repeatable records, PO export, and English-hint pills — design plan
 
+> **Superseded in part (2026-12-19).** The gzip pickle `repeatable.pkl.gz`
+> described below was retired by owner decision (commit 32710d5d). REPEAT
+> records persist in Sphinx's environment and as JSON in the MIHR
+> environment commits; `repeatable.po` is the only derived export. Current
+> design: `docs/incremental-compiler-recovery/conductor/REPEAT-JSON.md`.
+
 **Written:** `20260622_141959`
 **Skill refs:** `project-management`, `development-guidelines`, `translation-workflow`
 **Supersedes:** `tests/20260621_091708_en-hint-pill-styling-plan.md`

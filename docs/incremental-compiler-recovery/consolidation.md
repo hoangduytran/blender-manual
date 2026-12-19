@@ -32,8 +32,10 @@ rerun in 5 s, a single RST edit in 6 s, and the
 `BF_CHECK_REPEATABLE=0` rerun in 4 s. The identical and toggle runs
 required zero outdated source targets, and the edit affected exactly
 one source target. The fixture restored the RST bytes after the test.
-The translated native REPEAT output remains `repeatable.po` and
-`repeatable.pkl.gz`.
+The translated native REPEAT output is now `repeatable.po` alone,
+derived from the records in Sphinx's environment and in each MIHR
+environment commit as JSON. The gzip pickle (`repeatable.pkl.gz`) was
+retired on 2026-12-19 (commit 32710d5d; `conductor/REPEAT-JSON.md`).
 
 ## Disposable benchmark runs
 
