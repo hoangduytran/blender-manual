@@ -9,7 +9,6 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 
-from livehtml.source_snapshots import read_stable  # noqa: E402
 from translations import catalogue_capture  # noqa: E402
 from translations.incremental_compiler import _read_source  # noqa: E402
 from translations.po_delta import Unsupported  # noqa: E402
@@ -27,14 +26,14 @@ def catalogue(tmp_path):
 
 def test_the_compiler_reuses_the_snapshot_read_of_an_unchanged_catalogue(catalogue):
     before = catalogue_capture.counts()
-    data, signature = read_stable(catalogue)
-    assert _read_source(catalogue) == (data, list(signature))
+    capture = catalogue_capture.read(catalogue)
+    assert _read_source(catalogue) == (capture.data, list(capture.signature))
     after = catalogue_capture.counts()
     assert after['reads'] - before['reads'] == 1 and after['reused'] - before['reused'] == 1
 
 
 def test_a_changed_catalogue_is_read_again_even_with_the_same_size_and_time(catalogue):
-    read_stable(catalogue)
+    catalogue_capture.read(catalogue)
     stamp = catalogue.stat()
     catalogue.write_bytes(b'msgid "a"\nmsgstr "c"\n')  # same size
     os.utime(catalogue, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))  # same modification time
@@ -48,7 +47,7 @@ def test_a_linked_catalogue_is_refused(catalogue, tmp_path):
     link = tmp_path / 'linked.po'
     link.symlink_to(catalogue)
     with pytest.raises(ValueError):
-        read_stable(link)
+        catalogue_capture.read(link)
     with pytest.raises(Unsupported):
         _read_source(link)
 
@@ -56,7 +55,7 @@ def test_a_linked_catalogue_is_refused(catalogue, tmp_path):
 def test_the_capture_is_never_written(catalogue):
     original = catalogue.read_bytes()
     stamp = catalogue.stat().st_mtime_ns
-    read_stable(catalogue)
+    catalogue_capture.read(catalogue)
     _read_source(catalogue)
     assert catalogue.read_bytes() == original and catalogue.stat().st_mtime_ns == stamp
 
@@ -66,7 +65,7 @@ def test_a_capture_with_a_whole_second_time_inside_the_coarse_tick_is_read_again
     now = time.time_ns()
     whole = now - now % 1_000_000_000
     os.utime(catalogue, ns=(whole, whole))
-    read_stable(catalogue)
+    catalogue_capture.read(catalogue)
     before = catalogue_capture.counts()
     _read_source(catalogue)
     assert catalogue_capture.counts()['reads'] - before['reads'] == 1
@@ -76,7 +75,7 @@ def test_an_old_whole_second_time_is_not_racy(catalogue):
     old = (int(time.time()) - 10) * 1_000_000_000
     os.utime(catalogue, ns=(old, old))
     time.sleep(CLOCK_TICK)  # the change time is the utime call's
-    read_stable(catalogue)
+    catalogue_capture.read(catalogue)
     before = catalogue_capture.counts()
     _read_source(catalogue)
     assert catalogue_capture.counts()['reused'] - before['reused'] == 1

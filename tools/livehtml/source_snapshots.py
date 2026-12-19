@@ -52,17 +52,6 @@ def catalogue_path(config: 'MultiLanguageBuildConfig', code: str) -> str | None:
     return Path(record.po_path).relative_to(Path(config.project_root)).as_posix()
 
 
-def read_stable(path: Path) -> tuple[bytes, tuple[int, ...]]:
-    """Read *path* with a file signature that held for the whole read.
-
-    The read is the process's shared capture (``catalogue_capture``): the
-    incremental compiler of the same save reuses these bytes instead of
-    reading the catalogue again.
-    """
-    capture = catalogue_capture.read(path)
-    return capture.data, capture.signature
-
-
 @dataclass(frozen=True)
 class Staged:
     """The exact inputs of one language's render, captured before it starts.
@@ -130,11 +119,19 @@ class LiveSnapshots:
         return handles
 
     def _stage(self, code: str) -> Staged:
+        """Capture *code*'s inputs: its catalogue bytes in memory and the sources in its private index.
+
+        Runs on a capture worker; the repository's per-language lock keeps
+        concurrent stages of different languages apart.
+        """
         started = time.perf_counter()
         catalogue = catalogue_path(self.config, code)
         data = signature = None
         if catalogue is not None:
-            data, signature = read_stable(Path(self.config.project_root) / catalogue)
+            # The process's shared capture: the incremental compiler of the
+            # same save reuses these bytes instead of reading again.
+            capture = catalogue_capture.read(Path(self.config.project_root) / catalogue)
+            data, signature = capture.data, capture.signature
         index = self.repository.stage(code, self.sources)
         return Staged(code, index, catalogue, data, signature, started)
 
