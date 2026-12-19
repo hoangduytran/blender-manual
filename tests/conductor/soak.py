@@ -14,7 +14,8 @@ Runs in a disposable checkout prepared by ``soak.sh``. Phases:
    nothing pending and its page serves the expected text;
 4. a second idle window;
 5. restart LiveHTML (startup retention runs when more than 64 pins exist) and
-   verify that the receipt pins survive and pages are not rewritten;
+   verify each language's pin (:func:`restart_pin_verdict`) and that pages are
+   not rewritten;
 6. stop, then run a one-shot native build with Git disabled and verify the
    native rollback (no out-of-date documents, pin and guard cleared).
 
@@ -62,6 +63,36 @@ def token_occurrences(doc: str, refuse_page: set[str]) -> int:
 # The benchmark's primary page in both languages; its messages occur only there.
 PAGE = 'modeling/geometry_nodes/performance'
 PROFILE = 'MIHR phase profile '
+
+
+# Compile-receipt keys the restart verdict reads: the receipt pin, the
+# completed (native baseline) pin and the pending documents.
+RECEIPT_PIN = 'environment_git'
+RECEIPT_COMPLETED = 'environment_git_completed'
+INVALIDATION_STATE = 'invalidation_state'
+# restart_pin_verdict() outcomes. NOT_APPLICABLE: no receipt pin before the restart.
+PIN_KEPT, PIN_REANCHORED, PIN_LOST, NOT_APPLICABLE = 'kept', 're-anchored', 'lost', 'n/a'
+
+
+def restart_pin_verdict(before: str | None, receipt: dict) -> str:
+    """Classify a language's environment pin across a LiveHTML restart.
+
+    *before* is the receipt pin's revision before the restart (``None``: there
+    was none) and *receipt* the compile receipt after it. A restart recovers a
+    pinned native cache natively by design: the receipt pin is dropped and the
+    native pickle is recorded as the completed pin. So the pin is either the
+    same receipt pin (``kept``), or gone with a completed pin and nothing
+    pending (``re-anchored``); anything else is ``lost``. Without a pin before
+    the restart there is nothing to keep (``n/a``).
+    """
+    if before is None:
+        return NOT_APPLICABLE
+    pin = receipt.get(RECEIPT_PIN)
+    if pin is not None:
+        return PIN_KEPT if pin.get('revision') == before else PIN_LOST
+    completed = (receipt.get(RECEIPT_COMPLETED) or {}).get('revision')
+    pending = receipt[INVALIDATION_STATE]['pending']
+    return PIN_REANCHORED if completed and not pending else PIN_LOST
 
 
 def _without_process_ids(page):
@@ -170,9 +201,9 @@ class Soak:
 
     def state(self, lang):
         receipt = self.receipt(lang)
-        state = receipt['invalidation_state']
+        state = receipt[INVALIDATION_STATE]
         return dict(pending=bool(state['pending']), rendered=state['rendered_generation'],
-                    compiled=state['compiled_generation'], pin=(receipt.get('environment_git') or {}).get('revision'))
+                    compiled=state['compiled_generation'], pin=(receipt.get(RECEIPT_PIN) or {}).get('revision'))
 
     def idle(self):
         log = self.text()
@@ -374,7 +405,12 @@ class Soak:
         log = self.text()
         summary['restart']['retention'] = re.findall(r'LiveHTML environment Git retention (\w+): (\{.*\})', log)
         summary['restart']['unavailable'] = 'environment Git unavailable' in log
-        summary['restart']['pins_kept'] = {lang: self.state(lang)['pin'] == pins[lang] for lang in LANGS}
+        verdicts = {lang: restart_pin_verdict(pins[lang], self.receipt(lang)) for lang in LANGS}
+        summary['restart']['pin_verdicts'] = verdicts
+        # 'n/a': nothing to keep, so the check says nothing (run10's vacuous pass, CP8 F2).
+        summary['restart']['pins_kept'] = {
+            lang: NOT_APPLICABLE if verdict == NOT_APPLICABLE else verdict in (PIN_KEPT, PIN_REANCHORED)
+            for lang, verdict in verdicts.items()}
         after = {lang: self.get(f'/{lang}/{self.page}.html')[1] for lang in LANGS}
         for lang in LANGS:
             (self.out / f'page-{lang}-before-restart.html').write_bytes(pages[lang])
@@ -401,7 +437,7 @@ class Soak:
         summary['native_rollback'] = dict(
             status=result.returncode, seconds=round(time.monotonic() - started, 2),
             no_targets_out_of_date=(result.stdout + result.stderr).count('no targets are out of date'),
-            pins_cleared={lang: 'environment_git' not in self.receipt(lang) for lang in LANGS},
+            pins_cleared={lang: RECEIPT_PIN not in self.receipt(lang) for lang in LANGS},
             guards_cleared={lang: not (self.root / '.doctrees' / lang / '.mihr-environment-git').exists()
                             for lang in LANGS},
             pending={lang: self.state(lang)['pending'] for lang in LANGS},
