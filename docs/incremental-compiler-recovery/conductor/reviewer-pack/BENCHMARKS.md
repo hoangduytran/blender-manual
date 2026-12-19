@@ -526,6 +526,35 @@ the same directory or of files that are rewritten again within the same save
 are candidates for merging. Strict should be reconsidered after that, not
 by removing necessary durability operations.
 
+### After the first sync pruning (P85-P86, runs 25-28)
+
+Same lane and settings as runs 20-23, at `65c9781d`: Git's own pack, index
+and ref files are no longer synced a second time (Git flushes them itself),
+and the native finish syncs the output root once.
+
+| Run | Policy | Syncs per run | Strict flush time | vi ack | vi page | fr ack | fr page |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 25 | standard | 1,979 | 0.2 s | 1,777 | 2,614 | 1,707 | 2,940 |
+| 26 | strict | 1,964 | 10.6 s | 1,969 | 2,792 | 1,794 | 3,152 |
+| 27 | standard | 1,967 | 0.2 s | 1,777 | 2,556 | 1,667 | 2,891 |
+| 28 | strict | 1,964 | 11.0 s | 1,978 | 2,865 | 1,857 | 3,221 |
+
+Medians in ms, concurrent vi + fr rounds (n = 10 per language per run).
+
+- Syncs per run fell from about 2,225 to about 1,968 (-12%). Total strict
+  flush time per run fell from 15.1-15.4 s to 10.6-11.0 s (-29%), because
+  the dropped syncs were the large pack files.
+- **Strict now costs about 0.25 s per save on page latency, down from about
+  0.35 s** (pairing each strict run with its neighbouring standard run: page
+  +0.18 to +0.33 s, mean 0.26 s, against +0.34 to +0.37 s, mean 0.35 s,
+  before). On acknowledgement it costs about 0.17 s (+0.09 to +0.20 s),
+  down from about 0.27 s. Corrected after the independent review of
+  1cf17efa9, which found that my first summary ("about 0.2 s") understated it.
+- Standard did not change beyond noise.
+- Recommendation unchanged: keep `standard` until the repeated directory
+  syncs of receipts and MO compiles are reduced (P88 began with the MO
+  batch).
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain
