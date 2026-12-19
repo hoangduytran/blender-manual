@@ -1174,8 +1174,9 @@ class MultiLanguageBuildConfig:
         """Fingerprint of the client projection and its document schema.
 
         The ETag of ``GET /api/get_config`` and the document's ``fingerprint``
-        field: it changes exactly when the document does. (No LiveHTML event
-        carries it yet; announcing a change to polling pages is C4p-2.)
+        field: it changes exactly when the document does. LiveHTML also sends it
+        as ``X-Manual-Config`` on each ``/__livereload`` answer, so a polling
+        page notices a restart with another configuration.
         """
         return _fingerprint(self._client_payload())
 

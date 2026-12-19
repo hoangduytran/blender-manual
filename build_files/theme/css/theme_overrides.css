@@ -514,23 +514,6 @@ a .i18n-native-hint {
 	clip-path: inset(50%);
 }
 
-[data-reading-hints-off] .reading-hint-delimiter {
-	position: static;
-	clip-path: none;
-}
-
-[data-reading-hints-off] [data-reading-hint-styled]:is(.i18n-en-hint, .i18n-native-hint) {
-	display: inline;
-	font: inherit;
-	color: inherit;
-	background: none;
-	border: none;
-	padding: 0;
-	margin: 0;
-	white-space: inherit;
-	vertical-align: baseline;
-}
-
 @media print {
 	/* In print, a pill reads oddly -- fall back to plain bracketed text. */
 	.i18n-en-hint,
@@ -541,10 +524,6 @@ a .i18n-native-hint {
 		font-size: var(--i18n-hint-print-font-size);
 	}
 	.reading-hint-delimiter { position: static; clip-path: none; }
-	.i18n-en-hint:not([data-reading-hint-styled])::before,
-	.i18n-native-hint:not([data-reading-hint-styled])::before { content: "["; }
-	.i18n-en-hint:not([data-reading-hint-styled])::after,
-	.i18n-native-hint:not([data-reading-hint-styled])::after { content: "]"; }
 }
 
 /* End English reading-hint pill. */

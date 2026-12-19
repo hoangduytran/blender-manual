@@ -323,6 +323,29 @@ def test_served_pages_name_the_configuration_endpoint(project: Path, tmp_path: P
         assert "manual-config" not in _request(port, "/vi/index.html")[2].decode()
 
 
+def test_livereload_announces_the_client_fingerprint(project: Path, tmp_path: Path) -> None:
+    """The existing poll answer carries X-Manual-Config (C4p-2, S3); a restart with another setting changes it.
+
+    The injected poll passes it to ``ManualConfig.observe``; the browser side is
+    tests/repeatable/test_reading_hints_browser.py (poll-mode restart).
+    """
+    (tmp_path / "vi").mkdir()
+    (tmp_path / "vi" / "index.html").write_text("<html><body><p>x</p></body></html>", encoding="utf-8")
+    seen = []
+    for pilling in (False, True):
+        config = _config(project, pilling_repeatable=pilling)
+        with _serve(tmp_path, config) as port:
+            status, headers, _ = _request(port, "/__livereload?path=/vi/index.html")
+            page = _request(port, "/vi/index.html")[2].decode()
+        assert status == 200 and headers["X-Manual-Config"] == config.client_fingerprint()
+        assert "ManualConfig.observe(r.headers.get('X-Manual-Config'))" in page
+        seen.append(headers["X-Manual-Config"])
+    assert seen[0] != seen[1]
+    # Negative control: a server without a configuration announces nothing.
+    with _serve(tmp_path, None) as port:
+        assert "X-Manual-Config" not in _request(port, "/__livereload?path=/vi/index.html")[1]
+
+
 # ---------------------------------------------------------------------------
 # Static files: ETag and 304 in managed and unmanaged serving (owner 15:00, R2)
 # ---------------------------------------------------------------------------

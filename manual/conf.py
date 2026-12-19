@@ -331,7 +331,8 @@ html_logo = f"{_UP}/build_files/theme/blender-logo.svg"
 # the docs, or URL that points an image file for the favicon.
 html_favicon = f"{_UP}/build_files/theme/favicon.png"
 
-html_js_files = ["js/reading_hints.js"]
+# manual_config.js (window.ManualConfig) comes first: reading_hints.js reads it.
+html_js_files = ["js/manual_config.js", "js/reading_hints.js"]
 
 if html_theme == "furo":
     html_css_files = [

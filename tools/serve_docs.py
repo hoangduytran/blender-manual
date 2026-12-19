@@ -620,7 +620,12 @@ def _make_livereload_js(token: str, *, paired=False, no_event_source=False) -> s
     function poll() {{
         fetch('/__livereload?path=' + encodeURIComponent(PATH),
               {{ cache: 'no-store' }})
-            .then(function (r) {{ return r.ok ? r.text() : null; }})
+            .then(function (r) {{
+                if (r.ok && window.ManualConfig) {{
+                    window.ManualConfig.observe(r.headers.get('{HttpHeader.MANUAL_CONFIG}'));
+                }}
+                return r.ok ? r.text() : null;
+            }})
             .then(function (t) {{
                 if (t !== null && parseFloat(t) > TOKEN) {{
                     {reload}
@@ -985,6 +990,10 @@ class DocsHandler(BaseHTTPRequestHandler):
         self.send_header(HttpHeader.CONTENT_TYPE, ContentType.PLAIN_TEXT)
         self.send_header(HttpHeader.CONTENT_LENGTH, str(len(body)))
         self.send_header(HttpHeader.CACHE_CONTROL, CacheDirective.NO_STORE)
+        if self.client_config:
+            # Poll-mode pages learn of a configuration change after a restart
+            # from this header (``ManualConfig.observe``).
+            self.send_header(HttpHeader.MANUAL_CONFIG, self.client_fingerprint)
         self.end_headers()
         try:
             self.wfile.write(body)

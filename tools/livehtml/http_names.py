@@ -22,6 +22,7 @@ class HttpHeader(StrEnum):
     ALLOW_ORIGIN = "Access-Control-Allow-Origin"
     SERVING_TRACE = "X-Serving-Trace"
     MANUAL_GENERATION = "X-Manual-Generation"
+    MANUAL_CONFIG = "X-Manual-Config"      # client configuration fingerprint on /__livereload
 
 
 class CacheDirective(StrEnum):

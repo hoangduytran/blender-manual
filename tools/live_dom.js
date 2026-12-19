@@ -177,6 +177,10 @@
                 const payload = await response.json();
                 if (controller.signal.aborted) return;
                 if (response.status === 409) {
+                    // A server restart (the only way the client configuration changes) mints a
+                    // new generation prefix, so this answers 409 and the page reloads; the
+                    // reloaded page reads get_config again. DOM-mode events therefore carry no
+                    // configuration fingerprint (poll pages get it as X-Manual-Config).
                     if (payload?.reload || ++superseded > 2) throw new Error("Manual generation expired");
                     const current = payload?.generation;
                     if (typeof current !== "string" || !current) throw new Error("Manual generation unavailable");

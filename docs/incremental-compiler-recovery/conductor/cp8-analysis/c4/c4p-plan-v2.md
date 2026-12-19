@@ -121,6 +121,7 @@ There are no Git conflicts. Seven items need the owner's decision or acknowledge
   - `ServingState.prefix = uuid4()` (`serving.py:269`) gives each server process a new generation epoch.
   - After a restart, `live_dom.js` `receive` → `compareGenerations` returns null (:134-141) → a fragment request → `409 reload` (`serving.py:377-379`) → `reload()` (:35-49).
   - **So a restart already reloads every open tab, and a reloaded page fetches the configuration again. No new code is needed;** a test proves it.
+  - C4p-2 record (auditor R5-2, option (b)): `test_reading_hints_browser.test_a_dom_mode_restart_reloads_the_tab_which_reads_the_new_configuration` restarts a DOM-mode server on the same port with the setting flipped; the tab reloads (409) and reads get_config again. Its control keeps the old prefix and shows no reload. DOM events carry no fingerprint; `tools/live_dom.js` says why at its 409 branch.
 - **Poll mode** (every other serve; also DOM mode without `EventSource`, `serve_docs.py:586-632`):
   - The `/__livereload` poll returns the page mtime (:940-979). A restart that changes only the configuration changes no mtime, so tabs would keep stale configuration.
   - **Plan:** add one response header to that *existing* response, `HttpHeader.MANUAL_CONFIG = "X-Manual-Config"` carrying the client fingerprint.
