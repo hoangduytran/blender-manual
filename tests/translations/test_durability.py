@@ -87,12 +87,8 @@ def test_an_unknown_policy_is_an_error(monkeypatch):
 
 
 def test_no_other_module_syncs_on_its_own():
-    """One owner of the policy: production code calls sync_fd, not os.fsync.
-
-    ``po_shortcuts.py`` is a standalone translator tool that runs without
-    ``tools/`` on its path; it is the recorded exception.
-    """
-    allowed = {ROOT / 'tools/common/durability.py', ROOT / 'tools/translations/po_shortcuts.py'}
+    """One owner of the policy: production code calls sync_fd, not os.fsync."""
+    allowed = {ROOT / 'tools/common/durability.py'}
     found = [str(path.relative_to(ROOT)) for folder in ('tools', 'build_files')
              for path in (ROOT / folder).rglob('*.py')
              if path not in allowed and re.search(r'\bos\.fsync\(|\bF_FULLFSYNC\b', path.read_text(encoding='utf-8'))]
@@ -136,7 +132,6 @@ NOT_SYNCED_HERE = {
     'tools/reduced_manual/fixture.py::_sync_sources': 'test-fixture preparation',
     'tools/reduced_manual/fixture.py::_write_manifest': 'test-fixture preparation',
     'tools/resources/generated_assets.py::prepare': 'preview preparation tool; renames whole staged folders',
-    'tools/translations/po_shortcuts.py::_apply_to_file': 'standalone translator tool; syncs with os.fsync itself',
     'tools/utils_maintenance/image_optimize.py::exec': 'upstream maintenance script',
     'tools/utils_maintenance/update_screenshots.py::move_old_to_preview': 'upstream maintenance script',
 }
@@ -144,7 +139,7 @@ NOT_SYNCED_HERE = {
 # (``sync_fd``) does not count (review of 0cd0b3d26). These calls sync the
 # directory themselves (``fsync_path`` only with ``directory=True``).
 DIRECTORY_SYNCS = {'sync_directory', 'fsync_directory', 'durable_json', '_durable_bytes', '_write_po_snapshot',
-                   'atomic_json'}
+                   'atomic_json', 'write_po_atomic'}
 
 
 def _syncs_directory(call) -> bool:

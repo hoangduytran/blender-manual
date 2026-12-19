@@ -6,41 +6,37 @@ For one language, applies a JSON-driven find/replace table to the shortcut
 keys inside ``:kbd:`` roles of every ``msgstr``, across all PO files under
 ``locale/<lang>/``.
 
-Edits are **surgical**: only the changed ``msgstr`` byte ranges are rewritten
-and the rest of each file is copied through verbatim, so the diff shows exactly
-the shortcuts that changed (and nothing else). This is why the tool parses the
-raw PO text rather than round-tripping through ``sphinx_intl.catalog.dump_po``,
-which rewraps and reformats every entry.
+Catalogues are read and written only through ``common.po_catalog``
+(``sphinx_intl.catalog.load_po``/``dump_po``, owner standard 2026-12-19 §C):
+no PO text is parsed here. A file is rewritten only when a shortcut changed.
+Each changed file's report separates the shortcut changes (semantic) from
+whether serialization alone also reformats it (formatting only).
 
 Usage::
 
     python3 po_shortcuts.py <LANGUAGE>     # e.g. po_shortcuts.py es
 """
 
-import sys
+import json
 import os
 import re
-import json
+import sys
+from typing import NamedTuple
 
 CURRENT_DIR = os.path.abspath(os.path.dirname(__file__))
+# tools/ holds the shared ``common`` package (PO I/O and durability).
+_TOOLS_DIR = os.path.dirname(CURRENT_DIR)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
+from common.po_catalog import load_po, serialized, write_po_atomic  # noqa: E402
+
 PO_DIR = os.path.normpath(os.path.join(CURRENT_DIR, "..", "..", "locale"))
 
 # The find/replace table lives next to this script, not in the caller's CWD.
 TABLE_FILE = os.path.join(CURRENT_DIR, "po_shortcuts_tables.json")
 
 ROLE = 'kbd'  # Change to any other role if needed
-
-
-class PoToken:
-    """Literal gettext-PO syntax fragments matched while scanning msgstr blocks.
-
-    Kept local to this standalone script (not in tools/common/constants.py)
-    because the translation CLIs in this directory do not share that package
-    path; mirror them there only if a non-standalone tool needs the same set.
-    """
-
-    MSGSTR = "msgstr"     # opens a translation block (also "msgstr[N]" plurals)
-    CONTINUATION = '"'    # wrapped continuation line of the previous msgstr
 
 
 # Path segment separating the locale subtree from the per-file report name;
@@ -77,50 +73,6 @@ def po_files(path: str):
             is_po = os.path.splitext(filename)[1].lower() == ".po"
             if is_po and not is_hidden:
                 yield os.path.join(dirpath, filename)
-
-
-def parse_po(text: str):
-    """Yield each raw ``msgstr`` block in *text* with its start offset.
-
-    A "block" is the ``msgstr`` (or ``msgstr[N]`` plural) line plus its
-    continuation ``"..."`` lines, joined as they appear in the file — i.e. the
-    raw PO bytes, not a decoded string. Callers regex-edit the block and splice
-    it back at *start*, preserving the rest of the file verbatim.
-
-    Args:
-        text: Full text of a PO file.
-
-    Yields:
-        tuple[str, int]: ``(block_text, start_char_offset)`` for each msgstr,
-        including every ``msgstr[0]``, ``msgstr[1]``, ... of a plural entry.
-
-    Notes:
-        ``msgctxt``/``msgid`` are intentionally not yielded — shortcuts only
-        appear in translated ``msgstr`` text. The boundary line that ends a
-        block is re-examined, so back-to-back ``msgstr[N]`` plural lines are
-        each captured (the previous implementation dropped all but ``[0]``).
-    """
-    block: list[str] = []
-    start = 0
-    pos = 0
-    for line in text.splitlines(keepends=True):
-        is_continuation = line.startswith(PoToken.CONTINUATION)
-        is_msgstr_start = line.startswith(PoToken.MSGSTR)
-
-        if block and is_continuation:
-            block.append(line)
-        else:
-            if block:                       # current block just ended
-                yield "".join(block), start
-                block = []
-            if is_msgstr_start:             # this same line opens a new block
-                block = [line]
-                start = pos
-
-        pos += len(line)
-
-    if block:
-        yield "".join(block), start
 
 
 def read_json(lang: str):
@@ -194,48 +146,56 @@ def _compile_table(table):
     return compiled
 
 
-def _apply_to_file(filename: str, table_compiled) -> int:
-    """Apply the compiled shortcut rules to one PO file in place.
+class Applied(NamedTuple):
+    """What applying the shortcut table did to one catalogue."""
 
-    Rewrites only the changed ``msgstr`` ranges (everything else is copied
-    verbatim) and writes the file back only when something actually changed.
+    changes: int        # shortcut substitutions in msgstr (semantic changes); 0: file untouched
+    messages: int       # messages whose msgstr changed
+    reformatted: bool   # serialization alone also changes the file's bytes (formatting only)
+
+
+def _rewrite(text: str, table_compiled) -> tuple[str, int]:
+    count = 0
+    for pattern, repl in table_compiled:
+        text, n = re.subn(pattern, repl, text)
+        count += n
+    return text, count
+
+
+def _apply_to_file(filename: str, table_compiled) -> Applied:
+    """Apply the compiled shortcut rules to the msgstr of every message of one catalogue.
+
+    Reads with ``load_po`` and writes with ``dump_po`` (atomically), only
+    when a substitution was made. Obsolete entries are kept as they are.
 
     Args:
         filename: Path to the PO file.
         table_compiled: Rules from :func:`_compile_table`.
-
-    Returns:
-        int: Number of substitutions made in this file (0 means untouched).
     """
-    with open(filename, "r", encoding="utf-8") as f:
-        text_src = f.read()
-
-    text_dst: list[str] = []
-    last_end = 0
-    n_total = 0
-    for msgstr, start in parse_po(text_src):
-        text_dst.append(text_src[last_end:start])  # verbatim gap before block
-        last_end = start + len(msgstr)
-
-        for pattern, repl in table_compiled:
-            msgstr, n = re.subn(pattern, repl, msgstr)
-            n_total += n
-
-        text_dst.append(msgstr)
-
-    has_changes = n_total != 0
-    if has_changes:
-        if last_end != len(text_src):
-            text_dst.append(text_src[last_end:])  # verbatim tail after last block
-        # Atomic: a reader (LiveHTML, the compiler) never sees a half-written catalogue.
-        staged = filename + ".po_shortcuts.tmp"
-        with open(staged, "w", encoding="utf-8") as f:
-            f.write("".join(text_dst))
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(staged, filename)
-
-    return n_total
+    catalog = load_po(filename)
+    original = serialized(catalog)
+    changes = messages = 0
+    for message in catalog:
+        if not message.id:
+            continue  # the header
+        if isinstance(message.string, tuple):
+            forms = [_rewrite(form, table_compiled) for form in message.string]
+            count = sum(n for _, n in forms)
+            if count:
+                message.string = tuple(form for form, _ in forms)
+        else:
+            text, count = _rewrite(message.string or "", table_compiled)
+            if count:
+                message.string = text
+        if count:
+            changes += count
+            messages += 1
+    if not changes:
+        return Applied(0, 0, False)
+    with open(filename, "rb") as stream:
+        reformatted = stream.read() != original
+    write_po_atomic(filename, catalog)
+    return Applied(changes, messages, reformatted)
 
 
 def main(lang: str) -> None:
@@ -259,10 +219,12 @@ def main(lang: str) -> None:
 
     for filename in po_files(lang_dir):
         debug_log("Scanning %s", filename)
-        n_total = _apply_to_file(filename, table_compiled)
-        if n_total:
+        applied = _apply_to_file(filename, table_compiled)
+        if applied.changes:
             short_name = filename[filename.find(LC_MESSAGES) + len(LC_MESSAGES):]
-            debug_log("%s: %d change(s).", short_name, n_total)
+            debug_log("%s: %d shortcut change(s) in %d message(s)%s.", short_name, applied.changes,
+                      applied.messages,
+                      "; serialization also reformats the file (formatting only)" if applied.reformatted else "")
 
 
 if __name__ == "__main__":

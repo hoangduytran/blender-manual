@@ -307,6 +307,7 @@ from common.semantic_identity import (  # noqa: E402
 from translations import compiler_receipt as _receipt  # noqa: E402
 from translations import fragment_owners  # noqa: E402
 from common.durability import sync_fd  # noqa: E402
+from common.po_catalog import write_po_atomic  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
     LanguageBuildConfig,
@@ -450,7 +451,7 @@ class ShardRunConfig:
 #   - babel.messages.mofile.write_mo: sphinx-intl does not expose a .mo
 #     writer, so we fall back to babel directly for the binary catalog.
 try:
-    from sphinx_intl.catalog import load_po, dump_po
+    from sphinx_intl.catalog import load_po
     from babel.messages.mofile import write_mo
 except ImportError as exc:
     # Hard fail with a precise install hint -- the script is useless without these.
@@ -662,32 +663,13 @@ def _msgid_to_locations(
 
 
 def _write_po_snapshot(catalog, snapshot_path: Path, *, durable=False) -> None:
-    """Atomically persist `catalog` as a normalised .po reference.
+    """Atomically persist `catalog` as a normalised .po reference (``common.po_catalog``).
 
-    Uses sphinx_intl.catalog.dump_po(width=4096) so long msgid/msgstr lines
-    are not wrapped -- mirrors `msgmerge --no-wrap`. The wide width keeps
-    the text representation stable across runs; without it babel's
-    default 76-column wrap would produce spurious whole-file diffs.
+    Unwrapped lines, as ``msgmerge --no-wrap``: the wide width keeps the
+    text representation stable across runs; babel's default 76-column wrap
+    would produce spurious whole-file diffs.
     """
-    snapshot_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(
-        prefix=snapshot_path.name + ".", dir=str(snapshot_path.parent),
-    )
-    os.close(fd)
-    try:
-        dump_po(tmp, snapshot_contexts(catalog), width=4096)
-        if durable:
-            with open(tmp, 'rb') as stream:
-                sync_fd(stream.fileno())
-        os.replace(tmp, snapshot_path)
-        if durable:
-            _receipt.fsync_directory(snapshot_path.parent)
-    except Exception:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    write_po_atomic(snapshot_path, snapshot_contexts(catalog), durable=durable)
 
 
 def retire_po_snapshot(config_record: ShardRunConfig) -> None:
