@@ -27,7 +27,11 @@ for _path in (_REPO_ROOT / "build_files" / "extensions", _REPO_ROOT / "tools", P
         sys.path.insert(0, str(_path))
 
 import repeatable_builder  # type: ignore[import-not-found]  # noqa: E402
-from common.constants import READING_HINTS_SCHEMA_VERSION, RepeatableEnv  # type: ignore[import-not-found]  # noqa: E402
+from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
+    READING_HINTS_SCHEMA_VERSION,
+    REPEATABLE_PO_FORMAT,
+    RepeatableEnv,
+)
 from common.durability import file_stamp, replace_if_changed  # type: ignore[import-not-found]  # noqa: E402
 from livehtml.reload_response import serve_revalidated_asset  # type: ignore[import-not-found]  # noqa: E402
 from repeatable_json import (  # type: ignore[import-not-found]  # noqa: E402
@@ -323,32 +327,54 @@ def test_records_without_stable_ids_remove_the_file_with_a_warning(project: Path
 OLD_HINT, NEW_HINT = "Màn Chắn Lọc [Mask]", "Mặt Nạ [Mask]"
 
 
+def _kill_at_the_catalogue(patch) -> None:
+    """Stop when the catalogue is about to be written (after the whole export)."""
+    def killed(*_args, **_kwargs):
+        """A stop between the hints and the catalogue (not an ``Exception``: no failed-build pass)."""
+        raise KeyboardInterrupt("stopped before the catalogue is written")
+    patch.setattr(repeatable_builder, "_write_artifacts", killed)
+
+
+def _kill_after_the_hints_write(patch) -> None:
+    """Stop inside the export, right after ``reading_hints.json`` is replaced (review C4p-1c F3)."""
+    write = repeatable_builder.replace_if_changed
+
+    def write_then_kill(*args, **kwargs):
+        """The hints write, then a stop before anything after it in ``build-finished``."""
+        write(*args, **kwargs)
+        raise KeyboardInterrupt("stopped right after the hints write")
+    patch.setattr(repeatable_builder, "replace_if_changed", write_then_kill)
+
+
+KILL_POINTS = {"at the catalogue write": _kill_at_the_catalogue,
+               "right after the hints write": _kill_after_the_hints_write}
+
+
+@pytest.mark.parametrize("kill_point", sorted(KILL_POINTS))
 @pytest.mark.parametrize("fixed", [True, False], ids=["fix", "negative-control"])
 def test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again(
-        project: Path, fixed: bool, monkeypatch) -> None:
+        project: Path, fixed: bool, kill_point: str, monkeypatch) -> None:
     """Independent review C4p-1 S1: hints of newer records must not outlive a crash and a rollback.
 
     Build B changes a hint and is killed after the hints are written and
-    before the catalogue is. Recovery then restores the environment pinned
-    after build A (as ``EnvironmentGit.materialize`` restores a pin) and the
-    edit is reverted, so build C holds build A's records and revision. The
-    stale catalogue is removed before the hints are written, so C finds no
-    catalogue and derives the hints from the records it holds. The negative
-    control keeps the stale catalogue (the removal disabled during B): it
-    still names A's revision, C trusts it, and B's hints stay.
+    before the catalogue is: right after the hints file is replaced, or when
+    the catalogue is about to be written. Recovery then restores the
+    environment pinned after build A (as ``EnvironmentGit.materialize``
+    restores a pin) and the edit is reverted, so build C holds build A's
+    records and revision. The stale catalogue is removed before the hints
+    are written, so C finds no catalogue and derives the hints from the
+    records it holds; the first kill point fails if the removal is moved
+    after the export (review C4p-1c F3). The negative control keeps the
+    stale catalogue (the removal disabled during B): it still names A's
+    revision, C trusts it, and B's hints stay.
     """
     first = build_app(project, "vi", "vi")
     out, environment = Path(first.outdir), project / "vi.doctrees" / "environment.pickle"
     revision, first_hints = _revision(first), (out / HINTS).read_bytes()
     pin = environment.read_bytes()
     _set_po(project, OLD_HINT, NEW_HINT)
-
-    def killed(*_args, **_kwargs):
-        """A stop between the hints and the catalogue (not an ``Exception``: no failed-build pass)."""
-        raise KeyboardInterrupt("stopped before the catalogue is written")
-
     with monkeypatch.context() as patch:
-        patch.setattr(repeatable_builder, "_write_artifacts", killed)
+        KILL_POINTS[kill_point](patch)
         if not fixed:
             patch.setattr(repeatable_builder, "_remove_artifacts", lambda _app: None)
         with pytest.raises(KeyboardInterrupt):
@@ -364,6 +390,30 @@ def test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again(
     assert catalogue_kept is not fixed, "the stop left the stale catalogue"
     if fixed:
         assert (out / HINTS).read_bytes() == first_hints
+
+
+@pytest.mark.parametrize("removed", [True, False], ids=["fix", "negative-control"])
+def test_a_stale_catalogue_is_removed_when_the_check_is_off_and_no_record_changed(
+        project: Path, removed: bool, monkeypatch) -> None:
+    """Review C4p-1c F2: the removal before the hints depends on the revision, not on changed records.
+
+    The catalogue names another revision (as after an environment rollback),
+    the build re-reads nothing and ``is_check_repeatable`` is off, so nothing
+    writes it again: it must be gone, not left describing other records. The
+    negative control disables the removal and shows the catalogue would stay.
+    """
+    out = Path(build_app(project, "vi", "vi").outdir)
+    catalogue = out / "repeatable.po"
+    text = catalogue.read_text(encoding="utf-8")
+    revision_line = next(line for line in text.splitlines() if line.startswith(REPEATABLE_PO_FORMAT.revision_comment))
+    catalogue.write_text(text.replace(revision_line, REPEATABLE_PO_FORMAT.revision_comment + "another"),
+                         encoding="utf-8")
+    if not removed:
+        monkeypatch.setattr(repeatable_builder, "_remove_artifacts", lambda _app: None)
+    app = build_app(project, "vi", "vi", fresh=False, is_check_repeatable=False)
+    assert not repeatable_builder._state(app).change, "no record changed"
+    assert catalogue.exists() is not removed
+    assert (out / HINTS).read_bytes() == encode_reading_hints("vi", _records(app))
 
 
 def test_english_builds_write_no_hints(project: Path) -> None:
