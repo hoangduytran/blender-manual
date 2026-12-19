@@ -21,6 +21,7 @@ from enum import StrEnum
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
 from common.build_config import BuildSwitchEnv, ManagedBuildOptions, project_layout
 from common.launcher_command import LauncherCommand
+from common.utils import touches_any
 from common.constants import (
     DOCTREE_SUFFIX,
     COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
@@ -38,15 +39,14 @@ from livehtml.source_snapshots import LiveSnapshots
 from translations.mihr_repository import MihrRepository
 from resources.prepared_tree import (
     ROOT, MARKER, STABLE_LAYOUT, STATIC_PUBLICATION, PreparationReport, is_english_preparation, lock,
-    managed_root, marked_root, refresh_shared_images, refresh_shared_static, reload_languages, save_manifest,
-    session,
+    managed_root, marked_root, refresh_shared_images, refresh_shared_static, reload_languages, session,
 )
 from resources.resource_names import (
     IMAGES_DIR, LOCALE_IMAGE_DIRECTORIES, LOCK_FILENAME, MANUAL_IMAGES_DIR, SESSION_LOCK,
 )
 from resources.image_geometry import (
-    GEOMETRY, IMAGE_SUFFIXES, affected_documents, decode_geometry, image_delta, image_state, read_geometry,
-    save_geometry_changes, startup_geometry, touches_any,
+    GEOMETRY, IMAGE_SUFFIXES, affected_documents, decode_geometry, image_delta,
+    image_state, publish_geometry, read_geometry, save_geometry_changes, startup_geometry,
 )
 from resources.generated_assets import language_codes
 from resources.static_assets import package_roots
@@ -1525,7 +1525,7 @@ def run_live(args,config,launcher):
                             search_updates[code] = update
                     for code, update in search_updates.items():
                         publish_search(code, update)
-                    save_manifest(root / GEOMETRY, *geometry)
+                    publish_geometry(root, *geometry)
                     final_links = set()
                     is_source_stable = (source is not None
                                         and warm.inputs(config, codes, roots, source_links=final_links) == source)

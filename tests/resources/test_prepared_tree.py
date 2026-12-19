@@ -6,7 +6,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 import json
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
-from resources.prepared_tree import prepare, refresh_shared_images, refresh_shared_static, ROOT
+from resources.prepared_tree import prepare, refresh_shared_images, refresh_shared_static, ROOT, STATIC_PUBLICATION
 from resources.urls import page_context
 
 class IndependentResourcesTests(unittest.TestCase):
@@ -152,7 +152,10 @@ class IndependentResourcesTests(unittest.TestCase):
         script.write_text('new script')
         with patch('resources.prepared_tree.inventory', side_effect=AssertionError('unexpected inventory')):
             result = refresh_shared_static(self.repo, self.root, ['en','vi'], {css, script})
+        assert result is not None
         self.assertEqual(result['shared']['_static']['copied'], 2)
+        # Review F1 M10: the watcher skips geometry work on exactly this publication value.
+        self.assertEqual(result['publication'], STATIC_PUBLICATION)
         self.assertEqual(result['reload_languages'], ['en','vi'])
         self.assertEqual([entry.lstat().st_ino for entry in (localized, style_link)], inodes)
         self.assertEqual((self.root/'shared/_static/js/manual.js').read_text(), 'new script')

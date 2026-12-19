@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 import json
 from enum import StrEnum
 from functools import wraps
+from pathlib import Path
 from time import perf_counter
 from typing import Any, ParamSpec, TypeVar
 
@@ -32,6 +33,20 @@ def format_duration(seconds: float) -> str:
         return f"{seconds:.3f}s"
     minutes, remaining = divmod(seconds, SECONDS_PER_MINUTE)
     return f"{int(minutes)}m{remaining:05.2f}s"
+
+
+def touches_any(path: Path, roots: Iterable[Path]) -> bool:
+    """Return whether file-system event *path* concerns one of *roots*.
+
+    It does when *path* lies below a root, or when it has no suffix and is an ancestor of a root:
+    a directory event (rename or removal) that may cover the root.
+
+    :param path: the event path.
+    :param roots: the watched directories.
+    :returns: True when the event concerns at least one root.
+    """
+    return any(path.is_relative_to(root) or (not path.suffix and root.is_relative_to(path))
+               for root in roots)
 
 
 def canonical_json(value: object) -> bytes:

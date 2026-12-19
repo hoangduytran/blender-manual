@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from resources.managed_command import select,run_managed
 from resources.managed_sphinx_hook import (
@@ -15,6 +15,7 @@ from resources.managed_sphinx_hook import (
 )
 from resources.prepared_tree import ROOT,MARKER
 from resources.images import signature
+import launcher
 
 class IntegrationTests(unittest.TestCase):
     def fixture(self, repo):
@@ -240,6 +241,22 @@ class IntegrationTests(unittest.TestCase):
             def failure(*a,**k): raise RuntimeError('English failed')
             with self.assertRaises(RuntimeError): run_managed(NS(command='html',quiet=False),config,launcher,prepare_fn=failure)
             self.assertEqual(events,[])
+    def test_managed_live_resolves_its_build_root_as_resources(self):
+        """Review F1 M11: launcher.main hands run_live the build root resolved as for ``resources``."""
+        with tempfile.TemporaryDirectory() as t:
+            repo = Path(t).resolve()
+            seen = {}
+
+            def run_live(args, config, module):
+                seen['build_root'] = args.build_root
+                return 0
+            options = NS(live=True, one_shot=False, managed=True)
+            with patch.object(launcher, 'PROJECT_ROOT', repo), \
+                 patch.object(launcher.ManagedBuildOptions, 'from_environment', return_value=options), \
+                 patch.object(launcher, 'resolve', return_value=NS()), \
+                 patch('livehtml.watcher.run_live', side_effect=run_live):
+                self.assertEqual(launcher.main(['livehtml', '--build-root', 'live-root']), 0)
+            self.assertEqual(seen['build_root'], str(repo / 'live-root'))
     def test_single_language_build_keeps_the_shared_geometry_record(self):
         """A one-language build saves its own geometry but leaves shared records for the other languages."""
         from unittest.mock import patch

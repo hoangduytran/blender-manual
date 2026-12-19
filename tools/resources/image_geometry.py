@@ -6,26 +6,28 @@ attributes; raster size, DPI and EXIF orientation). It is persisted per prepared
 reuses it by file signature without reading image headers. The documents an image change
 affects are read from each language's :data:`REFS`.
 
-Owner of the record and its format. Writers: the watcher (``livehtml.watcher``) and the one-shot
-build (``resources.managed_command``). Readers: those writers and the Sphinx extension
-``livehtml.sphinx_documents`` (which also writes :data:`REFS`). The persisted bytes are unchanged
-from the watcher's former implementation (CP8 C5a; ``tests/resources/test_images.py``).
+Owner of the record and its format: :func:`publish_geometry` is its only writer (through the durable
+``prepared_tree.save_manifest``). It is called here by :func:`image_state` and
+:func:`save_geometry_changes`, and by the watcher (``livehtml.watcher``) and the one-shot build
+(``resources.managed_command``) for the record :func:`startup_geometry` returns. The
+Sphinx extension ``livehtml.sphinx_documents`` reads the record and writes :data:`REFS`. The
+persisted bytes are unchanged from the watcher's former implementation (CP8 C5a;
+``tests/resources/test_image_geometry.py``).
 
 No Sphinx build and no RST or HTML processing. Measuring a non-raster image calls Sphinx's
 ``get_image_size`` as a library function.
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from enum import StrEnum
-import gzip
 import json
 from math import isfinite
 from pathlib import Path
 from typing import Any
-import xml.etree.ElementTree as ET
 
 from common.constants import SHARED_ASSETS_DIRNAME
+from common.utils import touches_any
 from resources.images import inventory, signature
 from resources.prepared_tree import load_manifest, override_inventory, save_manifest
 from resources.resource_names import IMAGES_DIR, LOCALE_IMAGE_DIRECTORIES, shared_manifest_filename
@@ -53,8 +55,12 @@ MIN_RASTER_GEOMETRY = 2
 # Owner of a geometry: a language code, or None for the shared images.
 Owner = str | None
 # A decoded geometry: the tuple image_size returns, MISSING_IMAGE, or None (unreadable).
-Geometry = tuple | None
+Geometry = tuple[Any, ...] | None
 ImageKey = tuple[Owner, str]
+# One persisted record (GeometryField keys) per "<owner>/<name>" key.
+Record = dict[str, dict[str, Any]]
+# A rendered size: (width, height), a list when read from JSON.
+Size = Sequence[int]
 
 
 class GeometryField(StrEnum):
@@ -72,15 +78,6 @@ class GeometryKind(StrEnum):
     SVG = 'svg'
 
 
-def touches_any(path: Path, roots: Iterable[Path]) -> bool:
-    """Return whether *path* lies below one of *roots*, or is a suffix-less ancestor of one.
-
-    A suffix-less ancestor is a directory event that may cover the root (a rename or removal).
-    """
-    return any(path.is_relative_to(root) or (not path.suffix and root.is_relative_to(path))
-               for root in roots)
-
-
 def image_size(path: Path) -> Geometry:
     """Return the dimension-affecting metadata of image *path*.
 
@@ -94,6 +91,10 @@ def image_size(path: Path) -> Geometry:
         return MISSING_IMAGE
     try:
         if path.suffix.lower() in SVG_SUFFIXES:
+            # Loaded only when an SVG header is read: the Sphinx extension imports this module in
+            # every Sphinx process (start-up cost, CP8 C5a review F7).
+            import gzip
+            import xml.etree.ElementTree as ET
             opened = gzip.open(path, 'rb') if path.suffix.lower() == SVGZ_SUFFIX else path.open('rb')
             with opened as f:
                 root = next(ET.iterparse(f, events=('start',)))[1]
@@ -106,22 +107,24 @@ def image_size(path: Path) -> Geometry:
                 if not all(map(isfinite, dpi)):
                     return None
             return (GeometryKind.RASTER.value, image.size, dpi, image.getexif().get(EXIF_ORIENTATION_TAG))
-    except (OSError, ValueError, TypeError, ZeroDivisionError, SyntaxError, StopIteration, ImportError,
-            ET.ParseError):
+    # SyntaxError includes xml.etree.ElementTree.ParseError.
+    except (OSError, ValueError, TypeError, ZeroDivisionError, SyntaxError, StopIteration, ImportError):
         return None
 
 
-def raster_size(geometry: Any) -> Any:
+def raster_size(geometry: object) -> Size | None:
     """Return the (width, height) a raster *geometry* carries, else ``None``.
 
     :param geometry: a geometry as :func:`image_size` returns it, or as a list read from JSON.
+    :returns: the size of a raster geometry; ``None`` for an SVG, missing or unreadable geometry.
     """
-    is_raster = (isinstance(geometry, (list, tuple)) and len(geometry) >= MIN_RASTER_GEOMETRY
-                 and geometry[GEOMETRY_KIND] == GeometryKind.RASTER)
+    if not isinstance(geometry, (list, tuple)):
+        return None
+    is_raster = len(geometry) >= MIN_RASTER_GEOMETRY and geometry[GEOMETRY_KIND] == GeometryKind.RASTER
     return geometry[GEOMETRY_SIZE] if is_raster else None
 
 
-def _render_size(path: Path, geometry: Any) -> Any:
+def _render_size(path: Path, geometry: object) -> Size | None:
     """Return the size Sphinx renders *path* at: the raster size of *geometry*, else Sphinx's measurement."""
     size = raster_size(geometry)
     if size is not None:
@@ -143,7 +146,8 @@ def _shared_images(root: Path) -> Path:
 def _geometry_paths(repo: Path, root: Path, codes: Iterable[str]) -> dict[ImageKey, Path]:
     """Map ``(owner, name)`` to its image: the shared images, then each language's overrides."""
     shared = _shared_images(root)
-    result: dict[ImageKey, Path] = {(None, name): shared / name for name in load_manifest(root / shared_manifest_filename(IMAGES_DIR))}
+    names = load_manifest(root / shared_manifest_filename(IMAGES_DIR))
+    result: dict[ImageKey, Path] = {(None, name): shared / name for name in names}
     for code in codes:
         result.update({(code, name): path for name, path in override_inventory(repo, code, IMAGES_DIR).items()})
     return result
@@ -155,14 +159,19 @@ def _geometry_key(owner: Owner, name: str) -> str:
 
 
 def decode_geometry(record: Mapping[str, Mapping[str, Any]]) -> dict[ImageKey, Geometry]:
-    """Return ``{(owner or None, name): geometry}`` from the persisted geometry *record*."""
+    """Decode a persisted geometry record into the form :func:`image_size` returns.
+
+    :param record: the persisted record, keyed ``"<owner>/<name>"``.
+    :returns: ``{(owner or None, name): geometry}``, JSON lists converted back into tuples.
+    """
     return {(owner or None, name): _freeze(value[GeometryField.GEOMETRY])
             for key, value in record.items() for owner, name in [key.split(OWNER_SEPARATOR, 1)]}
 
 
-def read_geometry(root: Path) -> dict[str, dict[str, Any]]:
+def read_geometry(root: Path) -> Record:
     """Return the geometry record :data:`GEOMETRY` of prepared root *root*.
 
+    :param root: the prepared root.
     :returns: the record, or ``{}`` when it is absent, not JSON, or not a valid record.
     :raises ValueError: when the record is a link or another non-regular entry.
     """
@@ -186,7 +195,7 @@ def _is_geometry_record(key: str, value: Any) -> bool:
 
 
 def geometry_snapshot(repo: Path, root: Path,
-                      codes: Collection[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+                      codes: Collection[str]) -> tuple[Record, Record]:
     """Return the saved and the current geometry records of languages *codes*.
 
     A record whose file signature is unchanged and that already carries a render size is reused
@@ -199,7 +208,7 @@ def geometry_snapshot(repo: Path, root: Path,
     :returns: ``(old, new)`` persisted records.
     """
     old = read_geometry(root)
-    new = {key: value for key, value in old.items() if _is_other_owner(key, codes)}
+    new: Record = {key: value for key, value in old.items() if _is_other_owner(key, codes)}
     for (owner, name), path in _geometry_paths(repo, root, codes).items():
         key = _geometry_key(owner, name)
         current_signature = signature(path)
@@ -227,30 +236,58 @@ def image_state(repo: Path, root: Path, codes: Collection[str], *,
     """Return the decoded current geometry of languages *codes*; with *persist*, also save the record.
 
     Saved headers are reused by signature (:func:`geometry_snapshot`): no byte reads on a warm start.
+
+    :param repo: the checkout (locale overrides are found through its project layout).
+    :param root: the prepared root.
+    :param codes: the languages whose overrides are recorded.
+    :param persist: save the current record to :data:`GEOMETRY` (only when it changed).
+    :returns: the decoded current geometry ``{(owner, name): geometry}``.
     """
     old, new = geometry_snapshot(repo, root, codes)
     if persist:
-        save_manifest(root / GEOMETRY, old, json.loads(json.dumps(new)))
+        publish_geometry(root, old, new)
     return decode_geometry(new)
 
 
 def startup_geometry(repo: Path, root: Path, codes: Collection[str]) -> tuple[
-        dict[ImageKey, Geometry], dict[str, set[str]], tuple[dict[str, Any], Any]]:
+        dict[ImageKey, Geometry], dict[str, set[str]], tuple[Record, Record]]:
     """Return the geometry a startup or one-shot build renders with, and what it must re-render.
 
     :param repo: the checkout.
     :param root: the prepared root.
     :param codes: the languages being built.
     :returns: ``(current, documents, (old, new))``: the decoded current geometry; for each language,
-        the documents whose images changed since the saved record; and the records the caller saves
-        once those documents are rendered.
+        the documents whose images changed since the saved record; and the records the caller
+        passes to :func:`publish_geometry` once those documents are rendered.
     """
     old, new = geometry_snapshot(repo, root, codes)
     previous, current = decode_geometry(old), decode_geometry(new)
     changes = {key: current.get(key, MISSING_IMAGE) for key in previous.keys() | current.keys()
                if previous.get(key, MISSING_IMAGE) != current.get(key, MISSING_IMAGE)}
     documents = affected_documents(root, codes, changes, previous)
-    return current, documents, (old, json.loads(json.dumps(new)))
+    return current, documents, (old, new)
+
+
+def publish_geometry(root: Path, old: Record, new: Record, *, keep_shared: bool = False) -> None:
+    """Write geometry record *new* to :data:`GEOMETRY` of *root*: the record's only writer.
+
+    *new* is first normalised through JSON (tuples become lists), so it compares equal to *old*,
+    which was read from JSON, whenever nothing changed: an unchanged record is never rewritten
+    (``prepared_tree.save_manifest``, a durable atomic replacement) and its signature stays valid.
+
+    A single-language build cannot acknowledge shared changes for the other languages, whose HTML
+    may still use the previous geometry: with *keep_shared*, the saved shared records (empty owner,
+    keys starting with :data:`OWNER_SEPARATOR`) are kept and only the language records advance.
+
+    :param root: the prepared root.
+    :param old: the record as saved (``{}`` when there was none).
+    :param new: the record to save.
+    :param keep_shared: keep the saved shared records (a build of one language only).
+    """
+    if keep_shared:
+        new = {key: value for key, value in new.items() if not key.startswith(OWNER_SEPARATOR)}
+        new.update({key: value for key, value in old.items() if key.startswith(OWNER_SEPARATOR)})
+    save_manifest(root / GEOMETRY, old, json.loads(json.dumps(new)))
 
 
 def save_geometry_changes(root: Path, image_roots: Mapping[Path, Owner], locale: Path,
@@ -295,7 +332,7 @@ def save_geometry_changes(root: Path, image_roots: Mapping[Path, Owner], locale:
             # Unknown metadata is not treated as equivalent.
             new[key] = {GeometryField.SIGNATURE: signature(image), GeometryField.GEOMETRY: geometry,
                         GeometryField.RENDER_SIZE: _render_size(image, geometry)}
-    save_manifest(root / GEOMETRY, old, json.loads(json.dumps(new)))
+    publish_geometry(root, old, new)
 
 
 def image_delta(image_roots: Mapping[Path, Owner], locale: Path, paths: Collection[Path],

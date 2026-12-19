@@ -5,8 +5,8 @@ from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, SphinxOption, opt
 from common.build_config import OUTPUT_INDEX_PAGE, SphinxSetting
 from common.constants import DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME
 from common.launcher_command import PREPARING_COMMANDS, LauncherCommand
-from resources.image_geometry import GEOMETRY, OWNER_SEPARATOR, startup_geometry
-from resources.prepared_tree import MARKER, is_english_preparation, lock, managed_root, save_manifest
+from resources.image_geometry import publish_geometry, startup_geometry
+from resources.prepared_tree import MARKER, is_english_preparation, lock, managed_root
 from resources.generated_assets import language_codes
 from common.constants import BUILDINFO_FILENAME
 from resources.resource_names import JSON_INDENT, LOCK_FILENAME
@@ -95,14 +95,7 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
             if status:
                 raise SystemExit(status)
     if geometry is not None:
-        old, new = geometry
-        if requested is not None:
-            # A single-language build cannot acknowledge shared changes for
-            # other languages whose HTML may still use the previous geometry.
-            # Shared records have an empty owner: their keys start with the owner separator.
-            new = {key: value for key, value in new.items() if not key.startswith(OWNER_SEPARATOR)}
-            new.update({key: value for key, value in old.items() if key.startswith(OWNER_SEPARATOR)})
-        save_manifest(root / GEOMETRY, old, new)
+        publish_geometry(root, *geometry, keep_shared=requested is not None)
     if args.command==LauncherCommand.BUILD:
         launcher.cmd_search_index(config, compiled=True)
         if source is not None and warm.inputs(config, codes, roots) == source:
