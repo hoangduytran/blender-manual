@@ -130,6 +130,26 @@ catalogue save then shows in Find when its page is published, not earlier.
 This reverses an earlier qualified design, so it is put to the owner
 before the codec is written.
 
+### Step 2 result: record order (open point 1)
+
+Search results follow the record order, and the result limit (200) cuts
+the list, so the order changes *which* hits are returned, not only their
+order. Checked on the current vi index: the same records sorted by first
+location instead of catalogue order give different hit lists for
+"object", "chọn", "select" and "the" (different sets, at 177–200 hits),
+and the same set in another order for "mesh" (69 hits).
+
+So the per-document files must carry an order the loader restores:
+- **catalogue design:** each message's catalogue ordinal, stored with it;
+  an inserted message renumbers the ordinals after it, so a catalogue
+  save would rewrite every later document's file. A sparse or
+  identity-based ordinal is needed instead.
+- **page design (recommended above):** document order (the manual's
+  toctree order, then source order within a page), which needs no stored
+  ordinal and changes only the edited page's file. It is a deliberate
+  change of result order, to be shown to the owner with examples before
+  it is adopted.
+
 ## 4. Steps
 
 1. Inventory, measurements and design (this document).
