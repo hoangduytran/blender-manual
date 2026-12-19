@@ -413,3 +413,46 @@ def test_startup_captures_leave_a_page_saved_within_a_clock_tick_of_sphinx_read(
                'far': -(-(stamp + 7 + 500_000_000) // 1_000)}  # and 500 ms after
     env = SimpleNamespace(found_docs=set(pages), all_docs=read_us, doc2path=lambda doc: str(pages[doc]))
     assert sorted(_english_captures(SimpleNamespace(srcdir=str(tmp_path), env=env))) == ['far']
+
+
+INDEXED = PAGE.replace('First paragraph', '.. index:: Widget; Alpha\n\nFirst paragraph', 1) + '''
+.. glossary::
+
+   Sprocket
+      A toothed wheel.
+'''
+
+
+@pytest.fixture
+def indexed(tmp_path):
+    make(tmp_path, INDEXED)
+    app_for(tmp_path, fresh=True).build(force_all=True)
+    source = tmp_path / 'src' / 'page.rst'
+    return tmp_path, source, catalogue_capture.read(source)
+
+
+@pytest.mark.parametrize('old, new', [
+    ('.. index:: Widget; Alpha', '.. index:: Widget; Beta'),
+    ('   Sprocket', '   Cog'),
+])
+def test_an_edit_of_an_index_entry_or_glossary_term_is_refused(indexed, old, new):
+    """Index entries and glossary terms are structure, not paragraph text (review of 6fef4932): native Sphinx."""
+    root, source, before = indexed
+    files = {path: path.read_bytes() for path in (root / 'html' / 'page.html', root / 'html' / 'searchindex.js',
+                                                  root / 'doctrees' / 'page.doctree',
+                                                  root / 'doctrees' / 'environment.pickle')}
+    after = edit(source, old, new)
+    with pytest.raises(Refused):
+        publish(root, before, after)
+    assert {path: path.read_bytes() for path in files} == files
+
+
+def test_a_paragraph_edit_of_a_page_with_index_entries_keeps_them_as_a_native_build(indexed):
+    root, source, before = indexed
+    after = edit(source, '      A toothed wheel.', '      A toothed wheel, edited.')
+    assert publish(root, before, after).paragraphs == 1
+    native = native_build(source.read_text(encoding='utf-8'))
+    assert (root / 'html' / 'page.html').read_bytes() == (native / 'page.html').read_bytes()
+    published = (root / 'html' / 'searchindex.js').read_bytes()
+    assert published == (native / 'searchindex.js').read_bytes()
+    assert b'"sprocket"' in published and b'"widget"' in published

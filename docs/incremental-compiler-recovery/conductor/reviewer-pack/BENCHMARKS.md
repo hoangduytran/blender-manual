@@ -621,6 +621,12 @@ but does not reach the 3 s figures: priming, the previous round's
 background work and the edit compete. Capturing a page's source before it
 is saved again (a resident capture) is the remaining step.
 
+**Open (review of 6fef4932):** at a 1 s save spacing, vi still renders
+natively in every round of run34, even with the 0.25 s prime gap: its
+renderer captures the sources after the next save, so the edited page has
+no captured source ("no captured source"). en and fr publish through MIHR.
+The vi figure in run34 is therefore a native render, not a MIHR one.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain

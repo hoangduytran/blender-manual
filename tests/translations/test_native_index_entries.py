@@ -215,3 +215,11 @@ def test_a_missing_private_name_stops_the_build():
     extension = _extension()
     with pytest.raises(RuntimeError, match='checked against Sphinx'):
         extension._require(SimpleNamespace(load_indexer=None), extension._BUILDER_NAMES)
+
+
+@pytest.mark.parametrize('version', [(9, 0, 4), (9, 2, 0), (10, 0, 0)])
+def test_a_sphinx_outside_the_verified_range_stops_the_build(version):
+    extension = _extension()
+    extension.check_version((9, 1, 0, 'final', 0))
+    with pytest.raises(RuntimeError, match='verified for Sphinx 9.1.x'):
+        extension.check_version(version)

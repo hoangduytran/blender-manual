@@ -54,6 +54,20 @@ def _require(owner, names) -> None:
                            f'and Sphinx {sphinx.__version__} lacks {missing}')
 
 
+def check_version(version=None) -> None:
+    """Stop on a Sphinx outside the verified range (Sphinx 9.1.x; review of 6fef4932).
+
+    A later Sphinx may fix the defect itself (upstream #14877) or change the
+    index format: this extension is then reviewed, not applied silently.
+    """
+    if version is None:
+        import sphinx
+        version = sphinx.version_info
+    if tuple(version[:2]) != SPHINX_TESTED:
+        raise RuntimeError(f'native_index_entries is verified for Sphinx {SPHINX_TESTED[0]}.{SPHINX_TESTED[1]}.x '
+                           f'only, not {".".join(map(str, version[:3]))}: review it against upstream #14877')
+
+
 def restore(indexer, frozen, keep) -> int:
     """Set the index entries of the pages in *keep* from *frozen*; return how many pages hold entries.
 
@@ -107,6 +121,7 @@ def _install(app) -> None:
     # A prewarmed renderer emits builder-inited again for each render.
     if getattr(builder.load_indexer, 'keeps_index_entries', False):
         return
+    check_version()
     _require(builder, _BUILDER_NAMES)
     load_indexer, dump_search_index = builder.load_indexer, builder.dump_search_index
 
