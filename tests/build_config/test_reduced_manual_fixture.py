@@ -104,3 +104,29 @@ def test_added_documents_join_the_selection_and_survive_a_sync(tmp_path):
     assert "editors/preferences/addons" in manifest["selection"]["selected"]
     with pytest.raises(SystemExit):
         fixture.main(["sync", "--target", str(target), "--add-document", "no/such/page"])
+
+
+def test_selection_documents_are_the_requested_documents_not_a_supporting_pages_references(tmp_path):
+    """D1 fix: ``documents`` is the caller's list; the root index lists only copied documents."""
+    root = _production(tmp_path / "p")
+    selection = fixture.select(root / "manual", documents=("editors/preferences/addons",))
+    assert selection["documents"] == ["editors/preferences/addons"]
+    index = fixture.root_index(selection)
+    copied = set(selection["selected"]) | set(selection["supporting"])
+    hidden = [line.strip().removesuffix(".rst") for line in index.split(":hidden:", 1)[1].splitlines() if line.strip()]
+    assert set(hidden) <= copied
+
+
+def test_sync_dry_run_reports_exactly_what_a_sync_would_change(tmp_path):
+    """D1 fix: a dry run compares bytes, top-level files and trees alike, and writes nothing."""
+    root = _production(tmp_path / "p")
+    target = tmp_path / "t"
+    assert fixture.main(["prepare", "--production", str(root), "--target", str(target), "--languages", "vi"]) == 0
+    assert fixture._sync_implementation(root, target, dry_run=True) == dict(changed=[], moved_aside=[])
+    (root / "Makefile").write_text("Makefile v2")
+    (root / "tools" / "common" / "build_config.py").write_text("# resolver v2\n")
+    result = fixture._sync_implementation(root, target, dry_run=True)
+    assert result == dict(changed=["Makefile", "tools/common/build_config.py"], moved_aside=[])
+    assert (target / "Makefile").read_text() == "Makefile"
+    assert (target / "tools" / "common" / "build_config.py").read_text() == "# resolver\n"
+    assert fixture._sync_implementation(root, target)["changed"] == result["changed"]

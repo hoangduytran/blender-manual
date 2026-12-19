@@ -112,10 +112,11 @@ def sync_fd(fd: int) -> None:
     """
     trace = os.environ.get(ENV_DURABILITY_TRACE)
     started = time.perf_counter_ns() if trace else 0
-    _sync(fd, policy())
+    selected = policy()
+    _sync(fd, selected)
     if trace:
         elapsed_ms = (time.perf_counter_ns() - started) / NS_PER_MS
-        _trace(trace, f'{time.time_ns()} {os.getpid()} {policy()} {elapsed_ms:.3f} '
+        _trace(trace, f'{time.time_ns()} {os.getpid()} {selected} {elapsed_ms:.3f} '
                       f'{_call_site()}\n')
 
 
@@ -130,16 +131,19 @@ def _trace(path: str, line: str) -> None:
 
     A process that forbids writes outside its own scratch folder (resource
     generation installs such an audit hook) refuses the open; its syncs are
-    then not counted, and the sync itself has already happened.
+    then not counted, and the sync itself has already happened. A failed
+    write or close (a full disk, for example) loses the line the same way.
     """
     try:
         handle = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, _TRACE_FILE_MODE)
     except Exception:  # noqa: BLE001 - an audit hook may raise any exception type
         return
     try:
-        os.write(handle, line.encode())
+        with suppress(OSError):
+            os.write(handle, line.encode())
     finally:
-        os.close(handle)
+        with suppress(OSError):
+            os.close(handle)
 
 
 def _sync(fd: int, selected: str) -> None:

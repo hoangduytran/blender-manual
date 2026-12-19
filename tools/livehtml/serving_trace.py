@@ -76,13 +76,16 @@ class _Tracer:
     """Buffer of trace events for one output file, written by a lazily started daemon thread.
 
     ``emit`` appends under ``lock`` and starts the writer on the first event; the writer
-    flushes every :data:`FLUSH_INTERVAL_SECONDS`, and ``flush`` is also registered with
-    :mod:`atexit`. ``local`` holds the id of the request the current thread is handling.
+    flushes every :data:`FLUSH_INTERVAL_SECONDS`, and ``close`` is registered with
+    :mod:`atexit`. ``write_lock`` serialises flushes, so the writer thread and ``close`` never
+    interleave lines or reorder batches. ``local`` holds the id of the request the current
+    thread is handling.
     """
 
     def __init__(self, path):
         self.path = path
         self.lock = threading.Lock()
+        self.write_lock = threading.Lock()
         self.events = []
         self.ids = count(1)
         self.local = threading.local()
@@ -98,21 +101,28 @@ class _Tracer:
             if self.writer is None:
                 self.writer = threading.Thread(target=self._drain, name='serving-trace', daemon=True)
                 self.writer.start()
-                atexit.register(self.flush)
+                atexit.register(self.close)
 
     def flush(self):
         """Append the buffered events to the trace file as compact JSON lines.
 
-        The buffer is swapped out under the lock; the file is opened in append mode and written
-        outside the lock, without ``fsync``. Raises ``OSError`` if the file cannot be written
-        (the swapped-out events are then lost).
+        The whole flush holds ``write_lock``; the buffer is swapped out under ``lock`` (held only
+        for the swap, so ``emit`` is never blocked by the file), then the file is opened in append
+        mode and written without ``fsync``. Raises ``OSError`` if the file cannot be written (the
+        swapped-out events are then lost).
         """
-        with self.lock:
-            events, self.events = self.events, []
-        if events:
-            with open(self.path, 'a', encoding='utf-8') as stream:
-                stream.write(''.join(json.dumps(event, separators=COMPACT_JSON_SEPARATORS) + TRACE_LINE_END
-                                     for event in events))
+        with self.write_lock:
+            with self.lock:
+                events, self.events = self.events, []
+            if events:
+                with open(self.path, 'a', encoding='utf-8') as stream:
+                    stream.write(''.join(json.dumps(event, separators=COMPACT_JSON_SEPARATORS) + TRACE_LINE_END
+                                         for event in events))
+
+    def close(self):
+        """Stop the writer thread's loop and write the remaining events (registered with :mod:`atexit`)."""
+        self.stop.set()
+        self.flush()
 
     def _drain(self):
         while not self.stop.wait(FLUSH_INTERVAL_SECONDS):

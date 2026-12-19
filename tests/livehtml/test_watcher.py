@@ -594,6 +594,26 @@ class Stage6Tests(unittest.TestCase):
         (self.root/'shared/_images/leak.svg').symlink_to(self.rst)
         self.assertIsNone(shared_path(self.root,'/shared/_images/leak.svg'))
 
+    def test_shared_http_route_accepts_a_linked_parent_of_the_root(self):
+        """D1 fix: a link above the marked root (macOS /tmp) no longer 404s every shared asset."""
+        from livehtml.reload_response import shared_path
+        with tempfile.TemporaryDirectory() as other:
+            linked = Path(other).resolve()/'linked-repo'
+            linked.symlink_to(self.repo)
+            root = linked/ROOT
+            self.assertEqual(shared_path(root,'/shared/_images/a.svg'),root/'shared/_images/a.svg')
+            (self.root/'shared/_images/leak.svg').symlink_to(self.rst)
+            self.assertIsNone(shared_path(root,'/shared/_images/leak.svg'))
+
+    def test_vanished_asset_is_answered_404_through_the_public_handler_interface(self):
+        """D1 fix: no call to the server's private ``_send_404``; a plain 404 without a body."""
+        from livehtml.reload_response import serve_revalidated_asset
+        handler = Mock(spec=['headers','send_response','send_header','end_headers','wfile'], headers={})
+        serve_revalidated_asset(handler, self.root/'shared/_images/gone.svg', 'image/svg+xml')
+        handler.send_response.assert_called_once_with(404)
+        handler.end_headers.assert_called_once_with()
+        handler.wfile.write.assert_not_called()
+
     def test_asset_revalidation_changes_after_replacement(self):
         from livehtml.reload_response import serve_revalidated_asset
 

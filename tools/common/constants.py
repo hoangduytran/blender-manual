@@ -13,7 +13,6 @@ from enum import Enum, StrEnum
 # ---------------------------------------------------------------------------
 
 EMPTY_STRING: str = ""
-DOT_SLASH: str = "./"          # prefix stripped from PO location paths via lstrip
 # Separators of compact JSON (no spaces) and the end of a JSON record file.
 COMPACT_JSON_SEPARATORS = (",", ":")
 JSON_LINE_END = "\n"

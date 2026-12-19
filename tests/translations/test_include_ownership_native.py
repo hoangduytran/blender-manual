@@ -95,3 +95,15 @@ class IncludeOwnershipTests(unittest.TestCase):
         # Restoring the source lets the native dependencies narrow it again.
         (self.src / 'shared.txt').write_text(INCLUDED + '\n', encoding='utf-8')
         self.assertEqual(self.owners_of({'z'}), {'shared.txt': ['z']})
+
+
+def test_discover_through_a_linked_source_directory(tmp_path):
+    """D1 fix: an unresolved *srcdir* behind a link still finds its include owners."""
+    real = tmp_path / 'real'
+    (real / 'common').mkdir(parents=True)
+    (real / 'page.rst').write_text('Page\n====\n\n.. include:: /common/note.txt\n', encoding='utf-8')
+    (real / 'common' / 'note.txt').write_text('Note.\n', encoding='utf-8')
+    linked = tmp_path / 'linked'
+    linked.symlink_to(real)
+    assert fragment_owners.discover(linked) == {'common/note.txt': ['page']}
+    assert fragment_owners.discover(real) == fragment_owners.discover(linked)

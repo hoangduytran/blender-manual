@@ -25,7 +25,10 @@ SEARCH_SECTIONS_FILENAME = '.stage7-search-sections.json'
 IMAGE_GEOMETRY_FILENAME = '.stage6-image-geometry.json'
 ROOT_RECORDS = (shared_manifest_filename(IMAGES_DIR), shared_manifest_filename(STATIC_DIR),
                 SEARCH_SECTIONS_FILENAME, IMAGE_GEOMETRY_FILENAME)
-FILE_SIGNATURE_FIELDS = 5    # _stat(): dev, ino, size, mtime_ns, ctime_ns (links carry a different shape)
+# Fields of a _stat() row: dev, ino, size, mtime_ns, ctime_ns. A file link's own row has five
+# fields too (dev, ino, mtime_ns, ctime_ns, target), but _tree() yields it first and the target's
+# _stat() row next under the same name, so inputs() keeps the target's signature.
+FILE_SIGNATURE_FIELDS = 5
 
 
 class FingerprintRecord(StrEnum):

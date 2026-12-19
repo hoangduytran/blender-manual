@@ -45,8 +45,12 @@ def file_identity(folder: Path) -> list:
     return [str(folder), info.st_dev, info.st_ino]
 
 
-def fsync_path(path: Path | int | typing.IO, *, directory: bool = False) -> None:
-    """Sync a file or directory without following a symbolic link (directories: ``durability.sync_directory``)."""
+def fsync_path(path: Path, *, directory: bool = False) -> None:
+    """Sync the file or directory at *path* without following a symbolic link.
+
+    A file is opened read-only with ``O_NOFOLLOW`` and synced (``durability.sync_fd``); a
+    directory goes to ``durability.sync_directory(nofollow=True)``. Only a path is accepted.
+    """
     if directory:
         sync_directory(path, nofollow=True)
         return

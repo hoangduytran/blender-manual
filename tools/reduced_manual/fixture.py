@@ -202,6 +202,17 @@ def files_under(root: Path):
                 yield Path(folder) / name
 
 
+def _has_same_bytes(source: Path, target: Path) -> bool:
+    """Whether *target* is a regular file (not a link) holding the same bytes as *source*.
+
+    Bytes are compared only when the sizes are equal. The one comparison of
+    :func:`copy_if_changed` and of a ``sync --dry-run``.
+    """
+    is_same_size_file = (target.is_file() and not target.is_symlink()
+                         and target.stat().st_size == source.stat().st_size)
+    return is_same_size_file and sha256(target) == sha256(source)
+
+
 def copy_if_changed(source: Path, target: Path) -> bool:
     """Copy *source* to *target* unless *target* already holds the same bytes; return whether it copied.
 
@@ -211,9 +222,7 @@ def copy_if_changed(source: Path, target: Path) -> bool:
     never sees a partial file. No fsync: the file is a test-project copy, not
     durable state. Parent directories are created as needed.
     """
-    is_same_size_file = (target.is_file() and not target.is_symlink()
-                         and target.stat().st_size == source.stat().st_size)
-    if is_same_size_file and sha256(target) == sha256(source):
+    if _has_same_bytes(source, target):
         return False
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(target.name + SYNC_TEMP_SUFFIX)
@@ -278,6 +287,7 @@ def select(manual: Path, source_dirs=SOURCE_DIRS, documents=()) -> dict:
     Direct ``:doc:`` and ``:ref:`` targets of the selected documents are kept
     as supporting documents; their own references are deliberately out of
     scope (Sphinx reports them as unresolved in those supporting pages only).
+    The returned ``documents`` entry is the sorted *documents* argument.
     """
     labels = _labels(manual)
     missing_documents = [doc for doc in documents if not (manual / _rst(doc)).is_file()]
@@ -287,8 +297,8 @@ def select(manual: Path, source_dirs=SOURCE_DIRS, documents=()) -> dict:
                        for d in source_dirs for p in (manual / d).rglob("*" + RST_SUFFIX)} | set(documents))
     supporting, missing, images, includes = set(), set(), set(), set()
     for doc in selected:
-        documents, unresolved, pictures, included = _references(manual, doc, labels)
-        supporting |= {d for d in documents if d not in selected}
+        referenced, unresolved, pictures, included = _references(manual, doc, labels)
+        supporting |= {d for d in referenced if d not in selected}
         missing |= unresolved
         images |= pictures
         includes |= included
@@ -298,10 +308,10 @@ def select(manual: Path, source_dirs=SOURCE_DIRS, documents=()) -> dict:
         if not (manual / _rst(doc)).is_file():
             missing.add(f"doc:{doc}")
             continue
-        documents, _, pictures, included = _references(manual, doc, labels)
+        referenced, _, pictures, included = _references(manual, doc, labels)
         images |= pictures
         includes |= included
-        out_of_scope |= {d for d in documents if d not in selected and d not in supporting}
+        out_of_scope |= {d for d in referenced if d not in selected and d not in supporting}
     supporting = {d for d in supporting if (manual / _rst(d)).is_file()}
     return dict(selected=selected, documents=sorted(documents), supporting=sorted(supporting),
                 includes=sorted(includes),
@@ -408,7 +418,9 @@ def _sync_implementation(production: Path, target: Path, dry_run=False) -> dict:
     Copies :data:`IMPLEMENTATION_FILES` and every file of :data:`IMPLEMENTATION_TREES`
     with :func:`copy_if_changed`. Files under those trees in *target* that no
     longer exist in production are moved (never deleted) to
-    ``.sync-removed/<time>/``. With *dry_run* nothing is written or moved.
+    ``.sync-removed/<time>/``. With *dry_run* nothing is written or moved: the
+    same files are compared (:func:`_has_same_bytes`) and the ones a sync would
+    copy or move are reported.
 
     Returns ``{"changed": [...], "moved_aside": [...]}`` with posix relative paths.
     """
@@ -417,13 +429,18 @@ def _sync_implementation(production: Path, target: Path, dry_run=False) -> dict:
     for name in IMPLEMENTATION_FILES:
         if (production / name).is_file():
             expected.add(Path(name))
-            if dry_run or copy_if_changed(production / name, target / name):
+            source = production / name
+            is_changed = (not _has_same_bytes(source, target / name) if dry_run
+                          else copy_if_changed(source, target / name))
+            if is_changed:
                 changed.append(name)
     for tree in IMPLEMENTATION_TREES:
         for source in files_under(production / tree):
             relative = source.relative_to(production)
             expected.add(relative)
-            if not dry_run and copy_if_changed(source, target / relative):
+            is_changed = (not _has_same_bytes(source, target / relative) if dry_run
+                          else copy_if_changed(source, target / relative))
+            if is_changed:
                 changed.append(relative.as_posix())
         for existing in files_under(target / tree):
             relative = existing.relative_to(target)

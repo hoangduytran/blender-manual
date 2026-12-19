@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 
-from common.constants import DOT_SLASH, EMPTY_STRING  # type: ignore[import-not-found]
+from common.constants import EMPTY_STRING  # type: ignore[import-not-found]
 from common.po_catalog import load_po  # type: ignore[import-not-found]
 
 
@@ -25,6 +26,10 @@ class POEntry:
     msgid_plural: str | None = None
     msgstr_plural: tuple[str, ...] = ()
 
+
+# The leading ``../``, ``./`` and ``/`` segments of a PO location path (``../../manual/x.rst``).
+# Whole segments only: the dot of a hidden name such as ``.hidden/x.rst`` stays.
+_LOCATION_PREFIX = re.compile(r"^(?:\.\.?/|/)+")
 
 # Babel's plural message ids are (singular, plural).
 PLURAL_ID_INDEX = 1
@@ -55,8 +60,9 @@ def entries_from_catalog(catalog) -> list[POEntry]:
     Messages with an empty id (the header) are skipped. For a plural message
     ``msgid``/``msgstr`` hold the singular forms, ``msgid_plural`` the plural
     id and ``msgstr_plural`` every translated form (``None`` becomes ``''``).
-    Location paths lose every leading ``.`` and ``/`` character (the
-    ``../../`` prefix of locale PO files); a missing line number becomes 0.
+    Location paths lose their leading ``../``, ``./`` and ``/`` segments
+    (:data:`_LOCATION_PREFIX`, the ``../../`` prefix of locale PO files); a
+    missing line number becomes 0.
     Flags are sorted. Returns the entries in catalogue order.
     """
     entries: list[POEntry] = []
@@ -75,7 +81,7 @@ def entries_from_catalog(catalog) -> list[POEntry]:
 
         locations: list[tuple[str, int]] = []
         for filepath, lineno in msg.locations:
-            clean = filepath.lstrip(DOT_SLASH)   # strip ../../ prefix
+            clean = _LOCATION_PREFIX.sub(EMPTY_STRING, filepath)   # strip ../../ prefix
             locations.append((clean, lineno or 0))  # babel yields None when no :N in location
 
         entries.append(POEntry(

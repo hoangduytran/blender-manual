@@ -128,3 +128,27 @@ def test_a_duplicate_identity_is_detected_where_load_po_merges_it_silently(tmp_p
     records = list(RECORDS) + [duplicate.replace(b'Kh\xc3\xa1c.', b'M\xe1\xbb\x9bi.')]
     with pytest.raises(Unsupported):
         state.inspect(catalogue_bytes(*records))
+
+
+def test_write_po_atomic_keeps_the_mode_of_the_catalogue_it_replaces(tmp_path):
+    """D1 fix: a rewritten translator catalogue keeps its permission bits (mkstemp made it 0o600)."""
+    import stat
+
+    from common.po_catalog import write_po_atomic
+
+    path = tmp_path / 'blender_manual.po'
+    path.write_bytes(catalogue_bytes(*RECORDS[:2]))
+    path.chmod(0o644)
+    write_po_atomic(path, load_po(str(path)))
+    assert stat.S_IMODE(path.stat().st_mode) == 0o644
+    path.chmod(0o640)
+    write_po_atomic(path, load_po(str(path)), durable=False)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+    path.chmod(0o444)
+    write_po_atomic(path, load_po(str(path)), durable=False)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o444
+    path.chmod(0o644)
+    new = tmp_path / 'new' / 'export.po'
+    write_po_atomic(new, load_po(str(path)), durable=False)
+    assert stat.S_IMODE(new.stat().st_mode) == 0o600
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['blender_manual.po', 'new']

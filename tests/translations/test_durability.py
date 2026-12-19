@@ -326,3 +326,33 @@ def test_an_early_fragment_page_is_not_published_over_a_changed_proof(tmp_path):
         assert render.publish_page(b'early') is True
     assert page.read_bytes() == b'early' and page.stat().st_mode & 0o777 == 0o644
     assert render.published == (durability.file_version(page), hashlib.sha256(b'early').digest())
+
+
+def test_a_traced_sync_reads_the_policy_once_and_survives_a_failed_trace_write(tmp_path, monkeypatch):
+    """D1 fixes: one ``policy()`` call per sync; an ``os.write`` error of the trace is not raised."""
+    trace = tmp_path / 'syncs.log'
+    monkeypatch.setenv(durability.ENV_DURABILITY_TRACE, str(trace))
+    monkeypatch.delenv(durability.ENV_DURABILITY, raising=False)
+    selected = []
+    real_policy = durability.policy
+    monkeypatch.setattr(durability, 'policy', lambda: selected.append(1) or real_policy())
+
+    def full_disk(fd, data):
+        raise OSError(28, 'No space left on device')
+
+    with open(tmp_path / 'file', 'wb') as stream:
+        stream.write(b'x')
+        stream.flush()
+        durability.sync_fd(stream.fileno())
+        assert selected == [1] and trace.read_text().split()[2] == 'standard'
+        monkeypatch.setattr(durability.os, 'write', full_disk)
+        durability.sync_fd(stream.fileno())
+
+
+def test_fsync_path_is_annotated_for_the_paths_it_accepts():
+    """D1 fix: ``fsync_path`` opens *path* by name, so only a path is annotated (not int or IO)."""
+    import typing
+
+    from translations import private_git
+
+    assert typing.get_type_hints(private_git.fsync_path)['path'] is Path

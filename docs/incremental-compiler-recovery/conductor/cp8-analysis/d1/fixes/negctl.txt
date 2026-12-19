@@ -1,0 +1,120 @@
+== 1 fixture.select documents: fix removed in tools/reduced_manual/fixture.py; running tests/build_config/test_reduced_manual_fixture.py::test_selection_documents_are_the_requested_documents_not_a_supporting_pages_references
+E       AssertionError: assert ['editors/pre...ences/themes'] == ['editors/preferences/addons']
+E         
+E         At index 0 diff: 'editors/preferences/index' != 'editors/preferences/addons'
+E         Left contains one more item: 'editors/preferences/themes'
+E         Use -v to get more diff
+FAILED tests/build_config/test_reduced_manual_fixture.py::test_selection_documents_are_the_requested_documents_not_a_supporting_pages_references
+1 failed in 0.14s
+-- 1 fixture.select documents: test fails without the fix (control OK)
+== 3 write_po_atomic mode: fix removed in tools/common/po_catalog.py; running tests/translations/test_po_io.py::test_write_po_atomic_keeps_the_mode_of_the_catalogue_it_replaces
+E       AssertionError: assert 384 == 420
+E        +  where 384 = <built-in function S_IMODE>(33152)
+E        +    where <built-in function S_IMODE> = <module 'stat' (frozen)>.S_IMODE
+E        +    and   33152 = os.stat_result(st_mode=33152, st_ino=159190667, st_dev=16777229, st_nlink=1, st_uid=501, st_gid=20, st_size=611, st_atime=1797670217, st_mtime=1797670217, st_ctime=1797670217).st_mode
+E        +      where os.stat_result(st_mode=33152, st_ino=159190667, st_dev=16777229, st_nlink=1, st_uid=501, st_gid=20, st_size=611, st_atime=1797670217, st_mtime=1797670217, st_ctime=1797670217) = stat()
+E        +        where stat = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-880/test_write_po_atomic_keeps_the0/blender_manual.po').stat
+FAILED tests/translations/test_po_io.py::test_write_po_atomic_keeps_the_mode_of_the_catalogue_it_replaces
+1 failed in 0.14s
+-- 3 write_po_atomic mode: test fails without the fix (control OK)
+== 4 sync dry-run: fix removed in tools/reduced_manual/fixture.py; running tests/build_config/test_reduced_manual_fixture.py::test_sync_dry_run_reports_exactly_what_a_sync_would_change
+E       AssertionError: assert {'changed': [...ed_aside': []} == {'changed': [...ed_aside': []}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'changed': ['Makefile', 'pyproject.toml', 'requirements.txt']} != {'changed': []}
+E         Use -v to get more diff
+FAILED tests/build_config/test_reduced_manual_fixture.py::test_sync_dry_run_reports_exactly_what_a_sync_would_change
+1 failed in 0.16s
+-- 4 sync dry-run: test fails without the fix (control OK)
+== 5a po_watcher msgctxt key: fix removed in tools/search/po_watcher.py; running tests/search/test_po_watcher.py::test_a_change_to_one_context_rebuilds_that_contexts_page
+E       AssertionError: assert {'manual/c.rst'} == {'manual/a.rs...manual/c.rst'}
+E         
+E         Extra items in the right set:
+E         'manual/a.rst'
+E         Use -v to get more diff
+FAILED tests/search/test_po_watcher.py::test_a_change_to_one_context_rebuilds_that_contexts_page
+1 failed in 0.15s
+-- 5a po_watcher msgctxt key: test fails without the fix (control OK)
+== 5b po_watcher HTML lock: fix removed in tools/search/po_watcher.py; running tests/search/test_po_watcher.py::test_html_rebuilds_of_one_language_never_overlap
+E       assert (4 == 4 and 2 == 1)
+E        +  where 4 = len([1, 2, 2, 2])
+E        +  and   2 = max([1, 2, 2, 2])
+FAILED tests/search/test_po_watcher.py::test_html_rebuilds_of_one_language_never_overlap
+1 failed in 0.28s
+-- 5b po_watcher HTML lock: test fails without the fix (control OK)
+== 6a shared_path linked parent: fix removed in tools/livehtml/reload_response.py; running tests/livehtml/test_watcher.py::Stage6Tests::test_shared_http_route_accepts_a_linked_parent_of_the_root
+E           AssertionError: None != PosixPath('/private/var/folders/yz/wm3sg7[103 chars]svg')
+FAILED tests/livehtml/test_watcher.py::Stage6Tests::test_shared_http_route_accepts_a_linked_parent_of_the_root
+1 failed in 0.22s
+-- 6a shared_path linked parent: test fails without the fix (control OK)
+== 6b public 404: fix removed in tools/livehtml/reload_response.py; running tests/livehtml/test_watcher.py::Stage6Tests::test_vanished_asset_is_answered_404_through_the_public_handler_interface
+E           FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/tmptnaml8vw/build-resource-preview-independent/shared/_images/gone.svg'
+E               AttributeError: Mock object has no attribute '_send_404'
+FAILED tests/livehtml/test_watcher.py::Stage6Tests::test_vanished_asset_is_answered_404_through_the_public_handler_interface
+1 failed in 0.22s
+-- 6b public 404: test fails without the fix (control OK)
+== 7 serving_trace write lock: fix removed in tools/livehtml/serving_trace.py; running tests/livehtml/test_serving_trace.py::test_concurrent_flushes_never_interleave_and_close_stops_the_writer
+E       assert not True
+FAILED tests/livehtml/test_serving_trace.py::test_concurrent_flushes_never_interleave_and_close_stops_the_writer
+1 failed in 0.19s
+-- 7 serving_trace write lock: test fails without the fix (control OK)
+== 8 warm_start link row order (guards the corrected comment): fix removed in tools/incremental_build/warm_start.py; running tests/incremental/test_warm_start.py::WarmStartTests::test_a_source_file_link_records_its_targets_signature
+E           AssertionError: Tuples differ: (16777229, 159191179, 1797670223628343322, 17976702236283570[81 chars]rst') != (16777229, 159191178, 6, 1797670223628312489, 1797670223628312489)
+E           
+E           First differing element 1:
+E           159191179
+E           159191178
+E           
+E           + (16777229, 159191178, 6, 1797670223628312489, 1797670223628312489)
+E           - (16777229,
+-- 8 warm_start link row order (guards the corrected comment): test fails without the fix (control OK)
+== 11 po_parser location prefix: fix removed in tools/search/po_parser.py; running tests/search/test_po_watcher.py::test_po_locations_lose_only_whole_relative_segments
+E       AssertionError: assert [('manual/a.r... ('b.rst', 0)] == [('manual/a.r... ('b.rst', 0)]
+E         
+E         At index 1 diff: ('hidden/x.rst', 4) != ('.hidden/x.rst', 4)
+E         Use -v to get more diff
+FAILED tests/search/test_po_watcher.py::test_po_locations_lose_only_whole_relative_segments
+1 failed in 0.13s
+-- 11 po_parser location prefix: test fails without the fix (control OK)
+== 12a index_searcher fallback offsets: fix removed in tools/search/index_searcher.py; running tests/search/test_find_unicode_parity.py::test_invalid_regex_fallback_highlights_the_matched_text_itself
+E       AssertionError: assert ['city'] == ['(city']
+E         
+E         At index 0 diff: 'city' != '(city'
+E         Use -v to get more diff
+FAILED tests/search/test_find_unicode_parity.py::test_invalid_regex_fallback_highlights_the_matched_text_itself
+1 failed in 0.14s
+-- 12a index_searcher fallback offsets: test fails without the fix (control OK)
+== 12c shutdown_pool lock: fix removed in tools/search/index_searcher.py; running tests/search/test_find_unicode_parity.py::test_concurrent_pool_shutdowns_terminate_the_pool_once
+E       assert (not [AttributeError("'NoneType' object has no attribute 'join'")])
+FAILED tests/search/test_find_unicode_parity.py::test_concurrent_pool_shutdowns_terminate_the_pool_once
+1 failed in 0.20s
+-- 12c shutdown_pool lock: test fails without the fix (control OK)
+== 14 fsync_path annotation: fix removed in tools/translations/private_git.py; running tests/translations/test_durability.py::test_fsync_path_is_annotated_for_the_paths_it_accepts
+E       assert pathlib.Path | int | typing.IO is Path
+FAILED tests/translations/test_durability.py::test_fsync_path_is_annotated_for_the_paths_it_accepts
+1 failed in 0.14s
+-- 14 fsync_path annotation: test fails without the fix (control OK)
+== 15a sync_fd single policy read: fix removed in tools/common/durability.py; running tests/translations/test_durability.py::test_a_traced_sync_reads_the_policy_once_and_survives_a_failed_trace_write
+E           assert ([1, 1] == [1]
+E             
+E             Left contains one more item: 1
+E             Use -v to get more diff)
+FAILED tests/translations/test_durability.py::test_a_traced_sync_reads_the_policy_once_and_survives_a_failed_trace_write
+1 failed in 0.15s
+-- 15a sync_fd single policy read: test fails without the fix (control OK)
+== 15b trace write error: fix removed in tools/common/durability.py; running tests/translations/test_durability.py::test_a_traced_sync_reads_the_policy_once_and_survives_a_failed_trace_write
+E       OSError: [Errno 28] No space left on device
+FAILED tests/translations/test_durability.py::test_a_traced_sync_reads_the_policy_once_and_survives_a_failed_trace_write
+1 failed in 0.15s
+-- 15b trace write error: test fails without the fix (control OK)
+== 16 discover linked srcdir: fix removed in tools/translations/fragment_owners.py; running tests/translations/test_include_ownership_native.py::test_discover_through_a_linked_source_directory
+E       AssertionError: assert {} == {'common/note.txt': ['page']}
+E         
+E         Right contains 1 more item:
+E         {'common/note.txt': ['page']}
+E         Use -v to get more diff
+FAILED tests/translations/test_include_ownership_native.py::test_discover_through_a_linked_source_directory
+1 failed in 0.19s
+-- 16 discover linked srcdir: test fails without the fix (control OK)
+== controls that did not fail as expected: 0

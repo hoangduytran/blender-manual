@@ -78,3 +78,45 @@ def test_case_sensitive_folding_and_no_stemming():
     assert _search([record], "Ket", case=True, field=FIELD_MSGSTR)
     # Literal matching only: a stem does not match a different word form.
     assert not _search([record], "rendered", field=FIELD_BOTH)
+
+
+def test_invalid_regex_fallback_highlights_the_matched_text_itself():
+    """D1 fix: the case-insensitive substring fallback no longer shifts offsets after ``İ``."""
+    record = _record("İstanbul (city", "x")
+    hits = _search([record], "(city", regex=True)
+    assert [_highlight(hit) for hit in hits] == ["(city"]
+    assert "<mark>(city</mark>" in hits[0].snippet
+
+
+def test_concurrent_pool_shutdowns_terminate_the_pool_once(monkeypatch):
+    """D1 fix: ``shutdown_pool`` holds the pool lock."""
+    import threading
+    import time
+
+    from search import index_searcher
+
+    calls = []
+
+    class Pool:
+        def terminate(self):
+            calls.append("terminate")
+            time.sleep(0.05)
+
+        def join(self):
+            calls.append("join")
+
+    monkeypatch.setattr(index_searcher, "_pool", Pool())
+    errors = []
+
+    def shutdown():
+        try:
+            index_searcher.shutdown_pool()
+        except Exception as exc:  # noqa: BLE001 - the test records any failure
+            errors.append(exc)
+
+    threads = [threading.Thread(target=shutdown) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+    assert not errors and calls == ["terminate", "join"] and index_searcher._pool is None

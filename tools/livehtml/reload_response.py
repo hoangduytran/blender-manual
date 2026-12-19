@@ -59,8 +59,9 @@ def shared_path(build_dir, url):
     with ``/shared/``, names one of :data:`SHARED_KINDS` and at least one further segment, and no
     segment is empty or starts with ``.`` (which also refuses ``.`` and ``..``). The resulting
     ``<build_dir>/shared/<kind>/<name>`` must be a regular file that is not a link and whose
-    resolved path equals the absolute (unresolved) one, so no component on the way may be a
-    link. No manifest is read. Returns the ``Path`` or ``None``; never raises for a bad URL.
+    resolved path equals the same name under the resolved root, so no component below the root
+    may be a link (a link among the root's own parents, such as macOS ``/tmp``, is allowed).
+    No manifest is read. Returns the ``Path`` or ``None``; never raises for a bad URL.
     """
     root=Path(build_dir).absolute()
     if not _is_marked_root(root): return None
@@ -73,7 +74,8 @@ def shared_path(build_dir, url):
     # or arbitrary files reachable via symlinks. Avoid a manifest read per HTTP
     # request: Stage 5C validates ownership of every canonical shared file.
     path=root/SHARED_DIRECTORY/kind/name
-    is_real_file = path.is_file() and path.resolve()==path and not path.is_symlink()
+    is_real_file = (path.is_file() and path.resolve()==root.resolve()/SHARED_DIRECTORY/kind/name
+                    and not path.is_symlink())
     if is_real_file: return path
     return None
 
@@ -99,7 +101,7 @@ def serve_revalidated_asset(handler, path, content_type):
     of ``fstat``), so the content is not hashed. When the request's ``If-None-Match`` lists that
     tag (weak or strong) or ``*``, the answer is ``304 Not Modified`` without a body; otherwise
     ``200`` with *content_type*, the length and the bytes read from the same open file. A file
-    that vanished before opening is answered with the handler's 404. A browser that disconnects
+    that vanished before opening is answered ``404 Not Found`` with no body. A browser that disconnects
     while the body is written is ignored; other ``OSError`` are raised.
     """
     try:
@@ -111,7 +113,8 @@ def serve_revalidated_asset(handler, path, content_type):
             unchanged = ANY_ETAG in validators or tag in validators
             data = None if unchanged else stream.read()
     except FileNotFoundError:
-        handler._send_404()
+        handler.send_response(HTTPStatus.NOT_FOUND)
+        handler.end_headers()
         return
     handler.send_response(HTTPStatus.NOT_MODIFIED if unchanged else HTTPStatus.OK)
     handler.send_header(HttpHeader.ETAG, WEAK_ETAG_PREFIX + tag)

@@ -99,40 +99,16 @@ def _html_escape(s: str) -> str:
 def _compile_matcher(pattern: str, flags: int):
     """Return a callable(text) → match-object-or-None.
 
-    Falls back to plain substring search when the pattern is not valid regex.
+    Falls back to plain substring search when the pattern is not valid regex:
+    the escaped pattern with the same *flags*, so a case-insensitive match is
+    found on the text itself and its offsets are the text's own (lower-casing
+    the text first shifted them when a character's lower case is longer, as
+    for ``İ``).
     """
     try:
         return re.compile(pattern, flags).search
     except re.error:
-        needle = pattern.lower() if (flags & re.IGNORECASE) else pattern
-
-        def _fallback(text: str):
-            target = text.lower() if (flags & re.IGNORECASE) else text
-            return _SubstringMatch(needle, target)
-
-        return _fallback
-
-
-class _SubstringMatch:
-    """Minimal match-object replacement for plain-substring fallback."""
-    __slots__ = ("_start", "_end", "_found")
-
-    def __init__(self, needle: str, haystack: str) -> None:
-        idx = haystack.find(needle)
-        self._found = idx >= 0
-        self._start = idx
-        self._end = idx + len(needle) if idx >= 0 else 0
-
-    def __bool__(self) -> bool:
-        return self._found
-
-    def start(self) -> int:
-        """Start offset of the match (``-1`` when not found)."""
-        return self._start
-
-    def end(self) -> int:
-        """End offset of the match (``0`` when not found)."""
-        return self._end
+        return re.compile(re.escape(pattern), flags).search
 
 
 # ---------------------------------------------------------------------------
@@ -337,13 +313,16 @@ def shutdown_pool() -> None:
 
     Terminates the workers (searches in progress are abandoned), waits for
     them, and forgets the pool so a later :func:`get_pool` creates a new one.
-    Not synchronised with :func:`get_pool`: call it once no search runs.
+    Holds the pool lock, so concurrent shutdowns terminate the pool once and
+    a pool being created is not missed. A search that already obtained the
+    pool still loses it: call it once no search runs.
     """
     global _pool
-    if _pool is not None:
-        _pool.terminate()
-        _pool.join()
-        _pool = None
+    with _pool_lock:
+        if _pool is not None:
+            _pool.terminate()
+            _pool.join()
+            _pool = None
 
 
 # ---------------------------------------------------------------------------

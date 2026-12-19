@@ -96,3 +96,40 @@ def test_enabled_trace_starts_no_thread_until_an_event(tmp_path):
                             env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
     assert json.loads(trace.read_text())['e'] == 'publish'  # flushed at exit
+
+
+def test_concurrent_flushes_never_interleave_and_close_stops_the_writer(tmp_path, monkeypatch):
+    """D1 fix: the writer thread and the atexit flush take turns; ``close`` sets ``stop``."""
+    import threading
+    import time
+
+    from livehtml import serving_trace
+
+    tracer = serving_trace._Tracer(str(tmp_path / 'trace.jsonl'))
+    state = {'writing': 0, 'overlap': False}
+    first_write_started = threading.Event()
+
+    class Stream:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def write(self, text):
+            state['writing'] += 1
+            state['overlap'] |= state['writing'] > 1
+            first_write_started.set()
+            time.sleep(0.05)
+            state['writing'] -= 1
+
+    monkeypatch.setattr(serving_trace, 'open', lambda *a, **k: Stream(), raising=False)
+    tracer.events.append({'e': 'admit'})
+    first = threading.Thread(target=tracer.flush)
+    first.start()
+    first_write_started.wait(5)
+    tracer.events.append({'e': 'complete'})
+    tracer.close()
+    first.join(5)
+    assert not state['overlap']
+    assert tracer.stop.is_set() and tracer.events == []

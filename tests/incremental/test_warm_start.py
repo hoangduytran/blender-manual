@@ -48,3 +48,20 @@ class WarmStartTests(unittest.TestCase):
             warm.store(config, ["en"], source_snapshot())
             html.unlink()
             self.assertFalse(warm.matches(config, ["en"], source_snapshot()))
+
+    def test_a_source_file_link_records_its_targets_signature(self):
+        """D1: a link's own row also has FILE_SIGNATURE_FIELDS fields; the target's stamp must win."""
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary).resolve()
+            source = repo / "manual"
+            source.mkdir()
+            (source / "index.rst").write_text("index")
+            target = repo / "shared.rst"
+            target.write_text("shared")
+            (source / "linked.rst").symlink_to(target)
+            config = MultiLanguageBuildConfig.from_inputs(repo, languages=["en"], no_intersphinx=True)
+            links, signatures = set(), {}
+            self.assertIsNotNone(warm.inputs(config, ["en"], [], source_links=links, source_signatures=signatures))
+            self.assertEqual(links, {source / "linked.rst"})
+            self.assertEqual(signatures["linked.rst"], warm._stat(source / "linked.rst"))
+            self.assertEqual(signatures["linked.rst"], warm._stat(target))

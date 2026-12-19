@@ -12,9 +12,11 @@ file.
 
 from __future__ import annotations
 
+from contextlib import suppress
 import io
 import os
 from pathlib import Path
+import stat
 import tempfile
 
 from babel.messages.pofile import write_po
@@ -46,9 +48,12 @@ def write_po_atomic(path: str | os.PathLike[str], catalog, *, width: int = PO_WI
     The catalogue is always written: a caller that writes only on change
     compares first (:func:`serialized`). The parent directory is created.
     The temporary is made by ``tempfile.mkstemp`` and ``dump_po`` rewrites
-    it in place, so the published file has ``mkstemp``'s mode (0o600), not
-    the mode of the file it replaces. No lock is taken. On any failure the
-    temporary is removed and the exception propagates; *path* is unchanged.
+    it in place. When *path* exists, the written temporary then gets its
+    permission bits (a read-only mode too), so a published catalogue keeps
+    the mode the translator's file had; a new file keeps ``mkstemp``'s
+    private mode (0o600). No lock is taken.
+    On any failure the temporary is removed and the exception propagates;
+    *path* is unchanged.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -56,6 +61,10 @@ def write_po_atomic(path: str | os.PathLike[str], catalog, *, width: int = PO_WI
     os.close(fd)
     try:
         dump_po(staged, catalog, width=width, **write_options)
+        # After the write: dump_po reopens the temporary for writing, which a
+        # read-only mode copied from *path* would refuse.
+        with suppress(FileNotFoundError):
+            os.chmod(staged, stat.S_IMODE(os.stat(path).st_mode))
         if durable:
             with open(staged, "rb") as stream:
                 sync_fd(stream.fileno())

@@ -93,9 +93,9 @@ def debug_log(message: str, *args: object, **_kw: object) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Type alias: {msgid: (msgstr, [rst_rel_path, ...])}
+# Type alias: {(msgctxt, msgid): (msgstr, [rst_rel_path, ...])}
 # ---------------------------------------------------------------------------
-_Snapshot = dict[str, tuple[str, list[str]]]
+_Snapshot = dict[tuple[str | None, str], tuple[str, list[str]]]
 
 
 # ---------------------------------------------------------------------------
@@ -103,10 +103,10 @@ _Snapshot = dict[str, tuple[str, list[str]]]
 # ---------------------------------------------------------------------------
 
 def _load_po_snapshot(po_path: Path) -> _Snapshot:
-    """Parse *po_path* into ``{msgid: (msgstr, [rst_rel_path, ...])}``.
+    """Parse *po_path* into ``{(msgctxt, msgid): (msgstr, [rst_rel_path, ...])}``.
 
-    Keyed by msgid alone: messages that differ only in context (or plural
-    form) overwrite each other, the last one read winning. Returns ``{}``
+    Keyed by gettext identity (context and msgid), so messages that differ
+    only in context are compared separately. Returns ``{}``
     when the PO parser is unavailable or the file cannot be parsed (any
     exception is logged at debug level and swallowed).
     """
@@ -114,7 +114,7 @@ def _load_po_snapshot(po_path: Path) -> _Snapshot:
         return {}
     try:
         entries = _read_po_file(po_path)
-        return {e.msgid: (e.msgstr, [loc[0] for loc in e.locations]) for e in entries}
+        return {(e.msgctxt, e.msgid): (e.msgstr, [loc[0] for loc in e.locations]) for e in entries}
     except Exception as exc:
         debug_log("[POWatcher] snapshot load failed for %s: %s", po_path.name, exc)
         return {}
@@ -129,12 +129,12 @@ def _find_changed_rst_paths(old: _Snapshot, new: _Snapshot) -> set[str]:
     if not old:
         return set()
     changed: set[str] = set()
-    for msgid, (new_msgstr, rst_paths) in new.items():
-        old_msgstr, _ = old.get(msgid, (_MISSING_MSGSTR, []))
+    for key, (new_msgstr, rst_paths) in new.items():
+        old_msgstr, _ = old.get(key, (_MISSING_MSGSTR, []))
         if new_msgstr != old_msgstr:
             changed.update(rst_paths)
-    for msgid, (_, rst_paths) in old.items():
-        if msgid not in new:
+    for key, (_, rst_paths) in old.items():
+        if key not in new:
             changed.update(rst_paths)
     return changed
 
@@ -226,6 +226,8 @@ def _rebuild_html(
     po_path: Path,
     cfg=None,
     changed_rst_paths: set[str] | None = None,
+    *,
+    lock: threading.Lock | None = None,
 ) -> None:
     """Recompile MO shards then run a targeted (or full) Sphinx HTML build.
 
@@ -246,11 +248,19 @@ def _rebuild_html(
         Non-empty set  → build only those RST files (e.g. ``snapping.rst``).
         ``None`` or empty set → full incremental build. Paths are relative
         to the project root; files that no longer exist are left out.
+    lock
+        Held for the whole rebuild when given: the watchers pass one lock per
+        language, so two rebuilds never run ``sphinx-build`` on the same
+        ``build/<lang>/`` at once (a later one waits for the earlier one).
 
     Runs ``smart_mo_compile`` then ``sphinx-build`` with the commands and
     environment from ``common.build_commands``, blocking until each exits.
     Exit statuses are not checked.
     """
+    if lock is not None:
+        with lock:
+            _rebuild_html(project_root, build_dir, lang, po_path, cfg, changed_rst_paths)
+        return
     if not po_path.exists():
         debug_log("[POWatcher] PO file missing, skipping HTML rebuild: %s", po_path)
         return
@@ -357,6 +367,8 @@ class MultiPOWatcher(threading.Thread):
 
         # Per-language state; populated by _sync_langs()
         self._langs: dict[str, _LangState] = {}
+        # One lock per language serialises its background HTML rebuilds.
+        self._html_locks: dict[str, threading.Lock] = {}
         self._sync_langs()
 
     # ------------------------------------------------------------------
@@ -449,9 +461,10 @@ class MultiPOWatcher(threading.Thread):
         baseline or no difference, which means a full HTML rebuild). Then it
         rebuilds the search index synchronously on this thread, calls
         ``invalidate(lang)``, and, unless ``rebuild_html`` is False, starts a
-        daemon thread running :func:`_rebuild_html`. HTML rebuild threads are
-        not tracked: a new change can start one while an earlier one for the
-        same language is still running.
+        daemon thread running :func:`_rebuild_html`. The rebuilds of one
+        language hold that language's lock, so a rebuild started while an
+        earlier one still runs waits for it instead of building the same
+        ``build/<lang>/`` concurrently.
         """
         state.last_mtime = new_mtime
         cfg = _config_for(self.project_root, lang, getattr(self, "build_config", None))
@@ -496,6 +509,7 @@ class MultiPOWatcher(threading.Thread):
                 self.project_root, self.build_dir / lang,
                 lang, state.po_path, cfg, changed_rst,
             ),
+            kwargs={"lock": self._html_locks.setdefault(lang, threading.Lock())},
             name=f"MultiPOWatcher-html-{lang}",
             daemon=True,
         ).start()
@@ -528,7 +542,7 @@ class POWatcher(threading.Thread):
         - Runs as a ``daemon`` thread, so it does not block interpreter exit.
         - The index rebuild is synchronous (blocks the poll loop briefly); the
           HTML rebuild runs in its own short-lived thread so the watcher keeps
-          polling.
+          polling. Those threads take turns through one lock.
         - Not thread-safe to share across threads; create one per language.
     """
 
@@ -574,6 +588,8 @@ class POWatcher(threading.Thread):
         self.invalidate = invalidate
         self.project_root = project_root or po_path.parents[3]
         self.interval = interval
+        # Serialises this language's background HTML rebuilds (see _rebuild_html).
+        self._html_lock = threading.Lock()
 
         try:
             po_mtime = po_path.stat().st_mtime
@@ -650,6 +666,7 @@ class POWatcher(threading.Thread):
             target=_rebuild_html,
             args=(self.project_root, self.build_dir, self.lang,
                   self.po_path, cfg, changed_rst),
+            kwargs={"lock": self._html_lock},
             name=f"POWatcher-html-{self.lang}",
             daemon=True,
         ).start()

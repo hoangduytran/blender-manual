@@ -100,11 +100,14 @@ def discover(srcdir):
     Used when no build has published the map (:func:`publish`). Scans every RST
     file under *srcdir* for ``.. include::`` directives, recursively through
     included files, and resolves arguments (a leading ``/`` is source-root
-    relative, as in Sphinx). Targets that resolve outside *srcdir* are ignored.
+    relative, as in Sphinx). Targets that resolve outside *srcdir* are ignored;
+    *srcdir* itself is resolved first, so a link among its own components
+    (macOS ``/tmp``) does not put every target outside it.
     Returns, for every included non-RST file, the sorted names of the RST
     documents that include it directly or through other included files.
     Nothing is written.
     """
+    srcdir = Path(srcdir).resolve()
     parents = defaultdict(set)
     visited = set()
 
