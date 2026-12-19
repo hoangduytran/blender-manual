@@ -161,3 +161,44 @@ def test_a_stale_english_edit_stage_is_removed_and_nothing_else(tmp_path):
     assert not stale.exists() and not empty.exists()
     assert foreign.is_dir() and linked.is_symlink() and elsewhere.is_dir() and keep.is_file()
     assert live.is_dir() and unnamed.is_dir()
+
+
+def test_the_benchmark_counts_the_mihr_outcome_lines_the_renderer_prints():
+    """Review of CP8 C3 §7: the four MIHR outcome lines are one ``MihrOutcome`` for producer and counter.
+
+    ``_child`` prints each outcome through its member, and
+    ``manual_warm_benchmark`` counts each member; neither spells a line out,
+    so a change of wording reaches both or neither.
+    """
+    import ast
+    import inspect
+
+    import manual_warm_benchmark as benchmark
+    from translations import prewarmed_sphinx
+    from translations.mihr_keys import MihrOutcome
+
+    def printed_outcomes(function):
+        """The ``MihrOutcome`` members at the head of the f-strings *function* prints."""
+        members = []
+        for node in ast.walk(ast.parse(inspect.getsource(function))):
+            is_print = isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'print'
+            if not (is_print and node.args and isinstance(node.args[0], ast.JoinedStr)):
+                continue
+            head = node.args[0].values[0]
+            if isinstance(head, ast.FormattedValue) and isinstance(head.value, ast.Attribute):
+                if getattr(head.value.value, 'id', None) == MihrOutcome.__name__:
+                    members.append(MihrOutcome[head.value.attr])
+        return members
+
+    produced = printed_outcomes(prewarmed_sphinx._child)
+    assert sorted(produced) == sorted(MihrOutcome)
+    assert set(benchmark.MIHR_OUTCOME_COUNTERS.values()) == set(MihrOutcome)
+    assert len(benchmark.MIHR_OUTCOME_COUNTERS) == len(MihrOutcome)
+    for module in (prewarmed_sphinx, benchmark):
+        source = inspect.getsource(module)
+        assert not any(outcome.value in source for outcome in MihrOutcome), module.__name__
+    # Each line as the renderer prints it is counted once, under its own counter.
+    for name, outcome in benchmark.MIHR_OUTCOME_COUNTERS.items():
+        line = f'{outcome}: injected error\n' if outcome is MihrOutcome.RECOVERY else f'{outcome} vi generation 7\n'
+        counts = benchmark.mihr_outcomes('unrelated line\n' + line)
+        assert counts == {other: int(other == name) for other in benchmark.MIHR_OUTCOME_COUNTERS}

@@ -10,7 +10,9 @@ is checked in this order, each refusal with its own message:
 
 (2 and 4 apply without synchronized Find and 3 only with it, so the order
 that can be observed is 1 before the rest and 2 before 4.)
-5. managed MIHR refuses a linked compiler shard directory (review of C3e SF1).
+5. managed MIHR refuses a linked compiler shard directory (review of C3e SF1)
+   or a linked shard file inside it (review of CP8 C3 §5), with
+   ``watcher.LINKED_SHARD_REFUSAL``.
 
 A configuration that passes reaches ``marked_root``, which the tests replace
 with a sentinel, so nothing is opened or written.
@@ -31,7 +33,7 @@ AUTHORITATIVE_GIT = 'Authoritative environment Git requires managed MIHR'
 DOM_FIND = 'Live DOM updates require synchronized Find'
 FIND_MIHR = 'Synchronized Find requires managed MIHR'
 RECOVERY_FIND = 'Incremental compiler recovery requires synchronized Find'
-LINKED_SHARDS = 'Managed MIHR refuses a linked compiler shard directory'
+LINKED_SHARDS = watcher.LINKED_SHARD_REFUSAL
 
 
 class Reached(Exception):
@@ -109,6 +111,29 @@ def test_a_linked_shard_directory_is_refused_once_at_session_start(monkeypatch, 
     assert refusal == f'{LINKED_SHARDS}: {shards}'
     # Without MIHR nothing proves shards by path: the native session starts.
     assert _run(monkeypatch, tmp_path, (), shards=shards) is None
+
+
+def test_a_linked_shard_file_is_refused_once_at_session_start(monkeypatch, tmp_path):
+    """Review of CP8 C3 §5: a linked shard file, at any depth, is refused like a linked directory.
+
+    ``compiler_receipt.pending_mo`` never stamps it, so every save of its
+    document would render natively; the compiler rewrites it only when the
+    shard's bytes change.
+    """
+    shards = tmp_path / 'build' / '.i18n_shards' / 'locale' / 'vi' / 'LC_MESSAGES'
+    (shards / 'section').mkdir(parents=True)
+    (shards / 'x.mo').write_bytes(b'regular')
+    real = tmp_path / 'elsewhere.mo'
+    real.write_bytes(b'linked')
+    linked = shards / 'section' / 'y.mo'
+    linked.symlink_to(real)
+    assert _run(monkeypatch, tmp_path, (MIHR,), shards=shards) == f'{LINKED_SHARDS}: {linked}'
+    # Without MIHR nothing proves shards by path: the native session starts.
+    assert _run(monkeypatch, tmp_path, (), shards=shards) is None
+    # The same layout with only regular shards starts under MIHR.
+    linked.unlink()
+    linked.write_bytes(b'regular')
+    assert _run(monkeypatch, tmp_path, (MIHR,), shards=shards) is None
 
 
 def test_an_unlinked_shard_directory_that_does_not_exist_yet_is_accepted(monkeypatch, tmp_path):

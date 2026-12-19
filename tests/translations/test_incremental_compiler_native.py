@@ -294,6 +294,34 @@ class IncrementalCompilerTests(unittest.TestCase):
                 self.assertNotIn(receipts.PENDING_MO, state)
                 self.assertEqual(self.translations('x').gettext('Plain text.'), value)
 
+    def test_linked_shard_file_still_compiles_natively_under_mihr(self):
+        """Review of CP8 C3 §5: a linked shard file, like a linked shard directory, is not stamped, never fatal.
+
+        The receipt stamps each pending document's shard when it opens
+        (``Receipt.pending_mo``). A shard that is itself a link used to raise
+        there, so every compile failed, the native one included. It is now
+        unproven like a shard under a linked directory: the compile completes
+        with the document pending and its stamp recovered, and the compiler's
+        own write replaces the link with a regular file.
+        """
+        shard = self.mo('x')
+        real = self.cfg.shard_lc_dir.parent / 'x-real.mo'
+        with patch.dict('os.environ', MIHR_FLAGS):
+            self.change('Pending before the link')
+            self.compile()
+            self.assertIn('x', self.receipt()[receipts.PENDING_MO])
+            for value in ('Linked shard', 'Linked shard again'):
+                shard.rename(real)
+                shard.symlink_to(real)
+                self.assertIsNone(receipts.Receipt(self.cfg, None).pending_mo('x'))
+                self.change(value)
+                self.compile()
+                state = self.receipt()
+                self.assertEqual(state['status'], 'compiled')
+                self.assertIn('x', pending.ticket(self.cfg).documents)
+                self.assertFalse(shard.is_symlink())
+                self.assertEqual(self.translations('x').gettext('Plain text.'), value)
+
     def test_old_pending_mo_signatures_lead_to_recovery_not_failure(self):
         """N4 (CP8 C3e): a receipt written before the fold is read, never refused.
 

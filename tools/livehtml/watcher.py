@@ -125,6 +125,8 @@ DESTRUCTIVE_SERVER_OPTIONS = frozenset({'--kill', '--restart', '--resume', '--re
 SHARED_ASSETS_OFF = ('-D', 'shared_assets_enabled=0')
 SINGLE_JOB = '1'
 FAILED_BATCH_MESSAGE = 'STAGE6 failed batch; retained for next source event: '
+# ``run_live``'s refusal of a linked shard directory or shard file under MIHR, followed by ``: <path>``.
+LINKED_SHARD_REFUSAL = 'Managed MIHR refuses a linked compiler shard'
 
 
 class BatchCounter(StrEnum):
@@ -1067,12 +1069,11 @@ class LanguageRenders:
         a durable render on the one MIHR lane (``MultiDocumentProof``); a
         refused proof (``ReconciliationError``) gets one native retry.
 
-        Raises:
-            ValueError: a requested document name is absolute or leaves the source tree.
-            RuntimeError: compilation, the final native render, the search index or the
-                Find check failed.
-            ReconciliationError: the native retry of a refused durable render could not
-                prove its document state either; the ticket stays pending.
+        :raises ValueError: a requested document name is absolute or leaves the source tree.
+        :raises RuntimeError: compilation, the final native render, the search index or the
+            Find check failed.
+        :raises ReconciliationError: the native retry of a refused durable render could not
+            prove its document state either; the ticket stays pending.
         """
         from translations.compiler_receipt import SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path
         from translations.pending_invalidations import ticket
@@ -1356,7 +1357,8 @@ def run_live(args,config,launcher):
         lacks the one it needs: authoritative environment Git and synchronized
         Find need managed MIHR (``BF_LIVEHTML_MIHR``); live DOM updates and
         incremental compiler recovery need synchronized Find; managed MIHR
-        refuses a linked compiler shard directory.
+        refuses a linked compiler shard directory or shard file
+        (:data:`LINKED_SHARD_REFUSAL`).
     """
     repo=launcher.PROJECT_ROOT.resolve()
     if args.command==LauncherCommand.STOP: return request_stop(repo, config.build_root)
@@ -1386,12 +1388,22 @@ def run_live(args,config,launcher):
         raise ValueError('Incremental compiler recovery requires synchronized Find')
     if mihr:
         # A durable MIHR render proves each MO shard by its unlinked path
-        # (compiler_receipt.pending_mo, mihr_multi_proof): refuse a linked
-        # shard directory once here rather than failing every save.
+        # (compiler_receipt.pending_mo, mihr_multi_proof). A linked shard is
+        # never proven, so every save of its documents would render natively:
+        # refuse the layout once here, a linked directory or a link inside it
+        # (a planted link the compiler never rewrites while the shard's bytes
+        # stay the same).
         for code in codes:
             record = config.for_language(code)
-            if record.is_translated and record.shard_lc_dir.resolve() != record.shard_lc_dir:
-                raise ValueError(f'Managed MIHR refuses a linked compiler shard directory: {record.shard_lc_dir}')
+            if not record.is_translated:
+                continue
+            shards = record.shard_lc_dir
+            is_linked_directory = shards.resolve() != shards
+            linked = shards if is_linked_directory else next(
+                (path for path in shards.rglob('*') if path.is_symlink()), None)
+            has_linked_shards = linked is not None
+            if has_linked_shards:
+                raise ValueError(f'{LINKED_SHARD_REFUSAL}: {linked}')
     root = marked_root(repo, config.build_root)
     with lock(root/SESSION_LOCK, nonblocking=True) as descriptor, contextlib.ExitStack() as serving_stack:
         # Let active writers and HTTP readers drain before another session or

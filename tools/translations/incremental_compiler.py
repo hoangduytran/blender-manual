@@ -276,6 +276,24 @@ class IncrementalCompiler:
         Under MIHR (``BF_LIVEHTML_MIHR``) each change row names its documents
         and a save may touch up to ``mihr_document_limit()`` documents;
         otherwise one message or one document.
+
+        Returns:
+            The ``DeferredCache`` of the committed generation, or ``None`` when
+            nothing was written: another generation is retained, the PO is
+            unreadable or has no effective change, a change is outside the
+            scope above or not owned by its shards, a shard differs from the
+            baseline, the receipt is interrupted or the PO changed while it was
+            read, or a recovery record cannot be made.
+
+        Raises:
+            RuntimeError: the PO changed during compilation (``Receipt.check_input``).
+            ValueError: a planned shard slug is unsafe, or the recovery baseline
+                changed (``compiler_recovery.verify_baseline``).
+            OSError: a shard, directory, recovery or receipt write failed.
+
+            The caller (:meth:`compile`) invalidates this compiler on any of them;
+            a write that began leaves the receipt prepared, which the native
+            compiler recovers.
         """
         _, token = _generation(cfg)
         is_retained_generation = (token == self.token

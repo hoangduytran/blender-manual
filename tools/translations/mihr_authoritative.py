@@ -208,6 +208,15 @@ def replace_leaves(update):
 
     Every replacement is already Sphinx's own parse of its message, validated
     by ``mihr_multi_occurrences.prepare_document``.
+
+    :param update: the document's ``FragmentUpdate``; each of its
+        ``replacements`` is a node of ``update.doctree`` and its new node.
+    :returns: None. The doctree changes in place: each node takes its new
+        node's children.
+    :raises: nothing of its own. Sphinx's ``update_leaves`` only moves
+        children; every check that can refuse an occurrence ran in
+        ``prepare_document``, whose ``None`` the caller turns into a native
+        render before this is reached.
     """
     for node, patch in update.replacements:
         _NodeUpdater(node, patch, update.doctree, noqa=False).update_leaves()
@@ -220,6 +229,14 @@ _STEMS: dict = {}
 
 
 def _shared_stems(lang):
+    """Make *lang*'s stemmer read and fill the memo of its search language kind (:data:`_STEMS`).
+
+    :param lang: the ``SearchLanguage`` of a document's local ``IndexBuilder``.
+    :returns: None. ``lang.stem`` is replaced on this object only; the memo
+        is shared with every later object of the same kind and language.
+    :raises: nothing itself; the replaced ``stem`` raises what the native one raises for a word,
+        and memoises nothing then.
+    """
     key = (type(lang).__module__, type(lang).__qualname__, lang.lang)
     memo = _STEMS.setdefault(key, {})
     stem = lang.stem
@@ -235,7 +252,18 @@ def _shared_stems(lang):
 
 
 def index_terms(app, doc, tree, frozen):
-    """Read the native title and body term sets from one updated document."""
+    """Read the native title and body term sets from one updated document.
+
+    :param app: the Sphinx application of the render.
+    :param doc: the document name.
+    :param tree: the document's updated doctree (already serialized); it is
+        resolved in memory, as native Sphinx resolves the page it writes.
+    :param frozen: the native search index the generation loaded.
+    :returns: ``IndexBuilder.get_terms`` for this document alone: its body
+        terms and its title terms, the document numbered ``0``.
+    :raises ValueError: the native search inventory's version differs from
+        *frozen*'s, so the terms would not fit the loaded index.
+    """
     builder, env = app.builder, app.env
     indexer = IndexBuilder(env, app.config.html_search_language or app.config.language,
                            app.config.html_search_options, app.config.html_search_scorer)

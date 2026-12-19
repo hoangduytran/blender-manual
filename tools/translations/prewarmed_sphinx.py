@@ -31,7 +31,8 @@ from common.constants import (
 )
 from common.durability import file_stamp, sync_directory, sync_fd
 from translations.mihr_keys import (
-    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NS_PER_US, PERMISSION_BITS, EnglishStage, PinKey, ProofKey,
+    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NS_PER_US, PERMISSION_BITS, EnglishStage, MihrOutcome, PinKey,
+    ProofKey,
 )
 from translations.mihr_profile import RenderProfile
 from translations.render_acknowledgement import (
@@ -72,6 +73,9 @@ _GENERAL_NAMESPACE = 'general'
 _SPHINX_CATALOG = 'sphinx'
 # Set by ``tracked_documents`` when its hooks are installed on the application.
 _TRACKED_DOCUMENTS_INSTALLED = '_tracked_documents_installed'
+# The proof file of the one-document ticket's page: ``i18n_shards._record_page_writes`` names a
+# written page's proof file by the page's position in the ticket, and this ticket's page is the first.
+_TARGET_PAGE_PROOF = str(0)
 
 
 class _Message(StrEnum):
@@ -408,7 +412,7 @@ def _atomic_target_page(builder, document, proof, published):
     Wraps ``builder.handle_page`` for the warm native build of one pending
     document. Sphinx writes the page to a temporary beside the target; the
     rename happens only after the native write hook verified the bytes it
-    rendered (the proof file ``0`` in *proof*), and ``published`` is then
+    rendered (:data:`_TARGET_PAGE_PROOF` in *proof*), and ``published`` is then
     called. Other pages are written as Sphinx writes them.
 
     Raises:
@@ -431,7 +435,7 @@ def _atomic_target_page(builder, document, proof, published):
         try:
             result = write(pagename, addctx, templatename, outfilename=staged, event_arg=event_arg)
             # The native proof hook compared the rendered bytes against this file.
-            if not (proof/'0').is_file():
+            if not (proof / _TARGET_PAGE_PROOF).is_file():
                 raise RuntimeError('Sphinx did not finish writing the translated page')
             staged.chmod(target.stat().st_mode & PERMISSION_BITS if target.exists() else _NEW_PAGE_MODE)
             with staged.open('rb') as stream:
@@ -489,19 +493,19 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
                 if published is Reconciliation.PARTIAL:
                     # The eligible pages are published behind the served view;
                     # a fresh native process renders the refused ones.
-                    print(f'MIHR multi-document eligible pages published {cfg.language} '
+                    print(f'{MihrOutcome.PARTIAL} {cfg.language} '
                           f'generation {multi.ticket.generation}', flush=True)
                     return PARTIAL_RENDER_STATUS
                 if published is Reconciliation.PUBLISHED:
-                    print(f'MIHR multi-document state published {cfg.language} '
+                    print(f'{MihrOutcome.PUBLISHED} {cfg.language} '
                           f'generation {multi.ticket.generation}', flush=True)
                     return 0
                 # Declined before any work (no proven base, an unbound or stale
                 # page, or document tracking not installed): native renders it.
-                print(f'MIHR multi-document generation declined {cfg.language} '
+                print(f'{MihrOutcome.DECLINED} {cfg.language} '
                       f'generation {multi.ticket.generation}', flush=True)
             except Exception as exc:
-                print(f'MIHR multi-document reconciliation requires native recovery: {exc}', flush=True)
+                print(f'{MihrOutcome.RECOVERY}: {exc}', flush=True)
             # This fork may contain speculative doctree and index state. A
             # fresh native process repairs the entire pending generation.
             return _FAILED

@@ -287,9 +287,13 @@ RENAMES = {
     T + 'mihr_multi_render::_publish': (NOT_SYNCED_HERE, Entry(
         _MIHR, PERMANENT + 'while pages publish as one batch',
         'data synced by _write_stage/_sync; the caller syncs each directory (sync_directory)')),
+    # Review of CP8 C3 §7: stage-then-verify, so replace_file does not fit. Its former reason (a native
+    # proof's finish syncing the directory) retired with the single-document lane in C3d.
     T + 'prewarmed_sphinx::_atomic_target_page.handle_page': (NOT_SYNCED_HERE, Entry(
         _MIHR, PERMANENT + 'while Sphinx writes pages by path',
-        "Sphinx writes the staged page by path; NativeProof.finish syncs each page's directory")),
+        'Sphinx writes the staged page by path and the rename waits for its write proof; the page is synced, '
+        'its directory is not: this warm render has no durable proof (MIHR_DURABLE_RENDER unset), like the '
+        'cold native render it replaces. A durable MIHR render publishes through mihr_multi_render._publish')),
     'resources.images::atomic_copy': (NOT_SYNCED_HERE, Entry(
         'resources', PERMANENT + 'while every reuse re-verifies the copy',
         'shutil.copy2 by path (metadata kept); data synced, directory not: every reuse re-verifies the copy '

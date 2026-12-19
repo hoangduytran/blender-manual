@@ -18,7 +18,9 @@ from translations.compiler_receipt import receipt_path
 from translations.pending_invalidations import FIELD, ticket
 from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
 
-from test_mihr_multidoc_native import DISTINCT, git_workspace, markers, workspace  # noqa: F401  (fixtures)
+from test_mihr_multidoc_native import (  # noqa: F401  (fixtures)
+    DISTINCT, LOCATORS, git_workspace, markers, multi_timings, workspace,
+)
 from test_mihr_partition import UPDATES, served  # noqa: F401  (fixture)
 
 SECOND = {DISTINCT[2]: 'Một thay đổi thứ hai trong khi trang z còn chờ.'}
@@ -111,6 +113,35 @@ def clean_native(workspace, native):
         page.unlink()
     workspace.render(durable=False)
     return published(workspace, native)
+
+
+@LOCATORS
+def test_one_document_publication_with_authoritative_git_equals_a_clean_native_build(workspace):  # noqa: F811
+    """Review of CP8 C3 §2: a one-document PO save with authoritative environment Git, against native Sphinx.
+
+    The Git-off equivalent is ``test_one_document_one_message_without_git_matches_native``.
+    Here the ticket of one page is published directly (exit 0; a decline
+    exits 84) and pinned in Git, with no environment pickle on disk. The
+    pinned environment is then materialized, and pages, doctrees, the search
+    index and every document's environment record equal what native Sphinx
+    renders from nothing, for each element locator.
+    """
+    store, native = git_workspace(workspace)
+    text = 'Một thông điệp duy nhất khi Git là nguồn chuẩn.'
+    compiled = workspace.change({DISTINCT[1]: text})
+    assert ticket(workspace.cfg).documents == ('z',)
+    workspace.render('git-direct')
+    assert multi_timings(workspace)['document_count'] == 1
+    assert not ticket(workspace.cfg).documents
+    pin = authority.read_pin(workspace.cfg)
+    assert pin is not None and not native.exists()
+    store.verify_authoritative(pin)
+    assert compiled.persist()
+    assert authority.prepare_native(workspace.cfg)
+    observed = published(workspace, native)
+    oracle = clean_native(workspace, native)
+    assert observed == oracle
+    assert text.encode() in oracle['html']['z']
 
 
 def test_a_second_save_while_partial_recovers_from_the_completed_pin(partial, capsys):

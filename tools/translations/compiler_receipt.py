@@ -443,24 +443,23 @@ class Receipt:
     def pending_mo(self, document):
         """The stamp of *document*'s MO shard (``durability.file_stamp`` as a list), or ``None``.
 
-        ``None`` when the shard is absent, lies under a linked directory or is
-        not a regular file: such a shard is not stamped, so no durable MIHR
-        render can prove it (``MultiDocumentProof`` refuses it) while the
-        native compiler and render still complete (review of C3e SF1). The
-        watcher refuses a linked shard directory at session start.
-
-        Raises:
-            RuntimeError: the shard itself is a link.
+        ``None`` when the shard is absent, is a link, lies under a linked
+        directory or is not a regular file: such a shard is not stamped, so no
+        durable MIHR render can prove it (``MultiDocumentProof`` refuses it)
+        while the native compiler and render still complete (review of C3e
+        SF1, and of CP8 C3 §5 for a linked shard file). The watcher refuses a
+        linked shard directory or shard file at session start.
         """
         path = self.cfg.shard_lc_dir / (document + MO_SUFFIX)
-        if path.is_symlink():
-            raise RuntimeError(f'Linked compiler shard refused: {path}')
         try:
             st = path.lstat()
         except FileNotFoundError:
             return None
-        is_unlinked_regular_file = path.resolve() == path and stat.S_ISREG(st.st_mode)
-        return list(durability.file_stamp(st)) if is_unlinked_regular_file else None
+        # One decision for every link, the shard's own or a directory's above
+        # it: an unproven shard, never a failed compile. ``lstat`` of a linked
+        # shard is the link's, which is not a regular file.
+        is_provable_shard = path.resolve() == path and stat.S_ISREG(st.st_mode)
+        return list(durability.file_stamp(st)) if is_provable_shard else None
 
     def pending_mos(self, documents):
         """``{doc: stamp}`` (:meth:`pending_mo`) of the present shards of *documents*, or ``{}``.

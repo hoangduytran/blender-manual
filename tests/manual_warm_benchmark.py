@@ -30,6 +30,10 @@ from uuid import uuid4
 
 from manual_acceptance_metrics import output_changes, snapshot
 
+# The MIHR outcome lines are counted by the values their producer prints (run as a script, too).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from translations.mihr_keys import MihrOutcome  # noqa: E402
+
 VELOCITY = 'physics/particles/emitter/velocity'
 MIHR_PAGE = 'scene_layout/object/editing/transform/align_objects'
 MIHR_PARAGRAPH = 'The Align tool is used to align multiple selected objects so they line up on a specified axis.'
@@ -128,6 +132,20 @@ def implementation_versions(repo):
         paths.extend(directory.rglob('*.py'))
     return {str(path.relative_to(repo)): file_version(path.stat())
             for path in paths if path.is_file()}
+
+
+# The benchmark's counter of each MIHR outcome line (``prewarmed_sphinx``): direct, partial, declined, failed.
+MIHR_OUTCOME_COUNTERS = {
+    'mihr_publications': MihrOutcome.PUBLISHED,
+    'mihr_partial_publications': MihrOutcome.PARTIAL,
+    'mihr_declines': MihrOutcome.DECLINED,
+    'mihr_reconciliation_errors': MihrOutcome.RECOVERY,
+}
+
+
+def mihr_outcomes(log):
+    """The count of each MIHR outcome line in *log*, by its counter name (no prefix contains another)."""
+    return {name: log.count(outcome) for name, outcome in MIHR_OUTCOME_COUNTERS.items()}
 
 
 def watcher_failures(log):
@@ -605,12 +623,7 @@ class Benchmark:
             except Conflict as exc:
                 failure = ' '.join(filter(None, (failure, str(exc))))
         if workload == 'mihr-paragraph':
-            # The MIHR lane's outcome lines (prewarmed_sphinx): direct, partial, declined, failed.
-            counters.update(mihr_publications=log.count('MIHR multi-document state published '),
-                            mihr_partial_publications=log.count('MIHR multi-document eligible pages published '),
-                            mihr_declines=log.count('MIHR multi-document generation declined '),
-                            mihr_reconciliation_errors=log.count(
-                                'MIHR multi-document reconciliation requires native recovery'),
+            counters.update(mihr_outcomes(log),
                             final_html_sha256={key: sha256(path.read_bytes()).hexdigest()
                                                 for key, path in http_files.items()})
         self.add({'case': case, 'trial': trial, 'workload': workload, 'saved_at': saved, 'started_monotonic': start,

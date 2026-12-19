@@ -52,6 +52,19 @@ class TimingMetric(StrEnum):
     PEAK_RSS_OS_UNITS = 'peak_rss_os_units'
 
 
+class MihrOutcome(StrEnum):
+    """Prefixes of the outcome line a durable MIHR render prints (``prewarmed_sphinx``).
+
+    ``tests/manual_warm_benchmark.py`` counts them in the watcher's log, so
+    the producer and the counter share these values.
+    """
+
+    PUBLISHED = 'MIHR multi-document state published'
+    PARTIAL = 'MIHR multi-document eligible pages published'
+    DECLINED = 'MIHR multi-document generation declined'
+    RECOVERY = 'MIHR multi-document reconciliation requires native recovery'
+
+
 class SearchIndexKey(StrEnum):
     """Fields of Sphinx's native search index (``searchindex.js``) that MIHR updates."""
 

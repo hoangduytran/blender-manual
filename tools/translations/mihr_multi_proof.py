@@ -10,7 +10,7 @@ from os.path import normpath
 from pathlib import Path
 
 from common.constants import (
-    ENVIRONMENT_PICKLE, ENV_FLAG_ON, ENV_MIHR_MARKERS, HTML_SUFFIX, MO_SUFFIX, mihr_document_limit,
+    ENVIRONMENT_PICKLE, ENV_FLAG_ON, ENV_MIHR_MARKERS, FILE_ENCODING, HTML_SUFFIX, MO_SUFFIX, mihr_document_limit,
 )
 from common.durability import durable_version, file_stamp, file_version, previous_version, sync_directory
 from translations.compiler_keys import PendingStateKey, ReceiptField
@@ -199,7 +199,7 @@ class MultiDocumentProof:
         if artifacts is not None:
             evidence.update({ProofKey.NATIVE_INDEX: artifacts.index, ProofKey.QA: artifacts.qa,
                              ProofKey.NATIVE_INDEX_FILE: artifacts.index_file})
-        self.file.write_text(json.dumps(evidence), encoding='utf-8')
+        self.file.write_text(json.dumps(evidence), encoding=FILE_ENCODING)
 
     def finish(self, app):
         """Seal native recovery and establish a new bounded set of page baselines."""
@@ -274,8 +274,9 @@ def acknowledge_reconciled(cfg, directory, ticket, completed, *, native_environm
     try:
         if tuple(completed) != ticket.documents:
             raise RuntimeError('Missing native HTML proof for the MIHR ticket')
-        state = json.loads((directory / PROOF_FILE).read_text(encoding='utf-8'))
-        expected = {**asdict(ticket), 'documents': list(ticket.documents)}
+        state = json.loads((directory / PROOF_FILE).read_text(encoding=FILE_ENCODING))
+        # The ticket as the proof's JSON holds it: its documents a list, not a tuple.
+        expected = asdict(replace(ticket, documents=list(ticket.documents)))
         if state[ProofKey.TICKET] != expected:
             raise RuntimeError('MIHR document state proof belongs to a different ticket')
         if state.get(ProofKey.FORMAT) != ProofFormat.MULTI:
