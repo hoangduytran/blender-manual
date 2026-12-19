@@ -283,6 +283,10 @@ def on_build_finished(app, exception) -> None:
 
 
 def setup(app):
+    # Native searchindex.js keeps every page's index entries on incremental
+    # builds (a Sphinx 9.1 defect, see native_index_entries). Set up from here
+    # so the configured extensions list, and with it every environment, stays.
+    app.setup_extension("native_index_entries")
     app.connect("doctree-read", on_doctree_read)
     app.connect("env-purge-doc", on_env_purge_doc)
     app.connect("env-merge-info", on_env_merge_info)
