@@ -1,0 +1,18 @@
+== B1: no drop after a render: FAILS as required
+   FAILED tests/livehtml/test_language_renders.py::test_a_page_saved_during_another_batchs_render_loses_its_previous_version[succeeds]
+   FAILED tests/livehtml/test_language_renders.py::test_a_page_saved_during_another_batchs_render_loses_its_previous_version[fails]
+   2 failed in 0.46s
+== B1: drop only after a successful render: FAILS as required
+   FAILED tests/livehtml/test_language_renders.py::test_a_page_saved_during_another_batchs_render_loses_its_previous_version[fails]
+   1 failed, 1 passed in 0.48s
+== M3: keep captures when the inventory becomes uncertain: FAILS as required
+   FAILED tests/livehtml/test_watcher.py::Stage6Tests::test_an_uncertain_inventory_drops_the_kept_captures
+   1 failed in 0.26s
+== M4: keep the capture of a removed source: FAILS as required
+           """Review of 97957bdf2, S2 (M4): a capture kept by a failed batch goes when its source is removed."""
+   FAILED tests/livehtml/test_watcher.py::Stage6Tests::test_a_removed_source_loses_its_capture
+   1 failed in 0.25s
+== M6: worker accepts a provenance that is not a bool: FAILS as required
+   FAILED tests/translations/test_mihr_english.py::test_the_english_worker_reads_no_source[yes]
+   1 failed, 1 passed in 0.23s
+== unmutated copy: 6 passed in 0.71s

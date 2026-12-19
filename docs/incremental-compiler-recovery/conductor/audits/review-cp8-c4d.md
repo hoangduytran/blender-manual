@@ -205,3 +205,69 @@ correctness, like the existing §6e limitation. The volumes here are APFS.
 ## Earlier findings
 
 None was carried into C4d. The C4a–C4c review fixes are in 0dd7a3bd5 and outside this scope.
+
+## Fix verification: 448494db8 (parent 97957bdf2)
+
+```
+Method:  I read the diff of 448494db8 (watcher.py, three test files, ENGLISH-RST.md, and the review
+         copy added under audits/).
+         Scratch copy: c4d-review/src2, a git archive of 448494db8.
+         - Focused suites plus tests/architecture: 205 passed, 1 skipped.
+         - My own mutations: c4d-review/tools/mutate2.py, output in c4d-review/mutations2.txt.
+         Repository and Git untouched.
+Verdict: accept. B1 is closed; S2 is closed. Two notes remain, neither blocking.
+```
+
+**B1 · closed.**
+- **The fix:** `LanguageRenders._forgetting_changed_sources(code)` wraps the whole render block of
+  `build`, starting at the same `with` as the render lock. In a `finally`, it drops each of *code*'s
+  entries whose file is missing or no longer has the capture's identity. This is the rule I suggested.
+- **Sphinx runs inside the wrapped block only.** Each route runs inside it: native, prewarmed, edit
+  renderer, the retry after a failed reconciliation, and the scoped retry. `publish_search` runs only
+  the index builder, which neither runs a Sphinx read nor pickles the environment.
+- **My repro, driven through `LanguageRenders`:**
+  `test_a_page_saved_during_another_batchs_render_loses_its_previous_version[succeeds|fails]`.
+  - P is saved while vi renders Q natively, and P's entry is dropped.
+  - An unchanged page keeps its entry.
+  - P's next save sends nothing to the renderer (`renderer.sent == []`), so it renders natively and
+    no stale old version reaches `publish_edit`.
+  - `test_a_previous_version_read_over_by_another_render_is_not_detected_here` keeps my
+    `publish_edit`-level reproduction as a documented limit: the function trusts its *old*. Its
+    assertion `signature != v1.signature` ties that case to the watcher's drop rule.
+- **Mutations:**
+  - **M14** (no sweep) kills both cases.
+  - **M15** (sweep only on success) kills the `fails` case.
+
+**Scope limited to the language being rendered · sound.**
+- **Only a language's own build changes its environment.** Each language has its own doctree folder
+  and environment. All paths that run Sphinx for language c (native, prewarmed, the English-edit fork)
+  run inside `build(c)`.
+- **So between two builds of c, c's environment does not change.** At the end of c's last build, every
+  entry left had its file at the capture's identity. That build therefore read either nothing new or
+  exactly those bytes.
+- **No language can send another language's stale entry.** Language d's entries are compared with d's
+  own environment, and d is not affected by c's render. Example: en renders Q, then vi renders Q while P
+  is saved. vi drops its P entry. en keeps v1, and en's environment still holds v1: consistent.
+- **Cost:** in a burst, a pending save also costs the other languages MIHR for that page's next edit.
+  The sweep is conservative; this is a speed cost, not a correctness one.
+
+**S2 · closed.** Each of the three mutations is now killed by a new test:
+- **M3:** `test_an_uncertain_inventory_drops_the_kept_captures`.
+- **M4:** `test_a_removed_source_loses_its_capture`.
+- **M6:** `test_the_english_worker_reads_no_source[yes]`.
+
+**N8 · closed.** ENGLISH-RST:
+- Line 231 now names `_is_rendered_capture` and its three tests.
+- Line 236 now states the extra binding (`_forgetting_changed_sources`, success or failure) and names
+  both tests.
+
+**New notes (not blocking):**
+- **F1 · note (docstring).** The `LanguageRenders` docstring still says "Parallel builds … touch no
+  entry". In fact the sweep now runs in the `language-build` worker threads, which delete entries from
+  their own language's dictionary. This is safe: each thread uses only its own language's dictionary,
+  and the main thread waits in the executor. Reword the docstring to "each touches only its own
+  language's dictionary".
+- **F2 · note (coverage).** My mutation M16 survives: a missing file treated as unchanged (`except` →
+  keep). It is harmless today. A re-created file gets a new identity, and the batch that adds it pops
+  the entry. Still, no test covers the "missing" branch. Consider a one-line case in the new regression
+  test.

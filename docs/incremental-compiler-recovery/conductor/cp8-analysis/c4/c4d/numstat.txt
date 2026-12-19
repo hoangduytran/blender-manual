@@ -1,0 +1,15 @@
+35	8	docs/incremental-compiler-recovery/conductor/ENGLISH-RST.md
+1	2	manual/getting_started/configuration/defaults.rst
+52	9	tests/livehtml/test_english_edits.py
+193	11	tests/livehtml/test_language_renders.py
+131	2	tests/livehtml/test_watcher.py
+41	49755	tests/po_copies/20261218_blender-manual-manual-vi.po
+8	5	tests/translations/test_mihr_edit_pins.py
+130	12	tests/translations/test_mihr_english.py
+24	2	tests/translations/test_mihr_english_translated.py
+30	14	tools/livehtml/english_edits.py
+39	15	tools/livehtml/source_inventory.py
+134	13	tools/livehtml/watcher.py
+7	2	tools/translations/catalogue_capture.py
+29	13	tools/translations/mihr_english.py
+89	76	tools/translations/prewarmed_sphinx.py

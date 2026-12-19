@@ -183,6 +183,7 @@ Net code is roughly −40 to −10 for C4a–C4d, plus 30–40 for C4e. C4 is an
 1. §M regression: v1 → v2 published, renderer discarded (`discard_renderer`), new renderer, v3 is published by MIHR using the association. Neither renderer reads the source.
 2. Source reads per save: `catalogue_capture.counts()['reads']` rises by 1 for an en+vi+fr save; today it is 1 + N.
 3. Each language keeps its own revision: en publishes v2, vi is refused and native v2, fr fails and keeps v1; the next save sends the right `old` to each.
+   - **Amended (C4d, review of 97957bdf2 S1 and B1):** a failed render does **not** keep v1. Sphinx pickles the environment after its read phase, so a render that fails while writing may already have read v2. Each source's entry is removed before the render that reads it and recorded only after a verified success. So fr's next save renders natively: it is sent no `old`. Likewise, after every render (success or failure), a language drops each entry whose file no longer has the capture's identity, because a native render reads every out-of-date page, not only its batch's (B1).
 4. The association is not updated when the source changes during the render (verify-after) or the capture is racy.
 5. `classify`: a source changing during the read, a linked source and a non-regular source each raise `ValueError` (today untested; see R1).
 6. No previous source: the edit is not attempted, there is no renderer round trip and no hold, and the page renders natively.
