@@ -1703,9 +1703,12 @@ def run_live(args,config,launcher):
                     if not settled(code):
                         raise RuntimeError(f'Cannot settle the startup generation for {code}')
                 if config.environment_git:
-                    for code in codes:
-                        environment_authority.bootstrap(config, code, environment_shards.get(code),
-                                                        startup=renders.startup_search)
+                    # Recording the completed pins writes compile receipts, which the
+                    # warm-start receipt covers: keep it valid for the next one-shot build.
+                    with warm.preserved(config, codes, source, roots):
+                        for code in codes:
+                            environment_authority.bootstrap(config, code, environment_shards.get(code),
+                                                            startup=renders.startup_search)
                     # The startup generation is visible: record it durably.
                     snapshots.published(startup_snapshots, codes)
                 renders.startup_search = False

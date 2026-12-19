@@ -1,4 +1,5 @@
 """Verify a completed local managed build before launching any Sphinx child."""
+from contextlib import contextmanager
 from hashlib import sha256
 from importlib import metadata
 import json
@@ -254,3 +255,32 @@ def store(config, codes, source):
     output = outputs(config, codes)
     if output is not None:
         save_manifest(config.build_root / RECEIPT, {}, {ReceiptKey.INPUTS: source, ReceiptKey.OUTPUTS: output})
+
+
+@contextmanager
+def preserved(config, codes, source, package_roots):
+    """Keep a matching warm-start receipt valid across a block that writes only covered outputs.
+
+    For a block that changes outputs the receipt covers but no input: LiveHTML's
+    startup environment Git bootstrap records each translation's completed pin
+    in its compile receipt under ``.translation_cache``. Without this, the next
+    one-shot build of the same inputs no longer verifies and runs every
+    language's Sphinx again (CP8 F2, since 015cc5d1f).
+
+    The receipt is stored again after the block only when it matched *source*
+    and the outputs before the block, the block returned normally, and
+    :func:`inputs` still equals *source* afterwards. So it certifies no output it
+    did not already certify, apart from the block's own writes, and no output of
+    other inputs: a save that lands meanwhile changes the inputs, and the
+    receipt is left as it is, failing closed. :func:`store` itself still refuses
+    while a translation has documents pending. *package_roots* are those given
+    to :func:`inputs`.
+
+    The caller must be the only writer of the build outputs during the block
+    (LiveHTML's coordinator thread before serving starts); a concurrent writer
+    of outputs, unlike one of inputs, is not detected.
+    """
+    certified = matches(config, codes, source)
+    yield
+    if certified and inputs(config, codes, package_roots) == source:
+        store(config, codes, source)
