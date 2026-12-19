@@ -22,49 +22,124 @@ from resources.prepared_tree import MARKER, ROOT, prepare
 # A manifest written by livehtml.watcher.image_state at 01123540e (before the move to resources.image_geometry).
 HEAD_MANIFEST = Path(__file__).resolve().parent / 'data' / 'image_geometry_01123540e.json'
 REPOSITORY = Path(__file__).resolve().parents[2]
-# The one function allowed to write the geometry record (owner 2026-12-19 18:05: exactly one writer).
-GEOMETRY_WRITER = ('resources.image_geometry', 'publish_geometry')
-# Calls that write a file or manifest.
-WRITE_CALLS = frozenset({'save_manifest', 'atomic_json', 'replace_file', 'durable_json', 'write_text', 'write_bytes',
-                         'open', 'touch', 'replace', 'rename', 'unlink', 'atomic_copy'})
+GEOMETRY_OWNER = 'resources.image_geometry'
+TOP_LEVEL = '<module>'
+# Every site that refers to the geometry record (owner 2026-12-19 18:05: exactly one writer; review V1).
+# publish_geometry is the writer; every other site only reads the record or names it for reading.
+GEOMETRY_SITES = frozenset({
+    (GEOMETRY_OWNER, TOP_LEVEL),                     # the definition of GEOMETRY
+    (GEOMETRY_OWNER, 'read_geometry'),               # load_manifest
+    (GEOMETRY_OWNER, 'publish_geometry'),            # the only writer: save_manifest
+    ('incremental_build.warm_start', TOP_LEVEL),     # ROOT_RECORDS, the records outputs() stamps
+    ('incremental_build.warm_start', 'outputs'),     # stats each existing ROOT_RECORDS file
+    ('livehtml.sphinx_documents', 'dimensions'),     # load_manifest
+    ('livehtml.watcher', 'run_live'),                # is_file()
+})
 
 
-def _names_geometry(node: ast.AST) -> bool:
-    """Return whether *node* mentions the geometry record: ``GEOMETRY`` or its file name."""
-    for item in ast.walk(node):
-        if isinstance(item, ast.Name) and item.id == 'GEOMETRY':
-            return True
-        if isinstance(item, ast.Attribute) and item.attr == 'GEOMETRY' and not _is_field(item):
-            return True
-        if isinstance(item, ast.Constant) and item.value == GEOMETRY:
-            return True
-    return False
+class _Module:
+    """One parsed module and the local names under which it can reach the record."""
+
+    def __init__(self, name: str, source: str):
+        self.name, self.tree = name, ast.parse(source)
+        self.exports = {'GEOMETRY'} if name == GEOMETRY_OWNER else set()
+        self.names: set[str] = set(self.exports)
+        self.modules: dict[str, str] = {}  # local name -> imported dotted module
+
+    def bind_imports(self, exports: dict[str, set[str]]) -> None:
+        """Resolve ``import`` and ``from ... import ... [as ...]`` of a module or of a tracked name."""
+        for node in ast.walk(self.tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                for alias in node.names:
+                    local = alias.asname or alias.name
+                    if alias.name in exports.get(node.module, ()) or (alias.name == '*' and node.module in exports):
+                        self.names |= exports[node.module] if alias.name == '*' else {local}
+                    if f'{node.module}.{alias.name}' in exports:
+                        self.modules[local] = f'{node.module}.{alias.name}'
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    self.modules[alias.asname or alias.name] = alias.name
+
+    def mentions(self, node: ast.AST, exports: dict[str, set[str]]) -> bool:
+        """Return whether expression *node* reads the record's name, file name, or a name derived from them."""
+        for item in ast.walk(node):
+            if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load) and item.id in self.names:
+                return True
+            if isinstance(item, ast.Attribute) and isinstance(item.ctx, ast.Load):
+                module = self.modules.get(ast.unparse(item.value))
+                if module is not None and item.attr in exports.get(module, ()):
+                    return True
+            if isinstance(item, ast.Constant) and isinstance(item.value, str) and GEOMETRY_STEM in item.value:
+                return True
+        return False
+
+    def derive(self, exports: dict[str, set[str]]) -> bool:
+        """Track module-level names assigned from the record's name; return whether any was added."""
+        before = len(self.names)
+        for node in self.tree.body:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(
+                node, (ast.AnnAssign, ast.AugAssign)) else []
+            value = getattr(node, 'value', None)
+            if value is not None and self.mentions(value, exports):
+                self.names |= {target.id for target in targets if isinstance(target, ast.Name)}
+        self.exports = set(self.names)
+        return len(self.names) > before
+
+    def sites(self, exports: dict[str, set[str]]) -> set[tuple[str, str]]:
+        """Return ``(module, innermost function or TOP_LEVEL)`` of every reference to the record."""
+        found = set()
+
+        def visit(node: ast.AST, function: str) -> None:
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    visit(child, child.name)  # defaults and decorators count as the function's own
+                elif isinstance(child, (ast.Import, ast.ImportFrom)):
+                    continue
+                elif isinstance(child, ast.expr) and self.mentions(child, exports):
+                    found.add((self.name, function))
+                else:
+                    visit(child, function)
+        visit(self.tree, TOP_LEVEL)
+        return found
 
 
-def _is_field(node: ast.Attribute) -> bool:
-    """Return whether *node* is ``GeometryField.GEOMETRY`` (a record key, not the record file)."""
-    return isinstance(node.value, ast.Name) and node.value.id == 'GeometryField'
+GEOMETRY_STEM = GEOMETRY.removesuffix('.json')
 
 
-def geometry_writes(source: str, module: str) -> list[tuple[str, str | None, int]]:
-    """Return ``(module, enclosing function, line)`` of each writing call in *source* that names the record.
+def geometry_sites(sources: dict[str, str]) -> set[tuple[str, str]]:
+    """Return every ``(module, function)`` of *sources* ``{module: source}`` that refers to the record.
 
-    A write through a variable bound earlier (``path = root / GEOMETRY``) is not seen; the record's
-    name must appear in the writing call itself.
+    A reference is a load of ``GEOMETRY`` under any imported or aliased name (``from ... import
+    GEOMETRY as X``, ``import resources.image_geometry as ig; ig.GEOMETRY``), a string holding the
+    record's file name, or a load of a module-level name assigned from either, in its own module or
+    imported from it (``ROOT_RECORDS = (..., GEOMETRY)``; a loop over it). Each is reported where
+    it appears, so a path bound to a local variable, a write through ``shutil``/``os`` or a helper
+    receiving the name as an argument is reported at the site that names the record.
+
+    Not seen: a file name built by concatenating pieces that do not hold the stem, names reached
+    through ``getattr``/``importlib``/``globals()``, attributes or locals of a class or function
+    that carry the name out of the reported site, and code outside ``tools/`` and ``build_files/``.
     """
-    found = []
+    modules = {name: _Module(name, source) for name, source in sources.items()}
+    exports = {name: module.exports for name, module in modules.items()}
+    changed = True
+    while changed:
+        changed = False
+        for module in modules.values():
+            module.bind_imports(exports)
+            changed |= module.derive(exports)
+            exports[module.name] = module.exports
+    return set().union(*(module.sites(exports) for module in modules.values()))
 
-    def visit(node: ast.AST, function: str | None) -> None:
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, ast.Call):
-                callee = child.func.attr if isinstance(child.func, ast.Attribute) else getattr(child.func, 'id', None)
-                if callee in WRITE_CALLS and _names_geometry(child):
-                    found.append((module, function, child.lineno))
-            is_function = isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
-            visit(child, child.name if is_function else function)
-    visit(ast.parse(source), None)
-    return found
 
+def repository_sources() -> dict[str, str]:
+    """Return ``{dotted module: source}`` of every Python file below ``tools/`` and ``build_files/``."""
+    sources = {}
+    for tree in ('tools', 'build_files'):
+        for path in sorted((REPOSITORY / tree).rglob('*.py')):
+            relative = path.relative_to(REPOSITORY / tree).with_suffix('')
+            sources['.'.join(relative.parts)] = path.read_text(encoding='utf-8')
+    return sources
 
 def svg(w=10, h=10):
     """A minimal SVG of *w* x *h*."""
@@ -242,30 +317,50 @@ class GeometryTests(unittest.TestCase):
 
 
 class SingleWriterTests(unittest.TestCase):
-    """The geometry record has exactly one writer (owner 2026-12-19 18:05; review F3, auditor R12-1)."""
+    """The geometry record has exactly one writer (owner 2026-12-19 18:05; review F3, auditor R12-1, review V1).
 
-    def test_only_publish_geometry_writes_the_record(self):
-        writes = []
-        for tree in ('tools', 'build_files'):
-            for path in sorted((REPOSITORY / tree).rglob('*.py')):
-                relative = path.relative_to(REPOSITORY / tree).with_suffix('')
-                writes += geometry_writes(path.read_text(encoding='utf-8'), '.'.join(relative.parts))
-        self.assertEqual([(module, function) for module, function, _ in writes], [GEOMETRY_WRITER])
+    Inverted guard: every reference to the record is listed in :data:`GEOMETRY_SITES`, each a
+    read except :func:`publish_geometry`; a new reference anywhere fails until it is reviewed.
+    """
 
-    def test_a_planted_writer_is_found(self):
-        """Negative control: the scan sees direct writes of the record outside its owner."""
+    def test_every_reference_to_the_record_is_a_reviewed_site(self):
+        self.assertEqual(geometry_sites(repository_sources()), GEOMETRY_SITES)
+
+    def test_planted_references_are_found(self):
+        """Negative controls: direct, aliased, variable-bound, looped, module-alias, string and imported-derived."""
+        owner = repository_sources()[GEOMETRY_OWNER]
         planted = (
-            'def commit(root, old, new):\n'
+            'import os, shutil\n'
+            'import resources.image_geometry as ig\n'
+            'from resources import image_geometry\n'
+            'from resources.image_geometry import GEOMETRY, GEOMETRY as RECORD\n'
+            'RECORDS = ("other.json", GEOMETRY)\n'
+            'def direct(root, old, new):\n'
             '    save_manifest(root / GEOMETRY, old, new)\n'
-            '    (root / images.GEOMETRY).write_text("{}")\n'
-            '    atomic_json(root / ".stage6-image-geometry.json", new)\n'
-            '    load_manifest(root / GEOMETRY)\n'
-            '    record[GeometryField.GEOMETRY] = None\n'
+            'def aliased(root, source):\n'
+            '    shutil.copyfile(source, root / RECORD)\n'
+            'def bound(root):\n'
+            '    path = root / ig.GEOMETRY\n'
+            '    os.remove(path)\n'
+            'def looped(root):\n'
+            '    for name in RECORDS:\n'
+            '        (root / name).unlink()\n'
+            'def module_attribute(root):\n'
+            '    return root / image_geometry.GEOMETRY\n'
+            'def literal(root):\n'
+            '    return root / ".stage6-image-geometry.json"\n'
+            'def helper(root, name=GEOMETRY):\n'
+            '    return root / name\n'
+            'def decoys(record, kind):\n'
+            '    open(record["geometry"]); return record[GeometryField.GEOMETRY], kind == "GEOMETRY"\n'
         )
-        self.assertEqual(geometry_writes(planted, 'livehtml.watcher'),
-                         [('livehtml.watcher', 'commit', 2), ('livehtml.watcher', 'commit', 3),
-                          ('livehtml.watcher', 'commit', 4)])
-
+        importer = 'from livehtml.planted import RECORDS as NAMES\ndef elsewhere(root):\n    return [root / n for n in NAMES]\n'
+        found = geometry_sites({GEOMETRY_OWNER: owner, 'livehtml.planted': planted, 'search.importer': importer})
+        self.assertEqual(found - {site for site in GEOMETRY_SITES if site[0] == GEOMETRY_OWNER}, {
+            ('livehtml.planted', TOP_LEVEL), ('livehtml.planted', 'direct'), ('livehtml.planted', 'aliased'),
+            ('livehtml.planted', 'bound'), ('livehtml.planted', 'looped'), ('livehtml.planted', 'module_attribute'),
+            ('livehtml.planted', 'literal'), ('livehtml.planted', 'helper'), ('search.importer', 'elsewhere'),
+        })
 
 if __name__ == '__main__':
     unittest.main()
