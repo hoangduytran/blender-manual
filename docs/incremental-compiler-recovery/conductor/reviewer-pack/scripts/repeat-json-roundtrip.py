@@ -10,6 +10,7 @@ only; writes OUT.json and temporary PO files it removes.
 """
 
 import gzip
+import hashlib
 import json
 import pickle
 import sys
@@ -23,8 +24,12 @@ sys.path[:0] = [str(checkout / 'build_files' / 'extensions'), str(checkout / 'to
 
 from repeatable_extract import build_catalog  # noqa: E402
 from repeatable_json import decode_document, encode_document  # noqa: E402
-from translations.repeat_git import blob_name  # noqa: E402
 from sphinx_intl.catalog import dump_po  # noqa: E402
+
+
+def blob_name(data):
+    """The Git object name of *data* as a blob."""
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
 
 
 def exported(records_by_doc, language, folder, name):
@@ -37,6 +42,7 @@ def exported(records_by_doc, language, folder, name):
 
 result = dict(build_root=str(build_root), languages={})
 english_blobs = {}  # Git blob names of the English occurrence files, all languages
+english_by_doc = {}  # document: {blob name of its English file in some language}
 with tempfile.TemporaryDirectory() as folder:
     for language in languages:
         package = build_root / language / 'repeatable.pkl.gz'
@@ -50,8 +56,9 @@ with tempfile.TemporaryDirectory() as folder:
         decode_ms = (time.perf_counter() - started) * 1000
         po_json = exported(decoded, language, folder, f'{language}-json.po')
         po_package = exported(by_doc, language, folder, f'{language}-package.po')
-        for english, _ in encoded.values():
+        for doc, (english, _) in encoded.items():
             english_blobs[blob_name(english)] = len(english)
+            english_by_doc.setdefault(doc, set()).add(blob_name(english))
         result['languages'][language] = dict(
             package_bytes=package.stat().st_size,
             documents=len(by_doc), records=sum(map(len, by_doc.values())),
@@ -64,6 +71,8 @@ with tempfile.TemporaryDirectory() as folder:
 # What Git stores for the English files of every language (one blob per distinct file).
 result['english_blobs'] = len(english_blobs)
 result['english_blob_bytes'] = sum(english_blobs.values())
+# Pages whose English occurrence file differs between languages (each a new divergence to explain).
+result['english_differs_by_language'] = sorted(doc for doc, blobs in english_by_doc.items() if len(blobs) > 1)
 out.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
 print(json.dumps(result, indent=2, sort_keys=True))
 ok = all(entry['records_equal'] and entry['po_equal'] for entry in result['languages'].values())

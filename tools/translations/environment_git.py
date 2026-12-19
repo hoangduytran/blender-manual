@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 import fcntl
-from hashlib import sha256
+from hashlib import sha1, sha256
 import json
 import os
 from pathlib import Path
@@ -62,6 +62,26 @@ def _pack_objects(index: Path) -> int:
 def _record_path(doc):
     key = sha256(doc.encode()).hexdigest()
     return f'documents/{key[:2]}/{key}.json'
+
+
+# REPEAT records as JSON in each environment commit (REPEAT-JSON.md §4): the
+# English occurrence file and this language's translation file of every
+# document with records, keyed like the freshness records. In the commit,
+# they belong to exactly the generation, pins, retention and recovery of the
+# environment beside them.
+REPEAT_MANIFEST = 'repeat/manifest.json'
+REPEAT_ENGLISH = 'repeat/english/'
+REPEAT_TRANSLATIONS = 'repeat/translations/'
+
+
+def _repeat_key(doc):
+    key = sha256(doc.encode()).hexdigest()
+    return f'{key[:2]}/{key}.json'
+
+
+def _blob_name(data: bytes) -> str:
+    """The Git object name of *data* as a blob, without asking Git."""
+    return sha1(b'blob %d\0' % len(data) + data).hexdigest()
 
 
 def _stamp(path):
@@ -316,19 +336,23 @@ class EnvironmentGit:
     def _load_native(self, contents):
         # The watcher does not execute conf.py. Native Sphinx pickles can
         # contain objects from extensions that conf.py adds to sys.path.
-        extensions = str(Path(self.identity['checkout'][0]) / 'build_files' / 'extensions')
         with _NATIVE_IMPORT_LOCK:
-            sys.path.insert(0, extensions)
+            sys.path.insert(0, self._extensions)
             try:
                 return pickle.loads(contents)
             finally:
-                sys.path.remove(extensions)
+                sys.path.remove(self._extensions)
+
+    @property
+    def _extensions(self) -> str:
+        """The checkout's Sphinx extensions (the record classes and the REPEAT codec)."""
+        return str(Path(self.identity['checkout'][0]) / 'build_files' / 'extensions')
 
     def _publish(self, revision, parent):
         self._git('update-ref', '--no-deref', self.head_ref, revision, parent)
         self._sync_refs()
 
-    def _commit(self, parent, manifest, records, *, replace=False, expected_head=None, retain=False):
+    def _commit(self, parent, manifest, records, *, replace=False, expected_head=None, retain=False, reused=()):
         staging_ref = f'{self.ref_prefix}staging-{uuid.uuid4().hex}'
         title = f"Environment generation {manifest['generation']}".encode()
         body = [
@@ -341,6 +365,8 @@ class EnvironmentGit:
             body.append(b'deleteall\n')
         for path, contents in [('manifest.json', canonical_json(manifest)), *records]:
             body.extend([f'M 100644 inline {path}\ndata {len(contents)}\n'.encode(), contents, b'\n'])
+        # Files kept from the parent tree under ``deleteall``, by blob name.
+        body.extend(f'M 100644 {self._oid(oid)} {path}\n'.encode() for path, oid in reused)
         body.extend([b'\nget-mark :1\n', b'done\n'])
 
         stream = b''.join(body)
@@ -415,9 +441,86 @@ class EnvironmentGit:
             digest = sha256(native).hexdigest()
             records = [(_record_path(doc), canonical_json([doc, timestamp])) for doc, timestamp in env.all_docs.items()]
             self.work['records_ms'] = _ms(started)
+            started = time.perf_counter()
+            repeat, reused = self._repeat_files(env, parent if prior else None)
+            self.work['repeat_ms'] = _ms(started)
             manifest = dict(self.identity, generation=prior['generation'] + 1 if prior else 0,
                             native_signature=stamp, baseline_sha256=digest, compiler=None, serving=None)
-            return self._commit(parent, manifest, [('baseline.pickle', native), *records], replace=True)
+            return self._commit(parent, manifest, [('baseline.pickle', native), *records, *repeat], replace=True,
+                                reused=reused)
+
+    def _tree(self, revision, *prefixes):
+        """``{path: blob name}`` of *revision*'s files under *prefixes*."""
+        entries = {}
+        output = self._git('ls-tree', '-r', '-z', self._oid(revision), '--', *prefixes).stdout
+        for line in output.split(b'\0'):
+            if line:
+                meta, path = line.decode().split('\t', 1)
+                mode, kind, name = meta.split()
+                if mode != '100644' or kind != 'blob' or not OID.fullmatch(name):
+                    raise ValueError(f'Unexpected environment tree entry: {path}')
+                entries[path] = name
+        return entries
+
+    def _repeat_files(self, env, parent):
+        """``(files to write, files kept from *parent*)`` of the REPEAT JSON of *env*.
+
+        Only documents re-read since *parent* are encoded: a document whose
+        freshness record and REPEAT files the parent already holds keeps
+        their blobs. English (no records) writes none.
+        """
+        store = getattr(env, 'repeatable_records', None)
+        if not store:
+            return [], []
+        with _NATIVE_IMPORT_LOCK:
+            sys.path.insert(0, self._extensions)
+            try:
+                from repeatable_json import SCHEMA, encode_document
+            finally:
+                sys.path.remove(self._extensions)
+        manifest = canonical_json(dict(schema=SCHEMA))
+        stored = self._tree(parent, 'documents/', 'repeat/') if parent else {}
+        current = stored.get(REPEAT_MANIFEST) == _blob_name(manifest)
+        written, reused = [(REPEAT_MANIFEST, manifest)], []
+        for doc in sorted(store):
+            if not store[doc] or doc not in env.all_docs:
+                continue
+            key = _repeat_key(doc)
+            paths = (REPEAT_ENGLISH + key, REPEAT_TRANSLATIONS + key)
+            fresh = stored.get(_record_path(doc)) == _blob_name(canonical_json([doc, env.all_docs[doc]]))
+            if current and fresh and all(path in stored for path in paths):
+                reused.extend((path, stored[path]) for path in paths)
+            else:
+                written.extend(zip(paths, encode_document(doc, self.language, store[doc])))
+        self.work.update(repeat_encoded=(len(written) - 1) // 2, repeat_reused=len(reused) // 2)
+        return written, reused
+
+    def repeat_records(self, revision: str) -> dict:
+        """``{document: records}`` of the REPEAT JSON of environment commit *revision*."""
+        with self._locked():
+            self._manifest(revision)
+            entries = self._tree(revision, 'repeat/')
+            english = sorted(path for path in entries if path.startswith(REPEAT_ENGLISH))
+            if sorted(path.removeprefix(REPEAT_TRANSLATIONS) for path in entries
+                      if path.startswith(REPEAT_TRANSLATIONS)) != [path.removeprefix(REPEAT_ENGLISH)
+                                                                   for path in english]:
+                raise ValueError('A REPEAT document lacks its English or translation file')
+            paths = [*english, *(REPEAT_TRANSLATIONS + path.removeprefix(REPEAT_ENGLISH) for path in english)]
+            contents = dict(zip(paths, self._blobs(revision, paths))) if paths else {}
+        with _NATIVE_IMPORT_LOCK:
+            sys.path.insert(0, self._extensions)
+            try:
+                from repeatable_json import decode_document
+            finally:
+                sys.path.remove(self._extensions)
+        records = {}
+        for path in english:
+            key = path.removeprefix(REPEAT_ENGLISH)
+            doc, decoded = decode_document(contents[path], contents[REPEAT_TRANSLATIONS + key], self.language)
+            if _repeat_key(doc) != key:
+                raise ValueError(f'The REPEAT files of {doc} are stored under another key')
+            records[doc] = decoded
+        return records
 
     def update(self, before: str, after: str, changed: dict, *, compiler: dict | None,
                serving: str | None = None) -> tuple[str, int]:

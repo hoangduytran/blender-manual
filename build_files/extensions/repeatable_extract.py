@@ -19,6 +19,7 @@ from babel.messages.catalog import Catalog
 from docutils import nodes
 from docutils.utils import unescape
 from sphinx import addnodes
+from sphinx.ext.todo import todo_node
 from sphinx.util.nodes import extract_messages
 
 from _doctree_extract import RelSource, nearest_section_id
@@ -501,11 +502,30 @@ def _make_record(
     )
 
 
+# Titles Sphinx generates in the target language, by their node class: the
+# English label each translates (``sphinx.ext.todo``: ``_('Todo')``). Their
+# text in a translated build is Sphinx's own localization ("À faire" in fr),
+# not a source message, so the record keeps the English label as its msgid
+# and every language extracts the same English occurrence (REPEAT-JSON.md §4).
+_GENERATED_TITLES = ((todo_node, "Todo"),)
+
+
+def _english_msgid(node: nodes.Element, msgid: str) -> str:
+    """*msgid*, or the English label of a title Sphinx generated in the target language."""
+    parent = node.parent
+    if isinstance(node, nodes.title) and parent is not None and parent.index(node) == 0:
+        for kind, label in _GENERATED_TITLES:
+            if isinstance(parent, kind):
+                return label
+    return msgid
+
+
 def _direct_node_drafts(
     doctree: nodes.document, context: ExtractionContext
 ) -> Iterator[RepeatableRecord]:
     """Yield records for allowlisted TextElement nodes via extract_messages."""
     for node, msgid in extract_messages(doctree):
+        msgid = _english_msgid(node, msgid)
         if is_repeatable_message(node, msgid):
             yield _make_record(
                 node,

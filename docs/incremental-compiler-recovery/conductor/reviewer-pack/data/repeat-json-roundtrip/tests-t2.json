@@ -1,35 +1,38 @@
 {
   "build_root": "/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/tests-t2",
-  "english_blob_bytes": 320732,
-  "english_blobs": 58,
+  "english_blob_bytes": 287716,
+  "english_blobs": 57,
+  "english_differs_by_language": [
+    "addons/ui_translations"
+  ],
   "languages": {
     "fr": {
       "conflicts": 0,
-      "decode_ms": 10.6,
+      "decode_ms": 11.6,
       "documents": 56,
-      "encode_ms": 6.0,
-      "english_bytes": 292317,
-      "largest_translation_bytes": 8472,
+      "encode_ms": 6.7,
+      "english_bytes": 286078,
+      "largest_translation_bytes": 13710,
       "package_bytes": 39516,
       "po_bytes": 180735,
       "po_equal": true,
       "records": 1955,
       "records_equal": true,
-      "translation_bytes": 62913
+      "translation_bytes": 106409
     },
     "vi": {
       "conflicts": 0,
-      "decode_ms": 11.7,
+      "decode_ms": 11.9,
       "documents": 56,
-      "encode_ms": 6.2,
-      "english_bytes": 292313,
-      "largest_translation_bytes": 13624,
+      "encode_ms": 7.3,
+      "english_bytes": 286074,
+      "largest_translation_bytes": 18034,
       "package_bytes": 54191,
       "po_bytes": 225189,
       "po_equal": true,
       "records": 1955,
       "records_equal": true,
-      "translation_bytes": 120557
+      "translation_bytes": 164053
     }
   }
 }

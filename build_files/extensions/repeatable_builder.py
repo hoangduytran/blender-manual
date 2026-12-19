@@ -453,7 +453,7 @@ def setup(app):
     app.connect("build-finished", on_build_finished)
     return {
         "version": "1.2",
-        "env_version": 3,  # Refresh cached records with corrected toctree title pairing.
+        "env_version": 4,  # Refresh cached records: generated titles keep their English msgid.
         "parallel_read_safe": True,
         "parallel_write_safe": True,
     }

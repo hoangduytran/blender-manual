@@ -11,7 +11,7 @@ import pytest
 
 from test_repeatable_sphinx_build import _build, project  # noqa: F401  (fixture)
 
-from repeatable_extract import build_catalog, group_records_by_doc
+from repeatable_extract import build_catalog, group_records_by_doc, record_sort_key
 from repeatable_json import FIELDS, decode_document, encode_document, occurrence_ids
 from repeatable_record import RepeatableRecord
 from sphinx_intl.catalog import dump_po
@@ -86,6 +86,30 @@ def test_a_repeated_message_gets_one_id_per_occurrence():
     first, second = occurrence_ids("page", records)
     assert first != second
     assert occurrence_ids("other", records)[0] != first
+
+
+def test_an_edit_of_an_included_file_keeps_every_id():
+    # The first occurrence comes from an included file whose lines number past the page's.
+    included = replace(record(50, "Mask", ordinal=0), source_path="manual/include.rst")
+    page = record(10, "Mask", ordinal=1)
+    before = occurrence_ids("page", [included, page])
+    # Editing the included file moves its lines before the page's: the ids stay with their occurrences.
+    moved = replace(included, source_line=5)
+    assert occurrence_ids("page", [moved, page]) == before
+
+
+def test_a_sorted_glossary_keeps_the_english_file_of_every_language():
+    # Terms on lines 3 and 9; the French glossary sorts them the other way round.
+    vi = [record(3, "Bevel", "Vát", ordinal=0), record(9, "Active", "Hoạt động", ordinal=1)]
+    fr = [replace(vi[0], msgstr="Biseau", ordinal=1, html_page="/fr/page.html"),
+          replace(vi[1], msgstr="Actif", ordinal=0, html_page="/fr/page.html")]
+    assert encode_document("page", "vi", vi)[0] == encode_document("page", "fr", fr)[0]
+    assert decode_document(*encode_document("page", "fr", fr), "fr")[1] == tuple(sorted(fr, key=record_sort_key))
+
+
+def test_a_duplicate_ordinal_is_refused():
+    with pytest.raises(ValueError, match="ordinal"):
+        occurrence_ids("page", [record(3, "Mask", ordinal=1), record(9, "Node", ordinal=1)])
 
 
 def test_a_record_of_another_document_is_refused():

@@ -1,0 +1,36 @@
+{
+  "build_root": "/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/repeat-check",
+  "english_blob_bytes": 286074,
+  "english_blobs": 56,
+  "english_differs_by_language": [],
+  "languages": {
+    "fr": {
+      "conflicts": 0,
+      "decode_ms": 11.6,
+      "documents": 56,
+      "encode_ms": 6.8,
+      "english_bytes": 286074,
+      "largest_translation_bytes": 13710,
+      "package_bytes": 39512,
+      "po_bytes": 180731,
+      "po_equal": true,
+      "records": 1955,
+      "records_equal": true,
+      "translation_bytes": 106409
+    },
+    "vi": {
+      "conflicts": 0,
+      "decode_ms": 11.8,
+      "documents": 56,
+      "encode_ms": 7.0,
+      "english_bytes": 286074,
+      "largest_translation_bytes": 18034,
+      "package_bytes": 54191,
+      "po_bytes": 225189,
+      "po_equal": true,
+      "records": 1955,
+      "records_equal": true,
+      "translation_bytes": 164053
+    }
+  }
+}
