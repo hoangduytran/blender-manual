@@ -1,0 +1,138 @@
+{
+ "rev": "origin/main",
+ "production": {
+  "files": 89,
+  "lines": 28996,
+  "sloc": 24074,
+  "functions": 833,
+  "classes": 73
+ },
+ "test": {
+  "fixture_files": 18,
+  "files": 45,
+  "lines": 8596,
+  "sloc": 6566,
+  "functions": 598,
+  "classes": 18
+ },
+ "other": {
+  "files": 1,
+  "lines": 108,
+  "sloc": 97,
+  "functions": 2
+ },
+ "docs": {
+  "md_files": 36,
+  "md_lines": 9071
+ },
+ "env_switches": 25,
+ "env_shaped_literals": 21,
+ "env_shaped_names": [
+  "BF_AUTOBUILD_PORT",
+  "BF_BUILD_CONFIG",
+  "BF_CHECK_REPEATABLE",
+  "BF_DELAY",
+  "BF_FORCE_REBUILD",
+  "BF_HOST",
+  "BF_JOBS",
+  "BF_LANG",
+  "BF_LANGS",
+  "BF_LIVE",
+  "BF_NO_TOUCH_RST",
+  "BF_OPEN_BROWSER",
+  "BF_PORT",
+  "BF_SHARED_ASSETS",
+  "BF_SHARED_COPY_NEW",
+  "BF_SHARED_LINK_MODE",
+  "BF_SHARED_OVERRIDE_ROOT",
+  "BF_SHARED_ROOT",
+  "BF_SHARED_SUBDIRS",
+  "BF_VERBOSE",
+  "BLENDER_BIN"
+ ],
+ "internal_import_edges": 123,
+ "largest_production": [
+  [
+   9287,
+   "tools/git/sha1_to_rev.py"
+  ],
+  [
+   962,
+   "tools/common/build_config.py"
+  ],
+  [
+   893,
+   "tools/serve_docs.py"
+  ],
+  [
+   827,
+   "tools/check_source/check_spelling_config.py"
+  ],
+  [
+   766,
+   "build_files/extensions/repeatable_extract.py"
+  ],
+  [
+   719,
+   "build_files/extensions/repeatable_builder.py"
+  ],
+  [
+   703,
+   "manual/conf.py"
+  ],
+  [
+   584,
+   "tools/incremental/compiler.py"
+  ],
+  [
+   540,
+   "tools/check_source/check_spelling.py"
+  ],
+  [
+   525,
+   "tools/utils_maintenance/update_screenshots.py"
+  ],
+  [
+   503,
+   "tools/incremental/shards.py"
+  ],
+  [
+   474,
+   "tools/launcher.py"
+  ]
+ ],
+ "most_imported": [
+  [
+   "constants",
+   28
+  ],
+  [
+   "build_config",
+   9
+  ],
+  [
+   "searchable_record",
+   6
+  ],
+  [
+   "po_changes",
+   5
+  ],
+  [
+   "page_mapping",
+   4
+  ],
+  [
+   "progress",
+   4
+  ],
+  [
+   "_doctree_extract",
+   4
+  ],
+  [
+   "shared_resources",
+   4
+  ]
+ ]
+}

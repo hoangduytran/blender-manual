@@ -1,0 +1,179 @@
+{
+ "rev": "b78a2c8f8",
+ "production": {
+  "files": 138,
+  "lines": 49388,
+  "sloc": 40888,
+  "functions": 1760,
+  "classes": 257
+ },
+ "test": {
+  "fixture_files": 33,
+  "files": 130,
+  "lines": 27035,
+  "sloc": 22594,
+  "functions": 1602,
+  "classes": 74
+ },
+ "other": {
+  "files": 12,
+  "lines": 1252,
+  "sloc": 1108,
+  "functions": 41,
+  "classes": 3
+ },
+ "docs": {
+  "md_files": 47,
+  "md_lines": 13708
+ },
+ "env_switches": 58,
+ "env_shaped_literals": 61,
+ "env_shaped_names": [
+  "BF_AUTOBUILD_PORT",
+  "BF_BUILD_CONFIG",
+  "BF_CHECK_REPEATABLE",
+  "BF_DELAY",
+  "BF_DURABILITY",
+  "BF_DURABILITY_TRACE",
+  "BF_FORCE_REBUILD",
+  "BF_HOST",
+  "BF_JOBS",
+  "BF_LANG",
+  "BF_LANGS",
+  "BF_LIVE",
+  "BF_LIVEHTML_BACKGROUND_SEARCH",
+  "BF_LIVEHTML_ENVIRONMENT_GIT",
+  "BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE",
+  "BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT",
+  "BF_LIVEHTML_FAST",
+  "BF_LIVEHTML_INCREMENTAL_RECOVERY",
+  "BF_LIVEHTML_MIHR",
+  "BF_LIVEHTML_MIHR_AUTHORITATIVE",
+  "BF_LIVEHTML_MIHR_DOM",
+  "BF_LIVEHTML_MIHR_ENGLISH",
+  "BF_LIVEHTML_MIHR_FRAGMENT",
+  "BF_LIVEHTML_MIHR_GROUPED",
+  "BF_LIVEHTML_MIHR_MARKERS",
+  "BF_LIVEHTML_MIHR_MULTIDOC",
+  "BF_LIVEHTML_MIHR_PARTITION",
+  "BF_LIVEHTML_MIHR_PROFILE",
+  "BF_LIVEHTML_MIHR_SYNC_FIND",
+  "BF_LIVEHTML_PARALLEL_LANGUAGES",
+  "BF_LIVEHTML_SERVING_TRACE",
+  "BF_MANAGED_BUILD",
+  "BF_MIHR_DURABLE_RENDER",
+  "BF_MIHR_GIT_NATIVE_SEED",
+  "BF_NO_TOUCH_RST",
+  "BF_OPEN_BROWSER",
+  "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML",
+  "BF_PORT",
+  "BF_PREWARMED_SPHINX_RENDER",
+  "BF_PRIORITIZE_TRANSLATED_PAGE",
+  "BF_RECONCILE_SHARD_SOURCES",
+  "BF_RENDER_PROOF_DIR",
+  "BF_SHARED_ASSETS",
+  "BF_SHARED_COPY_NEW",
+  "BF_SHARED_LINK_MODE",
+  "BF_SHARED_OVERRIDE_ROOT",
+  "BF_SHARED_ROOT",
+  "BF_SHARED_STAGE5D",
+  "BF_SHARED_STAGE6",
+  "BF_SHARED_SUBDIRS",
+  "BF_SPHINX_SOURCE_EVENTS",
+  "BF_SPHINX_TRACKED_DOCUMENTS",
+  "BF_STAGE7_SECTION_DIRTY",
+  "BF_TARGETED_RENDER_RESOURCES",
+  "BF_TEST_MODE",
+  "BF_TRACKED_ASSET_CHECKSUMS",
+  "BF_VERBOSE",
+  "BLENDER_BIN",
+  "BLENDER_MANUAL_SERVING_SOCKET",
+  "GIT_ALLOW_PROTOCOL",
+  "GIT_INDEX_FILE"
+ ],
+ "internal_import_edges": 445,
+ "largest_production": [
+  [
+   9287,
+   "tools/git/sha1_to_rev.py"
+  ],
+  [
+   2303,
+   "tools/translations/smart_mo_compile.py"
+  ],
+  [
+   1710,
+   "tools/livehtml/watcher.py"
+  ],
+  [
+   1672,
+   "tools/serve_docs.py"
+  ],
+  [
+   1457,
+   "tools/common/build_config.py"
+  ],
+  [
+   1064,
+   "tools/translations/prewarmed_sphinx.py"
+  ],
+  [
+   890,
+   "tools/translations/environment_git.py"
+  ],
+  [
+   834,
+   "build_files/extensions/shared_assets.py"
+  ],
+  [
+   827,
+   "tools/check_source/check_spelling_config.py"
+  ],
+  [
+   807,
+   "build_files/extensions/repeatable_extract.py"
+  ],
+  [
+   800,
+   "tools/translations/mihr_multi_render.py"
+  ],
+  [
+   736,
+   "manual/conf.py"
+  ]
+ ],
+ "most_imported": [
+  [
+   "constants",
+   61
+  ],
+  [
+   "build_config",
+   28
+  ],
+  [
+   "durability",
+   17
+  ],
+  [
+   "resource_names",
+   15
+  ],
+  [
+   "images",
+   14
+  ],
+  [
+   "prepared_tree",
+   13
+  ],
+  [
+   "compiler_receipt",
+   13
+  ],
+  [
+   "build_commands",
+   12
+  ]
+ ]
+}
