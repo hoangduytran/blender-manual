@@ -1,0 +1,56 @@
+c1-one-message-m0-auth             PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c1-one-message-m0-nonauth          PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c1-one-message-m1-auth             PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c1-one-message-m1-nonauth          PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c10-soak-m0-auth                   PASS pub=0 partial=0 decl=82 native=82 recon_err=0 err=0 maintenance_interrupt n/a (no receipt pins)
+c10-soak-m0-nonauth                PASS pub=0 partial=0 decl=82 native=82 recon_err=0 err=0 maintenance_interrupt n/a (no receipt pins)
+c10-soak-m1-auth                   PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*; maintenance_interrupt ok
+c10-soak-m1-nonauth                PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0 maintenance_interrupt n/a (no receipt pins)
+c2-several-messages-m0-auth        PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c2-several-messages-m0-nonauth     PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c2-several-messages-m1-auth        PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c2-several-messages-m1-nonauth     PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c3-several-documents-m0-auth       PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c3-several-documents-m0-nonauth    PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c3-several-documents-m1-auth       PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c3-several-documents-m1-nonauth    PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c4-shared-messages-m0-auth         FAIL pub=0 partial=0 decl=2 native=2 recon_err=0 err=0 harness rc=1 seconds=76
+c4-shared-messages-m0-nonauth      FAIL pub=0 partial=0 decl=2 native=2 recon_err=0 err=0 harness rc=1 seconds=78
+c4-shared-messages-m1-auth         FAIL pub=0 partial=0 decl=2 native=2 recon_err=0 err=0 harness rc=1 seconds=77
+c4-shared-messages-m1-nonauth      FAIL pub=0 partial=0 decl=2 native=2 recon_err=0 err=0 harness rc=1 seconds=75
+c4a-shared-curves-m0-auth          PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c4a-shared-curves-m0-nonauth       PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c4a-shared-curves-m1-auth          PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c4a-shared-curves-m1-nonauth       PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c4b-shared-curves_new-m0-auth      PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c4b-shared-curves_new-m0-nonauth   PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c4b-shared-curves_new-m1-auth      PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins_kept=false*; rollback_verified=false*
+c4b-shared-curves_new-m1-nonauth   PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 
+c5-mixed-m0-auth                   PASS pub=0 partial=0 decl=6 native=24 recon_err=0 err=0 
+c5-mixed-m0-nonauth                PASS pub=0 partial=0 decl=8 native=24 recon_err=0 err=0 
+c5-mixed-m1-auth                   PASS pub=0 partial=0 decl=6 native=24 recon_err=0 err=0 
+c5-mixed-m1-nonauth                PASS pub=0 partial=0 decl=9 native=24 recon_err=0 err=0 
+c5-rst-only-m0-auth                PASS pub=0 partial=0 decl=0 native=20 recon_err=0 err=0 
+c5-rst-only-m0-nonauth             PASS pub=0 partial=0 decl=0 native=20 recon_err=0 err=0 
+c5-rst-only-m1-auth                PASS pub=0 partial=0 decl=0 native=20 recon_err=0 err=0 
+c5-rst-only-m1-nonauth             PASS pub=0 partial=0 decl=0 native=20 recon_err=0 err=0 
+c7-fallback-m0-auth                PASS pub=0 partial=0 decl=30 native=30 recon_err=0 err=0 
+c7-fallback-m0-nonauth             PASS pub=0 partial=0 decl=30 native=30 recon_err=0 err=0 
+c7-fallback-m1-auth                PASS pub=0 partial=27 decl=3 native=30 recon_err=0 err=0 
+c7-fallback-m1-nonauth             PASS pub=0 partial=27 decl=3 native=30 recon_err=0 err=0 
+c8-interrupt-m0-auth               PASS pub=0 partial=0 decl=72 native=71 recon_err=0 err=0 points not reached: ['mihr_preparation', 'partition_decided', 'eligible_published', 'eligible_acknowledged']
+c8-interrupt-m0-nonauth            PASS pub=0 partial=0 decl=72 native=71 recon_err=0 err=0 points not reached: ['mihr_preparation', 'partition_decided', 'eligible_published', 'eligible_acknowledged']
+c8-interrupt-m1-auth               PASS pub=0 partial=58 decl=8 native=70 recon_err=0 err=0 
+c8-interrupt-m1-nonauth            PASS pub=0 partial=58 decl=8 native=70 recon_err=0 err=0 
+c9-oracle-m0-auth                  PASS pub=0 partial=0 decl=6 native=6 recon_err=0 err=2 oracle mihr_saves=0 partition_saves=0
+c9-oracle-m0-nonauth               PASS pub=0 partial=0 decl=6 native=6 recon_err=0 err=2 oracle mihr_saves=0 partition_saves=0
+c9-oracle-m1-auth                  PASS pub=0 partial=4 decl=2 native=6 recon_err=0 err=2 oracle mihr_saves=0 partition_saves=4
+c9-oracle-m1-nonauth               PASS pub=0 partial=4 decl=2 native=6 recon_err=0 err=2 oracle mihr_saves=0 partition_saves=4
+c9b-oracle-multidoc-m0-auth        PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9b-oracle-multidoc-m0-nonauth     PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9b-oracle-multidoc-m1-auth        PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9b-oracle-multidoc-m1-nonauth     PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9c-oracle-shared-m0-auth          PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9c-oracle-shared-m0-nonauth       PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9c-oracle-shared-m1-auth          PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9c-oracle-shared-m1-nonauth       PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
