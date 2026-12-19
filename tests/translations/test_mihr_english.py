@@ -449,6 +449,29 @@ def test_publication_applies_the_clock_floor_to_an_observed_capture_only(built):
     assert publish(root, old, after, old_published=True).paragraphs == 1
 
 
+@pytest.mark.parametrize('old_published', [False, True])
+def test_a_previous_version_read_over_by_another_render_is_not_detected_here(built, old_published):
+    """Review of 97957bdf2, B1 (the reviewer's reproduction): ``publish_edit`` trusts its *old*.
+
+    A save X, a native build that reads it (another batch's render), then a
+    save that undoes X and edits another paragraph: published from the stale
+    v1, the page keeps X's text, unlike native Sphinx. The read time cannot
+    tell, so the caller must never send such an *old*: v1's file identity no
+    longer matches, which is what ``watcher.LanguageRenders`` drops entries
+    on after every render (``test_a_page_saved_during_another_batchs_render…``).
+    """
+    root, source, v1 = built
+    edit(source, 'First paragraph with *emphasis*.', 'First paragraph, saved meanwhile.')
+    app_for(root).build()  # another batch's native render reads v2
+    edit(source, 'First paragraph, saved meanwhile.', 'First paragraph with *emphasis*.')
+    v3 = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    assert catalogue_capture.signature(source) != v1.signature  # the watcher's rule drops v1
+    publish(root, v1, v3, old_published=old_published)
+    published = (root / 'html' / 'page.html').read_bytes()
+    assert b'First paragraph, saved meanwhile.' in published
+    assert published != native_page(source.read_text(encoding='utf-8'))
+
+
 def test_a_racy_observed_capture_is_refused(tmp_path):
     """An observed capture read within a tick of its own modification may not hold the bytes Sphinx read."""
     import dataclasses
@@ -480,8 +503,11 @@ def test_the_capture_protocol_round_trips_a_capture_exactly():
             prewarmed_sphinx._decode_capture({**json.loads(line), **damaged})
 
 
-def test_the_english_worker_reads_no_source(tmp_path, monkeypatch):
+@pytest.mark.parametrize('provenance', [True, 'yes'])
+def test_the_english_worker_reads_no_source(tmp_path, monkeypatch, provenance):
     """CP8 C4d, test 2: the worker publishes the captures it is sent; it reads no RST.
+
+    A provenance that is not a bool is refused (review of 97957bdf2, S2).
 
     The worker loop (``prewarmed_sphinx._work_english``) runs in this
     process, its Sphinx application and fork replaced: one request, then
@@ -518,7 +544,7 @@ def test_the_english_worker_reads_no_source(tmp_path, monkeypatch):
     old = catalogue_capture.Capture(b'Old text.\n', (1, 2, 10, 3_000, 3_000), 4_000)
     new = catalogue_capture.Capture(b'New text.\n', (1, 3, 10, 5_000, 5_000), 6_000)
     request = {'doc': 'page', 'stage': str(tmp_path), 'proof': None, 'old': prewarmed_sphinx._encode_capture(old),
-               'new': prewarmed_sphinx._encode_capture(new), 'old_published': True}
+               'new': prewarmed_sphinx._encode_capture(new), 'old_published': provenance}
     caller, worker = socket.socketpair()
     with caller, worker:
         caller.sendall(json.dumps(request).encode() + b'\n')
@@ -528,9 +554,14 @@ def test_the_english_worker_reads_no_source(tmp_path, monkeypatch):
         assert catalogue_capture.counts()[catalogue_capture.CaptureCount.READS] == reads
         worker.shutdown(socket.SHUT_WR)
         replies = caller.makefile('rb').read().splitlines()
-    assert [json.loads(reply) for reply in replies] == [{'ready': True}, {'status': 0}]
-    assert published == [('page', old, new, True, None)]
-    assert recorded == [('page', new)]
+    if provenance is True:
+        assert [json.loads(reply) for reply in replies] == [{'ready': True}, {'status': 0}]
+        assert published == [('page', old, new, True, None)]
+        assert recorded == [('page', new)]
+    else:  # a provenance that is not a bool is refused before any publication (review S2, M6)
+        refused = {'status': prewarmed_sphinx.ENGLISH_REFUSED}
+        assert [json.loads(reply) for reply in replies] == [{'ready': True}, refused]
+        assert published == [] and recorded == []
 
 
 INDEXED = PAGE.replace('First paragraph', '.. index:: Widget; Alpha\n\nFirst paragraph', 1) + '''

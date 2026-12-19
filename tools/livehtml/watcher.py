@@ -1005,7 +1005,9 @@ class LanguageRenders:
     object is shared by every language that rendered it. Thread and lock
     strategy: the per-language dictionaries are created here for every
     code, so the outer mapping never changes size; each language's
-    dictionary is read and written only by that language's ``build`` and,
+    dictionary is read and written only by that language's ``build`` (which,
+    after every render, drops each entry whose file changed:
+    :meth:`_forgetting_changed_sources`) and,
     before the coordinator starts, by :meth:`observe_english_sources` on
     the main thread. Parallel builds (``Coordinator``) are catalogue-only
     and touch no entry. Captures are immutable. No lock is needed.
@@ -1196,7 +1198,7 @@ class LanguageRenders:
         # External editors can still change direct override sources; the
         # Stage 5D fingerprint guard detects that race and the next batch
         # retries. No resource publication happens during rendering.
-        with lock(self.root/LOCK_FILENAME,shared=True):
+        with lock(self.root/LOCK_FILENAME,shared=True), self._forgetting_changed_sources(code):
             if self.fast and po_only:
                 try:
                     signature = tuple(input_signature(record.po_path))
@@ -1402,6 +1404,36 @@ class LanguageRenders:
             if has_catalogue_now and needs_find_update:
                 return SearchUpdate(None if startup else tuple(sources), deferred, paired)
         return None
+
+    @contextlib.contextmanager
+    def _forgetting_changed_sources(self, code):
+        """On leaving a render of *code*, success or failure: drop each previous version whose file changed.
+
+        Review of 97957bdf2, B1: a native render reads every out-of-date page,
+        not only the batch's sources, so a page saved while another batch
+        renders can be read at its new bytes while its own event still waits.
+        Its entry would then name bytes older than the cached doctree, and
+        ``publish_edit`` cannot tell (the read time is later than both).
+        Sphinx reads a page again only after its file changed, and any
+        write changes the file's identity (its change time cannot be set
+        back), so an entry whose file still has the capture's identity was
+        not read as other bytes. One ``lstat`` per entry.
+
+        Only *code*'s entries: a language's environment is read and written
+        only by its own ``build``, which keeps the per-language thread rule
+        of ``rendered_sources``.
+        """
+        try:
+            yield
+        finally:
+            rendered = self.rendered_sources[code]
+            for name, (capture, _) in list(rendered.items()):
+                try:
+                    is_unchanged = catalogue_capture.signature(self.config.source_dir / name) == capture.signature
+                except (OSError, ValueError):
+                    is_unchanged = False
+                if not is_unchanged:
+                    del rendered[name]
 
     def _is_rendered_capture(self, capture, name, render_started_ns) -> bool:
         """Whether a successful render read *capture* of source *name*: its new previous version.

@@ -468,6 +468,51 @@ class Stage6Tests(unittest.TestCase):
             self.assertTrue(coordinator.process({self.rst, self.po}, modifications={self.rst, self.po}))
         self.assertTrue(all('captures' not in call.kwargs for call in build.call_args_list))
 
+    def _failing_inventory_coordinator(self):
+        """A coordinator with a trusted inventory of the index page whose builds always fail (captures are kept)."""
+        from common.durability import file_stamp
+        from livehtml.source_inventory import SourceInventory
+
+        inventory = SourceInventory(self.repo/'manual', {'index.rst': file_stamp(self.rst.stat())})
+        build = Mock(side_effect=RuntimeError('fixture failure'))
+        coordinator = Coordinator(self.router, self.prepare, build, track_documents=True,
+                                  source_inventory=inventory, initial_images=self.c.images)
+        return coordinator, build
+
+    def test_a_removed_source_loses_its_capture(self):
+        """Review of 97957bdf2, S2 (M4): a capture kept by a failed batch goes when its source is removed."""
+        from watchfiles import Change
+
+        coordinator, build = self._failing_inventory_coordinator()
+        self._saved_page()
+        with contextlib.redirect_stdout(io.StringIO()):
+            coordinator.process({self.rst: {Change.modified}})
+            self.assertIn('index.rst', coordinator.source_captures)  # kept for the retry
+            build.reset_mock()
+            self.rst.unlink()
+            coordinator.process({self.rst: {Change.deleted}})
+        self.assertNotIn('index.rst', coordinator.source_captures)
+        self.assertTrue(build.called)
+        self.assertTrue(all('captures' not in call.kwargs for call in build.call_args_list))
+
+    def test_an_uncertain_inventory_drops_the_kept_captures(self):
+        """Review of 97957bdf2, S2 (M3): when the inventory becomes uncertain, its captures go with its updates."""
+        from watchfiles import Change
+
+        coordinator, build = self._failing_inventory_coordinator()
+        self._saved_page()
+        with contextlib.redirect_stdout(io.StringIO()):
+            coordinator.process({self.rst: {Change.modified}})
+            self.assertIn('index.rst', coordinator.source_captures)
+            build.reset_mock()
+            linked = self.repo/'manual/linked.rst'
+            linked.symlink_to(self.rst)
+            coordinator.process({linked: {Change.added}})
+        self.assertIsNone(coordinator.source_inventory)
+        self.assertEqual(coordinator.source_captures, {})
+        self.assertTrue(build.called)
+        self.assertTrue(all('captures' not in call.kwargs for call in build.call_args_list))
+
     def test_rename_halves_in_separate_batches_each_reconcile_exactly(self):
         from watchfiles import Change
 

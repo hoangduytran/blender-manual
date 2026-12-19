@@ -364,3 +364,47 @@ def test_an_english_edit_batch_writes_no_catalogue(session):
     renders.edit_renderers['vi'] = Renderer(events, 3)  # refused: the native fallback too
     save(renders, 'vi', revise(renders.page, 'Third revision.\n'))
     assert (po.read_bytes(), catalogue_capture.signature(po)) == before
+
+
+@pytest.mark.parametrize('outcome', ['succeeds', 'fails'])
+def test_a_page_saved_during_another_batchs_render_loses_its_previous_version(session, outcome):
+    """Review of 97957bdf2, B1: a native render may read every out-of-date page, not only its batch's.
+
+    Page P is saved while another batch's page Q renders natively in vi.
+    That render can read P's new bytes, so P's entry (v1) no longer names
+    what vi's doctree holds: it is dropped, whether the render succeeds or
+    fails, and P's next save renders natively instead of being sent v1. An
+    entry whose file did not change stays.
+    """
+    renders, events = session
+    source = renders.config.source_dir
+    other, still = source / 'other.rst', source / 'still.rst'
+    q = revise(other, 'Q, saved.\n')
+    doctrees = renders.config.for_language('vi').doctree_dir
+    for compiled in (doctrees / 'other.doctree', renders.root / 'shards' / 'other.mo'):
+        compiled.write_text('x', encoding='utf-8')  # Q is compiled: a source-only batch
+    kept = revise(still, 'Unchanged page.\n')
+    v1 = renders.new
+    rendered = renders.rendered_sources['vi']
+    rendered.update({NAME: (v1, True), 'still.rst': (kept, False)})
+    run_child = renders.run_child
+
+    def native_render_while_p_is_saved(argv, env, check=False):
+        renders.page.write_text('P, saved during the render of Q.\n', encoding='utf-8')
+        status = run_child(argv, env, check)
+        return 1 if outcome == 'fails' and argv[0] == 'sphinx-build' else status
+
+    renders.run_child = native_render_while_p_is_saved
+    if outcome == 'fails':
+        with pytest.raises(RuntimeError):
+            renders.build('vi', None, sources=['other.rst'], captures={'other.rst': q})
+    else:
+        renders.build('vi', None, sources=['other.rst'], captures={'other.rst': q})
+    assert NAME not in rendered
+    assert rendered['still.rst'] == (kept, False)
+    assert ('other.rst' in rendered) is (outcome == 'succeeds')
+
+    renders.run_child = run_child
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
+    save(renders, new=revise(renders.page, 'P, saved again.\n'))
+    assert renderer.sent == []  # not sent v1: rendered natively
