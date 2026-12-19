@@ -863,7 +863,7 @@ the edit renderers), 3 of the 7 tests fail.
 ### 6h-2d. run28: a fresh build folder, the baseline refresh, and a reference question
 
 run28 (`BUILD=build/tests-t1`, a new build root; `BASEWAIT=9`;
-`data/english-run28-clean-baseline`):
+`data/english-run28-clean-baseline`, including `watcher-english.log.txt`):
 
 - No "Protected environment commits are not retained" message: environment
   Git works for vi and fr in a fresh build folder.
