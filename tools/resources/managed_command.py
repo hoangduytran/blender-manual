@@ -47,7 +47,8 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
         raise ValueError('Managed resources require the HTML builder')
     # Every managed one-shot command publishes the browser configuration first, the
     # verified early return and ``snapshot`` included; it is no build output, so the
-    # warm-start check below is unaffected (review-c4p2b B1/B2).
+    # warm-start check below is unaffected (review-c4p2b B1/B2). Existing outputs
+    # only: a fresh root is not created here (V1).
     config.publish_client_documents()
     requested = launcher.single_language(args, config) if args.command == LauncherCommand.HTML else None
     codes = language_codes([requested] if requested else config.language_codes)
@@ -100,6 +101,7 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
                 raise SystemExit(status)
     if geometry is not None:
         publish_geometry(root, *geometry, keep_shared=requested is not None)
+    config.publish_client_documents()   # into the outputs this build may have just created
     if args.command==LauncherCommand.BUILD:
         launcher.cmd_search_index(config, compiled=True)
         if source is not None and warm.inputs(config, codes, roots) == source:

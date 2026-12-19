@@ -183,7 +183,9 @@ def test_publishing_the_configuration_writes_manual_config_json_without_sphinx(
     ``tests/resources/test_client_configuration_publication.py``) writes each language's
     ``manual_config.json`` with no Sphinx process: Sphinx is made unusable
     here. A setting toggle rewrites only that file; an unchanged one keeps
-    its stamp (ETag). Non-HTML builders write none. Fails on dc62b87d9.
+    its stamp (ETag). Non-HTML builders write none. Only existing outputs
+    are written: a language never built (``en`` here) gets no output
+    directory (review-c4p2b V1, N4). Fails on dc62b87d9.
     """
     import sphinx.application
 
@@ -192,12 +194,13 @@ def test_publishing_the_configuration_writes_manual_config_json_without_sphinx(
         return {code: (path.stat().st_ino, path.stat().st_mtime_ns) for code, path in paths.items()}
 
     history = []
+    _config(project, builder=builder).for_language("vi").output_dir.mkdir(parents=True)
     for value in (False, True, True):
         config = _config(project, pilling_repeatable=value, builder=builder)
         snapshots = config.write_snapshots()
         assert all(path.is_file() for path in snapshots)
-        paths = {record.language: record.output_dir / "manual_config.json" for record in config.languages}
-        assert set(paths) == {"en", "vi"}
+        assert not config.for_language("en").output_dir.exists(), "a language never built gets no output"
+        paths = {"vi": config.for_language("vi").output_dir / "manual_config.json"}
         if builder != "html":
             assert not any(path.exists() for path in paths.values())
             continue

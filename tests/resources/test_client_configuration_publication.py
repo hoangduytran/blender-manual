@@ -78,8 +78,16 @@ def _published(config: MultiLanguageBuildConfig) -> dict[str, bool]:
             ["config"]["pilling_repeatable"] for code in CODES}
 
 
+class BuildStagesEntered(Exception):
+    """Raised by every stand-in for a build stage: the run was not verified."""
+
+
 def _no_render(*argv, **kwargs):
-    raise AssertionError(f"a child process ran: {argv}")
+    raise BuildStagesEntered(f"a child process ran: {argv}")
+
+
+def _no_preparation(*args, **kwargs):
+    raise BuildStagesEntered("resource preparation, the first stage after the warm-start check")
 
 
 def _launcher(project: Path) -> NS:
@@ -108,16 +116,16 @@ def test_a_verified_managed_build_publishes_a_toggled_setting_without_rendering(
     verifies and the next build renders (B2).
     """
     if not protected:
-        monkeypatch.setattr(warm, "UNBUILT_OUTPUT_FILES", frozenset(), raising=False)
+        monkeypatch.setattr(warm, "CONFIGURATION_OUTPUT_FILES", frozenset())
     _completed_build(_config(project, False))
     toggled = _config(project, True)
     for _ in range(2):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             try:
-                status = run_managed(NS(command="build", quiet=False), toggled, _launcher(project))
-            except (AssertionError, ValueError):
-                # Not verified: the build went on to its stages (geometry, then sphinx-build).
+                status = run_managed(NS(command="build", quiet=False), toggled, _launcher(project),
+                                     prepare_fn=_no_preparation)
+            except BuildStagesEntered:
                 assert not protected, "the protected build was not verified"
                 return
         assert status == 0 and "Managed build verified" in out.getvalue()
@@ -149,7 +157,7 @@ def test_the_live_startup_publication_keeps_the_receipt_verified(project, fixed_
     fingerprint (negative control).
     """
     if not protected:
-        monkeypatch.setattr(warm, "UNBUILT_OUTPUT_FILES", frozenset(), raising=False)
+        monkeypatch.setattr(warm, "CONFIGURATION_OUTPUT_FILES", frozenset())
     _completed_build(_config(project, True))
     toggled = _config(project, False)
     for start in range(2):
@@ -171,7 +179,80 @@ def test_an_unchanged_setting_keeps_the_file_and_the_receipt(project, fixed_inpu
     path = config.for_language("vi").output_dir / CLIENT_CONFIG_FILENAME
     before = path.stat()
     with contextlib.redirect_stdout(io.StringIO()):
-        assert run_managed(NS(command="build", quiet=False), config, _launcher(project)) == 0
+        status = run_managed(NS(command="build", quiet=False), config, _launcher(project),
+                             prepare_fn=_no_preparation)
+    assert status == 0
     after = path.stat()
     assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
     assert _receipt_verifies(config)
+
+
+def _publish_creating_outputs(self) -> None:
+    """The 580345c7f publication: it created a language's output directory, and so the build root."""
+    for record in self.languages:
+        self.write_client_document(record.output_dir)
+
+
+@pytest.mark.parametrize("protected", [True, False], ids=["fix", "negative-control"])
+def test_a_managed_snapshot_on_a_fresh_root_leaves_no_unmarked_root(project, fixed_inputs, monkeypatch, protected):
+    """Review-c4p2b V1: publication never creates a directory, so a fresh root stays absent.
+
+    A managed ``snapshot`` before any build has no output to carry the file.
+    The negative control restores the publication that created the output
+    directories: it leaves an unmarked root, which every later managed
+    command refuses until it is removed by hand.
+    """
+    from resources.prepared_tree import managed_root
+
+    if not protected:
+        monkeypatch.setattr(MultiLanguageBuildConfig, "publish_client_documents", _publish_creating_outputs)
+    config = _config(project, True)
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert run_managed(NS(command="snapshot", quiet=False), config, _launcher(project)) == 0
+    if not protected:
+        with pytest.raises(ValueError, match="Refusing unmarked managed build root"):
+            managed_root(project, config.build_root)
+        return
+    assert not config.build_root.exists()
+    assert managed_root(project, config.build_root) == config.build_root
+
+
+def test_a_cold_managed_render_publishes_into_the_outputs_it_created(project, monkeypatch):
+    """The publication before the build finds no output; the one after the build stages writes it."""
+    import resources.managed_command as managed_command
+
+    config = _config(project, True)
+    config.build_root.mkdir(parents=True)
+    (config.build_root / MARKER).touch()
+
+    def render(cfg, code, argv, env, run):
+        cfg.for_language(code).output_dir.mkdir(parents=True, exist_ok=True)
+        return 0
+
+    monkeypatch.setattr(managed_command, "run_sphinx", render)
+    monkeypatch.setattr(managed_command, "startup_geometry", lambda repo, root, documents: (None, {}, None))
+    commands = NS(child_environment=lambda cfg, code, **kwargs: {}, smart_mo_argv=lambda cfg, code: ["mo", code],
+                  sphinx_build_argv=lambda cfg, code, **kwargs: ["sphinx-build", code])
+    launcher_ns = NS(PROJECT_ROOT=project, single_language=lambda args, cfg: "vi", announce=Mock(),
+                     run=lambda argv, env, **kwargs: 0, cmd_search_index=Mock(), commands=commands)
+    prepare = lambda repo, codes, **kwargs: {"producer": "en", "languages": codes, "sphinx_build_calls": 0}
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert run_managed(NS(command="html", quiet=False), config, launcher_ns, prepare_fn=prepare) == 0
+    assert json.loads((config.for_language("vi").output_dir / CLIENT_CONFIG_FILENAME).read_bytes()
+                      )["config"]["pilling_repeatable"] is True
+    assert not config.for_language("en").output_dir.exists(), "a language not rendered gets no output"
+
+
+def test_only_the_top_level_client_document_is_left_out_of_the_receipt(project):
+    """Review-c4p2b V2: the exclusion names one file per output, not the name at any depth."""
+    config = _config(project, True)
+    output = config.for_language("vi").output_dir
+    nested = output / "_static" / CLIENT_CONFIG_FILENAME
+    nested.parent.mkdir(parents=True)
+    nested.write_bytes(b"{}\n")
+    _completed_build(config)
+    before = warm.outputs(config, CODES)
+    (output / CLIENT_CONFIG_FILENAME).write_bytes(b"{}\n")
+    assert warm.outputs(config, CODES) == before, "the top-level client document is no build output"
+    nested.write_bytes(b'{"changed": true}\n')
+    assert warm.outputs(config, CODES) != before, "a nested file of that name is a build output"

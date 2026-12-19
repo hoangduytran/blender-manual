@@ -1526,6 +1526,7 @@ def run_live(args,config,launcher):
                     for code, update in search_updates.items():
                         publish_search(code, update)
                     publish_geometry(root, *geometry)
+                    config.publish_client_documents()   # outputs a cold start has just created
                     final_links = set()
                     is_source_stable = (source is not None
                                         and warm.inputs(config, codes, roots, source_links=final_links) == source)
