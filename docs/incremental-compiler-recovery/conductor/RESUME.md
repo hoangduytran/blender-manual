@@ -93,7 +93,7 @@ BLENDER_MANUAL_BUILD_TESTS=1 python3 -m pytest -q -s tests/build_config/test_inc
 | 4 | Adaptive selector | M6 | |
 | 5 | ~~Selection, Page, All operations~~ | O1, O6 | Withdrawn by the owner on 2026-12-18 at 18:59 utc. Generic single-message, multi-message, multi-document and large-change workloads stay |
 | 6 | Eliminate managed stemmer search | E4, E6 | |
-| 7 | REPEAT QA and ZIP export | Q3 | |
+| 7 | REPEAT QA and ZIP export; REPEAT records as deterministic JSON in MIHR Git, PKZ retired after migration (owner 2026-12-19 00:51, LEDGER P84) | Q3 | after English RST |
 | 8 | Final production acceptance | all | |
 
 Checkpoint 1 restrictions: no eligibility expansion, no search redesign, no new persistence mechanism, no production changes, Git stays opt-in.
