@@ -29,9 +29,9 @@ for _p in (
 
 from pathlib import Path  # noqa: E402
 
-import repeatable_extract as rx  # noqa: E402
-from _doctree_extract import make_rel_source  # noqa: E402
-from repeatable_record import RepeatableRecord  # noqa: E402
+import repeatable_extract as rx  # type: ignore[import-not-found]  # noqa: E402
+from _doctree_extract import make_rel_source  # type: ignore[import-not-found]  # noqa: E402
+from repeatable_record import RepeatableRecord  # type: ignore[import-not-found]  # noqa: E402
 
 from common.constants import (  # noqa: E402  # type: ignore[import-not-found]
     HintSide,

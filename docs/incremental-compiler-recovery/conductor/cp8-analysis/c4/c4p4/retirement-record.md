@@ -37,7 +37,8 @@ Review: `audits/review-cp8-c4p3.md` (accept; S3 asked for this record). Qualifie
 
 - Sphinx's environment version check (env_version 6) and the unpickling fallbacks.
 - Older receipt and completed pins and their commits in environment Git (count-based retention only).
-- **Open (C4p-4 finding):** a generation pending at the first LiveHTML start over an older receipt pin fails
-  the durable native render (proof unavailable on a cold environment, twice), and the start exits. Recovery
-  today: one managed one-shot `build`. Covered by a strict xfail in `test_mihr_older_env_version_pins.py`;
-  the fix is an owner decision (C4p-4 STATUS).
+- **Fixed in C4p-4b (was the C4p-4 finding):** a generation pending at the first LiveHTML start over an older
+  receipt pin failed the durable native render (proof unavailable on a fresh environment, twice), and the start
+  exited. A render whose materialized environment Sphinx discards now records it
+  (`render_acknowledgement.mark_seed_discarded`, written by `i18n_shards._start_render`), and `run_sphinx`
+  acknowledges natively. Test: `test_a_pending_generation_over_an_older_pin_is_acknowledged_natively`.

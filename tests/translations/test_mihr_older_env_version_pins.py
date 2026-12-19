@@ -14,6 +14,9 @@ version-5 pin (the extension's version is lowered in the workspace's
   renders natively;
 * the native recovery materializes the pin, Sphinx discards it as "not
   current" and reads every page again; the result equals a clean build;
+  a generation still pending then is acknowledged natively on the first
+  pass (before C4p-4b its durable render failed twice and LiveHTML could
+  not start);
 * the pin's commit stays in environment Git: an older version is never a
   reason to delete history (owner 21:32 item 2).
 """
@@ -30,7 +33,6 @@ from common import build_commands  # type: ignore[import-not-found]
 from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS  # type: ignore[import-not-found]
 from translations import environment_authority as authority  # type: ignore[import-not-found]
 from translations.compiler_keys import PIN_COMPLETE  # type: ignore[import-not-found]
-from translations.mihr_reconciliation import ReconciliationError  # type: ignore[import-not-found]
 from translations.pending_invalidations import ticket  # type: ignore[import-not-found]
 
 from test_mihr_multidoc_native import DISTINCT, RepeatWorkspace, git_workspace
@@ -168,22 +170,22 @@ def test_native_recovery_from_an_older_pin_reads_every_page_and_keeps_its_histor
     assert store.recover(pin['revision']).version[EXTENSION] == OLDER_VERSION
 
 
-@pytest.mark.xfail(strict=True, raises=ReconciliationError, reason=(
-    'C4p-4 finding (open, owner decision): a durable native render of a pending generation from an older-version '
-    'receipt pin cannot prove MIHR document state. prepare_native materializes the pin, Sphinx discards it as not '
-    'current, and the cold environment fails the proof on the first pass and on the watcher\'s retry alike; a real '
-    'liveall startup then exits (evidence c4p4/evidence/item2/pending_startup). Remove this mark with the fix.'))
-def test_a_pending_generation_over_an_older_pin_renders_durably(older_pin):
+def test_a_pending_generation_over_an_older_pin_is_acknowledged_natively(older_pin, capsys):
+    """A generation pending over an older-version pin (C4p-4 finding; LiveHTML startup used to exit).
+
+    The durable native render materializes the pin and Sphinx discards it, so
+    the fresh environment cannot prove MIHR document state. The render says so
+    (``render_acknowledgement.mark_seed_discarded``) and the generation is
+    acknowledged natively on the first pass, without the watcher's retry.
+    """
     state, store, native, pin = older_pin
     newer = 'Bản dịch đang chờ khi nâng phiên bản môi trường.'
     compiled = state.change({DISTINCT[1]: newer})
-    for _attempt in range(2):  # the watcher's render and its one native retry (``LanguageRenders.build``)
-        try:
-            state.render()
-            break
-        except ReconciliationError:
-            if _attempt:
-                raise
+    state.render()  # durable, as the watcher asks; no ReconciliationError, so no retry
+    log = capsys.readouterr().out + state.log
+    assert NOT_CURRENT in log and 'discarded by Sphinx; acknowledged natively' in log
     assert compiled.persist() and ticket(state.cfg).documents == ()
+    assert native.is_file() and not authority.guarded(native.parent) and authority.read_pin(state.cfg) is None
+    assert pickle.loads(native.read_bytes()).version[EXTENSION] == CURRENT_VERSION
     assert newer in (state.record.output_dir / 'z.html').read_text(encoding='utf-8')
     store.verify_authoritative(pin)

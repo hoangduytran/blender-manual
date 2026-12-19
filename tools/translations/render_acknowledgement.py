@@ -26,6 +26,9 @@ PARTIAL_RENDER_STATUS = 75
 TICKET_FILENAME = "ticket.json"
 # Suffix of a proof file recording a retired (removed) document of the ticket.
 RETIRED_PROOF_SUFFIX = ".retired"
+# File of the render proof directory written when Sphinx discarded the
+# environment native recovery seeded it with (``mark_seed_discarded``).
+SEED_DISCARDED_FILENAME = "seed-discarded"
 # Sphinx options of a native render that rebuilds the whole environment.
 FULL_REBUILD_OPTIONS = ('-E', '-a')
 
@@ -89,7 +92,14 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
         directory = Path(temporary)
         profile = RenderProfile(directory)
         status = run(argv, {**env, RENDER_PROOF_ENV: temporary}, check=False)
-        is_durable_render = env.get(MIHR_DURABLE_RENDER) == ENV_FLAG_ON
+        # A recovery whose materialized environment Sphinx discarded (for any
+        # reason, such as an older environment version) read every page into
+        # a fresh environment, which cannot prove MIHR document state; like a
+        # recovery that selected a fresh build, it acknowledges natively.
+        is_seed_discarded = recovering and (directory / SEED_DISCARDED_FILENAME).is_file()
+        if is_seed_discarded:
+            print(f'MIHR Git environment of {code} discarded by Sphinx; acknowledged natively', flush=True)
+        is_durable_render = env.get(MIHR_DURABLE_RENDER) == ENV_FLAG_ON and not is_seed_discarded
         is_partial_render = status == PARTIAL_RENDER_STATUS
         if is_partial_render and is_durable_render and not recovering:
             acknowledge_partition(cfg, directory, code, profile)
@@ -131,6 +141,16 @@ def acknowledge_partition(cfg: 'ShardRunConfig', directory: Path, code: str, pro
         acknowledge_reconciled(cfg, directory, part, part.documents, partial=True)
     print(f'MIHR durable eligible pages acknowledged {code} generation {part.generation}: '
           f'{len(part.documents)} pages', flush=True)
+
+
+def mark_seed_discarded(directory) -> None:
+    """Record in the render proof *directory* that Sphinx did not use the seeded environment.
+
+    Written by the render (``i18n_shards._start_render``) when native recovery
+    materialized an environment (``environment_authority.NATIVE_SEED``) and
+    Sphinx started from a fresh one instead; read by :func:`run_sphinx`.
+    """
+    (Path(directory) / SEED_DISCARDED_FILENAME).touch()
 
 
 def write_ticket(directory, ticket):

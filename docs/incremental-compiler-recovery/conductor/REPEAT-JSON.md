@@ -161,13 +161,14 @@ not a source message.
   (`BuildEnvironmentError`), and native recovery materializes them and lets
   Sphinx discard them. Retention is by count only (the newest 64 pin refs
   per language), never by version.
-  **Known limitation (open, C4p-4):** a generation that is still pending
-  when LiveHTML first starts on the new version, over an older receipt pin,
-  cannot be rendered durably: the cold environment cannot prove MIHR
-  document state, and the start fails. Until it is fixed, run one managed
-  one-shot `build` after the upgrade before starting LiveHTML (it clears the
-  pending generation and the pin). Test:
-  `tests/translations/test_mihr_older_env_version_pins.py` (strict xfail).
+  **Pending generation over an older pin (fixed in C4p-4b):** a generation
+  still pending when LiveHTML first starts on the new version, over an older
+  receipt pin, used to fail its durable render (the fresh environment cannot
+  prove MIHR document state) and stop the start. Now the render records that
+  Sphinx discarded the materialized environment
+  (`render_acknowledgement.mark_seed_discarded`) and `run_sphinx`
+  acknowledges the generation natively, for any environment-version change.
+  Test: `tests/translations/test_mihr_older_env_version_pins.py`.
 
 **English stored once (requirement 15).** The English file of a document has
 the same bytes in every language, so the languages' environment commits name
