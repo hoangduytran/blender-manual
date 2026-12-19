@@ -240,3 +240,24 @@ class IntegrationTests(unittest.TestCase):
             def failure(*a,**k): raise RuntimeError('English failed')
             with self.assertRaises(RuntimeError): run_managed(NS(command='html',quiet=False),config,launcher,prepare_fn=failure)
             self.assertEqual(events,[])
+    def test_single_language_build_keeps_the_shared_geometry_record(self):
+        """A one-language build saves its own geometry but leaves shared records for the other languages."""
+        from unittest.mock import patch
+        from resources.image_geometry import GEOMETRY
+        with tempfile.TemporaryDirectory() as t:
+            repo=Path(t).resolve(); root=repo/ROOT; root.mkdir(); (root/MARKER).touch()
+            config=NS(build_root=root,builder='html',language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},
+                      for_language=lambda c:NS(is_translated=c!='en',output_dir=root/c,
+                                               po_path=repo/'locale'/c/'LC_MESSAGES'/'blender_manual.po'))
+            commands=NS(child_environment=lambda cfg,c:{},smart_mo_argv=lambda cfg,c:['mo',c],
+                        sphinx_build_argv=lambda cfg,c,**kw:['html',c])
+            launcher=NS(PROJECT_ROOT=repo,commands=commands,single_language=lambda a,c:'vi',announce=Mock(),
+                        run=lambda argv,env,**kwargs:0,cmd_search_index=Mock())
+            prepare=lambda repo,codes,**kw:{'producer':'en','languages':codes,'sphinx_build_calls':0}
+            old={'/a.svg':{'geometry':['svg']},'vi/b.png':{'geometry':['raster']}}
+            new={'/a.svg':{'geometry':['svg','changed']},'vi/b.png':{'geometry':['raster','changed']}}
+            with patch('resources.managed_command.startup_geometry',return_value=({},{},(old,new))), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                run_managed(NS(command='html',quiet=False),config,launcher,prepare_fn=prepare)
+            self.assertEqual(json.loads((root/GEOMETRY).read_text()),
+                             {'/a.svg':old['/a.svg'],'vi/b.png':new['vi/b.png']})

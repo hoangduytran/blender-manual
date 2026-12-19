@@ -28,6 +28,7 @@ Commands (mirroring the Makefile targets):
 from __future__ import annotations
 
 import argparse
+import copy
 import dataclasses
 import json
 import os
@@ -509,7 +510,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     1. Managed build selection (:class:`ManagedBuildOptions` from the environment).
        For managed one-shot or ``resources`` runs the build root comes from
        ``--build-root`` or ``BF_BUILD_ROOT``; the default root is ignored unless the
-       build is managed. A managed live command goes to ``select_live``.
+       build is managed. A managed live command selects its root as ``resources`` does.
     2. :func:`resolve` builds the configuration.
     3. An unmanaged run refuses a build root that carries the managed marker.
     4. Managed live commands run in :func:`livehtml.watcher.run_live`;
@@ -525,7 +526,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     args = _parse(argv)
     from resources.managed_command import select, run_managed
-    from livehtml.watcher import LIVE, select_live, run_live
+    from livehtml.watcher import LIVE, run_live
     from resources.prepared_tree import session
     try:
         managed_options = ManagedBuildOptions.from_environment(os.environ)
@@ -538,7 +539,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         managed_live = managed_options.live and args.command in LIVE
         managed_one_shot = not managed_live and select(args, PROJECT_ROOT, managed_options.one_shot)
         if managed_live:
-            select_live(args, PROJECT_ROOT)
+            # A live session prepares its own resources: its build root is selected as for
+            # ``resources`` (always managed), and only the resolved root is kept.
+            probe = copy.copy(args)
+            probe.command = LauncherCommand.RESOURCES
+            select(probe, PROJECT_ROOT, True)
+            args.build_root = probe.build_root
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"managed build: {exc}", file=sys.stderr)
         return LauncherExit.USAGE

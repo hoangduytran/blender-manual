@@ -206,7 +206,7 @@ if log:
         elif function == "_scan_rst" and filename.endswith("/search/section_map.py"):
             metrics["search_rst_scans"] += 1
         elif function in {"image_size", "get_image_size"} and filename.endswith(
-            ("/tools/livehtml/watcher.py", "/sphinx/util/images.py")
+            ("/tools/resources/image_geometry.py", "/sphinx/util/images.py")
         ):
             metrics["geometry_reads"] += 1
         elif function == "open" and filename.endswith("/PIL/Image.py"):

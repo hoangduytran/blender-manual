@@ -15,14 +15,16 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
+from collections.abc import Collection, Iterable, Mapping
 from enum import StrEnum
+from typing import Any
 from resources.images import atomic_copy, atomic_json, inventory, is_unsafe_file_entry, set_link, signature
 from resources.generated_assets import language_codes, GENERATED, is_marked_dir
 from resources.static_assets import (
     THEME_STATIC_SOURCE, collect, package_roots, validate_names, real_dir, reconcile, link_tree,
 )
 from resources.resource_names import (
-    DEFAULT_FIXTURE_LANGUAGES, IMAGES_DIR, JSON_INDENT, LOCK_FILENAME, MANUAL_IMAGES_DIR,
+    DEFAULT_FIXTURE_LANGUAGES, IMAGES_DIR, JSON_INDENT, LOCALE_IMAGE_DIRECTORIES, LOCK_FILENAME, MANUAL_IMAGES_DIR,
     PREPARED_OVERRIDES_FILENAME, SESSION_LOCK, STATIC_DIR, DIRECT_COMMON_FILENAME, TEMPLATE_SUFFIXES, resource_key,
     shared_manifest_filename, split_languages,
 )
@@ -40,6 +42,8 @@ STEMMER_GLOB = '*-stemmer.js'
 REFRESHABLE_STATIC_SUFFIXES = frozenset({'.css', '.js'})
 SHARED_PUBLICATION_PREFIX = '.shared-publication-'
 PUBLICATION_PREFIX = 'existing-'          # report 'publication': existing-images / existing-static
+# The report 'publication' of a shared CSS/JavaScript refresh (no image can have changed).
+STATIC_PUBLICATION = PUBLICATION_PREFIX + STATIC_DIR.removeprefix('_')
 # Top-level checkout trees a managed build root must never overlap.
 PROTECTED_TREES = (RST_SOURCE_DIR, LOCALE_DIR, 'build_files', 'tools', 'tests')
 TESTS_TREE = 'tests'
@@ -95,6 +99,58 @@ def load_manifest(path):
 def save_manifest(path, old, new):
     if old != new or not path.exists():
         atomic_json(path, new)
+
+
+def is_english_preparation(report: Mapping[str, Any], codes: Iterable[str]) -> bool:
+    """Return whether *report* shows the English producer prepared exactly *codes* without running Sphinx.
+
+    Used by every caller of a preparation (the watcher and ``managed_command``).
+
+    :param report: a resource-preparation report (:class:`PreparationReport` keys).
+    :param codes: the language codes the caller asked for, in order.
+    :returns: True when the producer, the Sphinx build count and the language list all match.
+    :raises KeyError: when a required report key is missing.
+    """
+    return (report[PreparationReport.PRODUCER] == DEFAULT_LANGUAGE
+            and report[PreparationReport.SPHINX_BUILD_CALLS] == 0
+            and report[PreparationReport.LANGUAGES] == list(codes))
+
+
+def reload_languages(report: Mapping[str, Any], codes: Collection[str], locale_root: Path,
+                     paths: Iterable[Path]) -> set[str]:
+    """Return the languages of *codes* whose browsers must reload resources after preparation *report*.
+
+    A language reloads when its links changed, when the report names it in
+    ``reload_languages`` (or, without that key, when any shared file was written), when its
+    generated static assets were written, or when an event path of *paths* lies in its locale
+    directory below *locale_root*.
+
+    :param report: the preparation report (:class:`PreparationReport` keys).
+    :param codes: the languages being served.
+    :param locale_root: the directory holding one subdirectory per language.
+    :param paths: the resource event paths of the batch.
+    :returns: the language codes to reload.
+    :raises KeyError: when a required report key is missing.
+    """
+    languages = {code for code, info in report[PreparationReport.PER_LANGUAGE].items()
+                 if info[PreparationReport.LINKS_CHANGED]}
+    has_shared_writes = any(info[PreparationReport.COPIED] or info[PreparationReport.REMOVED]
+                            for info in report[PreparationReport.SHARED].values())
+    if PreparationReport.RELOAD_LANGUAGES in report:
+        languages.update(report[PreparationReport.RELOAD_LANGUAGES])
+    elif has_shared_writes:
+        languages.update(codes)
+    generated = report.get(PreparationReport.GENERATED_STATIC)
+    if isinstance(generated, dict):
+        languages.update(code for code, info in generated.items() if info[GeneratedStaticReport.GENERATED_WRITES])
+    for path in paths:
+        if not path.is_relative_to(locale_root):
+            continue
+        parts = path.relative_to(locale_root).parts
+        is_language_path = bool(parts) and parts[0] in codes
+        if is_language_path:
+            languages.add(parts[0])
+    return languages
 
 
 def sync_shared(shared, sources, old):
@@ -295,7 +351,7 @@ def owned_generated(out):
 def override_inventory(repo, code, kind):
     """Support both historical locale image directory spellings, never merge collisions."""
     sources = {}
-    for name in ((IMAGES_DIR, MANUAL_IMAGES_DIR) if kind == IMAGES_DIR else (kind,)):
+    for name in (LOCALE_IMAGE_DIRECTORIES if kind == IMAGES_DIR else (kind,)):
         src = project_layout(repo).locale_root/code/name
         if any(p.is_symlink() for p in (src,src.parent,src.parent.parent)):
             raise ValueError(f'Linked override root: {src}')

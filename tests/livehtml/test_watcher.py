@@ -11,8 +11,9 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from resources.prepared_tree import lock, session
-from livehtml.watcher import (Routing,Coordinator,SearchUpdate,EventStream,CONTROL,STABLE,REFS,ROOT,MARKER,affected_documents,image_size,request_stop)
-from resources.prepared_tree import prepare,override_inventory
+from livehtml.watcher import (Routing,Coordinator,SearchUpdate,EventStream,CONTROL,ROOT,MARKER,request_stop)
+from resources.prepared_tree import STABLE_LAYOUT, override_inventory, prepare
+from resources.image_geometry import REFS
 from resources.images import signature
 from livehtml.sphinx_documents import referenced_images
 
@@ -25,7 +26,7 @@ class Stage6Tests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.repo=Path(self.tmp.name).resolve(); self.root=self.repo/ROOT
-        self.root.mkdir(); (self.root/MARKER).touch(); (self.root/STABLE).touch(); (self.root/CONTROL).mkdir()
+        self.root.mkdir(); (self.root/MARKER).touch(); (self.root/STABLE_LAYOUT).touch(); (self.root/CONTROL).mkdir()
         self.images=self.repo/'manual/images'; self.images.mkdir(parents=True)
         self.theme=self.repo/'build_files/theme'; self.theme.mkdir(parents=True)
         self.own=self.repo/'locale/vi/images'; self.own.mkdir(parents=True)
@@ -658,34 +659,15 @@ class Stage6Tests(unittest.TestCase):
         from types import SimpleNamespace
         e=SimpleNamespace(images={'images/a.svg':({'index'},'a.svg')},dependencies={'nested/page':{'images/missing.png'}})
         self.assertEqual(referenced_images(e),{'a.svg':['index'],'missing.png':['nested/page']})
-    def test_warm_geometry_no_header_reads(self):
-        from livehtml.watcher import image_state
-        first=image_state(self.repo,self.root,['en','vi'],persist=True)
-        with patch('livehtml.watcher.image_size',side_effect=AssertionError('unexpected header read')):
-            self.assertEqual(first,image_state(self.repo,self.root,['en','vi'],persist=True))
-
-    def test_corrupt_geometry_is_rebuilt(self):
-        from livehtml.watcher import GEOMETRY, image_state
-
-        expected = image_state(self.repo, self.root, ['en', 'vi'], persist=True)
-        path = self.root / GEOMETRY
-        for bad_record in ('{', '{"invalid": 1}'):
-            path.write_text(bad_record)
-            self.assertEqual(image_state(self.repo, self.root, ['en', 'vi'], persist=True), expected)
-            self.assertTrue(json.loads(path.read_text()))
-
-    def test_geometry_with_rational_dpi_round_trips(self):
-        from PIL.TiffImagePlugin import IFDRational
-        raster = self.images/'raster.tiff'
-        raster.touch()
-        with patch('PIL.Image.open') as opened:
-            image = opened.return_value.__enter__.return_value
-            image.size = (300, 200)
-            image.info = {'dpi': (IFDRational(299, 2), IFDRational(301, 2))}
-            image.getexif.return_value = {274: 1}
-            geometry = image_size(raster)
-        self.assertEqual(geometry, ('raster', (300, 200), (149.5, 150.5), 1))
-        self.assertEqual(json.loads(json.dumps(geometry))[2], [149.5, 150.5])
+    def test_reload_markers_are_touched_and_never_written_through_a_link(self):
+        from livehtml.reload_response import RELOAD, resource_token, touch_reload_markers
+        touch_reload_markers(self.root, {'vi', 'en'})
+        self.assertTrue(all(resource_token(self.root, code) for code in ('en', 'vi')))
+        target = self.repo/'elsewhere'
+        (self.root/'vi'/RELOAD).unlink(); (self.root/'vi'/RELOAD).symlink_to(target)
+        with self.assertRaisesRegex(ValueError, 'Linked resource reload marker'):
+            touch_reload_markers(self.root, ['vi'])
+        self.assertFalse(target.exists())
     def test_shared_http_route_rejects_traversal_and_symlinks(self):
         from livehtml.reload_response import shared_path
         self.assertEqual(shared_path(self.root,'/shared/_images/a.svg'),self.root/'shared/_images/a.svg')

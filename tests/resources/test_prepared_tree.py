@@ -299,3 +299,40 @@ class SharedCopyRecoveryTests(unittest.TestCase):
         self.assertEqual((stats['copied'],target.read_bytes()),(1,b'version 2'))
         _,stats=sync_shared(self.shared,self.sources,fourth)
         self.assertEqual((stats['copied'],stats['reused']),(0,1))
+
+
+class PreparationReportTests(unittest.TestCase):
+    """Interpretation of a preparation report by its owner (moved from the watcher and managed_command, CP8 C5a)."""
+
+    def report(self, **changes):
+        """A report of an English preparation of en and vi that wrote nothing."""
+        report = {'producer': 'en', 'languages': ['en', 'vi'], 'sphinx_build_calls': 0,
+                  'per_language': {'en': {'links_changed': 0}, 'vi': {'links_changed': 0}},
+                  'shared': {'_images': {'copied': 0, 'removed': 0}}}
+        report.update(changes)
+        return report
+
+    def test_english_preparation(self):
+        from resources.prepared_tree import is_english_preparation
+        self.assertTrue(is_english_preparation(self.report(), ('en', 'vi')))
+        for change in ({'producer': 'vi'}, {'sphinx_build_calls': 1}, {'languages': ['vi', 'en']}):
+            self.assertFalse(is_english_preparation(self.report(**change), ['en', 'vi']), change)
+        with self.assertRaises(KeyError):
+            is_english_preparation({}, ['en'])
+
+    def test_reload_languages(self):
+        from resources.prepared_tree import reload_languages
+        locale = Path('/repo/locale')
+        codes = ['en', 'vi']
+        self.assertEqual(reload_languages(self.report(), codes, locale, []), set())
+        links = self.report(per_language={'en': {'links_changed': 0}, 'vi': {'links_changed': 2}})
+        self.assertEqual(reload_languages(links, codes, locale, []), {'vi'})
+        shared = self.report(shared={'_images': {'copied': 1, 'removed': 0}})
+        self.assertEqual(reload_languages(shared, codes, locale, []), {'en', 'vi'})
+        # A refresh names the languages itself; its shared writes do not widen them.
+        named = self.report(shared={'_images': {'copied': 1, 'removed': 0}}, reload_languages=['en'])
+        self.assertEqual(reload_languages(named, codes, locale, []), {'en'})
+        generated = self.report(generated_static={'vi': {'generated_writes': 1}, 'en': {'generated_writes': 0}})
+        self.assertEqual(reload_languages(generated, codes, locale, []), {'vi'})
+        paths = [locale/'vi/_static/a.css', locale/'fr/_static/b.css', locale, Path('/repo/manual/a.png')]
+        self.assertEqual(reload_languages(self.report(), codes, locale, paths), {'vi'})

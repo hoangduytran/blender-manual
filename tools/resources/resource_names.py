@@ -14,6 +14,8 @@ IMAGES_DIR = '_images'
 STATIC_DIR = '_static'
 RESOURCE_KINDS = (IMAGES_DIR, STATIC_DIR)
 MANUAL_IMAGES_DIR = 'images'          # manual/images and the historical locale/<lang>/images
+# Image directories of one language (both accepted alias names), in lookup order.
+LOCALE_IMAGE_DIRECTORIES = (IMAGES_DIR, MANUAL_IMAGES_DIR)
 
 # Bookkeeping files of a prepared resource root and its language outputs.
 LOCK_FILENAME = '.lock'

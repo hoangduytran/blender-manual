@@ -9,6 +9,7 @@ import sys
 
 from enum import StrEnum
 
+from resources.image_geometry import GEOMETRY
 from resources.prepared_tree import load_manifest, save_manifest
 from resources.resource_names import IMAGES_DIR, STATIC_DIR, shared_manifest_filename
 from common.build_config import OUTPUT_INDEX_PAGE, project_layout
@@ -21,11 +22,10 @@ PACKAGES = ('Sphinx', 'docutils', 'Furo', 'Pillow', 'Babel', 'Pygments',
             'sphinx-copybutton', 'sphinx-intl')
 SKIPPED_DIRECTORIES = frozenset({'__pycache__', '.git'})
 BYTECODE_SUFFIX = '.pyc'
-# Build-root records owned by other components (search.heading_cache, livehtml.sphinx_documents).
+# Build-root records owned by other components (search.heading_cache, resources.image_geometry).
 SEARCH_SECTIONS_FILENAME = '.stage7-search-sections.json'
-IMAGE_GEOMETRY_FILENAME = '.stage6-image-geometry.json'
 ROOT_RECORDS = (shared_manifest_filename(IMAGES_DIR), shared_manifest_filename(STATIC_DIR),
-                SEARCH_SECTIONS_FILENAME, IMAGE_GEOMETRY_FILENAME)
+                SEARCH_SECTIONS_FILENAME, GEOMETRY)
 # Fields of a _stat() row: dev, ino, size, mtime_ns, ctime_ns. A file link's own row has five
 # fields too (dev, ino, mtime_ns, ctime_ns, target), but _tree() yields it first and the target's
 # _stat() row next under the same name, so inputs() keeps the target's signature.

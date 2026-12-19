@@ -5,7 +5,8 @@ from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, SphinxOption, opt
 from common.build_config import OUTPUT_INDEX_PAGE, SphinxSetting
 from common.constants import DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME
 from common.launcher_command import PREPARING_COMMANDS, LauncherCommand
-from resources.prepared_tree import MARKER, PreparationReport, managed_root
+from resources.image_geometry import GEOMETRY, OWNER_SEPARATOR, startup_geometry
+from resources.prepared_tree import MARKER, is_english_preparation, lock, managed_root, save_manifest
 from resources.generated_assets import language_codes
 from common.constants import BUILDINFO_FILENAME
 from resources.resource_names import JSON_INDENT, LOCK_FILENAME
@@ -23,7 +24,6 @@ BUILDING_COMMANDS = frozenset({LauncherCommand.HTML, LauncherCommand.BUILD})
 ENSURING_COMMANDS = frozenset({LauncherCommand.ENSURE, LauncherCommand.SERVE})
 # The legacy shared-assets extension stays off in managed renders.
 _LEGACY_SHARING_OFF = option_value(SphinxSetting.SHARED_ASSETS_ENABLED, 0)
-_SHARED_GEOMETRY_PREFIX = '/'   # geometry keys of shared resources start with "/"
 
 
 def _has_built_output(output_dir):
@@ -63,10 +63,7 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
     if args.command in PREPARING_COMMANDS:
         report=prepare_fn(repo,codes,values={c:config.sphinx_values(c) for c in codes},
                           shared_readonly=requested not in (None, DEFAULT_LANGUAGE), build_root=root)
-        is_expected_receipt = (report[PreparationReport.PRODUCER] == DEFAULT_LANGUAGE
-                               and report[PreparationReport.LANGUAGES] == codes
-                               and report[PreparationReport.SPHINX_BUILD_CALLS] == 0)
-        if not is_expected_receipt:
+        if not is_english_preparation(report, codes):
             raise RuntimeError('Unexpected resource preparation receipt')
         print(json.dumps(report,indent=JSON_INDENT),flush=True)
     if args.command==LauncherCommand.RESOURCES:
@@ -76,9 +73,6 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
     if args.command==LauncherCommand.SEARCH_INDEX:
         launcher.cmd_search_index(config); return 0
     from contextlib import nullcontext
-    from livehtml.watcher import GEOMETRY, startup_geometry
-    from resources.prepared_tree import lock, save_manifest
-
     geometry = None
     image_docs = {}
     documents = [requested] if requested else codes
@@ -105,8 +99,9 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
         if requested is not None:
             # A single-language build cannot acknowledge shared changes for
             # other languages whose HTML may still use the previous geometry.
-            new = {key: value for key, value in new.items() if not key.startswith(_SHARED_GEOMETRY_PREFIX)}
-            new.update({key: value for key, value in old.items() if key.startswith(_SHARED_GEOMETRY_PREFIX)})
+            # Shared records have an empty owner: their keys start with the owner separator.
+            new = {key: value for key, value in new.items() if not key.startswith(OWNER_SEPARATOR)}
+            new.update({key: value for key, value in old.items() if key.startswith(OWNER_SEPARATOR)})
         save_manifest(root / GEOMETRY, old, new)
     if args.command==LauncherCommand.BUILD:
         launcher.cmd_search_index(config, compiled=True)

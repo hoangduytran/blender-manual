@@ -1,5 +1,5 @@
 """Restrict the opt-in HTTP shared route to manager-owned resource files; revalidate served files by ETag."""
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from email.message import Message
 from hashlib import sha256
 from http import HTTPStatus
@@ -82,6 +82,20 @@ def shared_path(build_dir, url):
                     and not path.is_symlink())
     if is_real_file: return path
     return None
+
+
+def touch_reload_markers(build_dir: str | Path, codes: Iterable[str]) -> None:
+    """Touch the :data:`RELOAD` marker of each language in *codes*, so its browsers reload resources.
+
+    :param build_dir: the prepared build root holding one output directory per language.
+    :param codes: the languages whose markers are touched (in sorted order).
+    :raises ValueError: when a marker is a link (never written through).
+    """
+    for code in sorted(codes):
+        marker = Path(build_dir) / code / RELOAD
+        if marker.is_symlink():
+            raise ValueError('Linked resource reload marker')
+        marker.touch()
 
 
 def resource_token(build_dir, code):

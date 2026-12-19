@@ -116,8 +116,6 @@ ALLOWED_FEEDBACK_EDGES = {
         _MIHR, 'C5', 'serving_call is the control-socket client; move it beside the protocol')),
     ('resources.managed_sphinx_hook', 'incremental_build.tracked_documents'): ({FUNCTION}, {'install'}, Entry(
         'resources', 'C5', 'the resource hook installs incremental tracking; register it from the root')),
-    ('resources.managed_command', 'livehtml.watcher'): ({FUNCTION}, {'GEOMETRY', 'startup_geometry'}, Entry(
-        'resources', 'C5', 'startup_geometry/GEOMETRY are resource geometry; move to resources')),
     ('resources.sphinx_static_assets', 'launcher'): ({FUNCTION}, {None}, Entry(
         'resources', 'C5', 'configure() re-resolves the launcher config; callers pass the resolved config')),
 }
@@ -130,7 +128,7 @@ _COMPILER_KNOT = Entry(_COMPILER, 'C5', 'the 2-module compiler knot (receipt, pe
 _KNOT = Entry(_COMPILER + ', ' + _MIHR, 'C5',
               'the 14-module MIHR/extension knot left after C3 retired the single-document lane; C5 makes the '
               'ownership moves (report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
-_COMPOSITION = Entry(_ROOT, 'C5', 'resource modules reaching back into the watcher and launcher (edges C9, C10)')
+_COMPOSITION = Entry(_ROOT, 'C5', 'a resource module reaching back into the launcher (edge C10; C5a removed C9)')
 CYCLE_EDGES = {
     # SCC of 2 modules, 2 edges
     (T + 'compiler_receipt', T + 'pending_invalidations'): ('top', _COMPILER_KNOT),
@@ -162,12 +160,10 @@ CYCLE_EDGES = {
     (T + 'render_acknowledgement', T + 'mihr_multi_render'): ('function', _KNOT),
     (T + 'render_acknowledgement', T + 'smart_mo_compile'): ('function', _KNOT),
     (T + 'smart_mo_compile', 'incremental_build.document_removals'): ('function', _KNOT),
-    # SCC of 4 modules, 7 edges
+    # SCC of 4 modules, 5 edges
     ('launcher', 'livehtml.watcher'): ('function', _COMPOSITION),
     ('launcher', 'resources.managed_command'): ('function', _COMPOSITION),
-    ('livehtml.watcher', 'resources.managed_command'): ('function', _COMPOSITION),
     ('livehtml.watcher', 'resources.sphinx_static_assets'): ('top', _COMPOSITION),
-    ('resources.managed_command', 'livehtml.watcher'): ('function', _COMPOSITION),
     ('resources.managed_command', 'resources.sphinx_static_assets'): ('top', _COMPOSITION),
     ('resources.sphinx_static_assets', 'launcher'): ('function', _COMPOSITION),
 }
@@ -176,7 +172,6 @@ _FORWARD = Entry('importer', 'C5', 'import the name from its owner, then delete 
 ALLOWED_FORWARDING = {
     ('ext.i18n_shards', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
     (T + 'prewarmed_sphinx', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
-    ('resources.managed_command', 'livehtml.watcher', 'GEOMETRY'): _FORWARD,
     (T + 'mihr_authoritative', 'ext.repeatable_builder', 'extract_repeatable_records'): _FORWARD,
 }
 # (module, argument as written): dynamic imports with a computed name, each external only.
@@ -190,8 +185,6 @@ ALLOWED_UNRESOLVED_DYNAMIC = {
 ORCHESTRATORS = {'livehtml.watcher': {'launcher'}, 'launcher': set()}  # orchestrator -> importers allowed
 # (importer, imported) -> entry.
 LAYER_BASELINE = {
-    ('resources.managed_command', 'livehtml.watcher'): Entry(
-        'resources', 'C5', 'resource geometry read from the watcher (cycle edge C9)'),
     ('resources.sphinx_static_assets', 'launcher'): Entry(
         'resources', 'C5', 'configure() re-resolves the launcher config (cycle edge C10)'),
     (T + 'mihr_multi_render', 'livehtml.serving'): Entry(
@@ -359,8 +352,8 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
-    'ALLOWED_FEEDBACK_EDGES': 7, 'CYCLE_EDGES': 32, 'ALLOWED_FORWARDING': 4, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 25, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'ALLOWED_FEEDBACK_EDGES': 6, 'CYCLE_EDGES': 30, 'ALLOWED_FORWARDING': 3, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'LAYER_BASELINE': 4, 'PRIVATE_BASELINE': 25, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }
 

@@ -7,16 +7,13 @@ commands. No idle scans, checksums or resource-manager invocations.
 from __future__ import annotations
 import contextlib
 from concurrent.futures import ThreadPoolExecutor
-import copy
 import importlib.util
 import json
 import os
 import queue
 import threading
 import time
-import xml.etree.ElementTree as ET
 from functools import partial
-from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
@@ -28,7 +25,7 @@ from common.constants import (
     DOCTREE_SUFFIX,
     COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
     MS_PER_SECOND, RST_SUFFIX,
-    SEARCH_INDEX_FILENAME,
+    SEARCH_INDEX_FILENAME, SHARED_ASSETS_DIRNAME,
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
 )
@@ -40,27 +37,28 @@ from translations import catalogue_capture, environment_authority
 from livehtml.source_snapshots import LiveSnapshots
 from translations.mihr_repository import MihrRepository
 from resources.prepared_tree import (
-    ROOT, MARKER, GeneratedStaticReport, PreparationReport, load_manifest, lock, managed_root,
-    marked_root, override_inventory, refresh_shared_images, refresh_shared_static, save_manifest, session,
+    ROOT, MARKER, STABLE_LAYOUT, STATIC_PUBLICATION, PreparationReport, is_english_preparation, lock,
+    managed_root, marked_root, refresh_shared_images, refresh_shared_static, reload_languages, save_manifest,
+    session,
 )
-from resources.resource_names import LOCK_FILENAME, SESSION_LOCK
-from resources.images import inventory, signature
+from resources.resource_names import (
+    IMAGES_DIR, LOCALE_IMAGE_DIRECTORIES, LOCK_FILENAME, MANUAL_IMAGES_DIR, SESSION_LOCK,
+)
+from resources.image_geometry import (
+    GEOMETRY, IMAGE_SUFFIXES, affected_documents, decode_geometry, image_delta, image_state, read_geometry,
+    save_geometry_changes, startup_geometry, touches_any,
+)
 from resources.generated_assets import language_codes
 from resources.static_assets import package_roots
 from resources.sphinx_static_assets import prepare_actual
-from livehtml.sphinx_documents import (
-    GEOMETRY, IMAGE_SUFFIXES, OWNER_SEPARATOR, REFS, GeometryField, GeometryKind,
-)
 from translations.compiler_receipt import SOURCE_SUFFIXES
 from translations.sphinx_ui import RENDER_TAGS
-from livehtml.reload_response import RELOAD
+from livehtml.reload_response import touch_reload_markers
 from livehtml.source_inventory import RECORD_VERSION, SourceInventory
 
 # Launcher commands served by this coordinator.
 LIVE = {LauncherCommand.LIVEHTML, LauncherCommand.LIVEALL, LauncherCommand.STOP}
 CONTROL = '.stage6-control'
-STABLE = '.stable-image-links-v1'
-IMAGES = IMAGE_SUFFIXES
 # Idle gap after which warm renderers discarded by a batch are primed again.
 PRIME_GAP_SECONDS = 0.25
 # Name of the stop request inside the control directory.
@@ -71,9 +69,6 @@ PARENT_DIRECTORY = '..'
 DIRECTORY_SUFFIX = '/'
 # Sphinx's own message catalogue below a language's LC_MESSAGES directory.
 SPHINX_CATALOGUE = 'sphinx.po'
-SHARED_IMAGES = 'shared/_images'
-# Image directories of one language (both accepted alias names).
-LOCALE_IMAGE_DIRECTORIES = ('_images', 'images')
 # Template sources end with '_t' (Sphinx's static template convention).
 TEMPLATE_NAME_SUFFIX = '_t'
 # Repository directories holding the build's own configuration and code.
@@ -88,16 +83,6 @@ DOCUMENT_CONFIGURATION_SUFFIXES = frozenset({'.py', '.html'})
 SOURCE_CONFIGURATION_SUFFIXES = frozenset({'.py', '.jinja', '.html', '.xml', '.rst', '.txt', '.inc'})
 # Sphinx's private static staging directories (never watched).
 ACTUAL_STATIC_PREFIX = '.actual-static-'
-# A geometry for a removed image (no file behind the name).
-MISSING_IMAGE = ('missing',)
-# SVG root attributes that affect rendered dimensions.
-SVG_GEOMETRY_ATTRIBUTES = ('width', 'height', 'viewBox', 'preserveAspectRatio')
-SVGZ_SUFFIX = '.svgz'
-SVG_SUFFIXES = frozenset({'.svg', SVGZ_SUFFIX})
-EXIF_ORIENTATION_TAG = 274
-# Positions in a cached raster geometry (kind, size, ...).
-GEOMETRY_KIND = 0
-GEOMETRY_SIZE = 1
 # Native watcher timing (milliseconds for watchfiles, seconds otherwise).
 WATCH_DEBOUNCE_MS = 300
 WATCH_STEP_MS = 50
@@ -119,9 +104,6 @@ SUCCESS_STATUS = 0
 SERVING_SOCKET_PREFIX = 'manual-view-'
 SERVING_SOCKET_PARENT = '/tmp'
 SERVING_SOCKET_NAME = 'control'
-# Resource preparation is produced by the English build, never by Sphinx.
-RESOURCE_PRODUCER = DEFAULT_LANGUAGE
-EXISTING_STATIC_PUBLICATION = 'existing-static'
 # Server options that could stop unrelated listeners.
 DESTRUCTIVE_SERVER_OPTIONS = frozenset({'--kill', '--restart', '--resume', '--reload'})
 SHARED_ASSETS_OFF = ('-D', 'shared_assets_enabled=0')
@@ -156,19 +138,6 @@ def _is_template(path):
     return path.name.endswith(TEMPLATE_NAME_SUFFIX)
 
 
-def _is_valid_resource_report(report, languages):
-    """Return whether the English producer prepared exactly *languages* without running Sphinx.
-
-    :param report: the resource-preparation report (``PreparationReport`` keys).
-    :param languages: the language codes the coordinator asked for, in order.
-    :returns: True when the producer, the Sphinx build count and the language list match.
-    :raises KeyError: when a required report key is missing.
-    """
-    return (report[PreparationReport.PRODUCER] == RESOURCE_PRODUCER
-            and report[PreparationReport.SPHINX_BUILD_CALLS] == 0
-            and report[PreparationReport.LANGUAGES] == languages)
-
-
 def below(path, parent):
     try: return path.relative_to(parent)
     except ValueError: return None
@@ -189,7 +158,7 @@ class Routing:
         self.repo, self.codes, self.roots = repo, codes, tuple(roots)
         layout = project_layout(repo)
         self.source, self.locale = layout.source_dir, layout.locale_root
-        self.image_roots = {self.source/'images':None}
+        self.image_roots = {self.source/MANUAL_IMAGES_DIR: None}
         self.static_roots = [repo/BUILD_FILES_DIRECTORY/'theme', *roots]
         self.config_roots = [p.parent for p in roots]
         spec = importlib.util.find_spec('sphinx')
@@ -215,9 +184,9 @@ class Routing:
                 rel=below(p,self.repo)
                 is_hidden_in_repository = rel is not None and any(_is_hidden_part(x) for x in rel.parts)
                 if is_hidden_in_repository: continue
-            if self._touches_any(p, self.image_roots):
+            if touches_any(p, self.image_roots):
                 b.resources.add(p); continue
-            if self._touches_any(p, self.static_roots):
+            if touches_any(p, self.static_roots):
                 b.resources.add(p)
                 if p.suffix in STATIC_CONFIGURATION_SUFFIXES or _is_template(p):
                     b.configuration=True
@@ -268,113 +237,6 @@ class Routing:
                 b.sources.add(source.as_posix())
         return b
 
-    @staticmethod
-    def _touches_any(path, roots):
-        """*path* lies below one of *roots*, or is a suffix-less ancestor of one."""
-        return any(below(path, root) is not None or (not path.suffix and below(root, path) is not None)
-                   for root in roots)
-
-
-def image_size(path):
-    """Dimension-affecting metadata; unknown formats conservatively invalidate."""
-    if not path.is_file(): return ('missing',)
-    try:
-        if path.suffix.lower() in SVG_SUFFIXES:
-            import gzip
-            with (gzip.open(path,'rb') if path.suffix.lower()==SVGZ_SUFFIX else path.open('rb')) as f:
-                root = next(ET.iterparse(f,events=('start',)))[1]
-            return (GeometryKind.SVG.value, *(root.attrib.get(k) for k in SVG_GEOMETRY_ATTRIBUTES))
-        from PIL import Image
-        with Image.open(path) as im:
-            dpi = im.info.get('dpi')
-            if dpi is not None:
-                dpi = tuple(map(float, dpi))
-                if not all(map(isfinite, dpi)):
-                    return None
-            return (GeometryKind.RASTER.value, im.size, dpi, im.getexif().get(EXIF_ORIENTATION_TAG))
-    except (OSError, ValueError, TypeError, ZeroDivisionError, SyntaxError, StopIteration, ImportError, ET.ParseError):
-        return None
-
-
-def freeze(value):
-    return tuple(freeze(x) for x in value) if isinstance(value,list) else value
-
-
-def geometry_paths(repo, root, codes):
-    result={(None,n):root/SHARED_IMAGES/n for n in load_manifest(root/'.images.json')}
-    for code in codes:
-        result.update({(code,n):p for n,p in override_inventory(repo,code,'_images').items()})
-    return result
-
-
-def geometry_key(owner,name):
-    return (owner or '')+OWNER_SEPARATOR+name
-
-
-def decode_geometry(record):
-    return {(owner or None,n):freeze(v[GeometryField.GEOMETRY])
-            for k,v in record.items() for owner,n in [k.split(OWNER_SEPARATOR,1)]}
-
-
-def _render_size(path, geometry):
-    is_raster = bool(geometry) and geometry[GEOMETRY_KIND] == GeometryKind.RASTER
-    if is_raster:
-        return geometry[GEOMETRY_SIZE]
-    from sphinx.util.images import get_image_size
-    return get_image_size(path)
-
-
-def _read_geometry(root):
-    try:
-        records = load_manifest(root / GEOMETRY)
-    except (json.JSONDecodeError, UnicodeError):
-        return {}
-    is_valid_manifest = isinstance(records, dict) and all(
-        _is_geometry_record(key, value) for key, value in records.items())
-    if not is_valid_manifest:
-        return {}
-    return records
-
-
-def _is_geometry_record(key, value):
-    """An owner-qualified key with a record whose geometry is None or a list."""
-    if OWNER_SEPARATOR not in key or not isinstance(value, dict) or GeometryField.GEOMETRY not in value:
-        return False
-    geometry = value[GeometryField.GEOMETRY]
-    return geometry is None or isinstance(geometry, list)
-
-
-def geometry_snapshot(repo, root, codes):
-    old = _read_geometry(root)
-    new = {key: value for key, value in old.items()
-           if _is_other_owner(key, codes)}
-    for (owner,name),path in geometry_paths(repo,root,codes).items():
-        key=geometry_key(owner,name); sig=signature(path)
-        previous = old.get(key, {})
-        if previous.get(GeometryField.SIGNATURE) == sig:
-            geometry = previous[GeometryField.GEOMETRY]
-            if GeometryField.RENDER_SIZE in previous:
-                new[key] = previous
-                continue
-        else:
-            geometry = image_size(path)
-        new[key] = {GeometryField.SIGNATURE: sig, GeometryField.GEOMETRY: geometry,
-                    GeometryField.RENDER_SIZE: _render_size(path, geometry)}
-    return old, new
-
-
-def _is_other_owner(key, codes):
-    """A language override record of a language outside *codes*."""
-    owner = key.split(OWNER_SEPARATOR, 1)[0]
-    return bool(owner) and owner not in codes
-
-
-def image_state(repo, root, codes, *, persist=False):
-    """Reuse saved headers by stat identity; no byte reads on warm startup."""
-    old, new = geometry_snapshot(repo, root, codes)
-    if persist: save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
-    return decode_geometry(new)
-
 
 def bootstrap_startup_environments(config, codes, shards, source, package_roots, *, startup):
     """Record each language's environment Git baseline once the startup generation has settled.
@@ -394,92 +256,6 @@ def bootstrap_startup_environments(config, codes, shards, source, package_roots,
     with warm_start.preserved(config, codes, source, package_roots):
         for code in codes:
             environment_authority.bootstrap(config, code, shards.get(code), startup=startup)
-
-
-def startup_geometry(repo, root, codes):
-    old, new = geometry_snapshot(repo, root, codes)
-    previous, current = decode_geometry(old), decode_geometry(new)
-    changes = {key: current.get(key, MISSING_IMAGE) for key in previous.keys() | current.keys()
-               if previous.get(key, MISSING_IMAGE) != current.get(key, MISSING_IMAGE)}
-    removed = {key for key, value in changes.items() if value == MISSING_IMAGE}
-    docs = affected_documents(root, codes, changes, removed, previous)
-    return current, docs, (old, json.loads(json.dumps(new)))
-
-
-def save_geometry_changes(root,router,paths,images):
-    # Image-event-only, not CSS/PO/RST or idle. Stat the affected names;
-    # for directory events the existing manager has already reconciled layout.
-    old = _read_geometry(root)
-    new = dict(old)
-    wanted=set()
-    for p in paths:
-        for src,code in router.image_roots.items():
-            if below(p,src) is None and (p.suffix or below(src,p) is None): continue
-            is_image_file = not p.is_dir() and p.suffix.lower() in IMAGES
-            if not is_image_file:
-                wanted.update((c,n) for c,n in images if c==code)
-            else: wanted.add((code,p.name))
-    if not wanted: return
-    for owner,name in wanted:
-        key=geometry_key(owner,name)
-        if owner is None: path=root/SHARED_IMAGES/name
-        else: path=next((router.locale/owner/k/name for k in LOCALE_IMAGE_DIRECTORIES if (router.locale/owner/k/name).is_file()),None)
-        if path is None or not path.is_file(): new.pop(key,None)
-        else:
-            geom=images.get((owner,name))
-            # Unknown metadata is not treated as equivalent.
-            new[key]={GeometryField.SIGNATURE:signature(path),GeometryField.GEOMETRY:geom,
-                      GeometryField.RENDER_SIZE: _render_size(path, geom)}
-    save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
-
-
-def image_delta(router, paths, previous, *, published_images=None):
-    """Read changed image headers only; expand directory events conservatively."""
-    changes={}; removed=set()
-    for src,code in router.image_roots.items():
-        relevant=[p for p in paths if Routing._touches_any(p, (src,))]
-        if not relevant: continue
-        needs_inventory = any(p.is_dir() or p.suffix.lower() not in IMAGES for p in relevant)
-        if needs_inventory:
-            current=inventory(src,flatten=code is None)
-            names=set(current)|{n for c,n in previous if c==code}
-        else:
-            current={p.name:p for p in relevant if p.is_file()}; names={p.name for p in relevant}
-        for n in names:
-            if code is not None:
-                # Respect both accepted alias directories on removal/rename.
-                candidates=[router.locale/code/k/n for k in LOCALE_IMAGE_DIRECTORIES]
-                p=next((p for p in candidates if p.is_file()),None)
-            elif published_images is not None:
-                p = published_images / n
-            else: p=current.get(n)
-            before=previous.get((code,n),MISSING_IMAGE); after=image_size(p) if p is not None else MISSING_IMAGE
-            is_changed = before != after or after is None
-            if is_changed:
-                changes[(code,n)]=after
-            if after==MISSING_IMAGE: removed.add((code,n))
-    return changes,removed
-
-
-def affected_documents(root, codes, changes, removed, previous=None):
-    previous = previous or {}
-    current = {**previous, **changes}
-    missing = MISSING_IMAGE
-    def effective(state, code, name):
-        own = state.get((code,name), missing)
-        return state.get((None,name),missing) if own == missing else own
-    result={c:set() for c in codes}
-    for code in codes:
-        refs=load_manifest(root/code/REFS)
-        for name in {n for _,n in changes}:
-            old,new = effective(previous,code,name),effective(current,code,name)
-            if new==missing:
-                if refs.get(name): print(f'STAGE6 unresolved image {code}/{name}: {refs[name]}',flush=True)
-                continue
-            is_changed = old != new or new is None
-            if is_changed:
-                result[code].update(refs.get(name,()))
-    return result
 
 
 class EventStream:
@@ -769,57 +545,37 @@ class Coordinator:
                         (code, new_resource_versions[code]) for code in possible)
                 report = None
                 if scoped_resources:
-                    if all(p.suffix.lower() in IMAGES for p in b.resources):
+                    if all(p.suffix.lower() in IMAGE_SUFFIXES for p in b.resources):
                         report = refresh_shared_images(self.router.repo, self.root, self.router.codes, b.resources)
                     else:
                         report = refresh_shared_static(self.router.repo, self.root, self.router.codes, b.resources)
                 if report is None:
-                    delta, removed = image_delta(self.router, b.resources, self.images)
+                    delta = image_delta(self.router.image_roots, self.router.locale, b.resources, self.images)
                     report = self.prepare()
                 else:
                     # Compare the bytes actually published. A later source edit
                     # belongs to the next native event.
-                    delta, removed = image_delta(self.router, b.resources, self.images,
-                                                 published_images=self.root/SHARED_IMAGES)
-                if not _is_valid_resource_report(report, list(self.router.codes)):
+                    delta = image_delta(self.router.image_roots, self.router.locale, b.resources, self.images,
+                                        published_images=self.root/SHARED_ASSETS_DIRNAME/IMAGES_DIR)
+                if not is_english_preparation(report, self.router.codes):
                     raise RuntimeError('Invalid resource preparation receipt')
                 print('STAGE6 resources '+json.dumps(report,sort_keys=True),flush=True)
-                has_non_image_resource = any(p.suffix.lower() not in IMAGES for p in b.resources)
+                has_non_image_resource = any(p.suffix.lower() not in IMAGE_SUFFIXES for p in b.resources)
                 if self.refresh_checksums is not None and has_non_image_resource:
                     self.refresh_checksums()
                 if delta:
-                    documents = affected_documents(self.root, self.router.codes, delta, removed, self.images)
+                    documents = affected_documents(self.root, self.router.codes, delta, self.images)
                     for code, changed in documents.items():
                         self.pending_documents[code].update(changed)
                     self.images.update(delta)
-                if report.get(PreparationReport.PUBLICATION) != EXISTING_STATIC_PUBLICATION:
+                if report.get(PreparationReport.PUBLICATION) != STATIC_PUBLICATION:
                     self.pending_geometry.update(b.resources)
                 # Override removal restores the shared resource; retain missing state.
                 if self.reload is not None:
                     self.reload()
                 else:
-                    codes = {code for code, info in report[PreparationReport.PER_LANGUAGE].items()
-                             if info[PreparationReport.LINKS_CHANGED]}
-                    has_shared_writes = any(info[PreparationReport.COPIED] or info[PreparationReport.REMOVED]
-                                            for info in report[PreparationReport.SHARED].values())
-                    if PreparationReport.RELOAD_LANGUAGES in report:
-                        codes.update(report[PreparationReport.RELOAD_LANGUAGES])
-                    elif has_shared_writes:
-                        codes.update(self.router.codes)
-                    generated = report.get(PreparationReport.GENERATED_STATIC)
-                    if isinstance(generated, dict):
-                        codes.update(code for code, info in generated.items() if info[GeneratedStaticReport.GENERATED_WRITES])
-                    for path in b.resources:
-                        relative = below(path, self.router.locale)
-                        is_language_path = (relative is not None and bool(relative.parts)
-                                            and relative.parts[0] in self.router.codes)
-                        if is_language_path:
-                            codes.add(relative.parts[0])
-                    for code in sorted(codes):
-                        marker = self.root/code/RELOAD
-                        if marker.is_symlink():
-                            raise ValueError('Linked resource reload marker')
-                        marker.touch()
+                    codes = reload_languages(report, self.router.codes, self.router.locale, b.resources)
+                    touch_reload_markers(self.root, codes)
                     if new_resource_versions:
                         # A retry may discover no new writes. Keep the earlier
                         # obligation unless this attempt actually changed resources.
@@ -927,7 +683,8 @@ class Coordinator:
                     finish(c, sources, run(c, files, sources, doc_changes))
             self.commit_sources()
             if self.pending_geometry:
-                save_geometry_changes(self.root, self.router, self.pending_geometry, self.images)
+                save_geometry_changes(self.root, self.router.image_roots, self.router.locale, self.pending_geometry,
+                                      self.images)
                 self.pending_geometry.clear()
             if self.maintenance is not None:
                 if self.snapshots is not None:
@@ -993,13 +750,6 @@ def request_stop(repo, build_root=None):
         (control/STOP_REQUEST).touch()
         print('Stage 6 stop requested; active build will finish before shutdown',flush=True)
         return 0
-
-
-def select_live(args,repo):
-    from resources.managed_command import select
-    probe=copy.copy(args);probe.command='resources'
-    select(probe,repo,True);args.build_root=probe.build_root
-    return True
 
 
 class LanguageRenders:
@@ -1660,7 +1410,7 @@ def run_live(args,config,launcher):
         if control.is_symlink(): raise ValueError('Linked control directory')
         control.mkdir(exist_ok=True)
         stop=control/STOP_REQUEST; stop.unlink(missing_ok=True)
-        stable=root/STABLE
+        stable=root/STABLE_LAYOUT
         if stable.is_symlink(): raise ValueError('Linked stable layout marker')
         if not stable.exists(): stable.touch()
         roots=package_roots()
@@ -1754,13 +1504,13 @@ def run_live(args,config,launcher):
                     verified = all(verified_search_seed(config, code) for code in codes)
                 launcher.announce(config,write=True)
                 if verified:
-                    current = decode_geometry(_read_geometry(root))
+                    current = decode_geometry(read_geometry(root))
                     includes = read_includes(config.for_language(DEFAULT_LANGUAGE).doctree_dir)
                     compiled_includes.update(dict.fromkeys(codes, includes))
                     print('STAGE6 startup verified; build stages skipped', flush=True)
                 else:
                     report=prepare()
-                    if not _is_valid_resource_report(report, codes): raise RuntimeError('Invalid startup resource receipt')
+                    if not is_english_preparation(report, codes): raise RuntimeError('Invalid startup resource receipt')
                     print('STAGE6 startup resources '+json.dumps(report,sort_keys=True),flush=True)
                     current, docs, geometry = startup_geometry(repo, root, codes)
                     search_updates = {}
