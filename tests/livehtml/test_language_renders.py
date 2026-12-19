@@ -10,21 +10,27 @@ for which warm renderers a batch keeps.
 CP8 C4d: the previous version an edit needs is each language's entry in
 ``LanguageRenders.rendered_sources``, kept by the watcher across renderer
 restarts, and the saved source is the watcher's one capture of the batch.
+CP8 C4e: with environment Git, a page's first edit after a restart takes it
+from the language's exact startup snapshot in the private MIHR repository.
 """
 
 import os
 from pathlib import Path
+import shutil
 import time
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
 from livehtml import watcher  # pyright: ignore
+from livehtml.source_snapshots import LiveSnapshots  # pyright: ignore
 from livehtml.source_inventory import SourceInventory  # pyright: ignore
 from livehtml.watcher import LanguageRenders, SearchUpdate  # pyright: ignore
 from translations import catalogue_capture  # pyright: ignore
 from translations import environment_authority, pending_invalidations, smart_mo_compile  # pyright: ignore
 from translations.catalogue_capture import Capture  # pyright: ignore
+from translations.mihr_repository import MihrRepository  # pyright: ignore
 
 DOC = 'interface/selecting'
 NAME = f'{DOC}.rst'
@@ -324,9 +330,10 @@ def test_without_a_previous_version_the_edit_is_not_attempted(session, capsys):
 def test_startup_reads_every_english_page_once_for_all_languages(session, environment_git):
     """CP8 C4d, tests 8 and Q1: one read per page, shared by every language, as an observed source.
 
-    Environment Git does not change the population yet (C4e replaces it
-    there). A page saved since its inventory version, and a source that is
-    not a page, are not kept.
+    The population itself does not depend on environment Git; ``run_live``
+    runs it only without it (CP8 C4e: with it, ``bind_startup_snapshots``).
+    A page saved since its inventory version, and a source that is not a
+    page, are not kept.
     """
     renders, events = session
     renders.config.environment_git = environment_git
@@ -408,3 +415,123 @@ def test_a_page_saved_during_another_batchs_render_loses_its_previous_version(se
     renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
     save(renders, new=revise(renders.page, 'P, saved again.\n'))
     assert renderer.sent == []  # not sent v1: rendered natively
+
+
+needs_git = pytest.mark.skipif(shutil.which('git') is None, reason='Git is required for the private store')
+
+
+@pytest.fixture
+def restart(session, tmp_path_factory):
+    """Start a session again with environment Git: ``restart(during_startup=None)`` -> ``(repository, bound)``.
+
+    The association is empty, as after a restart. The startup inputs are
+    staged, *during_startup* runs (while the startup generation renders), the
+    startup records are queued, and every page is bound to the exact startup
+    snapshots with its version before *during_startup* (``warm.inputs``).
+    """
+    renders, events = session
+    config = renders.config  # the environment Git baselines are another test's (environment_git stays False)
+    config.project_root, config.build_root = renders.root, renders.root
+    config.path_for_private_git_livehtml = tmp_path_factory.mktemp('private').resolve()
+    repository = MihrRepository(config.path_for_private_git_livehtml, config.project_root)
+    lines, sessions = [], []
+
+    def start(during_startup=None):
+        live = LiveSnapshots(config, repository, log=lambda line, **_: lines.append(line))
+        sessions.append(live)
+        renders.snapshots = live
+        for code in renders.codes:
+            renders.rendered_sources[code].clear()
+        versions = {NAME: catalogue_capture.signature(renders.page)}
+        handles = live.begin(renders.codes)
+        if during_startup is not None:
+            during_startup()
+        live.published(handles, renders.codes, startup=True)
+        return repository, renders.bind_startup_snapshots(SourceInventory(config.source_dir, versions))
+
+    yield start
+    for live in sessions:
+        live.close()
+
+
+@needs_git
+def test_the_first_edit_after_a_restart_reads_the_startup_snapshot_once(session, restart):
+    """CP8 C4e, test 7: the previous version after a restart is the startup commit's; Git is read once.
+
+    The first edit is sent the page as the language's exact startup snapshot
+    holds it, captured under its startup version, observed (no startup state
+    proves a MIHR publication). The second edit is sent the first edit's
+    capture, from the association: no second Git read.
+    """
+    renders, events = session
+    startup = renders.new  # the page the startup generation rendered
+    repository, bound = restart()
+    assert bound == ['en', 'fr', 'vi']
+    assert all(renders.startup_sources[code] == {NAME: startup.signature} for code in renders.codes)
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
+    with patch.object(repository, 'blob', wraps=repository.blob) as blob:
+        v2 = revise(renders.page, 'Edited after the restart.\n')
+        save(renders, new=v2)
+        (old, new, old_published), = renderer.sent
+        assert (old.data, old.signature, old_published, new) == (startup.data, startup.signature, False, v2)
+        assert old.read_ns > startup.read_ns and not old.racy()
+        assert blob.call_count == 1
+        assert renders.rendered_sources['vi'][NAME] == (v2, True) and NAME not in renders.startup_sources['vi']
+        v3 = revise(renders.page, 'Edited again.\n')
+        save(renders, new=v3)
+        assert renderer.sent[1] == (v2, v3, True)
+        assert blob.call_count == 1
+    assert renders.startup_sources['fr'] == {NAME: startup.signature}  # each language binds its own
+
+
+@needs_git
+def test_a_startup_snapshot_that_was_not_exact_gives_a_native_first_edit(session, restart, capsys):
+    """CP8 C4e, test 7: a language whose startup inputs changed during startup has no startup snapshot.
+
+    vi's catalogue (also fr's in this fixture) is saved while the startup
+    generation renders, so their startup snapshots are not exact: their first
+    edit is not attempted and renders natively. English stays bound.
+    """
+    renders, events = session
+    po = renders.config.for_language('vi').po_path
+    repository, bound = restart(during_startup=lambda: po.write_text('saved during startup', encoding='utf-8'))
+    assert bound == ['en']
+    assert renders.startup_sources['vi'] == renders.startup_sources['fr'] == {}
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
+    with patch.object(repository, 'blob', wraps=repository.blob) as blob:
+        save(renders, new=revise(renders.page, 'Edited after the restart.\n'))
+    assert renderer.sent == [] and blob.call_count == 0
+    assert 'MIHR English edit not attempted for vi: no previous source' in capsys.readouterr().out
+
+
+@needs_git
+def test_a_page_saved_during_another_batchs_render_loses_its_startup_binding(session, restart):
+    """Review of 97957bdf2, B1, for the startup bindings (CP8 C4e).
+
+    Page P is saved while another batch's page Q renders in vi; that render
+    may read P's new bytes, so P's startup snapshot no longer names what vi's
+    doctree holds. P's binding is dropped and its next save renders natively
+    without a Git read; another language's binding stays.
+    """
+    renders, events = session
+    source = renders.config.source_dir
+    q = revise(source / 'other.rst', 'Q, saved.\n')
+    doctrees = renders.config.for_language('vi').doctree_dir
+    for compiled in (doctrees / 'other.doctree', renders.root / 'shards' / 'other.mo'):
+        compiled.write_text('x', encoding='utf-8')  # Q is compiled: a source-only batch
+    repository, bound = restart()
+    assert NAME in renders.startup_sources['vi']
+    run_child = renders.run_child
+
+    def native_render_while_p_is_saved(argv, env, check=False):
+        renders.page.write_text('P, saved during the render of Q.\n', encoding='utf-8')
+        return run_child(argv, env, check)
+
+    renders.run_child = native_render_while_p_is_saved
+    renders.build('vi', None, sources=['other.rst'], captures={'other.rst': q})
+    assert NAME not in renders.startup_sources['vi'] and NAME in renders.startup_sources['fr']
+    renders.run_child = run_child
+    renders.edit_renderers['vi'] = renderer = Renderer(events, 0)
+    with patch.object(repository, 'blob', wraps=repository.blob) as blob:
+        save(renders, new=revise(renders.page, 'P, saved again.\n'))
+    assert renderer.sent == [] and blob.call_count == 0

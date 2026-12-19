@@ -59,7 +59,10 @@ class Staged:
     ``index`` holds the English sources (this language's private copy of the
     batch's one English staging); ``data`` is the catalogue's exact bytes and
     ``signature`` the file identity they were read under. They stay in memory
-    until the snapshot is durably recorded.
+    until the snapshot is durably recorded. ``started`` is when the capture
+    began (``time.perf_counter``); ``read_ns`` the wall-clock time
+    (``time.time_ns``) just after the English sources were staged, by which
+    Git had read every byte the index names.
     """
 
     code: str
@@ -68,6 +71,7 @@ class Staged:
     data: bytes | None
     signature: tuple[int, ...] | None
     started: float
+    read_ns: int
 
 
 class LiveSnapshots:
@@ -90,23 +94,30 @@ class LiveSnapshots:
     concurrently and the repository's per-language locks keep their indexes
     and refs apart. ``begin``/``published``/``abandon``/``close`` are called
     from the coordinator thread only. A Git failure is logged and never fails
-    a batch; the coordinator's pending state stays authoritative.
+    a batch; the coordinator's pending state stays authoritative. The startup
+    snapshots (``_startup``) are written by the queue threads and read only
+    after :meth:`exact_startup` drained them, on the main thread, before the
+    coordinator starts; :meth:`startup_source` then reads them unchanged.
     """
 
-    def __init__(self, config: 'MultiLanguageBuildConfig', repository: MihrRepository | None = None,
+    def __init__(self, config: 'MultiLanguageBuildConfig', repository: MihrRepository,
                  log: Callable[..., None] = print):
-        """Record *config*'s languages in *repository* (the composition root's; a new handle if ``None``).
+        """Record *config*'s languages in *repository*, the composition root's one handle (CP8 C4e).
 
         ``print`` is this tooling's log channel: watcher output is parsed by
         the acceptance tools.
         """
         self.config = config
-        self.repository = repository or MihrRepository(config.path_for_private_git_livehtml, config.project_root)
+        self.repository = repository
         self.build = build_key(config.build_root)
         self.sources = source_paths(config)
         self.log = log
         self.capture = ThreadPoolExecutor(CAPTURE_WORKERS, thread_name_prefix='mihr-capture')
         self.queues: dict[str, ThreadPoolExecutor] = {}
+        # Each language's exact startup snapshot, ``(commit, read_ns)``: written
+        # by the language's queue thread (``_persist``) and read only after
+        # ``exact_startup`` drained every queue.
+        self._startup: dict[str, tuple[str, int]] = {}
 
     def begin(self, codes: Iterable[str]) -> dict[str, Staged]:
         """Capture each language's exact inputs; call before rendering.
@@ -134,6 +145,7 @@ class LiveSnapshots:
             shared = self.repository.stage(DEFAULT_LANGUAGE, self.sources)
         except Exception as exc:  # noqa: BLE001 - a record, never a batch failure
             failure = exc
+        read_ns = time.time_ns()
         handles = {}
         try:
             for code, future in reads.items():
@@ -146,7 +158,7 @@ class LiveSnapshots:
                 if index is None:
                     self.log(f'MIHR repository could not capture {code}: {error}', flush=True)
                     continue
-                handles[code] = Staged(code, index, catalogue, data, signature, started)
+                handles[code] = Staged(code, index, catalogue, data, signature, started, read_ns)
         finally:
             if shared is not None:
                 shared.unlink(missing_ok=True)
@@ -165,12 +177,17 @@ class LiveSnapshots:
         capture = catalogue_capture.read(Path(self.config.project_root) / catalogue)
         return catalogue, capture.data, capture.signature
 
-    def published(self, handles: dict[str, Staged], codes: Iterable[str]) -> None:
-        """Queue the durable record of languages whose generation is visible."""
+    def published(self, handles: dict[str, Staged], codes: Iterable[str], *, startup: bool = False) -> None:
+        """Queue the durable record of languages whose generation is visible.
+
+        With *startup*, the records of the session's startup generation: each
+        one that is exact is kept as the language's startup snapshot
+        (:meth:`exact_startup`).
+        """
         visible = time.perf_counter()
         for code in codes:
             if code in handles:
-                self._queue(handles.pop(code), visible)
+                self._queue(handles.pop(code), visible, startup)
 
     def abandon(self, handles: dict[str, Staged]) -> None:
         """A failed batch: record its snapshots as observed, not published."""
@@ -178,11 +195,12 @@ class LiveSnapshots:
             self._queue(staged, None)
         handles.clear()
 
-    def _queue(self, staged: Staged, visible: float | None) -> None:
+    def _queue(self, staged: Staged, visible: float | None, startup: bool = False) -> None:
+        """Queue :meth:`_persist` of *staged* on its language's single-thread queue (batch order)."""
         queue = self.queues.get(staged.code)
         if queue is None:
             queue = self.queues[staged.code] = ThreadPoolExecutor(1, thread_name_prefix=f'mihr-{staged.code}')
-        queue.submit(self._persist, staged, visible)
+        queue.submit(self._persist, staged, visible, startup)
 
     def _inputs_unchanged(self, staged: Staged) -> bool:
         if staged.catalogue is not None:
@@ -194,7 +212,14 @@ class LiveSnapshots:
                 return False
         return self.repository.unchanged(staged.index, self.sources)
 
-    def _persist(self, staged: Staged, visible: float | None) -> None:
+    def _persist(self, staged: Staged, visible: float | None, startup: bool = False) -> None:
+        """Commit *staged* as observed; publish it only if its inputs were unchanged until *visible*.
+
+        Runs on the language's queue thread. *visible* is ``None`` for a
+        failed batch. With *startup*, an exact snapshot is also kept as the
+        language's startup snapshot (:meth:`exact_startup`). A failure is
+        logged; the staged index copy is always removed.
+        """
         code = staged.code
         try:
             is_exact = visible is not None and self._inputs_unchanged(staged)
@@ -208,6 +233,8 @@ class LiveSnapshots:
             is_already_published = self.repository.state(code, self.build)[STATE_PUBLISHED] == commit
             if not is_already_published:
                 self.repository.publish(code, commit, build=self.build)
+            if startup:
+                self._startup[code] = (commit, staged.read_ns)
             done = time.perf_counter()
             self.log(f'MIHR durable acknowledgement {code} {commit[:SHORT_COMMIT_LENGTH]} created={created} '
                      f'visible_to_durable_ms={(done - visible) * MS_PER_SECOND:.1f} '
@@ -231,6 +258,39 @@ class LiveSnapshots:
         """Wait until every queued snapshot is durably recorded."""
         for queue in list(self.queues.values()):
             queue.submit(lambda: None).result()
+
+    def exact_startup(self) -> list[str]:
+        """Wait until the startup records are durable, then name the languages whose startup snapshot was exact.
+
+        CP8 C4e, owner decision Q2: the watcher waits for the startup records
+        before serving, so that the first English edit of each language can
+        take its previous version from Git (:meth:`startup_source`). A
+        startup snapshot is exact when its inputs were still the staged ones
+        once the startup generation was visible (the same check that moves
+        the published ref); one that was not leaves the language without a
+        startup snapshot.
+
+        Main thread, before the coordinator starts. :meth:`drain` waits on
+        each language's queue, so the queue threads' writes of the startup
+        snapshots happen before this read.
+        """
+        self.drain()
+        return sorted(self._startup)
+
+    def startup_source(self, code: str, name: str, signature: tuple[int, ...]) -> catalogue_capture.Capture:
+        """English source *name* as *code*'s exact startup snapshot holds it, captured under *signature*.
+
+        *name* is relative to the source directory; *signature* is the
+        version the caller knows these bytes had (the trusted inventory's
+        startup version). The capture's read time is the snapshot's
+        ``read_ns``. One Git read (``MihrRepository.blob``).
+
+        :raises KeyError: *code* has no exact startup snapshot (:meth:`exact_startup`).
+        :raises RuntimeError: Git could not read the source from the commit.
+        """
+        commit, read_ns = self._startup[code]
+        path = (Path(self.config.source_dir).relative_to(Path(self.config.project_root)) / name).as_posix()
+        return catalogue_capture.Capture(self.repository.blob(commit, path), tuple(signature), read_ns)
 
     def close(self) -> None:
         """Finish queued records, stop the workers, then compact (session end)."""

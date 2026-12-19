@@ -38,6 +38,7 @@ from livehtml.serving import ServingOperation, render_settled, serving_call, ver
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
 from translations import catalogue_capture, environment_authority
 from livehtml.source_snapshots import LiveSnapshots
+from translations.mihr_repository import MihrRepository
 from resources.prepared_tree import (
     ROOT, MARKER, GeneratedStaticReport, PreparationReport, load_manifest, lock, managed_root,
     marked_root, override_inventory, refresh_shared_images, refresh_shared_static, save_manifest, session,
@@ -1032,21 +1033,32 @@ class LanguageRenders:
     before the coordinator starts, by :meth:`observe_english_sources` on
     the main thread. Parallel builds (``Coordinator``) are catalogue-only
     and touch no entry. Captures are immutable. No lock is needed.
+
+    With environment Git, *snapshots* is the session's ``LiveSnapshots``
+    and ``startup_sources[code][name]`` is the startup version of English
+    page *name* while language *code*'s exact startup snapshot still holds
+    the version its environment read (CP8 C4e,
+    :meth:`bind_startup_snapshots`): the previous version of the page's
+    first edit, read from Git then. ``startup_sources`` follows the same
+    thread rule as ``rendered_sources``, and a name is in at most one of
+    the two.
     """
 
     def __init__(self, *, config, launcher, codes, root, endpoint, run_child, descriptors=(), fast, mihr,
-                 english, quiet, read_includes, environment_shards=None):
+                 english, quiet, read_includes, environment_shards=None, snapshots=None):
         self.config, self.launcher, self.codes, self.root = config, launcher, codes, root
         self.endpoint, self.run_child, self.descriptors = endpoint, run_child, descriptors
         self.fast, self.mihr, self.english, self.quiet = fast, mihr, english, quiet
         self.read_includes = read_includes
         self.environment_shards = environment_shards or {}
+        self.snapshots = snapshots
         self.startup_search = True
         self.compiled_includes = {}
         self.compilers = {}
         self.renderers = {}
         self.edit_renderers = {}  # English edits of a translated language (ENGLISH-RST §6h)
         self.rendered_sources = {code: {} for code in codes}
+        self.startup_sources = {code: {} for code in codes}
         # Environment Git baselines left behind by English edits, refreshed
         # at idle (never during a save) or at shutdown: a code's due time.
         self.baseline_due = {}
@@ -1064,9 +1076,9 @@ class LanguageRenders:
         page is kept only if it still has its inventory version; a save
         meanwhile is a batch of its own. The entries are observed
         (``published`` False), so the renderer applies the clock floor.
-        With environment Git on the same population runs for now; C4e
-        replaces it there with the language's MIHR Git startup commit.
-        Main thread, before the coordinator starts.
+        Without environment Git only: with it, :meth:`bind_startup_snapshots`
+        reads nothing at startup (CP8 C4e). Main thread, before the
+        coordinator starts.
         """
         captures = {}
         for name, record in sorted(inventory.files.items()):
@@ -1081,6 +1093,44 @@ class LanguageRenders:
         for code in self.codes:
             self.rendered_sources[code].update((name, (capture, False)) for name, capture in captures.items())
         return len(captures)
+
+    def bind_startup_snapshots(self, inventory) -> list[str]:
+        """Bind every English page to each language's exact startup snapshot; the languages bound.
+
+        CP8 C4e, with environment Git, in place of
+        :meth:`observe_english_sources`: no page is read at startup.
+        ``LiveSnapshots.exact_startup`` waits for the startup records (owner
+        decision Q2) and names the languages whose startup snapshot was
+        exact. Each page is bound with its version in the trusted *inventory*
+        (``SourceInventory`` at startup, whose versions every language's
+        environment was verified to have read). The binding is sound:
+        ``run_live`` stages the startup inputs before ``warm.inputs`` takes
+        those versions; a trusted inventory means no version changed during
+        startup (the verified warm receipt, or its stable re-check after
+        the startup render); and exactness proves the working files still
+        held the staged bytes once the startup generation was visible. So
+        the commit holds the bytes of that version. A page's first edit then
+        reads its previous version from Git, once (``build``); a language
+        without an exact startup snapshot renders its first edits natively.
+
+        Provenance: the previous version is *observed* (``published``
+        False), never *published*. Published means that this language's MIHR
+        publication set the page's read time to the capture's own
+        modification time, which is what lets ``publish_edit`` compare with
+        no clock floor. A startup commit proves which bytes the language
+        rendered, not who set the read time (native Sphinx at any clock
+        tick, or MIHR in an earlier session), so nothing at startup proves a
+        publication, and the clock floor applies. A page MIHR published
+        just before the restart is then refused once and renders natively.
+
+        Main thread, before the coordinator starts.
+        """
+        codes = self.snapshots.exact_startup()
+        pages = {name: tuple(record[RECORD_VERSION]) for name, record in inventory.files.items()
+                 if name.endswith(RST_SUFFIX)}
+        for code in codes:
+            self.startup_sources[code] = dict(pages)
+        return codes
 
     def discard_renderer(self, code, *, edits=True):
         for owned in (self.renderers, self.edit_renderers) if edits else (self.renderers,):
@@ -1297,9 +1347,19 @@ class LanguageRenders:
                 # a failed render may have read it, and a success replaces it.
                 rendered = self.rendered_sources[code]
                 prior_sources = {name: rendered.pop(name) for name in sources if name in rendered}
+                bound = self.startup_sources[code]
+                startup_versions = {name: bound.pop(name) for name in sources if name in bound}
                 captures = captures or {}
                 edited = sources[0] if len(sources) == 1 else None
                 old, old_published = prior_sources.get(edited, (None, False))
+                if edited in startup_versions:
+                    # The first edit since startup: the version this language's
+                    # exact startup snapshot holds, read from Git once, observed
+                    # (bind_startup_snapshots).
+                    try:
+                        old = self.snapshots.startup_source(code, edited, startup_versions[edited])
+                    except Exception as exc:  # noqa: BLE001 - the page renders natively
+                        print(f'MIHR English previous version unavailable for {code} {edited}: {exc}', flush=True)
                 new = captures.get(edited)
                 render_started_ns = time.time_ns()
                 # A cold retry may rediscover sources, but it must prove
@@ -1442,19 +1502,23 @@ class LanguageRenders:
 
         Only *code*'s entries: a language's environment is read and written
         only by its own ``build``, which keeps the per-language thread rule
-        of ``rendered_sources``.
+        of ``rendered_sources``. The startup bindings (``startup_sources``,
+        CP8 C4e) are dropped by the same rule: a page whose file no longer has
+        its startup version may have been read as other bytes.
         """
         try:
             yield
         finally:
-            rendered = self.rendered_sources[code]
-            for name, (capture, _) in list(rendered.items()):
+            rendered, bound = self.rendered_sources[code], self.startup_sources[code]
+            versions = {name: capture.signature for name, (capture, _) in rendered.items()} | bound
+            for name, version in versions.items():
                 try:
-                    is_unchanged = catalogue_capture.signature(self.config.source_dir / name) == capture.signature
+                    is_unchanged = catalogue_capture.signature(self.config.source_dir / name) == version
                 except (OSError, ValueError):
                     is_unchanged = False
                 if not is_unchanged:
-                    del rendered[name]
+                    rendered.pop(name, None)
+                    bound.pop(name, None)
 
     def _is_rendered_capture(self, capture, name, render_started_ns) -> bool:
         """Whether a successful render read *capture* of source *name*: its new previous version.
@@ -1642,17 +1706,22 @@ def run_live(args,config,launcher):
                     else:
                         asset_checksums.pop(code, None)
 
+        # One private MIHR repository per installation, one handle per
+        # session: the snapshots record each language's inputs and give the
+        # previous version of a page's first English edit (CP8 C4e).
+        snapshots = (LiveSnapshots(config, MihrRepository(config.path_for_private_git_livehtml, config.project_root))
+                     if config.environment_git else None)
         renders = LanguageRenders(config=config, launcher=launcher, codes=codes, root=root, endpoint=endpoint,
                                   run_child=run_child, descriptors=descriptors, fast=fast, mihr=mihr,
                                   english=english, quiet=args.quiet,
-                                  read_includes=read_includes, environment_shards=environment_shards)
+                                  read_includes=read_includes, environment_shards=environment_shards,
+                                  snapshots=snapshots)
         invalidate_warm, prime = renders.invalidate_warm, renders.prime
         build, publish_search = renders.build, renders.publish_search
         compiled_includes, asset_checksums = renders.compiled_includes, renders.asset_checksums
         needs_prime, baseline_due = renders.needs_prime, renders.baseline_due
         server=None
         coordinator = None
-        snapshots = None
         startup_snapshots = {}
         # A due baseline is refreshed at shutdown only after a clean exit, never
         # from an environment a failed or interrupted batch may have left.
@@ -1664,10 +1733,9 @@ def run_live(args,config,launcher):
             # normal debounce limit still applies to a burst of notifications.
             with EventStream(routing, step=FAST_WATCH_STEP_MS if fast else WATCH_STEP_MS) as events:
                 import incremental_build.warm_start as warm
-                if config.environment_git:
-                    # One private MIHR repository per installation: capture
-                    # the exact startup inputs before anything renders.
-                    snapshots = LiveSnapshots(config)
+                if snapshots is not None:
+                    # Capture the exact startup inputs before anything renders
+                    # (and before warm.inputs takes the source versions).
                     startup_snapshots = snapshots.begin(codes)
                 source_links = set()
                 source_signatures = {}
@@ -1727,7 +1795,7 @@ def run_live(args,config,launcher):
                     bootstrap_startup_environments(config, codes, environment_shards, source, roots,
                                                    startup=renders.startup_search)
                     # The startup generation is visible: record it durably.
-                    snapshots.published(startup_snapshots, codes)
+                    snapshots.published(startup_snapshots, codes, startup=True)
                 renders.startup_search = False
                 if fast:
                     if verified and not source_links:
@@ -1739,10 +1807,16 @@ def run_live(args,config,launcher):
                 is_trusted_inventory = verified and not source_links
                 inventory = SourceInventory(config.source_dir, source_signatures) if is_trusted_inventory else None
                 if english and inventory is not None:
-                    observed_started = time.perf_counter()
-                    observed = renders.observe_english_sources(inventory)
-                    print(f'STAGE6 English sources observed: {observed} pages, '
-                          f'{(time.perf_counter() - observed_started) * MS_PER_SECOND:.0f} ms', flush=True)
+                    population_started = time.perf_counter()
+                    if snapshots is not None:
+                        bound = renders.bind_startup_snapshots(inventory)
+                        print(f'STAGE6 MIHR startup records drained: exact {",".join(bound) or "none"} of '
+                              f'{len(codes)} languages, '
+                              f'{(time.perf_counter() - population_started) * MS_PER_SECOND:.0f} ms', flush=True)
+                    else:
+                        observed = renders.observe_english_sources(inventory)
+                        print(f'STAGE6 English sources observed: {observed} pages, '
+                              f'{(time.perf_counter() - population_started) * MS_PER_SECOND:.0f} ms', flush=True)
                 compacts_environment_git = config.environment_git
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
                                           source_inventory=inventory,

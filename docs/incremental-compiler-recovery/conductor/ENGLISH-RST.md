@@ -313,8 +313,17 @@ the consolidation audit.
   - Startup (owner decision Q1): with a trusted inventory and the adapter
     on, the watcher reads every English page once after startup settles
     (`LanguageRenders.observe_english_sources`), as observed entries for
-    every language. Environment Git on does the same until C4e replaces it
-    with the language's MIHR Git startup commit.
+    every language. With environment Git (CP8 C4e, owner decision Q2) no
+    page is read: the watcher waits for the startup records
+    (`LiveSnapshots.exact_startup`) and binds every page, with its inventory
+    version, to each language whose startup snapshot was exact
+    (`LanguageRenders.bind_startup_snapshots`). A page's first edit reads its
+    previous version from that commit once (`LiveSnapshots.startup_source`),
+    as an observed capture: the commit proves the bytes, not who set the
+    read time. A render drops a binding whose file changed, as it drops an
+    entry. A language whose startup snapshot was not exact renders its first
+    edits natively. The English tree is staged once per batch and copied for
+    each language (C4f).
   - The clock-floor rule moved to `mihr_english._cached_doctree_is_capture`:
     an observed capture must not be racy and its modification time must be
     older than Sphinx's read by more than a tick, with the floor; a capture
