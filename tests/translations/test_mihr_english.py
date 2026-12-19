@@ -390,3 +390,26 @@ def test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result(t
     for name in ('page.html', 'searchindex.js'):
         assert (out / name).read_bytes() == (reference / 'html' / name).read_bytes(), name
     assert records(root) == records(reference)  # in native incremental order too
+
+
+def test_startup_captures_leave_a_page_saved_within_a_clock_tick_of_sphinx_read(tmp_path):
+    """Review of 2b59f799b: the clock floor stays for captures compared with another process's read time."""
+    import os
+    from types import SimpleNamespace
+
+    from translations.prewarmed_sphinx import _english_captures  # pyright: ignore
+
+    pages = {}
+    for name in ('close', 'far'):
+        path = tmp_path / f'{name}.rst'
+        path.write_text('Text.\n', encoding='utf-8')
+        pages[name] = path
+    time.sleep(CLOCK_TICK)
+    stamp = time.time_ns() - 2 * 10**9
+    for path in pages.values():
+        os.utime(path, ns=(stamp + 7, stamp + 7))
+    time.sleep(CLOCK_TICK)  # the change time set by utime
+    read_us = {'close': -(-(stamp + 7 + 5_000_000) // 1_000),  # Sphinx read 5 ms after the save
+               'far': -(-(stamp + 7 + 500_000_000) // 1_000)}  # and 500 ms after
+    env = SimpleNamespace(found_docs=set(pages), all_docs=read_us, doc2path=lambda doc: str(pages[doc]))
+    assert sorted(_english_captures(SimpleNamespace(srcdir=str(tmp_path), env=env))) == ['far']

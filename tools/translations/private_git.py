@@ -18,7 +18,7 @@ import stat
 import time
 import typing
 
-from common.durability import sync_fd
+from common.durability import sync_directory, sync_fd
 
 
 ZERO = '0' * 40
@@ -48,11 +48,11 @@ def file_identity(folder: Path) -> list:
 
 
 def fsync_path(path: Path | int | typing.IO, *, directory: bool = False) -> None:
-    """``fsync`` a file or directory without following a symbolic link."""
-    flags = os.O_RDONLY | os.O_NOFOLLOW
+    """Sync a file or directory without following a symbolic link (directories: ``durability.sync_directory``)."""
     if directory:
-        flags |= os.O_DIRECTORY
-    fd = os.open(path, flags)
+        sync_directory(path, nofollow=True)
+        return
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     try:
         sync_fd(fd)
     finally:

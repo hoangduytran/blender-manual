@@ -35,10 +35,12 @@ import errno
 import fcntl
 import os
 import time
+import traceback
 
 ENV_DURABILITY = 'BF_DURABILITY'
 # Opt-in diagnostics: a file to which every sync appends one line
-# ("<ns> <pid> <policy> <ms>"), to count syncs per save (review of 8cf1ce807).
+# ("<ns> <pid> <policy> <ms> <call site>"), to count syncs per save and find
+# where they come from (review of 8cf1ce807).
 ENV_DURABILITY_TRACE = 'BF_DURABILITY_TRACE'
 STANDARD = 'standard'
 STRICT = 'strict'
@@ -62,7 +64,14 @@ def sync_fd(fd: int) -> None:
     started = time.perf_counter_ns() if trace else 0
     _sync(fd, policy())
     if trace:
-        _trace(trace, f'{time.time_ns()} {os.getpid()} {policy()} {(time.perf_counter_ns() - started) / 1e6:.3f}\n')
+        _trace(trace, f'{time.time_ns()} {os.getpid()} {policy()} {(time.perf_counter_ns() - started) / 1e6:.3f} '
+                      f'{_call_site()}\n')
+
+
+def _call_site(depth: int = 3) -> str:
+    """The nearest callers outside this module, as ``file:line`` joined by ``<`` (diagnostics only)."""
+    frames = [frame for frame in traceback.extract_stack()[:-1] if frame.filename != __file__]
+    return '<'.join(f'{os.path.basename(frame.filename)}:{frame.lineno}' for frame in reversed(frames[-depth:]))
 
 
 def _trace(path: str, line: str) -> None:
@@ -93,17 +102,27 @@ def _sync(fd: int, selected: str) -> None:
     os.fsync(fd)
 
 
-def sync_directory(path: str | os.PathLike[str]) -> None:
-    """Make the entries of directory *path* (a rename or a new file) durable under :func:`policy`.
+def sync_directory(path: str | os.PathLike[str] | int, *, nofollow: bool = False) -> None:
+    """Make the entries of a directory (a rename, a new or removed file) durable under :func:`policy`.
 
-    A file system that cannot sync a directory (``EINVAL``, ``ENOTSUP``) is
-    skipped, as before for this project's directory syncs.
+    The one directory sync of the project. *path* is a path, or an open
+    directory descriptor (left open). *nofollow* refuses a symbolic link in
+    place of the directory. A file system that cannot sync a directory
+    (``EINVAL``, ``ENOTSUP``) is skipped.
     """
-    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    if isinstance(path, int):
+        _sync_directory_fd(path)
+        return
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | (os.O_NOFOLLOW if nofollow else 0))
+    try:
+        _sync_directory_fd(fd)
+    finally:
+        os.close(fd)
+
+
+def _sync_directory_fd(fd: int) -> None:
     try:
         sync_fd(fd)
     except OSError as exc:
         if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
             raise
-    finally:
-        os.close(fd)

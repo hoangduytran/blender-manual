@@ -48,7 +48,7 @@ else:
     from search.searchable_record import SearchableRecord  # type: ignore[import]
     from search.section_map import SectionMap, build_section_map, resolve_section_key  # type: ignore[import]
 
-from common.durability import sync_fd
+from common.durability import sync_directory, sync_fd
 from common.semantic_identity import message_key, search_forms, semantic_digest
 from common.constants import (  # type: ignore[import-not-found]
     EMPTY_STRING,
@@ -223,8 +223,9 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
             before_publish()
         if publish is None:
             os.replace(tmp, out_path)
+            sync_directory(out_path.parent)
         else:
-            publish(tmp)
+            publish(tmp)  # renames, syncs the directory and acknowledges (``guarded_publish``)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -370,6 +371,10 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
                         or latest['input_fingerprint'] != state['input_fingerprint']):
                     raise RuntimeError('Compiler generation changed during search preparation')
                 os.replace(temporary, out_path)
+                # The rename is durable before the receipt acknowledges it:
+                # otherwise a power loss could bring back the previous index
+                # under an acknowledgement of the new one.
+                sync_directory(out_path.parent)
                 acknowledge(latest)
 
         build_index(cfg.po_path, cfg.srcdir, out_path, language, entries=entries, sections=sections,

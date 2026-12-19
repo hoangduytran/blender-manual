@@ -4,7 +4,6 @@ from __future__ import annotations
 import builtins
 from contextlib import contextmanager
 from dataclasses import dataclass
-import errno
 import gc
 import io
 import json
@@ -26,7 +25,7 @@ if __name__ == '__main__':
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
 from common.constants import ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_MARKERS
-from common.durability import sync_fd
+from common.durability import sync_directory, sync_fd
 from translations.mihr_profile import RenderProfile
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
@@ -292,15 +291,7 @@ def _environment_snapshot(app, stage):
             if _signature(target) != original:
                 raise RuntimeError('Sphinx environment changed before publication')
             os.replace(staged, target)
-            directory = os.open(target.parent, os.O_RDONLY)
-            try:
-                try:
-                    sync_fd(directory)
-                except OSError as exc:
-                    if exc.errno not in {errno.EINVAL, errno.ENOTSUP}:
-                        raise
-            finally:
-                os.close(directory)
+            sync_directory(target.parent)
     finally:
         if publication is not None:
             os.close(publication)
@@ -735,8 +726,14 @@ def _english_captures(app):
         except (OSError, RuntimeError):
             continue
         # Sphinx's own rule: the page is current when its source's time, in
-        # microseconds rounded up, is not later than the read time.
-        if not capture.racy() and _last_modified_time(path) <= app.env.all_docs[doc] and (
+        # microseconds rounded up, is not later than the read time. Sphinx
+        # read the page in another process, so a save within one clock tick
+        # of that read could keep a time that is not later: such a page is
+        # left to native Sphinx (the clock floor, review of 2b59f799b).
+        # ``publish_edit`` later compares without the floor, as Sphinx does.
+        read_us = app.env.all_docs[doc]
+        if not capture.racy() and _last_modified_time(path) <= read_us and (
+                not capture.ambiguous_at(read_us * 1_000, change_time=False)) and (
                 catalogue_capture.signature(path) == capture.signature):
             captures[doc] = capture
     return captures
