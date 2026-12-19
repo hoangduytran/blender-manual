@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import json
+from pathlib import Path
 import subprocess
 import sys
 import unittest
@@ -53,6 +54,36 @@ class IncrementalCompilerTests(unittest.TestCase):
     def change(self, translation):
         self.catalog.get('Plain text.').string = translation
         self.write()
+
+    def test_mo_batch_syncs_each_directory_once_before_the_receipt(self):
+        """Sync pruning: the MO files of one save are synced one by one, their directories once, then acknowledged."""
+        from translations import incremental_compiler
+
+        events = []
+        sync_directory, finish = incremental_compiler.sync_directory, receipts.Receipt.finish
+        directory = compiler._receipt.fsync_directory
+
+        def record_directory(path):
+            events.append(('directory', Path(path)))
+            return sync_directory(path)
+
+        def record_finish(receipt, *args, **kwargs):
+            events.append(('finish', None))
+            return finish(receipt, *args, **kwargs)
+
+        self.catalog.get('Add', context='Brush').string = 'Batched brush text'
+        self.write()
+        with patch.object(incremental_compiler, 'sync_directory', record_directory), \
+                patch.object(receipts.Receipt, 'finish', record_finish), \
+                patch.object(compiler._receipt, 'fsync_directory',
+                             side_effect=lambda path: (events.append(('per-file', Path(path))), directory(path))):
+            self.assertIsNotNone(self.fast.compile())
+        mo_directories = {self.mo('x').parent, self.mo('z').parent}
+        batch = [path for kind, path in events if kind == 'directory']
+        self.assertEqual(sorted(batch), sorted(mo_directories))  # x and z: each directory once
+        self.assertNotIn(('per-file', self.mo('x').parent), events)
+        self.assertLess(max(i for i, (kind, _) in enumerate(events) if kind == 'directory'),
+                        events.index(('finish', None)))
 
     def test_contextual_rapid_saves_retain_latest_generation(self):
         untouched = base.fingerprint(self.mo('y'))

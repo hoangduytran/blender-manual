@@ -839,7 +839,7 @@ def _touch_rsts_for_snapshot_diff(
 # Atomic file writes -- so a crash mid-write never leaves a torn .mo / .hash.
 # ---------------------------------------------------------------------------
 
-def _atomic_write_bytes(path: Path, data: bytes, *, durable: bool = False) -> None:
+def _atomic_write_bytes(path: Path, data: bytes, *, durable: bool = False, sync_parent: bool = True) -> None:
     """Write `data` to `path` atomically via tempfile + os.replace.
 
     os.replace is atomic on POSIX (single rename(2) syscall), so readers
@@ -855,7 +855,7 @@ def _atomic_write_bytes(path: Path, data: bytes, *, durable: bool = False) -> No
                 f.flush()
                 sync_fd(f.fileno())
         os.replace(tmp, path)
-        if durable:
+        if durable and sync_parent:
             _receipt.fsync_directory(path.parent)
     except Exception:
         # On any failure (write error, permission, disk full), clean up the
@@ -1176,11 +1176,15 @@ def _existing_shard_slugs(lc_dir: Path) -> set[str]:
     return out
 
 
-def _write_shard_if_changed(target: Path, new_bytes: bytes, *, durable: bool = False) -> bool:
+def _write_shard_if_changed(target: Path, new_bytes: bytes, *, durable: bool = False,
+                            sync_parent: bool = True) -> bool:
     """Atomic-replace `target` with `new_bytes` iff its contents differ.
 
     Returns True when a write occurred, False when the file was already
-    byte-identical (the "Never Rewrite Identical Files" rule).
+    byte-identical (the "Never Rewrite Identical Files" rule). With
+    *durable* and not *sync_parent*, the file is synced but its directory is
+    left to the caller, which syncs each directory once for a batch before
+    acknowledging it.
     """
     if target.is_file():
         try:
@@ -1193,7 +1197,7 @@ def _write_shard_if_changed(target: Path, new_bytes: bytes, *, durable: bool = F
     existed = target.is_file()
     slug = _receipt.before_mutation(target)
     if durable:
-        _atomic_write_bytes(target, new_bytes, durable=True)
+        _atomic_write_bytes(target, new_bytes, durable=True, sync_parent=sync_parent)
     else:
         _atomic_write_bytes(target, new_bytes)
     _receipt.record_mutation("modified" if existed else "created", slug)

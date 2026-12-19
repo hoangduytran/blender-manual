@@ -14,7 +14,7 @@ from common.constants import (
     ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, mihr_document_limit,
 )
 from common.semantic_identity import message_key, semantic_digest
-from common.durability import sync_fd
+from common.durability import sync_directory, sync_fd
 from search.po_parser import entries_from_catalog
 from resources.prepared_tree import MARKER, managed_root
 from translations import compiler_receipt as receipts
@@ -302,8 +302,12 @@ class IncrementalCompiler:
             if compact and record is None:
                 return None
             receipt.prepare(by_document, 'incremental', raw_hash)
-            for target, body in shard_bytes.items():
-                compiler._write_shard_if_changed(target, body, durable=True)
+            # Each MO file is synced as it is written; each directory once,
+            # after all of them and before the receipt acknowledges them.
+            written = {target.parent for target, body in shard_bytes.items()
+                       if compiler._write_shard_if_changed(target, body, durable=True, sync_parent=False)}
+            for parent in sorted(written):
+                sync_directory(parent)
             payload = self._updated_projection(signature, raw_hash, values, doc_hashes, edits, entries, record)
             completed = receipt.finish(payload, scoped_changes=edits, recovery=record)
             if record and (not self.recovery or record['baseline'] != self.recovery['baseline']):
