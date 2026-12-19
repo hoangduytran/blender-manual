@@ -125,20 +125,3 @@ def test_sphinx_renders_every_structure_with_markers_and_without_change(tmp_path
         assert all(value for key, value in row.items() if key != 'targets'), (doc, row)
         assert all(item['found'] for rows in row['targets'].values() for item in rows), doc
 
-
-def test_a_translation_the_reading_hint_annotation_would_mark_is_detected():
-    """A live update must not produce text the project's doctree-read annotation would mark."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build_files' / 'extensions'))
-    from docutils import nodes
-    from translations.mihr_authoritative import gains_reading_hint  # pyright: ignore
-
-    def translated(cls, msgid, text):
-        node = cls(msgid, text)
-        node['translated'] = True
-        node.source, node.line = '/manual/page.rst', 3
-        return node
-
-    assert gains_reading_hint(translated(nodes.term, 'Bake', 'Nướng [Bake]'))
-    assert not gains_reading_hint(translated(nodes.term, 'Bake', 'Nướng'))
-    sentence = 'Bakes surface normal direction differences between the two levels.'
-    assert not gains_reading_hint(translated(nodes.paragraph, sentence, 'Nướng chênh lệch hướng pháp tuyến.'))

@@ -25,7 +25,6 @@ from livehtml.serving import ServingOperation, serving_call
 from translations import environment_authority as authority
 from translations.compiler_keys import ChangeKey
 from translations.mihr_authoritative import (
-    gains_reading_hint, has_repeat_extension,
     baseline_current, index_terms, pickle_doctree, replace_leaves, repeat_unchanged,
     verified_repeat,
 )
@@ -257,8 +256,8 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
         once staged with *index*) and the live-DOM patch.
 
     Raises:
-        RuntimeError: an occurrence needs native processing, a new translation
-            gains a reading hint, or the native REPEAT output changed.
+        RuntimeError: an occurrence needs native processing, or the native
+            REPEAT output changed.
     """
     paths = proof.routes[doc]
     update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths[OutputKey.HTML],
@@ -268,14 +267,6 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
         if update is None:
             raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
         replace_leaves(update)
-    if has_repeat_extension(app):
-        # The project's doctree-read annotation (reading hints) runs once per
-        # read; a live translation must not be one it would now annotate.
-        # It is asked on a copy of each updated node (its decision depends
-        # only on the node, its msgid and its text), so the tree is untouched.
-        with profile.span('verify_reading_hints', doc=doc):
-            if any(gains_reading_hint(node) for node, _ in update.replacements):
-                raise RuntimeError(f'A new translation gains a reading hint in {doc}')
 
     with profile.span('verify_repeat', doc=doc):
         if not repeat_unchanged(app, doc, update.doctree):

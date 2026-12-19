@@ -47,7 +47,7 @@ from docutils import nodes
 from common.constants import DEFAULT_LANGUAGE, DOCTREE_SUFFIX, MO_SUFFIX, SEARCH_INDEX_FILENAME, ManualExtension
 from common.durability import sync_directory, sync_fd
 from translations import catalogue_capture
-from translations.mihr_authoritative import gains_reading_hint, pickle_doctree, repeat_unchanged, verified_repeat
+from translations.mihr_authoritative import pickle_doctree, repeat_unchanged, verified_repeat
 from common.constants import MS_PER_SECOND
 from translations.mihr_keys import NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TRANSLATED_ATTRIBUTE, EnglishStage
 from translations.mihr_multi_render import NativeIndexUpdate
@@ -450,8 +450,6 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         catalogues = catalogue_candidates(app, doc)
         versions = catalogue_versions(catalogues)
         patches = translate_patches(app, doc, tree, patches)
-    if any(gains_reading_hint(patch.node) for patch in patches):
-        raise Refused(f'A changed paragraph of {doc} gains a reading hint')
     for patch in patches:
         resolve(tree, patch.path).replace_self(patch.node)
     _shift_following_lines(tree, patches)

@@ -220,7 +220,6 @@ PRIVATE_BASELINE = {
         '_build_msgid_to_docs', '_is_effective_translation', '_msgid_of', '_shard_target_path', '_build_doc_shard',
         '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_write_shard_if_changed', '_rst_path_for_slug')},
     (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'): _MIHR_PRIVATE,
-    (T + 'mihr_authoritative', 'ext.reading_hint_metadata', '_has_marker'): _MIHR_PRIVATE,
     (T + 'mihr_multi_occurrences', T + 'mihr_marker_render', '_render'): _MIHR_PRIVATE,
 }
 
@@ -353,7 +352,7 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 6, 'CYCLE_EDGES': 30, 'ALLOWED_FORWARDING': 3, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 4, 'PRIVATE_BASELINE': 25, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'LAYER_BASELINE': 4, 'PRIVATE_BASELINE': 24, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }
 
@@ -1197,6 +1196,10 @@ class NegativeControls(unittest.TestCase):
                  T + 'mihr_fragment'),
                 ('tools/search/index_builder.py', 'from .gone import x', 'search.gone'),
                 ('tools/livehtml/watcher.py', 'from build_files.extensions.gone import x', 'ext.gone'),
+                # CP8 C4p-3 retired the server-side reading-hint marking.
+                ('tools/translations/mihr_authoritative.py',
+                 'from build_files.extensions.reading_hint_metadata import mark_document',
+                 'ext.reading_hint_metadata'),
                 ('tools/livehtml/watcher.py', 'import importlib; importlib.import_module("livehtml.gone")',
                  'livehtml.gone')):
             problems = missing_module_violations(self._tree({rel: lazy.format(statement)}, real=True))

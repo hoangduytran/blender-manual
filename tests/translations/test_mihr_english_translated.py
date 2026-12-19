@@ -58,6 +58,7 @@ TRANSLATIONS = {
         'Đoạn đầu với *nhấn mạnh* trải qua hai dòng nguồn.',
     'A translated message.': 'Một thông điệp đã dịch.',
     'An identical message.': 'An identical message.',
+    'Bake Surface Normals': 'Nướng Pháp Tuyến Bề Mặt [Bake Surface Normals]',
 }
 FUZZY = {'A fuzzy message.': 'Một thông điệp chưa chắc.'}
 
@@ -103,14 +104,14 @@ def app_for(root: Path, *, fresh=False) -> Sphinx:
                   freshenv=fresh)
 
 
-def native_build(page: str, edited: str) -> Path:
+def native_build(page: str, edited: str, extensions=('native_index_entries',)) -> Path:
     """Native Sphinx's output after an incremental build of the edit, from a build of *page*.
 
     The incremental build is the reference: its search index keeps a term
     whose pages were all removed (``"last": []``), as a fresh build does not.
     """
     root = Path(tempfile.mkdtemp(prefix='native-vi-'))
-    make(root, page)
+    make(root, page, extensions)
     app_for(root, fresh=True).build(force_all=True)
     source = root / 'src' / 'page.rst'
     staged = source.with_suffix('.tmp')
@@ -317,6 +318,37 @@ def test_an_edit_that_would_change_repeat_records_is_refused(tmp_path, monkeypat
     rubric = [record.source_line for record in published if record.node_tagname == 'rubric']
     assert rubric != [record.source_line for record in native.env.repeatable_records['page']
                       if record.node_tagname == 'rubric']
+
+
+LABEL_PAGE = PAGE + '''
+Bake Surface
+Normals
+'''
+
+
+def test_a_translated_label_with_a_reading_hint_publishes_as_native_sphinx(tmp_path):
+    """CP8 C4p-3: a re-wrapped short label whose translation carries a reading hint equals a native build.
+
+    The retired MIHR reading-hint gate refused it (the label carried the
+    doctree-read marker; HEAD fee3681b8 raises "gains a reading hint").
+    Reading hints are now drawn by the browser only, so the published page,
+    the index and the derived reading_hints.json equal native Sphinx's with
+    the REPEAT extension loaded.
+    """
+    extensions = ('native_index_entries', 'repeatable_builder')
+    make(tmp_path, LABEL_PAGE, extensions)
+    app_for(tmp_path, fresh=True).build(force_all=True)
+    source = tmp_path / 'src' / 'page.rst'
+    before = catalogue_capture.read(source)
+    after = edit(source, 'Bake Surface\nNormals', 'Bake\nSurface Normals')
+    published = publish(tmp_path, before, after)
+    assert published.paragraphs == 1
+    native = native_build(LABEL_PAGE, source.read_text(encoding='utf-8'), extensions)
+    page = (tmp_path / 'html' / 'page.html').read_bytes()
+    assert 'Nướng Pháp Tuyến Bề Mặt [Bake Surface Normals]' in page.decode('utf-8')
+    assert page == (native / 'page.html').read_bytes()
+    for name in ('searchindex.js', 'reading_hints.json'):
+        assert (tmp_path / 'html' / name).read_bytes() == (native / name).read_bytes(), name
 
 
 def test_an_edit_that_adds_a_line_numbers_the_following_nodes_as_native_sphinx(built):

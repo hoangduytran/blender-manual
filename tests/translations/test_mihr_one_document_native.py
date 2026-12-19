@@ -472,6 +472,33 @@ def test_a_publication_that_would_change_repeat_records_renders_natively(page):
     assert 'Nội dung có REPEAT khác.' in page.html.read_text()
 
 
+class LabelDocument(RepeatDocument):
+    """The REPEAT page with a short label paragraph, translated without a reading hint at first."""
+
+    __test__ = False
+    extra_paragraphs = (('Bake Normals', 'Nướng Pháp Tuyến'),)
+
+
+@pytest.mark.parametrize('page', [LabelDocument], indirect=True)
+def test_a_translation_that_gains_a_reading_hint_publishes_as_native(page):
+    """CP8 C4p-3: a new translation of a short label that gains a reading hint is published by MIHR.
+
+    The retired MIHR gate (``gains_reading_hint``) refused it, because native
+    Sphinx then marked such a label at doctree read and MIHR does not read.
+    With the marking retired the published page, doctree, index and
+    environment equal a native render (protection-off proofs: mutations.txt).
+    """
+    replace = page.change('Nướng Pháp Tuyến [Bake Normals]', msgid='Bake Normals')
+    prior = page.artifacts()
+    assert page.render('apply') == 0
+    assert 'reading sources' not in page.log
+    assert ticket(page.cfg).documents == ()
+    published = page.artifacts()
+    assert 'Nướng Pháp Tuyến [Bake Normals]' in published[page.html].decode('utf-8')
+    assert replace.persist()
+    assert_native_equal(page, prior, published)
+
+
 # ------------------------------------------------------------------ test_mihr_fragment_native ports
 
 def test_fragment_abort_after_page_publication_keeps_native_reconciliation_pending(page):

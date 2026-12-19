@@ -144,15 +144,6 @@ def _is_qualified_sphinx(version_info) -> bool:
     return tuple(version_info[:len(QUALIFIED_SPHINX)]) == QUALIFIED_SPHINX
 
 
-def _install_reading_hints(app) -> None:
-    """Install the reading-hint navigation when the REPEAT extension is loaded."""
-    from translations.mihr_authoritative import has_repeat_extension
-
-    if has_repeat_extension(app):
-        from reading_hint_metadata import install_navigation
-        install_navigation(app)
-
-
 def _signature(path):
     try:
         info = path.lstat()
@@ -622,7 +613,6 @@ def _work(code, channel):
                                   and app.env.config_status == CONFIG_OK)
         if not (has_environment and is_current_environment and threading.active_count() == 1):
             raise RuntimeError('Prewarmed Sphinx requires a current environment and a single thread')
-        _install_reading_hints(app)
         with lock(root/_LOCK_FILE, shared=True):
             warm_resources(app)
         sidebar = None
@@ -916,7 +906,6 @@ def _start_english(config, root, record, inputs, code=DEFAULT_LANGUAGE, cfg=None
         raise RuntimeError('The English renderer requires a current environment and a single thread')
     if app.fresh_env_used or app.env.config_status != CONFIG_OK:
         raise RuntimeError('The English renderer requires a current environment and a single thread')
-    _install_reading_hints(app)
     with lock(root/_LOCK_FILE, shared=True):
         warm_resources(app)
     return app

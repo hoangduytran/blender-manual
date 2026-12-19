@@ -41,8 +41,6 @@
     const excludedText = "a.headerlink, span.colon";
     const STYLED = "data-reading-hint-styled";
     const styledSelector = `[${STYLED}]`;
-    // Server-side markers (retired in C4p-3) are ignored: never a host, never read.
-    const legacyMarker = "[data-reading-hint]";
     // HintSide value -> pill class.
     const PILL_CLASS = Object.freeze({
         english_bracket: "i18n-en-hint",
@@ -300,7 +298,7 @@
     }
 
     function isEligible(element) {
-        return !element.matches(`${legacyMarker}, ${styledSelector}`) && !element.closest(protectedTags) &&
+        return !element.matches(styledSelector) && !element.closest(protectedTags) &&
             !element.parentElement?.closest(styledSelector);
     }
 

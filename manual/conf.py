@@ -110,9 +110,9 @@ extensions = [
     # translated builds (they index from their PO via the watcher).
     ManualExtension.SEARCH_INDEX_BUILDER.value,
     # Translated-language counterpart of search_index_builder: extracts
-    # allowlisted translated nodes as RepeatableRecord values, writes
-    # build/<lang>/repeatable.po, and renders the terminal English
-    # reading-hint as an .i18n-en-hint pill. No-op for the English/source build.
+    # allowlisted translated nodes as RepeatableRecord values and writes
+    # build/<lang>/repeatable.po and the browser's reading_hints.json
+    # (the pills are drawn by reading_hints.js). No-op for the English/source build.
     ManualExtension.REPEATABLE_BUILDER.value,
     # Centralises _static/_images under build/shared and references them per
     # language via symlink, so the ~250 MB image set is copied once instead of
@@ -355,7 +355,7 @@ html_static_path = [f"{_UP}/build_files/theme"]
 # explicit locale/<lang>/_images override materializes that one file locally.
 figure_language_filename = "{root}{ext}"
 
-# Translated-language reading-hint provenance and QA inventory.
+# Translated-language REPEAT records and QA inventory.
 #
 # is_check_repeatable (BF_CHECK_REPEATABLE, default on) gates only the
 # post-build inventory write; record extraction always runs on translated

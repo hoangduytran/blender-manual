@@ -480,53 +480,38 @@ _KBD_ROLE_OPEN = ":kbd:`"
 _KBD_LABEL_SUFFIX = ":"
 
 
-def message_reading_hint(text: str, msgid: str, has_reference: bool) -> "TerminalHint | None":
-    """Classify the reading hint of the translated *text* of a message against its source *msgid*.
+def record_reading_hint(msgid: str, msgstr: str) -> "TerminalHint | None":
+    """The reading-label hint of a REPEAT record's translation, or ``None``.
 
-    A msgid that contains a ``:kbd:`` role is matched on the label before
-    the role only (its trailing colon removed), so key names never stand for
-    the label; with no label there is no hint. Otherwise the whole msgid is
-    tried, and, when the message holds a reference (*has_reference*), the
-    visible label of an explicit RST link msgid as a fallback.
+    Classifies the whitespace-normalized *msgstr* (the text the page shows)
+    against *msgid*. A msgid that contains a ``:kbd:`` role is matched on the
+    label before the role only (its trailing colon removed), so key names
+    never stand for the label; with no label there is no hint. Otherwise the
+    whole msgid is tried, then the visible label of an explicit RST link
+    msgid (a record holds no node: such a msgid renders as a reference).
 
-    :returns: the :class:`TerminalHint`, or ``None``.
+    The hint must read as a label: an English bracket, or a native bracket
+    holding letters. An empty *msgstr* (untranslated) has no hint.
     """
+    if not msgstr:
+        return None
+    text = normalized(msgstr)
     label, shortcut, _ = msgid.partition(_KBD_ROLE_OPEN)
     if shortcut:
         # The shortcut has its own semantics. Use only the preceding label
         # as provenance so key names cannot take the label's place.
         label = label.rstrip().removesuffix(_KBD_LABEL_SUFFIX).strip()
-        return classify_terminal_hint(text, label) if label else None
-    hint = classify_terminal_hint(text, msgid)
-    if hint is None and has_reference:
-        label = explicit_reference_label(msgid)
-        if label is not None:
-            return classify_terminal_hint(text, label)
-    return hint
-
-
-def is_reading_label(hint: "TerminalHint | None") -> bool:
-    """Whether *hint* reads as a label: an English bracket, or a native bracket holding letters."""
+        hint = classify_terminal_hint(text, label) if label else None
+    else:
+        hint = classify_terminal_hint(text, msgid)
+        link_label = explicit_reference_label(msgid) if hint is None else None
+        if link_label is not None:
+            hint = classify_terminal_hint(text, link_label)
     if hint is None:
-        return False
+        return None
     is_english_bracket = hint.side != HintSide.ENGLISH_LEAD
     has_words_in_bracket = any(char.isalpha() for char in hint.bracket)
-    return is_english_bracket or has_words_in_bracket
-
-
-def record_reading_hint(msgid: str, msgstr: str) -> "TerminalHint | None":
-    """The reading-label hint of a REPEAT record's translation, or ``None``.
-
-    Classifies the whitespace-normalized *msgstr* (the text the page shows)
-    as :func:`message_reading_hint` does for a document node. A record holds
-    no node, so the explicit-link fallback is always allowed: it applies
-    only to a msgid that is itself one explicit RST link, which renders as a
-    reference. An empty *msgstr* (untranslated) has no hint.
-    """
-    if not msgstr:
-        return None
-    hint = message_reading_hint(normalized(msgstr), msgid, has_reference=True)
-    return hint if is_reading_label(hint) else None
+    return hint if is_english_bracket or has_words_in_bracket else None
 
 
 @dataclass(frozen=True)

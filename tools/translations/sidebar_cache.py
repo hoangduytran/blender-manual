@@ -31,8 +31,6 @@ _PINNED_FURO_VERSION = '2025.12.19'
 DEFAULT_LIMIT = 16
 # Module and class name of the Manual's icon node (``build_files/extensions/icons.py``).
 _ICON_NODE_TYPE = ('icons', 'bl_icon')
-# Builder attribute set by ``reading_hint_metadata`` (its ``_INSTALLED_ATTR``) once installed.
-_READING_HINTS_INSTALLED_ATTR = '_reading_hint_metadata_installed'
 # Cached property of the environment holding the root document's doctree.
 _MASTER_DOCTREE_ATTR = 'master_doctree'
 _IMAGES_DIRNAME = '_images'
@@ -157,9 +155,8 @@ def _settings(builder):
 
     The tuple holds the root document, language, theme and its options,
     section-number suffix, link suffix, tags, the builder's URI, rendering
-    and translator callables, include/exclude patterns, the found documents,
-    the toctree relations and, when ``reading_hint_metadata`` is installed,
-    its navigation hints. Equal tuples mean the resolver sees the same inputs.
+    and translator callables, include/exclude patterns, the found documents
+    and the toctree relations. Equal tuples mean the resolver sees the same inputs.
 
     :param builder: the HTML builder.
     :returns: a tuple comparable with ``==``.
@@ -172,10 +169,6 @@ def _settings(builder):
                                    or config.numfig)
     if has_numbered_navigation:
         raise _UnsupportedNavigation('numbered navigation')
-    hints = None
-    if getattr(builder, _READING_HINTS_INSTALLED_ATTR, False):
-        from reading_hint_metadata import navigation_hints
-        hints = navigation_hints(builder._app)
     return (
         config.root_doc, config.language, config.html_theme, _value(config.html_theme_options),
         config.html_secnumber_suffix, builder.link_suffix, frozenset(builder.tags),
@@ -183,7 +176,6 @@ def _settings(builder):
         builder.get_translator_class(),
         tuple(config.include_patterns), tuple(config.exclude_patterns), frozenset(env.found_docs),
         tuple((doc, tuple(children)) for doc, children in env.toctree_includes.items()),
-        hints,
     )
 
 

@@ -190,39 +190,102 @@ def test_vi_po_loads_with_sphinx_intl(project: Path):
     assert {"Node Wrangler", "Mask"} <= ids
 
 
-def test_vi_html_has_nonvisual_provenance_and_literal_punctuation(project: Path):
+# Markup the retired server-side pills wrote (CP8 C4p-3): the browser alone presents reading hints.
+SERVER_PILL_MARKUP = ("data-reading-hint", "i18n-en-hint", "i18n-native-hint", "reading-hint-delimiter")
+
+
+def test_vi_html_has_no_server_pill_markup_and_keeps_literal_text(project: Path):
     outdir = build_outdir(project, "vi", "vi")
+    for page in ("index.html", "child.html"):
+        html = (outdir / page).read_text(encoding="utf-8")
+        assert not [markup for markup in SERVER_PILL_MARKUP if markup in html], page
     html = (outdir / "index.html").read_text(encoding="utf-8")
-    assert 'data-reading-hint="[Node Wrangler]"' in html
-    assert 'data-reading-hint="[Mask]"' in html
-    assert "i18n-en-hint" not in html
-    assert "Màn Chắn Lọc [Mask]" in html
+    for text in ("Trình Thao Tác Nút [Node Wrangler]", "Màn Chắn Lọc [Mask]", "Materials [Nguyên Vật Liệu]",
+                 "Trang Con (Child Page)"):
+        assert text in html
+    # An explicit link keeps its target; no wrapper separates the label from its hint.
+    assert ('href="https://www.blender.org/download/">Bản Phát Hành Ổn Định (Stable Release)</a>' in html)
 
 
-def test_vi_html_marks_navigation_provenance(project: Path):
+@pytest.mark.parametrize("version", [5, 6], ids=["older-env-version", "current-env-version"])
+def test_a_cached_environment_holding_a_retired_pill_node_is_read_again(project: Path, version: int):
+    """CP8 C4p-3 retired the former pill renderer's ``i18n_*_hint`` nodes (last written at env_version 3).
+
+    An environment pickle that still names one cannot be loaded: Sphinx then
+    starts a fresh environment and reads every document again, whatever
+    version it records, and the pages carry no pill markup. (MIHR pins that
+    fail to materialize go to a fresh native build: environment_authority.)
+    """
+    import pickle
+    import repeatable_builder  # type: ignore[import-not-found]
+    from docutils import nodes
+
+    first = build_app(project, "vi", "vi")
+    pickle_path = Path(first.doctreedir) / "environment.pickle"
+    env = pickle.loads(pickle_path.read_bytes())
+    kept = getattr(repeatable_builder, "i18n_en_hint", None)    # None: retired
+    retired = type("i18n_en_hint", (nodes.inline,), {"__module__": "repeatable_builder"})
+    setattr(repeatable_builder, "i18n_en_hint", retired)   # only to write the old pickle
+    try:
+        env.tocs["index"][0] += retired("", "Node Wrangler")
+        env.version["repeatable_builder"] = version
+        pickle_path.write_bytes(pickle.dumps(env, pickle.HIGHEST_PROTOCOL))
+    finally:
+        if kept is None:
+            delattr(repeatable_builder, "i18n_en_hint")
+        else:
+            setattr(repeatable_builder, "i18n_en_hint", kept)
+    again = build_app(project, "vi", "vi", fresh=False)
+    assert again.fresh_env_used
+    assert set(again.env.all_docs) == {"index", "child"}
+    html = (Path(again.outdir) / "index.html").read_text(encoding="utf-8")
+    assert not [markup for markup in SERVER_PILL_MARKUP if markup in html]
+
+
+def test_the_extension_env_version_invalidates_marked_doctrees(project: Path):
+    """An environment of env_version 5 holds the retired marker inlines (C4p-3): it is read again.
+
+    Until C4p-3 the doctree-read marking wrapped each hinted label in a plain
+    ``nodes.inline`` carrying ``manual_reading_hint``; it loads without the
+    retired module, and the native writer would render it as a bare
+    ``<span>``. The env_version bump makes Sphinx discard such environments.
+    """
+    import pickle
+    from docutils import nodes
+
+    first = build_app(project, "vi", "vi")
+    pickle_path = Path(first.doctreedir) / "environment.pickle"
+    env = pickle.loads(pickle_path.read_bytes())
+    marker = nodes.inline()
+    marker["manual_reading_hint"] = {"data-reading-hint": "[Node Wrangler]"}
+    title = next(env.tocs["index"].findall(nodes.reference))
+    marker.extend(title.children)
+    title.children = []
+    title.append(marker)
+    env.version["repeatable_builder"] = 5
+    pickle_path.write_bytes(pickle.dumps(env, pickle.HIGHEST_PROTOCOL))
+    again = build_app(project, "vi", "vi", fresh=False)
+    assert again.fresh_env_used
+    html = (Path(again.outdir) / "index.html").read_text(encoding="utf-8")
+    assert "<span>Trình Thao Tác Nút [Node Wrangler]</span>" not in html
+
+
+def test_vi_reading_hints_carry_the_labels_the_server_used_to_mark(project: Path):
+    """The labels the retired server markers carried are in the built reading_hints.json (C4p-3 transfer)."""
+    import json
+
     outdir = build_outdir(project, "vi", "vi")
-    html = (outdir / "index.html").read_text(encoding="utf-8")
-    assert html.count('data-reading-hint="(Child Page)"') >= 2
-    assert 'data-reading-hint-source="Child Page"' in html
-    from bs4 import BeautifulSoup
-
-    soup = BeautifulSoup(html, "html.parser")
-    assert soup.select_one('.sphinxsidebar a [data-reading-hint="(Child Page)"]')
-
-
-def test_vi_html_preserves_external_link(project: Path):
-    outdir = build_outdir(project, "vi", "vi")
-    html = (outdir / "index.html").read_text(encoding="utf-8")
-    assert 'data-reading-hint="(Stable Release)"' in html
-    assert 'href="https://www.blender.org/download/"' in html
-
-
-def test_vi_glossary_metadata_preserves_native_translation(project: Path):
-    outdir = build_outdir(project, "vi", "vi")
-    html = (outdir / "index.html").read_text(encoding="utf-8")
-    assert 'data-reading-hint="[Nguyên Vật Liệu]"' in html
-    assert 'data-reading-hint-side="native"' in html
-    assert "Materials [Nguyên Vật Liệu]" in html
+    data = json.loads((outdir / "reading_hints.json").read_text(encoding="utf-8"))
+    rows = {text: (text[start:end], side) for text, start, end, side in data["hints"]}
+    assert rows["Trình Thao Tác Nút [Node Wrangler]"] == ("[Node Wrangler]", "english_bracket")
+    assert rows["Màn Chắn Lọc [Mask]"] == ("[Mask]", "english_bracket")
+    assert rows["Bản Phát Hành Ổn Định (Stable Release)"] == ("(Stable Release)", "english_bracket")
+    assert rows["Materials [Nguyên Vật Liệu]"] == ("[Nguyên Vật Liệu]", "english_lead")   # native bracket
+    texts = [row[0] for row in data["hints"]]
+    child = texts.index("Trang Con (Child Page)")
+    # The navigation label: the child page's title, and the toctree entry the root page owns.
+    assert any(entry[2] == child for entries in data["pages"]["child.html"]["body"].values() for entry in entries)
+    assert [entry[1] for entry in data["pages"]["index.html"]["toc"]] == [child]
 
 
 def test_vi_records_flag_glossary_terms(project: Path):

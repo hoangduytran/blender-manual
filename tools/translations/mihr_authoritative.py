@@ -346,16 +346,3 @@ def verified_repeat(app, docs) -> dict | None:
             raise RuntimeError(f'REPEAT records of {", ".join(missing)} were not checked against the published doctree')
         return {doc: verified.pop(doc) for doc in docs}
 
-
-def gains_reading_hint(node):
-    """Whether the project's reading-hint annotation would mark this updated node.
-
-    The annotation (``reading_hint_metadata.mark_document``) runs at doctree
-    read; its decision depends only on the node, its msgid and its text, so
-    it is asked on a copy and the tree is left untouched.
-    """
-    from reading_hint_metadata import _has_marker, mark_document
-
-    probe = node.deepcopy()
-    mark_document(probe)
-    return _has_marker(probe)

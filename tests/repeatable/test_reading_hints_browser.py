@@ -73,7 +73,7 @@ EXPECTED = {
     "related": "Options", "toc-top": "Camera", "nest-inner": "Open",
 }
 UNPILLED = ("neg-term", "neg-field", "neg-p-strong", "dup-1", "dup-2", "nav-unrecorded",
-            "body-link-neg", "h-protected", "neg-other-section", "neg-marker", "neg-subsection",
+            "body-link-neg", "h-protected", "neg-other-section", "neg-subsection",
             "neg-code-span", "neg-not-section")
 
 PAGE = """<!doctype html>
@@ -103,8 +103,6 @@ PAGE = """<!doctype html>
 và <span class="guilabel" id="h-inline">Tải [Load]</span>
 và <a class="reference external" href="https://example.org/" id="h-reference">Trang [Site]</a></p>
 <p id="neg-p-strong">Quan Trọng [Important]</p>
-<p><span data-reading-hint="[Load]" data-reading-hint-offset="4" data-reading-hint-side="english"
-data-reading-hint-source="Load" id="neg-marker">Tải [Load]</span></p>
 <p><code><span id="neg-code-span">Tải [Load]</span></code></p>
 <p><span class="nest" id="nest-outer"><span id="nest-inner">Mở [Open]</span></span></p>
 <div id="not-a-section"><p class="rubric" id="neg-not-section">Lặp Lại [Again]</p></div>
@@ -408,7 +406,8 @@ def test_the_exporter_and_the_browser_agree_on_ranges_and_provenance(browser, tm
                                 section_id=section, ordinal=ordinal)
 
     records = {"doc": [record("Camera", "Máy Ảnh [Camera]", 0, "camera"),
-                       record("Select", "Chọn [Select] Tất Cả", 1, "second")]}
+                       record("Select", "Chọn [Select] Tất Cả", 1, "second"),
+                       record("Cam", "𝐀 Máy [Cam]", 2, "unicode")]}
     data = encode_reading_hints(LANG, records)
     root = _site(tmp_path, hints=data)
     with _serve(root, _config(tmp_path, True)) as base:
@@ -416,6 +415,8 @@ def test_the_exporter_and_the_browser_agree_on_ranges_and_provenance(browser, tm
         pills = _pill_texts(page)
         assert pills["h-title"] == "Camera" and pills["nav-doc"] == "Camera" and pills["toc-top"] == "Camera"
         assert pills["h-mid"] == "Select"    # a mid-text hint, exported by the real encoder
+        # The encoder's UTF-16 offsets (repeatable_json, owner 15:52) after an astral character.
+        assert pills["h-astral"] == "Cam"
         assert "h-admonition" not in pills and "h-field" not in pills
         page.close()
 

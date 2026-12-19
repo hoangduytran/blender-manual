@@ -407,8 +407,8 @@ class RepeatableEnv(StrEnum):
     # pickles the environment, so it rolls back with every pin; the file itself
     # carries no revision. Compatibility: an environment pickled without it
     # (or with another schema) reads as "absent" and gets it once, with its
-    # revision kept, so the extension's env_version (5) is unchanged and no
-    # cached records are discarded; older code ignores the extra attribute.
+    # revision kept, so no env_version bump was needed for it and no cached
+    # records are discarded; older code ignores the extra attribute.
     READING_HINTS = "repeatable_reading_hints"
 
 
@@ -441,21 +441,6 @@ PO_WIDTH_UNWRAPPED: int = 4096
 # source.  Genuinely different bracketed text (e.g. "Bar" vs "Baz", ratio ~0.67)
 # stays below the bar and is left untouched.
 HINT_NEAR_MISS_RATIO: float = 0.8
-
-# CSS classes for the reading-hint pill.  The bracketed text is always the
-# muted "secondary reading"; which language sits in the bracket decides the
-# class (content-driven, see HintSide).  Both names are language-neutral: "en"
-# is always English (the source), and the other is the target translation
-# whatever it is (vi, ru, ...), so the class is "native", never "vi":
-#   * body content keeps the translation first and the English in brackets
-#     -> the bracket is English -> PILL_EN_CSS_CLASS.
-#   * glossary terms keep the English first and the translation in brackets
-#     -> the bracket is the native translation -> PILL_NATIVE_CSS_CLASS.
-PILL_EN_CSS_CLASS: str = "i18n-en-hint"
-PILL_NATIVE_CSS_CLASS: str = "i18n-native-hint"
-
-# Backwards-compatible alias (the original single-class name).
-PILL_CSS_CLASS: str = PILL_EN_CSS_CLASS
 
 # English reading-hint syntax: a terminal ``<lead> <open><reading><close>``
 # suffix.  Different language teams use different delimiters -- vi uses square

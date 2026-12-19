@@ -359,62 +359,48 @@ def test_extract_sets_is_glossary_flag():
 
 
 # ---------------------------------------------------------------------------
-# Nonvisual reading-hint provenance
+# The reading hint of a record (transferred from the retired doctree marking, CP8 C4p-3)
 # ---------------------------------------------------------------------------
 
 
-def test_metadata_preserves_inline_text_and_marks_the_reading():
-    from reading_hint_metadata import mark_document
-
-    msgid = "How Does It Work?:"
-    title = _translated_node(nodes.title, "Nguyên Lý Làm Việc [How Does It Work?:]", msgid)
-    strong = nodes.strong("", "Nguyên Lý Làm Việc")
-    title.children = []
-    title += strong
-    title += nodes.Text(" [How Does It Work?:]")
-    document = new_document("index", get_default_settings())
-    document += title
-    before = title.astext()
-
-    mark_document(document)
-    mark_document(document)
-    marker, = (item for item in title.findall(nodes.inline) if "manual_reading_hint" in item)
-    provenance = marker["manual_reading_hint"]
-    assert provenance["data-reading-hint-source"] == msgid
-    assert provenance["data-reading-hint"] == "[How Does It Work?:]"
-    assert marker.children[0] is strong
-    assert title.astext() == before
+def test_record_hint_keeps_punctuation_inside_the_label():
+    hint = rx.record_reading_hint("How Does It Work?:", "Nguyên Lý  Làm Việc [How Does It Work?:]")
+    assert hint is not None and hint.source == "How Does It Work?:"
+    assert (hint.lead, hint.bracket) == ("Nguyên Lý Làm Việc ", "How Does It Work?:")
 
 
-def test_metadata_ignores_untranslated_and_unrelated_parentheticals():
-    from reading_hint_metadata import mark_document
-
-    document = new_document("index", get_default_settings())
-    document += nodes.title("", "Node Wrangler")
-    document += _translated_node(nodes.title, "Giá trị mặc định (0.5)", "Default Value")
-    document += _translated_node(nodes.title, "Default Value (0.5)", "Default Value")
-    mark_document(document)
-    assert not any("manual_reading_hint" in item for item in document.findall(nodes.inline))
+def test_record_hint_ignores_untranslated_and_unrelated_parentheticals():
+    assert rx.record_reading_hint("Node Wrangler", "") is None
+    assert rx.record_reading_hint("Default Value", "Giá trị mặc định (0.5)") is None
+    assert rx.record_reading_hint("Default Value", "Default Value (0.5)") is None
 
 
-def test_metadata_marks_shortcut_labels_and_preserves_keyboard_nodes():
-    from reading_hint_metadata import mark_document
+def test_record_hint_of_a_shortcut_uses_the_label_before_the_key():
+    add = rx.record_reading_hint("Add :kbd:`Ctrl-NumpadPlus`", "Cộng [Add] Ctrl-Dấu Cộng (NumpadPlus)")
+    greater = rx.record_reading_hint("Greater than: :kbd:`Ctrl-Comma`", "Lớn hơn [Greater than]: Ctrl-Dấu Phẩy (Comma)")
+    assert add is not None and add.bracket == "Add" and add.source == "Add"
+    assert greater is not None and greater.bracket == "Greater than"
+    # Key names never stand for the label, and a shortcut without a label has no hint.
+    assert rx.record_reading_hint("Add :kbd:`Ctrl-NumpadPlus`", "Cộng Ctrl-Dấu Cộng (NumpadPlus)") is None
+    assert rx.record_reading_hint(":kbd:`Ctrl-Comma`", "Ctrl-Dấu Phẩy (Ctrl-Comma)") is None
 
-    document = new_document("index", get_default_settings())
-    term = nodes.term(rawsource="Add :kbd:`Ctrl-NumpadPlus`", translated=True)
-    key = nodes.literal("", "Ctrl-Dấu Cộng (NumpadPlus)", classes=["kbd"])
-    term += nodes.Text("Cộng [Add] ")
-    term += key
-    document += term
-    paragraph = nodes.paragraph(rawsource="Greater than: :kbd:`Ctrl-Comma`", translated=True)
-    paragraph += nodes.Text("Lớn hơn [Greater than]: ")
-    paragraph += nodes.literal("", "Ctrl-Dấu Phẩy (Comma)", classes=["kbd"])
-    document += paragraph
 
-    mark_document(document)
-    assert term[0]["manual_reading_hint"]["data-reading-hint"] == "[Add]"
-    assert paragraph[0]["manual_reading_hint"]["data-reading-hint"] == "[Greater than]"
-    assert term[0][1] is key
+def test_record_hint_of_an_explicit_link_uses_its_visible_label():
+    hint = rx.record_reading_hint("`Stable Release <https://www.blender.org/download/>`__",
+                                  "Bản Ổn Định (Stable Release)")
+    assert hint is not None and hint.bracket == "Stable Release"
+    # Only the link's visible label matches: a short label, and an escaped one.
+    go = rx.record_reading_hint("`Go <https://www.blender.org/>`_", "Đi (Go)")
+    addon = rx.record_reading_hint("`Add\\-on <https://www.blender.org/>`__", "Phần Bổ Sung (Add-on)")
+    assert go is not None and go.bracket == "Go"
+    assert addon is not None and addon.bracket == "Add-on"
+
+
+def test_record_hint_must_read_as_a_label():
+    native = rx.record_reading_hint("Materials", "Materials [Nguyên Vật Liệu]")
+    assert native is not None and native.side == HintSide.ENGLISH_LEAD
+    # A native bracket without letters is not a reading label.
+    assert rx.record_reading_hint("Factor", "Factor (0.5)") is None
 
 
 # ---------------------------------------------------------------------------
