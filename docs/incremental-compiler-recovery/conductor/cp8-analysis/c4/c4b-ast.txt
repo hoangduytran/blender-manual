@@ -1,0 +1,15 @@
+DIFFERENT tools/translations/pending_invalidations.py::edit_pin_base_locked -> tools/translations/environment_authority.py::edit_pin_base_locked  renames={'attr:authority.receipt_pin': 'receipt_pin', 'attr:authority.PIN_COMPLETE': 'PIN_COMPLETE', 'attr:authority.PIN_EDIT': 'PIN_EDIT', 'attr:authority.same_pin': 'same_pin', 'attr:authority.completed_pin': 'completed_pin'}
+--- HEAD:tools/translations/pending_invalidations.py::edit_pin_base_locked
++++ tools/translations/environment_authority.py::edit_pin_base_locked
+@@ -1,5 +1,6 @@
+ def F(cfg, token, parent):
+-    previous, state = _read(cfg)
++    previous, _ = render_snapshot_locked(cfg)
++    state = previous[FIELD]
+     if not _is_settled_acknowledgement(token, cfg, state):
+         raise RuntimeError('An edit pin needs the acknowledged generation with nothing pending')
+     current = receipt_pin(previous)
+IDENTICAL tools/translations/pending_invalidations.py::_is_settled_acknowledgement -> tools/translations/environment_authority.py::_is_settled_acknowledgement  renames={'Key': 'PendingStateKey'}
+IDENTICAL tools/translations/pending_invalidations.py::record_edit_pin_locked -> tools/translations/environment_authority.py::record_edit_pin_locked  renames={'attr:authority.RECEIPT_PIN': 'RECEIPT_PIN', 'attr:authority.PIN_EDIT': 'PIN_EDIT', 'attr:authority.receipt_pin': 'receipt_pin'}
+IDENTICAL tools/livehtml/english_edits.py::needs_preparation -> tools/translations/environment_authority.py::needs_edit_preparation  renames={'shard_config': 'cfg', 'attr:authority.needs_native_preparation': 'needs_native_preparation', 'attr:authority.read_pin': 'read_pin', 'attr:authority.PIN_PARTIAL': 'PIN_PARTIAL', 'PIN_KIND_FIELD': 'PinKey.KIND'}
+1 of the moved functions differ beyond the listed substitutions

@@ -1,0 +1,34 @@
+IDENTICAL tools/livehtml/watcher.py::retain_environment_git -> tools/translations/environment_authority.py::retain  renames={}
+DIFFERENT tools/livehtml/watcher.py::compact_environment_git -> tools/translations/environment_authority.py::compact  renames={}
+--- HEAD:tools/livehtml/watcher.py::compact_environment_git
++++ tools/translations/environment_authority.py::compact
+@@ -1,8 +1,5 @@
+-def F():
+-    for code in codes:
+-        if not config.for_language(code).is_translated:
+-            continue
+-        shard = ShardRunConfig.from_build_config(config, code)
++def F(config, shards):
++    for code, shard in shards.items():
+         pin = read_pin(shard)
+         store = store_for_pin(shard, pin) if pin is not None else for_language(config, code)
+         if not store.repo.is_dir():
+DIFFERENT tools/livehtml/watcher.py::bootstrap_environment_git -> tools/translations/environment_authority.py::bootstrap  renames={'retain_environment_git': 'retain', 'attr:renders.startup_search': 'startup', 'ENV_PICKLE_FILENAME': 'ENVIRONMENT_PICKLE'}
+--- HEAD:tools/livehtml/watcher.py::bootstrap_environment_git
++++ tools/translations/environment_authority.py::bootstrap
+@@ -1,8 +1,7 @@
+-def F(code):
++def F(config, code, shard, *, startup):
+     started = time.monotonic()
+     try:
+         record = config.for_language(code)
+-        shard = ShardRunConfig.from_build_config(config, code) if record.is_translated else None
+         if shard is not None and guarded(record.doctree_dir):
+             pin = read_pin(shard)
+             if pin is not None:
+@@ -27,5 +26,4 @@
+         if startup:
+             retain(store, code, protected_revisions(shard) if shard is not None else ())
+     except Exception as exc:
+-        from translations.environment_authority import report_bootstrap_failure
+         report_bootstrap_failure(config, code, exc, startup=startup)2 of the moved functions differ beyond the listed substitutions
