@@ -67,9 +67,9 @@ _NO_BYTECODE_ENV = 'PYTHONDONTWRITEBYTECODE'
 
 
 class WorkerReceipt(StrEnum):
-    """Keys of the worker's JSON receipt that the parent checks."""
+    """Keys of the worker's JSON receipt that the parent checks; its skipped
+    physical paths use ``GeneratedStaticReport.PHYSICAL_PATHS_SKIPPED``, the key they are reported under."""
 
-    PHYSICAL_PATHS_SKIPPED = 'physical_paths_skipped'
     MANUAL_RST_READ = 'manual_rst_read'
     MANUAL_HTML_WRITTEN = 'manual_html_written'
     SPHINX_BUILD_CALLS = 'sphinx_build_calls'
@@ -308,7 +308,19 @@ def finalize_theme_stylesheet(app, static):
 
 
 def worker(repo, scratch, code, physical_file):
-    """One actual-configuration Sphinx initialization, in a new process."""
+    """Run one actual-configuration Sphinx initialization in this (new) process.
+
+    Prints the JSON receipt on stdout: the skipped physical paths under
+    ``GeneratedStaticReport.PHYSICAL_PATHS_SKIPPED``, the ``WorkerReceipt``
+    counts (all zero) and the Sphinx version, theme and configuration.
+
+    :param repo: the repository root.
+    :param scratch: the worker's owned scratch directory (inside *repo*).
+    :param code: the language code to initialize.
+    :param physical_file: the JSON list of physical paths, inside *scratch*.
+    :raises RuntimeError: on an unverified Sphinx version, a scratch or input
+        outside the expected scope, a Sphinx error status, or any document output.
+    """
     from sphinx.application import Sphinx
     from sphinx.builders import html as html_module
     from sphinx.util import fileutil
@@ -374,7 +386,7 @@ def worker(repo, scratch, code, physical_file):
         raise RuntimeError(f'Sphinx reported status {app.statuscode}')
     if any(out.rglob('*'+HTML_SUFFIX)) or any(doctrees.rglob('*.doctree')):
         raise RuntimeError('Unexpected document output')
-    print(json.dumps({WorkerReceipt.PHYSICAL_PATHS_SKIPPED:sorted(skipped),WorkerReceipt.MANUAL_RST_READ:0,
+    print(json.dumps({GeneratedStaticReport.PHYSICAL_PATHS_SKIPPED:sorted(skipped),WorkerReceipt.MANUAL_RST_READ:0,
                       WorkerReceipt.MANUAL_HTML_WRITTEN:0,WorkerReceipt.SPHINX_BUILD_CALLS:0,
                       'sphinx_version':__version__,'theme':app.config.html_theme,
                       'configuration':str(Path(app.confdir)/'conf.py'),
@@ -407,6 +419,21 @@ def cleanup(scratch):
 
 def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,refresh=False,
                    shared_readonly=False, build_root=None):
+    """Prepare resources for *languages* with each language's actual-configuration static files.
+
+    :param repo: the repository root.
+    :param languages: the language codes to prepare (English first).
+    :param roots: package static roots; ``package_roots()`` when None.
+    :param values: per-language Sphinx values; read from the build configuration when None.
+    :param runner: runs the native worker and returns its receipt.
+    :param refresh: regenerate even when the recorded cache key is still valid.
+    :param shared_readonly: verify, never write, the shared resources.
+    :param build_root: the managed build root; the default root when None.
+    :returns: the ``prepare`` report, with ``generated_static`` keyed by language
+        (``GeneratedStaticReport`` keys) and ``sphinx_build_calls`` 0.
+    :raises RuntimeError: when the native worker fails or its receipt is unexpected.
+    :raises ValueError: on an invalid language code or an unsafe manifest.
+    """
     repo=Path(repo).resolve();codes=language_codes(languages)
     root = managed_root(repo, build_root)
     roots=package_roots() if roots is None else roots
@@ -415,6 +442,16 @@ def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,ref
         values={c:config.sphinx_values(c) for c in codes}
     keys={c:input_key(repo,{k:v for k,v in values[c].items() if k!=SphinxSetting.LOCALE_DIRS},roots) for c in codes}
     def after(repo,root,code,physical):
+        """Generate (or reuse) one language's static files; return its ``generated_static`` entry.
+
+        :param repo: the repository root.
+        :param root: the managed root.
+        :param code: the language code.
+        :param physical: the physical paths the worker must skip.
+        :returns: a dict keyed by ``GeneratedStaticReport``; the worker receipt
+            goes under ``WORKER`` without its skipped paths, whose count is
+            ``PHYSICAL_PATHS_SKIPPED``.
+        """
         out=root/code;previous=load_manifest(out/ACTUAL_MANIFEST)
         required=required_names(code,values[code]);key=keys[code]
         if not refresh and cache_valid(out,previous,key,required):
@@ -429,13 +466,13 @@ def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,ref
             generated=generated_inventory(work/code/STATIC_DIR,physical,required,code)
             comparison=check_reference(repo,code,generated)
             writes=publish(out,generated,key,previous,comparison)
-            skipped = result[WorkerReceipt.PHYSICAL_PATHS_SKIPPED]
+            skipped = result[GeneratedStaticReport.PHYSICAL_PATHS_SKIPPED]
             return {GeneratedStaticReport.INITIALIZATIONS: 1, GeneratedStaticReport.GENERATED_WRITES: writes,
                     GeneratedStaticReport.FILES: len(generated),
                     GeneratedStaticReport.PHYSICAL_PATHS_SKIPPED: len(skipped),
                     GeneratedStaticReport.REFERENCE: comparison,
                     GeneratedStaticReport.WORKER: {k: v for k, v in result.items()
-                                                   if k != WorkerReceipt.PHYSICAL_PATHS_SKIPPED}}
+                                                   if k != GeneratedStaticReport.PHYSICAL_PATHS_SKIPPED}}
         finally:
             cleanup(scratch)
     report=prepare(repo,codes,roots=roots,after_language=after,stable_layout=True,

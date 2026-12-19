@@ -44,7 +44,10 @@ from common.constants import COMPACT_JSON_SEPARATORS
 MARK_ATTRIBUTE = 'data-mihr-id'
 TOKEN_PREFIX = 'ZXMIHR_'
 TOKEN_SUFFIX = '_QXZ'
-TOKEN = re.compile(r'ZXMIHR_[0-9A-F]{8}_QXZ(?:_[1-9][0-9]*)?')
+# Upper-case SHA-1 hex digits kept in a token (find-replace ``_make_token``).
+TOKEN_HEX_DIGITS = 8
+TOKEN = re.compile(re.escape(TOKEN_PREFIX) + f'[0-9A-F]{{{TOKEN_HEX_DIGITS}}}'
+                   + re.escape(TOKEN_SUFFIX) + r'(?:_[1-9][0-9]*)?')
 _MARKER = re.compile(r' data-mihr-id="([^"]*)"')
 _TAG = re.compile(r'<(/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(/?)>')
 _VOID = frozenset({'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
@@ -68,8 +71,14 @@ class MarkerLeak(MarkerError):
 
 
 def make_token(payload):
-    """find-replace ``_make_token`` with the MIHR prefix: SHA-1, 8 upper-case hex digits."""
-    return f'{TOKEN_PREFIX}{hashlib.sha1(payload.encode()).hexdigest()[:8].upper()}{TOKEN_SUFFIX}'
+    """Return the base token of *payload*: find-replace ``_make_token`` with the MIHR prefix.
+
+    :param payload: the occurrence identity to hash (any string).
+    :returns: ``TOKEN_PREFIX`` + the first ``TOKEN_HEX_DIGITS`` upper-case hex
+        digits of the payload's SHA-1 + ``TOKEN_SUFFIX``; it matches ``TOKEN``.
+    """
+    digest = hashlib.sha1(payload.encode()).hexdigest()[:TOKEN_HEX_DIGITS].upper()
+    return f'{TOKEN_PREFIX}{digest}{TOKEN_SUFFIX}'
 
 
 def mint_unique_token(payload, existing_tokens):

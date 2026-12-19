@@ -1268,15 +1268,6 @@ class ExitCode(IntEnum):
     CONFIGURATION_ERROR = 2
 
 
-class SavedOption(StrEnum):
-    """Options persisted in the state file replayed by ``--resume``."""
-
-    BUILD_DIR = "--build-dir"
-    LANGS = "--langs"
-    PORT = "--port"
-    HOST = "--host"
-
-
 # Port release: polls and seconds between them.
 PORT_RELEASE_POLLS = 20
 PORT_RELEASE_INTERVAL_SECONDS = 0.25
@@ -1394,9 +1385,21 @@ from common.build_config import (  # type: ignore[import-not-found]  # noqa: E40
     BuildConfigError,
     MultiLanguageBuildConfig,
 )
+# The state file replayed by ``--resume`` stores BUILD_DIR, LANGS, PORT and HOST.
+from common.build_commands import ToolOption  # type: ignore[import-not-found]  # noqa: E402
 
 
 def main() -> None:
+    """Parse the command line and serve, restart, reload, kill or resume the documentation server.
+
+    On a normal start the effective options are written to the state file
+    (``ToolOption.BUILD_DIR``, ``LANGS``, ``PORT`` and ``HOST`` as keys) that
+    ``--resume`` replays.
+
+    :raises SystemExit: with ``ExitCode.CONFIGURATION_ERROR`` on an invalid
+        build configuration, ``ExitCode.FAILURE`` when the port cannot be
+        freed or the server fails, ``ExitCode.OK`` after ``--kill``.
+    """
     # Resolve project root (two levels up from this script: tools/ → project/)
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -1464,17 +1467,17 @@ def main() -> None:
                     _parts = _line.strip().split(None, 1)
                     if len(_parts) == STATE_FIELDS:
                         _saved[_parts[0]] = _parts[1]
-            if SavedOption.BUILD_DIR in _saved:
-                args.build_dir = _saved[SavedOption.BUILD_DIR]
-            if SavedOption.LANGS in _saved:
-                args.langs = _saved[SavedOption.LANGS]
-            if SavedOption.PORT in _saved:
+            if ToolOption.BUILD_DIR in _saved:
+                args.build_dir = _saved[ToolOption.BUILD_DIR]
+            if ToolOption.LANGS in _saved:
+                args.langs = _saved[ToolOption.LANGS]
+            if ToolOption.PORT in _saved:
                 try:
-                    args.port = int(_saved[SavedOption.PORT])
+                    args.port = int(_saved[ToolOption.PORT])
                 except ValueError:
                     pass
-            if SavedOption.HOST in _saved:
-                args.host = _saved[SavedOption.HOST]
+            if ToolOption.HOST in _saved:
+                args.host = _saved[ToolOption.HOST]
         else:
             debug_log("No state file found at %s; using current defaults.", _default_state)
         args.restart = True
@@ -1586,10 +1589,10 @@ def main() -> None:
     try:
         with open(_state_path, "w") as _sf:
             _sf.write(
-                f"{SavedOption.BUILD_DIR} {args.build_dir}\n"
-                f"{SavedOption.LANGS} {' '.join(built)}\n"
-                f"{SavedOption.PORT} {args.port}\n"
-                f"{SavedOption.HOST} {args.host}\n"
+                f"{ToolOption.BUILD_DIR} {args.build_dir}\n"
+                f"{ToolOption.LANGS} {' '.join(built)}\n"
+                f"{ToolOption.PORT} {args.port}\n"
+                f"{ToolOption.HOST} {args.host}\n"
             )
     except OSError:
         pass  # non-fatal; restart will fall back to Makefile defaults

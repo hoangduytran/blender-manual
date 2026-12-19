@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
 from common.build_config import BuildSwitchEnv, ManagedBuildOptions, project_layout
+from common.launcher_command import LauncherCommand
 from common.constants import (
     DOCTREE_SUFFIX,
     MS_PER_SECOND,
@@ -37,8 +38,8 @@ from livehtml.serving import ServingOperation, render_settled, serving_call, ver
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import (
-    ROOT, MARKER, SESSION_LOCK, load_manifest, lock, managed_root, marked_root, override_inventory,
-    refresh_shared_images, refresh_shared_static, save_manifest, session,
+    ROOT, MARKER, SESSION_LOCK, GeneratedStaticReport, PreparationReport, load_manifest, lock, managed_root,
+    marked_root, override_inventory, refresh_shared_images, refresh_shared_static, save_manifest, session,
 )
 from resources.resource_names import LOCK_FILENAME
 from resources.images import inventory, signature
@@ -53,15 +54,8 @@ from translations.sphinx_ui import RENDER_TAGS
 from livehtml.reload_response import RELOAD
 from livehtml.source_inventory import SourceInventory
 
-class LiveCommand(StrEnum):
-    """Launcher commands served by this coordinator."""
-
-    LIVEHTML = 'livehtml'
-    LIVEALL = 'liveall'
-    STOP = 'stop'
-
-
-LIVE = set(LiveCommand)
+# Launcher commands served by this coordinator.
+LIVE = {LauncherCommand.LIVEHTML, LauncherCommand.LIVEALL, LauncherCommand.STOP}
 CONTROL = '.stage6-control'
 STABLE = '.stable-image-links-v1'
 IMAGES = IMAGE_SUFFIXES
@@ -142,23 +136,6 @@ class BatchCounter(StrEnum):
     FAILED_BATCHES = 'failed_batches'
 
 
-class ResourceReport(StrEnum):
-    """Keys of the resource-preparation receipt (resources.sphinx_static_assets)."""
-
-    PRODUCER = 'producer'
-    SPHINX_BUILD_CALLS = 'sphinx_build_calls'
-    LANGUAGES = 'languages'
-    PUBLICATION = 'publication'
-    PER_LANGUAGE = 'per_language'
-    LINKS_CHANGED = 'links_changed'
-    RELOAD_LANGUAGES = 'reload_languages'
-    SHARED = 'shared'
-    COPIED = 'copied'
-    REMOVED = 'removed'
-    GENERATED_STATIC = 'generated_static'
-    GENERATED_WRITES = 'generated_writes'
-
-
 class ServeOption(StrEnum):
     """Command-line options of the serve_docs child."""
 
@@ -176,10 +153,16 @@ def _is_template(path):
 
 
 def _is_valid_resource_report(report, languages):
-    """The English producer prepared exactly *languages* without running Sphinx."""
-    return (report[ResourceReport.PRODUCER] == RESOURCE_PRODUCER
-            and report[ResourceReport.SPHINX_BUILD_CALLS] == 0
-            and report[ResourceReport.LANGUAGES] == languages)
+    """Return whether the English producer prepared exactly *languages* without running Sphinx.
+
+    :param report: the resource-preparation report (``PreparationReport`` keys).
+    :param languages: the language codes the coordinator asked for, in order.
+    :returns: True when the producer, the Sphinx build count and the language list match.
+    :raises KeyError: when a required report key is missing.
+    """
+    return (report[PreparationReport.PRODUCER] == RESOURCE_PRODUCER
+            and report[PreparationReport.SPHINX_BUILD_CALLS] == 0
+            and report[PreparationReport.LANGUAGES] == languages)
 
 
 def below(path, parent):
@@ -654,6 +637,17 @@ class Coordinator:
         self.source_updates.clear()
 
     def process(self, paths, *, modifications=()):
+        """Route one batch of changed paths and publish its resources, documents and search.
+
+        Paths left pending by an earlier failed batch are retried with these.
+        A batch failure is reported, counted (``BatchCounter.FAILED_BATCHES``)
+        and kept pending; it is not raised.
+
+        :param paths: changed paths, or a mapping of path to watchfiles changes.
+        :param modifications: paths known to be content-only modifications;
+            recomputed from *paths* when it is a mapping.
+        :returns: False when the router asks the coordinator to stop, otherwise True.
+        """
         retrying = bool(self.pending) or self._has_pending_renders()
         typed = isinstance(paths, dict)
         if typed:
@@ -753,23 +747,23 @@ class Coordinator:
                     for code, changed in documents.items():
                         self.pending_documents[code].update(changed)
                     self.images.update(delta)
-                if report.get(ResourceReport.PUBLICATION) != EXISTING_STATIC_PUBLICATION:
+                if report.get(PreparationReport.PUBLICATION) != EXISTING_STATIC_PUBLICATION:
                     self.pending_geometry.update(b.resources)
                 # Override removal restores the shared resource; retain missing state.
                 if self.reload is not None:
                     self.reload()
                 else:
-                    codes = {code for code, info in report[ResourceReport.PER_LANGUAGE].items()
-                             if info[ResourceReport.LINKS_CHANGED]}
-                    has_shared_writes = any(info[ResourceReport.COPIED] or info[ResourceReport.REMOVED]
-                                            for info in report[ResourceReport.SHARED].values())
-                    if ResourceReport.RELOAD_LANGUAGES in report:
-                        codes.update(report[ResourceReport.RELOAD_LANGUAGES])
+                    codes = {code for code, info in report[PreparationReport.PER_LANGUAGE].items()
+                             if info[PreparationReport.LINKS_CHANGED]}
+                    has_shared_writes = any(info[PreparationReport.COPIED] or info[PreparationReport.REMOVED]
+                                            for info in report[PreparationReport.SHARED].values())
+                    if PreparationReport.RELOAD_LANGUAGES in report:
+                        codes.update(report[PreparationReport.RELOAD_LANGUAGES])
                     elif has_shared_writes:
                         codes.update(self.router.codes)
-                    generated = report.get(ResourceReport.GENERATED_STATIC)
+                    generated = report.get(PreparationReport.GENERATED_STATIC)
                     if isinstance(generated, dict):
-                        codes.update(code for code, info in generated.items() if info[ResourceReport.GENERATED_WRITES])
+                        codes.update(code for code, info in generated.items() if info[GeneratedStaticReport.GENERATED_WRITES])
                     for path in b.resources:
                         relative = below(path, self.router.locale)
                         is_language_path = (relative is not None and bool(relative.parts)
@@ -1334,9 +1328,19 @@ class LanguageRenders:
         return True
 
 def run_live(args,config,launcher):
+    """Run the live coordinator for a ``livehtml``/``liveall`` command, or stop it.
+
+    :param args: the launcher's parsed arguments (``args.command`` is a ``LauncherCommand``).
+    :param config: the multi-language build configuration.
+    :param launcher: the launcher module (project root, language selection, child runner).
+    :returns: the process exit status (``request_stop``'s result for ``stop``).
+    :raises ValueError: when the configuration cannot run a managed live session
+        (not the HTML builder, ``no_touch_rst`` off, destructive server options,
+        or private environment Git without managed LiveHTML, among others).
+    """
     repo=launcher.PROJECT_ROOT.resolve()
-    if args.command==LiveCommand.STOP: return request_stop(repo, config.build_root)
-    codes=language_codes([launcher.single_language(args,config)] if args.command==LiveCommand.LIVEHTML else config.language_codes)
+    if args.command==LauncherCommand.STOP: return request_stop(repo, config.build_root)
+    codes=language_codes([launcher.single_language(args,config)] if args.command==LauncherCommand.LIVEHTML else config.language_codes)
     if config.builder!=HTML_BUILDER_NAME: raise ValueError('Managed resources require the HTML builder')
     if not config.translation.no_touch_rst:
         raise ValueError('Stage 6 requires no_touch_rst (i18n shard invalidation), to avoid translation feedback events')

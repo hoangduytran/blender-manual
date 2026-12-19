@@ -158,12 +158,16 @@ def _file_path(app, file: RepeatableFile) -> Path:
 
 
 def _writes_files(app) -> bool:
-    """Whether this build writes the REPEAT files (``is_check_repeatable``).
+    """Return whether this build writes the REPEAT files (``is_check_repeatable``).
 
-    Registered with rebuild scope "" on purpose: toggling it must leave
-    ``targets for 0 source files`` intact. Records are extracted regardless.
+    Registered (as ``RepeatableConf.IS_CHECK``) with rebuild scope "" on
+    purpose: toggling it must leave ``targets for 0 source files`` intact.
+    Records are extracted regardless.
+
+    :param app: the Sphinx application whose config this extension registered.
+    :returns: the config value as a bool.
     """
-    return bool(getattr(app.config, RepeatableConf.IS_CHECK.value))
+    return bool(app.config.is_check_repeatable)
 
 
 # ---------------------------------------------------------------------------

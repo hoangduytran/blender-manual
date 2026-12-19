@@ -10,8 +10,6 @@ live in ``repeatable_builder``.
 
 from __future__ import annotations
 
-from enum import StrEnum
-
 import re
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
@@ -38,6 +36,7 @@ from common.constants import (  # type: ignore[import-not-found]
     RepeatableTag,
     SENTENCE_TERMINATOR,
     SOURCE_LINE_UNKNOWN,
+    ToctreeKey,
 )
 
 # docutils marks a translated node with node['translated'] == True.
@@ -47,14 +46,6 @@ _NOT_FOUND = -1            # str.find / rfind: no match
 # A bracket shorter than this (normalised) is too short to stand for part of a msgid.
 _MIN_FRAGMENT_CHARS = 4
 
-
-class _ToctreeKey(StrEnum):
-    """Attributes Sphinx keeps on an ``addnodes.toctree`` node."""
-
-    RAW_CAPTION = "rawcaption"
-    CAPTION = "caption"
-    RAW_ENTRIES = "rawentries"
-    ENTRIES = "entries"
 
 # Babel Catalog.add() uses None for "no message context".
 NO_MSGCTXT = None
@@ -577,11 +568,20 @@ def _toctree_drafts(
 def _toctree_caption_draft(
     toctree: addnodes.toctree, context: ExtractionContext
 ) -> Iterator[RepeatableRecord]:
-    source = toctree.get(_ToctreeKey.RAW_CAPTION)
+    """Yield the REPEAT record of a toctree's caption, if it is a label.
+
+    :param toctree: the toctree node; its ``ToctreeKey.RAW_CAPTION`` is the
+        source caption and ``ToctreeKey.CAPTION`` the (possibly translated) one.
+    :param context: the document's extraction context.
+    :returns: an iterator of at most one record, tagged ``toctree``; none when
+        the caption is empty or reads as a sentence. The msgstr is empty when
+        the caption was not translated.
+    """
+    source = toctree.get(ToctreeKey.RAW_CAPTION)
     is_label = bool(source and source.strip()) and not is_sentence_like(source)
     if not is_label:
         return
-    translated = toctree.get(_ToctreeKey.CAPTION) or EMPTY_STRING
+    translated = toctree.get(ToctreeKey.CAPTION) or EMPTY_STRING
     msgstr = (
         translated if normalized(translated) != normalized(source) else EMPTY_STRING
     )
@@ -591,9 +591,18 @@ def _toctree_caption_draft(
 def _toctree_entry_drafts(
     toctree: addnodes.toctree, context: ExtractionContext
 ) -> Iterator[RepeatableRecord]:
-    raw_entries = toctree.get(_ToctreeKey.RAW_ENTRIES) or []
+    """Yield a REPEAT record for each explicitly titled toctree entry that is a label.
+
+    :param toctree: the toctree node; ``ToctreeKey.RAW_ENTRIES`` holds the
+        source titles and ``ToctreeKey.ENTRIES`` the (title, target) pairs.
+    :param context: the document's extraction context.
+    :returns: an iterator of records tagged ``toctree``; nothing when the raw
+        and resolved titles cannot be paired one to one. Entries whose title
+        reads as a sentence are skipped; an untranslated title gets an empty msgstr.
+    """
+    raw_entries = toctree.get(ToctreeKey.RAW_ENTRIES) or []
     # Sphinx preserves raw titles only for explicitly titled entries.
-    titles = [title for title, _target in toctree.get(_ToctreeKey.ENTRIES, []) if title]
+    titles = [title for title, _target in toctree.get(ToctreeKey.ENTRIES, []) if title]
     if len(raw_entries) != len(titles):
         return
     for raw_title, translated_title in zip(raw_entries, titles, strict=True):

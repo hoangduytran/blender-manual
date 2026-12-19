@@ -77,6 +77,16 @@ class SphinxEvent(StrEnum):
     BUILD_FINISHED = "build-finished"
 
 
+class ToctreeKey(StrEnum):
+    """Attributes Sphinx keeps on an ``addnodes.toctree`` node."""
+
+    PARENT = "parent"
+    RAW_CAPTION = "rawcaption"
+    CAPTION = "caption"
+    RAW_ENTRIES = "rawentries"
+    ENTRIES = "entries"
+
+
 class RenderAppAttr(StrEnum):
     """Attributes a managed translated render sets on the Sphinx application.
 

@@ -69,7 +69,8 @@ class GeneratedStaticReport(StrEnum):
 
 
 class PreparationReport(StrEnum):
-    """Report keys that callers of :func:`prepare` and the shared refreshers read."""
+    """Report keys that callers of :func:`prepare` and the shared refreshers read,
+    including the watcher; the last three are keys of ``per_language`` and ``shared`` entries."""
 
     PRODUCER = 'producer'
     LANGUAGES = 'languages'
@@ -81,6 +82,9 @@ class PreparationReport(StrEnum):
     GENERATED_STATIC = 'generated_static'
     SPHINX_INVOCATIONS = 'sphinx_invocations'
     SECONDS = 'seconds'
+    LINKS_CHANGED = 'links_changed'
+    COPIED = 'copied'
+    REMOVED = 'removed'
 
 
 def load_manifest(path):

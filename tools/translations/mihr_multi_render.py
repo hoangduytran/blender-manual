@@ -21,7 +21,7 @@ from common.constants import (
     mihr_document_limit,
 )
 from common.durability import file_version, previous_version, sync_directory, sync_fd
-from livehtml.serving import serving_call
+from livehtml.serving import ServingOperation, serving_call
 from translations import environment_authority as authority
 from translations.compiler_keys import ChangeKey
 from translations.mihr_authoritative import (
@@ -69,13 +69,6 @@ class _StagedFile(StrEnum):
     TREE = 'tree'
     INDEX = 'index'
     ENVIRONMENT = 'environment'
-
-
-class _ServingCall(StrEnum):
-    """Requests to the serving process (``livehtml.serving``)."""
-
-    COMMIT = 'commit'
-    NATIVE_BEGIN = 'native_begin'
 
 
 class _EnvironmentStage(StrEnum):
@@ -505,7 +498,16 @@ def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser:
     """Give the serving process the staged pages; it prepared Find from the same compiler delta.
 
     Both become visible before the shared durable environment is written.
-    Returns the serving revision recorded with the environment.
+
+    :param app: the Sphinx application of the render.
+    :param proof: the multi-document proof being published.
+    :param prepared: the staged pages, digests and browser patches.
+    :param endpoint: the serving process's control socket.
+    :param browser: whether browser patches are sent (when they fit ``MAX_PROOF_BYTES``).
+    :param started: ``time.perf_counter()`` at the start of the render.
+    :param profile: the render's timing profile.
+    :returns: the serving revision (``ServingOperation.COMMIT`` reply) recorded with the environment.
+    :raises RuntimeError: when a target changed before publication, or serving replies with an error.
     """
     direct = proof.base[BaseKey.DIRECT]
     with profile.span('validate_before_serving'):
@@ -525,7 +527,7 @@ def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser:
             browser_fields[_PATCHES] = prepared.patches
     with profile.span('publish_serving_generation'):
         return serving_call(
-            endpoint, _ServingCall.COMMIT, language=ticket.language,
+            endpoint, ServingOperation.COMMIT, language=ticket.language,
             key=[ticket.epoch, ticket.generation, ticket.fingerprint],
             files={doc: str(path / _StagedFile.PAGE) for doc, path in prepared.pending.items()},
             digests=prepared.digests, **browser_fields)
@@ -653,11 +655,17 @@ def _begin_partition(proof, prepared: _Prepared, index: 'NativeIndexUpdate', end
     The serving process keeps showing the previous generation (native_begin)
     while MIHR publishes the eligible pages behind it and native Sphinx
     renders the rest; the whole generation becomes visible at native_commit.
-    Returns the proof restricted to the eligible documents.
+
+    :param proof: the multi-document proof.
+    :param prepared: the staged pages; its refused documents are left to native Sphinx.
+    :param index: the native search-index update; the refused documents are excluded from it.
+    :param endpoint: the serving process's control socket.
+    :returns: the proof restricted to the eligible documents.
+    :raises RuntimeError: when serving replies to ``ServingOperation.NATIVE_BEGIN`` with an error.
     """
     eligible = [doc for doc in proof.routes if doc not in prepared.refused]
     report_partition(proof.ticket, eligible, prepared.refused)
-    serving_call(endpoint, _ServingCall.NATIVE_BEGIN, language=proof.ticket.language)
+    serving_call(endpoint, ServingOperation.NATIVE_BEGIN, language=proof.ticket.language)
     index.exclude(prepared.refused)
     prepared.pending = {doc: prepared.pending[doc] for doc in eligible}
     return proof.restrict(eligible)

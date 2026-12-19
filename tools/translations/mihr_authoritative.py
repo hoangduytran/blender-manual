@@ -126,7 +126,12 @@ def has_repeat_extension(app) -> bool:
 
 
 def repeat_qa_enabled(app) -> bool:
-    """Whether the REPEAT extension is loaded and writes its QA catalogue (``is_check_repeatable``)."""
+    """Return whether the REPEAT extension is loaded and writes its QA catalogue.
+
+    :param app: the Sphinx application of the render.
+    :returns: True when the extension is loaded and ``is_check_repeatable``
+        (read as a plain config attribute, as ``repeatable_builder`` reads it) is true.
+    """
     return has_repeat_extension(app) and bool(app.config.is_check_repeatable)
 
 

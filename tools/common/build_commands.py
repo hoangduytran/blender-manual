@@ -76,7 +76,11 @@ class AutobuildOption(StrEnum):
 
 
 class ToolOption(StrEnum):
-    """Options of this project's own scripts (smart_mo_compile, index_builder, serve_docs)."""
+    """Options of this project's own scripts (smart_mo_compile, index_builder, serve_docs).
+
+    ``serve_docs`` also writes BUILD_DIR, LANGS, PORT and HOST as the keys of its
+    ``--resume`` state file, so their spellings are persisted.
+    """
 
     BUILD_CONFIG = "--build-config"
     LANGUAGE = "--language"
@@ -94,6 +98,8 @@ class ToolOption(StrEnum):
     NO_SEARCH_HTML_REBUILD = "--no-search-html-rebuild"
     RELOAD = "--reload"
     BUILD_DIR = "--build-dir"
+    LANGS = "--langs"
+    HOST = "--host"
 
 
 class ServeAction(StrEnum):

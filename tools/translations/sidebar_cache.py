@@ -2,7 +2,7 @@
 
 from collections import OrderedDict
 from dataclasses import dataclass
-from enum import IntEnum, StrEnum
+from enum import IntEnum
 from importlib.metadata import version
 
 from docutils import nodes
@@ -10,6 +10,8 @@ from sphinx import addnodes, version_info
 from sphinx.builders.html import StandaloneHTMLBuilder
 from sphinx.util.nodes import clean_astext
 from sphinx.util.osutil import relative_uri
+
+from common.constants import ToctreeKey
 
 
 _COLLAPSE_OPTION = 'collapse'
@@ -37,13 +39,6 @@ _IMAGES_DIRNAME = '_images'
 _TOCDEPTH_METADATA = 'tocdepth'
 # Toctree entry target naming the document that holds the toctree.
 _SELF_TARGET = 'self'
-
-
-class _ToctreeKey(StrEnum):
-    """Attributes of a Sphinx ``toctree`` node read here."""
-
-    PARENT = 'parent'
-    ENTRIES = 'entries'
 
 
 class _SavedNode(IntEnum):
@@ -162,8 +157,14 @@ def _tocdepth(env, doc):
 
 
 def _has_untitled_self_entry(tree):
-    """Whether a toctree lists its own document without a title (Sphinx then reads that title)."""
-    return any(not title and target == _SELF_TARGET for title, target in tree[_ToctreeKey.ENTRIES])
+    """Return whether a toctree lists its own document without a title.
+
+    Sphinx then reads that document's title, so the cache must capture it.
+
+    :param tree: a toctree node (``ToctreeKey.ENTRIES`` holds (title, target) pairs).
+    :returns: True when an entry has no title and targets ``self``.
+    """
+    return any(not title and target == _SELF_TARGET for title, target in tree[ToctreeKey.ENTRIES])
 
 
 @dataclass(frozen=True)
@@ -175,12 +176,19 @@ class _NavigationState:
 
     @classmethod
     def capture(cls, builder):
-        """Capture the inputs read by Sphinx's global toctree resolver."""
+        """Capture the inputs read by Sphinx's global toctree resolver.
+
+        :param builder: the HTML builder whose environment is captured.
+        :returns: a new navigation state holding the builder's sidebar settings,
+            the root toctrees, the titles of documents that list themselves
+            untitled (keyed by ``ToctreeKey.PARENT``), and each document's
+            tocdepth and table of contents.
+        """
         settings = _settings(builder)
         env = builder.env
         roots = _roots(env)
         directives = [*roots, *(node for toc in env.tocs.values() for node in toc.findall(addnodes.toctree))]
-        self_titles = {tree[_ToctreeKey.PARENT]: clean_astext(env.titles[tree[_ToctreeKey.PARENT]])
+        self_titles = {tree[ToctreeKey.PARENT]: clean_astext(env.titles[tree[ToctreeKey.PARENT]])
                        for tree in directives if _has_untitled_self_entry(tree)}
         return cls(settings, tuple(map(_node, roots)), self_titles,
                    {doc: (_value(_tocdepth(env, doc)), _node(toc)) for doc, toc in env.tocs.items()})
