@@ -225,7 +225,7 @@ class IntegrationTests(unittest.TestCase):
     def test_dispatch_order_and_no_document_resources(self):
         with tempfile.TemporaryDirectory() as t:
             repo=Path(t).resolve(); root=repo/ROOT; events=[]
-            config=NS(build_root=root,builder='html',language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},for_language=lambda c:NS(is_translated=c!='en',output_dir=root/c,po_path=repo/'locale'/c/'LC_MESSAGES'/'blender_manual.po'))
+            config=NS(build_root=root,builder='html',publish_client_documents=Mock(),language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},for_language=lambda c:NS(is_translated=c!='en',output_dir=root/c,po_path=repo/'locale'/c/'LC_MESSAGES'/'blender_manual.po'))
             commands=NS(child_environment=lambda cfg,c:{'code':c},smart_mo_argv=lambda cfg,c:['mo',c],sphinx_build_argv=lambda cfg,c,**kw:['html',c,*kw['tags']])
             launcher=NS(PROJECT_ROOT=repo,commands=commands,single_language=lambda a,c:'vi',announce=Mock(),run=lambda argv,env,**kwargs:events.append(argv),cmd_search_index=Mock())
             def prepare(repo,codes,**kw):
@@ -263,7 +263,7 @@ class IntegrationTests(unittest.TestCase):
         from resources.image_geometry import GEOMETRY
         with tempfile.TemporaryDirectory() as t:
             repo=Path(t).resolve(); root=repo/ROOT; root.mkdir(); (root/MARKER).touch()
-            config=NS(build_root=root,builder='html',language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},
+            config=NS(build_root=root,builder='html',publish_client_documents=Mock(),language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},
                       for_language=lambda c:NS(is_translated=c!='en',output_dir=root/c,
                                                po_path=repo/'locale'/c/'LC_MESSAGES'/'blender_manual.po'))
             commands=NS(child_environment=lambda cfg,c:{},smart_mo_argv=lambda cfg,c:['mo',c],

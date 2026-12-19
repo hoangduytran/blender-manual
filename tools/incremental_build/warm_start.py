@@ -12,7 +12,7 @@ from enum import StrEnum
 from resources.image_geometry import GEOMETRY
 from resources.prepared_tree import load_manifest, save_manifest
 from resources.resource_names import IMAGES_DIR, STATIC_DIR, shared_manifest_filename
-from common.build_config import OUTPUT_INDEX_PAGE, project_layout
+from common.build_config import CONFIGURATION_OUTPUT_FILES, OUTPUT_INDEX_PAGE, project_layout
 from common.durability import file_stamp
 from common.constants import ENVIRONMENT_PICKLE, I18N_SHARDS_DIRNAME, SHARED_ASSETS_DIRNAME, TRANSLATION_CACHE_DIRNAME
 
@@ -26,6 +26,11 @@ BYTECODE_SUFFIX = '.pyc'
 SEARCH_SECTIONS_FILENAME = '.stage7-search-sections.json'
 ROOT_RECORDS = (shared_manifest_filename(IMAGES_DIR), shared_manifest_filename(STATIC_DIR),
                 SEARCH_SECTIONS_FILENAME, GEOMETRY)
+# Files in a language's output directory that are not build outputs: the configuration owner
+# publishes them (manual_config.json) on launcher runs, managed builds included, with no build
+# (``MultiLanguageBuildConfig.publish_client_documents``), so a browser-setting change must not
+# make a build look stale (owner 14:52; review-c4p2b B2). Only the top level of each output.
+UNBUILT_OUTPUT_FILES = CONFIGURATION_OUTPUT_FILES
 # Fields of a _stat() row: dev, ino, size, mtime_ns, ctime_ns. A file link's own row has five
 # fields too (dev, ino, mtime_ns, ctime_ns, target), but _tree() yields it first and the target's
 # _stat() row next under the same name, so inputs() keeps the target's signature.
@@ -186,13 +191,14 @@ def outputs(config, codes):
 
     Each language must have its index page, external-dependency record and environment pickle.
     The fingerprint covers the trees of the shared assets, translation cache and i18n shard
-    folders, of each language's output and doctree directories, and the stamps of the
-    :data:`ROOT_RECORDS` that exist. Returns ``None`` on a missing completion file or an
+    folders, of each language's output and doctree directories (less its
+    :data:`UNBUILT_OUTPUT_FILES`), and the stamps of the :data:`ROOT_RECORDS` that exist. Returns ``None`` on a missing completion file or an
     ``OSError`` / ``ValueError``. Reads only.
     """
     root = config.build_root
     try:
         records = []
+        unbuilt = set()
         folders = [root/SHARED_ASSETS_DIRNAME, root/TRANSLATION_CACHE_DIRNAME, root/I18N_SHARDS_DIRNAME]
         for code in codes:
             record = config.for_language(code)
@@ -201,8 +207,9 @@ def outputs(config, codes):
             if not all(p.is_file() for p in completed):
                 return None
             folders.extend((record.output_dir, record.doctree_dir))
+            unbuilt.update(str(record.output_dir / name) for name in UNBUILT_OUTPUT_FILES)
         for directory in folders:
-            records.extend(_tree(directory))
+            records.extend(row for row in _tree(directory) if row[0] not in unbuilt)
         for name in ROOT_RECORDS:
             path = root / name
             if path.exists():

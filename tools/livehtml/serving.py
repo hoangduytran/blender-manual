@@ -239,14 +239,15 @@ def _snapshot_resource(live: Path, copy: Path, copy_file) -> FileStamp | None:
 
     The stamp must be the same before and after the copy: the single control
     writer starts the native render only after ``native_begin`` returns.
-    A linked resource is refused, like a linked page.
+    A link (or anything but a regular file) counts as absent: the render
+    never writes one, :meth:`ServingState.generation_resource` serves none
+    (404) outside the window either, and an optional resource must not stop
+    the native publication of the pages.
 
-    :raises ValueError: the resource is a link or changed during the copy.
+    :raises ValueError: the resource changed during the copy.
     """
-    if not os.path.lexists(live):
-        return None
     if not _is_real_file(live):
-        raise ValueError(f"Invalid generation resource: {live.name}")
+        return None
     before = file_stamp(live.stat())
     copy_file(live, copy)
     if file_stamp(live.stat()) != before:
@@ -394,6 +395,8 @@ class ServingState:
                 return None
             fallback = state.fallback
             if fallback is None:
+                if not _is_real_file(state.output / name):   # absent or linked: as the snapshot sees it
+                    raise FileNotFoundError(name)
                 stream = open(state.output / name, "rb")
                 return PublishedResource(stream, file_stamp(os.fstat(stream.fileno())))
             stamp = fallback.resources.get(name)

@@ -910,17 +910,11 @@ def test_only_generation_resources_take_the_published_path(tmp_path):
         state.native_commit("vi")
 
 
-def test_a_linked_or_changing_resource_is_refused_by_the_snapshot(tmp_path):
+def test_a_changing_resource_is_refused_by_the_snapshot(tmp_path):
     from livehtml.serving import _snapshot_resource
 
     live, copy = tmp_path / HINTS, tmp_path / "copy.json"
     assert _snapshot_resource(live, copy, None) is None
-    target = tmp_path / "target.json"
-    target.write_bytes(b"{}")
-    live.symlink_to(target)
-    with pytest.raises(ValueError, match="Invalid generation resource"):
-        _snapshot_resource(live, copy, lambda *_: None)
-    live.unlink()
     live.write_bytes(b"{}")
 
     def copy_while_written(source, destination):
@@ -929,3 +923,19 @@ def test_a_linked_or_changing_resource_is_refused_by_the_snapshot(tmp_path):
 
     with pytest.raises(ValueError, match="changed during the native snapshot"):
         _snapshot_resource(live, copy, copy_while_written)
+
+
+def test_a_linked_resource_is_absent_inside_and_outside_the_native_window(tmp_path):
+    """Review-c4p2b N3: one policy for a linked hints file. It is served as absent (404) by the
+    steady state and by the snapshot alike, and it does not stop the native publication."""
+    with server(tmp_path, {"vi": [record("Old.", "Cũ.", "vi")]}) as (state, client, port):
+        target = tmp_path / "elsewhere.json"
+        target.write_bytes(b'{"hints":"linked"}\n')
+        (tmp_path / "vi" / HINTS).symlink_to(target)
+        assert resource(port, f"/vi/{HINTS}")[0] == 404
+        state.native_begin("vi")
+        (tmp_path / "vi" / "shapes.html").write_bytes(html("Mới."))
+        assert resource(port, f"/vi/{HINTS}")[0] == 404
+        committed = state.native_commit("vi")
+        assert page(client, "/vi/shapes.html", "Mới.") == committed
+        assert resource(port, f"/vi/{HINTS}")[0] == 404

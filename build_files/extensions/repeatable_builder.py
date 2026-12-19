@@ -523,13 +523,15 @@ def _export_reading_hints(app, store: dict) -> None:
     stamp and its ETag. Refused records (digest ``""``) remove the file.
 
     Nothing is recorded here, after the pickle: the digest is only ever set
-    by :func:`on_env_updated`. The bytes derived here come from the same
-    records with the same encoder, so they have the recorded digest; the
-    one way they could differ is an encoder change without a
-    ``READING_HINTS_SCHEMA_VERSION`` bump (a schema bump makes
-    ``on_env_updated`` record the digest again). The file then still
-    receives the correct bytes; only the derivation repeats at each build
-    until the records next change. It never trusts a wrong file.
+    by :func:`on_env_updated`, from the same records and encoder as the
+    bytes derived here. The digest names the bytes of the encoder that
+    recorded it, so an encoder or classifier change that alters the bytes
+    must bump ``READING_HINTS_SCHEMA_VERSION``: the bump makes every
+    environment derive and record again. Without a bump, an unchanged
+    environment keeps trusting the file its old encoder wrote until its
+    records next change (and a file it no longer matches is re-derived on
+    every build). ``test_the_encoding_of_this_schema_is_frozen`` fails on
+    any byte change until the schema is bumped.
     """
     path = _reading_hints_path(app)
     recorded = _recorded_hints_digest(app.env)

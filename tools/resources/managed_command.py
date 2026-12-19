@@ -45,6 +45,10 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
     root = managed_root(repo, config.build_root)
     if config.builder != HTML_BUILDER_NAME:
         raise ValueError('Managed resources require the HTML builder')
+    # Every managed one-shot command publishes the browser configuration first, the
+    # verified early return and ``snapshot`` included; it is no build output, so the
+    # warm-start check below is unaffected (review-c4p2b B1/B2).
+    config.publish_client_documents()
     requested = launcher.single_language(args, config) if args.command == LauncherCommand.HTML else None
     codes = language_codes([requested] if requested else config.language_codes)
     source = None

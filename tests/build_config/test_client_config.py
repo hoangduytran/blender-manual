@@ -175,10 +175,12 @@ def test_build_config_is_the_one_owner_of_the_client_configuration() -> None:
 @pytest.mark.parametrize("builder", ["html", "latex"])
 def test_publishing_the_configuration_writes_manual_config_json_without_sphinx(
         project: Path, builder: str, monkeypatch) -> None:
-    """C4p-2b (review C4p-1 S4, auditor R18-1): every launcher invocation publishes the client document.
+    """C4p-2b (review C4p-1 S4, auditor R18-1): publishing the configuration publishes the client document.
 
-    ``write_snapshots`` (called by ``launcher.announce`` for unmanaged builds,
-    managed one-shot builds and LiveHTML start) writes each language's
+    ``write_snapshots`` (called by ``launcher.announce``: unmanaged commands,
+    the non-verified managed one-shot path and the managed live start; the
+    managed paths that skip it are covered in
+    ``tests/resources/test_client_configuration_publication.py``) writes each language's
     ``manual_config.json`` with no Sphinx process: Sphinx is made unusable
     here. A setting toggle rewrites only that file; an unchanged one keeps
     its stamp (ETag). Non-HTML builders write none. Fails on dc62b87d9.

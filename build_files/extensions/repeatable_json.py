@@ -35,8 +35,6 @@ import dataclasses
 from enum import StrEnum
 from hashlib import sha1
 import json
-import os
-from pathlib import Path
 import typing
 
 from repeatable_extract import normalized, record_reading_hint, record_sort_key
@@ -260,20 +258,6 @@ def encode_reading_hints(language: str, records_by_doc: typing.Mapping[str, typi
             body.setdefault(entry.section, []).append([entry.ident, entry.tag, index[entry.row]])
     return _dumps({HintsKey.SCHEMA.value: READING_HINTS_SCHEMA_VERSION, HintsKey.LANGUAGE.value: language,
                    HintsKey.HINTS.value: [list(row) for row in rows], HintsKey.PAGES.value: pages})
-
-
-def is_reading_hints_document(path: "str | os.PathLike[str]", language: str) -> bool:
-    """Whether *path* holds a ``reading_hints.json`` of this schema for *language*.
-
-    A missing, unreadable or unparsable file, or one of another schema or
-    language, is not. The entries themselves are not checked.
-    """
-    try:
-        document = json.loads(Path(path).read_bytes().decode(_JSON_ENCODING))
-    except (OSError, ValueError):
-        return False
-    return (isinstance(document, dict) and document.get(HintsKey.SCHEMA.value) == READING_HINTS_SCHEMA_VERSION
-            and document.get(HintsKey.LANGUAGE.value) == language)
 
 
 def decode_document(english: bytes, translation: bytes, language: str) -> tuple[str, tuple[RepeatableRecord, ...]]:

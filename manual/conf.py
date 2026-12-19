@@ -735,9 +735,10 @@ def setup(app):
     Unmanaged HTML builds write ``manual_config.json`` at ``build-finished``
     (also a bare ``sphinx-build`` with no launcher). Managed renders
     (``shared_stage5d``) do not: MIHR accepts only native or managed
-    ``build-finished`` listeners. Every launcher invocation, managed or not,
-    writes it without Sphinx when it publishes the configuration
-    (``MultiLanguageBuildConfig.write_snapshots``; review C4p-1 S4).
+    ``build-finished`` listeners. Launcher runs (unmanaged commands, every
+    managed one-shot command, the managed live start) write it without
+    Sphinx (``MultiLanguageBuildConfig.publish_client_documents``; review
+    C4p-1 S4, review-c4p2b B1).
     """
     from resources.prepared_tree import MARKER
 

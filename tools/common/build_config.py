@@ -332,6 +332,10 @@ class TranslationCacheSuffix(StrEnum):
 
 DEFAULT_SHARED_LINK_MODE = "auto"
 OUTPUT_INDEX_PAGE = "index.html"     # <output_dir>/index.html: a language's built entry page
+# Files this owner publishes in a language's output directory with no build
+# (MultiLanguageBuildConfig.publish_client_documents): no build output, so build
+# freshness checks leave them out (incremental_build.warm_start).
+CONFIGURATION_OUTPUT_FILES: frozenset[str] = frozenset({CLIENT_CONFIG_FILENAME})
 _ABSENT = "<absent>"                 # diff placeholder for a field present on one side only
 _FINGERPRINT_PREFIX_CHARS = 12       # invocation snapshot file name: fingerprint prefix length
 _LAYOUT_CACHE_SIZE = 32              # project layouts memoized per process (root, mode)
@@ -1197,8 +1201,8 @@ class MultiLanguageBuildConfig:
     def write_client_document(self, output_dir: str | os.PathLike[str]) -> None:
         """Write :meth:`client_document` as ``<output_dir>/manual_config.json`` (static and managed HTML builds).
 
-        The one writer of that file: every launcher invocation publishes it
-        with the snapshots (:meth:`write_snapshots`, no Sphinx run), and an
+        The one writer of that file, reached through
+        :meth:`publish_client_documents` (launcher runs, no Sphinx) and an
         unmanaged Sphinx build at ``build-finished`` (``conf.py``, which also
         covers a bare ``sphinx-build``). ``durable_json`` keeps a
         file that already holds the same bytes, so its stamp and ETag stay;
@@ -1252,19 +1256,33 @@ class MultiLanguageBuildConfig:
         env[ENV_LANGUAGE] = self.for_language(code).language
         return env
 
+    def publish_client_documents(self) -> None:
+        """Write each language's ``manual_config.json`` (:meth:`write_client_document`) for an HTML build.
+
+        A browser-setting change reaches static output with no rendering
+        (owner 14:52; review C4p-1 S4, review-c4p2b B1). Called by
+        :meth:`write_snapshots` (unmanaged runs and the managed live startup,
+        through ``launcher.announce``) and by ``managed_command.run_managed``
+        before its warm-start check, so the verified early return and a
+        managed ``snapshot`` publish too. The file is no build output: the
+        warm-start receipt leaves it out (``warm_start.UNBUILT_OUTPUT_FILES``),
+        so publishing never makes a build look stale. An unchanged document
+        keeps its file and ETag; a language's output directory is created if
+        absent. Other builders write none.
+
+        :raises OSError: from a write.
+        """
+        if self.builder != HTML_BUILDER_NAME:
+            return
+        for record in self.languages:
+            self.write_client_document(record.output_dir)
+
     def write_snapshots(self) -> tuple[Path, Path]:
         """Publish the resolved configuration: the per-invocation snapshot (for
-        children), the 'latest' snapshot (for diffing) and, for an HTML build,
-        each language's ``manual_config.json`` (:meth:`write_client_document`).
-
-        Every launcher invocation calls it (``launcher.announce``), managed or
-        not, live or one-shot, before or without any Sphinx run, so a browser
-        setting change reaches static output with no rendering (owner 14:52;
-        review C4p-1 S4). Returns both snapshot paths.
+        children), the 'latest' snapshot (for diffing) and the client documents
+        (:meth:`publish_client_documents`). Returns both snapshot paths.
         """
-        if self.builder == HTML_BUILDER_NAME:
-            for record in self.languages:
-                self.write_client_document(record.output_dir)
+        self.publish_client_documents()
         return self.to_json(self.invocation_snapshot_path), self.to_json(self.snapshot_path)
 
     # ----- snapshot / serialisation --------------------------------------

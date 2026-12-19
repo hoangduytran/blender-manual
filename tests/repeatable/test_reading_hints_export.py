@@ -36,7 +36,6 @@ from common.durability import file_stamp, replace_if_changed  # type: ignore[imp
 from livehtml.reload_response import serve_revalidated_asset  # type: ignore[import-not-found]  # noqa: E402
 from repeatable_json import (  # type: ignore[import-not-found]  # noqa: E402
     encode_reading_hints,
-    is_reading_hints_document,
     occurrence_ids,
 )
 from repeatable_record import RepeatableRecord  # type: ignore[import-not-found]  # noqa: E402
@@ -86,21 +85,39 @@ def test_the_encoding_is_canonical_and_free_of_line_numbers() -> None:
     assert encode_reading_hints("vi", {"doc": first}).endswith(b"\n")
 
 
+# The bytes of every published schema for _GOLDEN_RECORDS (review-c4p2b F3). An unchanged
+# environment keeps a file whose digest it recorded, so an encoder or classifier change that
+# alters these bytes must bump READING_HINTS_SCHEMA_VERSION (which makes every environment
+# derive and record again) and add the new schema's bytes here; it never edits a published entry.
+_GOLDEN_HINTS = {
+    1: ('{"hints":[["Màn Chắn Lọc [Mask]",13,19,"english_bracket"],'
+        '["Trang Con (Child Page)",10,22,"english_bracket"],["𝔸 Nhãn [Astral]",8,16,"english_bracket"]],'
+        '"language":"vi","pages":{"doc.html":{"body":{"s":[["eaaa999df123d111","title",0]],'
+        '"t":[["bf63d11424c5d7b3","strong",0],["6004c44616c19609","title",2]]},'
+        '"toc":[["4f2a0f4b2275d710",1]]}},"schema":1}\n').encode("utf-8"),
+}
+
+
+def _golden_records() -> dict[str, list[RepeatableRecord]]:
+    return {"doc": [_record("Mask", "Màn Chắn Lọc [Mask]", 0),
+                    _record("Untranslated", "", 1, line=2),
+                    _record("Prose", "Văn bản không có gợi ý", 2, line=3, tag="strong"),
+                    _record("Mask", "Màn Chắn Lọc [Mask]", 3, line=4, tag="strong", section="t"),
+                    _record("Child Page", "Trang Con (Child Page)", 4, line=5, tag="toctree"),
+                    _record("Astral", "𝔸 Nhãn [Astral]", 5, line=6, section="t")]}
+
+
+def test_the_encoding_of_this_schema_is_frozen() -> None:
+    """Any change of the derived bytes needs a schema bump: recorded digests trust unchanged files."""
+    assert READING_HINTS_SCHEMA_VERSION in _GOLDEN_HINTS, "a new schema needs its golden bytes"
+    assert encode_reading_hints("vi", _golden_records()) == _GOLDEN_HINTS[READING_HINTS_SCHEMA_VERSION], (
+        "the reading_hints.json bytes changed: bump READING_HINTS_SCHEMA_VERSION")
+
+
 def test_offsets_count_utf16_code_units() -> None:
     text = "𝔸 Nhãn [Mask]"
     (row,) = json.loads(encode_reading_hints("vi", {"doc": [_record("Mask", text, 0)]}))["hints"]
     assert row[1:3] == [len("𝔸 Nhãn ") + 1, len(text) + 1], "the astral character is two units"
-
-
-def test_validity_check_names_schema_and_language(tmp_path: Path) -> None:
-    path = tmp_path / HINTS
-    assert not is_reading_hints_document(path, "vi")
-    path.write_bytes(encode_reading_hints("vi", {}))
-    assert is_reading_hints_document(path, "vi") and not is_reading_hints_document(path, "fr")
-    path.write_bytes(b"{broken")
-    assert not is_reading_hints_document(path, "vi")
-    path.write_text('{"schema":%d,"language":"vi"}' % (READING_HINTS_SCHEMA_VERSION + 1), encoding="utf-8")
-    assert not is_reading_hints_document(path, "vi")
 
 
 # ---------------------------------------------------------------------------
@@ -289,9 +306,10 @@ def test_a_stale_file_is_corrected_when_the_catalogue_is_stale(project: Path) ->
 
 
 def test_the_export_is_not_gated_by_the_qa_switch(project: Path) -> None:
-    out = Path(build_app(project, "vi", "vi", is_check_repeatable=False).outdir)
+    app = build_app(project, "vi", "vi", is_check_repeatable=False)
+    out = Path(app.outdir)
     assert not (out / "repeatable.po").exists()
-    assert is_reading_hints_document(out / HINTS, "vi")
+    assert (out / HINTS).read_bytes() == encode_reading_hints("vi", _records(app))
 
 
 def test_a_failed_build_that_changed_records_removes_the_file(project: Path) -> None:
@@ -577,9 +595,27 @@ def test_an_environment_without_the_recorded_digest_gets_it_once_and_keeps_it(
 
 
 def test_a_recorded_digest_of_another_schema_is_derived_again(project: Path, monkeypatch) -> None:
-    """A schema change makes every environment derive and record its hints again."""
+    """An environment pickled with another schema's digest derives and records its hints again, once.
+
+    The file it has (written under the other schema) is replaced by this
+    schema's bytes, and the build after that derives nothing.
+    """
+    import pickle
+
     app = build_app(project, "vi", "vi")
+    out, expected = Path(app.outdir), (Path(app.outdir) / HINTS).read_bytes()
     _, digest = getattr(app.env, RepeatableEnv.READING_HINTS.value)
-    assert repeatable_builder._recorded_hints_digest(app.env) == digest
     setattr(app.env, RepeatableEnv.READING_HINTS.value, (READING_HINTS_SCHEMA_VERSION + 1, digest))
-    assert repeatable_builder._recorded_hints_digest(app.env) is None
+    with open(project / "vi.doctrees" / "environment.pickle", "wb") as stream:
+        pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL)
+    (out / HINTS).write_bytes(b'{"schema":2}\n')
+    with monkeypatch.context() as patch:
+        calls = _count_derivations(patch)
+        rebuilt = build_app(project, "vi", "vi", fresh=False)
+    assert calls == ["vi"]
+    assert getattr(rebuilt.env, RepeatableEnv.READING_HINTS.value) == (READING_HINTS_SCHEMA_VERSION, digest)
+    assert (out / HINTS).read_bytes() == expected
+    with monkeypatch.context() as patch:
+        calls = _count_derivations(patch)
+        build_app(project, "vi", "vi", fresh=False)
+    assert calls == []
