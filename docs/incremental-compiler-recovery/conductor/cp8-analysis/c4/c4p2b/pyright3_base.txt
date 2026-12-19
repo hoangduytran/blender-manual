@@ -1,0 +1,42 @@
+tests/resources/test_client_configuration_publication.py - error: Import "resources.managed_command" could not be resolved (reportMissingImports)
+tests/resources/test_client_configuration_publication.py - error: Import "resources.prepared_tree" could not be resolved (reportMissingImports)
+tools/common/build_config.py - error: "strip" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/common/build_config.py - error: Argument of type "str | None" cannot be assigned to parameter "raw" of type "str" in function "_is_true_word"
+tools/common/build_config.py - error: Argument of type "str | None" cannot be assigned to parameter "raw" of type "str" in function "_is_true_word"
+tools/common/build_config.py - error: Cannot access attribute "id" for class "expr"
+tools/common/build_config.py - error: Cannot access attribute "targets" for class "stmt"
+tools/common/build_config.py - error: Cannot access attribute "value" for class "stmt"
+tools/common/build_config.py - error: Type "dict[ProjectSetting, Unknown]" is not assignable to return type "dict[str, Any]"
+tools/common/build_config.py - error: Type "dict[ProjectSetting, Unknown]" is not assignable to return type "dict[str, Any]"
+tools/livehtml/watcher.py - error: "as_posix" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "as_posix" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "as_posix" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "cache" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "changes" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "changes" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "classify" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "exact_startup" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "parts" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "parts" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "parts" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "parts" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "prior_resource_versions" is possibly unbound (reportPossiblyUnboundVariable)
+tools/livehtml/watcher.py - error: "published" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "resident" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "shard_config" is possibly unbound (reportPossiblyUnboundVariable)
+tools/livehtml/watcher.py - error: "shard_config" is possibly unbound (reportPossiblyUnboundVariable)
+tools/livehtml/watcher.py - error: "shard_config" is possibly unbound (reportPossiblyUnboundVariable)
+tools/livehtml/watcher.py - error: "shard_config" is possibly unbound (reportPossiblyUnboundVariable)
+tools/livehtml/watcher.py - error: "source_events" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "startup_source" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "token" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: "token" is not a known attribute of "None" (reportOptionalMemberAccess)
+tools/livehtml/watcher.py - error: Argument of type "Thread" cannot be assigned to parameter "value" of type "None" in function "__setitem__"
+tools/livehtml/watcher.py - error: Argument of type "Unknown | None" cannot be assigned to parameter "iterable" of type "Iterable[_T@set]" in function "__init__"
+tools/livehtml/watcher.py - error: Argument of type "tuple[str, ...] | None" cannot be assigned to parameter "iterable" of type "Iterable[_T@set]" in function "__init__"
+tools/livehtml/watcher.py - error: Index 0 is out of range for type tuple[()] (reportGeneralTypeIssues)
+tools/livehtml/watcher.py - error: Index 0 is out of range for type tuple[()] (reportGeneralTypeIssues)
+tools/livehtml/watcher.py - error: Object of type "None" cannot be called (reportOptionalCall)
+tools/resources/managed_command.py - error: "roots" is possibly unbound (reportPossiblyUnboundVariable)
+tools/resources/managed_command.py - error: "warm" is possibly unbound (reportPossiblyUnboundVariable)
+tools/resources/managed_command.py - error: "warm" is possibly unbound (reportPossiblyUnboundVariable)

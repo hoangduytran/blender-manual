@@ -1,0 +1,6 @@
+before f0 (snapshot) rc=0 root=exists marker=no vi_cfg=yes 
+before f1 (build) rc=2 root=exists marker=no vi_cfg=yes Refusing unmarked managed build root
+after f0 (snapshot) rc=0 root=absent marker=no vi_cfg=no 
+after f1 (build) rc=0 root=exists marker=yes vi_cfg=yes 
+final f0 (snapshot) rc=0 root=absent marker=no vi_cfg=no 
+final f1 (build) rc=0 root=exists marker=yes vi_cfg=yes 

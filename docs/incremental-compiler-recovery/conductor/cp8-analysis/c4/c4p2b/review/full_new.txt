@@ -1,0 +1,58 @@
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  4%]
+........................................................................ [  9%]
+.........................................s.............................. [ 14%]
+........................................................................ [ 19%]
+........................................................................ [ 24%]
+........................................................................ [ 29%]
+........................................................................ [ 34%]
+........................................................................ [ 38%]
+....................u..................uuuu.......u..................... [ 43%]
+..........................................................uuuuu......... [ 47%]
+.........................................................uuu..........u. [ 52%]
+....uu.......u........................u.....u...u......u...u............ [ 56%]
+....u................u.......u..u...........................u.uu.uu..... [ 61%]
+........................................................................ [ 65%]
+...........................s............................................ [ 70%]
+........................................................................ [ 75%]
+........................................................................ [ 80%]
+........................................................................ [ 85%]
+........................................................................ [ 90%]
+........................................................................ [ 95%]
+........................................................................ [100%]
+=============================== warnings summary ===============================
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/new/tests/translations/test_mihr_english.py:322: DeprecationWarning: This process (pid=55312) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[page]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[index]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[find]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[environment]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/new/tests/translations/test_mihr_english.py:375: DeprecationWarning: This process (pid=55312) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-environment]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-index]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-environment]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/new/tests/translations/test_mihr_english_translated.py:243: DeprecationWarning: This process (pid=55312) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-page]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/new/tests/translations/test_mihr_english_translated.py:243: DeprecationWarning: This process (pid=55324) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_markers.py: 10 warnings
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/new/tests/conductor/marker_probe.py:162: RemovedInSphinx11Warning: 'tags' will become a required keyword argument for global_toctree_for_doc() in Sphinx 11.0.
+    tree = app.env.get_and_resolve_doctree(doc, app.builder)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1478 passed, 2 skipped, 24 warnings, 32 subtests passed in 169.66s (0:02:49)
+EXIT 0

@@ -1,0 +1,2 @@
+dc62 search-index rc=0 then build rc=2 .build_config.57149bc66397.json .build_config.json  | Refusing unmarked managed build root | 0 index builds
+after search-index rc=0 then build rc=2 .build_config.57149bc66397.json .build_config.json  | Refusing unmarked managed build root | 0 index builds

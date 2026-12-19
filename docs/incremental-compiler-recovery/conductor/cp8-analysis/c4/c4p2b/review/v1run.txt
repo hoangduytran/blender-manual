@@ -1,0 +1,7 @@
+5324 f0 snapshot rc=0 root=absent marker=no vi_cfg=no
+5324 f1 build rc=0 root=exists marker=yes vi_cfg=yes pilling_repeatable":true
+5324 toggle rc=0 verified=1 sphinx=0 pilling_repeatable":false
+5324 again rc=0 verified=1 sphinx=0
+5324 snapshot pills=1 rc=0 pilling_repeatable":true
+dc62 search-index rc=0 root=exists marker=no vi_cfg=no . .. .build_config.57149bc66397.json .build_config.json 
+dc62 build rc=2 managed build: Refusing unmarked managed build root: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/rm4/build/tests

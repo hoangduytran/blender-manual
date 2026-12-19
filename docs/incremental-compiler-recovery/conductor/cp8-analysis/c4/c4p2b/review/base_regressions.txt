@@ -1,0 +1,44 @@
+            The arguments for the event, to be passed to the handler functions.
+        (``is_check_repeatable``). A build that changed the records and failed
+        that revision would have kept hints derived from newer records. A failed
+        build_failed = exception is not None
+        if build_failed:
+            The arguments for the event, to be passed to the handler functions.
+            The arguments for the event, to be passed to the handler functions.
+        (``is_check_repeatable``). A build that changed the records and failed
+        that revision would have kept hints derived from newer records. A failed
+        build_failed = exception is not None
+        if build_failed:
+            The arguments for the event, to be passed to the handler functions.
+            The arguments for the event, to be passed to the handler functions.
+        (``is_check_repeatable``). A build that changed the records and failed
+        that revision would have kept hints derived from newer records. A failed
+        build_failed = exception is not None
+        if build_failed:
+            The arguments for the event, to be passed to the handler functions.
+        """A failed render that removed the hints (records changed) leaves the published pair served."""
+FAILED tests/repeatable/test_reading_hints_export.py::test_negative_control_a_file_naming_the_revision_is_rewritten[msgstr without a hint]
+FAILED tests/repeatable/test_reading_hints_export.py::test_negative_control_a_file_naming_the_revision_is_rewritten[shifted lines]
+FAILED tests/repeatable/test_reading_hints_export.py::test_negative_control_a_file_naming_the_revision_is_rewritten[fresh environment]
+FAILED tests/repeatable/test_reading_hints_export.py::test_records_without_stable_ids_remove_the_file_with_a_warning
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again[catalogue-kept-at the catalogue write]
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again[catalogue-kept-right after the hints write]
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again[negative-control-at the catalogue write]
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again[negative-control-right after the hints write]
+FAILED tests/repeatable/test_reading_hints_export.py::test_an_unchanged_build_with_the_check_off_does_not_derive_again[fix]
+FAILED tests/repeatable/test_reading_hints_export.py::test_an_unchanged_build_with_the_check_off_does_not_derive_again[negative-control]
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_valid_file_of_other_records_is_corrected_while_the_catalogue_is_current[fix]
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_valid_file_of_other_records_is_corrected_while_the_catalogue_is_current[negative-control]
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_rolled_back_environment_with_the_check_off_restores_its_hints[negative-control]
+FAILED tests/repeatable/test_reading_hints_export.py::test_an_environment_without_the_recorded_digest_gets_it_once_and_keeps_it
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_recorded_digest_of_another_schema_is_derived_again
+FAILED tests/search/test_serving_generation.py::test_native_publication_switches_the_reading_hints_with_the_html[fix]
+FAILED tests/search/test_serving_generation.py::test_native_publication_switches_the_reading_hints_with_the_html[negative-control]
+FAILED tests/search/test_serving_generation.py::test_hints_absent_from_the_published_view_stay_absent_until_the_commit
+FAILED tests/search/test_serving_generation.py::test_hints_removed_by_a_native_render_are_served_until_the_commit
+FAILED tests/search/test_serving_generation.py::test_a_restarted_server_serves_the_rendered_hints
+FAILED tests/search/test_serving_generation.py::test_only_generation_resources_take_the_published_path
+FAILED tests/search/test_serving_generation.py::test_a_linked_or_changing_resource_is_refused_by_the_snapshot
+FAILED tests/build_config/test_client_config.py::test_build_config_is_the_one_owner_of_the_client_configuration
+FAILED tests/build_config/test_client_config.py::test_publishing_the_configuration_writes_manual_config_json_without_sphinx[html]
+24 failed, 65 passed in 17.25s

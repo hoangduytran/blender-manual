@@ -1,0 +1,17 @@
+{"pid": 34694, "what": "encode_reading_hints", "ms": 24.369}
+{"pid": 34694, "what": "on_env_updated", "ms": 24.569}
+{"pid": 34694, "what": "_export_reading_hints", "ms": 0.602}
+{"pid": 34694, "what": "on_build_finished", "ms": 0.88}
+{"marker":"cold"}
+{"pid": 34895, "what": "on_env_updated", "ms": 0.122}
+{"pid": 34895, "what": "_export_reading_hints", "ms": 0.182}
+{"pid": 34895, "what": "on_build_finished", "ms": 0.379}
+{"marker":"warm1"}
+{"pid": 35086, "what": "on_env_updated", "ms": 0.152}
+{"pid": 35086, "what": "_export_reading_hints", "ms": 0.169}
+{"pid": 35086, "what": "on_build_finished", "ms": 0.296}
+{"marker":"warm2"}
+{"pid": 35242, "what": "on_env_updated", "ms": 0.133}
+{"pid": 35242, "what": "_export_reading_hints", "ms": 0.188}
+{"pid": 35242, "what": "on_build_finished", "ms": 0.343}
+{"marker":"warm3"}

@@ -1,0 +1,11 @@
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/prev/tests/resources/test_client_configuration_publication.py:124: AssertionError: assert {'en': False, 'vi': False} == {'en': True, 'vi': True}
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/prev/tests/resources/test_client_configuration_publication.py:124: AssertionError: assert {'en': False, 'vi': False} == {'en': True, 'vi': True}
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/prev/tests/resources/test_client_configuration_publication.py:137: AssertionError: assert {'en': True, 'vi': True} == {'en': False, 'vi': False}
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/prev/tests/resources/test_client_configuration_publication.py:162: AssertionError: start 1 would render
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p2b-review/prev/tests/search/test_serving_generation.py:935: assert 200 == 404
+FAILED tests/resources/test_client_configuration_publication.py::test_a_verified_managed_build_publishes_a_toggled_setting_without_rendering[fix]
+FAILED tests/resources/test_client_configuration_publication.py::test_a_verified_managed_build_publishes_a_toggled_setting_without_rendering[negative-control]
+FAILED tests/resources/test_client_configuration_publication.py::test_a_managed_snapshot_publishes_the_setting
+FAILED tests/resources/test_client_configuration_publication.py::test_the_live_startup_publication_keeps_the_receipt_verified[fix]
+FAILED tests/search/test_serving_generation.py::test_a_linked_resource_is_absent_inside_and_outside_the_native_window
+5 failed, 106 passed in 17.25s

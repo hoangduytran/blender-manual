@@ -1,0 +1,8 @@
+KILLED   Y1 publication creates directories again ['2 failed, 109 passed in 4.02s']
+KILLED   Y2 no publication after the managed build stages ['1 failed, 112 passed in 2.71s']
+SURVIVED Y3 no publication after the live cold startup ['382 passed, 1 skipped, 7 subtests passed in 18.91s']
+KILLED   Y4 post-build publication only when geometry was published ['1 failed, 112 passed in 2.73s']
+KILLED   Y5 pre-check publication removed (post-build only) ['1 failed, 69 passed in 2.70s']
+KILLED   X2 manual_config.json back in the output fingerprint ['1 failed, 69 passed in 2.68s']
+KILLED   X3 exclusion matches the name at any depth ['1 failed, 113 passed in 2.51s']
+KILLED   X6 publication for every builder ['1 failed, 146 passed in 2.48s']

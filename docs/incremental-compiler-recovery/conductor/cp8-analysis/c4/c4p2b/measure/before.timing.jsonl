@@ -1,0 +1,20 @@
+{"pid": 33859, "what": "on_env_updated", "ms": 0.234}
+{"pid": 33859, "what": "encode_reading_hints", "ms": 26.652}
+{"pid": 33859, "what": "_export_reading_hints", "ms": 27.124}
+{"pid": 33859, "what": "on_build_finished", "ms": 27.273}
+{"marker":"cold"}
+{"pid": 34057, "what": "on_env_updated", "ms": 0.1}
+{"pid": 34057, "what": "encode_reading_hints", "ms": 26.059}
+{"pid": 34057, "what": "_export_reading_hints", "ms": 26.23}
+{"pid": 34057, "what": "on_build_finished", "ms": 26.352}
+{"marker":"warm1"}
+{"pid": 34215, "what": "on_env_updated", "ms": 0.103}
+{"pid": 34215, "what": "encode_reading_hints", "ms": 22.352}
+{"pid": 34215, "what": "_export_reading_hints", "ms": 22.519}
+{"pid": 34215, "what": "on_build_finished", "ms": 22.637}
+{"marker":"warm2"}
+{"pid": 34389, "what": "on_env_updated", "ms": 0.097}
+{"pid": 34389, "what": "encode_reading_hints", "ms": 24.793}
+{"pid": 34389, "what": "_export_reading_hints", "ms": 24.977}
+{"pid": 34389, "what": "on_build_finished", "ms": 25.244}
+{"marker":"warm3"}
