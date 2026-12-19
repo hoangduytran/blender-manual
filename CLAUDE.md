@@ -4,6 +4,20 @@ The project's development standards live in `.cursor/` (local, git-ignored). The
 they apply to Cursor: there is one set of standards, not two. Claude Code does not load `.cursor/` on its own,
 so read the files named below yourself.
 
+## Mandatory for every agent and delegated subagent
+
+1. Read and follow the local `.cursor/rules/*.mdc` and the applicable `.cursor/skills/` before any work.
+2. Complete the quality gates: `architecture-review` before implementing, `pre-commit-review` before every
+   commit, and its pre-push gate (§6b) before every push.
+3. Git publication goes through the designated Conductor only. Other agents do not push the shared branch
+   (`.cursor/skills/development-guidelines/team_work_collaboration.md` §11.4).
+4. Before any push, verify qualification evidence for **every** commit in `@{upstream}..HEAD`, not only
+   the latest.
+5. If any outgoing commit lacks its required qualification, stop publication and report it.
+6. If a standards file named here is missing, or instructions conflict, report it. Never bypass silently.
+
+The detailed rules live only in the files above; this file only points to them.
+
 ## Before any development work
 
 1. Read the always-applied rules:
