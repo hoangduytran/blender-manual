@@ -1265,6 +1265,44 @@ def test_a_hint_at_the_start_of_its_element(browser, tmp_path):
         page.close()
 
 
+PARTIAL_RUBRIC = '<p class="rubric" id="h-rubric">Hiển Thị [Disp<em class="partial">lay] Mới</em></p>'
+
+
+def test_a_hint_partly_inside_an_inline_element_wraps_its_text_in_place(browser, tmp_path):
+    """"Hiển Thị [Disp<em>lay] Mới</em>": the hint group only partly contains the <em>, so the
+    surroundContents path cannot take it (review-c4p2 fix verification V1, mutation j). Each text piece is
+    wrapped where it stands: the <em> (same node) keeps "lay] Mới" and its formatting, the pills read
+    exactly "Display" and the delimiters "[" and "]", and remove() restores the served markup."""
+    page_html = PAGE.replace('<p class="rubric" id="h-rubric">Hiển Thị [Display]</p>', PARTIAL_RUBRIC)
+    data = _hints()
+    data["hints"][4] = _row("Hiển Thị [Display] Mới", "[Display]")
+    root = _site(tmp_path, hints=data, page=page_html)
+    with _serve(root, _config(tmp_path, True)) as base:
+        url = f"{base}/{LANG}/doc.html"
+        plain = _plain_html(browser, url)
+        page = browser.new_page()
+        page.add_init_script("""document.addEventListener('DOMContentLoaded', () => {
+            window.servedEm = document.querySelector('#h-rubric em'); });""")
+        page.goto(url)
+        page.wait_for_function(APPLIED)
+        assert _pill_texts(page)["h-rubric"] == "Display"
+        assert page.evaluate("""() => { const rubric = document.getElementById('h-rubric');
+            const em = rubric.querySelector('em');
+            const pill = em.querySelector('.i18n-en-hint');
+            const inEm = [...em.querySelectorAll('.i18n-en-hint, .reading-hint-delimiter')]
+                .map(span => [span.className, span.textContent]);
+            return [em === window.servedEm, em.parentElement === rubric, em.textContent,
+                    pill && getComputedStyle(pill).fontStyle, inEm,
+                    [...rubric.querySelectorAll('.reading-hint-delimiter')].map(span => span.textContent),
+                    rubric.textContent]; }""") == \
+            [True, True, "lay] Mới", "italic", [["i18n-en-hint", "lay"], ["reading-hint-delimiter", "]"]],
+             ["[", "]"], "Hiển Thị [Display] Mới"]
+        assert page.locator(NESTED).count() == 0
+        page.evaluate("ManualReadingHints.remove()")
+        assert _markup(page) == plain and page.evaluate("document.querySelector('#h-rubric em') === window.servedEm")
+        page.close()
+
+
 @pytest.mark.parametrize("code, tag, pilled", [
     ("vi", None, True), ("zh-hans", None, True), ("pt_BR", None, True), ("zh_HANS", None, True),
     ("pt_BR", "pt", False),     # control: another language
