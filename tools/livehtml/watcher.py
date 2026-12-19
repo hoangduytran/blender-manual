@@ -26,7 +26,6 @@ from common.build_config import BuildSwitchEnv, ManagedBuildOptions, project_lay
 from common.launcher_command import LauncherCommand
 from common.constants import (
     DOCTREE_SUFFIX,
-    MS_PER_SECOND,
     COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
     RST_SUFFIX,
     SEARCH_INDEX_FILENAME,
@@ -36,6 +35,7 @@ from common.constants import (
 from livehtml import english_edits
 from livehtml.serving import ServingOperation, render_settled, serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
+from translations import environment_authority
 from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import (
     ROOT, MARKER, GeneratedStaticReport, PreparationReport, load_manifest, lock, managed_root,
@@ -958,17 +958,18 @@ class LanguageRenders:
     (``tests/livehtml/test_language_renders.py``).
 
     ``startup_search`` is True until the startup generation is visible.
-    ``bootstrap_environment_git`` is the session's environment Git upkeep
-    for a language (set by ``run_live``).
+    ``environment_shards`` maps each translated language to the
+    ``ShardRunConfig`` its environment Git upkeep
+    (``environment_authority.bootstrap``) is given (set by ``run_live``).
     """
 
     def __init__(self, *, config, launcher, codes, root, endpoint, run_child, descriptors=(), fast, mihr,
-                 english, quiet, read_includes, bootstrap_environment_git=None):
+                 english, quiet, read_includes, environment_shards=None):
         self.config, self.launcher, self.codes, self.root = config, launcher, codes, root
         self.endpoint, self.run_child, self.descriptors = endpoint, run_child, descriptors
         self.fast, self.mihr, self.english, self.quiet = fast, mihr, english, quiet
         self.read_includes = read_includes
-        self.bootstrap_environment_git = bootstrap_environment_git
+        self.environment_shards = environment_shards or {}
         self.startup_search = True
         self.compiled_includes = {}
         self.compilers = {}
@@ -1275,7 +1276,8 @@ class LanguageRenders:
                         self.baseline_due[code] = time.monotonic() + english_edits.BASELINE_DELAY_SECONDS
                     elif code not in self.renderers:
                         self.baseline_due.pop(code, None)
-                        self.bootstrap_environment_git(code)
+                        environment_authority.bootstrap(self.config, code, self.environment_shards.get(code),
+                                                        startup=self.startup_search)
                 print(f'STAGE6 render acknowledged {code}', flush=True)
                 if serves_generations and not record.is_translated:
                     serving_call(self.endpoint, ServingOperation.NATIVE_COMMIT, language=code)
@@ -1428,14 +1430,13 @@ def run_live(args,config,launcher):
             return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes},
                                   build_root=root)
         from translations.fragment_owners import read as read_includes
+        from translations.smart_mo_compile import ShardRunConfig
 
-        def retain_environment_git(store, code, protected):
-            report = store.retain(protected)
-            if report is not None:
-                print(f'LiveHTML environment Git retention {code}: {json.dumps(report, sort_keys=True)}', flush=True)
-            if store.maintain():
-                print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
-
+        # Each translated language's run configuration, built once for its
+        # environment Git upkeep (environment_authority.bootstrap/compact);
+        # English has no receipt, so no pins.
+        environment_shards = {code: ShardRunConfig.from_build_config(config, code) for code in codes
+                              if config.for_language(code).is_translated}
         compaction = {'thread': None}
 
         def compact_environment_git_in_background():
@@ -1451,73 +1452,11 @@ def run_live(args,config,launcher):
                 return
             def run():
                 try:
-                    compact_environment_git()
+                    environment_authority.compact(config, environment_shards)
                 except Exception as exc:  # noqa: BLE001 - upkeep never fails serving
                     print(f'LiveHTML environment Git compaction failed: {exc}', flush=True)
             compaction['thread'] = threading.Thread(target=run, name='environment-git-compaction', daemon=True)
             compaction['thread'].start()
-
-        def compact_environment_git():
-            """Bound each store's pack count between renders (one pack per save)."""
-            from translations.environment_authority import read_pin, store_for_pin
-            from translations.environment_git import for_language
-            from translations.smart_mo_compile import ShardRunConfig
-
-            for code in codes:
-                if not config.for_language(code).is_translated:
-                    continue
-                shard = ShardRunConfig.from_build_config(config, code)
-                pin = read_pin(shard)
-                store = store_for_pin(shard, pin) if pin is not None else for_language(config, code)
-                if not store.repo.is_dir():
-                    continue
-                report = store.compact()
-                if report is not None:
-                    print(f'LiveHTML environment Git compaction {code}: {json.dumps(report, sort_keys=True)}',
-                          flush=True)
-
-        def bootstrap_environment_git(code):
-            from sphinx.application import ENV_PICKLE_FILENAME
-            from translations.environment_authority import (
-                guarded, protected_revisions, read_pin, record_completed, store_for_pin)
-            from translations.environment_git import for_language
-            from translations.smart_mo_compile import ShardRunConfig
-
-            started = time.monotonic()
-            try:
-                record = config.for_language(code)
-                # English has no receipt, so no pins: only its baseline is kept.
-                shard = ShardRunConfig.from_build_config(config, code) if record.is_translated else None
-                if shard is not None and guarded(record.doctree_dir):
-                    pin = read_pin(shard)
-                    if pin is not None:
-                        store = store_for_pin(shard, pin)
-                        store.verify_authoritative(pin)
-                        if renders.startup_search:
-                            retain_environment_git(store, code, {pin['revision']} | protected_revisions(shard))
-                    return
-                store = for_language(config, code)
-                native = record.doctree_dir / ENV_PICKLE_FILENAME
-                try:
-                    revision, size = store.bootstrap(native)
-                except (OSError, ValueError, RuntimeError):
-                    if not config.environment_git_authoritative:
-                        raise
-                    revision, size = store.bootstrap(native, repair=True)
-                work = dict(store.work)  # before record_completed starts another store operation
-                completed = (record_completed(shard, store, revision)
-                             if shard is not None and config.environment_git_authoritative else None)
-                action = 'prepared' if size else 'reused'
-                elapsed = (time.monotonic() - started) * MS_PER_SECOND
-                print(f'LiveHTML environment Git {action} {code} {revision} ({size} bytes, {elapsed:.1f} ms'
-                      f'{", completed pin" if completed else ""}) work {json.dumps(work, sort_keys=True)}',
-                      flush=True)
-                if renders.startup_search:
-                    retain_environment_git(store, code, protected_revisions(shard) if shard is not None else ())
-            except Exception as exc:
-                from translations.environment_authority import report_bootstrap_failure
-
-                report_bootstrap_failure(config, code, exc, startup=renders.startup_search)
 
         def refresh_checksums():
             from resources.managed_sphinx_hook import published_stylesheet_checksums
@@ -1538,7 +1477,7 @@ def run_live(args,config,launcher):
         renders = LanguageRenders(config=config, launcher=launcher, codes=codes, root=root, endpoint=endpoint,
                                   run_child=run_child, descriptors=descriptors, fast=fast, mihr=mihr,
                                   english=english, quiet=args.quiet,
-                                  read_includes=read_includes, bootstrap_environment_git=bootstrap_environment_git)
+                                  read_includes=read_includes, environment_shards=environment_shards)
         invalidate_warm, prime = renders.invalidate_warm, renders.prime
         build, publish_search = renders.build, renders.publish_search
         compiled_includes, asset_checksums = renders.compiled_includes, renders.asset_checksums
@@ -1618,7 +1557,8 @@ def run_live(args,config,launcher):
                         raise RuntimeError(f'Cannot settle the startup generation for {code}')
                 if config.environment_git:
                     for code in codes:
-                        bootstrap_environment_git(code)
+                        environment_authority.bootstrap(config, code, environment_shards.get(code),
+                                                        startup=renders.startup_search)
                     # The startup generation is visible: record it durably.
                     snapshots.published(startup_snapshots, codes)
                 renders.startup_search = False
@@ -1683,7 +1623,8 @@ def run_live(args,config,launcher):
                         for code in english_edits.due_baselines(
                                 baseline_due, time.monotonic(),
                                 idle=not (active or has_waiting_work)):
-                            bootstrap_environment_git(code)
+                            environment_authority.bootstrap(config, code, environment_shards.get(code),
+                                                            startup=renders.startup_search)
                         continue  # process-health check, no filesystem I/O
                     except RuntimeError:
                         # A failed watcher cannot certify the workspace. The
@@ -1702,7 +1643,9 @@ def run_live(args,config,launcher):
                 if coordinator is not None:
                     coordinator.close()
                 for code in english_edits.shutdown_baselines(baseline_due, clean=clean_exit):
-                    bootstrap_environment_git(code)  # reports its own failure
+                    # Reports its own failure.
+                    environment_authority.bootstrap(config, code, environment_shards.get(code),
+                                                    startup=renders.startup_search)
                 if snapshots is not None:
                     snapshots.abandon(startup_snapshots)  # startup never became visible
                     snapshots.close()

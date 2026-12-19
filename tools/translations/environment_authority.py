@@ -4,12 +4,13 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 
 from common import durability
 from common.durability import durable_version, file_version
-from common.constants import ENVIRONMENT_PICKLE
+from common.constants import ENVIRONMENT_PICKLE, MS_PER_SECOND
 from translations.compiler_keys import PendingStateKey
-from translations.environment_git import EnvironmentGit
+from translations.environment_git import EnvironmentGit, for_language
 from translations.mihr_keys import CompilerKey, PinKey
 from translations.private_git import fsync_path
 
@@ -336,6 +337,113 @@ def report_bootstrap_failure(config, code, exc, *, startup):
     level = 'ERROR' if config.environment_git_authoritative else 'WARNING'
     print(f'{level}: {message}', file=sys.stderr, flush=True)
     print(message, flush=True)
+
+
+def retain(store, code, protected):
+    """Bound *store*'s retained history at startup, keeping *protected*, then refresh its pack lookup.
+
+    *store* is the language's ``EnvironmentGit``, *code* the language named
+    in the log lines, and *protected* the revisions retention must keep
+    (:func:`protected_revisions`, plus the receipt pin's). Moved from the
+    watcher's ``run_live`` (CP8 C4c).
+
+    Lock: none here. ``EnvironmentGit.retain`` and ``EnvironmentGit.maintain``
+    take the store's own locks; retention must run while no renderer reads
+    the store, so it is only called at startup (:func:`bootstrap`).
+    """
+    report = store.retain(protected)
+    if report is not None:
+        print(f'LiveHTML environment Git retention {code}: {json.dumps(report, sort_keys=True)}', flush=True)
+    if store.maintain():
+        print(f'LiveHTML environment Git pack lookup updated for {code}', flush=True)
+
+
+def compact(config, shards):
+    """Bound each translated language's store pack count between renders (one pack per save).
+
+    *config* is the session's ``MultiLanguageBuildConfig`` and *shards* maps
+    each translated language to its ``ShardRunConfig``, built once by the
+    watcher (English has no receipt, so no pins). The store is the receipt
+    pin's, or the language's own when there is no pin; a store that does not
+    exist yet is skipped. Moved from the watcher's ``run_live`` (CP8 C4c).
+
+    Threads and locks: the watcher runs this on its background compaction
+    thread, at most one run at a time, while the coordinator thread keeps
+    rendering. The receipt is read without the render lock (it is replaced
+    atomically, and compaction retires no history, so either pin's store is
+    safe to compact). ``EnvironmentGit.compact`` takes the store's lock; the
+    next save's Git commit waits for it while a repack runs.
+    """
+    for code, shard in shards.items():
+        pin = read_pin(shard)
+        store = store_for_pin(shard, pin) if pin is not None else for_language(config, code)
+        if not store.repo.is_dir():
+            continue
+        report = store.compact()
+        if report is not None:
+            print(f'LiveHTML environment Git compaction {code}: {json.dumps(report, sort_keys=True)}',
+                  flush=True)
+
+
+def bootstrap(config, code, shard, *, startup):
+    """Record or verify *code*'s environment Git baseline after a native render; report a failure.
+
+    *config* is the session's ``MultiLanguageBuildConfig`` and *shard* the
+    language's ``ShardRunConfig``, built once by the watcher (``None`` for
+    English: no receipt, so no pins; only its baseline is kept). *startup*
+    is true until the startup generation is visible
+    (``LanguageRenders.startup_search``).
+
+    - A guarded native cache with a receipt pin: the pinned commit is
+      verified; nothing is committed.
+    - Otherwise the native pickle is committed as the language's baseline,
+      or the unchanged baseline is reused. Under authoritative environment
+      Git a store that cannot be read is repaired, and the commit is
+      recorded as the completed pin (:func:`record_completed`).
+    - At *startup*, retention bounds the store's history while keeping the
+      pinned revisions (:func:`retain`).
+
+    Any failure goes to :func:`report_bootstrap_failure`, which raises
+    :class:`EnvironmentGitStartupError` only at *startup* under
+    authoritative environment Git, and otherwise logs. Moved from the
+    watcher's ``run_live`` (CP8 C4c).
+
+    Threads and locks: called on the watcher's coordinator thread (startup,
+    after a native render, at idle and at shutdown). ``EnvironmentGit.bootstrap``
+    takes the store's lock, and :func:`record_completed` the language's
+    render lock (``pending_invalidations.render_lock``).
+    """
+    started = time.monotonic()
+    try:
+        record = config.for_language(code)
+        if shard is not None and guarded(record.doctree_dir):
+            pin = read_pin(shard)
+            if pin is not None:
+                store = store_for_pin(shard, pin)
+                store.verify_authoritative(pin)
+                if startup:
+                    retain(store, code, {pin['revision']} | protected_revisions(shard))
+            return
+        store = for_language(config, code)
+        native = record.doctree_dir / ENVIRONMENT_PICKLE
+        try:
+            revision, size = store.bootstrap(native)
+        except (OSError, ValueError, RuntimeError):
+            if not config.environment_git_authoritative:
+                raise
+            revision, size = store.bootstrap(native, repair=True)
+        work = dict(store.work)  # before record_completed starts another store operation
+        completed = (record_completed(shard, store, revision)
+                     if shard is not None and config.environment_git_authoritative else None)
+        action = 'prepared' if size else 'reused'
+        elapsed = (time.monotonic() - started) * MS_PER_SECOND
+        print(f'LiveHTML environment Git {action} {code} {revision} ({size} bytes, {elapsed:.1f} ms'
+              f'{", completed pin" if completed else ""}) work {json.dumps(work, sort_keys=True)}',
+              flush=True)
+        if startup:
+            retain(store, code, protected_revisions(shard) if shard is not None else ())
+    except Exception as exc:  # noqa: BLE001 - reported by policy: raised at authoritative startup, else logged
+        report_bootstrap_failure(config, code, exc, startup=startup)
 
 
 def guarded(folder):
