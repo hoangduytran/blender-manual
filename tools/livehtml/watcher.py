@@ -32,6 +32,7 @@ from common.constants import (
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
 )
+from incremental_build import warm_start
 from livehtml import english_edits
 from livehtml.serving import ServingOperation, render_settled, serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
@@ -372,6 +373,26 @@ def image_state(repo, root, codes, *, persist=False):
     old, new = geometry_snapshot(repo, root, codes)
     if persist: save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
     return decode_geometry(new)
+
+
+def bootstrap_startup_environments(config, codes, shards, source, package_roots, *, startup):
+    """Record each language's environment Git baseline once the startup generation has settled.
+
+    Called by ``run_live`` under environment Git, after every language settled
+    and before serving starts. *shards* maps a language to its
+    ``ShardRunConfig`` (absent for English); *source* and *package_roots* are
+    the startup's warm-start inputs (``warm_start.inputs``); *startup* is
+    ``LanguageRenders.startup_search``. Recording a completed pin writes the
+    language's compile receipt, which the warm-start receipt covers, so the
+    bootstraps run inside ``warm_start.preserved``: a receipt that matched
+    stays valid for the next one-shot build (CP8 C3 qualification F2).
+
+    Threads and locks: the watcher's coordinator thread, the only writer of the
+    build outputs at that point; see ``environment_authority.bootstrap``.
+    """
+    with warm_start.preserved(config, codes, source, package_roots):
+        for code in codes:
+            environment_authority.bootstrap(config, code, shards.get(code), startup=startup)
 
 
 def startup_geometry(repo, root, codes):
@@ -1703,12 +1724,8 @@ def run_live(args,config,launcher):
                     if not settled(code):
                         raise RuntimeError(f'Cannot settle the startup generation for {code}')
                 if config.environment_git:
-                    # Recording the completed pins writes compile receipts, which the
-                    # warm-start receipt covers: keep it valid for the next one-shot build.
-                    with warm.preserved(config, codes, source, roots):
-                        for code in codes:
-                            environment_authority.bootstrap(config, code, environment_shards.get(code),
-                                                            startup=renders.startup_search)
+                    bootstrap_startup_environments(config, codes, environment_shards, source, roots,
+                                                   startup=renders.startup_search)
                     # The startup generation is visible: record it durably.
                     snapshots.published(startup_snapshots, codes)
                 renders.startup_search = False

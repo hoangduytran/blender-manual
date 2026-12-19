@@ -72,18 +72,31 @@ RECEIPT_COMPLETED = 'environment_git_completed'
 INVALIDATION_STATE = 'invalidation_state'
 # restart_pin_verdict() outcomes. NOT_APPLICABLE: no receipt pin before the restart.
 PIN_KEPT, PIN_REANCHORED, PIN_LOST, NOT_APPLICABLE = 'kept', 're-anchored', 'lost', 'n/a'
+# The bootstrap's line for a completed pin it recorded (environment_authority.bootstrap):
+# "LiveHTML environment Git <prepared|reused> <lang> <revision> (<n> bytes, <ms> ms, completed pin)".
+COMPLETED_PIN_LINE = re.compile(
+    r'^LiveHTML environment Git \w+ (?P<lang>\S+) (?P<revision>[0-9a-f]+) \([^)]*, completed pin\)', re.M)
 
 
-def restart_pin_verdict(before: str | None, receipt: dict) -> str:
+def completed_pins(log: str) -> dict[str, str]:
+    """The completed pin each language's bootstrap recorded in a LiveHTML session log (the last one wins)."""
+    return {match['lang']: match['revision'] for match in COMPLETED_PIN_LINE.finditer(log)}
+
+
+def restart_pin_verdict(before: str | None, receipt: dict, recorded: str | None) -> str:
     """Classify a language's environment pin across a LiveHTML restart.
 
     *before* is the receipt pin's revision before the restart (``None``: there
-    was none) and *receipt* the compile receipt after it. A restart recovers a
-    pinned native cache natively by design: the receipt pin is dropped and the
-    native pickle is recorded as the completed pin. So the pin is either the
-    same receipt pin (``kept``), or gone with a completed pin and nothing
-    pending (``re-anchored``); anything else is ``lost``. Without a pin before
-    the restart there is nothing to keep (``n/a``).
+    was none), *receipt* the compile receipt after it, and *recorded* the
+    completed pin the restarted session's bootstrap logged for the language
+    (:func:`completed_pins`; ``None``: none). A restart recovers a pinned
+    native cache natively by design: the receipt pin is dropped and the native
+    pickle is recorded as the completed pin. So the pin is either the same
+    receipt pin (``kept``), or gone with nothing pending and a completed pin
+    that this restart recorded (``re-anchored``). A completed pin the receipt
+    merely carried forward from an earlier session does not count: anything
+    else is ``lost``. Without a pin before the restart there is nothing to keep
+    (``n/a``).
     """
     if before is None:
         return NOT_APPLICABLE
@@ -92,7 +105,18 @@ def restart_pin_verdict(before: str | None, receipt: dict) -> str:
         return PIN_KEPT if pin.get('revision') == before else PIN_LOST
     completed = (receipt.get(RECEIPT_COMPLETED) or {}).get('revision')
     pending = receipt[INVALIDATION_STATE]['pending']
-    return PIN_REANCHORED if completed and not pending else PIN_LOST
+    is_reanchored = completed is not None and completed == recorded and not pending
+    return PIN_REANCHORED if is_reanchored else PIN_LOST
+
+
+def pins_kept(verdicts: dict[str, str]) -> dict[str, bool | None]:
+    """Per language: whether its pin survived the restart; ``None`` (falsy) when there was none to keep.
+
+    ``None`` keeps a run without pins from reading as a pass to an
+    ``all(pins_kept.values())`` reader (run10's vacuous pass, CP8 F2).
+    """
+    return {lang: None if verdict == NOT_APPLICABLE else verdict in (PIN_KEPT, PIN_REANCHORED)
+            for lang, verdict in verdicts.items()}
 
 
 def _without_process_ids(page):
@@ -405,12 +429,12 @@ class Soak:
         log = self.text()
         summary['restart']['retention'] = re.findall(r'LiveHTML environment Git retention (\w+): (\{.*\})', log)
         summary['restart']['unavailable'] = 'environment Git unavailable' in log
-        verdicts = {lang: restart_pin_verdict(pins[lang], self.receipt(lang)) for lang in LANGS}
+        recorded = completed_pins(log)
+        verdicts = {lang: restart_pin_verdict(pins[lang], self.receipt(lang), recorded.get(lang)) for lang in LANGS}
         summary['restart']['pin_verdicts'] = verdicts
-        # 'n/a': nothing to keep, so the check says nothing (run10's vacuous pass, CP8 F2).
-        summary['restart']['pins_kept'] = {
-            lang: NOT_APPLICABLE if verdict == NOT_APPLICABLE else verdict in (PIN_KEPT, PIN_REANCHORED)
-            for lang, verdict in verdicts.items()}
+        summary['restart']['pins_kept'] = pins_kept(verdicts)
+        # Languages whose pin was actually checked: 0 means pins_kept says nothing.
+        summary['restart']['pins_checked'] = sum(verdict != NOT_APPLICABLE for verdict in verdicts.values())
         after = {lang: self.get(f'/{lang}/{self.page}.html')[1] for lang in LANGS}
         for lang in LANGS:
             (self.out / f'page-{lang}-before-restart.html').write_bytes(pages[lang])
