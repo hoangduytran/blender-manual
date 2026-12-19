@@ -136,3 +136,28 @@ private Git history, no Git persistence by default, no merge into main.
 - Four manifest helpers moved unchanged (same AST) from `legacy_preparation` into `prepared_tree`; seven importers updated.
 - One-time effect: `sphinx_static_assets` hashes its own source and `sphinx_ui.py`, so existing managed roots regenerate their generated static assets once (cache rebuild, no behaviour change). Old preview roots built with `-t shared_stage5` cannot be re-verified (disposable).
 - Removed files are kept outside the repository for the conductor's review; Git history holds them.
+
+### C1 removed tests (owner 06:24: record kept)
+
+39 tests were removed in 87d80f89. Each row gives the retired implementation the test exercised,
+and whether any surviving behaviour lost coverage (independent review
+`audits/review-cp8-style-and-c1-b78a2c8f-87d80f89.md` §2, confirmed by search).
+
+| Removed test(s) | Retired implementation | Surviving behaviour that lost coverage |
+| --- | --- | --- |
+| `test_direct_urls.py`: root_and_nested, local_and_external_unchanged, query_fragment_and_encoding, unmarked_rejected, static_helpers_close_over_original_pathto | `resources/direct_urls.py` | none (`page_context` lives in `resources.urls`, still tested by `test_prepared_tree`) |
+| `test_generated_assets.py`: english_first_and_separate_files, reject_wrong_language_and_preserve_previous, guard_and_english_failure | preview `generated_assets.prepare`/`guard` | none (`REQUIRED` tested in `test_sphinx_static_assets`) |
+| `test_images.py`: cold_warm_override_and_removal, unmarked_directory_guard | preview `images.prepare` | none |
+| `test_images.py`: collision_and_production_guard | preview `images.prepare` | **yes**: `images.inventory` refusal of case-folded name collisions and source symlinks |
+| `test_images.py`: aliased_repository_path | preview `images.prepare` | **yes**: preparation through a symlinked repository path, override, removal back to a link |
+| `test_static_assets.py`: cold_warm_override_removal | preview `static_assets.prepare` | **yes**: `static_assets.collect` excluding `translations.js` and templates, and its case-collision refusal |
+| `test_static_assets.py`: guard | preview `static_assets.prepare` guard | none |
+| `test_legacy_acceptance.py`: order_and_failure, root_guard, native_assets_and_direct_urls, override_refused, guard_scope, receipt_requires_both_guards | `resources/legacy_acceptance.py` | none |
+| `test_legacy_command.py`: adapter_only_uses_preview_root, wrong_branch_never_prepares, failure_propagates | `resources/legacy_command.py` | none |
+| `test_legacy_preparation.py`: english_first_cold_warm, overrides_and_changes_without_fixture, english_failure_and_cleanup, generated_repair_and_guard | `resources/legacy_preparation.py` preview flow | none (the four moved helpers run under `prepared_tree.prepare`, tested in `test_prepared_tree`) |
+| `test_sphinx_guard.py`: prepared_image_no_write, missing_and_escape, static_link_refused, unmarked_refused | `resources/sphinx_guard.py` | none |
+| `test_sphinx_static_guard.py`: english_producer_and_foreign_consumer, missing_and_generated_link_refused, unmarked_refused, different_common_file_stays_local | `resources/sphinx_static_guard.py` | none |
+| `test_mihr_markers.py`: binding_replaces_exactly_the_identified_elements, stale_generation_or_page_is_rejected, unknown_or_leaking_replacement_is_rejected, restart_reloads_the_binding_and_recovery_rebinds_after_a_mismatch | `mihr_markers.Binding`/`StaleBinding` (test-only) | none (production splice is `mihr_multi_occurrences`, tested there) |
+
+Three surviving behaviours lost their only tests. No recovery guarantee was among them.
+Replacement unit tests on the surviving functions, with negative controls, are part of C2.
