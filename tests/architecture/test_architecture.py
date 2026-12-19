@@ -113,7 +113,7 @@ ALLOWED_FEEDBACK_EDGES = {
         _COMPILER, 'C4', 'pin constants written by acknowledge_locked; they belong to compiler_keys (C4h) '
         '(CP8 C4b moved the edit-pin rules to environment_authority)')),
     (T + 'compiler_receipt', T + 'environment_authority'): ({FUNCTION}, {'RECEIPT_COMPLETED', 'RECEIPT_PIN'}, Entry(
-        _COMPILER, 'C5', 'RECEIPT_PIN/RECEIPT_COMPLETED are receipt field names; move to compiler_keys')),
+        _COMPILER, 'C4', 'RECEIPT_PIN/RECEIPT_COMPLETED are receipt field names; move to compiler_keys (C4h)')),
     (T + 'smart_mo_compile', 'incremental_build.document_removals'): ({FUNCTION}, {'unlink_artifact'}, Entry(
         _COMPILER, 'C5', 'unlink_artifact is a no-follow durable unlink; move to common.durability')),
     ('incremental_build.document_removals', 'ext.i18n_shards'): ({FUNCTION}, {'_record_page_writes'}, Entry(

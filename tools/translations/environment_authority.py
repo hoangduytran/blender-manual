@@ -371,8 +371,12 @@ def compact(config, shards):
     thread, at most one run at a time, while the coordinator thread keeps
     rendering. The receipt is read without the render lock (it is replaced
     atomically, and compaction retires no history, so either pin's store is
-    safe to compact). ``EnvironmentGit.compact`` takes the store's lock; the
-    next save's Git commit waits for it while a repack runs.
+    safe to compact). ``EnvironmentGit.compact`` merges the small packs under
+    the repository's shared lock plus its maintenance lock
+    (``MihrRepository.merge_small_packs``), beside writers, so a save's Git
+    commit does not wait for the merge. Only the removal of stale temporary
+    pack files takes the exclusive repository lock, briefly, and the store's
+    own lock is taken only to read the retained commits back afterwards.
     """
     for code, shard in shards.items():
         pin = read_pin(shard)

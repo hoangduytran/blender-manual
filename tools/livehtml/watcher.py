@@ -1444,8 +1444,9 @@ def run_live(args,config,launcher):
 
             Measured (CP-2 back-to-back lanes): run synchronously after a batch,
             compaction of both stores (~240 ms) delayed the next save by up to
-            ~430 ms. In this thread the next save's compile and render proceed;
-            only its Git commit waits for the store lock if a repack still runs.
+            ~430 ms. In this thread the next save's compile, render and Git
+            commit proceed: the pack merge runs beside writers
+            (``environment_authority.compact``).
             """
             running = compaction['thread']
             if running is not None and running.is_alive():

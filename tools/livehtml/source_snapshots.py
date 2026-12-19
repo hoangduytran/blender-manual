@@ -121,8 +121,11 @@ class LiveSnapshots:
     def _stage(self, code: str) -> Staged:
         """Capture *code*'s inputs: its catalogue bytes in memory and the sources in its private index.
 
-        Runs on a capture worker; the repository's per-language lock keeps
-        concurrent stages of different languages apart.
+        Runs on a capture worker. The catalogue is read outside any lock (the
+        capture is a stable read). ``MihrRepository.stage`` holds the shared
+        repository lock and the language's own index lock, so different
+        languages are staged concurrently and stages of one language's index
+        are serialized.
         """
         started = time.perf_counter()
         catalogue = catalogue_path(self.config, code)

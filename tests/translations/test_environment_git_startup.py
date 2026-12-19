@@ -134,3 +134,72 @@ def test_startup_retention_keeps_the_base_of_an_edit_pin(tmp_path, monkeypatch, 
     assert 'LiveHTML environment Git retention vi' in capsys.readouterr().out
     pins = set(store._git('for-each-ref', '--format=%(objectname)', 'refs/mihr/').stdout.decode().split())
     assert {base, edited} <= pins and middle not in pins
+
+
+def _compacted(monkeypatch):
+    """Record the parent of every store ``compact`` compacts; merge from two small packs on."""
+    compacted, compact = [], EnvironmentGit.compact
+
+    def spy(self):
+        compacted.append(self.parent)
+        return compact(self, minimum_packs=2)
+
+    monkeypatch.setattr(EnvironmentGit, 'compact', spy)
+    return compacted
+
+
+def _saves(store, native, identity, count=3):
+    """Bootstrap *store*, then commit *count* authoritative saves (one small pack each); their revisions."""
+    store.bootstrap(native)
+    revisions, parent = [], None
+    for document in range(count):
+        revision, _ = store.commit_authoritative(parent, native_signature(native) if parent is None else None,
+                                                 {'one': document + 10}, compiler=identity, serving=None)
+        parent = {'revision': revision, 'compiler': identity}
+        revisions.append(revision)
+    return revisions
+
+
+def _upkeep_shard(config, tmp_path):
+    return SimpleNamespace(language='vi', cache_dir=tmp_path / 'cache',
+                           build=SimpleNamespace(project_root=config.project_root, build_root=config.build_root))
+
+
+@_git_required
+def test_compaction_without_a_pin_merges_the_language_store(tmp_path, monkeypatch, capsys):
+    config, store, native = _upkeep_config(tmp_path, authoritative=False)
+    _saves(store, native, {'generation': 1})
+    before = len(store.store.pack_files())
+    compacted = _compacted(monkeypatch)
+    authority.compact(config, {'vi': _upkeep_shard(config, tmp_path)})
+    assert compacted == [store.parent]
+    assert 'LiveHTML environment Git compaction vi' in capsys.readouterr().out
+    assert len(store.store.pack_files()) < before
+
+
+@_git_required
+def test_compaction_with_a_receipt_pin_merges_the_pinned_store(tmp_path, monkeypatch, capsys):
+    config, own, native = _upkeep_config(tmp_path, authoritative=True)
+    receipt = json.loads((_RECEIPTS / 'before.json').read_bytes())
+    pin = receipt[authority.RECEIPT_PIN]
+    pinned = EnvironmentGit(tmp_path / 'pinned', config.project_root, config.build_root, 'vi')
+    revision = _saves(pinned, native, pin['compiler'])[-1]
+    pin.update(parent=str(pinned.parent), revision=revision)
+    shard = _upkeep_shard(config, tmp_path)
+    shard.cache_dir.mkdir()
+    receipt_path(shard).write_text(json.dumps(receipt))
+    own.bootstrap(native)
+    before = len(pinned.store.pack_files())
+    compacted = _compacted(monkeypatch)
+    authority.compact(config, {'vi': shard})
+    assert compacted == [pinned.parent] != [own.parent]
+    assert 'LiveHTML environment Git compaction vi' in capsys.readouterr().out
+    assert len(pinned.store.pack_files()) < before
+
+
+@_git_required
+def test_compaction_skips_a_store_that_does_not_exist(tmp_path, monkeypatch, capsys):
+    config, store, _ = _upkeep_config(tmp_path, authoritative=False)
+    compacted = _compacted(monkeypatch)
+    authority.compact(config, {'vi': _upkeep_shard(config, tmp_path)})
+    assert compacted == [] and not store.repo.is_dir() and not capsys.readouterr().out

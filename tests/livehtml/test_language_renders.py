@@ -164,3 +164,21 @@ def test_a_one_page_batch_keeps_the_translations_edit_renderers(session):
     assert po_renderer.closed and not edit_renderer.closed and renders.edit_renderers == {'vi': edit_renderer}
     renders.invalidate_warm(one_source=False)
     assert edit_renderer.closed and renders.edit_renderers == {}
+
+
+@pytest.mark.parametrize('startup', [False, True])
+def test_a_native_render_records_the_environment_baseline_only_after_startup(session, monkeypatch, startup):
+    """After a native render of a language without a warm renderer, ``build`` refreshes its environment Git
+    baseline with the language's shard, as an upkeep after startup (CP8 C4c review S2). During startup
+    ``run_live`` records the baselines itself, after every language has settled.
+    """
+    renders, events = session
+    calls = []
+    monkeypatch.setattr(environment_authority, 'bootstrap',
+                        lambda config, code, shard, *, startup: calls.append((code, shard, startup)))
+    renders.config.environment_git = renders.config.environment_git_authoritative = True
+    shard = SimpleNamespace(language='vi')
+    renders.environment_shards = {'vi': shard}
+    renders.startup_search = startup
+    renders.build('vi', [DOC], sources=[f'{DOC}.rst'])
+    assert calls == ([] if startup else [('vi', shard, False)])
