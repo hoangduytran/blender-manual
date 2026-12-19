@@ -40,8 +40,8 @@ pickle and the fingerprint (§6).
 
 | Consumer | Reads PKZ? | Evidence |
 | --- | --- | --- |
-| Browser reading hints (`theme/js/reading_hints.js`) | No | Reads HTML provenance attributes written at `doctree-resolved`; `tests/repeatable/test_repeatable_serving.py` serves "without QA artefacts" |
-| Navigation hints (`reading_hint_metadata.navigation_hints`) | No | Reads `env.repeatable_records` |
+| Browser reading hints (`theme/js/reading_hints.js`) | No | Since CP8 C4p-2 it reads the derived `reading_hints.json` (C4p-1b, `repeatable_json.encode_reading_hints` from `env.repeatable_records`), and only when the client configuration enables pills (`get_config` / `manual_config.json`). Until C4p-3 it read HTML provenance attributes written at doctree read and `doctree-resolved`; that server-side marking is retired (see below) |
+| Navigation hints (retired in CP8 C4p-3) | — | `reading_hint_metadata.navigation_hints` read `env.repeatable_records`; the module, its navigation cache and its translator subclass were retired in 4f1512040. Navigation labels are now `toc` entries of `reading_hints.json`, pilled in the browser |
 | MIHR (`mihr_authoritative`, `mihr_multi_render`, `mihr_english`) | No | Compare re-extracted records with `env.repeatable_records`; `qa_artifacts` (then `_qa_artifacts`) only named the two files as QA outputs |
 | LiveHTML, search, serving (`tools/`) | No | No reader of `repeatable.pkl.gz` in `tools/` or `build_files/` |
 | Conductor tools | Lists the file | `tests/conductor/cache_inventory.py` (inventory row only) |
@@ -150,6 +150,24 @@ not a source message.
   recorded before it is refused by `BuildEnvironment.setup`, so the first
   save renders natively. Expect one full rebuild per language; nothing has
   to be removed by hand.
+- **Upgrade note, env_version 6 (CP8 C4p-3, 4f1512040):** environments of
+  version 5 and older can hold the retired reading-hint marker inlines, so
+  `repeatable_builder` reports env_version 6. Measured in C4p-4 on the
+  Reduced Manual (evidence `cp8-analysis/c4/c4p4/`): every language re-reads
+  56 of 56 documents once (one-shot build ≈ 12 s for en, vi and fr; a
+  LiveHTML start ≈ 12.5–13 s longer than a warm start), in both directions
+  (upgrade and rollback). Older receipt pins stay in environment Git; the
+  prewarmed and English renderers refuse them at start
+  (`BuildEnvironmentError`), and native recovery materializes them and lets
+  Sphinx discard them. Retention is by count only (the newest 64 pin refs
+  per language), never by version.
+  **Known limitation (open, C4p-4):** a generation that is still pending
+  when LiveHTML first starts on the new version, over an older receipt pin,
+  cannot be rendered durably: the cold environment cannot prove MIHR
+  document state, and the start fails. Until it is fixed, run one managed
+  one-shot `build` after the upgrade before starting LiveHTML (it clears the
+  pending generation and the pin). Test:
+  `tests/translations/test_mihr_older_env_version_pins.py` (strict xfail).
 
 **English stored once (requirement 15).** The English file of a document has
 the same bytes in every language, so the languages' environment commits name

@@ -71,9 +71,9 @@ def test_allowlisted_tags_accepted_and_others_rejected():
 
 
 def test_sentence_like_rejects_period_keeps_ellipsis():
-    assert rx.is_sentence_like("This is prose.")
-    assert not rx.is_sentence_like("Move...")
-    assert not rx.is_sentence_like("Node Wrangler")
+    assert rx._is_sentence_like("This is prose.")
+    assert not rx._is_sentence_like("Move...")
+    assert not rx._is_sentence_like("Node Wrangler")
 
 
 def test_is_repeatable_message_combines_rules():
@@ -116,8 +116,8 @@ def test_explicit_reference_label_extracts_visible_msgid() -> None:
     """Explicit RST links expose their visible English source label."""
     msgid = "`Stable Release <https://www.blender.org/download/>`__"
 
-    assert rx.explicit_reference_label(msgid) == "Stable Release"
-    assert rx.explicit_reference_label("Stable Release") is None
+    assert rx._explicit_reference_label(msgid) == "Stable Release"
+    assert rx._explicit_reference_label("Stable Release") is None
 
 
 def test_classify_paren_picks_terminal_group():
@@ -380,6 +380,11 @@ def test_record_hint_of_a_shortcut_uses_the_label_before_the_key():
     greater = rx.record_reading_hint("Greater than: :kbd:`Ctrl-Comma`", "Lớn hơn [Greater than]: Ctrl-Dấu Phẩy (Comma)")
     assert add is not None and add.bracket == "Add" and add.source == "Add"
     assert greater is not None and greater.bracket == "Greater than"
+    # The colon that ends the label before the key is not part of it (review-cp8-c4p3 S4):
+    # the hint matches the label exactly, and a bracket that keeps the colon is a near miss.
+    assert (greater.source, greater.exact) == ("Greater than", True)
+    kept_colon = rx.record_reading_hint("Greater than: :kbd:`Ctrl-Comma`", "Lớn hơn [Greater than:]")
+    assert kept_colon is None or not kept_colon.exact
     # Key names never stand for the label, and a shortcut without a label has no hint.
     assert rx.record_reading_hint("Add :kbd:`Ctrl-NumpadPlus`", "Cộng Ctrl-Dấu Cộng (NumpadPlus)") is None
     assert rx.record_reading_hint(":kbd:`Ctrl-Comma`", "Ctrl-Dấu Phẩy (Ctrl-Comma)") is None

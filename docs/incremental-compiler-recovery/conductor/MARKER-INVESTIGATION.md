@@ -329,6 +329,13 @@ node is now checked with the project's own function on a copy
 (`gains_reading_hint`); if it would be annotated the save goes native. On the
 93 translated nodes of a sample page the copy check reproduced the native
 decision exactly.
+*Superseded (CP8 C4p-3, 4f1512040):* `mark_document` and the gate
+`gains_reading_hint` are retired. Pills are drawn in the browser from
+`reading_hints.json`, so native HTML has no annotation for MIHR to match;
+REPEAT equality is still enforced by `repeat_unchanged`. C4p-4 measured the
+gain on the Reduced Manual: 174 vi and 13 fr messages became eligible on the
+marker path, and every counted save of them now publishes through MIHR
+(`cp8-analysis/c4/c4p4/`).
 
 Terms in practice: almost every term is a REPEAT message (short label). Its
 REPEAT records change with the translation, so the existing REPEAT check

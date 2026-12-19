@@ -149,6 +149,18 @@ Retired switches (production must not read them): BF_LIVEHTML_MIHR_{FRAGMENT,AUT
 - Proposal, after F5/F6: resolve BF_LIVEHTML_MIHR, markers and parallel once in the existing `ManagedBuildOptions` (build_config.py:612-634) and have children call that one function. No new module. Do not add them to Sphinx identity: they must not invalidate environments.
 
 ### Not branch problems (upstream, recorded only)
+**IS_PILLING_REPEATABLE (reconciled after CP8 C4p, 2026-12-19).** At b78a2c8f8 it was an upstream Sphinx-side
+setting read by `reading_hint_metadata` (server-side pill markup, doctree marking, navigation cache, translator
+subclass). C4p-1 to C4p-3 made it browser presentation only:
+- one owner, `build_config` (`ENV_PILLING_REPEATABLE`, field `pilling_repeatable`, default off), serialised only by
+  the client projection (`client_document`) into `GET /api/get_config` (LiveHTML) and `manual_config.json`
+  (static and offline builds);
+- `reading_hints.js` fetches `reading_hints.json` only when the setting is true;
+- the server-side mechanism is retired (4f1512040): toggling the setting re-reads, re-renders and recompiles
+  nothing (C4p-4: a toggle and a LiveHTML restart publish the new value with 0 pages, `repeatable.po` or
+  `reading_hints.json` rewritten).
+It is not a new switch and adds no switch to the counts below.
+
 BF_VERBOSE has two defaults: False in `TranslationOptions` (build_config.py:690) and True for the invocation (954). Main has the same (ecb18838a build_config.py:243, 485). No change proposed.
 
 ## 4. Totals if F1-F8 are done

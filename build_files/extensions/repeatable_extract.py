@@ -109,7 +109,7 @@ def normalized(text: str) -> str:
     return " ".join(text.split())
 
 
-def explicit_reference_label(msgid: str) -> "str | None":
+def _explicit_reference_label(msgid: str) -> "str | None":
     """Return the visible source label from one explicit RST link msgid."""
     match = _EXPLICIT_REFERENCE_RE.fullmatch(msgid.strip())
     if match is None:
@@ -150,7 +150,7 @@ def is_repeatable_tag(tagname: str) -> bool:
     return tagname in REPEATABLE_NODE_TAGNAMES
 
 
-def is_sentence_like(msgid: str) -> bool:
+def _is_sentence_like(msgid: str) -> bool:
     """True when *msgid* reads as a sentence (ends with a period).
 
     An ellipsis terminator (``...``) marks an operator/menu label such as
@@ -166,7 +166,7 @@ def is_repeatable_message(node: nodes.Element, msgid: str) -> bool:
     """True when (node, msgid) is an eligible repeatable occurrence."""
     has_text = bool(msgid and msgid.strip())
     is_allowed_tag = is_repeatable_tag(node.tagname)
-    return has_text and is_allowed_tag and not is_sentence_like(msgid)
+    return has_text and is_allowed_tag and not _is_sentence_like(msgid)
 
 
 # ---------------------------------------------------------------------------
@@ -504,7 +504,7 @@ def record_reading_hint(msgid: str, msgstr: str) -> "TerminalHint | None":
         hint = classify_terminal_hint(text, label) if label else None
     else:
         hint = classify_terminal_hint(text, msgid)
-        link_label = explicit_reference_label(msgid) if hint is None else None
+        link_label = _explicit_reference_label(msgid) if hint is None else None
         if link_label is not None:
             hint = classify_terminal_hint(text, link_label)
     if hint is None:
@@ -697,7 +697,7 @@ def _toctree_caption_draft(
         the caption was not translated.
     """
     source = toctree.get(ToctreeKey.RAW_CAPTION)
-    is_label = bool(source and source.strip()) and not is_sentence_like(source)
+    is_label = bool(source and source.strip()) and not _is_sentence_like(source)
     if not is_label:
         return
     translated = toctree.get(ToctreeKey.CAPTION) or EMPTY_STRING
@@ -725,7 +725,7 @@ def _toctree_entry_drafts(
     if len(raw_entries) != len(titles):
         return
     for raw_title, translated_title in zip(raw_entries, titles, strict=True):
-        is_label = bool(raw_title and raw_title.strip()) and not is_sentence_like(raw_title)
+        is_label = bool(raw_title and raw_title.strip()) and not _is_sentence_like(raw_title)
         if not is_label:
             continue
         is_translated = bool(translated_title) and normalized(

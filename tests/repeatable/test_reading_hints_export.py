@@ -120,6 +120,27 @@ def test_offsets_count_utf16_code_units() -> None:
     assert row[1:3] == [len("𝔸 Nhãn ") + 1, len(text) + 1], "the astral character is two units"
 
 
+def test_a_hint_span_that_is_not_one_delimited_group_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``_hint_row`` exports only a span bounded by one matched delimiter pair (review-cp8-c4p3 S4).
+
+    The classifier's split normally lands on the brackets. The guard is what
+    keeps a split that does not (here a lead one character too long, so the
+    span starts inside the bracket) from becoming an off-by-one pill range:
+    such a record gets no row, so the browser leaves its text unpilled.
+    """
+    import repeatable_json  # type: ignore[import-not-found]
+    from repeatable_extract import TerminalHint  # type: ignore[import-not-found]
+
+    text = "Màn Chắn [Mask]"
+    record = _record("Mask", text, 0)
+    good = repeatable_json.record_reading_hint("Mask", text)
+    assert good is not None and repeatable_json._hint_row(record) is not None
+    shifted = TerminalHint(lead=good.lead + "[", bracket=good.bracket, side=good.side, source=good.source)
+    monkeypatch.setattr(repeatable_json, "record_reading_hint", lambda msgid, msgstr: shifted)
+    assert repeatable_json._hint_row(record) is None
+    assert json.loads(encode_reading_hints("vi", {"doc": [record]}))["hints"] == []
+
+
 # ---------------------------------------------------------------------------
 # Sphinx builds of the tiny vi project
 # ---------------------------------------------------------------------------
