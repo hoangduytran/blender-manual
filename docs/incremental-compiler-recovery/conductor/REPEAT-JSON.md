@@ -109,6 +109,12 @@ of the SHA-1 of `[document, message identity, n]`:
 - `n` counts the earlier occurrences of the same message in **source order**
   (file, then line, then the ordinal as a tie-break).
 
+The tie-break cannot split the English file (review of 980247ac, point 4).
+Two occurrences of one message on one line, with the same tag, have equal
+English rows except their ids, and the ids are 0 and 1 whichever comes
+first. A language that orders them the other way writes the same English
+file; only the ordinals in its translation file differ. A test shows it.
+
 This is the occurrence scheme of `mihr_markers.Occurrence` without the
 language, counted in an order that every language shares:
 - The traversal order cannot be used: it differs in sorted glossaries.
@@ -123,11 +129,19 @@ duplicate id or ordinal in a document is refused.
 **Generated titles keep their English message.** `.. todo::` gets its title
 from Sphinx in the target language. Its text in fr is "À faire", which is
 not a source message.
-- Extraction now records the English label "Todo" as the msgid
-  (`repeatable_extract._english_msgid`, for `sphinx.ext.todo.todo_node`).
-- fr then has msgid "Todo" with an empty msgstr (Sphinx's own label, not a
-  catalogue translation). vi keeps its catalogue translation.
-- `env_version` 4 re-extracts cached records.
+- Extraction records the English label "Todo" as the msgid
+  (`repeatable_extract._generated_label`, for `sphinx.ext.todo.todo_node`).
+- Its msgstr is the text the page shows (review of 980247ac, point 2): fr
+  "À faire", Sphinx's own localization; vi "Todo [Việc cần làm]", the
+  project catalogue's translation where Sphinx has none. The fr export so
+  lists the label as translated, as the page shows it. An empty msgstr
+  would invite a translation the page could never show, since Sphinx
+  translates the label from its own catalogue.
+- **Upgrade note:** `env_version` 4 (and 5, for the shown text) makes Sphinx re-read every document
+  once per language after the upgrade (a full native build), and a Git pin
+  recorded before it is refused by `BuildEnvironment.setup`, so the first
+  save renders natively. Expect one full rebuild per language; nothing has
+  to be removed by hand.
 
 **English stored once (requirement 15).** The English file of a document has
 the same bytes in every language, so the languages' environment commits name
@@ -174,9 +188,45 @@ Why inside the commit, and not a separate ref (review of 13f5c36f, point 1):
     repair, locks and staging refs are the environment's;
   - REPEAT has no ref, staging-ref namespace or retention of its own.
 - **MIHR commits** (`update`, `commit_authoritative`) build on their parent
-  without `deleteall`, so they carry the REPEAT files unchanged. That is
-  right because MIHR refuses any render that would change the REPEAT records
-  (`mihr_authoritative`, `mihr_multi_render`, `mihr_english._check_repeat`).
+  without `deleteall`. Each writes the REPEAT files of the pages it
+  publishes, from the records MIHR checked against the doctree it
+  published, and carries the others' files unchanged.
+
+**Why a bootstrap may reuse files by freshness (review of 980247ac,
+point 1).** A bootstrap reuses a page's REPEAT files when its freshness
+record equals the parent's. Those files were written by the last commit
+that wrote that freshness record: a native bootstrap (encoded from the
+environment it read) or a MIHR commit. Every MIHR path asks one shared
+check, `mihr_authoritative.repeat_unchanged`, which re-extracts the page's
+records from the doctree it publishes and refuses the render (native
+Sphinx renders it) if they differ from the environment's. The commit then
+takes its records from `verified_repeat`, which refuses a page published
+without that check. So the files beside a freshness record always come
+from a native read or a checked publication.
+
+The reviewer proposed encoding every page at each bootstrap and comparing
+blobs (about 0.3–0.6 s on the Full Manual). That is not done: it costs
+work proportional to the Manual on every save, against the owner's rule
+that work is proportional to the change, and it would catch only what the
+guard above already refuses at commit time, at a cost of the changed pages
+alone. Tests:
+- `test_mihr_authoritative_native` (single page), `test_mihr_multidoc_native`
+  (multi-page) and `test_mihr_english_translated` (English) each make native
+  Sphinx extract different records and assert MIHR refuses and native
+  renders. Each fails with the comparison removed (negative control).
+- The whole single-page suite runs a second time with the extension loaded.
+- `test_environment_git_repeat`: a MIHR commit writes its pages' records and
+  a later bootstrap reuses them; the negative control, a commit without
+  them, leaves stale files a bootstrap would reuse.
+- `test_mihr_verified_repeat`: a page published without the check cannot be
+  committed.
+
+Found by the English test: an English edit that adds a line moved every
+later node down in native Sphinx, but not in the published doctree, so the
+REPEAT check refused it (correctly, but for a doctree that differed from
+native's). `mihr_english._shift_following_lines` now numbers the later
+nodes as Sphinx does, and a test compares every node's line with a native
+build.
 
 **Incremental (requirement 6).** A bootstrap encodes only the documents
 re-read since its parent commit: those whose freshness record (read time)
@@ -226,7 +276,7 @@ are never written into a translator's PO.
    (Done.)
 3. **Live.** Run the Reduced Manual LiveHTML harness in the Git lanes and
    measure serialization, Git storage, update cost and save-to-visible
-   latency against today (requirement 13).
+   latency against today (requirement 13). (Run 43, LEDGER P104.)
 4. **Retire the PKZ.** Owner instruction 2026-12-19 03:21 UTC: remove every
    PKZ writer, reader and fingerprinting path, the cache-inventory and
    QA-artifact references, and the format tests. Leave no dead code, and

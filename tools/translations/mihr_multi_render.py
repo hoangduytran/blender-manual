@@ -22,7 +22,8 @@ from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
     gains_reading_hint,
-    NATIVE_INDEX, _baseline_current, _index_terms, pickle_doctree, _replace_leaves,
+    NATIVE_INDEX, _baseline_current, _index_terms, pickle_doctree, _replace_leaves, repeat_unchanged,
+    verified_repeat,
 )
 from translations.mihr_multi_occurrences import prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, _versions
@@ -207,8 +208,6 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
         if update is None or not _replace_leaves(app, update, app.env.doc2path(doc), doc):
             raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
     if 'repeatable_builder' in app.extensions:
-        from repeatable_builder import _build_context, extract_repeatable_records
-
         # The project's doctree-read annotation (reading hints) runs once per
         # read; a live translation must not be one it would now annotate.
         # It is asked on a copy of each updated node (its decision depends
@@ -217,10 +216,9 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
             if any(gains_reading_hint(node) for node, _ in update.replacements):
                 raise RuntimeError(f'A new translation gains a reading hint in {doc}')
 
-        with profile.span('verify_repeat', doc=doc):
-            records = extract_repeatable_records(update.doctree, _build_context(app, doc))
-            if records != app.env.repeatable_records.get(doc):
-                raise RuntimeError(f'Native REPEAT output has changed for {doc}')
+    with profile.span('verify_repeat', doc=doc):
+        if not repeat_unchanged(app, doc, update.doctree):
+            raise RuntimeError(f'Native REPEAT output has changed for {doc}')
     with profile.span('stage_html', doc=doc):
         _write_stage(stage / 'page', paths['html'], lambda stream: stream.write(update.body), profile)
     tree = update.doctree
@@ -576,7 +574,8 @@ def _publish_generation(app, proof, prepared: _Prepared, staged: Path, index_pat
               f'work {json.dumps(environment_git.work, sort_keys=True)}', flush=True)
     proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct, pin=pin, freshness=freshness)
     if environment_git is not None and pin is None:
-        _mirror_environment(environment_git, proof, environment, freshness, serving_revision)
+        _mirror_environment(environment_git, proof, environment, freshness, serving_revision,
+                            verified_repeat(app, freshness))
 
 
 def _stage_environment(app, proof, staged: Path, profile: RenderProfile, freshness: dict, *,
@@ -594,7 +593,7 @@ def _stage_environment(app, proof, staged: Path, profile: RenderProfile, freshne
         children = resource.getrusage(resource.RUSAGE_CHILDREN)
         revision, size = environment_git.commit_authoritative(
             parent_pin, proof.before_env, freshness, compiler=authority.compiler_identity(proof.ticket),
-            serving=serving_revision)
+            serving=serving_revision, repeat=verified_repeat(app, freshness))
         finished = resource.getrusage(resource.RUSAGE_CHILDREN)
         git_cpu_ms = (finished.ru_utime - children.ru_utime + finished.ru_stime - children.ru_stime) * 1000
         pin = authority.make_pin(environment_git, revision, proof.ticket)
@@ -654,14 +653,15 @@ def _bounded_pool(retained: dict, routes: dict) -> dict:
     return {doc: retained[doc] for doc in (*keep, *routes)}
 
 
-def _mirror_environment(environment_git, proof, environment, freshness: dict, serving_revision) -> None:
+def _mirror_environment(environment_git, proof, environment, freshness: dict, serving_revision,
+                        repeat: dict | None) -> None:
     """Mirror the published environment into Git (opt-in, best effort: the pickle stays authoritative)."""
     ticket = proof.ticket
     try:
         revision, size = environment_git.update(
             proof.before_env, environment, freshness,
             compiler={'epoch': ticket.epoch, 'generation': ticket.generation, 'fingerprint': ticket.fingerprint},
-            serving=serving_revision)
+            serving=serving_revision, repeat=repeat)
         print(f'LiveHTML environment Git mirrored {ticket.language} {revision} ({size} bytes)', flush=True)
     except Exception as exc:  # the mirror never blocks publication; the failure is reported
         print(f'LiveHTML environment Git mirror unavailable for {ticket.language}: {exc!r}', flush=True)

@@ -107,6 +107,22 @@ def test_a_sorted_glossary_keeps_the_english_file_of_every_language():
     assert decode_document(*encode_document("page", "fr", fr), "fr")[1] == tuple(sorted(fr, key=record_sort_key))
 
 
+def test_the_same_message_twice_on_one_line_keeps_the_english_file_in_any_order():
+    """Two occurrences that tie on file, line, tag and message differ only by their ordinal.
+
+    Their English rows are equal but for the id, and the ids count
+    occurrences (0 and 1) whichever comes first, so a language that orders
+    them the other way (a ``:sorted:`` glossary) writes the same English file;
+    only its translation file's ordinals differ.
+    """
+    vi = (record(3, "Term", "Thuật ngữ", ordinal=0, language="vi"), record(3, "Term", "Thuật ngữ", ordinal=1, language="vi"))
+    fr = (record(3, "Term", "Terme", ordinal=1, language="fr"), record(3, "Term", "Terme", ordinal=0, language="fr"))
+    assert encode_document("page", "vi", vi)[0] == encode_document("page", "fr", fr)[0]
+    for language, records in (("vi", vi), ("fr", fr)):
+        assert decode_document(*encode_document("page", language, records), language)[1] == tuple(
+            sorted(records, key=record_sort_key))
+
+
 def test_a_duplicate_ordinal_is_refused():
     with pytest.raises(ValueError, match="ordinal"):
         occurrence_ids("page", [record(3, "Mask", ordinal=1), record(9, "Node", ordinal=1)])

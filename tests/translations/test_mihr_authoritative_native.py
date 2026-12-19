@@ -56,6 +56,11 @@ with patch_docutils(configuration.source_dir), docutils_namespace():
                 os._exit(83)
             replace(stage, target)
         os.replace = interrupted_stage
+    if sys.argv[2] == 'repeat-changed':
+        # Native Sphinx would now extract one more REPEAT record from the page.
+        import repeatable_builder
+        extract = repeatable_builder.extract_repeatable_records
+        repeatable_builder.extract_repeatable_records = lambda tree, context: (*extract(tree, context), None)
     if reconcile_fragment(app, app._mihr_fragment, Path(os.environ[RENDER_PROOF_ENV])):
         if sys.argv[2] == 'exit-before-ack':
             os._exit(83)
@@ -99,6 +104,7 @@ class AuthoritativeMIHRNativeTests(unittest.TestCase):
     msgid = 'An independent paragraph uses simple words.'
     other_msgid = 'Another passage uses independent words.'
     extra_paragraphs = ()
+    extensions = ('i18n_shards', 'native_index_entries')
 
     def setUp(self):
         fixture.NativeIdentityTests.setUp(self)
@@ -120,7 +126,7 @@ class AuthoritativeMIHRNativeTests(unittest.TestCase):
         self.write()
         (self.src / 'conf.py').write_text(
             f"import sys\nsys.path.insert(0, {str(fixture.REPO / 'build_files/extensions')!r})\n"
-            "extensions = ['i18n_shards', 'native_index_entries']\n"
+            f"extensions = {list(self.extensions)!r}\n"
             "html_theme = 'basic'\n"
             "master_doc = 'x'\n"
             "gettext_compact = False\n"
@@ -347,3 +353,20 @@ class AuthoritativeMIHRNativeTests(unittest.TestCase):
         self.assertEqual(self.render(direct='normal', status=84), 84)
         self.assertEqual(self.html.read_bytes(), previous)
         self.assertEqual(ticket(self.cfg).documents, ('y',))
+
+
+class AuthoritativeMIHRRepeatTests(AuthoritativeMIHRNativeTests):
+    """The same project with the REPEAT extension (``repeatable_builder``) loaded."""
+
+    extensions = ('i18n_shards', 'native_index_entries', 'repeatable_builder')
+
+    def test_a_publication_that_would_change_repeat_records_renders_natively(self):
+        changed = self.change('Nội dung có REPEAT khác.')
+        pending = ticket(self.cfg)
+        previous = self.html.read_bytes()
+        self.assertEqual(self.render(direct='repeat-changed', status=84), 84)
+        self.assertEqual(self.html.read_bytes(), previous)
+        self.assertEqual(ticket(self.cfg), pending)
+        self.assertEqual(self.render(), 0)
+        self.assertTrue(changed.persist())
+        self.assertIn('Nội dung có REPEAT khác.', self.html.read_text())

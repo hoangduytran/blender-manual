@@ -1,0 +1,2 @@
+interface/selecting.html: OK
+searchindex.js: OK

@@ -42,11 +42,15 @@ from pathlib import Path
 import pickle
 import time
 
+from docutils import nodes
+
 from common.constants import SEARCH_INDEX_FILENAME
 from common.durability import sync_fd
 from translations import catalogue_capture
 from translations.compiler_receipt import fsync_directory
-from translations.mihr_authoritative import NATIVE_INDEX, gains_reading_hint, pickle_doctree
+from translations.mihr_authoritative import (
+    NATIVE_INDEX, gains_reading_hint, pickle_doctree, repeat_unchanged, verified_repeat,
+)
 from translations.mihr_multi_render import NativeIndexUpdate
 from translations.mihr_rst_edit import Refused, paragraph_patches
 from translations.mihr_rst_index import resolve
@@ -81,7 +85,7 @@ class EnvironmentEdit:
             raise Refused(f'{source} is outside the managed sources') from exc
         return source_versions(self.cfg.srcdir, [name])
 
-    def commit(self, env, doc: str, environment: Path) -> dict:
+    def commit(self, app, doc: str, environment: Path) -> dict:
         from translations import environment_authority as authority
         from translations.environment_git import for_language, native_signature
 
@@ -90,8 +94,9 @@ class EnvironmentEdit:
         else:
             store, signature = for_language(self.cfg.build, self.cfg.language), native_signature(environment)
         authority.mark(environment.parent)
-        revision, _ = store.commit_authoritative(self.parent, signature, {doc: env.all_docs[doc]},
-                                                 compiler=authority.compiler_identity(self.token), serving=None)
+        revision, _ = store.commit_authoritative(self.parent, signature, {doc: app.env.all_docs[doc]},
+                                                 compiler=authority.compiler_identity(self.token), serving=None,
+                                                 repeat=verified_repeat(app, (doc,)))
         return authority.make_pin(store, revision, self.token)
 
     def acknowledge(self, pin: dict, sources: dict) -> dict:
@@ -133,18 +138,31 @@ def _replace(staged: Path, target: Path, before) -> None:
     os.replace(staged, target)
 
 
+def _shift_following_lines(tree, patches) -> None:
+    """Move the source line of every node after a patched paragraph, as native Sphinx numbers it.
+
+    A paragraph edit may add or remove source lines. Native Sphinx then
+    numbers every later node of the same file by the shift, so the
+    published doctree (and the REPEAT records extracted from it, checked
+    next) must too.
+    """
+    moves = []
+    for patch in patches:
+        shift = (patch.new_lines[1] - patch.new_lines[0]) - (patch.old_lines[1] - patch.old_lines[0])
+        if shift:
+            # Lines are 1-based; ``old_lines`` are the paragraph's 0-based first and last.
+            moves.append((patch.old_lines[1] + 1, shift, patch.node.source))
+    if not moves:
+        return
+    patched = {id(patch.node) for patch in patches}
+    for node in tree.findall(nodes.Element):
+        if node.line is None or id(node) in patched:
+            continue
+        node.line += sum(shift for last, shift, source in moves if node.source == source and node.line > last)
+
+
 def _check_repeat(app, doc: str, tree) -> None:
-    if 'repeatable_builder' not in app.extensions:
-        return
-    from _doctree_extract import is_html_builder, is_translated_language
-    from repeatable_builder import _build_context, extract_repeatable_records
-
-    # The extension records REPEAT entries only on translated HTML builds
-    # (``repeatable_builder.on_doctree_read``); the English build has none.
-    if not (is_html_builder(app) and is_translated_language(app.config.language)):
-        return
-
-    if extract_repeatable_records(tree, _build_context(app, doc)) != app.env.repeatable_records.get(doc):
+    if not repeat_unchanged(app, doc, tree):
         raise Refused(f'Native REPEAT output would change for {doc}')
 
 
@@ -373,6 +391,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         raise Refused(f'A changed paragraph of {doc} gains a reading hint')
     for patch in patches:
         resolve(tree, patch.path).replace_self(patch.node)
+    _shift_following_lines(tree, patches)
     _check_repeat(app, doc, tree)
 
     out = Path(app.outdir)
@@ -415,7 +434,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     if edit is not None:
         if _stat(environment) != before['environment']:
             raise Refused(f'The environment of {doc} changed while it was published')
-        pin = edit.commit(env, doc, environment)
+        pin = edit.commit(app, doc, environment)
         # A native render must never load the parent environment once a
         # page or doctree it describes has been replaced (as
         # ``mihr_multi_render._publish_files``).

@@ -352,7 +352,8 @@ class EnvironmentGit:
         self._git('update-ref', '--no-deref', self.head_ref, revision, parent)
         self._sync_refs()
 
-    def _commit(self, parent, manifest, records, *, replace=False, expected_head=None, retain=False, reused=()):
+    def _commit(self, parent, manifest, records, *, replace=False, expected_head=None, retain=False, reused=(),
+                removed=()):
         staging_ref = f'{self.ref_prefix}staging-{uuid.uuid4().hex}'
         title = f"Environment generation {manifest['generation']}".encode()
         body = [
@@ -363,6 +364,7 @@ class EnvironmentGit:
             body.append(f'from {parent}\n'.encode())
         if replace:
             body.append(b'deleteall\n')
+        body.extend(f'D {path}\n'.encode() for path in removed)
         for path, contents in [('manifest.json', canonical_json(manifest)), *records]:
             body.extend([f'M 100644 inline {path}\ndata {len(contents)}\n'.encode(), contents, b'\n'])
         # Files kept from the parent tree under ``deleteall``, by blob name.
@@ -495,6 +497,38 @@ class EnvironmentGit:
         self.work.update(repeat_encoded=(len(written) - 1) // 2, repeat_reused=len(reused) // 2)
         return written, reused
 
+    def _repeat_changed(self, parent, repeat):
+        """``(files to write, paths to delete)``: the REPEAT JSON of a MIHR commit's changed documents.
+
+        Every commit that writes a document's freshness record writes its
+        REPEAT files too: the records MIHR checked against the doctree it
+        published (``mihr_authoritative.verified_repeat`` refuses a page
+        published without the check). A bootstrap reuses the files of a page
+        whose freshness record is unchanged, so they always come from a
+        checked or a native read, at a cost proportional to the change.
+        """
+        if repeat is None:
+            return [], []
+        with _NATIVE_IMPORT_LOCK:
+            sys.path.insert(0, self._extensions)
+            try:
+                from repeatable_json import SCHEMA, encode_document
+            finally:
+                sys.path.remove(self._extensions)
+        manifest = canonical_json(dict(schema=SCHEMA))
+        written, removed = [(REPEAT_MANIFEST, manifest)], []
+        stored = self._tree(parent, 'repeat/')
+        if stored.get(REPEAT_MANIFEST) not in (None, _blob_name(manifest)):
+            raise ValueError('The REPEAT schema of the parent environment commit differs')
+        for doc, records in sorted(repeat.items()):
+            paths = (REPEAT_ENGLISH + _repeat_key(doc), REPEAT_TRANSLATIONS + _repeat_key(doc))
+            if records:
+                written.extend(zip(paths, encode_document(doc, self.language, records)))
+            else:
+                removed.extend(path for path in paths if path in stored)
+        self.work.update(repeat_encoded=(len(written) - 1) // 2)
+        return written, removed
+
     def repeat_records(self, revision: str) -> dict:
         """``{document: records}`` of the REPEAT JSON of environment commit *revision*."""
         with self._locked():
@@ -523,8 +557,12 @@ class EnvironmentGit:
         return records
 
     def update(self, before: str, after: str, changed: dict, *, compiler: dict | None,
-               serving: str | None = None) -> tuple[str, int]:
-        """Commit existing documents' new freshness from the already verified MIHR proof."""
+               serving: str | None = None, repeat: dict | None = None) -> tuple[str, int]:
+        """Commit existing documents' new freshness from the already verified MIHR proof.
+
+        *repeat* (``{document: records}``, ``mihr_authoritative.verified_repeat``) gives the
+        changed documents' REPEAT records, encoded into the same commit.
+        """
         with self._locked():
             parent = self._head()
             if parent == ZERO:
@@ -534,7 +572,9 @@ class EnvironmentGit:
                 raise ValueError('Native environment changed outside the private Git history')
             manifest = dict(prior, generation=prior['generation'] + 1, native_signature=after,
                             compiler=compiler, serving=serving)
-            return self._commit(parent, manifest, self._changed_records(parent, changed))
+            written, removed = self._repeat_changed(parent, repeat)
+            return self._commit(parent, manifest, [*self._changed_records(parent, changed), *written],
+                                removed=removed)
 
     def _changed_records(self, parent, changed):
         if not changed:
@@ -549,8 +589,11 @@ class EnvironmentGit:
         return records
 
     def commit_authoritative(self, pin: dict | None, native_signature: str, changed: dict, *,
-                             compiler: dict, serving: str | None) -> tuple[str, int]:
-        """Use the acknowledged parent even if a failed transaction advanced HEAD."""
+                             compiler: dict, serving: str | None, repeat: dict | None = None) -> tuple[str, int]:
+        """Use the acknowledged parent even if a failed transaction advanced HEAD.
+
+        *repeat* as for :meth:`update`.
+        """
         with self._locked():
             head = self._head()
             parent = pin['revision'] if pin is not None else head
@@ -564,8 +607,9 @@ class EnvironmentGit:
                 raise ValueError('The Git baseline does not match the native environment')
             manifest = dict(prior, generation=prior['generation'] + 1, native_signature=[],
                             compiler=compiler, serving=serving)
-            return self._commit(parent, manifest, self._changed_records(parent, changed),
-                                expected_head=head, retain=True)
+            written, removed = self._repeat_changed(parent, repeat)
+            return self._commit(parent, manifest, [*self._changed_records(parent, changed), *written],
+                                expected_head=head, retain=True, removed=removed)
 
     def verify_authoritative(self, pin: dict, freshness: dict | None = None) -> None:
         """Verify the exact retained commit and, for a new proof, its changed records."""
@@ -724,3 +768,4 @@ def native_signature(path: str | os.PathLike) -> list:
 def for_language(config: object, code: str) -> 'EnvironmentGit':
     """Open the environment history of one language in the installation's MIHR repository."""
     return EnvironmentGit(config.path_for_private_git_livehtml, config.project_root, config.build_root, code)
+

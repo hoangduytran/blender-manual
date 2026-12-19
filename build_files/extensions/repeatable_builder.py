@@ -453,7 +453,7 @@ def setup(app):
     app.connect("build-finished", on_build_finished)
     return {
         "version": "1.2",
-        "env_version": 4,  # Refresh cached records: generated titles keep their English msgid.
+        "env_version": 5,  # Refresh cached records: a generated title records the text the page shows.
         "parallel_read_safe": True,
         "parallel_write_safe": True,
     }

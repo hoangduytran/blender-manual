@@ -54,6 +54,11 @@ if mode in ('git-exit-before-ref', 'git-exit-after-ref'):
             publish(revision, parent)
         os._exit(83)
     store._publish = interrupt
+elif mode.endswith('repeat-changed'):
+    # Native Sphinx would now extract one more REPEAT record from each page.
+    import repeatable_builder
+    extract = repeatable_builder.extract_repeatable_records
+    repeatable_builder.extract_repeatable_records = lambda tree, context: (*extract(tree, context), None)
 elif mode == 'git-exit-before-commit':
     # Killed after the guard is marked and before the eligible part is committed.
     store.commit_authoritative = lambda *args, **kwargs: os._exit(83)
@@ -104,6 +109,7 @@ class NativeWorkspace(fixture.NativeIdentityTests):
     __test__ = False
     # doc -> (RST appended to the page, {msgid: msgstr}); line numbers are derived.
     EXTRA = {}
+    EXTENSIONS = ('i18n_shards', 'native_index_entries')
 
     def setUp(self):
         super().setUp()
@@ -133,7 +139,7 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         self.record = self.config.for_language('vi')
         (self.src / 'conf.py').write_text(
             f"import sys\nsys.path.insert(0, {str(fixture.REPO / 'build_files/extensions')!r})\n"
-            "extensions = ['i18n_shards', 'native_index_entries']\nhtml_theme = 'basic'\nmaster_doc = 'x'\ngettext_compact = False\n"
+            f"extensions = {list(self.EXTENSIONS)!r}\nhtml_theme = 'basic'\nmaster_doc = 'x'\ngettext_compact = False\n"
             f"locale_dirs = {[str(self.cfg.shard_root)]!r}\n",
             encoding='utf-8',
         )
@@ -192,8 +198,8 @@ class NativeWorkspace(fixture.NativeIdentityTests):
 
 
 @pytest.fixture
-def workspace():
-    state = NativeWorkspace()
+def workspace(request):
+    state = getattr(request, 'param', NativeWorkspace)()
     with patch.dict(os.environ, {flag: '1' for flag in (
         ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
     )}):
@@ -670,3 +676,41 @@ def test_value_identical_records_are_skipped_and_only_real_changes_render(worksp
     assert job is not None
     assert [edit['identity'] for edit in job.changes] == [DISTINCT[1]]
     assert ticket(workspace.cfg).documents == ('z',)
+
+
+class RepeatWorkspace(NativeWorkspace):
+    """The same pages with the REPEAT extension (``repeatable_builder``) loaded."""
+
+    __test__ = False
+    EXTENSIONS = ('i18n_shards', 'native_index_entries', 'repeatable_builder')
+
+
+@pytest.mark.parametrize('workspace', [RepeatWorkspace], indirect=True)
+def test_a_generation_that_would_change_repeat_records_renders_natively(workspace):
+    updates = {key: f'Câu có bản ghi REPEAT khác số {i}.' for i, key in enumerate(DISTINCT)}
+    compiled = workspace.change(updates)
+    original = workspace.artifacts()
+    pending = ticket(workspace.cfg)
+    # The refusal is an exception, which the prewarmed worker turns into native recovery.
+    workspace.render('repeat-changed', status=1)
+    assert 'Native REPEAT output has changed for' in workspace.log
+    assert ticket(workspace.cfg) == pending
+    assert all(path.read_bytes() == data for path, data in original.items() if path.suffix == '.html')
+    workspace.render()
+    assert compiled.persist()
+    for doc, msgid in zip(('y', 'z', 'w'), DISTINCT, strict=True):
+        assert updates[msgid] in (workspace.record.output_dir / f'{doc}.html').read_text()
+
+
+@pytest.mark.parametrize('workspace', [RepeatWorkspace], indirect=True)
+def test_the_git_commit_of_a_generation_holds_the_records_of_its_environment(workspace):
+    store, native = git_workspace(workspace)
+    updates = {DISTINCT[0]: 'Văn bản mới có REPEAT.'}
+    compiled = workspace.change(updates)
+    workspace.render('git-direct')
+    pin = authority.read_pin(workspace.cfg)
+    assert compiled.persist()
+    committed = store.repeat_records(pin['revision'])
+    assert {'y', 'z', 'w'} <= set(committed)
+    assert committed == {doc: tuple(records) for doc, records in store.recover(pin['revision']).repeatable_records.items()
+                         if records}

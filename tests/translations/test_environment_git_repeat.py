@@ -141,3 +141,50 @@ def test_a_document_without_its_translation_file_is_refused(workspace):
     damaged = store._git('rev-parse', 'refs/heads/damaged').stdout.decode().strip()
     with pytest.raises(ValueError, match='lacks'):
         store.repeat_records(damaged)
+
+
+@pytest.mark.parametrize('commit', ['update', 'commit_authoritative'])
+def test_a_mihr_commit_encodes_its_documents_records_so_reuse_never_carries_stale_ones(workspace, commit):
+    """Every commit that writes a freshness record writes the REPEAT files from the same environment.
+
+    Had a MIHR publication changed a record without the REPEAT check, the
+    commit still holds the environment's records, and a later bootstrap that
+    reuses the files of an unchanged freshness reuses those. Negative
+    control: a commit without them leaves the stale files to be reused.
+    """
+    store, native = workspace('vi', {'one': 1, 'two': 2}, records())
+    first, _ = store.bootstrap(native)
+    changed = records(one='Một (MIHR)')
+    stamp = _stamp(native)
+
+    def mihr(repeat):
+        if commit == 'update':
+            return store.update(stamp, stamp, {'one': 3}, compiler={'generation': 1}, repeat=repeat)[0]
+        return store.commit_authoritative(None, stamp, {'one': 3}, compiler={'generation': 1}, serving=None,
+                                          repeat=repeat)[0]
+    revision = mihr({'one': changed['one']})
+    assert stored(store, revision) == changed
+    # The native environment after that publication: 'one' read at 3, as the commit says.
+    store, native = workspace('vi', {'one': 3, 'two': 2}, changed)
+    bootstrapped, _ = store.bootstrap(native)
+    assert store.work['repeat_reused'] == 2
+    assert stored(store, bootstrapped) == changed
+
+
+def test_negative_control_a_mihr_commit_without_records_leaves_them_stale(workspace):
+    store, native = workspace('vi', {'one': 1, 'two': 2}, records())
+    store.bootstrap(native)
+    stamp = _stamp(native)
+    store.update(stamp, stamp, {'one': 3}, compiler={'generation': 1})
+    changed = records(one='Một (MIHR)')
+    store, native = workspace('vi', {'one': 3, 'two': 2}, changed)
+    bootstrapped, _ = store.bootstrap(native)
+    assert stored(store, bootstrapped) == records()  # stale: why every MIHR commit passes its records
+
+
+def test_a_mihr_commit_removes_the_files_of_a_document_without_records(workspace):
+    store, native = workspace('vi', {'one': 1, 'two': 2}, records())
+    store.bootstrap(native)
+    stamp = _stamp(native)
+    revision, _ = store.update(stamp, stamp, {'one': 3}, compiler={'generation': 1}, repeat={'one': ()})
+    assert stored(store, revision) == {'two': records()['two']}

@@ -8,7 +8,9 @@ from pathlib import Path
 import pickle
 import resource
 from tempfile import NamedTemporaryFile
+import threading
 import time
+import weakref
 
 from docutils import nodes
 from docutils.utils import DependencyList, new_document
@@ -242,6 +244,53 @@ def pickle_doctree(tree, stream):
     pickle.dump(tree, stream, pickle.HIGHEST_PROTOCOL)
 
 
+# The REPEAT records each MIHR publication verified, by application and
+# document: the records its environment commit encodes (``verified_repeat``).
+_VERIFIED_REPEAT = weakref.WeakKeyDictionary()
+_VERIFIED_REPEAT_LOCK = threading.Lock()
+
+
+def repeat_unchanged(app, doc: str, tree) -> bool:
+    """Whether native Sphinx would extract the REPEAT records *doc* already has from *tree*.
+
+    Every MIHR publication asks this of each page it publishes: a page whose
+    records would change renders natively. The extension records REPEAT
+    entries only on translated HTML builds (``repeatable_builder``); there is
+    nothing to compare on any other. A page found unchanged is remembered for
+    :func:`verified_repeat`.
+    """
+    if 'repeatable_builder' not in app.extensions:
+        return True
+    from _doctree_extract import is_html_builder, is_translated_language
+    from repeatable_builder import _build_context, extract_repeatable_records
+
+    if not (is_html_builder(app) and is_translated_language(app.config.language)):
+        return True
+    records = extract_repeatable_records(tree, _build_context(app, doc))
+    if records != app.env.repeatable_records.get(doc):
+        return False
+    with _VERIFIED_REPEAT_LOCK:
+        _VERIFIED_REPEAT.setdefault(app, {})[doc] = records
+    return True
+
+
+def verified_repeat(app, docs) -> dict | None:
+    """``{document: records}`` for an environment commit of *docs*, each checked by :func:`repeat_unchanged`.
+
+    ``None`` when the build keeps no REPEAT records. A document published
+    without the check is refused here, so a commit never carries REPEAT
+    files a later bootstrap would reuse without the check behind them.
+    """
+    if getattr(app.env, 'repeatable_records', None) is None:
+        return None
+    with _VERIFIED_REPEAT_LOCK:
+        verified = _VERIFIED_REPEAT.get(app, {})
+        missing = sorted(doc for doc in docs if doc not in verified)
+        if missing:
+            raise RuntimeError(f'REPEAT records of {", ".join(missing)} were not checked against the published doctree')
+        return {doc: verified[doc] for doc in docs}
+
+
 def gains_reading_hint(node):
     """Whether the project's reading-hint annotation would mark this updated node.
 
@@ -271,14 +320,10 @@ def reconcile_fragment(app, fragment, directory):
     read_time = time.time_ns() // 1_000
     if any(version[3] // 1_000 > read_time for version in (*proof.sources.values(), proof.inputs['mo'])):
         return False
-    if 'repeatable_builder' in app.extensions:
-        from repeatable_builder import _build_context, extract_repeatable_records
-
-        if any(gains_reading_hint(node) for node, _ in update.replacements):
-            return False
-        records = extract_repeatable_records(update.doctree, _build_context(app, proof.doc))
-        if records != env.repeatable_records.get(proof.doc):
-            return False
+    if 'repeatable_builder' in app.extensions and any(gains_reading_hint(node) for node, _ in update.replacements):
+        return False
+    if not repeat_unchanged(app, proof.doc, update.doctree):
+        return False
     if not fragment.publish_page(update.body):
         return False
     html_ready = time.perf_counter()

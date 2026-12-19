@@ -30,7 +30,9 @@ def test_a_todo_title_is_the_same_english_occurrence_in_every_language(tmp_path)
     fr_todo = [record for record in fr["child"] if record.msgid == "Todo"]
     assert len(vi_todo) == len(fr_todo) == 1
     assert vi_todo[0].msgstr == "Todo [Việc cần làm]"
-    assert fr_todo[0].msgstr == ""  # Sphinx's own "À faire", not a catalogue translation
+    # The text the page shows: Sphinx's own localization, so the fr export
+    # lists the label as translated, not as a message to translate.
+    assert fr_todo[0].msgstr == "À faire"
     assert not any(record.msgid == "À faire" for record in fr["child"])
     # So the page's English occurrence file is shared by both languages.
     assert encode_document("child", "vi", vi["child"])[0] == encode_document("child", "fr", fr["child"])[0]

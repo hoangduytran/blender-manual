@@ -507,17 +507,27 @@ def _make_record(
 # text in a translated build is Sphinx's own localization ("À faire" in fr),
 # not a source message, so the record keeps the English label as its msgid
 # and every language extracts the same English occurrence (REPEAT-JSON.md §4).
+# Its msgstr is the text the page shows: Sphinx's localization, or the
+# project catalogue's translation of the label where Sphinx has none (vi).
+# The export then lists the label as translated, as the page shows it, not
+# as an untranslated message a translator could not change.
 _GENERATED_TITLES = ((todo_node, "Todo"),)
 
 
-def _english_msgid(node: nodes.Element, msgid: str) -> str:
-    """*msgid*, or the English label of a title Sphinx generated in the target language."""
+def _generated_label(node: nodes.Element) -> str | None:
+    """The English label of a title Sphinx generated in the target language, or ``None``."""
     parent = node.parent
     if isinstance(node, nodes.title) and parent is not None and parent.index(node) == 0:
         for kind, label in _GENERATED_TITLES:
             if isinstance(parent, kind):
                 return label
-    return msgid
+    return None
+
+
+def _shown_text(node: nodes.Element, label: str) -> str:
+    """The text a generated title shows, or ``""`` when it is the English label."""
+    text = node.astext()
+    return EMPTY_STRING if normalized(text) == normalized(label) else text
 
 
 def _direct_node_drafts(
@@ -525,12 +535,14 @@ def _direct_node_drafts(
 ) -> Iterator[RepeatableRecord]:
     """Yield records for allowlisted TextElement nodes via extract_messages."""
     for node, msgid in extract_messages(doctree):
-        msgid = _english_msgid(node, msgid)
+        label = _generated_label(node)
+        if label is not None:
+            msgid = label
         if is_repeatable_message(node, msgid):
             yield _make_record(
                 node,
                 msgid,
-                node_msgstr(node, msgid),
+                node_msgstr(node, msgid) if label is None else _shown_text(node, label),
                 node.tagname,
                 context,
                 is_glossary=is_in_glossary(node),

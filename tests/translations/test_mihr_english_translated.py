@@ -76,13 +76,13 @@ def catalogue(translations=TRANSLATIONS) -> bytes:
 CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
 
 
-def make(root: Path, page: str) -> Path:
+def make(root: Path, page: str, extensions=('native_index_entries',)) -> Path:
     source = root / 'src'
     source.mkdir(parents=True)
     (source / 'conf.py').write_text(
         f"import sys\nsys.path.insert(0, {str(ROOT / 'build_files' / 'extensions')!r})\n"
         # The clean-build search index, as production's conf (via search_index_builder).
-        "extensions = ['native_index_entries']\n"
+        f"extensions = {list(extensions)!r}\n"
         "project = 'p'\nhtml_last_updated_fmt = None\nlanguage = 'vi'\n"
         "locale_dirs = ['../locale']\ngettext_compact = False\n", encoding='utf-8')
     (source / 'index.rst').write_text(INDEX, encoding='utf-8')
@@ -280,3 +280,51 @@ def test_a_catalogue_that_appears_during_the_publication_is_refused(built, monke
     with pytest.raises(Refused, match='catalogue of page changed'):
         publish(root, before, after)
     assert (root / 'html' / 'page.html').read_bytes() == page
+
+
+REPEAT_PAGE = PAGE + '''
+.. rubric:: Page
+'''
+
+
+def test_an_edit_that_would_change_repeat_records_is_refused(tmp_path, monkeypatch):
+    """A re-wrap onto three lines moves the rubric below it: its REPEAT record's line changes.
+
+    MIHR refuses, so the environment (and the REPEAT JSON a commit encodes
+    from it) never holds records a native build would not. Negative control:
+    without the check, the published environment keeps the rubric's old line.
+    """
+    make(tmp_path, REPEAT_PAGE, ('native_index_entries', 'repeatable_builder'))
+    app_for(tmp_path, fresh=True).build(force_all=True)
+    source = tmp_path / 'src' / 'page.rst'
+    before = catalogue_capture.read(source)
+    after = edit(source, 'that runs over\ntwo lines', 'that\nruns over\ntwo lines')
+    with pytest.raises(Refused, match='REPEAT output would change'):
+        publish(tmp_path, before, after)
+
+    monkeypatch.setattr(mihr_english, '_check_repeat', lambda *args: None)
+    publish(tmp_path, before, after)
+    published = app_for(tmp_path).env.repeatable_records['page']
+    native = Sphinx(tmp_path / 'src', tmp_path / 'src', tmp_path / 'native', tmp_path / 'native-doctrees', 'html',
+                    status=None, warning=None, freshenv=True)
+    native.build(force_all=True)
+    rubric = [record.source_line for record in published if record.node_tagname == 'rubric']
+    assert rubric != [record.source_line for record in native.env.repeatable_records['page']
+                      if record.node_tagname == 'rubric']
+
+
+def test_an_edit_that_adds_a_line_numbers_the_following_nodes_as_native_sphinx(built):
+    from docutils import nodes
+    import pickle
+
+    root, source, before = built
+    after = edit(source, 'that runs over\ntwo lines', 'that\nruns over\ntwo lines')
+    publish(root, before, after)
+    native = native_build(PAGE, source.read_text(encoding='utf-8'))
+
+    def lines(tree):
+        return [(node.tagname, node.line) for node in tree.findall(nodes.Element) if node.line is not None]
+    published = pickle.loads((root / 'doctrees' / 'page.doctree').read_bytes())
+    clean = pickle.loads((native.parent / 'doctrees' / 'page.doctree').read_bytes())
+    assert lines(published) == lines(clean)
+    assert (root / 'html' / 'page.html').read_bytes() == (native / 'page.html').read_bytes()
