@@ -215,7 +215,19 @@ def resolve_section_key(
     rst_rel_path: str,
     line_no: int,
 ) -> str:
-    """Return the HTML anchor slug for the section containing *line_no*, or ''."""
+    """Return the HTML anchor slug for the section containing *line_no*, or ''.
+
+    Args:
+        section_map: Section ranges per RST path, as built by
+            :func:`build_section_map`.
+        rst_rel_path: The PO location path, a key of *section_map*.
+        line_no: The PO location line; ``0`` or ``None`` means "no line".
+
+    Returns:
+        str: The anchor of the last section starting at or before *line_no*.
+        The first section's anchor when there is no line number; ``''`` when
+        the path has no sections or the line comes before the first section.
+    """
     ranges = section_map.get(rst_rel_path, [])
     if not ranges:
         return EMPTY_STRING

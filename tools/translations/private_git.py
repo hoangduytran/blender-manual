@@ -65,7 +65,14 @@ def _is_owned_and_protected(info: os.stat_result, *, is_expected_kind: bool, for
 
 
 def owned_directory(path: Path, *, create: bool = False, private: bool = False) -> None:
-    """Require (or create) a real directory owned by this user, not writable by others."""
+    """Require (or create) a real directory owned by this user, not writable by others.
+
+    With *create* the directory is made with mode 0o700 if it does not exist
+    (only the last component; parents must exist). *path* is checked with
+    ``lstat``, so a symbolic link is refused. With *private* no group or other
+    permission bit may be set; otherwise only group/other write is refused.
+    Raises ``ValueError`` when the check fails and ``OSError`` when *path* is missing.
+    """
     if create:
         try:
             path.mkdir(mode=PRIVATE_DIRECTORY_MODE)
@@ -78,9 +85,18 @@ def owned_directory(path: Path, *, create: bool = False, private: bool = False) 
 
 
 def create_owned_parents(path: Path) -> None:
-    """Create the missing folders above *path*, each owned and synced into its parent."""
+    """Create the missing folders above and including *path*, each owned and synced into its parent.
+
+    Walks up from *path* while the entry does not exist (a dangling symbolic link
+    counts as existing), then creates the folders top-down with
+    :func:`owned_directory` (mode 0o700, checked to be owned and not writable by
+    others) and fsyncs each parent directory so the new entry is durable. An
+    existing folder is only checked, not recreated. Raises ``ValueError`` when a
+    folder is not an owned, protected directory, and ``OSError`` from creation.
+    """
     missing = []
     def is_missing(candidate: Path) -> bool:
+        """Whether *candidate* does not exist at all (not even as a dangling link)."""
         return not candidate.exists() and not candidate.is_symlink()
 
     while is_missing(path):

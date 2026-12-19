@@ -14,11 +14,27 @@ _NO_SOURCE_EVENTS = '[]'
 
 
 def _reconcile(reason):
+    """Log that Sphinx's own discovery is used, for *reason*, and return ``False``."""
     print(f'STAGE6 using native Sphinx discovery: {reason}', flush=True)
     return False
 
 
 def _source_delta(app, sources):
+    """Classify notified source paths against the Sphinx inventory of *app*.
+
+    *sources* are paths relative to the source directory, as reported by the watcher. Each must
+    be a plain, NFC-normalized, relative POSIX string without ``..``; an existing one must be a
+    readable regular file that is not reached through a link. Paths that map to no document are
+    skipped (include files: the ``env-get-outdated`` listener handles their owners). A known
+    document is *changed* when it exists, *removed* otherwise. An unknown existing path becomes
+    an *added* document when it matches ``include_patterns`` and no exclusion (configured
+    excludes, templates, asset paths, Sphinx's own), and its name does not collide by case with a
+    known or added document.
+
+    Returns ``(added: {doc: relative Path}, changed: set, removed: set)``. Raises ``ValueError``
+    whenever the delta cannot be proven exact (non-RST suffixes, bad or linked paths, a path that
+    differs from the known one, a case collision), so the caller falls back to native discovery.
+    """
     from sphinx.project import EXCLUDE_PATHS
     from sphinx.util.matching import compile_matchers
 
@@ -66,6 +82,12 @@ def _source_delta(app, sources):
 
 
 def _apply_delta(project, added, removed):
+    """Update the Sphinx *project* inventory in place: drop *removed* documents, add *added* ones.
+
+    Replaces ``project.docnames`` and the two private path/docname maps of
+    ``sphinx.project.Project`` with updated copies (verified only for Sphinx
+    :data:`VERIFIED_SPHINX_VERSION`). Raises ``KeyError`` if a removed document is unknown.
+    """
     docnames = project.docnames - removed
     path_to_docname = project._path_to_docname.copy()
     docname_to_path = project._docname_to_path.copy()
@@ -89,6 +111,25 @@ def _has_readable_source_and_outputs(env, builder, doc):
 
 
 def install(app):
+    """Make the next Sphinx read reuse the previous inventory and read only the changed documents.
+
+    Active only when ``ENV_TRACKED_DOCUMENTS`` is on. The reuse is installed only when it is
+    provably equivalent to native discovery: Sphinx is exactly :data:`VERIFIED_SPHINX_VERSION`
+    with the plain HTML builder; the environment is fresh (configuration unchanged, not a new
+    environment, found and read documents agree, nothing re-read always, no gettext auto-build);
+    the build has no external dependencies; the HTML build info is unchanged; the watcher's
+    source notifications (``ENV_SOURCE_EVENTS``, a JSON list) give an exact delta
+    (:func:`_source_delta`); there is work to do; and every document to read has a readable
+    source, a doctree and an output page. Otherwise it logs the reason and returns ``False``.
+
+    On success it replaces ``builder.read`` with a wrapper that applies the added and removed
+    documents to the project and, for the duration of the native read only, stubs
+    ``env.find_files`` and ``env.get_outdated_files`` with the known delta (native purging,
+    reverse dependencies, glob toctrees and build hooks still run). It also replaces
+    ``builder.get_outdated_docs`` with the documents to read (changed documents, plus documents
+    pending on *app* under ``RenderAppAttr.DOCUMENTS``, plus added ones), sets
+    ``app._tracked_documents_installed`` and returns ``True``. Patches only this *app*.
+    """
     if os.environ.get(ENV_TRACKED_DOCUMENTS) != ENV_FLAG_ON:
         return False
 
@@ -136,6 +177,10 @@ def install(app):
     native_read = builder.read
 
     def tracked_read():
+        """Run Sphinx's native read with discovery and outdated detection replaced by the known delta.
+
+        The stubs are instance attributes, deleted again afterwards so the class methods return.
+        """
         if added or removed:
             _apply_delta(env.project, added, removed)
         env.find_files = lambda config, builder: None

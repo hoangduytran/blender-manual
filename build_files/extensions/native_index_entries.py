@@ -36,6 +36,7 @@ class _Parsed:
         self.frozen: Any = None
 
     def load(self, stream):
+        """Load the search index from *stream* with the wrapped format and keep the parsed data."""
         self.frozen = self.format.load(stream)
         return self.frozen
 
@@ -67,6 +68,7 @@ _NOT_MAIN_ENTRY = ''
 
 
 def _require(owner, names) -> None:
+    """Raise ``RuntimeError`` naming the Sphinx version when *owner* lacks one of *names*."""
     missing = [name for name in names if not hasattr(owner, name)]
     if missing:
         import sphinx
@@ -138,6 +140,23 @@ def before_dump(indexer) -> None:
 
 
 def _install(app) -> None:
+    """Wrap the HTML builder's index load and dump so incremental builds keep every page's index entries.
+
+    Runs at ``builder-inited``; does nothing for a builder that is not a
+    ``StandaloneHTMLBuilder``, or when the wrapper is already installed (a
+    prewarmed renderer emits ``builder-inited`` again for each render).
+    Checks the Sphinx version and the private builder names first and
+    raises ``RuntimeError`` when they do not match (:func:`check_version`).
+
+    Replaces two builder methods on the instance:
+
+    - ``load_indexer``: loads ``searchindex.js`` through a format wrapper
+      that keeps the parsed data, drops the entries of pages no longer in
+      the environment, and restores (:func:`restore`) the entries of every
+      page that is not written again;
+    - ``dump_search_index``: orders the entries and drops empty term lists
+      (:func:`before_dump`) before the native dump.
+    """
     builder = app.builder
     from sphinx.builders.html import StandaloneHTMLBuilder
     if not isinstance(builder, StandaloneHTMLBuilder):
@@ -150,11 +169,18 @@ def _install(app) -> None:
     load_indexer, dump_search_index = builder.load_indexer, builder.dump_search_index
 
     def load_with_index_entries(docnames):
+        """Load the previous index as Sphinx does, then restore the index entries of the pages kept.
+
+        The indexer's ``load`` is replaced on the instance for the duration of
+        the native call only (removed in ``finally``), so the parsed data of the
+        file Sphinx just read is captured without reading it again.
+        """
         indexer = builder.indexer
         _require(indexer, _INDEXER_NAMES)
         parsed = None
 
         def load(stream, format):
+            """Load through a :class:`_Parsed` wrapper of the requested format, keeping what it parsed."""
             nonlocal parsed
             parsed = _Parsed(indexer.formats[format] if isinstance(format, str) else format)
             return type(indexer).load(indexer, stream, parsed)
@@ -174,6 +200,7 @@ def _install(app) -> None:
             restore(indexer, parsed.frozen, set(env.all_docs).difference(docnames))
 
     def dump_as_clean_build():
+        """Order the index entries as a clean build does, then dump the search index natively."""
         if builder.indexer is not None:
             before_dump(builder.indexer)
         dump_search_index()
@@ -184,5 +211,6 @@ def _install(app) -> None:
 
 
 def setup(app):
+    """Connect :func:`_install` to ``builder-inited``; parallel read and write are safe."""
     app.connect(_BUILDER_INITED, _install)
     return {'version': '1.0', 'parallel_read_safe': True, 'parallel_write_safe': True}

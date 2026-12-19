@@ -21,7 +21,17 @@ ATTR = re.compile(r'''(\b(?:src|href)\s*=\s*)(["'])(.*?)\2''', re.I)
 
 
 def direct_url(value, page, common):
-    """Rewrite only known local resources, preserving query and fragment."""
+    """Return *value* rewritten to point into the shared assets directory when it names a common resource.
+
+    Rewrite only known local resources, preserving query and fragment.
+
+    *value* is a URL as written in the English page *page* (a path relative to the language
+    output, such as ``a/b.html``); *common* is the set of output-relative resource paths
+    published in ``shared/``. Absolute URLs, URLs with a scheme or host, and relative URLs whose
+    percent-decoded target is not in *common* are returned unchanged. A match becomes a relative
+    path from the page's directory through ``../<shared dir>/``, keeping the original percent
+    escaping, query and fragment. Pure; no file access.
+    """
     parts = urlsplit(value)
     is_relative_url = not (parts.scheme or parts.netloc or parts.path.startswith('/'))
     if not is_relative_url:
@@ -37,6 +47,17 @@ def direct_url(value, page, common):
 
 
 def page_context(app, pagename, templatename, context, doctree):
+    """Sphinx ``html-page-context`` listener: point the English page's common resources at ``shared/``.
+
+    Does nothing unless the builder writes the default (English) language. Otherwise it reads
+    the list of common resources from ``<outdir>/`` :data:`DIRECT_COMMON_FILENAME` (once per page,
+    so the file must exist), then replaces in *context*: ``pathto`` with a wrapper that passes its
+    result through :func:`direct_url`; the string values of :data:`RESOURCE_URL_KEYS`; the CSS and
+    JS tag helpers, so the ``src``/``href`` attributes of the markup they return are rewritten
+    (keeping the ``Markup`` type); and the page ``body`` markup. *context* is modified in place;
+    the other arguments are part of the Sphinx event signature and unused.
+    Raises ``OSError`` or ``ValueError`` when the common-resource list cannot be read.
+    """
     out = Path(app.builder.outdir)
     if out.name != DEFAULT_LANGUAGE:
         return
@@ -44,6 +65,7 @@ def page_context(app, pagename, templatename, context, doctree):
     page = pagename + HTML_SUFFIX
     original = context[PATHTO]
     def pathto(*args, **kwargs):
+        """Sphinx's ``pathto`` with its result passed through :func:`direct_url`."""
         return direct_url(original(*args, **kwargs), page, common)
     context[PATHTO] = pathto
     # Sphinx setup_resource_paths runs before our late page-context hook.
@@ -52,6 +74,7 @@ def page_context(app, pagename, templatename, context, doctree):
         if isinstance(context.get(key), str):
             context[key] = direct_url(context[key], page, common)
     def rewrite_markup(value):
+        """Rewrite the ``src``/``href`` URLs of a markup string, keeping its type; other values pass through."""
         if not isinstance(value, str):
             return value
         rewritten = ATTR.sub(
@@ -62,7 +85,9 @@ def page_context(app, pagename, templatename, context, doctree):
     # Sphinx's CSS/JS helpers can close over the original pathto rather
     # than look up the replacement in the page context.
     def wrap_tag(original_tag):
+        """Return a tag helper that rewrites the markup *original_tag* returns."""
         def tag(*args, **kwargs):
+            """Call the original tag helper and rewrite its markup."""
             return rewrite_markup(original_tag(*args, **kwargs))
         return tag
     for key in TAG_HELPER_KEYS:

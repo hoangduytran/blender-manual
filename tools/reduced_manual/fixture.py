@@ -180,6 +180,7 @@ os.execv(sys.executable, [sys.executable, "-B", str(here / "tools" / "reduced_ma
 
 
 def sha256(path: Path) -> str:
+    """Return the hexadecimal SHA-256 of a file, read in blocks of :data:`HASH_BLOCK_BYTES`."""
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(HASH_BLOCK_BYTES), b""):
@@ -188,6 +189,12 @@ def sha256(path: Path) -> str:
 
 
 def files_under(root: Path):
+    """Yield every file below *root* in sorted, deterministic order.
+
+    Directories and files named in :data:`SKIP_NAMES` are skipped. Symbolic links
+    to directories are not followed (``os.walk`` default); a missing *root*
+    yields nothing.
+    """
     for folder, names, files in os.walk(root):
         names[:] = sorted(n for n in names if n not in SKIP_NAMES)
         for name in sorted(files):
@@ -196,6 +203,14 @@ def files_under(root: Path):
 
 
 def copy_if_changed(source: Path, target: Path) -> bool:
+    """Copy *source* to *target* unless *target* already holds the same bytes; return whether it copied.
+
+    Bytes are compared only when *target* is a regular file of the same size.
+    The copy keeps the source's modification time (``shutil.copy2``) and is
+    published with an atomic ``os.replace`` of a ``.sync-tmp`` sibling, so a reader
+    never sees a partial file. No fsync: the file is a test-project copy, not
+    durable state. Parent directories are created as needed.
+    """
     is_same_size_file = (target.is_file() and not target.is_symlink()
                          and target.stat().st_size == source.stat().st_size)
     if is_same_size_file and sha256(target) == sha256(source):
@@ -210,6 +225,7 @@ def copy_if_changed(source: Path, target: Path) -> bool:
 # --- selection --------------------------------------------------------------
 
 def _labels(manual: Path) -> dict[str, str]:
+    """Map every explicit RST label (``.. _name:``) of the Manual, lower-cased, to its document name."""
     labels = {}
     for path in manual.rglob("*" + RST_SUFFIX):
         for match in re.finditer(r"^\.\. _([^:]+):\s*$", path.read_text(encoding=ENCODING, errors="replace"), re.M):
@@ -223,11 +239,22 @@ def _target(text: str) -> str:
 
 
 def _references(manual: Path, doc: str, labels: dict[str, str]):
+    """Return the direct references of one Manual document.
+
+    Scans the document's RST text with regular expressions (no Sphinx parse) for
+    ``:doc:`` and ``:ref:`` targets, ``include``/``literalinclude`` paths and
+    ``figure``/``image`` paths (including substitution images). Relative names are
+    resolved against the document's folder; a leading ``/`` makes them
+    Manual-absolute. ``:ref:`` labels are mapped to documents through *labels*.
+
+    Returns a tuple ``(documents, missing_labels, images, includes)`` of sets.
+    """
     text = (manual / _rst(doc)).read_text(encoding=ENCODING, errors="replace")
     base = Path(doc).parent
     documents, missing, images, includes = set(), set(), set(), set()
 
     def resolve(name: str, relative_to: Path) -> str:
+        """Resolve an RST path argument against *relative_to*, or the Manual root for a leading ``/``."""
         return name[1:] if name.startswith(DOC_SEPARATOR) else os.path.normpath((relative_to / name).as_posix())
 
     for match in re.finditer(r":doc:`([^`]+)`", text):
@@ -335,6 +362,13 @@ def prune_toctrees(text: str, doc: str, scope: set[str]) -> tuple[str, list[str]
 
 
 def root_index(selection: dict) -> str:
+    """Return the text of the generated root ``index.rst``.
+
+    The visible toctree lists the top-level ``<folder>/index`` documents of the
+    selection; a hidden toctree lists the supporting documents and the
+    selection's ``documents`` entry, so Sphinx does not report them as
+    unreferenced.
+    """
     title = "Blender |BLENDER_VERSION_LABEL| Reference Manual"
     bar = "%" * (len(title) + 4)
     roots = sorted({d for d in selection[Selection.SELECTED] if d.count(DOC_SEPARATOR) == 1 and d.endswith("/index")})
@@ -363,11 +397,21 @@ def catalogue_facts(po: Path) -> dict:
 # --- commands -----------------------------------------------------------------
 
 def _commit(production: Path) -> str | None:
+    """Return the ``HEAD`` commit of the production checkout, or ``None`` if Git reports none."""
     result = subprocess.run(["git", "-C", str(production), "rev-parse", "HEAD"], capture_output=True, text=True)
     return result.stdout.strip() or None
 
 
 def _sync_implementation(production: Path, target: Path, dry_run=False) -> dict:
+    """Mirror the implementation files and trees from *production* into *target*.
+
+    Copies :data:`IMPLEMENTATION_FILES` and every file of :data:`IMPLEMENTATION_TREES`
+    with :func:`copy_if_changed`. Files under those trees in *target* that no
+    longer exist in production are moved (never deleted) to
+    ``.sync-removed/<time>/``. With *dry_run* nothing is written or moved.
+
+    Returns ``{"changed": [...], "moved_aside": [...]}`` with posix relative paths.
+    """
     changed, removed = [], []
     expected = set()
     for name in IMPLEMENTATION_FILES:
@@ -416,6 +460,17 @@ def write_source_inventory(manual: Path, path: Path) -> bool:
 
 
 def _sync_sources(production: Path, target: Path, selection: dict) -> list[str]:
+    """Bring the selected RST, includes, images and ``conf.py`` into ``tests/manual``.
+
+    Supporting documents whose toctrees name documents outside the selection are
+    written with those entries removed (:func:`prune_toctrees`), keeping the
+    production file's times; the removed entries are stored in
+    ``selection["pruned_toctree_entries"]`` (the dict is modified in place).
+    Every other file goes through :func:`copy_if_changed`. Also refreshes the
+    full-Manual source inventory and the generated root ``index.rst``.
+
+    Returns the names that changed.
+    """
     manual, test_manual = production / MANUAL_DIR, target / TEST_MANUAL_DIR
     changed = []
     names = (_selection_files(selection) + selection[Selection.INCLUDES] + selection[Selection.IMAGES] + [CONF_PY])
@@ -450,6 +505,20 @@ def _sync_sources(production: Path, target: Path, selection: dict) -> list[str]:
 
 
 def prepare(args) -> dict:
+    """``prepare``: create a Reduced Manual project in ``args.target``.
+
+    Refuses a target that overlaps the production checkout, or a non-empty
+    directory without the ownership marker. Writes the marker, copies the
+    implementation and selected sources, writes ``config.py`` and the sync
+    wrapper, then copies each language's ``locale/<code>`` (or the
+    ``--catalogue CODE=DIR`` origin) to ``tests/locale/<code>`` and checks the
+    copy against its source with :func:`catalogue_facts`. Finally writes the
+    manifest atomically.
+
+    Raises ``SystemExit`` on any refusal, when test catalogues already exist for a
+    language, or when a catalogue copy differs from its source. Returns a short
+    summary for printing.
+    """
     production, target = args.production.resolve(), args.target.resolve()
     if target == production or target.is_relative_to(production) or production.is_relative_to(target):
         raise SystemExit("the Reduced Manual must be physically separate from the production checkout")
@@ -507,6 +576,15 @@ def _load(target: Path) -> dict:
 
 
 def sync(args) -> dict:
+    """``sync``: refresh the implementation and RST sources of an existing Reduced Manual.
+
+    Reads the manifest (the target must carry the ownership marker), mirrors the
+    implementation from ``--production`` or the recorded production checkout,
+    re-runs the selection with the recorded source folders plus the recorded and
+    ``--add-document`` documents, copies the sources and rewrites the manifest.
+    The test catalogues are never touched. With ``--dry-run`` only the
+    implementation comparison runs and nothing is written.
+    """
     target = args.target.resolve()
     manifest = _load(target)
     production = (args.production or Path(manifest[Manifest.PRODUCTION])).resolve()
@@ -525,6 +603,14 @@ def sync(args) -> dict:
 
 
 def verify(args) -> dict:
+    """``verify``: check catalogue completeness and the presence of the project files.
+
+    A catalogue is a problem only when its message count differs from the
+    recorded one; a changed checksum is reported as ``identical: false`` but is
+    not a problem (translators edit the copies). Missing selected sources, images
+    or :data:`VERIFIED_PROJECT_FILES` are problems. Returns a dict whose ``ok``
+    decides the exit status of :func:`main`.
+    """
     target = args.target.resolve()
     manifest = _load(target)
     problems, catalogues = [], {}
@@ -549,6 +635,15 @@ def verify(args) -> dict:
 
 
 def restore_catalogues(args) -> dict:
+    """``restore-catalogues``: put each test catalogue back to the bytes recorded at prepare time.
+
+    A catalogue whose checksum still matches is left alone; otherwise it is copied
+    from its origin, but only if the origin still has the recorded checksum.
+
+    Raises ``SystemExit`` when the origin changed since prepare (nothing is
+    restored for that language or the ones after it). Returns the outcome per
+    language.
+    """
     target = args.target.resolve()
     manifest = _load(target)
     restored = {}
@@ -567,6 +662,11 @@ def restore_catalogues(args) -> dict:
 
 
 def main(argv=None):
+    """Command-line entry point: run one sub-command and print its result as JSON.
+
+    Returns 1 when the result is a dict whose ``ok`` is false (``verify`` found
+    problems), otherwise 0.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     for name in Command:

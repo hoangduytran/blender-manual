@@ -54,11 +54,18 @@ _NAVIGATION_NODES = frozenset((
 
 
 class _UnsupportedNavigation(ValueError):
+    """Navigation input the cache cannot capture exactly; the caller falls back to native Sphinx."""
+
     pass
 
 
 def _value(value):
-    """Capture primitive attributes with their exact types."""
+    """Capture primitive attributes with their exact types.
+
+    Returns ``(type, value)`` for ``str``, ``int``, ``bool`` and ``None``, and
+    recursively captured items for lists, tuples and dicts (dicts keep their
+    key order). Raises :class:`_UnsupportedNavigation` for any other type.
+    """
     kind = type(value)
     if kind is str or kind is int or kind is bool or value is None:
         return kind, value
@@ -70,10 +77,23 @@ def _value(value):
 
 
 def _is_empty_list(value):
+    """True for an empty ``list`` (exact type)."""
     return type(value) is list and not value
 
 
 def _node(node):
+    """Capture a docutils node tree as nested tuples for exact comparison.
+
+    A ``Text`` node becomes ``(Text, text)``; any other node becomes
+    ``(type, rawsource, attributes, children)``, with attributes captured by
+    :func:`_value` (empty lists as a shared marker) in their original order.
+
+    :param node: a navigation node.
+    :returns: the captured tuple.
+    :raises _UnsupportedNavigation: for a node type outside the navigation
+        node set (other than the Manual icon node), or an attribute value
+        :func:`_value` cannot capture.
+    """
     kind = type(node)
     if kind is nodes.Text:
         return kind, str(node)
@@ -88,6 +108,7 @@ def _node(node):
 
 
 def _value_matches(value, saved):
+    """Return whether *value* equals the value captured by :func:`_value`, with exact types and key order."""
     kind, expected = saved
     if type(value) is not kind:
         return False
@@ -102,6 +123,15 @@ def _value_matches(value, saved):
 
 
 def _node_matches(node, saved):
+    """Return whether *node* is exactly the tree captured by :func:`_node`.
+
+    Compares type, ``rawsource``, attribute names, order and values (exact
+    types), and the children recursively, without building a new capture.
+
+    :param node: the current docutils node.
+    :param saved: the tuple :func:`_node` captured earlier.
+    :returns: True when nothing differs.
+    """
     if type(node) is not saved[_SavedNode.KIND]:
         return False
     if type(node) is nodes.Text:
@@ -123,6 +153,19 @@ def _node_matches(node, saved):
 
 
 def _settings(builder):
+    """Capture the builder and configuration inputs of the global sidebar toctree.
+
+    The tuple holds the root document, language, theme and its options,
+    section-number suffix, link suffix, tags, the builder's URI, rendering
+    and translator callables, include/exclude patterns, the found documents,
+    the toctree relations and, when ``reading_hint_metadata`` is installed,
+    its navigation hints. Equal tuples mean the resolver sees the same inputs.
+
+    :param builder: the HTML builder.
+    :returns: a tuple comparable with ``==``.
+    :raises _UnsupportedNavigation: when section, figure or toctree numbering
+        is in use, or a theme option value cannot be captured.
+    """
     env = builder.env
     config = builder.config
     has_numbered_navigation = bool(env.numbered_toctrees or env.toc_secnumbers or env.toc_fignumbers
@@ -145,6 +188,7 @@ def _settings(builder):
 
 
 def _roots(env):
+    """Return the toctree nodes of the root document; refuse a versioned (``uid``) root caption."""
     roots = list(env.master_doctree.findall(addnodes.toctree))
     # The resolver consumes the UID of this kind of root caption.
     if any(hasattr(root, 'uid') for root in roots):
@@ -153,6 +197,7 @@ def _roots(env):
 
 
 def _tocdepth(env, doc):
+    """The document's ``tocdepth`` metadata, or 0."""
     return env.metadata.get(doc, {}).get(_TOCDEPTH_METADATA, 0)
 
 
@@ -169,6 +214,8 @@ def _has_untitled_self_entry(tree):
 
 @dataclass(frozen=True)
 class _NavigationState:
+    """The captured inputs of Sphinx's global toctree resolver (see :meth:`capture`)."""
+
     settings: tuple
     roots: tuple
     self_titles: dict
@@ -194,7 +241,15 @@ class _NavigationState:
                    {doc: (_value(_tocdepth(env, doc)), _node(toc)) for doc, toc in env.tocs.items()})
 
     def matches(self, builder):
-        """Check the current navigation without rebuilding the retained tree."""
+        """Check the current navigation without rebuilding the retained tree.
+
+        :param builder: the HTML builder whose current environment is checked.
+        :returns: True when the settings, the set of documents, the root
+            toctrees, the self-entry titles and every page's tocdepth and table
+            of contents equal the captured ones.
+        :raises KeyError: if a captured self-entry document has no title now
+            (the caller treats it as a mismatch).
+        """
         env = builder.env
         has_same_settings = _settings(builder) == self.settings
         has_same_pages = env.tocs.keys() == self.page_tocs.keys()
@@ -215,6 +270,12 @@ class SidebarCache:
     """Retain a bounded set of page-relative fragments in one render worker."""
 
     def __init__(self, app, limit=DEFAULT_LIMIT):
+        """Create an empty cache of at most *limit* fragments for *app*.
+
+        The cache is enabled only for the pinned Sphinx release, the
+        standalone HTML builder and the pinned Furo theme; otherwise
+        :meth:`warm` does nothing.
+        """
         self.app = app
         self.limit = limit
         self.entries = OrderedDict()
@@ -226,13 +287,34 @@ class SidebarCache:
         self.hits = 0
 
     def _matches(self):
+        """Whether the saved navigation state still matches the builder; False on any capture error."""
         try:
             return self.snapshot is not None and self.snapshot.matches(self.app.builder)
         except (OSError, KeyError, _UnsupportedNavigation):
             return False
 
     def warm(self, docnames):
-        """Prime requested pages after the parent has loaded a completed environment."""
+        """Prime requested pages after the parent has loaded a completed environment.
+
+        If the navigation no longer matches the saved state, the cache is
+        cleared and the state captured again; when it cannot be captured the
+        cache stays empty and nothing is primed. Each requested document that
+        exists and is not cached gets its Furo local toctree built through
+        ``builder._get_local_toctree`` and Furo's navigation tree computed
+        (to fill Furo's own cache too), then is stored in LRU order, evicting
+        the oldest beyond ``limit``. A document whose toctree raises
+        ``OSError``, ``KeyError`` or ``ValueError`` is skipped. Priming stops
+        at the first document that emits a Sphinx warning, and that document
+        is not cached.
+
+        Side effects, all restored on exit: the environment's cached root
+        doctree is dropped before and after, ``toctree_includes`` is sorted
+        during the work, the builder's current document and image path are
+        set per document, and the application's warning count is reset to its
+        value on entry.
+
+        :param docnames: the documents to prime.
+        """
         has_pages_to_warm = self.enabled and bool(docnames)
         if not has_pages_to_warm:
             return
@@ -285,7 +367,15 @@ class SidebarCache:
             self.app._warncount = warnings
 
     def install(self):
-        """Install the lookup after forking and let Sphinx run its native read phase."""
+        """Install the lookup after forking and let Sphinx run its native read phase.
+
+        Replaces ``builder._get_local_toctree`` with a function that returns
+        the cached fragment for a cached document requested with Furo's exact
+        options, provided the navigation still matches the saved state (checked
+        once, on the first such request, then reused). Every other request goes
+        to the native method. Does nothing when the cache is empty. Not
+        thread-safe; meant for one render worker process.
+        """
         if not self.entries:
             return
         builder = self.app.builder
@@ -293,6 +383,7 @@ class SidebarCache:
         equivalent = None
 
         def get_toctree(docname, collapse=True, **options):
+            """Cached Furo fragment for *docname* when valid, else the native toctree."""
             nonlocal equivalent
             is_cached_furo_request = (docname in self.entries and collapse is False
                                       and options == _FURO_TREE_OPTIONS)

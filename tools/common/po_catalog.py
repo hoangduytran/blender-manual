@@ -42,6 +42,13 @@ def write_po_atomic(path: str | os.PathLike[str], catalog, *, width: int = PO_WI
     the bytes it names. A derived export that is checked and regenerated
     when it is lost can pass ``durable=False``. *write_options* go to
     Babel's ``write_po`` (``sort_output``, ...).
+
+    The catalogue is always written: a caller that writes only on change
+    compares first (:func:`serialized`). The parent directory is created.
+    The temporary is made by ``tempfile.mkstemp`` and ``dump_po`` rewrites
+    it in place, so the published file has ``mkstemp``'s mode (0o600), not
+    the mode of the file it replaces. No lock is taken. On any failure the
+    temporary is removed and the exception propagates; *path* is unchanged.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

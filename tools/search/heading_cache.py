@@ -55,10 +55,42 @@ def _is_safe_dirty_path(rel, is_directory):
 
 
 def identity(p):
+    """Return the file-version stamp of *p* as a JSON-friendly list (follows symbolic links)."""
     return list(file_stamp(p.stat()))
 
 
 def cached_sections(rst_root, cache_path, scanner, section_type, *, version, dirty=None):
+    """Return the section ranges of every RST file under *rst_root*, reusing cached scans.
+
+    *scanner* is called as ``scanner(path)`` for each file that must be
+    scanned and returns a list of *section_type* instances (dataclasses).
+    Results are keyed by the path relative to ``rst_root.parent`` (for example
+    ``manual/editors/index.rst``).
+
+    The JSON cache at *cache_path* is reused only if it was written for the
+    same resolved *rst_root* and *version*. A file's cached ranges are reused
+    when its file stamp (:func:`identity`) is unchanged; otherwise it is
+    scanned again.
+
+    *dirty* is ``None`` for a full validation: every RST file is stamped.
+    Otherwise it lists the changed names relative to *rst_root*; a name ending
+    in ``/`` is a directory whose cached files are dropped and rescanned. Only
+    those paths are examined and the other cached records are kept as they
+    are. A dirty list falls back to a full validation when there is no valid
+    cache.
+
+    Side effects: takes an exclusive ``flock`` on ``<cache_path>.lock`` (created,
+    not followed if a symbolic link) for the whole read, scan and write, so
+    concurrent callers on the same cache are serialized. The cache is rewritten
+    only when its content changed, atomically but without fsync
+    (``durable=False``): it is a cache that a full scan can rebuild. Prints one
+    ``STAGE7 search_sections`` metrics line to stdout.
+
+    Raises :class:`ValueError` for a symbolic-link cache path or parent, or for
+    a dirty name that is absolute, empty, contains ``..`` or is neither a
+    directory nor an RST file; :class:`RuntimeError` when a file changed while
+    it was being scanned (its result is not cached).
+    """
     rst_root = Path(rst_root).resolve()
     cache_path = Path(cache_path)
     if cache_path.is_symlink() or cache_path.parent.is_symlink():
@@ -143,6 +175,18 @@ def cached_sections(rst_root, cache_path, scanner, section_type, *, version, dir
 
 
 def build_live_sections(config, out_path, *, dirty=None):
+    """Return ``(section map, check_source_ownership)`` for the search index at *out_path*.
+
+    For a build root without the managed marker, the whole RST tree is scanned
+    with :func:`search.section_map.build_section_map` (no cache) and ownership
+    is not checked (``False``). For a managed root, the root is validated, the
+    language output directory (``out_path.parent``) must be a direct,
+    non-symlinked child of it (:class:`ValueError` otherwise), and the ranges
+    come from :func:`cached_sections` with the cache in the build root; the
+    cache version is a SHA-256 of this module, ``section_map`` and
+    ``common.constants``, so a code change invalidates it. Ownership is then
+    checked (``True``). *dirty* is passed through.
+    """
     from search import section_map
     from search.searchable_record import SectionRange
     from resources.prepared_tree import MARKER, managed_root

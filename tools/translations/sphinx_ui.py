@@ -44,6 +44,7 @@ LOCALE_SEPARATOR = "_"
 
 
 def _source_version(source):
+    """The file-version stamp (device, inode, size, mtime, ctime) of *source*."""
     return file_stamp(source.stat())
 
 
@@ -54,6 +55,25 @@ def _source_changed_ns(source_version):
 
 
 def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
+    """Compile Sphinx's interface PO *source* to the MO file *target* if needed; return its SHA-256.
+
+    *target* is reused as it is when its modification time is not older than
+    the later of the source's modification and change times. The currency
+    check uses times only: a change of *fuzzy* or *language* alone does not
+    recompile. Otherwise the PO is loaded for the Babel locale of *language*
+    (``-`` becomes ``_``) and compiled, with fuzzy messages when *fuzzy* is
+    true. The file is replaced only when the bytes differ, atomically and
+    durably (:func:`~common.durability.replace_file`), creating the parent
+    directory if needed.
+
+    Returns the hex SHA-256 of the MO bytes in effect.
+
+    Raises :class:`ValueError` when *target* is a symbolic link or not a
+    regular file, or its directory resolves elsewhere; :class:`RuntimeError`
+    when *source* changed while it was compiled (nothing is written). No lock
+    is taken: concurrent callers for the same target race, and each writes
+    complete bytes.
+    """
     source_version = _source_version(source)
     is_unsafe_target = target.is_symlink() or (target.exists() and not target.is_file())
     if is_unsafe_target:
@@ -80,6 +100,28 @@ def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
 
 
 def _initialize(app, original):
+    """Replacement body of ``Sphinx._init_i18n`` for managed builds.
+
+    For a build without a language, or without the ``shared_stage5d`` or
+    ``shared_stage5_native`` tag, it simply calls *original*. Otherwise it
+    validates the output location: a native static worker's output must be
+    in a marked ``.actual-static-*`` scratch directory directly under the
+    repository; any other build's root must be the managed root. The output
+    directory must be named after the language and neither it nor the root
+    may resolve elsewhere.
+
+    If ``locale/<language>/LC_MESSAGES/sphinx.po`` exists it is compiled into
+    ``<root>/.sphinx-ui/<language>/LC_MESSAGES/sphinx.mo`` (:func:`_prepare`)
+    and the fingerprint is stored as ``app.managed_ui_fingerprint``. Then
+    *original* runs with ``locale_dirs`` set to that interface directory
+    first, followed by the configured directories minus the per-document MO
+    shard tree and (when a ``sphinx.po`` exists) the source locale tree, so
+    Sphinx never writes into the sources. ``locale_dirs`` is restored
+    afterwards, also on failure.
+
+    Raises :class:`ValueError` for an invalid language code or an invalid or
+    linked output location.
+    """
     code = app.config.language
     is_native_static_worker = app.tags.has(SharedStageTag.STAGE5_NATIVE)
     is_managed_build = app.tags.has(SharedStageTag.STAGE5D) or is_native_static_worker
@@ -133,7 +175,12 @@ def _initialize(app, original):
 
 
 def install():
-    """Install once. Unmanaged Sphinx applications keep their native behavior."""
+    """Install once. Unmanaged Sphinx applications keep their native behavior.
+
+    Replaces ``Sphinx._init_i18n`` in this process with a wrapper around
+    :func:`_initialize`. The wrapper is marked, so a second call does nothing.
+    Not synchronised: call it before Sphinx applications are created.
+    """
     from sphinx.application import Sphinx
 
     original = Sphinx._init_i18n
@@ -141,6 +188,7 @@ def install():
         return
 
     def initialize(app):
+        """``Sphinx._init_i18n`` replacement: run :func:`_initialize` with the original method."""
         return _initialize(app, original)
 
     setattr(initialize, MANAGED_UI_ATTRIBUTE, True)

@@ -82,7 +82,16 @@ _DIRECTORY_SYNC_UNSUPPORTED = (errno.EINVAL, errno.ENOTSUP)
 
 
 def policy() -> str:
-    """The selected policy; an unknown value is an error, never a silent default."""
+    """The selected policy; an unknown value is an error, never a silent default.
+
+    Read from ``BF_DURABILITY`` at each call; unset or empty means ``standard``.
+
+    Returns:
+        A :class:`DurabilityPolicy` value.
+
+    Raises:
+        ValueError: the variable holds another value.
+    """
     value = os.environ.get(ENV_DURABILITY, DurabilityPolicy.STANDARD.value) or DurabilityPolicy.STANDARD.value
     if value not in POLICIES:
         raise ValueError(f'{ENV_DURABILITY} must be one of {POLICIES}, not {value!r}')
@@ -90,7 +99,17 @@ def policy() -> str:
 
 
 def sync_fd(fd: int) -> None:
-    """Force the written data of the open file or directory *fd* to storage under :func:`policy`."""
+    """Force the written data of the open file or directory *fd* to storage under :func:`policy`.
+
+    With ``BF_DURABILITY_TRACE`` set, one line (time, process, policy,
+    elapsed milliseconds and call site) is appended to that file after the
+    sync; a trace file that cannot be opened is ignored.
+
+    Raises:
+        ValueError: from :func:`policy`.
+        OSError: the sync failed (``F_FULLFSYNC`` errors other than a declined
+            request, or ``fsync``'s).
+    """
     trace = os.environ.get(ENV_DURABILITY_TRACE)
     started = time.perf_counter_ns() if trace else 0
     _sync(fd, policy())
@@ -124,6 +143,13 @@ def _trace(path: str, line: str) -> None:
 
 
 def _sync(fd: int, selected: str) -> None:
+    """Sync *fd* under the *selected* policy.
+
+    ``strict`` on a platform with ``F_FULLFSYNC`` asks the drive to empty
+    its cache; a file system or file type that declines the request
+    (``EINVAL``, ``ENOTSUP``, ``ENOTTY``) falls back to ``os.fsync``, as
+    Git does. Every other case is ``os.fsync``.
+    """
     can_full_sync = selected == DurabilityPolicy.STRICT and hasattr(fcntl, 'F_FULLFSYNC')
     if can_full_sync:
         try:
@@ -154,6 +180,7 @@ def sync_directory(path: str | os.PathLike[str] | int, *, nofollow: bool = False
 
 
 def _sync_directory_fd(fd: int) -> None:
+    """Sync the open directory *fd*; a file system that cannot sync directories (``EINVAL``, ``ENOTSUP``) is skipped."""
     try:
         sync_fd(fd)
     except OSError as exc:
@@ -279,6 +306,8 @@ def durable_json(path: str | os.PathLike[str], value: object) -> None:
     """Durably replace *path* by the canonical JSON of *value* (one line); identical bytes are kept.
 
     Receipts, journals and other records whose content later runs trust.
+    No lock is taken: a caller with concurrent writers serializes them
+    itself; the last rename wins, and a reader sees one whole version.
 
     Parameters:
         path: the record file.
@@ -290,7 +319,8 @@ def durable_json(path: str | os.PathLike[str], value: object) -> None:
 
     Side effects:
         Creates the parent directory; writes, syncs and renames through
-        :func:`replace_file` unless the file already holds these bytes.
+        :func:`replace_file` (data and directory synced) unless the file
+        already holds these bytes.
     """
     path = Path(path)
     data = canonical_json(value) + JSON_LINE_END.encode()
@@ -328,6 +358,7 @@ def file_stamp(info: os.stat_result) -> tuple[int, int, int, int, int]:
 
 
 def _regular_stamp(info: os.stat_result) -> list[int]:
+    """:func:`file_stamp` of *info* as a list; ``RuntimeError`` when it does not describe a regular file."""
     if not stat.S_ISREG(info.st_mode):
         raise RuntimeError('Expected a regular MIHR file')
     return list(file_stamp(info))

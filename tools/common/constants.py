@@ -191,6 +191,10 @@ MAX_MIHR_POOL: int = 12
 
 
 def mihr_document_limit() -> int:
+    """Pages one MIHR generation may update (``MAX_MIHR_DOCUMENTS[_MARKERS]``, by the marker switch).
+
+    Reads ``BF_LIVEHTML_MIHR_MARKERS`` from the process environment at each call.
+    """
     import os
 
     return MAX_MIHR_DOCUMENTS_MARKERS if os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON else MAX_MIHR_DOCUMENTS

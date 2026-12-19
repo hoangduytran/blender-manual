@@ -31,6 +31,11 @@ _logger = _get_logger(__name__)
 
 
 def debug_log(message: str, *args: object, **_kw: object) -> None:
+    """Log *message* %-formatted with *args* at debug level through Sphinx's logger.
+
+    Keyword arguments are accepted and ignored, so call sites written for
+    other log helpers keep working.
+    """
     _logger.debug(message, *args)
 
 # Relative imports work when loaded as part of the package; when run as a
@@ -149,7 +154,22 @@ def build_records(
     *,
     check_source_ownership: bool = False,
 ) -> list[SearchableRecord]:
-    """Convert PO entries to SearchableRecord objects with pre-stripped fields."""
+    """Convert PO entries to SearchableRecord objects with pre-stripped fields.
+
+    Each PO location becomes one HTML page URL (:func:`rst_to_html_page`) and
+    one section key (:func:`~search.section_map.resolve_section_key`), kept in
+    the same order as the locations. A plural entry yields one record per
+    plural form (:func:`~common.semantic_identity.search_forms`); every record
+    of an entry shares its ``semantic_key``. ``msgid_stripped`` and
+    ``msgstr_stripped`` hold the tone-stripped text for accent-free queries.
+
+    With *check_source_ownership*, RST locations whose source is not in
+    *section_map* are dropped, and an entry that loses every location is left
+    out entirely. An entry that had no locations to begin with is kept.
+
+    Returns a new list; *entries* is not modified. Records are not merged here
+    (see :func:`deduplicate_by_msgid`).
+    """
     records: list[SearchableRecord] = []
     for entry in entries:
         html_pages: list[str] = []
@@ -233,7 +253,24 @@ def deduplicate_by_msgid(records: list[SearchableRecord]) -> list[SearchableReco
 
 def write_index(records: list[SearchableRecord], out_path: Path, *, before_publish=None,
                 publish=None) -> None:
-    """Serialize records as a gzip-compressed pickle (atomic write)."""
+    """Serialize records as a gzip-compressed pickle (atomic write).
+
+    The pickle is written to a temporary file beside *out_path* (created with
+    its parent directory if needed), with a fixed gzip header time so the same
+    records always give the same bytes, then flushed and fsynced.
+
+    *before_publish*, if given, is called after the temporary file is durable
+    and before it is published; raising from it abandons the write and leaves
+    *out_path* unchanged. Without *publish*, the temporary file is renamed over
+    *out_path* with :func:`os.replace` and the directory is synced. With
+    *publish*, ``publish(tmp)`` is responsible for the rename, the directory
+    sync and any acknowledgement (``build_compiled_index`` passes its
+    ``guarded_publish``).
+
+    The temporary file is always removed on exit, including on failure. A
+    reader of *out_path* sees either the old or the new index, never a partial
+    one. No lock is taken here.
+    """
     out_path.parent.mkdir(parents=True, exist_ok=True)
     stream = NamedTemporaryFile(dir=out_path.parent, prefix=f".{out_path.name}.", delete=False)
     tmp = Path(stream.name)
@@ -271,7 +308,17 @@ def build_index(
     before_publish=None,
     publish=None,
 ) -> list[SearchableRecord]:
-    """Full pipeline: parse PO → scan RST → build records → write pickle."""
+    """Full pipeline: parse PO → scan RST → build records → write pickle.
+
+    *entries* and *sections* replace the PO read (:func:`read_po_file`) and the
+    heading scan (:func:`build_section_map`) when the caller already has them.
+    RST locations are mapped to URLs with the prefix ``<rst_root.name>/``.
+    *check_source_ownership* is passed to :func:`build_records`;
+    *before_publish* and *publish* are passed to :func:`write_index`, which
+    writes *out_path* atomically.
+
+    Returns the deduplicated records that were written.
+    """
     rst_prefix = rst_root.name + PATH_SEPARATOR
 
     if entries is None:
@@ -297,7 +344,41 @@ def build_index(
 
 
 def build_compiled_index(config, language, out_path, *, source_events=None):
-    """Index the accepted compiler input and acknowledge independently of HTML."""
+    """Index the accepted compiler input and acknowledge independently of HTML.
+
+    Builds ``searchindex.pkl.gz`` for *language* from the PO input that the
+    compiler receipt records as compiled, then writes a search acknowledgement
+    (input fingerprint, section fingerprint, source-ownership version and the
+    output file's signature) into that receipt with a durable JSON write.
+
+    *out_path* must be exactly the configured output (absolute, not a symbolic
+    link, not resolved elsewhere), otherwise :class:`ValueError` is raised.
+    For a managed build root (marker present) or a one-shot build, the managed
+    root is validated first. For a managed root, RST locations whose sources
+    are no longer in the heading map are dropped (checked ownership, see
+    :func:`~search.heading_cache.build_live_sections`).
+
+    *source_events* is the list of changed source names from the watcher, or
+    ``None`` for a full heading reconciliation. Only RST names and directories
+    mark headings dirty. The work is skipped, printing
+    ``UNCHANGED_INDEX_MESSAGE``, when the existing acknowledgement still
+    matches and either no source event arrived or the section fingerprint is
+    unchanged. Entries are reused from the compiler cache (or from recovery
+    replay) when they are the current projection, else the PO is parsed again.
+
+    Locking: by default the whole read, build and acknowledgement run under
+    the compiler ``render_lock``. With background search enabled, a managed
+    root and an empty (not ``None``) event list, the index
+    is built without the lock and only the final rename and acknowledgement
+    run under it, after checking that the compiler generation is still the one
+    that was read; this lets the next PO generation render meanwhile. The
+    directory is synced before the receipt acknowledges the new file.
+
+    Raises :class:`RuntimeError` when the receipt is missing, corrupt, not
+    compiled or deferred, when the PO changed since it was compiled or during
+    preparation, when the generation changed before publication, or when a
+    recovery replay fails.
+    """
     from common.build_config import ManagedBuildOptions
     from search.heading_cache import build_live_sections
     from resources.prepared_tree import MARKER, managed_root
@@ -322,6 +403,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
     concurrent = managed and source_events == [] and options.background_search
 
     def current_state():
+        """Return ``(receipt state, PO signature, search fingerprint)``, or raise if not indexable."""
         state, corrupt = receipt.read_previous(path, language)
         is_compiled = not corrupt and bool(state) and state["status"] == "compiled"
         if not is_compiled:
@@ -334,6 +416,13 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         return state, signature, state.get(receipt.SEARCH_FINGERPRINT, state["input_fingerprint"])
 
     def prepare(state, signature, fingerprint):
+        """Collect the index inputs, or return ``None`` when the acknowledged index is current.
+
+        Returns ``(entries, sections, check_source_ownership,
+        section_fingerprint, check_input)``. ``check_input`` raises
+        :class:`RuntimeError` if the PO no longer has *signature*; it is run
+        after the heading scan and after reading the entries.
+        """
         acknowledgement = state.get(receipt.SEARCH_ACK)
         accepted = (isinstance(acknowledgement, dict)
                     and acknowledgement.get(SearchAckField.FINGERPRINT) == fingerprint
@@ -347,6 +436,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             return None
 
         def check_input():
+            """Raise :class:`RuntimeError` if the PO changed since *signature* was read."""
             if receipt.input_signature(cfg.po_path) != signature:
                 raise RuntimeError("PO changed during search preparation; recompile before retrying")
 
@@ -385,11 +475,18 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         return entries, sections, check_source_ownership, section_fingerprint, check_input
 
     def publish_index(state, signature, fingerprint, inputs):
+        """Write the index from *inputs* (from ``prepare``) and acknowledge it; no-op for ``None``.
+
+        In concurrent mode the rename and acknowledgement go through
+        ``guarded_publish`` under the render lock; otherwise the caller already
+        holds the lock and *state* is acknowledged directly.
+        """
         if inputs is None:
             return
         entries, sections, check_source_ownership, section_fingerprint, check_input = inputs
 
         def acknowledge(latest):
+            """Re-check the PO, record the search acknowledgement in *latest* and write the receipt durably."""
             check_input()
             latest[receipt.SEARCH_ACK] = {
                 SearchAckField.FINGERPRINT: fingerprint,
@@ -400,6 +497,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             durability.durable_json(path, latest)
 
         def guarded_publish(temporary):
+            """Under the render lock, verify the generation, rename *temporary* into place, sync and acknowledge."""
             with render_lock(cfg):
                 latest, observed, current_fingerprint = current_state()
                 is_same_generation = (observed == signature and current_fingerprint == fingerprint
@@ -435,6 +533,16 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
 # ---------------------------------------------------------------------------
 
 def _main() -> None:
+    """Command-line entry point: build one language's search index.
+
+    Without ``--compiled`` it runs :func:`build_index` from the given PO and
+    RST tree. With ``--compiled`` it reads the build configuration from the
+    ``ENV_BUILD_CONFIG`` environment variable and the changed source names
+    from ``ENV_SOURCE_EVENTS`` (ignored with ``--reconcile-headings``, which
+    forces a full heading check) and runs :func:`build_compiled_index`.
+    Exits with status 1 when the PO file or the RST root is missing; raises
+    :class:`ValueError` for a malformed source event list.
+    """
     ap = argparse.ArgumentParser(
         description="Build PO-based search index (searchindex.pkl.gz).",
     )

@@ -19,6 +19,12 @@ _LANGUAGE_VALUE_GROUP = 2
 
 
 def language_codes(languages):
+    """Return the validated build language codes: the default language first, then *languages*.
+
+    Duplicates are dropped, keeping the first occurrence. Raises ``ValueError`` when a code is not
+    a plain name (letters, digits, ``_`` and ``-``, not starting with ``_`` or ``-``), equals the
+    shared assets directory name ignoring case, or when two codes differ only by case.
+    """
     codes = list(dict.fromkeys([DEFAULT_LANGUAGE, *languages]))
     if any(not LANG.fullmatch(c) or c.casefold() == SHARED_ASSETS_DIRNAME for c in codes):
         raise ValueError('Invalid language code')
@@ -28,6 +34,11 @@ def language_codes(languages):
 
 
 def validate_language(path, code):
+    """Check that the Sphinx ``documentation_options.js`` at *path* declares ``LANGUAGE`` *code*.
+
+    Reads *path* as text and takes the first ``LANGUAGE: '<value>'`` option. Raises ``ValueError``
+    when it is missing or differs from *code*, and ``OSError`` when *path* cannot be read.
+    """
     text = path.read_text(encoding=FILE_ENCODING)
     found = _LANGUAGE_OPTION.search(text)
     declared = found.group(_LANGUAGE_VALUE_GROUP) if found else None

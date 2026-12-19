@@ -47,6 +47,18 @@ def _stat(path):
 
 
 def _tree(base, *, source_links=None):
+    """Yield ``(path, version)`` rows describing every file and directory under *base*.
+
+    Walks *base* without following directory links, in sorted order, skipping ``__pycache__``,
+    ``.git`` and ``*.pyc`` files. Each directory yields its ``(device, inode)``; each file yields
+    its :func:`common.durability.file_stamp`. A file link yields two rows: first the link itself
+    (device, inode, times and target text), then the stamp of the file it points to. Links found
+    are added to *source_links* when given.
+
+    Raises ``ValueError`` when *base* or any directory under it is a link (a linked directory
+    could hide edits from this fingerprint), and ``OSError`` when an entry cannot be read
+    (including a dangling link).
+    """
     if base.is_symlink():
         raise ValueError('Linked tree requires native freshness checks')
     for directory, dirs, files in os.walk(base, followlinks=False):
@@ -70,6 +82,7 @@ def _tree(base, *, source_links=None):
 
 
 def _fingerprint(records):
+    """Return the SHA-256 hex digest of *records*, each serialized as one sorted-key JSON line."""
     digest = sha256()
     for row in records:
         digest.update(json.dumps(row, sort_keys=True, default=str).encode())
@@ -78,6 +91,18 @@ def _fingerprint(records):
 
 
 def record_dependencies(app, out):
+    """Record the Sphinx dependencies of *app* that the source watcher cannot see, in *out*.
+
+    A dependency (from ``app.env.dependencies``) is external when it lies outside the source
+    directory, inside a hidden or ``__pycache__`` directory, or is ignored by the default
+    ``watchfiles`` filter. The sorted list of external absolute paths is written to
+    ``<out>/`` :data:`DEPENDENCIES` (atomically and durably, only when it changed or is
+    missing). :func:`inputs` fingerprints these files, and ``tracked_documents.install`` refuses
+    to reuse the inventory unless the list is empty.
+
+    Raises ``ValueError`` when the existing record is an unsafe file entry, or ``OSError`` /
+    ``ValueError`` when it cannot be read or written.
+    """
     from watchfiles import Change, DefaultFilter
 
     source = Path(app.srcdir)
@@ -97,6 +122,23 @@ def record_dependencies(app, out):
 
 
 def inputs(config, codes, package_roots, *, source_links=None, source_signatures=None):
+    """Fingerprint everything a managed build of *codes* depends on, or return ``None``.
+
+    Only builds without intersphinx, without a forced translation rebuild and with RST touching
+    disabled can be verified; others return ``None``. The fingerprint covers the per-language
+    Sphinx values and translation projection, the Python executable and version, the versions
+    of :data:`PACKAGES`, the trees (see :func:`_tree`) of the source directory, ``build_files``,
+    ``tools``, each language's locale directory and *package_roots*, and the files listed in each
+    language's external-dependency record.
+
+    Side outputs, filled while walking the source directory: *source_links* receives its file
+    links; *source_signatures* maps each source file's relative POSIX name to its version row
+    (the link row of a link is overwritten by its target's stamp, which follows it).
+
+    Returns the hex digest, or ``None`` when the build cannot be verified, a dependency record is
+    not a list, or an ``OSError``, ``ValueError`` or ``TypeError`` occurs (for example a linked
+    directory). Reads only; writes nothing.
+    """
     can_warm_start = (config.no_intersphinx and not config.translation.force_rebuild
                       and config.translation.no_touch_rst)
     if not can_warm_start:
@@ -136,6 +178,14 @@ def inputs(config, codes, package_roots, *, source_links=None, source_signatures
 
 
 def outputs(config, codes):
+    """Fingerprint the completed build outputs of *codes*, or return ``None`` if one is incomplete.
+
+    Each language must have its index page, external-dependency record and environment pickle.
+    The fingerprint covers the trees of the shared assets, translation cache and i18n shard
+    folders, of each language's output and doctree directories, and the stamps of the
+    :data:`ROOT_RECORDS` that exist. Returns ``None`` on a missing completion file or an
+    ``OSError`` / ``ValueError``. Reads only.
+    """
     root = config.build_root
     try:
         records = []
@@ -159,6 +209,11 @@ def outputs(config, codes):
 
 
 def matches(config, codes, source):
+    """Return whether the stored warm-start receipt equals *source* and the current outputs.
+
+    *source* is the result of :func:`inputs`; ``None`` never matches. Unreadable or unsafe
+    receipts do not match. A match means the build can be skipped entirely.
+    """
     if source is None:
         return False
     output = outputs(config, codes)
@@ -171,6 +226,15 @@ def matches(config, codes, source):
 
 
 def store(config, codes, source):
+    """Write the warm-start receipt for a build that completed with inputs *source*.
+
+    Nothing is stored when *source* is ``None``, when any translated language with a PO file
+    still has documents in its pending render ticket (or the ticket cannot be read: its
+    ``RuntimeError`` is swallowed), or when the outputs are incomplete. The receipt
+    ``{inputs, outputs}`` is written to ``<build root>/`` :data:`RECEIPT` atomically and durably.
+    Taking each ticket takes that language's render lock
+    (``translations.pending_invalidations.ticket``).
+    """
     if source is None:
         return
     from translations.pending_invalidations import ticket

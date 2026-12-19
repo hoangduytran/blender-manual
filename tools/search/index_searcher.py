@@ -70,7 +70,13 @@ def make_snippet(
     match_end: int,
     context: int = SNIPPET_CONTEXT_CHARS,
 ) -> str:
-    """Return a ~240-char context snippet with the match in ``<mark>`` tags."""
+    """Return a ~240-char context snippet with the match in ``<mark>`` tags.
+
+    Takes up to *context* characters on each side of ``text[match_start:
+    match_end]``, adds ``…`` on a side that was cut, and HTML-escapes ``&``,
+    ``<`` and ``>`` in the text (quotes are not escaped, so the result is
+    safe as element content, not inside an attribute).
+    """
     lo = max(0, match_start - context)
     hi = min(len(text), match_end + context)
     prefix = ELLIPSIS if lo > 0 else ""
@@ -82,6 +88,7 @@ def make_snippet(
 
 
 def _html_escape(s: str) -> str:
+    """Escape ``&``, ``<`` and ``>`` for HTML element content."""
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
@@ -120,9 +127,11 @@ class _SubstringMatch:
         return self._found
 
     def start(self) -> int:
+        """Start offset of the match (``-1`` when not found)."""
         return self._start
 
     def end(self) -> int:
+        """End offset of the match (``0`` when not found)."""
         return self._end
 
 
@@ -149,6 +158,7 @@ def _at_word_boundary(text: str, start: int, end: int) -> bool:
 
 
 def _is_word_character(char: str) -> bool:
+    """A Unicode letter or digit, or ``_``."""
     return char.isalnum() or char == WORD_CONNECTOR
 
 
@@ -231,9 +241,11 @@ class _Span:
         self._end = end
 
     def start(self) -> int:
+        """Start offset in the original text."""
         return self._start
 
     def end(self) -> int:
+        """End offset (exclusive) in the original text."""
         return self._end
 
 
@@ -305,7 +317,12 @@ _pool_lock = threading.Lock()
 
 
 def get_pool() -> multiprocessing.Pool:
-    """Return the long-lived shared worker pool, creating it on first call."""
+    """Return the long-lived shared worker pool, creating it on first call.
+
+    The pool has the CPU count less two worker processes (at least one).
+    Creation is guarded by double-checked locking, so concurrent first
+    callers create a single pool.
+    """
     global _pool
     if _pool is None:
         with _pool_lock:
@@ -316,7 +333,12 @@ def get_pool() -> multiprocessing.Pool:
 
 
 def shutdown_pool() -> None:
-    """Graceful pool shutdown — call from server teardown."""
+    """Graceful pool shutdown — call from server teardown.
+
+    Terminates the workers (searches in progress are abandoned), waits for
+    them, and forgets the pool so a later :func:`get_pool` creates a new one.
+    Not synchronised with :func:`get_pool`: call it once no search runs.
+    """
     global _pool
     if _pool is not None:
         _pool.terminate()
@@ -340,6 +362,11 @@ def run_parallel_search(
     Uses Pool.imap_unordered so the caller receives results from the fastest
     worker first — ideal for SSE streaming where the first hits should arrive
     in ~50–150 ms.
+
+    Each of ``idx.batches`` is searched by :func:`search_batch` with a limit
+    of ``req.limit // len(idx.batches)`` (at least 1); the batches yielded are
+    truncated so the total never exceeds ``req.limit``. Nothing is yielded for
+    an empty query. Patterns run in the shared pool without a time limit.
 
     Yields
     ------

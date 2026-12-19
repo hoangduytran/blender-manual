@@ -45,6 +45,7 @@ def _log(
     message: str,
     *args: object,
 ) -> None:
+    """Call *logger*'s *level* method with *message* and *args*; nothing when *logger* is ``None``."""
     if logger is None:
         return
     log_method = getattr(logger, level)
@@ -67,10 +68,22 @@ def timing(
     """
 
     def decorate(func: Callable[P, R]) -> Callable[P, R]:
+        """Wrap *func* so each call is timed and logged under *label* (default: its qualified name).
+
+        Returns the wrapper (:func:`functools.wraps` keeps *func*'s name and
+        docstring); the decorator's options are shared by every call.
+        """
         timing_label = label or func.__qualname__
 
         @wraps(func)
         def wrapped(*args: P.args, **kwargs: P.kwargs) -> R:
+            """Call the wrapped function and log its start (when *log_start*), its end and its elapsed time.
+
+            The end line carries the formatted result when *result_formatter*
+            returns text. An exception from the function is logged at warning level
+            with the elapsed time and re-raised unchanged. Logging is skipped
+            entirely when no logger was given.
+            """
             if log_start:
                 _log(logger, level, "@timing start: %s", timing_label)
             started_at = perf_counter()

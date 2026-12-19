@@ -24,6 +24,7 @@ _FRAME_ENCODING = "ascii"      # the encoder escapes everything else
 
 
 def _encode(value) -> str:
+    """Compact JSON of *value*, every non-ASCII character escaped."""
     return _ENCODER.encode(value)
 
 
@@ -45,6 +46,10 @@ def message_value(value) -> str:
 
 
 def effective_translation(message) -> bool:
+    """Whether *message* is an effective translation: it has a msgid, is not fuzzy, and has text.
+
+    A plural message counts when at least one of its forms is non-empty.
+    """
     is_fuzzy = FUZZY_FLAG in (message.flags or ())
     if not message.id or is_fuzzy:
         return False
@@ -82,6 +87,12 @@ class _ExplicitEmptyContext(str):
 
 
 def mo_context(context: str | None) -> str | None:
+    """The context to give Babel's MO writer: an explicit empty context as a truthy empty string.
+
+    ``""`` becomes :class:`_ExplicitEmptyContext` so the writer emits the
+    gettext context separator; ``None`` (no context) and any other context
+    are returned unchanged.
+    """
     return _ExplicitEmptyContext("") if context == "" else context
 
 

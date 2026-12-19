@@ -89,6 +89,15 @@ class PkillSignal(StrEnum):
 # ---------------------------------------------------------------------------
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
+    """Parse the launcher command line.
+
+    The ``--help`` description is the second paragraph of the module docstring.
+    Only syntax is checked here; :func:`resolve` interprets the values.
+
+    :param argv: Arguments without the program name, or ``None`` for ``sys.argv[1:]``.
+    :returns: The parsed namespace (``command`` is a :class:`LauncherCommand` value string).
+    :raises SystemExit: From :mod:`argparse` on an unknown command or bad option.
+    """
     ap = argparse.ArgumentParser(prog="launcher", description=__doc__.split("\n\n")[_DESCRIPTION_PARAGRAPH])
     ap.add_argument(
         "command",
@@ -109,7 +118,20 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
 
 
 def resolve(args: argparse.Namespace) -> MultiLanguageBuildConfig:
-    """Environment first, explicit command-line options on top."""
+    """Resolve the build configuration: environment first, explicit command-line options on top.
+
+    ``--langs`` (comma or space separated) wins over ``--lang``; ``--lang`` only
+    narrows the language list for the single-language commands (html, livehtml,
+    resources). ``--local``/``--online`` set the intersphinx policy, ``--online``
+    winning when both are given. The server record from the environment is
+    overridden by ``--port``, ``--no-open`` and a non-blank ``--serve-opts``
+    (split with :func:`shlex.split`). Nothing is written.
+
+    :param args: The namespace from :func:`_parse`; ``args.command`` decides whether
+        the configuration is live.
+    :returns: The immutable configuration for :data:`PROJECT_ROOT`.
+    :raises BuildConfigError: When the inputs do not form a valid configuration.
+    """
     environ = dict(os.environ)
     overrides: dict[str, object] = {ConfigInput.LIVE: args.command in LIVE_COMMANDS}
     is_single_language_request = bool(args.lang) and args.command in SINGLE_LANGUAGE_COMMANDS
@@ -139,6 +161,14 @@ def resolve(args: argparse.Namespace) -> MultiLanguageBuildConfig:
 
 
 def single_language(args: argparse.Namespace, config: MultiLanguageBuildConfig) -> str:
+    """Return the language a single-language command builds.
+
+    :param args: Parsed arguments; a blank or missing ``--lang`` selects the first
+        configured language.
+    :param config: The resolved configuration.
+    :returns: The language code.
+    :raises BuildConfigError: When the code is not one of the configured languages.
+    """
     code = (args.lang or "").strip() or config.language_codes[0]
     config.for_language(code)  # raises BuildConfigError if not configured
     return code
@@ -180,6 +210,20 @@ def announce(config: MultiLanguageBuildConfig, *, write: bool, verbose: bool = T
 # ---------------------------------------------------------------------------
 
 def _run_render_process(argv: Sequence[str], env: dict[str, str], *, pass_fds=()) -> int:
+    """Run a rendering child in its own process group and clean the group up on failure.
+
+    Used when the environment carries :data:`RENDER_PROOF_ENV`: parallel Sphinx
+    workers share the parent's write-proof directory and environment pickle, so
+    they must have exited before the caller discards its proof. When the child
+    ends with a non-zero status (or the wait is interrupted), the whole group is
+    sent SIGTERM, then SIGKILL, waiting up to :data:`_GROUP_EXIT_WAIT_SECONDS`
+    after each signal and stopping as soon as the group no longer exists.
+
+    :param argv: Command to run, in :data:`PROJECT_ROOT`.
+    :param env: Complete child environment.
+    :param pass_fds: File descriptors the child inherits.
+    :returns: The child's exit status.
+    """
     # Parallel Sphinx workers share the parent's write-proof directory and
     # environment pickle. They must stop before the caller discards its proof.
     with subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, start_new_session=True,
@@ -207,6 +251,19 @@ def _run_render_process(argv: Sequence[str], env: dict[str, str], *, pass_fds=()
 
 
 def run(argv: Sequence[str], env: dict[str, str], *, check: bool = True, pass_fds=()) -> int:
+    """Echo and run a child command in :data:`PROJECT_ROOT`, waiting for it.
+
+    A rendering child (environment carries :data:`RENDER_PROOF_ENV`) runs through
+    :func:`_run_render_process`, so its worker group is reaped on failure; any
+    other command runs with :func:`subprocess.run`.
+
+    :param argv: Command to run; echoed first with a ``+`` prefix.
+    :param env: Complete child environment.
+    :param check: When true, a non-zero status raises.
+    :param pass_fds: File descriptors the child inherits.
+    :returns: The exit status.
+    :raises SystemExit: With the child's status when *check* is true and it failed.
+    """
     print("+", commands.describe_argv(argv), flush=True)
     if env.get(RENDER_PROOF_ENV):
         status = _run_render_process(argv, env, pass_fds=pass_fds)
@@ -218,11 +275,20 @@ def run(argv: Sequence[str], env: dict[str, str], *, check: bool = True, pass_fd
 
 
 def spawn(argv: Sequence[str], env: dict[str, str], *, pass_fds=()) -> subprocess.Popen:
+    """Echo and start a child command in :data:`PROJECT_ROOT` without waiting.
+
+    :returns: The running process; the caller stops it (see :func:`terminate_all`).
+    """
     print("+", commands.describe_argv(argv), "&", flush=True)
     return subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, pass_fds=pass_fds)
 
 
 def terminate_all(children: Sequence[subprocess.Popen]) -> None:
+    """Stop the given children: SIGTERM to those still running, then SIGKILL after the grace period.
+
+    All children share one deadline of :data:`_CHILD_TERMINATE_GRACE_SECONDS`;
+    each wait is at least :data:`_MIN_CHILD_WAIT_SECONDS`.
+    """
     for child in children:
         if child.poll() is None:
             child.terminate()
@@ -235,6 +301,11 @@ def terminate_all(children: Sequence[subprocess.Popen]) -> None:
 
 
 def pkill(pattern: str, signal_name: str) -> None:
+    """Send *signal_name* to every process whose full command line matches *pattern*.
+
+    Runs ``pkill -<signal_name> -f <pattern>`` with its output discarded; no match
+    is not an error.
+    """
     subprocess.run(["pkill", f"-{signal_name}", "-f", pattern],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
@@ -244,6 +315,16 @@ def pkill(pattern: str, signal_name: str) -> None:
 # ---------------------------------------------------------------------------
 
 def build_language(config: MultiLanguageBuildConfig, code: str, *, quiet: bool = False) -> None:
+    """Build one language once: compile its catalogue if translated, then run sphinx-build.
+
+    The Sphinx run goes through :func:`run_sphinx`, which handles the render
+    proof and acknowledgement for translated HTML.
+
+    :param config: The resolved configuration.
+    :param code: A configured language code.
+    :param quiet: Passed to the sphinx-build arguments.
+    :raises SystemExit: When the catalogue compilation or the render fails.
+    """
     record = config.for_language(code)
     env = commands.child_environment(config, code)
     print(f"=== Building: {code} ===", flush=True)
@@ -255,11 +336,20 @@ def build_language(config: MultiLanguageBuildConfig, code: str, *, quiet: bool =
 
 
 def cmd_html(config: MultiLanguageBuildConfig, code: str, quiet: bool) -> None:
+    """``html``: build one language and print the path of its index page."""
     build_language(config, code, quiet=quiet)
     print("To view, open:", config.for_language(code).output_dir / OUTPUT_INDEX_PAGE)
 
 
 def cmd_search_index(config: MultiLanguageBuildConfig, *, compiled: bool = False) -> None:
+    """``search-index``: build the PO-driven search index of every translated language.
+
+    English is skipped (Sphinx's ``search_index_builder`` extension builds it), as is
+    any language with no output directory yet.
+
+    :param compiled: Add the ``--compiled`` and ``--reconcile-headings`` options of the index builder.
+    :raises SystemExit: When an index build fails.
+    """
     for record in config.languages:
         if not record.is_translated:
             print(f"  [search-index] {record.language}: built by Sphinx (search_index_builder), skipping.")
@@ -276,6 +366,7 @@ def cmd_search_index(config: MultiLanguageBuildConfig, *, compiled: bool = False
 
 
 def cmd_build(config: MultiLanguageBuildConfig, quiet: bool) -> None:
+    """``build``: build every configured language, then the search indexes, and print the index pages."""
     print("Building languages:", ", ".join(config.language_codes))
     for code in config.language_codes:
         build_language(config, code, quiet=quiet)
@@ -286,6 +377,7 @@ def cmd_build(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 
 
 def cmd_ensure(config: MultiLanguageBuildConfig, quiet: bool) -> None:
+    """``ensure``: build every configured language whose output index page does not exist yet."""
     for record in config.languages:
         if (record.output_dir / OUTPUT_INDEX_PAGE).is_file():
             continue
@@ -294,6 +386,11 @@ def cmd_ensure(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 
 
 def stop_listeners(config: MultiLanguageBuildConfig) -> None:
+    """Stop the unified server and every per-language autobuild listener.
+
+    Runs ``serve_docs --kill`` on the server port and on each language's autobuild
+    port; failures are ignored.
+    """
     env = dict(os.environ)
     run(commands.serve_argv(config, action=ServeAction.KILL, quiet=True), env, check=False)
     for code in config.language_codes:
@@ -303,6 +400,13 @@ def stop_listeners(config: MultiLanguageBuildConfig) -> None:
 
 
 def cmd_stop(config: MultiLanguageBuildConfig) -> None:
+    """``stop``: stop the listeners, then the live rebuilders and their Sphinx workers.
+
+    The rebuilders are matched by command line (``pkill -f``) against this build's
+    source directory and build root, sent SIGTERM, then SIGKILL after
+    :data:`_REBUILDER_STOP_GRACE_SECONDS`. Worker pools of ``-j auto`` reparent to
+    PID 1 when sphinx-autobuild dies, so they are matched separately.
+    """
     print("Stopping liveall/serve listeners...")
     stop_listeners(config)
     # Live rebuilders and their `-j auto` worker pools, which reparent to
@@ -324,6 +428,10 @@ def cmd_stop(config: MultiLanguageBuildConfig) -> None:
 
 
 def cmd_livehtml(config: MultiLanguageBuildConfig, code: str) -> None:
+    """``livehtml``: run sphinx-autobuild for one language with its own server.
+
+    :raises SystemExit: Always, with the autobuild exit status.
+    """
     env = commands.child_environment(config, code)
     argv = commands.autobuild_argv(
         config, code, port=config.server.port, open_browser=config.server.open_browser
@@ -332,6 +440,13 @@ def cmd_livehtml(config: MultiLanguageBuildConfig, code: str) -> None:
 
 
 def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool) -> None:
+    """``liveall``: live rebuilders for every language behind one unified server.
+
+    Builds missing languages, builds the search indexes, stops existing
+    listeners, spawns one sphinx-autobuild per language on its own port, then
+    runs the unified server in the foreground. When the server returns or on
+    Ctrl-C the rebuilders are terminated (:func:`terminate_all`).
+    """
     cmd_ensure(config, quiet)
     print("Building search indexes (so search is live from the start)...")
     cmd_search_index(config)
@@ -362,6 +477,10 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 
 
 def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool) -> None:
+    """``serve``: build any missing language, then run the unified server over the existing output.
+
+    :raises SystemExit: Always, with the server's exit status.
+    """
     cmd_ensure(config, quiet)
     raise SystemExit(run(commands.serve_argv(config), dict(os.environ), check=False))
 
@@ -371,7 +490,11 @@ def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 # ---------------------------------------------------------------------------
 
 def _overrides_managed_root(extra_serve_opts: Sequence[str]) -> bool:
-    """True when an extra serve option names the build directory or snapshot itself."""
+    """True when an extra serve option names the build directory or snapshot itself.
+
+    Each ``--name[=value]`` option is compared as a prefix of ``--build-dir`` and
+    ``--build-config``, so the abbreviations :mod:`argparse` accepts are caught too.
+    """
     protected = (ToolOption.BUILD_DIR, ToolOption.BUILD_CONFIG)
     option_names = [opt.split(_OPTION_VALUE_SEPARATOR, 1)[0]
                     for opt in extra_serve_opts if opt.startswith(_LONG_OPTION_PREFIX)]
@@ -379,6 +502,27 @@ def _overrides_managed_root(extra_serve_opts: Sequence[str]) -> bool:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run one launcher command; return the process exit status.
+
+    Order of decisions:
+
+    1. Managed build selection (:class:`ManagedBuildOptions` from the environment).
+       For managed one-shot or ``resources`` runs the build root comes from
+       ``--build-root`` or ``BF_BUILD_ROOT``; the default root is ignored unless the
+       build is managed. A managed live command goes to ``select_live``.
+    2. :func:`resolve` builds the configuration.
+    3. An unmanaged run refuses a build root that carries the managed marker.
+    4. Managed live commands run in :func:`livehtml.watcher.run_live`;
+       ``restart-server`` reloads the server; managed one-shot commands run in
+       :func:`resources.managed_command.run_managed`, inside the prepared-tree
+       session for the preparing commands.
+    5. Otherwise the snapshot is written (announced except for ``stop``) and the
+       plain command runs.
+
+    :param argv: Arguments without the program name, or ``None`` for ``sys.argv[1:]``.
+    :returns: A :class:`LauncherExit` value or a child's exit status.
+    :raises SystemExit: From a stage whose child failed.
+    """
     args = _parse(argv)
     from resources.managed_command import select, run_managed
     from livehtml.watcher import LIVE, select_live, run_live

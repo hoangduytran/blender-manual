@@ -12,7 +12,15 @@ class ActivePublication(NamedTuple):
 
 
 class SearchMaintenance:
-    """One worker and one coalesced pending update per configured language."""
+    """One worker and one coalesced pending update per configured language.
+
+    *pending* is the caller's ``{language: update}`` dict (the watcher's pending search updates),
+    shared by reference: the caller replaces a language's update to coalesce newer work, and this
+    class deletes the entry once its publication succeeded. *publish(language, update)* runs on a
+    single background thread, one language at a time, so publications never overlap. All other
+    methods, and every access to *pending*, must come from the one owning (watcher) thread; the
+    class takes no locks.
+    """
 
     def __init__(self, pending, languages, publish):
         self.pending = pending
@@ -23,6 +31,18 @@ class SearchMaintenance:
         self.blocked = set()
 
     def step(self, *, retry=False, schedule=True):
+        """Collect a finished publication and, if idle, start the next one; never blocks.
+
+        When the active publication has finished: if the pending update for its language is still
+        the one it published (identity check), a success removes it from *pending*, a result of
+        ``False`` or an exception blocks the language until a retry; a superseded update is simply
+        left for the next publication. *retry* clears every blocked language first. With
+        *schedule*, the first configured language that has a pending, unblocked update is
+        submitted to the worker.
+
+        Returns the error messages of failed publications collected by this call (an exception
+        of a superseded update is dropped).
+        """
         errors = []
         if self.active is not None:
             language, update, future = self.active
@@ -61,5 +81,9 @@ class SearchMaintenance:
         return self.step(schedule=False)
 
     def close(self):
+        """Wait for the publication in flight, collect it, and shut the worker down.
+
+        Errors collected here are discarded; callers that need them call :meth:`barrier` first.
+        """
         self.barrier()
         self.executor.shutdown(wait=True)

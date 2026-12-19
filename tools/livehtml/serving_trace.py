@@ -73,6 +73,13 @@ class TraceField(StrEnum):
 
 
 class _Tracer:
+    """Buffer of trace events for one output file, written by a lazily started daemon thread.
+
+    ``emit`` appends under ``lock`` and starts the writer on the first event; the writer
+    flushes every :data:`FLUSH_INTERVAL_SECONDS`, and ``flush`` is also registered with
+    :mod:`atexit`. ``local`` holds the id of the request the current thread is handling.
+    """
+
     def __init__(self, path):
         self.path = path
         self.lock = threading.Lock()
@@ -83,6 +90,7 @@ class _Tracer:
         self.writer = None
 
     def emit(self, **event):
+        """Stamp *event* with the monotonic time and process id and buffer it; thread-safe."""
         event[TraceField.TIME] = time.monotonic_ns()
         event[TraceField.PROCESS] = os.getpid()
         with self.lock:
@@ -93,6 +101,12 @@ class _Tracer:
                 atexit.register(self.flush)
 
     def flush(self):
+        """Append the buffered events to the trace file as compact JSON lines.
+
+        The buffer is swapped out under the lock; the file is opened in append mode and written
+        outside the lock, without ``fsync``. Raises ``OSError`` if the file cannot be written
+        (the swapped-out events are then lost).
+        """
         with self.lock:
             events, self.events = self.events, []
         if events:
@@ -109,6 +123,7 @@ _TRACER = _Tracer(os.environ[ENV_SERVING_TRACE]) if os.environ.get(ENV_SERVING_T
 
 
 def enabled():
+    """Return whether ``BF_LIVEHTML_SERVING_TRACE`` was set when this module was imported."""
     return _TRACER is not None
 
 
@@ -139,6 +154,10 @@ def select(language, generation):
 
 
 def mark(request, phase, **fields):
+    """Record *phase* (a :class:`TraceEvent`) with extra *fields* for the traced *request*.
+
+    Does nothing when tracing is off or *request* is ``None`` (not admitted).
+    """
     if _is_traced(request):
         _TRACER.emit(**{TraceField.EVENT: phase, TraceField.ID: request}, **fields)
 
@@ -150,6 +169,11 @@ def mark_current(phase, **fields):
 
 
 def complete(request, status):
+    """Record that the response to *request* was written with HTTP *status*.
+
+    Also clears this thread's current request, so later ``select`` and ``mark_current`` calls are
+    not attributed to it. Does nothing when tracing is off or *request* is ``None``.
+    """
     if _is_traced(request):
         _TRACER.emit(**{TraceField.EVENT: TraceEvent.COMPLETE, TraceField.ID: request,
                         TraceField.STATUS: status})

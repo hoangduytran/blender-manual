@@ -31,6 +31,7 @@ NO_RELOAD_TOKEN = 0
 
 
 def _is_marked_root(root):
+    """*root* is not a link and holds the regular (not linked) prepared-tree :data:`MARKER` file."""
     marker = root / MARKER
     return not root.is_symlink() and marker.is_file() and not marker.is_symlink()
 
@@ -51,6 +52,16 @@ def _are_shared_segments(parts):
 
 
 def shared_path(build_dir, url):
+    """Map a ``/shared/<kind>/<name>`` request URL to a file of the prepared tree, or ``None``.
+
+    The URL path is percent-decoded once. It is served only when *build_dir* is a marked
+    prepared root (:func:`_is_marked_root`), the decoded path has no backslash or NUL, starts
+    with ``/shared/``, names one of :data:`SHARED_KINDS` and at least one further segment, and no
+    segment is empty or starts with ``.`` (which also refuses ``.`` and ``..``). The resulting
+    ``<build_dir>/shared/<kind>/<name>`` must be a regular file that is not a link and whose
+    resolved path equals the absolute (unresolved) one, so no component on the way may be a
+    link. No manifest is read. Returns the ``Path`` or ``None``; never raises for a bad URL.
+    """
     root=Path(build_dir).absolute()
     if not _is_marked_root(root): return None
     decoded=unquote(url)
@@ -68,6 +79,12 @@ def shared_path(build_dir, url):
 
 
 def resource_token(build_dir, code):
+    """Return the modification time of language *code*'s resource-reload marker, or ``0``.
+
+    The marker is ``<build_dir>/<code>/`` :data:`RELOAD`, touched when shared resources change;
+    browsers compare the token to decide whether to reload. A missing, unreadable or linked
+    marker yields :data:`NO_RELOAD_TOKEN`.
+    """
     path = Path(build_dir) / code / RELOAD
     try:
         return NO_RELOAD_TOKEN if path.is_symlink() else path.stat().st_mtime
@@ -76,6 +93,15 @@ def resource_token(build_dir, code):
 
 
 def serve_revalidated_asset(handler, path, content_type):
+    """Send the file at *path* on the HTTP *handler* with a weak ETag and ``Cache-Control: no-cache``.
+
+    The ETag is a SHA-256 of the open file's version stamp (:func:`common.durability.file_stamp`
+    of ``fstat``), so the content is not hashed. When the request's ``If-None-Match`` lists that
+    tag (weak or strong) or ``*``, the answer is ``304 Not Modified`` without a body; otherwise
+    ``200`` with *content_type*, the length and the bytes read from the same open file. A file
+    that vanished before opening is answered with the handler's 404. A browser that disconnects
+    while the body is written is ignored; other ``OSError`` are raised.
+    """
     try:
         with open(path, 'rb') as stream:
             identity = file_stamp(fstat(stream.fileno()))

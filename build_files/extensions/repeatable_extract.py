@@ -230,7 +230,14 @@ def _is_inside_outer_group(text: str, start: int, end: int) -> bool:
 
 
 def _iter_hint_groups(text: str) -> Iterator[_HintGroup]:
-    """Yield every valid ``<lead><open><bracket><close><trailing>`` group."""
+    """Yield every valid ``<lead><open><bracket><close><trailing>`` group, in text order.
+
+    Scans *text* for each delimiter pair of :data:`HINT_BRACKET_PAIRS`,
+    pairing each opening delimiter with the next closing one. A group is
+    kept when its bracket holds neither delimiter of its pair, it is not
+    enclosed by another delimiter pair (:func:`_is_inside_outer_group`),
+    and both its lead (all text before it) and its bracket are non-blank.
+    """
     groups: list[_HintGroup] = []
     for open_char, close_char in HINT_BRACKET_PAIRS:
         search_from = 0
@@ -309,7 +316,15 @@ def _terminal_group(text: str) -> "_HintGroup | None":
 
 
 def _exact_group_hint(group: _HintGroup, msgid: str) -> "TerminalHint | None":
-    """Classify exact full-source or source-fragment matches for one group."""
+    """Classify exact full-source or source-fragment matches for one group.
+
+    In order: the bracket equals *msgid* (English bracket), the lead equals
+    *msgid* (English lead, as in a glossary term), or the bracket equals a
+    word-bounded fragment of *msgid* (English bracket whose source is that
+    fragment). Comparison is :func:`matches_msgid`.
+
+    :returns: an exact :class:`TerminalHint`, or ``None``.
+    """
     if matches_msgid(group.bracket, msgid):
         return TerminalHint(
             lead=group.lead,
@@ -342,7 +357,15 @@ def _exact_group_hint(group: _HintGroup, msgid: str) -> "TerminalHint | None":
 def _near_miss_group_hint(
     group: _HintGroup, msgid: str, near_miss_ratio: float
 ) -> "TerminalHint | None":
-    """Classify the accepted near-miss path for one group."""
+    """Classify the accepted near-miss path for one group.
+
+    Scores the bracket and the lead against *msgid* with :func:`similarity`;
+    a side that contains a delimiter scores 0. The bracket wins ties. The
+    better side is accepted when its ratio reaches *near_miss_ratio*.
+
+    :returns: a :class:`TerminalHint` with ``exact=False`` and *msgid* as its
+        source, or ``None`` when neither side comes close.
+    """
     bracket_ratio = (
         0.0 if _contains_delimiter(group.bracket) else similarity(group.bracket, msgid)
     )
@@ -488,7 +511,20 @@ def _make_record(
     context: ExtractionContext,
     is_glossary: bool = False,
 ) -> RepeatableRecord:
-    """Build a single record (ordinal is assigned later by the caller)."""
+    """Build a single record (ordinal is assigned later by the caller).
+
+    The source path comes from the context's mapper, the line from the node
+    (or the unknown-line sentinel), the section id from the nearest
+    enclosing identified section, and the page from the context.
+
+    :param node: the doctree node the record describes.
+    :param msgid: the source message.
+    :param msgstr: the translation, ``""`` when untranslated.
+    :param tagname: the record's tag (the node's, or ``toctree``).
+    :param context: the document's extraction context.
+    :param is_glossary: whether the node is a glossary term.
+    :returns: a :class:`RepeatableRecord` with ordinal 0.
+    """
     return RepeatableRecord(
         docname=context.docname,
         source_path=context.rel_source(node.source, context.docname),
@@ -535,7 +571,14 @@ def _shown_text(node: nodes.Element, label: str) -> str:
 def _direct_node_drafts(
     doctree: nodes.document, context: ExtractionContext
 ) -> Iterator[RepeatableRecord]:
-    """Yield records for allowlisted TextElement nodes via extract_messages."""
+    """Yield records for allowlisted TextElement nodes via extract_messages.
+
+    A title Sphinx generates in the target language (``_GENERATED_TITLES``)
+    is recorded under its English label as msgid, with the text the page
+    shows as msgstr (``""`` when that is the English label). Other nodes
+    keep their source msgid and :func:`node_msgstr`. Only messages
+    :func:`is_repeatable_message` accepts are yielded, with ordinal 0.
+    """
     for node, msgid in extract_messages(doctree):
         label = _generated_label(node)
         if label is not None:

@@ -33,6 +33,7 @@ _logger = _get_logger(__name__)
 
 
 def debug_log(message: str, *args: object, **_kw: object) -> None:
+    """Log *message* %-formatted with *args* at debug level; keyword arguments are ignored."""
     _logger.debug(message, *args)
 
 
@@ -55,6 +56,7 @@ RESERVED_CPUS = 2
 
 
 def _n_workers() -> int:
+    """Number of search partitions: the CPU count less two, at least one."""
     return max(1, (os.cpu_count() or FALLBACK_CPU_COUNT) - RESERVED_CPUS)
 
 

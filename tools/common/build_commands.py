@@ -165,6 +165,7 @@ def smart_mo_argv(config: MultiLanguageBuildConfig, code: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 def _sphinx_common_tail(config: MultiLanguageBuildConfig, code: str, jobs: str | None = None) -> list[str]:
+    """The options every Sphinx command of *code* ends with: jobs, ``language`` and the doctree folder."""
     record = config.for_language(code)
     return [
         SphinxOption.JOBS, config.jobs if jobs is None else jobs,
@@ -182,7 +183,16 @@ def sphinx_build_argv(
     tags: Sequence[str] = (),
     jobs: str | None = None,
 ) -> list[str]:
-    """One-shot ``sphinx-build`` for one language."""
+    """One-shot ``sphinx-build`` for one language.
+
+    Builds *code*'s output folder from the source folder with the configured
+    builder, then the common tail (jobs, language, doctrees). *quiet* adds
+    ``-q``; otherwise the configured verbosity adds ``-v``. Each of *tags*
+    becomes ``-t <tag>``, and *filenames* (when given) restrict the build to
+    those sources. *jobs* overrides the configured job count. The
+    executable is the project's ``.venv`` one when present
+    (:func:`find_executable`). Nothing is run.
+    """
     record = config.for_language(code)
     argv = [
         find_executable(SPHINX_BUILD, config.project_root),
@@ -208,7 +218,16 @@ def autobuild_argv(
     port: int,
     open_browser: bool,
 ) -> list[str]:
-    """``sphinx-autobuild`` for one language (live rebuild + its own server)."""
+    """``sphinx-autobuild`` for one language (live rebuild + its own server).
+
+    The pre-build step is this language's ``smart_mo_compile`` command
+    (:func:`smart_mo_argv`), shell-quoted. Watched folders are the
+    language's own plus the configured extra ones (relative to the project
+    root); ignore patterns, host, *port* and delay come from the
+    configuration. *open_browser* adds ``--open-browser``. The Sphinx
+    arguments follow, with the common tail and ``-v`` when verbose. Nothing
+    is run.
+    """
     record = config.for_language(code)
     runtime = config.runtime_projection()
     argv = [
@@ -249,7 +268,11 @@ def autobuild_port(config: MultiLanguageBuildConfig, code: str) -> int:
 # ---------------------------------------------------------------------------
 
 def index_builder_argv(config: MultiLanguageBuildConfig, code: str) -> list[str]:
-    """PO-driven search index for one translated language."""
+    """PO-driven search index for one translated language.
+
+    Raises ``ValueError`` for a language without a PO catalogue (English,
+    whose index Sphinx builds).
+    """
     record = config.for_language(code)
     if not record.is_translated:
         raise ValueError(f"{code!r} has no PO catalogue; the English index is built by Sphinx")

@@ -61,6 +61,15 @@ def reset_navigation_cache(app) -> None:
 
 
 def _mark(node, hint):
+    """Wrap *node*'s children in one inline marker that carries *hint*'s provenance.
+
+    The marker's ``NodeKey.HINT`` attribute holds the HTML attributes the
+    translator writes: the bracketed text including both delimiters, its
+    start offset in UTF-16 code units (as the browser counts), the side whose
+    language the bracket holds (``native`` when the English text is the lead,
+    otherwise ``english``) and the source text the hint matched. Only plain
+    strings are stored, because doctrees are pickled. Mutates *node* in place.
+    """
     text = node.astext()
     start = len(hint.lead)
     end = start + len(hint.bracket) + _BRACKET_DELIMITERS
@@ -92,6 +101,16 @@ def _is_reading_label(hint):
 
 
 def _message_hint(node, msgid):
+    """Classify the reading hint of a translated *node* against its source *msgid*.
+
+    A msgid that contains a ``:kbd:`` role is matched on the label before
+    the role only (its trailing colon removed), so key names never stand for
+    the label; with no label there is no hint. Otherwise the whole msgid is
+    tried, and, for a node holding a reference, the visible label of an
+    explicit RST link msgid as a fallback.
+
+    Returns the :class:`~repeatable_extract.TerminalHint`, or ``None``.
+    """
     text = node.astext()
     label, shortcut, _ = msgid.partition(_KBD_ROLE_OPEN)
     if shortcut:
@@ -109,6 +128,17 @@ def _message_hint(node, msgid):
 
 
 def mark_document(doctree):
+    """Mark the reading hints of every translated short label in *doctree*.
+
+    Messages are visited innermost first, so the most specific translated
+    element is marked and its ancestors, which then hold a marker, are
+    skipped. A message is a candidate when its node is translated and is
+    either a short non-sentence paragraph or a repeatable message
+    (:func:`~repeatable_extract.is_repeatable_message`); it is marked only
+    when its hint reads as a label (an English bracket, or a native bracket
+    holding letters). Sets ``NodeKey.DOCUMENT_MARKED`` on the doctree so
+    ``doctree-resolved`` does not mark it again. Mutates *doctree* in place.
+    """
     # Prefer the most specific translated element when messages are nested.
     for node, msgid in reversed(list(extract_messages(doctree))):
         is_translated = node.get("translated") is True
@@ -125,7 +155,17 @@ def mark_document(doctree):
 
 
 def navigation_hints(app):
-    """Index only unambiguous navigation labels with translation provenance."""
+    """Index only unambiguous navigation labels with translation provenance.
+
+    Collects, from the REPEAT records stored on the environment, the titles
+    and toctree entries whose msgstr holds an opening bracket, keyed by the
+    normalized msgstr. A msgstr that more than one msgid translates to is
+    dropped. The result is cached on *app* together with the environment it
+    was built from, and reused while that environment is current; the
+    record handlers clear it (:func:`reset_navigation_cache`).
+
+    Returns a dict ``{normalized msgstr: msgid}``.
+    """
     env = app.builder.env
     cached = getattr(app, _NAVIGATION_CACHE_ATTR, None)
     is_cached_for_env = cached is not None and cached[0] is env
@@ -156,12 +196,29 @@ def _navigation_candidates(root, sources):
 
 
 def mark_navigation(root, sources):
+    """Mark the reading hints of the references and titles under *root*.
+
+    *sources* maps a normalized label to its msgid (:func:`navigation_hints`);
+    nodes that already hold a marker are skipped. Mutates *root* in place.
+    """
     for node, hint in _navigation_candidates(root, sources):
         _mark(node, hint)
 
 
 def install_navigation(app):
-    """Serialize provenance and carry it through native navigation fragments."""
+    """Serialize provenance and carry it through native navigation fragments.
+
+    Once per builder (an attribute on the builder records it) and only for a
+    builder with ``render_partial``:
+
+    - registers a subclass of the builder's translator that writes a marked
+      inline node as a ``span`` with the hint's ``data-reading-hint*``
+      attributes; other inline nodes render natively;
+    - wraps ``builder.render_partial`` so a navigation fragment (compact
+      paragraph, bullet list, title or reference) that holds a known label is
+      deep-copied and marked before the native renderer sees it. The copy
+      keeps the environment's own nodes, which may persist, unmarked.
+    """
     builder = app.builder
     is_installed = getattr(builder, _INSTALLED_ATTR, False)
     renders_partials = hasattr(builder, "render_partial")
@@ -171,7 +228,9 @@ def install_navigation(app):
     native_translator = builder.get_translator_class()
 
     class ReadingHintTranslator(native_translator):
+        """The builder's translator, writing reading-hint markers as ``span`` elements."""
         def visit_inline(self, node):
+            """Open a marked inline as a ``span`` with its hint attributes; others render natively."""
             hint = node.get(NodeKey.HINT)
             if hint is None:
                 super().visit_inline(node)
@@ -179,6 +238,7 @@ def install_navigation(app):
                 self.body.append(self.starttag(node, "span", "", **hint))
 
         def depart_inline(self, node):
+            """Close the ``span`` of a marked inline; others render natively."""
             if NodeKey.HINT in node:
                 self.body.append("</span>")
             else:
@@ -189,6 +249,7 @@ def install_navigation(app):
     app.set_translator(builder.name, ReadingHintTranslator, override=True)
 
     def render_partial(node):
+        """Render *node* natively, after marking a copy of it when it is a navigation fragment with a label."""
         is_navigation_node = isinstance(
             node, (addnodes.compact_paragraph, nodes.bullet_list, nodes.title, nodes.reference))
         if is_navigation_node:

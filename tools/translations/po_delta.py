@@ -40,6 +40,7 @@ class CatalogueWithDuplicates(Catalog):
         self.headers = 0
 
     def __setitem__(self, msgid, message):
+        """Store *message*, counting header records and remembering keys Babel merges."""
         self.headers += msgid == ''
         key = self._key_for(msgid, message.context)
         if key in self._messages:
@@ -53,6 +54,11 @@ def _signature(message: Message):
 
 
 def _matched_prefix(old: bytes, new: bytes, old_start: int, new_start: int) -> int:
+    """Return the length of the common prefix of ``old[old_start:]`` and ``new[new_start:]``.
+
+    Binary search over ``bytes.startswith`` on a memory view, so long equal runs
+    are compared without copying.
+    """
     known, limit = 0, min(len(old) - old_start, len(new) - new_start)
     view = memoryview(old)
     while known < limit:
@@ -70,6 +76,12 @@ def _is_within_bound(begin: int, diff: int, end: int) -> bool:
 
 
 def _forms(translation: bytes):
+    """Return the plural slot sequence of a canonical translation block.
+
+    Every line must be a ``msgstr`` or ``msgstr[n]`` line or a quoted continuation
+    of one. The result is ``[None]`` for a singular or ``[0, 1, ...]`` for plural
+    forms. Raises :class:`Unsupported` for any other layout or an empty block.
+    """
     forms = []
     for line in translation.splitlines():
         value = _VALUE.fullmatch(line)
@@ -90,6 +102,7 @@ def _forms(translation: bytes):
 
 @dataclass(frozen=True)
 class Change:
+    """One accepted record change: its Babel key and the message before and after."""
     key: str | tuple[str, str]
     before: Message
     after: Message
@@ -97,6 +110,7 @@ class Change:
 
 @dataclass(frozen=True)
 class Delta:
+    """The changes from *baseline* bytes to *source* bytes, as proved by :meth:`CatalogueState.inspect`."""
     baseline: bytes
     source: bytes
     changes: tuple[Change, ...]
@@ -104,13 +118,24 @@ class Delta:
 
 @dataclass
 class CatalogueState:
+    """The trusted catalogue generation: its bytes, header block and strictly parsed Babel catalogue.
+
+    Not thread-safe; one owner inspects and accepts generations in order.
+    """
     source: bytes
     header: bytes
     catalog: CatalogueWithDuplicates
 
     @classmethod
     def load(cls, source: bytes):
-        """Pay the complete strict parsing cost at initialization only."""
+        """Parse *source* completely and strictly once, returning the initial state.
+
+        Pays the complete strict parsing cost at initialization only; later
+        generations are recognized record by record (:meth:`inspect`). The header
+        block (up to the first blank line, at most 256 KiB) must use LF line ends,
+        declare UTF-8, be the only header and have an empty ``msgid``. Raises
+        :class:`Unsupported` otherwise, and Babel's own errors on an invalid file.
+        """
         end = source.find(_SEPARATOR)
         has_bounded_header = 0 <= end <= _MAX_RECORD_BYTES
         has_lf_header = has_bounded_header and _CR not in source[:end]
@@ -126,7 +151,19 @@ class CatalogueState:
         return cls(source, source[:end], catalog)
 
     def inspect(self, current: bytes) -> Delta | None:
-        """Prove that only existing records' translation values are different."""
+        """Prove that only existing records' translation values differ in *current*; return the changes.
+
+        Returns ``None`` when *current* equals the trusted bytes. Otherwise walks both
+        byte strings, skipping equal runs, and inspects each differing record in
+        isolation (:meth:`_inspect_record`): a record is the bytes between blank-line
+        separators, at most 256 KiB, at the same offset in both versions. The header
+        and the first separator must be unchanged, no record may be added or removed,
+        at most :data:`MAX_CHANGES` records may change and each identity at most once.
+
+        Raises :class:`Unsupported` whenever the change is not of that shape; the
+        caller then falls back to the complete parser. The state is not changed: the
+        caller calls :meth:`accept` after committing its work.
+        """
         old = self.source
         if old == current:
             return None
@@ -171,6 +208,15 @@ class CatalogueState:
         return Delta(old, current, tuple(changes))
 
     def _inspect_record(self, before, after) -> Change:
+        """Return the :class:`Change` of one record whose translation lines alone changed.
+
+        Both versions must have the same line count, identical bytes up to the first
+        ``msgstr`` line (identity, references, comments, flags), and the same plural
+        slot layout. The old version must parse to exactly the unique message the
+        trusted catalogue holds for that key, and the new one must keep its msgid and
+        context. The new message takes the trusted message's line number. Raises
+        :class:`Unsupported` otherwise.
+        """
         has_uncertain_boundary = any(_SEPARATOR in value or _CR in value for value in (before, after))
         if has_uncertain_boundary:
             raise Unsupported('uncertain record boundaries')
@@ -196,6 +242,11 @@ class CatalogueState:
         return Change(key, accepted, candidate)
 
     def _parse_record(self, record: bytes) -> Message:
+        """Parse one record with Babel, prefixed by the trusted header so the charset applies.
+
+        Returns its single active message. Raises :class:`Unsupported` when Babel
+        rejects the record or it is not exactly one active, non-obsolete record.
+        """
         try:
             catalog = read_po(BytesIO(self.header + _SEPARATOR + record), charset=self.catalog.charset,
                               abort_invalid=True)
@@ -208,7 +259,13 @@ class CatalogueState:
         return messages[0]
 
     def accept(self, delta: Delta):
-        """Advance the trusted generation after the caller commits its work."""
+        """Advance the trusted generation after the caller commits its work.
+
+        *delta* must have been inspected against this exact generation (same source
+        object and the same message objects); otherwise :class:`Unsupported` is
+        raised and nothing changes. The changed messages replace the trusted ones in
+        the catalogue and the trusted bytes become ``delta.source``.
+        """
         is_stale = self.source is not delta.baseline or any(
             self.catalog._messages.get(change.key) is not change.before for change in delta.changes
         )

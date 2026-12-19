@@ -16,6 +16,14 @@ PACKAGES = {'sphinx': 'themes/basic/static',
 
 
 def package_roots():
+    """Return the static directories of the installed theme packages, in :data:`PACKAGES` order.
+
+    Each package is located with :func:`importlib.util.find_spec`, without importing it;
+    the result is ``<package directory>/<relative static path>``, resolved. The directories
+    are not checked for existence here (:func:`collect` does that).
+
+    Raises ``ValueError`` when a package of :data:`PACKAGES` is not installed or has no origin.
+    """
     result = []
     for name, rel in PACKAGES.items():
         spec = importlib.util.find_spec(name)
@@ -26,6 +34,17 @@ def package_roots():
 
 
 def collect(roots):
+    """Merge the static files of *roots* into one ``{relative POSIX name: source Path}`` map.
+
+    Roots are read in order with :func:`resources.images.inventory` (paths kept, hidden files
+    skipped). Names that Sphinx generates per language or that are template sources
+    (:func:`is_generated_or_template`) are left out. A name may appear only once across all
+    roots, compared case-insensitively: a later root never overrides an earlier one.
+
+    Raises ``ValueError`` when a root is not a directory, when two roots provide the same name
+    (ignoring case), or, from ``inventory``, when a source is a symbolic link or two names in one
+    root differ only by case. Reads the file system only.
+    """
     result = {}
     folded = {}
     for root in roots:
@@ -47,6 +66,13 @@ def is_generated_or_template(name):
 
 
 def validate_names(files):
+    """Check that the relative asset names in *files* can be laid out in one directory tree.
+
+    Every name must be relative, non-empty and free of ``..`` components. No two names, nor any
+    of their parent directories, may differ only by case, and no name may also be the parent
+    directory of another name. Returns ``None``; raises ``ValueError`` on the first violation.
+    *files* must support ``in`` for POSIX names (a set or dict).
+    """
     seen = {}
     for name in files:
         p = Path(name)
@@ -63,6 +89,11 @@ def validate_names(files):
 
 
 def real_dir(path):
+    """Ensure *path* is a real directory, creating it (not its parents) when absent.
+
+    Raises ``ValueError`` when *path* is a symbolic link (even to a directory) or an existing
+    non-directory.
+    """
     is_other_than_directory = path.exists() and not path.is_dir()
     if path.is_symlink() or is_other_than_directory:
         raise ValueError(f'Expected real directory: {path}')
@@ -70,7 +101,23 @@ def real_dir(path):
 
 
 def reconcile(dst, desired, *, preserve=()):
-    """Only modify links in our marked preview; never follow a directory link."""
+    """Make the directory *dst* contain exactly the links described by *desired*.
+
+    Only modify links in our marked preview; never follow a directory link.
+
+    *desired* maps a child name either to a source ``Path`` (the child becomes a relative
+    symbolic link to it, through :func:`resources.images.set_link`, which replaces an existing
+    link atomically) or to a nested dict (the child becomes a real directory reconciled
+    recursively). Children of *dst* named in *preserve* are left untouched (top level only);
+    other undesired children are removed: links are unlinked, real directories are emptied of
+    links recursively and removed. A directory link that must become a real directory is
+    unlinked first, never followed.
+
+    Returns the number of links created, replaced or removed. Raises ``ValueError`` when a name is
+    both desired and preserved, or when a real (non-link) file is found where a link or nothing is
+    expected; the tree may then be partly reconciled. Takes no lock: not safe against concurrent
+    writers of *dst*.
+    """
     if set(desired) & set(preserve):
         raise ValueError("A generated file cannot also be a shared link")
     changed = 0
@@ -103,8 +150,22 @@ def reconcile(dst, desired, *, preserve=()):
 
 
 def link_tree(shared, sources, overrides):
-    """Collapse a complete shared subtree into one link when no override intersects it."""
+    """Build the *desired* tree for :func:`reconcile` from shared sources and per-language overrides.
+
+    Collapse a complete shared subtree into one link when no override intersects it.
+
+    *sources* and *overrides* are keyed by relative POSIX names; *sources* values are ignored
+    (every shared entry links to ``shared / name``), *overrides* values are the paths to link to
+    instead. A directory that contains an override is expanded into a nested dict, every other
+    entry links to *shared*. Returns the nested ``{name: Path | dict}`` map; pure, no file access.
+    """
     def walk(prefix):
+        """Return the desired map of the directory *prefix* (a tuple of name parts), recursively.
+
+        Each child name under *prefix* maps to its override path, to ``shared / name`` when it is
+        a shared file or a directory no override lies under, or else to the recursive map of
+        that directory.
+        """
         names = set(sources) | set(overrides)
         depth = len(prefix)
         children = {Path(n).parts[depth] for n in names

@@ -58,6 +58,13 @@ _logger = _get_logger(__name__)
 
 
 def debug_log(message: str, *args: object, **_kw: object) -> None:
+    """Log *message* % *args* at debug level through Sphinx's logger.
+
+    Args:
+        message: ``%``-style format string.
+        *args: Format arguments.
+        **_kw: Accepted for call compatibility and ignored.
+    """
     _logger.debug(message, *args)
 
 

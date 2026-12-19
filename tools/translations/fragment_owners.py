@@ -33,6 +33,12 @@ def _is_inside_source(path):
 
 
 def read(doctree_dir):
+    """Return the recorded fragment-owner map of a doctree directory, or ``None``.
+
+    The map is ``.included-source-owners.json`` (fragment path relative to the
+    source root -> sorted owner document names), as :func:`publish` writes it.
+    ``None`` when the file is missing, unreadable, not JSON, or not of that shape.
+    """
     try:
         state = json.loads((doctree_dir / FILENAME).read_text(encoding=FILE_ENCODING))
     except (OSError, ValueError):
@@ -43,7 +49,18 @@ def read(doctree_dir):
 
 
 def publish(app):
-    """Record Sphinx's actual dependencies after a successful HTML build."""
+    """Record Sphinx's actual dependencies after a successful HTML build.
+
+    For every found document, its non-RST dependencies inside the source
+    directory with a fragment suffix (``.frag``, ``.inc``, ``.txt``) are recorded
+    as owned by it. A fragment that the previous record listed, that is still
+    inside the source tree but no longer exists, keeps its previous owners that
+    are still found documents: a failed include open can make Docutils forget the
+    dependency, and the owners must reread it when it is restored.
+
+    Side effect: writes the map with :func:`common.durability.durable_json` into
+    ``app.doctreedir``, only when it differs from the recorded one.
+    """
     srcdir = Path(app.srcdir)
     owners = defaultdict(set)
     for doc, dependencies in app.env.dependencies.items():
@@ -78,11 +95,21 @@ def publish(app):
 
 
 def discover(srcdir):
-    """Find include owners for a cold standalone translated build."""
+    """Find include owners for a cold standalone translated build.
+
+    Used when no build has published the map (:func:`publish`). Scans every RST
+    file under *srcdir* for ``.. include::`` directives, recursively through
+    included files, and resolves arguments (a leading ``/`` is source-root
+    relative, as in Sphinx). Targets that resolve outside *srcdir* are ignored.
+    Returns, for every included non-RST file, the sorted names of the RST
+    documents that include it directly or through other included files.
+    Nothing is written.
+    """
     parents = defaultdict(set)
     visited = set()
 
     def scan(path):
+        """Record the include edges of *path* and scan each included file once."""
         is_scanned = path in visited
         if is_scanned or not path.is_file():
             return
@@ -100,6 +127,7 @@ def discover(srcdir):
         scan(source)
 
     def domains(path):
+        """Yield the RST documents that include *path*, directly or transitively."""
         seen = {path}
         queue = list(parents[path])
         while queue:

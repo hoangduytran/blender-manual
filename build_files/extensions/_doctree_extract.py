@@ -1,8 +1,8 @@
 """Shared doctree-extraction helpers for the Sphinx build extensions.
 
 Both ``search_index_builder`` (source language) and ``repeatable_builder``
-(translated languages) walk a resolved doctree, resolve deep-link anchors, map
-and map node source paths back to repo-relative RST paths. That common
+(translated languages) walk a resolved doctree, resolve deep-link anchors, and
+map node source paths back to repo-relative RST paths. That common
 machinery lives here so neither extension re-implements it and the two stay
 consistent.
 
@@ -81,6 +81,7 @@ def make_rel_source(srcdir: Path) -> RelSource:
     source_dir_name = srcdir.name      # "manual"
 
     def rel_source(source: "str | None", docname: str) -> str:
+        """Repo-relative POSIX path of *source*, or ``<srcdir-name>/<docname>.rst`` without one."""
         if source:
             try:
                 return Path(os.path.relpath(source, repo_root)).as_posix()

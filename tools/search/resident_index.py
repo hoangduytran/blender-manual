@@ -39,12 +39,17 @@ _SPAWN = "spawn"
 
 
 def _identity(record):
+    """Return the record's compiler message identity (its ``semantic_key``, or one derived from msgid/msgctxt)."""
     source = ((record.msgid, record.msgid_plural)
               if record.msgid_plural is not None else record.msgid)
     return record.semantic_key or message_key(source, record.msgctxt)
 
 
 def _plural_slots(value):
+    """Decode a compiler plural value (NUL then a JSON list of strings) into a tuple of forms.
+
+    Raises :class:`ValueError` if *value* is not in that form.
+    """
     if not value.startswith(_PLURAL_MARK):
         raise ValueError("Resident Find requires a compiler plural value")
     slots = json.loads(value.removeprefix(_PLURAL_MARK))
@@ -54,6 +59,23 @@ def _plural_slots(value):
 
 
 def _replace_values(identity, records, before, after):
+    """Return copies of *records* with the translation changed from *before* to *after*.
+
+    *records* are the resident views of one compiler message *identity*, in
+    their index order; the result has the same length and order.
+
+    For a singular message there must be exactly one record, holding *before*
+    under *identity*, and *after* must not be a plural value. For a plural
+    message *identity*, *before* and *after* are compiler plural values; the
+    records must be exactly the search views of *before*
+    (:func:`~common.semantic_identity.search_forms`), and each copy gets the
+    new form at its ``plural_index`` and the whole new ``msgstr_plural``. The
+    number of plural forms may not change. ``msgstr_stripped`` is recomputed.
+
+    Raises :class:`ValueError` for a fuzzy record, a value or identity in the
+    wrong form, a changed plural shape, or records that do not match the
+    compiler baseline. *records* themselves are not modified.
+    """
     if any(_FUZZY_FLAG in record.flags for record in records):
         raise ValueError("Resident Find cannot update a fuzzy baseline record")
     if all(record.msgid_plural is None for record in records):
@@ -89,6 +111,7 @@ def _replace_values(identity, records, before, after):
 
 
 def _is_pair(value):
+    """A two-item list (decoded JSON pair)."""
     return isinstance(value, list) and len(value) == _PAIR
 
 
@@ -101,6 +124,7 @@ def _is_singular_baseline(records, identity, before, after):
 
 
 def _is_plural_view(record, context, plural, forms):
+    """A plural search view of the message (*context*, *plural*) holding exactly *forms*."""
     return (type(record.plural_index) is int and record.msgctxt == context
             and record.msgid_plural == plural and record.msgstr_plural == forms)
 
@@ -114,6 +138,7 @@ def _is_location(location):
 
 
 def _location_counts(locations):
+    """Return a multiset of (path, line) locations; raise :class:`ValueError` if any is malformed."""
     are_locations = isinstance(locations, (list, tuple)) and all(_is_location(item) for item in locations)
     if not are_locations:
         raise ValueError("Invalid resident Find occurrence locations")
@@ -132,10 +157,12 @@ def _has_routes(record, routes):
 
 
 def _wants_results(ranges, request):
+    """True when there is something to search: partitions, a query and a positive limit."""
     return bool(ranges) and bool(request.query) and request.limit > 0
 
 
 def _records(chunks, chunk_size, start, stop):
+    """Yield the records at flat positions [*start*, *stop*) across fixed-size *chunks*."""
     first, offset = divmod(start, chunk_size)
     for number in range(first, (stop - 1) // chunk_size + 1):
         chunk = chunks[number]
@@ -145,6 +172,15 @@ def _records(chunks, chunk_size, start, stop):
 
 
 def _search(chunks, chunk_size, ranges, request, cached=None):
+    """Yield hit batches for *request*, one per non-empty partition in *ranges*.
+
+    Each partition ``(start, stop)`` is searched with
+    :func:`~search.index_searcher.search_batch` and a per-partition limit of
+    ``request.limit // len(ranges)`` (at least 1). Batches are truncated so
+    the total never exceeds ``request.limit``; iteration stops once it is
+    reached. With *cached* (a :class:`_RegexResults`), each partition is
+    searched through that cache instead.
+    """
     if not _wants_results(ranges, request):
         return
     limit = max(1, request.limit // len(ranges))
@@ -173,6 +209,12 @@ class _RegexResults:
         self._hits = 0
 
     def prepare(self, request, ranges, changed):
+        """Select *request* over *ranges* as the current query and drop results of *changed* chunks.
+
+        *changed* is the list of ``(chunk number, chunk)`` replacements just
+        received; cached slices of those chunks are invalidated for every
+        query.
+        """
         self._query = (request, ranges)
         if changed:
             changed_chunks = {number for number, _ in changed}
@@ -181,6 +223,13 @@ class _RegexResults:
                     self._hits -= len(self._entries.pop(key))
 
     def batch(self, chunks, chunk_size, start, stop, matcher):
+        """Return up to ``matcher[-1]`` hits from positions [*start*, *stop*), reusing cached slices.
+
+        Each chunk slice is searched once per query and kept in an LRU of at
+        most ``_MAX_CACHED_SLICES`` slices and ``_MAX_CACHED_HITS`` hits in
+        total; a slice with more hits than that is not cached. Not
+        thread-safe: it is used only inside the single regex worker process.
+        """
         limit = matcher[-1]
         hits = []
         first, offset = divmod(start, chunk_size)
@@ -210,7 +259,16 @@ class _RegexResults:
 
 
 def _regex_worker(connection, chunk_size):
-    """Keep private resident chunks and run Python regex outside the HTTP process."""
+    """Keep private resident chunks and run Python regex outside the HTTP process.
+
+    Entry point of the spawned worker process. It serves requests from
+    *connection* one at a time until the parent closes the pipe (EOF). Each
+    request is ``(chunk count, changes, ranges, request)``: *changes* replaces
+    the listed chunks (a different count starts a new set of chunks), then the
+    search runs through :class:`_RegexResults`. The reply is
+    ``(True, batches)`` or ``(False, message)`` for a ``ValueError`` or
+    ``RuntimeError`` raised by the search.
+    """
     chunks = []
     cached = _RegexResults()
     with connection:
@@ -243,6 +301,7 @@ class _RegexWorker:
         self._connection = None
 
     def _start(self):
+        """Spawn the worker process and keep the parent end of its pipe; caller holds the lock."""
         context = multiprocessing.get_context(_SPAWN)
         parent, child = context.Pipe()
         process = context.Process(target=_regex_worker, args=(child, self._chunk_size),
@@ -257,6 +316,10 @@ class _RegexWorker:
         self._process, self._connection = process, parent
 
     def _stop(self):
+        """Close the pipe and end the worker: join, then terminate, then kill; caller holds the lock.
+
+        The chunk record is cleared, so the next search sends every chunk again.
+        """
         if self._connection is not None:
             self._connection.close()
             self._connection = None
@@ -272,6 +335,7 @@ class _RegexWorker:
             self._chunks = ()
 
     def close(self):
+        """Stop the worker process, if any, under the worker lock."""
         with self._lock:
             self._stop()
 
@@ -279,6 +343,17 @@ class _RegexWorker:
         self.close()
 
     def search(self, chunks, ranges, request):
+        """Run *request* in the worker and return its list of hit batches.
+
+        Starts the worker on first use. Only chunks that are not the same
+        objects the worker already holds are sent (all of them when the chunk
+        count changed). Thread-safe: one search at a time, under a lock.
+
+        Raises :class:`TimeoutError` if the lock is not obtained within
+        ``_REGEX_TIMEOUT`` seconds or the worker does not answer in that time;
+        :class:`ValueError` with the worker's message for a failed search; and
+        re-raises ``EOFError``/``OSError`` after stopping a broken worker.
+        """
         if not self._lock.acquire(timeout=_REGEX_TIMEOUT):
             raise TimeoutError("The Find regex worker is busy")
         try:
@@ -315,6 +390,15 @@ class ResidentIndex:
     __slots__ = ("_language", "_chunks", "_positions", "_ranges", "_regex", "_chunk_size")
 
     def __init__(self, records: Iterable[SearchableRecord], language: str):
+        """Copy *records* into fixed-size tuple chunks and index them by compiler identity.
+
+        Each record is copied with fresh location, page, section-key and flag
+        lists, so later views never share mutable lists with the source index.
+        The records are also split into one search partition per worker
+        (:func:`~search.index_loader._n_workers`). *language* is the URL
+        prefix used to verify routes and anchors. The regex worker is created
+        but not started.
+        """
         self._language = language
         self._chunk_size = _CHUNK_SIZE
         self._regex = _RegexWorker(self._chunk_size)
@@ -346,7 +430,24 @@ class ResidentIndex:
         )
 
     def updated(self, changes: Iterable[Mapping]) -> ResidentIndex:
-        """Prepare changed values and verify every indexed document route."""
+        """Prepare changed values and verify every indexed document route.
+
+        Each row of *changes* is a compiler delta (``DeltaField`` keys):
+        identity, before and after values, owning documents and, optionally,
+        the expected occurrence locations. For every row the records of that
+        identity must exist, link exactly to the pages of the owning documents,
+        match the expected locations when given, and hold *before*
+        (:func:`_replace_values`).
+
+        Returns a new view that shares every unchanged chunk with this one and
+        replaces only the chunks with changed records, or ``self`` when there
+        is nothing to change. This view is never modified. The new view shares
+        the identity map, partitions and regex worker.
+
+        Raises :class:`ValueError` for a malformed or duplicated row, an
+        unknown identity, or records that disagree with the delta; nothing is
+        changed in that case.
+        """
         replacements = {}
         seen = set()
         for row in changes:
@@ -390,6 +491,10 @@ class ResidentIndex:
         return view
 
     def _anchors_for(self, records):
+        """Map each document of *records* to the set of its decoded, non-empty section anchors.
+
+        Raises :class:`ValueError` for a page that is not ``/<language>/...html``.
+        """
         anchors = defaultdict(set)
         prefix = f"/{self._language}/"
         for record in records:
@@ -405,7 +510,13 @@ class ResidentIndex:
         return {document: frozenset(values) for document, values in anchors.items()}
 
     def changed_anchors(self, changes: Iterable[Mapping]) -> dict[str, frozenset[str]]:
-        """Return changed records' anchors for validation against staged pages."""
+        """Return changed records' anchors for validation against staged pages.
+
+        Maps each document of the records named by the delta rows' identities
+        to its set of section anchors (see :meth:`_anchors_for`). Rows are not
+        validated here (that is :meth:`updated`); a row without an identity
+        raises :class:`KeyError`, an unknown identity :class:`ValueError`.
+        """
         records = []
         for row in changes:
             positions = self._positions.get(row[DeltaField.IDENTITY])
@@ -428,7 +539,14 @@ class ResidentIndex:
         self._regex.close()
 
     def search(self, request: SearchRequest) -> Iterator[list[SearchHit]]:
-        """Use the existing matcher, isolating arbitrary regex queries."""
+        """Use the existing matcher, isolating arbitrary regex queries.
+
+        Yields hit batches per partition, at most ``request.limit`` hits in
+        total. Plain searches run in this thread; regular expressions run in
+        the worker process (:class:`_RegexWorker`) so a pathological pattern
+        cannot block the HTTP process, and raise :class:`TimeoutError` past
+        the time limit.
+        """
         if not _wants_results(self._ranges, request):
             return
         if request.regex:

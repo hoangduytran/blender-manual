@@ -41,12 +41,31 @@ HEARTBEAT_COMMENT = b": heartbeat\n\n"
 
 
 class DomStreams:
+    """Server-Sent Event streams that tell browsers when a language's visible generation changes.
+
+    At most :data:`MAX_SUBSCRIBERS` streams run at once, each on its own thread of a dedicated
+    pool, so long-lived subscribers never occupy the request/Find workers. *state* is the
+    serving state (``livehtml.serving``): streams block in its ``wait_dom_generation`` /
+    ``wait_dom_generations`` and stop when its ``stop_dom_streams`` is called.
+    """
+
     def __init__(self, state):
         self.state = state
         self.slots = BoundedSemaphore(MAX_SUBSCRIBERS)
         self.pool = ThreadPoolExecutor(max_workers=MAX_SUBSCRIBERS, thread_name_prefix="manual-dom-sse")
 
     def attach(self, handler, language, previous):
+        """Answer an event-stream request on *handler* and, if a slot is free, start streaming.
+
+        Without a free slot the response is a short ``text/event-stream`` that only tells the
+        browser to retry after two seconds; returns ``False``. Otherwise the request socket is
+        duplicated (with a :data:`SEND_TIMEOUT_SECONDS` send timeout), the stream headers are
+        sent and :meth:`_stream` is submitted to the pool with the duplicate, so the handler can
+        finish its request; returns ``True``. *language* is a language code or
+        :data:`ALL_LANGUAGES`; *previous* is the generation the browser already has (ignored for
+        :data:`ALL_LANGUAGES`). On any exception the duplicate is closed, the slot released and
+        the exception re-raised.
+        """
         has_free_slot = self.slots.acquire(blocking=False)
         if not has_free_slot:
             handler.send_response(HTTPStatus.OK)
@@ -73,6 +92,15 @@ class DomStreams:
         return True
 
     def _stream(self, connection, language, previous):
+        """Pool thread: push generation changes to one subscriber until it or the server stops.
+
+        Sends the connected preamble, then loops: returns when the browser closed its end or the
+        serving state is stopping; otherwise waits up to :data:`GENERATION_WAIT_SECONDS` for a
+        newer generation and sends a ``generation`` (single language, with an ``id:`` the browser
+        sends back as ``Last-Event-ID``) or ``generations`` (all languages) event, or a heartbeat
+        comment after :data:`HEARTBEAT_SECONDS` without one. Socket errors end the stream
+        quietly. Always closes *connection* and releases the subscriber slot.
+        """
         try:
             with connection:
                 connection.sendall(CONNECTED_STREAM_PREAMBLE)
@@ -107,6 +135,7 @@ class DomStreams:
             self.slots.release()
 
     def close(self):
+        """Stop every stream and wait for the pool threads to finish (at most about one wait period)."""
         self.state.stop_dom_streams()
         self.pool.shutdown(wait=True)
 

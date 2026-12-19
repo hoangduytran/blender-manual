@@ -269,7 +269,15 @@ def document_records(app, docname: str, doctree):
 
 
 def on_build_finished(app, exception) -> None:
-    """Write the aggregated index once the build completes (source lang only)."""
+    """Write the aggregated index once the build completes (source lang only).
+
+    Skipped when the build failed, the builder is not HTML, the language is
+    a translation, or no records are stored. Flattens every document's
+    occurrences, aggregates them by message (:func:`aggregate`) and writes
+    ``SEARCH_INDEX_FILENAME`` in the output directory through
+    ``search.index_builder.write_index``: a temporary sibling, synced, then
+    renamed over the index. No lock is taken.
+    """
     writes_index = exception is None and is_html_builder(app) and _is_source_language(app)
     if not writes_index:
         return
@@ -286,6 +294,14 @@ def on_build_finished(app, exception) -> None:
 
 
 def setup(app):
+    """Set up ``native_index_entries`` and connect the record lifecycle handlers.
+
+    ``native_index_entries`` is set up from here rather than listed in
+    ``extensions``, so the configured list, and with it every pickled
+    environment, stays unchanged. Records are extracted at ``doctree-read``,
+    purged at ``env-purge-doc``, merged at ``env-merge-info`` and written at
+    ``build-finished``; parallel read and write are safe.
+    """
     # Native searchindex.js keeps every page's index entries on incremental
     # builds (a Sphinx 9.1 defect, see native_index_entries). Set up from here
     # so the configured extensions list, and with it every environment, stays.

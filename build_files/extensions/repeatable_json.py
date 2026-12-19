@@ -74,6 +74,7 @@ _TYPES = {name: _RECORD_TYPES[_HTML_PAGE if name == PAGE_FIELD else name] for na
 
 
 def _dumps(value) -> bytes:
+    """Canonical UTF-8 JSON bytes of *value* (sorted keys, compact, no ASCII escaping), newline-terminated."""
     return json.dumps(value, ensure_ascii=False, sort_keys=True,
                       separators=COMPACT_JSON_SEPARATORS).encode(_JSON_ENCODING) + b"\n"
 
@@ -112,6 +113,7 @@ def occurrence_ids(docname: str, records) -> list[str]:
 
 
 def _page(record: RepeatableRecord, language: str) -> str:
+    """The page of *record* without its ``/<language>/`` prefix; ``ValueError`` when it lacks that prefix."""
     prefix = f"/{language}/"
     if not record.html_page.startswith(prefix):
         raise ValueError(f"The page {record.html_page} of {record.docname} is not under {prefix}")
@@ -119,7 +121,19 @@ def _page(record: RepeatableRecord, language: str) -> str:
 
 
 def encode_document(docname: str, language: str, records) -> tuple[bytes, bytes]:
-    """``(English occurrence bytes, translation bytes)`` of *docname*'s records in *language*."""
+    """``(English occurrence bytes, translation bytes)`` of *docname*'s records in *language*.
+
+    Records are written in :func:`_source_order` with their
+    :func:`occurrence_ids`. The English file holds, per occurrence, the id
+    and the language-independent fields (the page without its language);
+    the translation file maps each id to its msgstr and traversal ordinal.
+    Both are canonical JSON (:func:`_dumps`), so equal records give equal
+    bytes.
+
+    Raises ``ValueError`` when a record belongs to another document, when a
+    page is not under ``/<language>/``, or when two occurrences share an id
+    or an ordinal.
+    """
     has_other_document = any(record.docname != docname for record in records)
     if has_other_document:
         raise ValueError(f"A record of another document cannot be stored under {docname}")

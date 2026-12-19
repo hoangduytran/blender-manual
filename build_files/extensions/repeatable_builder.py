@@ -95,8 +95,8 @@ _LOG_PREFIX = f"[{REPEATABLE_EXTENSION}]"
 _CONFIG_REBUILD_SCOPE = ""
 
 
-# After Sphinx's own doctree-read handlers (default 500 is later): records are
-# extracted from the translated doctree before other extensions annotate it.
+# Before handlers at the default priority 500 (a lower priority runs first): records
+# are extracted from the translated doctree before other extensions annotate it.
 _DOCTREE_READ_PRIORITY = 350
 
 
@@ -178,14 +178,26 @@ _LEGACY_MSGID_KEY = "msgid"
 
 
 class i18n_en_hint(nodes.inline):
+    """Legacy node of the former pill renderer (English bracket).
+
+    Kept only so doctrees pickled by that renderer still load; it renders
+    through :func:`visit_legacy_hint` as an ordinary reading-hint marker.
+    """
     pass
 
 
 class i18n_native_hint(nodes.inline):
+    """Legacy node of the former pill renderer (native bracket); see :class:`i18n_en_hint`."""
     pass
 
 
 def visit_legacy_hint(translator, node):
+    """Open a legacy hint node as a reading-hint ``span`` and write its opening bracket.
+
+    The node's text becomes the bracketed hint at offset 0; its side follows
+    the node class, and its source is the msgid the old renderer stored on it
+    (empty when none).
+    """
     is_native = isinstance(node, i18n_native_hint)
     translator.body.append(translator.starttag(node, "span", "", **{
         ReadingHintAttr.HINT: f"{HINT_OPEN_BRACKET}{node.astext()}{HINT_CLOSE_BRACKET}",
@@ -197,6 +209,7 @@ def visit_legacy_hint(translator, node):
 
 
 def depart_legacy_hint(translator, node):
+    """Write the closing bracket and close the ``span`` opened by :func:`visit_legacy_hint`."""
     translator.body.append(f"{HINT_CLOSE_BRACKET}</span>")
 
 
@@ -279,6 +292,13 @@ def on_env_merge_info(app, env, docnames, other) -> None:
 
 
 def on_doctree_resolved(app, doctree, docname):
+    """WRITE phase: mark the reading hints of a resolved translated doctree.
+
+    A doctree that does not carry the read-time mark
+    (``NodeKey.DOCUMENT_MARKED``) is marked now; then its references and
+    titles are marked from :func:`~reading_hint_metadata.navigation_hints`.
+    No-op outside a translated HTML build.
+    """
     if not _is_translated_html_build(app):
         return
     if not doctree.get(NodeKey.DOCUMENT_MARKED):
@@ -288,6 +308,7 @@ def on_doctree_resolved(app, doctree, docname):
 
 
 def on_builder_inited(app):
+    """Install the reading-hint translator and navigation wrapper on a translated HTML build."""
     if _is_translated_html_build(app):
         install_navigation(app)
 
@@ -518,7 +539,19 @@ def _write_text_atomic(text: str, path: Path) -> None:
 
 
 def setup(app):
-    """Register config values, the pill node, and the lifecycle handlers."""
+    """Register config values, the legacy hint nodes, and the lifecycle handlers.
+
+    The config values (``is_check_repeatable``, the retained
+    ``is_pilling_repeatable`` key and the artifact file names) have rebuild
+    scope "" or none, so changing them never re-reads or re-writes a page.
+    The legacy hint nodes keep doctrees of the former pill renderer loadable.
+    ``doctree-read`` runs at priority 350, before handlers at the default 500.
+
+    :param app: the Sphinx application.
+    :returns: the extension metadata; ``env_version`` invalidates environments
+        whose records predate the current record shape. Parallel read and
+        write are safe: records are merged at ``env-merge-info``.
+    """
     app.add_config_value(RepeatableConf.IS_CHECK.value, True, _CONFIG_REBUILD_SCOPE, [bool])
     # Retain the old configuration key for callers. Presentation is client-side.
     app.add_config_value(RepeatableConf.IS_PILLING.value, False, "", [bool])

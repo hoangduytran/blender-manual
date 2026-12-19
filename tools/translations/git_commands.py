@@ -48,6 +48,19 @@ def run_git(git_dir: Path, args: Sequence[str], *, work_tree: Path | None = None
 
     *args* starts with the subcommand (``args[0]``), which a failure message
     names. A failed command raises when *check* is true.
+
+    The command is ``git --git-dir <git_dir> [--work-tree <work_tree>]
+    -c <setting>... <args>``, run without a shell. *data* is sent on standard
+    input; *env* is merged over :func:`sanitized_git_env` (so a caller can
+    set ``GIT_INDEX_FILE`` and similar); *cwd* is the working directory.
+
+    Returns the :class:`subprocess.CompletedProcess` with ``stdout`` and
+    ``stderr`` captured as bytes, also for a failure when *check* is false.
+
+    Raises :class:`ValueError` when *args* is empty or starts with an option;
+    :class:`RuntimeError` with Git's standard error when the command fails and
+    *check* is true; :class:`subprocess.TimeoutExpired` after
+    :data:`GIT_TIMEOUT_SECONDS` (the child is killed).
     """
     starts_with_subcommand = bool(args) and not args[0].startswith(OPTION_PREFIX)
     if not starts_with_subcommand:

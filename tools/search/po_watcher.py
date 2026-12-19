@@ -88,6 +88,7 @@ _logger = _get_logger(__name__)
 
 
 def debug_log(message: str, *args: object, **_kw: object) -> None:
+    """Log *message* %-formatted with *args* at debug level; keyword arguments are ignored."""
     _logger.debug(message, *args)
 
 
@@ -102,7 +103,13 @@ _Snapshot = dict[str, tuple[str, list[str]]]
 # ---------------------------------------------------------------------------
 
 def _load_po_snapshot(po_path: Path) -> _Snapshot:
-    """Parse *po_path* into ``{msgid: (msgstr, [rst_rel_path, ...])}``."""
+    """Parse *po_path* into ``{msgid: (msgstr, [rst_rel_path, ...])}``.
+
+    Keyed by msgid alone: messages that differ only in context (or plural
+    form) overwrite each other, the last one read winning. Returns ``{}``
+    when the PO parser is unavailable or the file cannot be parsed (any
+    exception is logged at debug level and swallowed).
+    """
     if not _HAS_PO_PARSER or _read_po_file is None:
         return {}
     try:
@@ -179,7 +186,23 @@ def _rebuild_index(
     lang: str,
     cfg=None,
 ) -> None:
-    """Run ``index_builder.py`` as a child process (reads the PO directly)."""
+    """Run ``index_builder.py`` as a child process (reads the PO directly).
+
+    Parameters
+    ----------
+    po_path, rst_root, build_dir, lang
+        Used to build the command line only when no configuration is
+        available (standalone fallback: ``--po/--rst/--build/--lang``).
+    cfg
+        The resolved build configuration. When given (and
+        ``common.build_commands`` is importable), the command line and the
+        child environment come from ``build_commands`` and the path arguments
+        above are not used.
+
+    Blocks until the child exits. The exit status is not checked: a failed
+    rebuild leaves the previous index in place and is not reported to the
+    caller.
+    """
     if cfg is not None and _commands is not None:
         cmd = _commands.index_builder_argv(cfg, lang)
         env = _commands.child_environment(cfg, lang)
@@ -208,9 +231,25 @@ def _rebuild_html(
 
     Parameters
     ----------
+    project_root
+        Working directory of both child processes; also used to resolve the
+        configuration when *cfg* is ``None``.
+    build_dir
+        Not used; the output directory comes from the configuration.
+    po_path
+        The language's PO file; the rebuild is skipped when it is missing.
+    cfg
+        The resolved build configuration, or ``None`` to resolve it with
+        :func:`_config_for`. Without a configuration the rebuild is skipped
+        (logged at debug level).
     changed_rst_paths
         Non-empty set  → build only those RST files (e.g. ``snapping.rst``).
-        ``None`` or empty set → full incremental build.
+        ``None`` or empty set → full incremental build. Paths are relative
+        to the project root; files that no longer exist are left out.
+
+    Runs ``smart_mo_compile`` then ``sphinx-build`` with the commands and
+    environment from ``common.build_commands``, blocking until each exits.
+    Exit statuses are not checked.
     """
     if not po_path.exists():
         debug_log("[POWatcher] PO file missing, skipping HTML rebuild: %s", po_path)
@@ -299,6 +338,12 @@ class MultiPOWatcher(threading.Thread):
         rebuild_html: bool = True,
         build_config=None,
     ) -> None:
+        """Store the settings (see the class docstring) and discover the languages present now.
+
+        Discovery stats each PO and its search index and may parse PO files
+        for the initial snapshots (:meth:`_sync_langs`); the thread is not
+        started.
+        """
         super().__init__(name="MultiPOWatcher")
         self.project_root = project_root
         self.build_dir = build_dir
@@ -330,7 +375,14 @@ class MultiPOWatcher(threading.Thread):
         return found
 
     def _sync_langs(self) -> None:
-        """Add newly discovered languages to ``_langs``; ignore already-tracked ones."""
+        """Add newly discovered languages to ``_langs``; ignore already-tracked ones.
+
+        A new language whose PO is newer than its search index (or has no
+        index) gets ``last_mtime = 0.0`` and an empty snapshot, so the next
+        poll rebuilds it at once with a full HTML rebuild. Otherwise its
+        current mtime is recorded and its PO is parsed into the baseline
+        snapshot. Languages whose PO disappeared stay tracked.
+        """
         for lang, po_path in self._discover_po_files().items():
             if lang in self._langs:
                 continue  # already tracked
@@ -364,6 +416,12 @@ class MultiPOWatcher(threading.Thread):
 
     # ------------------------------------------------------------------
     def run(self) -> None:
+        """Poll every tracked language now, then every ``interval`` seconds, forever.
+
+        New languages are discovered before each later poll. Runs on this
+        daemon thread until the process exits; an exception raised by a poll
+        ends the thread.
+        """
         # First check fires immediately (no sleep) so startup-stale indexes
         # are rebuilt before the first user request, not up to `interval` s later.
         self._poll_all()
@@ -384,7 +442,17 @@ class MultiPOWatcher(threading.Thread):
             self._on_change(lang, state, mtime)
 
     def _on_change(self, lang: str, state: _LangState, new_mtime: float) -> None:
-        """Handle a detected PO mtime change for *lang*."""
+        """Handle a detected PO mtime change for *lang*.
+
+        Records *new_mtime*, re-parses the PO and diffs it against the previous
+        snapshot to find the changed RST files (``None`` when there is no
+        baseline or no difference, which means a full HTML rebuild). Then it
+        rebuilds the search index synchronously on this thread, calls
+        ``invalidate(lang)``, and, unless ``rebuild_html`` is False, starts a
+        daemon thread running :func:`_rebuild_html`. HTML rebuild threads are
+        not tracked: a new change can start one while an earlier one for the
+        same language is still running.
+        """
         state.last_mtime = new_mtime
         cfg = _config_for(self.project_root, lang, getattr(self, "build_config", None))
 

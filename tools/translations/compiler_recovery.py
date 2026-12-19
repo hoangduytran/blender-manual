@@ -53,6 +53,7 @@ def _root_identity(cfg):
 
 
 def _baseline_path(cfg, digest):
+    """Return the baseline archive path for SHA-256 *digest*; raise ``ValueError`` if it is not a hex digest."""
     is_digest = isinstance(digest, str) and _HEX.fullmatch(digest) is not None
     if not is_digest:
         raise ValueError('Invalid compiler recovery baseline name')
@@ -60,6 +61,12 @@ def _baseline_path(cfg, digest):
 
 
 def _regular_signature(path):
+    """Return the file stamp of *path*, requiring an owned regular file.
+
+    *path* itself must be a regular file (``lstat``, so not a symbolic link) and
+    must equal its resolved form, so no component of the path is a symbolic link
+    and the path is absolute. Raises ``ValueError`` otherwise.
+    """
     st = path.lstat()
     is_unlinked_regular_file = S_ISREG(st.st_mode) and path.resolve() == path
     if not is_unlinked_regular_file:
@@ -68,7 +75,14 @@ def _regular_signature(path):
 
 
 def seed_data(cfg):
-    """Capture the full legacy projection during ordinary watcher priming."""
+    """Capture the full legacy projection during ordinary watcher priming.
+
+    Reads ``cfg.cache_path`` and checks that its stamp did not change while it was
+    read. Returns ``(sha256_hex, stamp)``, the seed :func:`baseline` later uses to
+    archive that same inode by hard link instead of pickling the projection again.
+    Raises ``ValueError`` if the file is not an owned regular file or changed
+    during the read.
+    """
     target = cfg.cache_path
     signature = _regular_signature(target)
     body = target.read_bytes()
@@ -78,7 +92,22 @@ def seed_data(cfg):
 
 
 def baseline(cfg, token, cache, seed):
-    """Retain a verified legacy inode or install a new immutable projection."""
+    """Retain a verified legacy inode or install a new immutable projection.
+
+    Without a *seed*, *cache* is pickled and written (durable, atomic
+    :func:`common.durability.replace_file`) to
+    ``<language>.recovery-baseline-<sha256>.pkl`` unless that name already exists.
+    With a *seed* from :func:`seed_data`, the current projection file must still
+    have the seed's stamp; it is fsynced and hard-linked to the baseline name, and
+    the cache directory is synced. The archive is then checked: a hard link of the
+    seeded inode is accepted by identity, any other file must hash to the digest.
+
+    Returns the anchor record (digest, file stamp, *token* generation and raw
+    fingerprint) that :func:`extend` stores in the receipt. Raises ``ValueError``
+    when the projection changed or the archive does not match its checksum.
+    Callers hold the language lock (``cfg.lock_path``, as
+    ``pending_invalidations.render_lock`` takes it); nothing here locks.
+    """
     if seed is None:
         body = pickle.dumps(cache, protocol=pickle.HIGHEST_PROTOCOL)
         digest = _hash(body)
@@ -106,6 +135,17 @@ def baseline(cfg, token, cache, seed):
 
 
 def extend(cfg, token, previous, anchor, raw, edits, hashes, shards, generation):
+    """Append one generation to a recovery chain; return the new chain, or ``None`` when it would exceed its bound.
+
+    With *previous* ``None`` a new chain is started on *anchor* (from
+    :func:`baseline`) for this build root, language and *token* epoch. The new
+    frame records *generation*, the fingerprint before it (``token.fingerprint``),
+    the new raw fingerprint *raw*, the accepted *edits*, and for every rewritten
+    shard its semantic hash (from *hashes*) and the SHA-256 of its MO bytes (from
+    *shards*, document to bytes). The chain is limited to :data:`MAX_GENERATIONS`
+    frames and :data:`MAX_BYTES` of canonical JSON; the returned record carries a
+    checksum of that JSON. Pure: nothing is written.
+    """
     if previous is None:
         body = {RecoveryKey.VERSION: VERSION, RecoveryKey.ROOT: _root_identity(cfg),
                 RecoveryKey.LANGUAGE: cfg.language, RecoveryKey.EPOCH: token.epoch,
@@ -124,6 +164,7 @@ def extend(cfg, token, previous, anchor, raw, edits, hashes, shards, generation)
 
 
 def fingerprint(recovery):
+    """Return the search fingerprint of a receipt whose projection is the recovery chain *recovery*."""
     return FINGERPRINT_PREFIX + recovery[RecoveryKey.CHECKSUM]
 
 
@@ -135,7 +176,16 @@ def _is_recovery_receipt(receipt):
 
 
 def _chain_matches(cfg, receipt, recovery, checksum, encoded, state):
-    """Whether the recovery chain is intact and ends at the receipt's accepted generation."""
+    """Whether the recovery chain is intact and ends at the receipt's accepted generation.
+
+    *encoded* is the canonical JSON of *recovery* without its checksum. The chain
+    must fit :data:`MAX_BYTES`, hash to *checksum*, belong to this build root
+    (path, device, inode), language and pending epoch, hold 1 to
+    :data:`MAX_GENERATIONS` frames, and its last frame must be the compiled
+    generation and raw fingerprint of the pending *state* and of the receipt,
+    whose search fingerprint must name this chain. The checksum is checked first,
+    so a damaged record's other fields are never read.
+    """
     deltas = recovery[RecoveryKey.DELTAS]
     is_intact = len(encoded) <= MAX_BYTES and _hash(encoded) == checksum
     if not is_intact:
@@ -154,6 +204,12 @@ def _chain_matches(cfg, receipt, recovery, checksum, encoded, state):
 
 
 def _checked_chain(cfg, receipt):
+    """Return ``(anchor, baseline_path, deltas)`` of a receipt's verified recovery chain.
+
+    Requires a completed recovery generation, an intact pending state, a chain
+    that matches it (:func:`_chain_matches`) and an unchanged baseline file
+    (:func:`verify_baseline`). Raises ``ValueError`` otherwise.
+    """
     if not _is_recovery_receipt(receipt):
         raise ValueError('No completed compiler recovery generation')
     recovery = dict(receipt[FIELD])
@@ -168,6 +224,12 @@ def _checked_chain(cfg, receipt):
 
 
 def verify_baseline(cfg, anchor):
+    """Return the baseline archive path of *anchor* after checking its file stamp.
+
+    The stamp must equal the recorded one up to (not including) the change time:
+    creating or removing another hard link changes ``ctime`` without touching the
+    bytes. Raises ``ValueError`` if the file changed or is not an owned regular file.
+    """
     target = _baseline_path(cfg, anchor[RecoveryKey.DIGEST])
     # Creating/removing another hard link can change ctime without touching bytes.
     unchanged = IdentityField.CHANGED_NS
@@ -196,6 +258,13 @@ def _is_plural_translation(forms, form_count):
 
 
 def _entry_with_translation(entry, row):
+    """Return *entry* with the translation of change *row* applied.
+
+    The entry must still hold the row's ``before`` value and locations and must not
+    be fuzzy. A singular takes the decoded ``after`` string (non-empty); a plural
+    takes a JSON list of exactly as many forms as the entry has, at least one
+    translated. Raises ``ValueError`` otherwise. *entry* itself is not modified.
+    """
     is_singular = entry.msgid_plural is None
     current_value = message_value(entry.msgstr if is_singular else entry.msgstr_plural)
     current_locations = [list(location) for location in entry.locations]
@@ -217,6 +286,16 @@ def _entry_with_translation(entry, row):
 
 
 def _apply(frame, cache, positions):
+    """Apply one recovery *frame* to the unpickled projection *cache* in place.
+
+    Every change must name a new identity in this frame, keep the same owning
+    documents as the projection, and move the projection's current value
+    ``before`` to a different ``after``. The search entries and the old map are
+    updated, and the frame's shard proofs must cover exactly the owning documents;
+    their semantic hashes replace the projection's document hashes. *positions*
+    maps message keys to indexes in the search entries. Raises ``ValueError`` on
+    any mismatch, leaving *cache* partly updated (callers discard it).
+    """
     entries = cache[receipts.SEARCH_ENTRIES]
     old_map = cache[CacheKey.OLD_MAP]
     owners = set()
@@ -268,7 +347,20 @@ def _verify_shard_bytes(cfg, doc, digest):
 
 
 def replay(cfg, receipt, *, canonical=False):
-    """Read and verify the compact recovery data before admitting cache hits."""
+    """Rebuild the compiler projection of a recovery receipt, verifying every step.
+
+    Checks the chain (:func:`_checked_chain`), loads the pickled baseline after
+    verifying its SHA-256, requires the baseline's cache version, raw fingerprint
+    and layout fingerprint to match, then applies each delta in generation order
+    (:func:`_apply`). Each MO shard named by the consolidated proofs must still hold
+    the proven bytes (:func:`_verify_shard_bytes`). With *canonical* the semantic
+    hash is recomputed from the projected values; otherwise the receipt's semantic
+    fingerprint is used.
+
+    Returns the projection dict with its input, size, modification time and
+    fingerprints set from the receipt. Raises ``ValueError`` (or one of
+    :data:`REPLAY_ERRORS`) when anything does not verify; nothing is written.
+    """
     anchor, path, deltas = _checked_chain(cfg, receipt)
     payload = path.read_bytes()
     if _hash(payload) != anchor[RecoveryKey.DIGEST]:
@@ -318,7 +410,15 @@ REPLAY_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, Index
 
 
 def discard_superseded(cfg, active):
-    """Reachable baselines survive until the latest receipt has been synced."""
+    """Remove this language's baseline archives other than the one *active* references.
+
+    Reachable baselines survive until the latest receipt has been synced: callers
+    pass the chain of the durable receipt (or ``None`` to remove them all). Only
+    regular, non-link files whose names match the baseline pattern (including a
+    writer's temporary suffix) are removed; the cache directory is synced when
+    anything was removed. Callers hold the language lock (``cfg.lock_path``), because a
+    concurrent writer's temporary archive would also be removed.
+    """
     keep = _baseline_path(cfg, active[RecoveryKey.BASELINE][RecoveryKey.DIGEST]) if active else None
     changed = False
     prefix = f'{cfg.language}{_BASELINE_INFIX}'

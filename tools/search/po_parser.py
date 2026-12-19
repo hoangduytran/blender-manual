@@ -31,6 +31,7 @@ PLURAL_ID_INDEX = 1
 
 
 def _has_plural_id(message_id) -> bool:
+    """True for a Babel plural message id (a list or tuple with a plural form)."""
     return isinstance(message_id, (list, tuple)) and len(message_id) > PLURAL_ID_INDEX
 
 
@@ -48,7 +49,16 @@ def read_po_file(po_path: Path) -> list[POEntry]:
 
 
 def entries_from_catalog(catalog) -> list[POEntry]:
-    """Project an already-parsed catalogue into search records."""
+    """Project an already-parsed catalogue into search records.
+
+    *catalog* is any iterable of Babel messages (as returned by ``load_po``).
+    Messages with an empty id (the header) are skipped. For a plural message
+    ``msgid``/``msgstr`` hold the singular forms, ``msgid_plural`` the plural
+    id and ``msgstr_plural`` every translated form (``None`` becomes ``''``).
+    Location paths lose every leading ``.`` and ``/`` character (the
+    ``../../`` prefix of locale PO files); a missing line number becomes 0.
+    Flags are sorted. Returns the entries in catalogue order.
+    """
     entries: list[POEntry] = []
     for msg in catalog:
         if not msg.id:
