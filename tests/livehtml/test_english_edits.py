@@ -54,7 +54,8 @@ def test_a_language_that_needs_native_preparation_renders_natively(monkeypatch):
     def render(run):
         raise AssertionError('not rendered')
 
-    assert english_edits.publish_translation(Renderer(), ['a.rst'], render, object(),
+    pickled = SimpleNamespace(build=SimpleNamespace(environment_git_authoritative=False))
+    assert english_edits.publish_translation(Renderer(), ['a.rst'], render, pickled,
                                              hold=lambda: held.append(True)) is None
     assert held == []
 
@@ -71,16 +72,29 @@ def test_a_refused_or_failed_edit_renders_natively(prepared, failure):
     assert english_edits.publish_translation(renderer, ['a.rst'], render, object()) is None
 
 
-def test_no_translated_renderer_starts_under_authoritative_environment_git():
-    config = SimpleNamespace(environment_git_authoritative=True,
-                             for_language=lambda code: SimpleNamespace(is_translated=True))
+@pytest.mark.parametrize('pin, needed', [
+    (dict(kind='complete'), False),
+    (dict(kind='edit'), False),
+    (dict(kind='partial'), True),
+    (None, True),
+    (ValueError('damaged'), True),
+])
+def test_under_authoritative_git_only_a_complete_or_edit_pin_avoids_native_preparation(monkeypatch, pin, needed):
+    """T2: the renderer recovers the pinned environment; a guarded pickle without such a pin is prepared natively."""
+    def read_pin(cfg):
+        if isinstance(pin, Exception):
+            raise pin
+        return pin
 
-    class Launcher:
-        @property
-        def commands(self):
-            raise AssertionError('not started')
+    monkeypatch.setattr(environment_authority, 'needs_native_preparation', lambda cfg: True)
+    monkeypatch.setattr(environment_authority, 'read_pin', read_pin)
+    authoritative = SimpleNamespace(build=SimpleNamespace(environment_git_authoritative=True))
+    assert english_edits.needs_preparation(authoritative) is needed
 
-    assert english_edits.start(config, Launcher(), 'vi') is None
+
+def test_without_a_guard_or_pin_no_preparation_is_needed(monkeypatch):
+    monkeypatch.setattr(environment_authority, 'needs_native_preparation', lambda cfg: False)
+    assert english_edits.needs_preparation(SimpleNamespace(build=SimpleNamespace(environment_git_authoritative=True))) is False
 
 
 def test_a_baseline_is_refreshed_when_due_and_only_at_idle():

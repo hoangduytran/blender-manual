@@ -19,7 +19,14 @@ Order (``ENGLISH-RST.md`` §6):
 
 A failure or crash before step 3 leaves the environment's read time older
 than the source's modification time, so the next native build reads the
-page again. Every destination is checked against the revision it had when
+page again.
+
+Under authoritative environment Git (a translation, ENGLISH-RST §6h-4, T2)
+step 3 is a commit instead: the environment's new read time is committed
+to Git before any file is replaced, the native pickle is dropped, the files
+are replaced, and the receipt records the commit as an edit pin last
+(:class:`EnvironmentEdit`). Until then the receipt names the parent
+environment, whose read time is older than the source. Every destination is checked against the revision it had when
 staging began; a change meanwhile raises and nothing later is replaced.
 
 Anything the adapter refuses raises :class:`~translations.mihr_rst_edit.Refused`
@@ -29,6 +36,7 @@ before a file is written.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import pickle
@@ -42,6 +50,54 @@ from translations.mihr_authoritative import NATIVE_INDEX, gains_reading_hint, pi
 from translations.mihr_multi_render import NativeIndexUpdate
 from translations.mihr_rst_edit import Refused, paragraph_patches
 from translations.mihr_rst_index import resolve
+
+
+class EnvironmentEdit:
+    """An English edit's environment under authoritative environment Git (T2).
+
+    *parent* is the receipt pin the warm application's environment was
+    recovered from (``None``: the native pickle it loaded). The caller holds
+    the language's render lock from :meth:`check` to :meth:`acknowledge`.
+    """
+
+    def __init__(self, cfg, parent, token):
+        self.cfg, self.parent, self.token = cfg, parent, token
+
+    def check(self) -> None:
+        """Refuse before anything is committed when the edit pin could not be recorded."""
+        from translations.pending_invalidations import edit_pin_base_locked
+
+        try:
+            edit_pin_base_locked(self.cfg, self.token, self.parent)
+        except (RuntimeError, ValueError) as exc:
+            raise Refused(f'No edit pin can be recorded: {exc}') from exc
+
+    def sources(self, source: Path) -> dict:
+        from translations.mihr_reconciliation import source_versions
+
+        try:
+            name = source.relative_to(self.cfg.srcdir).as_posix()
+        except ValueError as exc:
+            raise Refused(f'{source} is outside the managed sources') from exc
+        return source_versions(self.cfg.srcdir, [name])
+
+    def commit(self, env, doc: str, environment: Path) -> dict:
+        from translations import environment_authority as authority
+        from translations.environment_git import for_language, native_signature
+
+        if self.parent is not None:
+            store, signature = authority.store_for_pin(self.cfg, self.parent), None
+        else:
+            store, signature = for_language(self.cfg.build, self.cfg.language), native_signature(environment)
+        authority.mark(environment.parent)
+        revision, _ = store.commit_authoritative(self.parent, signature, {doc: env.all_docs[doc]},
+                                                 compiler=authority.compiler_identity(self.token), serving=None)
+        return authority.make_pin(store, revision, self.token)
+
+    def acknowledge(self, pin: dict, sources: dict) -> dict:
+        from translations.pending_invalidations import record_edit_pin_locked
+
+        return record_edit_pin_locked(self.cfg, self.token, self.parent, pin, sources)
 
 
 @dataclass(frozen=True)
@@ -266,13 +322,15 @@ def _extracted(node):
 
 
 def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_capture.Capture,
-                 stage: Path, environment: Path) -> Published:
+                 stage: Path, environment: Path, edit: EnvironmentEdit | None = None) -> Published:
     """Publish *doc*'s change from *old* to *new* through the warm *app*.
 
     *old* is the capture of the source the cached doctree was read from: the
     environment's read time of *doc* must be later than its modification
     time. *new* is the current source. *stage* is an empty directory on the
-    output's device; *environment* is the pickled environment to replace.
+    output's device; *environment* is the pickled environment to replace,
+    or, with *edit*, the native pickle to drop once the environment is
+    committed to Git.
     """
     started = time.perf_counter()
     env = app.env
@@ -321,8 +379,10 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     targets = {'tree': Path(app.doctreedir) / f'{doc}.doctree', 'page': Path(builder_page(app, doc)),
                'index': out / NATIVE_INDEX, 'find': out / SEARCH_INDEX_FILENAME, 'environment': environment}
     before = {name: _stat(path) for name, path in targets.items()}
-    if before['tree'] is None or before['environment'] is None:
+    if before['tree'] is None or (before['environment'] is None and edit is None):
         raise Refused(f'{doc} has no cached doctree or environment')
+    if edit is not None:
+        edit.check()
 
     _stage(stage / 'tree', targets['tree'], lambda stream: pickle_doctree(tree, stream))
     serialized = (stage / 'tree').read_bytes()
@@ -342,11 +402,25 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     # after the capture has a later time, so Sphinx reads the page again
     # even after a crash. It is staged last and replaced last.
     record_publication(app, doc, new, pickle.loads(serialized))
-    _stage(stage / 'environment', environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
+    if edit is None:
+        _stage(stage / 'environment', environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
+    else:
+        # Read before the last check of the source: unchanged there, these
+        # are the versions of the published source.
+        sources = {doc: edit.sources(source)}
     if catalogue_capture.signature(source) != new.signature:
         raise Refused(f'{doc} changed while it was published')
     if catalogues and catalogue_versions(catalogues) != versions:
         raise Refused(f'The catalogue of {doc} changed while it was published')
+    if edit is not None:
+        if _stat(environment) != before['environment']:
+            raise Refused(f'The environment of {doc} changed while it was published')
+        pin = edit.commit(env, doc, environment)
+        # A native render must never load the parent environment once a
+        # page or doctree it describes has been replaced (as
+        # ``mihr_multi_render._publish_files``).
+        from translations.environment_authority import drop_native
+        drop_native(environment)
 
     _replace(stage / 'tree', targets['tree'], before['tree'])
     _replace(stage / 'page', targets['page'], before['page'])
@@ -356,8 +430,11 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         _replace(stage / 'find', targets['find'], before['find'])
     for directory in {targets['tree'].parent, targets['page'].parent, out}:
         fsync_directory(directory)
-    _replace(stage / 'environment', environment, before['environment'])
-    fsync_directory(environment.parent)
+    if edit is None:
+        _replace(stage / 'environment', environment, before['environment'])
+        fsync_directory(environment.parent)
+    else:
+        (stage / 'pin').write_text(json.dumps(edit.acknowledge(pin, sources)), encoding='utf-8')
     return Published(doc, len(patches), targets['page'].stat().st_size, index is not None,
                      (time.perf_counter() - started) * 1000)
 

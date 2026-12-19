@@ -260,6 +260,64 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
     return True
 
 
+def edit_pin_base_locked(cfg, token, parent):
+    """Check that an English edit may be pinned: the receipt, its base and its earlier sources (lock held).
+
+    *token* must be the acknowledged generation with nothing pending, and
+    the receipt must still name *parent*, the pin the edit's environment
+    was recovered from (``None``: the native environment, whose completed
+    pin is then the base). Raises otherwise.
+    """
+    from translations import environment_authority as authority
+
+    previous, state = _read(cfg)
+    if (token.language != cfg.language or token.epoch != state['epoch'] or token.documents
+            or state['pending'] or token.generation != state['compiled_generation']
+            or token.generation != state['rendered_generation']
+            or token.fingerprint != state['compiled_fingerprint']
+            or token.fingerprint != state['rendered_fingerprint']):
+        raise RuntimeError('An edit pin needs the acknowledged generation with nothing pending')
+    current = authority.receipt_pin(previous)
+    if not authority.same_pin(current, parent) or (current is not None and current.get('kind') not in (
+            authority.PIN_COMPLETE, authority.PIN_EDIT)):
+        raise RuntimeError('The environment pin changed since the edit started')
+    if current is None:
+        base = authority.completed_pin(previous)
+        if base is None:
+            raise RuntimeError('An edit of the native environment needs its completed pin')
+        return previous, base, {}
+    if current.get('kind') == authority.PIN_EDIT:
+        return previous, current['base'], current['sources']
+    return previous, dict(current, kind=authority.PIN_COMPLETE), {}
+
+
+def record_edit_pin_locked(cfg, token, parent, pin, sources):
+    """Record an English edit's environment commit for the acknowledged generation (lock held).
+
+    ENGLISH-RST §6h-4 (T2). An English edit keeps the compiler generation
+    and leaves nothing pending, so it is not an acknowledgement: *pin*
+    (``make_pin`` of the commit) is recorded as an edit pin under the
+    conditions of :func:`edit_pin_base_locked`. *sources* maps each edited
+    page to its source versions as published. Edits accumulate their
+    sources over one base; a catalogue generation replaces the edit pin
+    with a complete one.
+
+    The fragment base names the environment before the edit, so the next
+    catalogue generation renders natively and records a new one.
+    """
+    from translations.compiler_receipt import durable_json, receipt_path
+    from translations import environment_authority as authority
+
+    previous, base, earlier = edit_pin_base_locked(cfg, token, parent)
+    if not sources or not all(isinstance(versions, dict) and versions for versions in sources.values()):
+        raise ValueError('An edit pin needs the source versions of its pages')
+    previous[authority.RECEIPT_PIN] = dict(pin, kind=authority.PIN_EDIT, sources={**earlier, **sources}, base=base)
+    previous.pop(FRAGMENT_BASE, None)
+    authority.receipt_pin(previous)  # the record it writes must read back as valid
+    durable_json(receipt_path(cfg), previous)
+    return previous[authority.RECEIPT_PIN]
+
+
 def reopen_locked(cfg, documents):
     """Make *documents* pending again at the compiled generation (the caller holds :func:`render_lock`).
 

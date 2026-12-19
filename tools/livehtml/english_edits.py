@@ -52,18 +52,15 @@ def enabled(environ, *, mihr: bool, fast: bool) -> bool:
 def start(config, launcher, code: str):
     """A warm renderer of English edits for *code*, or None after reporting why not.
 
-    For a translated language it publishes only where the environment is the
-    pickle (increment T1 of ``ENGLISH-RST.md`` §6h); under authoritative
-    environment Git the language renders natively until increment T2.
+    For a translated language it publishes into the pickled environment
+    (increment T1 of ``ENGLISH-RST.md`` §6h) or, under authoritative
+    environment Git, commits the edit and records an edit pin (T2).
     """
     from common.constants import ENV_MIHR_FRAGMENT, ENV_SERVING_SOCKET
     from resources.managed_sphinx_hook import TARGETED_RESOURCES
     from translations.prewarmed_sphinx import EnglishRenderer
     from translations.render_acknowledgement import MIHR_DURABLE_RENDER
 
-    if config.for_language(code).is_translated and config.environment_git_authoritative:
-        print(f'STAGE6 English edits of {code} render natively under authoritative environment Git', flush=True)
-        return None
     try:
         environment = launcher.commands.child_environment(config, code)
         environment[TARGETED_RESOURCES] = '1'
@@ -100,6 +97,27 @@ def publish(renderer, sources, *, hold=None, before_ack=None):
     return 0
 
 
+def needs_preparation(shard_config) -> bool:
+    """Whether the language's environment must be prepared natively before an English edit.
+
+    Under authoritative environment Git the environment is the receipt pin's
+    (the renderer recovers it and verifies the pin again under the render
+    lock); only a guarded native pickle without a usable complete or edit
+    pin must be prepared.
+    """
+    from translations import environment_authority as authority
+
+    if not authority.needs_native_preparation(shard_config):
+        return False
+    if not shard_config.build.environment_git_authoritative:
+        return True
+    try:
+        pin = authority.read_pin(shard_config)
+    except (KeyError, ValueError):
+        return True
+    return pin is None or pin.get('kind') == authority.PIN_PARTIAL
+
+
 def publish_translation(renderer, sources, render, shard_config, *, hold=None):
     """Publish a one-page English edit to a translated language: 0 when published, None to render natively.
 
@@ -110,12 +128,10 @@ def publish_translation(renderer, sources, render, shard_config, *, hold=None):
     follows the language's Find update (``publish_search``), so the page and
     Find become visible together.
     """
-    from translations.environment_authority import needs_native_preparation
-
     if len(sources) != 1 or not sources[0].endswith(RST_SUFFIX):
         print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
         return None
-    if needs_native_preparation(shard_config):
+    if needs_preparation(shard_config):
         print(f'MIHR English edit not attempted: {renderer.code} needs native preparation', flush=True)
         return None
     if hold is not None:

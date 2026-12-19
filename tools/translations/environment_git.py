@@ -613,6 +613,11 @@ class EnvironmentGit:
         return self.store.refresh_pack_index(minimum_packs=minimum_packs)
 
 
+def native_signature(path: str | os.PathLike) -> list:
+    """The signature of a native environment pickle, as a baseline commit records it."""
+    return _stamp(Path(path))
+
+
 def for_language(config: object, code: str) -> 'EnvironmentGit':
     """Open the environment history of one language in the installation's MIHR repository."""
     return EnvironmentGit(config.path_for_private_git_livehtml, config.project_root, config.build_root, code)

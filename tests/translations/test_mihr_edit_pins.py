@@ -1,0 +1,297 @@
+"""English edits of a translation under authoritative environment Git: edit pins (ENGLISH-RST §6h-4, T2).
+
+An English edit keeps the compiler generation and leaves nothing pending.
+Its environment is committed to Git, the native pickle is dropped, the
+page, doctree and index are replaced, and the receipt records the commit
+as an edit pin last. The pin is used while its sources match; otherwise
+recovery starts from its base and native Sphinx reads the page again.
+Each case ends equal to a clean native build of the same sources.
+"""
+
+from dataclasses import replace
+import json
+import os
+import pickle
+import subprocess
+import sys
+import time
+
+import pytest
+
+from common.constants import (
+    ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
+)
+from common import build_commands
+from translations import catalogue_capture
+from translations import environment_authority as authority
+from translations.compiler_receipt import receipt_path
+from translations.pending_invalidations import FIELD, RenderTicket, edit_pin_base_locked, render_lock, ticket
+
+from test_mihr_multidoc_native import DISTINCT, NativeWorkspace, git_workspace
+from unittest.mock import patch
+
+UNTRANSLATED = 'An untranslated English paragraph.'
+EDITED = 'An untranslated English paragraph, now edited.'
+AGAIN = 'An untranslated English paragraph, edited twice.'
+CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
+REFUSED = 3
+
+_EDIT = '''
+import os
+from pathlib import Path
+import pickle
+import sys
+from tempfile import TemporaryDirectory
+from common.build_config import MultiLanguageBuildConfig
+from common.constants import ENV_BUILD_CONFIG
+from sphinx.application import Sphinx
+from sphinx.util.docutils import docutils_namespace, patch_docutils
+from translations import catalogue_capture
+from translations import environment_authority as authority
+from translations.mihr_english import EnvironmentEdit, publish_edit
+from translations.mihr_rst_edit import Refused
+from translations.pending_invalidations import render_lock, ticket_locked
+from translations.smart_mo_compile import ShardRunConfig
+
+config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
+lang = config.for_language('vi')
+cfg = ShardRunConfig.from_build_config(config, 'vi')
+doc, old, mode = sys.argv[1:4]
+seed = authority.read_pin(cfg)
+if mode == 'kill-before-commit':
+    EnvironmentEdit.commit = lambda *args: os._exit(83)
+elif mode == 'kill-before-receipt':
+    EnvironmentEdit.acknowledge = lambda *args: os._exit(83)
+
+
+class Recovered(Sphinx):
+    def _init_env(self, freshenv):
+        if seed is None:
+            return super()._init_env(freshenv)
+        env = authority.store_for_pin(cfg, seed).recover(seed['revision'])
+        env.setup(self)
+        self._fresh_env_used = False
+        return env
+
+
+with TemporaryDirectory(prefix='.english-edit-', dir=lang.doctree_dir) as stage, \\
+        patch_docutils(config.source_dir), docutils_namespace():
+    app = Recovered(config.source_dir, config.source_dir, lang.output_dir, lang.doctree_dir, 'html',
+                    confoverrides={'language': 'vi'}, parallel=1)
+    new = catalogue_capture.read(Path(app.env.doc2path(doc)))
+    try:
+        with render_lock(cfg):
+            edit = EnvironmentEdit(cfg, seed, ticket_locked(cfg))
+            publish_edit(app, doc, pickle.loads(Path(old).read_bytes()), new, Path(stage),
+                         lang.doctree_dir / 'environment.pickle', edit)
+    except Refused as exc:
+        print(f'refused: {exc}')
+        sys.exit(3)
+'''
+
+
+class EditWorkspace(NativeWorkspace):
+    __test__ = False
+    EXTRA = {'y': (UNTRANSLATED + '\n', {})}
+
+
+@pytest.fixture
+def pinned(tmp_path):
+    """A complete pin of a catalogue generation published through MIHR, with nothing pending."""
+    state = EditWorkspace()
+    with patch.dict(os.environ, {flag: '1' for flag in (
+        ENV_LIVEHTML_MIHR, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MARKERS, ENV_MIHR_MULTIDOC,
+    )}):
+        try:
+            state.setUp()
+            store, native = git_workspace(state)
+            assert authority.record_completed(state.cfg, store, store._head()) is not None
+            compiled = state.change({DISTINCT[0]: 'Đoạn đầu đã được dịch lại.'})
+            state.render('git-direct')
+            assert compiled.persist()
+            pin = authority.read_pin(state.cfg)
+            assert pin['kind'] == authority.PIN_COMPLETE and not native.exists() and not ticket(state.cfg).documents
+            state.scratch = tmp_path
+            yield state, store, native, pin
+        finally:
+            state.doCleanups()
+
+
+def receipt(state):
+    return json.loads(receipt_path(state.cfg).read_bytes())
+
+
+def save(state, old, new):
+    """The writer's save of y; returns the capture of the source before it (the warm renderer's)."""
+    source = state.src / 'y.rst'
+    captured = state.scratch / f'capture-{time.monotonic_ns()}'
+    captured.write_bytes(pickle.dumps(catalogue_capture.read(source)))
+    text = source.read_text(encoding='utf-8').replace(old, new, 1)
+    staged = source.with_suffix('.tmp')
+    staged.write_text(text, encoding='utf-8')
+    staged.replace(source)
+    time.sleep(CLOCK_TICK)  # LiveHTML reads a save after its debounce, past the racy window
+    return captured
+
+
+def edit(state, captured, mode='publish', status=0):
+    env = build_commands.child_environment(state.config, 'vi')
+    process = subprocess.run([sys.executable, '-B', '-c', _EDIT, 'y', str(captured), mode], env=env,
+                             capture_output=True, text=True)
+    state.log = process.stdout + process.stderr
+    assert process.returncode == status, state.log
+    return state.log
+
+
+def page(state):
+    return (state.record.output_dir / 'y.html').read_bytes()
+
+
+def published(state, native):
+    """Pages, doctrees, the native search index and the environment's read state."""
+    env = pickle.loads(native.read_bytes())
+    out, trees = state.record.output_dir, state.record.doctree_dir
+    return dict(
+        html={doc: (out / f'{doc}.html').read_bytes() for doc in ('x', 'y', 'z', 'w')},
+        doctrees={doc: pickle.loads((trees / f'{doc}.doctree').read_bytes()).pformat() for doc in ('y', 'z', 'w')},
+        titles={doc: env.titles[doc].astext() for doc in sorted(env.all_docs)},
+        search_index=(out / 'searchindex.js').read_bytes())
+
+
+def clean_native(state, native):
+    """The same sources and catalogue rendered by native Sphinx from nothing (the oracle)."""
+    state.config = replace(state.config, environment_git=False, environment_git_authoritative=False)
+    state.cfg = replace(state.cfg, build=state.config)
+    state.config.write_snapshots()
+    native.unlink()
+    for path in (*state.record.doctree_dir.glob('*.doctree'), *state.record.output_dir.glob('*.html'),
+                 state.record.output_dir / 'searchindex.js'):
+        path.unlink()
+    state.render(durable=False)
+    return published(state, native)
+
+
+def test_an_english_edit_is_committed_and_recorded_as_an_edit_pin(pinned):
+    state, store, native, parent = pinned
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    assert EDITED.encode() in page(state)
+    pin = authority.read_pin(state.cfg)
+    assert pin['kind'] == authority.PIN_EDIT and list(pin['sources']) == ['y']
+    assert pin['base'] == dict(parent, kind=authority.PIN_COMPLETE) and pin['compiler'] == parent['compiler']
+    store.verify_authoritative(pin)
+    assert not native.exists()
+    # The edit leaves the generation acknowledged and nothing pending.
+    state_after = receipt(state)[FIELD]
+    assert not state_after['pending'] and state_after['rendered_generation'] == state_after['compiled_generation']
+    assert pin['base']['revision'] in authority.protected_revisions(state.cfg)
+
+
+def test_a_native_render_after_the_edit_reads_nothing_again_and_equals_a_clean_build(pinned, capsys):
+    state, store, native, _ = pinned
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    state.render()
+    log = capsys.readouterr().out + state.log
+    assert 'edit pin materialized' in log and 'edit pin base materialized' not in log
+    assert '0 added, 0 changed, 0 removed' in state.log
+    assert published(state, native) == clean_native(state, native)
+
+
+def test_after_a_later_save_recovery_starts_from_the_base_and_reads_the_page_again(pinned, capsys):
+    state, store, native, _ = pinned
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    save(state, EDITED, AGAIN)  # not published: the renderer refused or the watcher stopped
+    state.render()
+    log = capsys.readouterr().out + state.log
+    assert "edit pin base materialized" in log and "pages read again: ['y']" in log
+    assert '0 added, 1 changed, 0 removed' in state.log
+    assert AGAIN.encode() in page(state)
+    assert published(state, native) == clean_native(state, native)
+
+
+def test_a_second_edit_accumulates_its_sources_over_the_same_base(pinned):
+    state, store, native, parent = pinned
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    first = authority.read_pin(state.cfg)
+    edit(state, save(state, EDITED, AGAIN))
+    second = authority.read_pin(state.cfg)
+    assert second['base'] == first['base'] and second['revision'] != first['revision']
+    assert second['sources']['y'] != first['sources']['y']
+    assert AGAIN.encode() in page(state)
+    state.render()
+    assert '0 added, 0 changed, 0 removed' in state.log
+    assert published(state, native) == clean_native(state, native)
+
+
+@pytest.mark.parametrize('mode', ['kill-before-commit', 'kill-before-receipt'])
+def test_a_kill_during_the_edit_leaves_the_parent_pin_and_native_sphinx_reads_the_page(pinned, mode, capsys):
+    state, store, native, parent = pinned
+    before = receipt(state)
+    edit(state, save(state, UNTRANSLATED, EDITED), mode, status=83)
+    assert receipt(state) == before and authority.read_pin(state.cfg) == parent
+    state.render()
+    log = capsys.readouterr().out + state.log
+    assert 'complete pin materialized' in log and '0 added, 1 changed, 0 removed' in state.log
+    assert EDITED.encode() in page(state)
+    assert published(state, native) == clean_native(state, native)
+
+
+def test_an_edit_is_refused_while_a_catalogue_generation_is_pending(pinned):
+    state, store, native, parent = pinned
+    state.change({DISTINCT[1]: 'Một thay đổi danh mục đang chờ.'})
+    pending = ticket(state.cfg)
+    files = {path: path.read_bytes() for path in state.record.output_dir.glob('*.html')}
+    captured = save(state, UNTRANSLATED, EDITED)
+    assert 'refused: No edit pin can be recorded' in edit(state, captured, status=REFUSED)
+    assert {path: path.read_bytes() for path in files} == files
+    assert authority.read_pin(state.cfg) is None or authority.read_pin(state.cfg) == parent
+    assert ticket(state.cfg) == pending
+
+
+def test_an_edit_pin_needs_the_acknowledged_generation(pinned):
+    state, store, native, parent = pinned
+    current = ticket(state.cfg)
+    older = RenderTicket(current.language, current.epoch, current.generation - 1, current.fingerprint, ())
+    with render_lock(state.cfg), pytest.raises(RuntimeError, match='acknowledged generation'):
+        edit_pin_base_locked(state.cfg, older, parent)
+    with render_lock(state.cfg), pytest.raises(RuntimeError, match='pin changed'):
+        edit_pin_base_locked(state.cfg, current, None)
+    with render_lock(state.cfg):
+        assert edit_pin_base_locked(state.cfg, current, parent)[1] == dict(parent, kind=authority.PIN_COMPLETE)
+
+
+def test_an_edit_pin_is_invalid_once_pages_are_pending(pinned):
+    """Read back with a pending generation, an edit pin no longer names the receipt's state."""
+    state, store, native, _ = pinned
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    state.change({DISTINCT[1]: 'Một thay đổi danh mục sau khi sửa.'})
+    with pytest.raises(ValueError, match='edit environment pin'):
+        authority.read_pin(state.cfg)
+
+
+def test_an_edit_of_the_native_environment_drops_it_and_takes_the_completed_pin_as_base(pinned, capsys):
+    """After a native render the pickle is the environment: the edit commits from its baseline."""
+    state, store, native, _ = pinned
+    state.render()  # native: the receipt pin is cleared and the pickle is authoritative again
+    assert authority.read_pin(state.cfg) is None and native.exists()
+    revision, _ = store.bootstrap(native)  # as the watcher does after a native render
+    completed = authority.record_completed(state.cfg, store, revision)
+    assert completed is not None
+    edit(state, save(state, UNTRANSLATED, EDITED))
+    pin = authority.read_pin(state.cfg)
+    assert pin['kind'] == authority.PIN_EDIT and pin['base'] == completed
+    assert not native.exists() and authority.guarded(state.record.doctree_dir)
+    save(state, EDITED, AGAIN)
+    state.render()
+    log = capsys.readouterr().out + state.log
+    assert 'edit pin base materialized' in log and '0 added, 1 changed, 0 removed' in state.log
+    assert published(state, native) == clean_native(state, native)
+
+
+def test_an_edit_of_the_native_environment_needs_its_completed_pin(pinned):
+    state, store, native, _ = pinned
+    state.render()
+    assert authority.read_pin(state.cfg) is None
+    files = {path: path.read_bytes() for path in (*state.record.output_dir.glob('*.html'), native)}
+    captured = save(state, UNTRANSLATED, EDITED)
+    assert 'needs its completed pin' in edit(state, captured, status=REFUSED)
+    assert {path: path.read_bytes() for path in files} == files

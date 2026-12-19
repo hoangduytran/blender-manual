@@ -16,6 +16,13 @@ RECEIPT_PIN = 'environment_git'
 # pin stale, recovers from Git instead of rebuilding the language.
 RECEIPT_COMPLETED = 'environment_git_completed'
 PIN_COMPLETE, PIN_PARTIAL = 'complete', 'partial'
+# An English edit published to a translation under authoritative environment
+# Git (ENGLISH-RST §6h-4, T2): the acknowledged generation with the edited
+# pages read again. Valid only while nothing is pending and its ``sources``
+# still match; otherwise recovery starts from its ``base`` (the complete or
+# completed pin it was committed from), and native Sphinx reads the edited
+# pages again because their sources are newer than the base's read times.
+PIN_EDIT = 'edit'
 GUARD_FILE = '.mihr-environment-git'
 NATIVE_SEED = 'BF_MIHR_GIT_NATIVE_SEED'
 
@@ -54,6 +61,17 @@ def receipt_pin(receipt):
                                              fingerprint=rendered['compiled_fingerprint'])
                  and bool(rendered['pending']) and pin.get('pending') == sorted(rendered['pending'])
                  and isinstance(pin.get('sources'), dict))
+    elif kind == PIN_EDIT:
+        identity = rendered_identity(rendered)
+        base = pin.get('base')
+        valid = (pin.get('compiler') == identity and not rendered['pending']
+                 and rendered['rendered_generation'] == rendered['compiled_generation']
+                 and isinstance(pin.get('sources'), dict) and bool(pin['sources'])
+                 and isinstance(base, dict) and base.get('kind') == PIN_COMPLETE
+                 and base.get('compiler') == identity
+                 and isinstance(base.get('revision'), str) and isinstance(base.get('parent'), str))
+        if valid:
+            EnvironmentGit._oid(base['revision'])
     else:
         valid = False
     if not valid:
@@ -127,6 +145,8 @@ def protected_revisions(cfg):
             continue
         if pin is not None:
             revisions.add(pin['revision'])
+            if pin.get('kind') == PIN_EDIT:
+                revisions.add(pin['base']['revision'])
     return revisions
 
 
@@ -203,6 +223,9 @@ def prepare_native(cfg):
             pin = read_pin(cfg)
             if pin is None:
                 raise ValueError('No valid receipt-pinned Git environment')
+            if pin.get('kind') == PIN_EDIT:
+                _materialize_edit(cfg, pin, path)
+                return json.dumps(_version(path))
             if pin.get('kind') == PIN_PARTIAL:
                 _verify_sources(cfg, pin)
             store = store_for_pin(cfg, pin)
@@ -231,6 +254,33 @@ def prepare_native(cfg):
         drop_native(path)
         print(f'MIHR Git environment requires a fresh native build for {cfg.language}: {reason}', flush=True)
         return None
+
+
+def verify_base(cfg, base):
+    """Verify an edit pin's base: a complete receipt pin, or a completed (native baseline) pin."""
+    store = store_for_pin(cfg, base)
+    if 'native_signature' in base:
+        store.verify_completed(base)
+    else:
+        store.verify_authoritative(base)
+    return store
+
+
+def _materialize_edit(cfg, pin, path):
+    """An edit pin while its sources match; otherwise its base (nothing is reopened: nothing was pending)."""
+    try:
+        _verify_sources(cfg, pin)
+        store = store_for_pin(cfg, pin)
+        store.verify_authoritative(pin)
+        store.materialize(pin['revision'], path)
+        print(f'MIHR Git environment edit pin materialized for {cfg.language}', flush=True)
+    except Exception as exc:
+        # The base predates the edit: native Sphinx reads the edited pages
+        # again, since their sources are newer than its read times.
+        store = verify_base(cfg, pin['base'])
+        store.materialize(pin['base']['revision'], path)
+        print(f'MIHR Git environment edit pin base materialized for {cfg.language} ({exc}); '
+              f'pages read again: {sorted(pin["sources"])}', flush=True)
 
 
 def _reopen_since_completed(cfg):
@@ -264,12 +314,12 @@ def _read_completed(cfg):
 
 
 def _verify_sources(cfg, pin):
-    """A partial pin is valid only for the source versions its eligible pages were rendered from."""
+    """A partial or edit pin is valid only for the source versions its pages were rendered from."""
     from translations.mihr_reconciliation import source_versions
 
     for doc, versions in pin['sources'].items():
         if versions and source_versions(cfg.srcdir, versions) != versions:
-            raise ValueError(f'The sources of {doc} changed after the partial environment pin')
+            raise ValueError(f'The sources of {doc} changed after the {pin.get("kind")} environment pin')
 
 
 def guard_sphinx(app, _config):

@@ -1089,6 +1089,62 @@ another. It must keep the single-owner rule of mihr.git maintenance.
      repository's protocol, so they go to its maintenance owner with this
      evidence. They are not made here.
 
+### 6h-5. T2 implemented: edit pins (LEDGER P98)
+
+As settled in §6h-4, with these specifics:
+
+- **Receipt:** `pending_invalidations.edit_pin_base_locked` checks, and
+  `record_edit_pin_locked` writes, `PIN_EDIT`. It requires the
+  acknowledged generation (compiled = rendered), nothing pending, an empty
+  ticket, and a receipt that still names the parent the edit started from.
+  The base is the parent complete pin, the parent edit pin's base (sources
+  accumulate), or, when the environment was the native pickle, the
+  completed pin. The fragment base is dropped, so the next catalogue
+  generation renders natively once and records a new one.
+- **Validation and recovery** (`environment_authority`): an edit pin is
+  valid only with nothing pending and a complete base for the same
+  identity. `prepare_native` uses it while its sources match; otherwise it
+  materializes the base, and native Sphinx reads the edited pages again.
+  Retention protects the base.
+- **Publication** (`mihr_english.EnvironmentEdit`, `publish_edit(edit=...)`):
+  1. check the pin can be recorded;
+  2. stage the doctree, page and index;
+  3. read the source versions, then check the source once more;
+  4. commit the new read time to Git (`commit_authoritative`; from the
+     native baseline when there is no pin);
+  5. drop the native pickle;
+  6. replace the doctree, page and index;
+  7. record the edit pin last.
+- **Lock:** the render lock is the one `i18n_shards._start_render` took for
+  the ticket. The fork keeps it, so the pin is recorded under the same lock
+  as its ticket. The first live run (run37) deadlocked by taking it again,
+  which the renderer's timeout ended. Native renders followed, and the
+  files were correct.
+- **Renderer:** under authoritative Git the warm renderer recovers the
+  receipt pin's environment, as the prewarmed translated renderer does. It
+  refuses to start with a partial pin, or with a guarded pickle that has no
+  pin. After each edit it continues from the pin the edit recorded.
+  `english_edits.needs_preparation` lets a complete or edit pin through.
+- **Tests:** `test_mihr_edit_pins.py` has 11 tests, each ending equal to a
+  clean native build:
+  - an edit is recorded as an edit pin;
+  - a native render afterwards reads nothing;
+  - a later save falls back to the base;
+  - two edits accumulate sources over one base;
+  - kills before the commit and before the receipt leave the parent pin;
+  - an edit is refused while a generation is pending;
+  - an older generation or a changed parent is refused;
+  - an edit pin is invalid once pages are pending;
+  - an edit of the native environment takes the completed pin as base and
+    drops the pickle, and is refused without one.
+  - Negative controls: without the source check, the later-save case
+    fails; without the drop, the native-environment case fails.
+- **Live (run38, Git-authoritative lane, `PAUSE=3`):** vi and fr publish
+  every round through edit pins, in 1.25-1.32 s (vi) and 1.45-1.50 s
+  (fr). The native renders of the same lane took about 4.8 s and 5.0 s in
+  run29/30. All 11 final files equal the reference. Each restore save,
+  back to translated text, is refused and recovers from the base.
+
 ## 7. Next increments
 
 

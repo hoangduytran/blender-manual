@@ -594,7 +594,7 @@ ENGLISH_REFUSED = 3
 ENGLISH_STAGE_PREFIX = '.english-edit-'
 # What ``mihr_english.publish_edit`` stages, and ``write_index``'s temporary
 # file: a leftover stage holds nothing else.
-_STAGED_NAMES = frozenset({'tree', 'page', 'index', 'find', 'environment'})
+_STAGED_NAMES = frozenset({'tree', 'page', 'index', 'find', 'environment', 'pin'})
 
 
 def english_stage_prefix() -> str:
@@ -647,9 +647,11 @@ class EnglishRenderer:
 
     For English this is the page's own edit (ENGLISH-RST.md §6). For a
     translated language it is the same edit seen through that language's
-    catalogue (§6g–6h, increment T1): it runs only where the environment is
-    the pickle (not authoritative environment Git), and through the render
-    ticket a translated build writes (``run``).
+    catalogue (§6g–6h), through the render ticket a translated build writes
+    (``run``). Where the environment is the pickle the edit replaces it
+    (T1); under authoritative environment Git the warm environment is the
+    receipt pin's, and the edit is committed and recorded as an edit pin
+    (T2, ``mihr_english.EnvironmentEdit``).
 
     The worker keeps, for each English page, the source bytes its cached
     doctree was read from (captured at start with a stable read, only for a
@@ -663,8 +665,6 @@ class EnglishRenderer:
                 or not config.translation.no_touch_rst or config.translation.force_rebuild
                 or config.for_language('en').is_translated):
             raise RuntimeError('The English renderer requires a local managed build')
-        if config.for_language(code).is_translated and config.environment_git_authoritative:
-            raise RuntimeError('English edits of a translation need environment pins (increment T2)')
         self.code = code
         self.doctree_dir = config.for_language(code).doctree_dir
         discard_stale_stages(self.doctree_dir)
@@ -763,14 +763,30 @@ class _EnglishInputs:
                 and tuple(map(_signature, self.paths)) == self.versions and threading.active_count() == 1)
 
 
-def _start_english(config, root, record, inputs, code='en'):
-    """The warm English application, checked against *inputs*."""
+def _start_english(config, root, record, inputs, code='en', cfg=None, seed=None):
+    """The warm English application, checked against *inputs*.
+
+    With *seed* (a receipt pin under authoritative environment Git) the
+    environment is recovered from Git, as the prewarmed translated renderer
+    does; the native pickle may then be absent.
+    """
     from sphinx.application import Sphinx
     from sphinx.environment import CONFIG_OK
     from resources.managed_sphinx_hook import warm_resources
     from livehtml.watcher import lock
+    from translations import environment_authority as authority
 
     class PreinitializedSphinx(Sphinx):
+        def _init_env(self, freshenv):
+            if seed is None:
+                return super()._init_env(freshenv)
+            store = authority.store_for_pin(cfg, seed)
+            store.verify_authoritative(seed)
+            recovered = store.recover(seed['revision'])
+            recovered.setup(self)
+            self._fresh_env_used = False
+            return recovered
+
         def _init_builder(self):
             self.builder.init()
 
@@ -778,7 +794,7 @@ def _start_english(config, root, record, inputs, code='en'):
                               record.doctree_dir, 'html', parallel=1,
                               confoverrides={'language': code, 'shared_assets_enabled': '0'},
                               tags=('shared_stage5d', 'shared_stage6'))
-    if (inputs.stamp is None or not inputs.current() or app.fresh_env_used
+    if ((inputs.stamp is None and seed is None) or not inputs.current() or app.fresh_env_used
             or app.env.config_status != CONFIG_OK):
         raise RuntimeError('The English renderer requires a current environment and a single thread')
     if 'repeatable_builder' in app.extensions:
@@ -789,7 +805,8 @@ def _start_english(config, root, record, inputs, code='en'):
     return app
 
 
-def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environment, proof=None) -> int:
+def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environment, proof=None,
+                             cfg=None, seed=None) -> int:
     """Publish *doc* in a fork, so a failure leaves this warm process unchanged: its status."""
     from livehtml.watcher import lock
     from translations.mihr_english import publish_edit
@@ -817,7 +834,10 @@ def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environme
             if proof is not None and app._translation_render_documents:
                 # A catalogue generation is pending: native Sphinx renders it.
                 raise Refused('A translation generation is pending')
-            published = publish_edit(app, doc, old, new, stage, environment)
+            if cfg is None:
+                published = publish_edit(app, doc, old, new, stage, environment)
+            else:
+                published = _publish_pinned(app, cfg, seed, proof, doc, old, new, stage, environment)
         print(f'MIHR English edit published {app.config.language} {doc}: {published.paragraphs} '
               f'paragraph(s), {published.milliseconds:.1f} ms', flush=True)
         status = 0
@@ -833,6 +853,24 @@ def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environme
         os._exit(status)
 
 
+def _publish_pinned(app, cfg, seed, proof, doc, old, new, stage, environment):
+    """An edit of a translation under authoritative environment Git (T2).
+
+    ``builder-inited`` (``i18n_shards._start_render``) took the language's
+    render lock and wrote the ticket under it; the fork keeps holding it
+    until it exits, so the edit pin is checked, committed and recorded
+    under the same lock as the ticket it names.
+    """
+    from translations.mihr_english import EnvironmentEdit, publish_edit
+    from translations.pending_invalidations import RenderTicket
+
+    if getattr(app, '_translation_render_lock', None) is None:
+        raise RuntimeError('An edit pin needs the render lock of its ticket')
+    fields = json.loads((Path(proof) / 'ticket.json').read_text(encoding='utf-8'))
+    fields['documents'] = tuple(fields['documents'])
+    return publish_edit(app, doc, old, new, stage, environment, EnvironmentEdit(cfg, seed, RenderTicket(**fields)))
+
+
 def _work_english(channel, code='en'):
     import sphinx
     from sphinx.util.docutils import docutils_namespace, patch_docutils
@@ -845,12 +883,21 @@ def _work_english(channel, code='en'):
     config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
     root = managed_root(config.project_root, config.build_root)
     record = config.for_language(code)
+    cfg = seed = None
     if record.is_translated and config.environment_git_authoritative:
-        raise RuntimeError('English edits of a translation need environment pins (increment T2)')
+        from translations import environment_authority as authority
+        from translations.smart_mo_compile import ShardRunConfig
+
+        cfg = ShardRunConfig.from_build_config(config, code)
+        seed = authority.read_pin(cfg)
+        if seed is not None and seed.get('kind') == authority.PIN_PARTIAL:
+            raise RuntimeError('A partial environment pin leaves pages pending')
+        if seed is None and authority.guarded(record.doctree_dir):
+            raise RuntimeError('The native environment awaits recovery')
     inputs = _EnglishInputs.of(config, root, record, code)
 
     with patch_docutils(config.source_dir), docutils_namespace(), channel.makefile('rb') as stream:
-        app = _start_english(config, root, record, inputs, code)
+        app = _start_english(config, root, record, inputs, code, cfg, seed)
         captures = _english_captures(app)
         if not inputs.current():
             raise RuntimeError('The English environment changed while its sources were captured')
@@ -871,7 +918,10 @@ def _work_english(channel, code='en'):
                 _send(channel, {'status': ENGLISH_REFUSED})
                 return
             status = _publish_english_in_fork(channel, app, root, doc, old, new, Path(request['stage']),
-                                              inputs.environment, request.get('proof'))
+                                              inputs.environment, request.get('proof'), cfg, seed)
+            if not status and cfg is not None:
+                # The next edit is committed from the pin this one recorded.
+                seed = json.loads((Path(request['stage']) / 'pin').read_text(encoding='utf-8'))
             _send(channel, {'status': status})
             if status:
                 return  # the watcher renders natively and starts a new renderer

@@ -614,6 +614,7 @@ build root `build/tests-t2`, medians of rounds 1 onward, visible ms:
 | 32 | `PAUSE=3` | one idle second | 479-505 | 1,042-1,154 | 1,218-1,387 | MIHR in every language |
 | 31 | `PAUSE=1` | one idle second | 2,540-2,574 | 4,812-4,937 | 4,991-5,129 | native |
 | 34 | `PAUSE=1` | 0.25 s gap (P94) | 1,283-1,592 | 2,849-3,139 | 3,030-3,321 | en and fr MIHR, vi native ("no captured source") |
+| 38 (Git-authoritative, edit pins, P98) | `PAUSE=3` | 0.25 s gap | 470-527 | 1,254-1,316 | 1,449-1,497 | MIHR in every language |
 
 `PAUSE` is the wait after every language is visible, so rounds are further
 apart than the pause. With saves about a second apart, the gap change helps
