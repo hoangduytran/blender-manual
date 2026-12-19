@@ -217,7 +217,11 @@ durability operation:**
    saves). Recorded, not built.
 6. A smaller environment representation (per-document environment data,
    or a binary delta between pickles) would be a new persistence format.
-   Not proposed without the owner's approval.
+   **Removed from the roadmap by the owner (2026-12-18 18:53 UTC):** MIHR
+   Git is the persistence infrastructure, and Sphinx's pickle stays the
+   environment representation. Only Git's own object writing, packing,
+   compaction and retention may be improved. The per-save storage overhead
+   is accepted until measurements show a genuine operational problem.
 
 ## 3. Increments
 
