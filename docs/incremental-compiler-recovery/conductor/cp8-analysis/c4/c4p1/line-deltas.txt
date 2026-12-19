@@ -1,0 +1,19 @@
+code_categories.py (commit 0f6c0f534 method) on a scratch git of HEAD 01123540e / c4p1a tree / c4p1b tree
+production
+  physical       39596 ->  39755 ( +159) ->  39968 ( +213)  total  +372
+  blank           5132 ->   5150 (  +18) ->   5179 (  +29)  total   +47
+  documentation   9057 ->   9141 (  +84) ->   9217 (  +76)  total  +160
+  comment         2316 ->   2328 (  +12) ->   2333 (   +5)  total   +17
+  docstring       6741 ->   6813 (  +72) ->   6884 (  +71)  total  +143
+  declaration     4949 ->   4971 (  +22) ->   5008 (  +37)  total   +59
+  headers         2227 ->   2236 (   +9) ->   2246 (  +10)  total   +19
+  executable     18231 ->  18257 (  +26) ->  18318 (  +61)  total   +87
+test_suite
+  physical       22421 ->  22765 ( +344) ->  23097 ( +332)  total  +676
+  blank           3274 ->   3341 (  +67) ->   3414 (  +73)  total  +140
+  documentation   1842 ->   1881 (  +39) ->   1924 (  +43)  total   +82
+  comment          503 ->    519 (  +16) ->    528 (   +9)  total   +25
+  docstring       1339 ->   1362 (  +23) ->   1396 (  +34)  total   +57
+  declaration     2777 ->   2812 (  +35) ->   2846 (  +34)  total   +69
+  headers         1532 ->   1564 (  +32) ->   1596 (  +32)  total   +64
+  executable     12996 ->  13167 ( +171) ->  13317 ( +150)  total  +321

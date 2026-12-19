@@ -1,0 +1,9 @@
+# Mutation proof, review C4p-1c F2/F3; detached worktree /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p1fix2/wt at 055f5e8cb with the new test file copied in
+2026-12-19T16:09:06Z
+## Unmutated:
+166 passed in 9.42s
+## Mutations (/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p1fix2/muts.json):
+F2 pre-hints removal only when records changed (old QA-off rule): rc=1 KILLED | 1 failed, 5 passed in 1.44s | ['FAILED tests/repeatable/test_reading_hints_export.py::test_a_stale_catalogue_is_removed_when_the_check_is_off_and_no_record_changed[fix]']
+F3 pre-hints removal moved after export: rc=1 KILLED | 1 failed, 5 passed in 1.18s | ['FAILED tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again[fix-right after the hints write]']
+F2 pre-hints removal only when records changed (old QA-off rule) [tests/repeatable/]: rc=1 KILLED | 1 failed, 165 passed in 22.06s | ['FAILED tests/repeatable/test_reading_hints_export.py::test_a_stale_catalogue_is_removed_when_the_check_is_off_and_no_record_changed[fix]']
+F3 pre-hints removal moved after export [tests/repeatable/]: rc=1 KILLED | 1 failed, 165 passed in 21.85s | ['FAILED tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again[fix-right after the hints write]']

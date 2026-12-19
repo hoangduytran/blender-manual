@@ -1,0 +1,16 @@
+# Regression proof, C4p-1 S1 (crash + rollback leaves a stale, valid reading_hints.json)
+# 2026-12-19T15:55:54Z; HEAD b2e25212c; tests from the working tree
+
+## Run 1: DEFECTIVE implementation: build_files/extensions/repeatable_builder.py replaced by 'git show HEAD:build_files/extensions/repeatable_builder.py' (b2e25212c)
+$ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -m pytest -q -p no:cacheprovider -rf --tb=short tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again   (output filtered to the failure lines)
+E   AssertionError: reading_hints.json is current after the recovered build
+E   assert False is True
+FAILED tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again[fix]
+1 failed, 1 passed in 0.67s
+exit: 1
+
+## Run 2: CORRECTED implementation (working tree; sha256 d41f713de7a31e5e)
+$ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -m pytest -q -p no:cacheprovider -rf tests/repeatable/test_reading_hints_export.py::test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again
+..                                                                       [100%]
+2 passed in 0.54s
+exit: 0

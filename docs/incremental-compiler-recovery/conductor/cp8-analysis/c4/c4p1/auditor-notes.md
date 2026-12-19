@@ -1,0 +1,1 @@
+- R3-1 (auditor round 3): 579ff72ad was staged through hash-object with mode 100644, which dropped the exec bit on tools/serve_docs.py; b2e25212c restored it. History is not rewritten. Before each commit, check `git diff --cached --summary`, and stage with the mode from `git ls-files -s`. Include the parse cost of R2-3 in C4p-4.
