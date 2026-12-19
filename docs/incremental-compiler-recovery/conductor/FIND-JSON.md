@@ -1,0 +1,107 @@
+# Find index as JSON in MIHR Git: inventory and design
+
+Owner decision 2026-12-19 01:01 UTC (design notes §I): our own Find index
+(`searchindex.pkl.gz`) moves to deterministic UTF-8 JSON in MIHR Git, per
+language and document. Sphinx's `searchindex.js`, the environment and the
+doctrees stay in their native formats. The pickle is retired only after
+equivalent or better function, performance and recovery are shown
+(requirement 15). This document is step 1: the inventory (requirement 1),
+measurements, and the design to be qualified.
+
+## 1. What exists today
+
+**Record** (`search.searchable_record.SearchableRecord`, a dataclass). One
+record per gettext message of the language's catalogue (one per msgid
+after `deduplicate_by_msgid`), with every occurrence:
+- `msgid`, `msgstr`, `msgctxt`, `semantic_key`, `flags`, `plural_index`,
+  `msgid_plural`, `msgstr_plural`;
+- `msgid_stripped`, `msgstr_stripped`: tone-stripped copies computed at
+  build time so a query never strips record fields;
+- parallel lists `locations` (RST path, line), `html_pages` and
+  `section_keys`, one entry per occurrence.
+
+**Writers of `build/<lang>/searchindex.pkl.gz`:**
+
+| Writer | When | How |
+| --- | --- | --- |
+| `index_builder.build_compiled_index` (translated languages) | after the compiler accepts a catalogue, independent of HTML; acknowledged in the compiler receipt (`SEARCH_ACK`, `SEARCH_FINGERPRINT`) | `build_index` → `write_index`: the whole record list, gzip pickle, atomic, `guarded_publish` |
+| `search_index_builder` (Sphinx extension, English) | `build-finished` of the English HTML build | records from the doctrees → `write_index` |
+| `mihr_english` (English edits on the fast path) | each published English edit | the whole list again → `write_index` (staged with the page) |
+| `index_builder._main` | command line | `build_index` |
+
+Every writer serializes the whole index, whatever changed.
+
+**Readers:**
+
+| Reader | Use |
+| --- | --- |
+| `index_loader.load_index` / `load_index_for` / `prewarm` | unpickle into `LoadedIndex` (cached per language) |
+| `livehtml.serving._resident_index` | the resident Find of a published generation (`ResidentIndex`) |
+| `serve_docs` | the HTTP server's Find (`load_index_for`, `prewarm`) |
+| `livehtml.serving.verified_search_seed` | checks the file's signature against the receipt acknowledgement before using it as a baseline |
+| `po_watcher`, `watcher` (l.1105) | only the file's modification time |
+
+`ResidentIndex.updated(changes)` already applies a catalogue change to the
+resident records in memory, so a search never reloads the file; the file is
+the persistence and the recovery baseline.
+
+## 2. Measurements (Reduced Manual, `build/tests-t2`, 2026-12-19)
+
+| Language | Records | Occurrences | Pages | Records on more than one page | gzip pickle | raw pickle | load |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| vi | 4,001 | 4,643 | 57 | 180 | 540 KB | 2.42 MB | 20 ms |
+| fr | 3,824 | 4,443 | 56 | 175 | 402 KB | 2.13 MB | 8 ms |
+| en | 3,938 | 4,789 | 56 | 177 | 192 KB | 1.21 MB | 7 ms |
+
+(One load each, on an otherwise busy machine: indicative, not
+qualification figures.)
+
+## 3. Design (to be qualified)
+
+**Layout (requirement 4).** Per language, one file per document, under the
+same per-language environment commit as REPEAT (`find/<k[:2]>/<k>.json`,
+`k = sha256(document)`), so a commit names one publication generation of
+HTML, environment, REPEAT and Find (requirement 8). Each document file holds
+the occurrences on that page; a message on several pages (about 4 % of
+records) appears in each page's file with only that page's occurrences.
+Loading merges them by message identity (`common.semantic_identity`) into
+the same `SearchableRecord` values.
+
+**Shared with REPEAT (requirement 12):** the canonical JSON bytes
+(`environment_git.canonical_json`), the document-key path scheme, blob
+reuse by object id for unchanged documents (`_commit(reused=...)`), the
+commit, pin, retention and recovery machinery, and message identity. Not
+shared: the record models and their semantics (REPEAT records are
+occurrences of allowlisted nodes in a rendered page; Find records are
+catalogue messages with their effective text).
+
+**Open points to settle before the codec:**
+1. **Record order.** Today the list follows the catalogue's order, and
+   search results come in that order. Per-document files do not carry a
+   global order. Either store each message's catalogue ordinal, or show
+   that the resident index's result order does not depend on it. To be
+   measured against the current results, query by query.
+2. **Binding to the compiler receipt.** Translated Find is acknowledged in
+   the compiler receipt, independent of HTML, and may be published before
+   the environment commit of the same generation. The commit that carries
+   the Find files must be the one the receipt acknowledges, or the
+   acknowledgement must name the Find tree's revision.
+3. **English text in translated pages (requirement 6).** The index is
+   built from the catalogue; a message with no translation keeps its
+   English `msgid` and an empty `msgstr`. Whether Find answers English
+   words on such pages is to be tested before the format changes, so the
+   finding is fixed or explained separately.
+4. **Sphinx's incremental index-entry defect (requirement 10)** is a
+   separate fix to `searchindex.js`, not part of this format change.
+
+## 4. Steps
+
+1. Inventory, measurements and design (this document).
+2. Settle the open points with tests on the current pickle (result order,
+   English words in translated pages).
+3. Codec: per-document JSON from `SearchableRecord` lists and back, equal
+   records and equal search results on the Reduced Manual.
+4. Storage in the environment commit, bound to the receipt, with
+   incremental writes of changed documents only.
+5. Live runs and measurements (requirement 13), then retire the pickle
+   (requirement 15).
