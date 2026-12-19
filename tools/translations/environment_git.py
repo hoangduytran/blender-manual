@@ -40,8 +40,9 @@ LEGACY_PIN = 'refs/mihr/pin-'
 PIN = 'pin-'
 PACK = re.compile(rb'pack-[0-9a-f]{40}\.pack(?=:)')
 SCHEMA = 1
-# Startup retention: receipt pins kept, and pack count that forces a rewrite.
-RETAINED_PINS = 64
+# Startup retention: receipt pins kept (None: every completed pin; owner 2026-12-19 23:25,
+# no deletion by count, age or environment version), and pack count that forces a rewrite.
+RETAINED_PINS = None
 RETENTION_PACKS = 128
 # In-session compaction threshold (CP-2 Git policy comparison: every 16 saves kept the
 # per-save cost flat at ~100 ms over 1,200 saves; each run ~100 ms, max 133 ms).
@@ -789,19 +790,24 @@ class EnvironmentGit:
             missing = {self._oid(revision) for revision in protected} - set(pins.values()) - {self._head()}
             if missing:
                 raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
-            if len(pins) > keep:
+            if keep is not None and len(pins) > keep:
                 return True
             if len(self.store.pack_files()) >= minimum_packs:
                 return True
             return any(path.is_file() for path in self.store.packs.glob(TEMPORARY_PACKS))
 
     def _retire_pins(self, protected, keep):
-        """Delete all but the newest *keep* pin refs and the *protected* ones; the number deleted."""
+        """Delete all but the newest *keep* pin refs and the *protected* ones; the number deleted.
+
+        *keep* None deletes nothing.
+        """
         with self._locked():
             pins = self._pins()
             missing = protected - set(pins.values()) - {self._head()}
             if missing:
                 raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
+            if keep is None:
+                return len(pins), 0
             ordered = sorted(pins.items(), key=lambda item: self._manifest(item[1])[ManifestKey.GENERATION], reverse=True)
             kept = {name for name, _ in ordered[:keep]} | {name for name, revision in pins.items()
                                                           if revision in protected}
@@ -819,14 +825,18 @@ class EnvironmentGit:
                 if revision != ZERO:
                     self._manifest(revision)
 
-    def retain(self, protected: tuple = (), *, keep: int = RETAINED_PINS,
+    def retain(self, protected: tuple = (), *, keep: int | None = RETAINED_PINS,
                minimum_packs: int = RETENTION_PACKS) -> dict | None:
-        """Bound retained history at startup while keeping every protected commit.
+        """Repack the store at startup while keeping every completed receipt pin.
 
-        Keeps the newest *keep* receipt pins by environment generation, every
-        revision in *protected* (the live receipt pin) and HEAD; older pin refs
-        are deleted. The repository's maintenance owner then drops the objects
-        no ref reaches (:meth:`MihrRepository.collect_unreachable`). Damaged
+        With *keep* None (the default, :data:`RETAINED_PINS`) no pin ref is
+        deleted: every completed recovery point and its reachable history stay.
+        An integer *keep* keeps only the newest *keep* receipt pins by
+        environment generation, every revision in *protected* (the live receipt
+        pin) and HEAD; deleting completed pins needs the owner's approval
+        (2026-12-19 23:25) and no production caller passes it. The repository's
+        maintenance owner then repacks and drops only objects no ref reaches,
+        such as failed transactions (:meth:`MihrRepository.collect_unreachable`). Damaged
         copies are reported, never deleted. Call only while no renderer reads
         the store.
 

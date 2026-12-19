@@ -284,3 +284,22 @@ def test_an_unreadable_language_history_is_set_aside_without_touching_the_reposi
     assert source in aside
     assert french._head() == french_head
     french.verify_authoritative(french_pins[-1])
+
+
+def test_startup_retention_keeps_every_completed_pin(tmp_path):
+    """Owner 2026-12-19 23:25: a LiveHTML start deletes no completed receipt pin, however many there are.
+
+    More pins than the former 64-pin window all survive the startup path
+    (``environment_authority.retain``) and a forced repack with the default
+    window, and stay readable.
+    """
+    from translations import environment_authority
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 70)
+    environment_authority.retain(store, 'vi', {pins[-1]['revision']})
+    assert _pin_refs(store) == {pin['revision'] for pin in pins}
+    report = store.retain({pins[-1]['revision']}, minimum_packs=1)
+    assert report['pins_before'] == 70 and report['pins_dropped'] == 0
+    assert _pin_refs(store) == {pin['revision'] for pin in pins}
+    for pin in (pins[0], pins[35], pins[-1]):
+        store.verify_authoritative(pin)
