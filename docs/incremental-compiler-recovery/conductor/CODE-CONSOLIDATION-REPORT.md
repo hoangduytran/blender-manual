@@ -128,3 +128,11 @@ private Git history, no Git persistence by default, no merge into main.
 | Increment | Commit | Lines | Functions / classes | Imports | Env names | Removed | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Step 1 style | b78a2c8f | 28,357 → 31,602 | 1,591/129 → 1,760/257 | 351 → 445 | 61 → 61 | none (style only) | 954 passed, 2 skipped (clean worktree) |
+| C1 dead experiments and obsolete switches | 87d80f89 | 31,602 → 30,257 (−1,345 code; physical +116/−1,673); files 137 → 129 | 1,760/257 → 1,675/249 | 445 → 392 | 61 → 59 | 8 modules (stage 2B–5A experiments, `resources-preview` chain), all branch-name guards, 2 never-set switches, test-only bindings, 4 dead symbols, unused declarations, 2 duplicate tag/switch definitions | 915 passed, 2 skipped (clean worktree; 39 tests of removed code removed with it, none of kept code changed); test code 22,594 → 22,081 |
+
+### C1 notes
+
+- Kept against the analysis: `BF_SHARED_STAGE5D`/`BF_SHARED_STAGE6` (set by `tests/manual_shared_acceptance.py`, documented in `INCREMENTAL_MANUAL.md`; folded into C5 switch work); `mihr_markers.splice` (used by `tests/conductor/marker_probe.py`); `catalogue_capture.IdentityField.DEVICE/INODE` (the 5-field layout is checked by `incremental_compiler`); `compiler_receipt.UnresolvedIo` (used; the writer now uses its keys); `prepared_tree.main()` (documented standalone CLI); `generated_assets.language_codes` (used by `tests/manual_warm_benchmark.py` in a subprocess).
+- Four manifest helpers moved unchanged (same AST) from `legacy_preparation` into `prepared_tree`; seven importers updated.
+- One-time effect: `sphinx_static_assets` hashes its own source and `sphinx_ui.py`, so existing managed roots regenerate their generated static assets once (cache rebuild, no behaviour change). Old preview roots built with `-t shared_stage5` cannot be re-verified (disposable).
+- Removed files are kept outside the repository for the conductor's review; Git history holds them.
