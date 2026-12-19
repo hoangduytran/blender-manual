@@ -16,6 +16,7 @@ from common import build_commands
 from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
 from resources.prepared_tree import MARKER
 from translations import environment_authority as authority
+from translations.compiler_keys import RECEIPT_PIN
 from translations.compiler_receipt import receipt_path
 from translations.environment_git import for_language
 from translations.incremental_compiler import IncrementalCompiler
@@ -699,7 +700,7 @@ def test_interruption_after_receipt_commit_keeps_new_environment_authoritative(w
 
     def interrupt(path, receipt):
         original(path, receipt)
-        if path == workspace.receipt and authority.RECEIPT_PIN in receipt:
+        if path == workspace.receipt and RECEIPT_PIN in receipt:
             raise RuntimeError('injected interruption after durable receipt update')
 
     with monkeypatch.context() as scoped:

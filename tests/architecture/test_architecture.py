@@ -108,12 +108,6 @@ ALLOWED_FEEDBACK_EDGES = {
     (T + 'pending_invalidations', T + 'compiler_receipt'): (
         {FUNCTION}, {'CACHE_DEFERRED', 'read_previous', 'receipt_path'}, Entry(
         _COMPILER, 'C5', 'receipt read/rewrite inside pending; receipt I/O belongs to compiler_receipt')),
-    (T + 'pending_invalidations', T + 'environment_authority'): (
-        {FUNCTION}, {'PIN_COMPLETE', 'PIN_PARTIAL', 'RECEIPT_PIN'}, Entry(
-        _COMPILER, 'C4', 'pin constants written by acknowledge_locked; they belong to compiler_keys (C4h) '
-        '(CP8 C4b moved the edit-pin rules to environment_authority)')),
-    (T + 'compiler_receipt', T + 'environment_authority'): ({FUNCTION}, {'RECEIPT_COMPLETED', 'RECEIPT_PIN'}, Entry(
-        _COMPILER, 'C4', 'RECEIPT_PIN/RECEIPT_COMPLETED are receipt field names; move to compiler_keys (C4h)')),
     (T + 'smart_mo_compile', 'incremental_build.document_removals'): ({FUNCTION}, {'unlink_artifact'}, Entry(
         _COMPILER, 'C5', 'unlink_artifact is a no-follow durable unlink; move to common.durability')),
     ('incremental_build.document_removals', 'ext.i18n_shards'): ({FUNCTION}, {'_record_page_writes'}, Entry(
@@ -129,21 +123,18 @@ ALLOWED_FEEDBACK_EDGES = {
 }
 # Every runtime edge between two modules of one cycle (SCC), with its kinds ('top+function': both).
 # A new edge inside a cycle, a module joining one, or a kind gained (function -> top) fails.
-_COMPILER_KNOT = Entry(_COMPILER, 'C5', 'the 3-module compiler knot (receipt, pending state, environment pins) '
-                       'left after C3 retired the single-document lane; C5 makes the ownership moves '
+_COMPILER_KNOT = Entry(_COMPILER, 'C5', 'the 2-module compiler knot (receipt, pending state) left after C3 '
+                       'retired the single-document lane and CP8 C4h moved the environment-pin field names and '
+                       'kinds to compiler_keys; C5 makes the ownership moves '
                        '(report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
 _KNOT = Entry(_COMPILER + ', ' + _MIHR, 'C5',
               'the 14-module MIHR/extension knot left after C3 retired the single-document lane; C5 makes the '
               'ownership moves (report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
 _COMPOSITION = Entry(_ROOT, 'C5', 'resource modules reaching back into the watcher and launcher (edges C9, C10)')
 CYCLE_EDGES = {
-    # SCC of 3 modules, 6 edges
-    (T + 'compiler_receipt', T + 'environment_authority'): ('function', _COMPILER_KNOT),
+    # SCC of 2 modules, 2 edges
     (T + 'compiler_receipt', T + 'pending_invalidations'): ('top', _COMPILER_KNOT),
-    (T + 'environment_authority', T + 'compiler_receipt'): ('function', _COMPILER_KNOT),
-    (T + 'environment_authority', T + 'pending_invalidations'): ('function', _COMPILER_KNOT),
     (T + 'pending_invalidations', T + 'compiler_receipt'): ('function', _COMPILER_KNOT),
-    (T + 'pending_invalidations', T + 'environment_authority'): ('function', _COMPILER_KNOT),
     # SCC of 14 modules, 23 edges
     ('ext.i18n_shards', T + 'mihr_multi_proof'): ('function', _KNOT),
     ('ext.i18n_shards', T + 'render_acknowledgement'): ('function', _KNOT),
@@ -368,7 +359,7 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
-    'ALLOWED_FEEDBACK_EDGES': 9, 'CYCLE_EDGES': 36, 'ALLOWED_FORWARDING': 4, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'ALLOWED_FEEDBACK_EDGES': 7, 'CYCLE_EDGES': 32, 'ALLOWED_FORWARDING': 4, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
     'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 25, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }

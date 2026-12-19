@@ -24,6 +24,7 @@ from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
 from common import build_commands
 from translations import catalogue_capture
 from translations import environment_authority as authority
+from translations.compiler_keys import PIN_COMPLETE, PIN_EDIT, RECEIPT_PIN
 from translations.compiler_receipt import receipt_path
 from translations.environment_authority import edit_pin_base_locked
 from translations.pending_invalidations import FIELD, RenderTicket, render_lock, ticket
@@ -113,7 +114,7 @@ def pinned(tmp_path):
             state.render('git-direct')
             assert compiled.persist()
             pin = authority.read_pin(state.cfg)
-            assert pin['kind'] == authority.PIN_COMPLETE and not native.exists() and not ticket(state.cfg).documents
+            assert pin['kind'] == PIN_COMPLETE and not native.exists() and not ticket(state.cfg).documents
             state.scratch = tmp_path
             yield state, store, native, pin
         finally:
@@ -181,8 +182,8 @@ def test_an_english_edit_is_committed_and_recorded_as_an_edit_pin(pinned):
     edit(state, save(state, UNTRANSLATED, EDITED))
     assert EDITED.encode() in page(state)
     pin = authority.read_pin(state.cfg)
-    assert pin['kind'] == authority.PIN_EDIT and list(pin['sources']) == ['y']
-    assert pin['base'] == dict(parent, kind=authority.PIN_COMPLETE) and pin['compiler'] == parent['compiler']
+    assert pin['kind'] == PIN_EDIT and list(pin['sources']) == ['y']
+    assert pin['base'] == dict(parent, kind=PIN_COMPLETE) and pin['compiler'] == parent['compiler']
     store.verify_authoritative(pin)
     assert not native.exists()
     # The edit leaves the generation acknowledged and nothing pending.
@@ -261,7 +262,7 @@ def test_an_edit_pin_needs_the_acknowledged_generation(pinned):
     with render_lock(state.cfg), pytest.raises(RuntimeError, match='pin changed'):
         edit_pin_base_locked(state.cfg, current, None)
     with render_lock(state.cfg):
-        assert edit_pin_base_locked(state.cfg, current, parent)[1] == dict(parent, kind=authority.PIN_COMPLETE)
+        assert edit_pin_base_locked(state.cfg, current, parent)[1] == dict(parent, kind=PIN_COMPLETE)
 
 
 def test_a_catalogue_change_after_an_edit_renders_from_the_edit_pin_without_a_full_rebuild(pinned, capsys):
@@ -269,7 +270,7 @@ def test_a_catalogue_change_after_an_edit_renders_from_the_edit_pin_without_a_fu
     state, store, native, _ = pinned
     edit(state, save(state, UNTRANSLATED, EDITED))
     state.change({DISTINCT[1]: 'Một thay đổi danh mục sau khi sửa.'})
-    assert authority.read_pin(state.cfg)['kind'] == authority.PIN_EDIT
+    assert authority.read_pin(state.cfg)['kind'] == PIN_EDIT
     state.render()
     log = capsys.readouterr().out + state.log
     assert 'edit pin materialized' in log and 'fresh native build' not in log
@@ -300,7 +301,7 @@ def test_an_edit_of_the_native_environment_drops_it_and_takes_the_completed_pin_
     assert completed is not None
     edit(state, save(state, UNTRANSLATED, EDITED))
     pin = authority.read_pin(state.cfg)
-    assert pin['kind'] == authority.PIN_EDIT and pin['base'] == completed
+    assert pin['kind'] == PIN_EDIT and pin['base'] == completed
     assert not native.exists() and authority.guarded(state.record.doctree_dir)
     save(state, EDITED, AGAIN)
     state.render()
@@ -377,9 +378,9 @@ def test_an_old_receipt_holding_an_edit_pin_loads_and_is_recorded_with_identical
     cfg = SimpleNamespace(language='vi', cache_dir=tmp_path)
     path = receipt_path(cfg)
     path.write_bytes(old)
-    stored = json.loads(old)[authority.RECEIPT_PIN]
+    stored = json.loads(old)[RECEIPT_PIN]
     current = ticket(cfg)
-    assert authority.read_pin(cfg) == stored and stored['kind'] == authority.PIN_EDIT
+    assert authority.read_pin(cfg) == stored and stored['kind'] == PIN_EDIT
     with render_lock(cfg):
         _, base, earlier = edit_pin_base_locked(cfg, current, stored)
     assert base == inputs['parent'] and earlier == inputs['sources']

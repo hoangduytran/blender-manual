@@ -2,9 +2,10 @@
 
 One place for the field names and coded values that :mod:`smart_mo_compile`
 (which writes the tier cache), :mod:`compiler_receipt` (which writes the
-per-language receipt), :mod:`compiler_recovery` and
-:mod:`incremental_compiler` all read and write. It imports nothing from those
-modules, so each of them can import it without a cycle.
+per-language receipt), :mod:`compiler_recovery`, :mod:`incremental_compiler`,
+:mod:`pending_invalidations` and :mod:`environment_authority` (the receipt's
+environment pins) all read and write. It imports nothing from those modules,
+so each of them can import it without a cycle.
 
 Serialization: the values are the exact spellings on disk. JSON writes a
 member as its plain value. Anything that is pickled (the tier cache) stores
@@ -18,6 +19,34 @@ from typing import NamedTuple
 
 # A document slug standing for no owning page (receipts, pending invalidations).
 ORPHAN = '__orphan__'
+
+RECEIPT_PIN = 'environment_git'
+"""Receipt field of the environment pin: the MIHR Git environment commit the language renders from.
+
+Written by :mod:`pending_invalidations` (complete and partial pins) and
+:mod:`environment_authority` (edit pins); carried to the next receipt by
+:mod:`compiler_receipt`.
+"""
+RECEIPT_COMPLETED = 'environment_git_completed'
+"""Receipt field of the last completed environment.
+
+Native Sphinx's pickle as committed to Git after a complete generation. Kept
+beside a partial :data:`RECEIPT_PIN` so that a restart during the partial
+window, or after a second save made the partial pin stale, recovers from Git
+instead of rebuilding the language.
+"""
+PIN_COMPLETE, PIN_PARTIAL = 'complete', 'partial'
+"""Pin kinds (``kind``) of a pin written by a render acknowledgement: every pending page rendered, or some."""
+PIN_EDIT = 'edit'
+"""Pin kind of an English edit published to a translation under authoritative environment Git.
+
+ENGLISH-RST §6h-4, T2: the acknowledged generation with the edited pages
+read again. Written only while nothing is pending; valid, like a complete
+pin, for the rendered generation, and used while its ``sources`` still match;
+otherwise recovery starts from its ``base`` (the complete or completed pin it
+was committed from), and native Sphinx reads the edited pages again because
+their sources are newer than the base's read times.
+"""
 
 # Schema version of the per-language tier-cache pickle (see CacheKey).
 CACHE_VERSION = 4

@@ -9,6 +9,7 @@ import pytest
 
 from common.constants import ENVIRONMENT_PICKLE
 from translations import environment_authority as authority
+from translations.compiler_keys import RECEIPT_PIN
 from translations.compiler_receipt import receipt_path
 from translations.environment_authority import (
     BOOTSTRAP_REMEDY, EnvironmentGitStartupError, report_bootstrap_failure)
@@ -111,7 +112,7 @@ def test_startup_retention_keeps_the_base_of_an_edit_pin(tmp_path, monkeypatch, 
     """An edit pin's base is older than the newest pins; startup retention must still keep it."""
     config, store, native = _upkeep_config(tmp_path, authoritative=True)
     receipt = json.loads((_RECEIPTS / 'after.json').read_bytes())
-    identity = receipt[authority.RECEIPT_PIN]['compiler']
+    identity = receipt[RECEIPT_PIN]['compiler']
     store.bootstrap(native)
     revisions, parent = [], None
     for document in range(3):
@@ -120,8 +121,8 @@ def test_startup_retention_keeps_the_base_of_an_edit_pin(tmp_path, monkeypatch, 
         parent = {'revision': revision, 'compiler': identity}
         revisions.append(revision)
     base, middle, edited = revisions
-    receipt[authority.RECEIPT_PIN].update(parent=str(store.parent), revision=edited)
-    receipt[authority.RECEIPT_PIN]['base'].update(parent=str(store.parent), revision=base)
+    receipt[RECEIPT_PIN].update(parent=str(store.parent), revision=edited)
+    receipt[RECEIPT_PIN]['base'].update(parent=str(store.parent), revision=base)
     shard = SimpleNamespace(language='vi', cache_dir=tmp_path / 'cache',
                             build=SimpleNamespace(project_root=config.project_root, build_root=config.build_root))
     shard.cache_dir.mkdir()
@@ -181,7 +182,7 @@ def test_compaction_without_a_pin_merges_the_language_store(tmp_path, monkeypatc
 def test_compaction_with_a_receipt_pin_merges_the_pinned_store(tmp_path, monkeypatch, capsys):
     config, own, native = _upkeep_config(tmp_path, authoritative=True)
     receipt = json.loads((_RECEIPTS / 'before.json').read_bytes())
-    pin = receipt[authority.RECEIPT_PIN]
+    pin = receipt[RECEIPT_PIN]
     pinned = EnvironmentGit(tmp_path / 'pinned', config.project_root, config.build_root, 'vi')
     revision = _saves(pinned, native, pin['compiler'])[-1]
     pin.update(parent=str(pinned.parent), revision=revision)

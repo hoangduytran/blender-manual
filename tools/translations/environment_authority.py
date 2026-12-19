@@ -9,27 +9,13 @@ import time
 from common import durability
 from common.durability import durable_version, file_version
 from common.constants import ENVIRONMENT_PICKLE, MS_PER_SECOND
-from translations.compiler_keys import PendingStateKey
+from translations.compiler_keys import (
+    PIN_COMPLETE, PIN_EDIT, PIN_PARTIAL, RECEIPT_COMPLETED, RECEIPT_PIN, PendingStateKey)
 from translations.environment_git import EnvironmentGit, for_language
 from translations.mihr_keys import CompilerKey, PinKey
 from translations.private_git import fsync_path
 
 
-RECEIPT_PIN = 'environment_git'
-# The last completed environment (native Sphinx's pickle as committed to Git
-# after a complete generation). Kept beside a partial RECEIPT_PIN so that a
-# restart during the partial window, or after a second save made the partial
-# pin stale, recovers from Git instead of rebuilding the language.
-RECEIPT_COMPLETED = 'environment_git_completed'
-PIN_COMPLETE, PIN_PARTIAL = 'complete', 'partial'
-# An English edit published to a translation under authoritative environment
-# Git (ENGLISH-RST §6h-4, T2): the acknowledged generation with the edited
-# pages read again. Written only while nothing is pending; valid, like a
-# complete pin, for the rendered generation, and used while its ``sources``
-# still match; otherwise recovery starts from its ``base`` (the complete or
-# completed pin it was committed from), and native Sphinx reads the edited
-# pages again because their sources are newer than the base's read times.
-PIN_EDIT = 'edit'
 GUARD_FILE = '.mihr-environment-git'
 # The contents of the guard file.
 _GUARD_SCHEMA = {'schema': 1}

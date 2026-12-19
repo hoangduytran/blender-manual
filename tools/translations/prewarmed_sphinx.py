@@ -32,6 +32,7 @@ from common.constants import (
 )
 from common.durability import file_stamp, sync_directory, sync_fd
 from translations.catalogue_capture import Capture, IdentityField
+from translations.compiler_keys import PIN_PARTIAL
 from translations.mihr_keys import (
     ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, PERMISSION_BITS, EnglishStage, MihrOutcome, PinKey,
     ProofKey,
@@ -1017,7 +1018,7 @@ def _work_english(channel, code=DEFAULT_LANGUAGE):
 
         cfg = ShardRunConfig.from_build_config(config, code)
         seed = authority.read_pin(cfg)
-        if seed is not None and seed.get(PinKey.KIND) == authority.PIN_PARTIAL:
+        if seed is not None and seed.get(PinKey.KIND) == PIN_PARTIAL:
             raise RuntimeError('A partial environment pin leaves pages pending')
         if seed is None and authority.guarded(record.doctree_dir):
             raise RuntimeError('The native environment awaits recovery')

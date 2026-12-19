@@ -18,7 +18,8 @@ import uuid
 from common import durability
 from common.durability import OPEN_FILE_MODE
 from common.constants import DEFAULT_LANGUAGE, LOCK_SUFFIX, MS_PER_SECOND
-from translations.compiler_keys import ORPHAN, PendingStateKey as Key, ReceiptField, ReceiptStatus
+from translations.compiler_keys import (
+    ORPHAN, PIN_COMPLETE, PIN_PARTIAL, RECEIPT_PIN, PendingStateKey as Key, ReceiptField, ReceiptStatus)
 from translations.mihr_keys import PinKey
 
 FIELD = 'invalidation_state'
@@ -299,7 +300,6 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
         previous[FRAGMENT_BASE] = fragment_base
     else:
         previous.pop(FRAGMENT_BASE, None)
-    from translations.environment_authority import PIN_COMPLETE, PIN_PARTIAL, RECEIPT_PIN
     if environment_pin is not None:
         previous[RECEIPT_PIN] = (
             {**environment_pin, PinKey.KIND.value: PIN_PARTIAL, PinKey.PENDING.value: sorted(pending)} if partial

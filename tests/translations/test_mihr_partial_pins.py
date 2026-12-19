@@ -14,6 +14,7 @@ import pickle
 import pytest
 
 from translations import environment_authority as authority
+from translations.compiler_keys import PIN_PARTIAL, RECEIPT_COMPLETED, RECEIPT_PIN
 from translations.compiler_receipt import receipt_path
 from translations.pending_invalidations import FIELD, ticket
 from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
@@ -47,7 +48,7 @@ def receipt(workspace):
 def test_a_partial_pin_names_its_kind_pending_documents_and_sources(partial):
     workspace, store, native, completed = partial
     pin = authority.read_pin(workspace.cfg)
-    assert pin['kind'] == authority.PIN_PARTIAL and pin['pending'] == ['z'] and list(pin['sources']) == ['y']
+    assert pin['kind'] == PIN_PARTIAL and pin['pending'] == ['z'] and list(pin['sources']) == ['y']
     state = receipt(workspace)[FIELD]
     assert pin['compiler']['generation'] == state['compiled_generation'] > state['rendered_generation']
     # The completed environment is still pinned beside it.
@@ -171,7 +172,7 @@ def test_a_damaged_or_stale_partial_pin_recovers_from_the_completed_pin(partial,
     pin = authority.read_pin(workspace.cfg)
     if damage == 'revision':
         data = receipt(workspace)
-        data[authority.RECEIPT_PIN]['revision'] = '0' * 39 + '1'
+        data[RECEIPT_PIN]['revision'] = '0' * 39 + '1'
         receipt_path(workspace.cfg).write_text(json.dumps(data), encoding='utf-8')
     elif damage == 'retired-ref':
         store._git('update-ref', '-d', store.ref_prefix + 'pin-' + pin['revision'])
@@ -192,8 +193,8 @@ def test_a_damaged_or_stale_partial_pin_recovers_from_the_completed_pin(partial,
 def test_without_any_usable_pin_the_language_is_rebuilt_natively(partial, capsys):
     workspace, store, native, completed = partial
     data = receipt(workspace)
-    data.pop(authority.RECEIPT_COMPLETED)
-    data[authority.RECEIPT_PIN]['pending'] = []
+    data.pop(RECEIPT_COMPLETED)
+    data[RECEIPT_PIN]['pending'] = []
     receipt_path(workspace.cfg).write_text(json.dumps(data), encoding='utf-8')
     workspace.render()
     assert 'requires a fresh native build' in capsys.readouterr().out

@@ -24,8 +24,8 @@ from common import durability
 from common.utils import canonical_json
 from translations import pending_invalidations as pending
 from translations.compiler_keys import (
-    CACHE_VERSION, ORPHAN, CacheKey, ChangeKey, CompilationMode, MutationKind, PendingStateKey, ReceiptField,
-    ReceiptStatus, RecoveryKey,
+    CACHE_VERSION, ORPHAN, RECEIPT_COMPLETED, RECEIPT_PIN, CacheKey, ChangeKey, CompilationMode, MutationKind,
+    PendingStateKey, ReceiptField, ReceiptStatus, RecoveryKey,
 )
 
 SCHEMA = 1
@@ -376,7 +376,6 @@ class Receipt:
         self.replacing_recovery = bool(self.previous_recovery or RECOVERY_FORMAT in known)
         self.previous_search = known.get(SEARCH_FINGERPRINT)
         self.fragment_base = known.get(pending.FRAGMENT_BASE)
-        from translations.environment_authority import RECEIPT_COMPLETED, RECEIPT_PIN
         # Carried to the next receipt; receipt_pin and completed_pin decide whether each still applies.
         self.environment_pins = {key: known[key] for key in (RECEIPT_PIN, RECEIPT_COMPLETED) if key in known}
         summary = known.get(ReceiptField.UNRESOLVED_SOURCE_REFERENCES)
