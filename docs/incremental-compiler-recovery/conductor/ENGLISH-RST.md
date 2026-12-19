@@ -974,6 +974,37 @@ another. It must keep the single-owner rule of mihr.git maintenance.
   3. **First, "inputs changed during render" (run17).** It must be
      resolved before T2 writes a pin in that window.
 
+     **Resolved as a correctness question (2026-12-19, LEDGER P90).** The
+     message comes from `livehtml/source_snapshots.LiveSnapshots._persist`.
+     It is the background durable record of the source snapshot a batch
+     rendered from, and it is not part of the receipt or the environment
+     pin. In `english-run17`, every one of the 15 "not published" records
+     (5 rounds × en, vi, fr) belongs to a batch whose sources the next
+     save had already changed by the time its background record ran. Each
+     is followed by a `MIHR durable acknowledgement` of the next batch for
+     the same language, so no visible generation is left without a durable
+     snapshot: the superseded one is kept as observed, and the newer one is
+     published. This is the intended rule: a snapshot is published only if
+     it still matches the files. It does not touch T2's window, because
+     the `PIN_EDIT` receipt operation is written under the render lock and
+     verifies its own `sources` (from the edit's capture) at recovery. T2
+     is therefore not blocked by it.
+
+     **What remains is latency, not correctness.** The order in the log is:
+     - `STAGE6 batch started`;
+     - lock waits of 137 ms (en), 525 ms (vi) and 535 ms (fr) on the
+       per-language snapshot locks, with the background record of the
+       previous batch (`unchanged()` then `commit_snapshot()`) and the new
+       batch's `stage()` contending;
+     - only then `MIHR synchronized native snapshot en` and the
+       publication (162 ms).
+
+     That contention is the extra 0.4 s on the second page. Possible
+     remedies, such as letting a newer staging supersede a pending
+     background record instead of waiting behind it, change the snapshot
+     repository's protocol, so they go to its maintenance owner with this
+     evidence. They are not made here.
+
 ## 7. Next increments
 
 
