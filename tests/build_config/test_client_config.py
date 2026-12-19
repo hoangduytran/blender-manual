@@ -141,8 +141,10 @@ def test_the_snapshot_round_trips_with_the_client_projection(project: Path, tmp_
 
 _OWNER = Path("tools/common/build_config.py")
 _NAME_OWNER = Path("tools/common/constants.py")
+# CLIENT_CONFIG_FILENAME (C4p-2b): build_config.write_client_document is the one writer of
+# manual_config.json, for unmanaged builds and managed renders alike.
 _OWNED_NAMES = frozenset({"ENV_PILLING_REPEATABLE", "ClientField", "ClientDocumentKey",
-                          "CLIENT_CONFIG_SCHEMA_VERSION"})
+                          "CLIENT_CONFIG_SCHEMA_VERSION", "CLIENT_CONFIG_FILENAME"})
 
 
 def _owner_violations(sources: dict[Path, str]) -> list[str]:
@@ -168,6 +170,49 @@ def _production_sources() -> dict[Path, str]:
 
 def test_build_config_is_the_one_owner_of_the_client_configuration() -> None:
     assert _owner_violations(_production_sources()) == []
+
+
+@pytest.mark.parametrize("builder", ["html", "latex"])
+def test_publishing_the_configuration_writes_manual_config_json_without_sphinx(
+        project: Path, builder: str, monkeypatch) -> None:
+    """C4p-2b (review C4p-1 S4, auditor R18-1): every launcher invocation publishes the client document.
+
+    ``write_snapshots`` (called by ``launcher.announce`` for unmanaged builds,
+    managed one-shot builds and LiveHTML start) writes each language's
+    ``manual_config.json`` with no Sphinx process: Sphinx is made unusable
+    here. A setting toggle rewrites only that file; an unchanged one keeps
+    its stamp (ETag). Non-HTML builders write none. Fails on dc62b87d9.
+    """
+    import sphinx.application
+
+    monkeypatch.setattr(sphinx.application, "Sphinx", None)
+    def stamps(paths: dict) -> dict:
+        return {code: (path.stat().st_ino, path.stat().st_mtime_ns) for code, path in paths.items()}
+
+    history = []
+    for value in (False, True, True):
+        config = _config(project, pilling_repeatable=value, builder=builder)
+        snapshots = config.write_snapshots()
+        assert all(path.is_file() for path in snapshots)
+        paths = {record.language: record.output_dir / "manual_config.json" for record in config.languages}
+        assert set(paths) == {"en", "vi"}
+        if builder != "html":
+            assert not any(path.exists() for path in paths.values())
+            continue
+        for path in paths.values():
+            assert path.read_bytes() == canonical_json(config.client_document()) + b"\n"
+            assert json.loads(path.read_bytes())["config"]["pilling_repeatable"] is value
+        history.append(stamps(paths))
+    if builder == "html":
+        assert history[1] == history[2], "an unchanged document keeps the file and its ETag"
+
+
+def test_negative_control_a_second_writer_of_manual_config_json_is_detected() -> None:
+    planted = {Path("tools/resources/elsewhere.py"):
+               "from common.constants import CLIENT_CONFIG_FILENAME\n"
+               "from common.durability import durable_json\n"
+               "def write(out, document):\n    durable_json(out / CLIENT_CONFIG_FILENAME, document)\n"}
+    assert len(_owner_violations(planted)) == 2
 
 
 def test_negative_control_a_second_reader_of_the_setting_is_detected() -> None:

@@ -400,6 +400,16 @@ class RepeatableEnv(StrEnum):
     # catalogue's POT-Creation-Date, so a catalogue regenerated from the same
     # records is byte-identical to the one first written for them.
     REVISION_TIME = "repeatable_revision_time"
+    # What READING_HINTS_FILENAME must hold for the records the revision names
+    # (CP8 C4p-2b): a plain tuple ``(READING_HINTS_SCHEMA_VERSION, sha256 hex)``
+    # of the derived bytes, ``""`` as the digest when the records are refused
+    # (no file). Set only at env-updated with the revision, before Sphinx
+    # pickles the environment, so it rolls back with every pin; the file itself
+    # carries no revision. Compatibility: an environment pickled without it
+    # (or with another schema) reads as "absent" and gets it once, with its
+    # revision kept, so the extension's env_version (5) is unchanged and no
+    # cached records are discarded; older code ignores the extra attribute.
+    READING_HINTS = "repeatable_reading_hints"
 
 
 # The Sphinx extension module (manual/conf.py ``extensions``; ``app.extensions`` key).

@@ -375,7 +375,11 @@ class FileVersion(NamedTuple):
     ctime_ns: int
 
 
-def file_stamp(info: os.stat_result) -> tuple[int, int, int, int, int]:
+# The value :func:`file_stamp` returns (:class:`FileVersion` names its positions).
+FileStamp = tuple[int, int, int, int, int]
+
+
+def file_stamp(info: os.stat_result) -> FileStamp:
     """The identity of one version of a file: device, inode, size, modification and change times (ns).
 
     The one stat stamp of the project (:class:`FileVersion` names its

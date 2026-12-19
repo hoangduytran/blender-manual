@@ -18,10 +18,11 @@ from socketserver import StreamRequestHandler
 from tempfile import TemporaryDirectory
 from threading import Condition, RLock, Thread
 from time import monotonic_ns, perf_counter, time
-from typing import NamedTuple
+from typing import BinaryIO, NamedTuple
 from uuid import uuid4
 
-from common.constants import HTML_SUFFIX, MS_PER_SECOND, SEARCH_INDEX_FILENAME
+from common.constants import HTML_SUFFIX, MS_PER_SECOND, READING_HINTS_FILENAME, SEARCH_INDEX_FILENAME
+from common.durability import FileStamp, file_stamp
 from livehtml import serving_trace
 from livehtml.fragments import FragmentHistory, verified_patches
 from common.constants import COMPACT_JSON_SEPARATORS
@@ -43,6 +44,11 @@ CONTROL_POLL_SECONDS = 0.05
 GROUP_OTHER_PERMISSIONS = 0o077
 PROTOCOL_LINE_END = b"\n"
 PAGE_GLOB = "*" + HTML_SUFFIX
+# Files beside the pages that a native render rewrites and that describe the
+# pages it publishes: kept in the native snapshot and switched with the HTML
+# (CP8 C4p-2b). MIHR publications cannot change them (MIHR refuses REPEAT
+# record changes), so only the native path needs them.
+GENERATION_RESOURCES = (READING_HINTS_FILENAME,)
 PARENT_DIRECTORY = ".."
 # Native backups and their owner lock (cleanup of abandoned sessions).
 NATIVE_SNAPSHOT_PREFIX = ".find-native-"
@@ -90,6 +96,18 @@ class PreparedPublication(NamedTuple):
 
 class ExpiredGeneration(ValueError):
     """The caller must refresh the result against the current serving view."""
+
+
+class PublishedResource(NamedTuple):
+    """An open generation resource of the visible view and the version stamp that names it.
+
+    The stamp is the live file's ``file_stamp`` when it was published, also
+    for its snapshot copy, so an unchanged resource keeps its ETag while a
+    native render is unpublished. The caller closes the stream.
+    """
+
+    stream: BinaryIO
+    stamp: FileStamp
 
 
 def serving_call(endpoint, operation, **fields):
@@ -193,7 +211,12 @@ def _page_copy():
 
 
 class NativeSnapshot:
-    """Keep one independent native backup while this language has unfinished work."""
+    """Keep one independent native backup while this language has unfinished work.
+
+    ``resources`` maps each :data:`GENERATION_RESOURCES` name to the
+    ``file_stamp`` of the live file its copy was taken from, or ``None``
+    when the published view had no such file.
+    """
 
     def __init__(self, root):
         import fcntl
@@ -202,12 +225,33 @@ class NativeSnapshot:
         self.name = self.directory.name
         self.owner = open(Path(self.name) / NATIVE_SNAPSHOT_OWNER, "xb")
         fcntl.flock(self.owner, fcntl.LOCK_EX)
+        self.resources: dict[str, FileStamp | None] = {}
 
     def cleanup(self):
         try:
             self.directory.cleanup()
         finally:
             self.owner.close()
+
+
+def _snapshot_resource(live: Path, copy: Path, copy_file) -> FileStamp | None:
+    """Copy the generation resource *live* to *copy*; the live file's stamp, or ``None`` when it is absent.
+
+    The stamp must be the same before and after the copy: the single control
+    writer starts the native render only after ``native_begin`` returns.
+    A linked resource is refused, like a linked page.
+
+    :raises ValueError: the resource is a link or changed during the copy.
+    """
+    if not os.path.lexists(live):
+        return None
+    if not _is_real_file(live):
+        raise ValueError(f"Invalid generation resource: {live.name}")
+    before = file_stamp(live.stat())
+    copy_file(live, copy)
+    if file_stamp(live.stat()) != before:
+        raise ValueError(f"Generation resource changed during the native snapshot: {live.name}")
+    return before
 
 
 def _advances_generation(key, visible_key):
@@ -324,6 +368,38 @@ class ServingState:
 
     def page(self, language, path, requested=None):
         return self._page(language, path, requested, True)
+
+    def generation_resource(self, language: str, path: str | os.PathLike[str]) -> PublishedResource | None:
+        """Open the visible generation's copy of a :data:`GENERATION_RESOURCES` file.
+
+        While a native render is unpublished (``native_begin`` until
+        ``native_commit``) that is the snapshot copy, named by the live
+        file's stamp when it was copied; otherwise the live file. It is
+        opened under the serving lock, so ``native_commit`` cannot remove
+        the copy between the choice and the read.
+
+        :param language: a managed language.
+        :param path: the requested file inside the language's output.
+        :returns: the open resource, or ``None`` when *path* is not a
+            generation resource (it is then served as any other file).
+        :raises FileNotFoundError: the visible generation has no such file.
+        """
+        with self.lock:
+            state = self.languages[language]
+            try:
+                name = Path(path).relative_to(state.output).as_posix()
+            except ValueError:
+                return None
+            if name not in GENERATION_RESOURCES:
+                return None
+            fallback = state.fallback
+            if fallback is None:
+                stream = open(state.output / name, "rb")
+                return PublishedResource(stream, file_stamp(os.fstat(stream.fileno())))
+            stamp = fallback.resources.get(name)
+            if stamp is None:
+                raise FileNotFoundError(name)
+            return PublishedResource(open(Path(fallback.name) / name, "rb"), stamp)
 
     def page_token(self, language, path):
         return self._page(language, path, None, False)[1]
@@ -505,6 +581,8 @@ class ServingState:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 snapshot_page(path, dest)
                 page_count += 1
+            for name in GENERATION_RESOURCES:
+                snapshot.resources[name] = _snapshot_resource(state.output / name, directory / name, snapshot_page)
             with self.lock:
                 state.fallback = snapshot
                 state.prepared = None

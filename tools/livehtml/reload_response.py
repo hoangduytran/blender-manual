@@ -1,9 +1,11 @@
 """Restrict the opt-in HTTP shared route to manager-owned resource files; revalidate served files by ETag."""
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from email.message import Message
 from hashlib import sha256
 from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler
 from os import fstat
+from typing import BinaryIO
 
 from common.durability import file_stamp
 from pathlib import Path
@@ -149,25 +151,37 @@ def send_revalidatable_status(handler, status):
 
 def serve_revalidated_asset(handler, path, content_type):
     """Send the file at *path* on the HTTP *handler* with a weak ETag and ``Cache-Control: no-cache``,
-    as HTTP/1.1 (:func:`send_revalidatable_status`).
+    as HTTP/1.1 (:func:`send_revalidated`).
 
-    The ETag is a SHA-256 of the open file's version stamp (:func:`common.durability.file_stamp`
-    of ``fstat``), so the content is not hashed. When the request's ``If-None-Match`` lists that
-    tag (weak or strong) or ``*``, the answer is ``304 Not Modified`` without a body; otherwise
-    ``200`` with *content_type*, the length and the bytes read from the same open file. A file
-    that vanished before opening is answered ``404 Not Found`` with no body. A browser that disconnects
-    while the body is written is ignored; other ``OSError`` are raised.
+    A file that vanished before opening is answered ``404 Not Found`` with no body.
     """
     try:
-        with open(path, 'rb') as stream:
-            identity = file_stamp(fstat(stream.fileno()))
-            tag = '"' + sha256(repr(identity).encode()).hexdigest() + '"'
-            unchanged = etag_matches(handler.headers, tag)
-            data = None if unchanged else stream.read()
+        stream = open(path, 'rb')
     except FileNotFoundError:
         handler.send_response(HTTPStatus.NOT_FOUND)
         handler.end_headers()
         return
+    with stream:
+        send_revalidated(handler, stream, content_type)
+
+
+def send_revalidated(handler: BaseHTTPRequestHandler, stream: BinaryIO, content_type: str,
+                     stamp: Sequence[int] | None = None) -> None:
+    """Send the open file *stream* on the HTTP *handler* with a weak ETag and ``Cache-Control: no-cache``,
+    as HTTP/1.1 (:func:`send_revalidatable_status`).
+
+    The ETag is a SHA-256 of the file's version stamp (:func:`common.durability.file_stamp`
+    of ``fstat``, or *stamp* when the caller names the version, as for a snapshot copy of a
+    published file), so the content is not hashed. When the request's ``If-None-Match`` lists
+    that tag (weak or strong) or ``*``, the answer is ``304 Not Modified`` without a body;
+    otherwise ``200`` with *content_type*, the length and the bytes read from *stream*. A browser
+    that disconnects while the body is written is ignored; other ``OSError`` are raised. The
+    caller closes *stream*.
+    """
+    identity = file_stamp(fstat(stream.fileno())) if stamp is None else tuple(stamp)
+    tag = '"' + sha256(repr(identity).encode()).hexdigest() + '"'
+    unchanged = etag_matches(handler.headers, tag)
+    data = None if unchanged else stream.read()
     send_revalidatable_status(handler, HTTPStatus.NOT_MODIFIED if unchanged else HTTPStatus.OK)
     handler.send_header(HttpHeader.ETAG, WEAK_ETAG_PREFIX + tag)
     handler.send_header(HttpHeader.CACHE_CONTROL, CacheDirective.NO_CACHE)

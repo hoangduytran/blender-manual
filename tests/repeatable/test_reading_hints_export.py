@@ -216,7 +216,7 @@ def test_an_unrelated_change_keeps_the_file_and_its_etag(project: Path, case: st
 @pytest.mark.parametrize("case", ["msgstr without a hint", "shifted lines", "fresh environment"])
 def test_negative_control_a_file_naming_the_revision_is_rewritten(project: Path, case: str, monkeypatch) -> None:
     """Embedding the REPEAT revision would rewrite the file, and change its ETag, on each of these edits."""
-    def export_with_revision(app, store, _reason):
+    def export_with_revision(app, store):
         """The export plus the environment's revision."""
         data = encode_reading_hints(app.config.language, store) + _revision(app).encode()
         replace_if_changed(Path(app.outdir) / HINTS, data)
@@ -318,10 +318,14 @@ def test_records_without_stable_ids_remove_the_file_with_a_warning(project: Path
         encode_reading_hints("vi", shared_ordinal)
     logger = Mock()
     monkeypatch.setattr(repeatable_builder, "logger", logger)
-    repeatable_builder._export_reading_hints(app, shared_ordinal, repeatable_builder.PoRewrite.STALE)
-    assert not path.exists()
+    assert repeatable_builder._derive_reading_hints(app, shared_ordinal) is None
     (warning,) = logger.warning.call_args_list
     assert HINTS in warning.args and "share an id or an ordinal" in str(warning.args[-1])
+    repeatable_builder._record_hints_digest(app.env, None)
+    calls = _count_derivations(monkeypatch)
+    repeatable_builder._export_reading_hints(app, shared_ordinal)
+    assert not path.exists()
+    assert calls == [], "refused records are recorded as no file: nothing is derived again"
 
 
 OLD_HINT, NEW_HINT = "Màn Chắn Lọc [Mask]", "Mặt Nạ [Mask]"
@@ -350,10 +354,22 @@ KILL_POINTS = {"at the catalogue write": _kill_at_the_catalogue,
                "right after the hints write": _kill_after_the_hints_write}
 
 
+def _trust_the_file(patch, app) -> None:
+    """Disable the protection: any existing file is taken to hold the digest *app*'s environment recorded."""
+    recorded = repeatable_builder._recorded_hints_digest(app.env)
+    patch.setattr(repeatable_builder, "_file_digest", lambda path: recorded if path.exists() else None)
+
+
+# How build B's protection is changed in the crash-then-rollback test: none ("fix"), the
+# catalogue removal disabled (hints no longer depend on it), the recorded digest ignored
+# (the file trusted as it is: the negative control).
+S1_VARIANTS = ("fix", "catalogue-kept", "negative-control")
+
+
 @pytest.mark.parametrize("kill_point", sorted(KILL_POINTS))
-@pytest.mark.parametrize("fixed", [True, False], ids=["fix", "negative-control"])
+@pytest.mark.parametrize("variant", S1_VARIANTS)
 def test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again(
-        project: Path, fixed: bool, kill_point: str, monkeypatch) -> None:
+        project: Path, variant: str, kill_point: str, monkeypatch) -> None:
     """Independent review C4p-1 S1: hints of newer records must not outlive a crash and a rollback.
 
     Build B changes a hint and is killed after the hints are written and
@@ -361,12 +377,13 @@ def test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again(
     the catalogue is about to be written. Recovery then restores the
     environment pinned after build A (as ``EnvironmentGit.materialize``
     restores a pin) and the edit is reverted, so build C holds build A's
-    records and revision. The stale catalogue is removed before the hints
-    are written, so C finds no catalogue and derives the hints from the
-    records it holds; the first kill point fails if the removal is moved
-    after the export (review C4p-1c F3). The negative control keeps the
-    stale catalogue (the removal disabled during B): it still names A's
-    revision, C trusts it, and B's hints stay.
+    records, revision and recorded hints digest. C compares the file with
+    that digest and derives the hints of the records it holds (C4p-2b:
+    the digest, not the catalogue, decides). The stale catalogue is still
+    removed before the hints are exported (C4p-1c order). "catalogue-kept"
+    disables that removal and shows the hints are corrected all the same.
+    The negative control trusts the file (the digest comparison disabled
+    in C): B's hints stay.
     """
     first = build_app(project, "vi", "vi")
     out, environment = Path(first.outdir), project / "vi.doctrees" / "environment.pickle"
@@ -375,20 +392,23 @@ def test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again(
     _set_po(project, OLD_HINT, NEW_HINT)
     with monkeypatch.context() as patch:
         KILL_POINTS[kill_point](patch)
-        if not fixed:
+        if variant == "catalogue-kept":
             patch.setattr(repeatable_builder, "_remove_artifacts", lambda _app: None)
         with pytest.raises(KeyboardInterrupt):
             build_app(project, "vi", "vi", fresh=False)
     assert (out / HINTS).read_bytes() != first_hints, "build B wrote the hints of its records"
     catalogue_kept = (out / "repeatable.po").exists()
+    assert catalogue_kept is (variant == "catalogue-kept"), "the stale catalogue is removed before the hints"
     environment.write_bytes(pin)
     _set_po(project, NEW_HINT, OLD_HINT)
-    recovered = build_app(project, "vi", "vi", fresh=False)
+    with monkeypatch.context() as patch:
+        if variant == "negative-control":
+            _trust_the_file(patch, first)
+        recovered = build_app(project, "vi", "vi", fresh=False)
     assert _revision(recovered) == revision, "build C holds build A's records and revision"
     is_current = (out / HINTS).read_bytes() == encode_reading_hints("vi", _records(recovered))
-    assert is_current is fixed, "reading_hints.json is current after the recovered build"
-    assert catalogue_kept is not fixed, "the stop left the stale catalogue"
-    if fixed:
+    assert is_current is (variant != "negative-control"), "reading_hints.json is current after the recovered build"
+    if is_current:
         assert (out / HINTS).read_bytes() == first_hints
 
 
@@ -447,3 +467,119 @@ def test_negative_control_a_changed_record_is_derived(project: Path, monkeypatch
     _set_po(project, "Nhãn Thường", "Nhãn Khác")
     build_app(project, "vi", "vi", fresh=False)
     assert calls == ["vi"]
+
+
+# ---------------------------------------------------------------------------
+# C4p-2b: the hints follow the environment's records, not repeatable.po (owner 16:19 item 2)
+# ---------------------------------------------------------------------------
+
+
+def _without_recorded_digest(patch) -> None:
+    """Disable the protection: the environment never records what the file must hold."""
+    patch.setattr(repeatable_builder, "_recorded_hints_digest", lambda _env: None)
+
+
+@pytest.mark.parametrize("protected", [True, False], ids=["fix", "negative-control"])
+def test_an_unchanged_build_with_the_check_off_does_not_derive_again(
+        project: Path, protected: bool, monkeypatch) -> None:
+    """With ``is_check_repeatable`` off no catalogue exists, yet an unchanged build derives nothing.
+
+    Fails on dc62b87d9, where a missing catalogue made every build derive
+    the hints (about 0.3 s on the full Manual, review C4p-1 N10). The
+    negative control removes the recorded digest and shows the build would
+    derive them again.
+    """
+    out = Path(build_app(project, "vi", "vi", is_check_repeatable=False).outdir)
+    before = _version(out / HINTS)
+    with monkeypatch.context() as patch:
+        if not protected:
+            _without_recorded_digest(patch)
+        calls = _count_derivations(patch)
+        build_app(project, "vi", "vi", fresh=False, is_check_repeatable=False)
+    assert not (out / "repeatable.po").exists()
+    assert (calls == []) is protected
+    assert _version(out / HINTS) == before, "the file and its ETag are kept either way"
+
+
+@pytest.mark.parametrize("protected", [True, False], ids=["fix", "negative-control"])
+def test_a_valid_file_of_other_records_is_corrected_while_the_catalogue_is_current(
+        project: Path, protected: bool, monkeypatch) -> None:
+    """A well-formed file that does not hold the recorded digest is derived again.
+
+    On dc62b87d9 a current catalogue and a parsable file of the right schema
+    and language were trusted (review C4p-1 N6). The negative control takes
+    any existing file for the recorded one.
+    """
+    app = build_app(project, "vi", "vi")
+    out = Path(app.outdir)
+    expected = (out / HINTS).read_bytes()
+    (out / HINTS).write_bytes(encode_reading_hints("vi", {}))
+    catalogue = _version(out / "repeatable.po")
+    with monkeypatch.context() as patch:
+        if not protected:
+            _trust_the_file(patch, app)
+        build_app(project, "vi", "vi", fresh=False)
+    assert _version(out / "repeatable.po") == catalogue, "the catalogue was current and is kept"
+    assert ((out / HINTS).read_bytes() == expected) is protected
+
+
+@pytest.mark.parametrize("protected", [True, False], ids=["fix", "negative-control"])
+def test_a_rolled_back_environment_with_the_check_off_restores_its_hints(
+        project: Path, protected: bool, monkeypatch) -> None:
+    """Rollback to an older pin with no catalogue at all: the hints are those of the restored records.
+
+    Build B changes a hint; the environment pinned after build A is then
+    restored (as ``EnvironmentGit.materialize`` does) and the edit reverted.
+    The digest restored with it names A's hints, so build C writes them
+    again. The negative control trusts the file and keeps B's hints.
+    """
+    first = build_app(project, "vi", "vi", is_check_repeatable=False)
+    out, environment = Path(first.outdir), project / "vi.doctrees" / "environment.pickle"
+    first_hints, pin = (out / HINTS).read_bytes(), environment.read_bytes()
+    _set_po(project, OLD_HINT, NEW_HINT)
+    build_app(project, "vi", "vi", fresh=False, is_check_repeatable=False)
+    assert (out / HINTS).read_bytes() != first_hints
+    environment.write_bytes(pin)
+    _set_po(project, NEW_HINT, OLD_HINT)
+    with monkeypatch.context() as patch:
+        if not protected:
+            _trust_the_file(patch, first)
+        recovered = build_app(project, "vi", "vi", fresh=False, is_check_repeatable=False)
+    assert _revision(recovered) == _revision(first), "build C holds build A's records and revision"
+    assert ((out / HINTS).read_bytes() == first_hints) is protected
+
+
+def test_an_environment_without_the_recorded_digest_gets_it_once_and_keeps_it(
+        project: Path, monkeypatch) -> None:
+    """An environment pickled before C4p-2b records the digest at its next build and saves it.
+
+    Nothing is read, so the root document is asked for (as for an environment
+    from before revisions) and Sphinx pickles the environment; the build
+    after that derives nothing. The REPEAT revision is not replaced.
+    """
+    import pickle
+
+    app = build_app(project, "vi", "vi")
+    revision, out = _revision(app), Path(app.outdir)
+    hints = _version(out / HINTS)
+    delattr(app.env, RepeatableEnv.READING_HINTS.value)
+    with open(project / "vi.doctrees" / "environment.pickle", "wb") as stream:
+        pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL)
+    with monkeypatch.context() as patch:
+        calls = _count_derivations(patch)
+        migrated = build_app(project, "vi", "vi", fresh=False)
+    assert calls == ["vi"] and _revision(migrated) == revision
+    with monkeypatch.context() as patch:
+        calls = _count_derivations(patch)
+        build_app(project, "vi", "vi", fresh=False)
+    assert calls == []
+    assert _version(out / HINTS) == hints
+
+
+def test_a_recorded_digest_of_another_schema_is_derived_again(project: Path, monkeypatch) -> None:
+    """A schema change makes every environment derive and record its hints again."""
+    app = build_app(project, "vi", "vi")
+    _, digest = getattr(app.env, RepeatableEnv.READING_HINTS.value)
+    assert repeatable_builder._recorded_hints_digest(app.env) == digest
+    setattr(app.env, RepeatableEnv.READING_HINTS.value, (READING_HINTS_SCHEMA_VERSION + 1, digest))
+    assert repeatable_builder._recorded_hints_digest(app.env) is None

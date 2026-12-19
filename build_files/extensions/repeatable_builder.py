@@ -11,8 +11,9 @@ translated HTML build it:
 3. **Writes** the derived catalogue ``build/<lang>/repeatable.po`` (and the
    reading-hint QA report) atomically at ``build-finished``, from the merged
    record snapshot, when this build changed the records or the catalogue is
-   missing; and the browser's ``reading_hints.json`` whenever its bytes,
-   derived from the records, differ from the file's. With environment Git
+   missing; and the browser's ``reading_hints.json`` whenever its bytes
+   differ from the digest the environment records for the current records
+   (``RepeatableEnv.READING_HINTS``). With environment Git
    on, the records are also stored as JSON in each environment commit
    (``repeatable_json``, ``REPEAT-JSON.md``).
 
@@ -27,6 +28,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import enum
+import hashlib
 import sys
 from pathlib import Path
 import time
@@ -47,7 +49,7 @@ from _doctree_extract import (  # noqa: E402
     is_translated_language,
     make_rel_source,
 )
-from repeatable_json import encode_reading_hints, is_reading_hints_document  # noqa: E402
+from repeatable_json import encode_reading_hints  # noqa: E402
 from repeatable_extract import (  # noqa: E402
     ExtractionContext,
     build_catalog,
@@ -73,6 +75,7 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     HINT_OPEN_BRACKET,
     HTML_SUFFIX,
     READING_HINTS_FILENAME,
+    READING_HINTS_SCHEMA_VERSION,
     REPEATABLE_EXTENSION,
     REPEATABLE_FILE_CONF,
     REPEATABLE_PO_FORMAT,
@@ -139,6 +142,9 @@ class _BuildState:
     purged: dict = field(default_factory=dict)
     # Whether a document was read or merged, so Sphinx pickles the environment.
     has_read: bool = False
+    # The reading_hints.json bytes derived at env-updated, when this build
+    # recorded their digest (None: not derived this build, or refused).
+    hints: "bytes | None" = None
 
 
 _STATE_ATTR = "_repeatable_build_state"
@@ -324,9 +330,16 @@ def on_builder_inited(app):
 def on_env_updated(app, env):
     """Settle this build's record changes and give them a new revision before Sphinx pickles the env.
 
+    The digest of the ``reading_hints.json`` the records derive
+    (``RepeatableEnv.READING_HINTS``) is recorded in the same step, so the
+    pickle that carries the records and their revision also says what the
+    file must hold (:func:`_export_reading_hints`). It is derived again only
+    with a new revision, or once for an environment without it or with
+    another schema.
+
     Sphinx pickles the environment only when a document was read. A new
-    revision with nothing read (a removal only, or an environment from
-    before revisions) asks for the root document, so the revision is saved.
+    revision or digest with nothing read (a removal only, or an environment
+    from before them) asks for the root document, so it is saved.
     """
     if not _is_translated_html_build(app):
         return None
@@ -345,11 +358,52 @@ def on_env_updated(app, env):
     has_revision = (bool(getattr(env, RepeatableEnv.REVISION.value, None))
                     and getattr(env, RepeatableEnv.REVISION_TIME.value, None) is not None)
     needs_revision = bool(state.change) or not has_revision
-    if not needs_revision:
+    needs_hints = needs_revision or _recorded_hints_digest(env) is None
+    if not needs_hints:
         return None
-    setattr(env, RepeatableEnv.REVISION.value, uuid.uuid4().hex)
-    setattr(env, RepeatableEnv.REVISION_TIME.value, time.time())
+    if needs_revision:
+        setattr(env, RepeatableEnv.REVISION.value, uuid.uuid4().hex)
+        setattr(env, RepeatableEnv.REVISION_TIME.value, time.time())
+    state.hints = _derive_reading_hints(app, store)
+    _record_hints_digest(env, state.hints)
     return None if state.has_read else [app.config.root_doc]
+
+
+# The recorded digest of refused records: no reading_hints.json may exist.
+_REFUSED_DIGEST = ""
+
+
+def _recorded_hints_digest(env) -> "str | None":
+    """The digest *env* records for its ``reading_hints.json``; ``None`` if absent or of another schema.
+
+    ``""`` means the records were refused, so no file may exist.
+    """
+    recorded = getattr(env, RepeatableEnv.READING_HINTS.value, None)
+    if not (isinstance(recorded, tuple) and len(recorded) == 2):
+        return None
+    schema, digest = recorded
+    is_current_schema = schema == READING_HINTS_SCHEMA_VERSION and isinstance(digest, str)
+    return digest if is_current_schema else None
+
+
+def _record_hints_digest(env, data: "bytes | None") -> None:
+    """Record on *env* what its ``reading_hints.json`` must hold: the digest of *data* (``None``: no file)."""
+    digest = _REFUSED_DIGEST if data is None else hashlib.sha256(data).hexdigest()
+    setattr(env, RepeatableEnv.READING_HINTS.value, (READING_HINTS_SCHEMA_VERSION, digest))
+
+
+def _derive_reading_hints(app, store: dict) -> "bytes | None":
+    """The ``reading_hints.json`` bytes of *store*'s records; ``None`` (with a warning) if they are refused.
+
+    Records the derivation refuses (two occurrences sharing an id or an
+    ordinal) give no file rather than wrong hints: the browser then shows
+    the pages unchanged.
+    """
+    try:
+        return encode_reading_hints(app.config.language, store)
+    except ValueError as error:   # records without stable occurrence ids: no hints rather than wrong ones
+        logger.warning("%s %s not derived: %s", _LOG_PREFIX, READING_HINTS_FILENAME, error)
+        return None
 
 
 class PoRewrite(enum.Flag):
@@ -407,15 +461,14 @@ def on_build_finished(app, exception) -> None:
     removes them too: files left behind would describe records the
     environment no longer holds.
 
-    ``reading_hints.json`` is not gated by ``is_check_repeatable``
-    (:func:`_export_reading_hints`). It is written after the stale catalogue
-    is removed and before the new one is written, so a build stopped between
-    the two leaves no catalogue, and the next build derives the hints again
-    from the records it then holds. That holds even when recovery restores an
-    environment whose revision the removed catalogue named (a pinned
-    environment materialized again, the edit reverted): a catalogue naming
-    that revision would have kept hints derived from newer records. A failed
-    build that changed the records removes the hints, like the catalogue.
+    ``reading_hints.json`` is not gated by ``is_check_repeatable`` and does
+    not depend on the catalogue (:func:`_export_reading_hints`): it is
+    checked against the digest the environment records for its records, so
+    a build stopped at any point, an environment rolled back or a pinned
+    environment materialized again is corrected by the next build. The
+    stale catalogue is still removed before the hints are exported, so a
+    stop before the new catalogue leaves none. A failed build that changed
+    the records removes the hints, like the catalogue.
     """
     if not _is_translated_html_build(app):
         return
@@ -438,7 +491,7 @@ def on_build_finished(app, exception) -> None:
     is_catalogue_current = reason == PoRewrite.NONE
     if not is_catalogue_current:
         _remove_artifacts(app)   # before the hints: a stop until the rewrite leaves no catalogue
-    _export_reading_hints(app, store, reason)
+    _export_reading_hints(app, store)
     if is_catalogue_current or not _writes_files(app):
         return
     logger.info("%s regenerating %s: %s (records: %s)", _LOG_PREFIX, po_path.name, reason, change)
@@ -451,39 +504,58 @@ def _reading_hints_path(app) -> Path:
     return Path(app.outdir) / READING_HINTS_FILENAME
 
 
-def _export_reading_hints(app, store: dict, reason: PoRewrite) -> None:
-    """Make ``reading_hints.json`` equal the derivation from the environment's records.
+def _export_reading_hints(app, store: dict) -> None:
+    """Make ``reading_hints.json`` hold what the environment records for its records.
 
     The bytes are a pure function of the records
     (:func:`repeatable_json.encode_reading_hints`); the file carries no
     configuration and no REPEAT revision, which changes for edits that
-    leave every hint as it was. The derivation costs about 0.3 s on the
-    full Manual, so it runs only when the records may differ from the
-    file's: this build changed them, or the catalogue does not name the
-    current revision (*reason* is not ``NONE``: missing, stale, rolled
-    back), or the file is missing or not a document of this schema and
-    language. That check parses the file (about 15 ms for the full
-    Manual's 2.2 MB), a twentieth of deriving the bytes to compare them.
-    The derived bytes are then written only when they differ
-    (``common.durability.replace_if_changed``), so an unchanged file keeps
-    its stamp and its ETag. A hand-edited but valid file is not detected;
-    the browser's text checks keep it from pilling wrongly. Records the
-    derivation refuses (two occurrences sharing an id or an ordinal)
-    remove the file with a warning: the browser then shows the pages
-    unchanged.
+    leave every hint as it was. Their digest is recorded in the environment
+    with the records (:func:`on_env_updated`), before Sphinx pickles it and
+    before this write, so it is restored with every pin and never claims a
+    write that did not happen. Here the file is hashed (about 3 ms for the
+    full Manual's 2.2 MB) and compared with it. Equal: nothing is done, and
+    no derivation runs whether or not the catalogue exists. Otherwise (the
+    file is missing, damaged, edited, or from other records after a stop or
+    a rollback) the bytes derived this build are written, or derived again
+    (about 0.3 s on the full Manual), through
+    ``common.durability.replace_if_changed``, so an unchanged file keeps its
+    stamp and its ETag. Refused records (digest ``""``) remove the file.
+
+    Nothing is recorded here, after the pickle: the digest is only ever set
+    by :func:`on_env_updated`. The bytes derived here come from the same
+    records with the same encoder, so they have the recorded digest; the
+    one way they could differ is an encoder change without a
+    ``READING_HINTS_SCHEMA_VERSION`` bump (a schema bump makes
+    ``on_env_updated`` record the digest again). The file then still
+    receives the correct bytes; only the derivation repeats at each build
+    until the records next change. It never trusts a wrong file.
     """
     path = _reading_hints_path(app)
-    must_derive = reason != PoRewrite.NONE or not is_reading_hints_document(path, app.config.language)
-    if not must_derive:
+    recorded = _recorded_hints_digest(app.env)
+    if recorded == _REFUSED_DIGEST:
+        path.unlink(missing_ok=True)
         return
-    try:
-        data = encode_reading_hints(app.config.language, store)
-    except ValueError as error:   # records without stable occurrence ids: no hints rather than wrong ones
-        logger.warning("%s %s not derived: %s", _LOG_PREFIX, READING_HINTS_FILENAME, error)
+    if recorded is not None and _file_digest(path) == recorded:
+        return
+    state = _state(app)
+    data = state.hints if state.hints is not None else _derive_reading_hints(app, store)
+    if data is None:
         path.unlink(missing_ok=True)
         return
     if replace_if_changed(path, data, mode=OPEN_FILE_MODE):
         logger.info("%s wrote %s (%d bytes)", _LOG_PREFIX, READING_HINTS_FILENAME, len(data))
+
+
+def _file_digest(path: Path) -> "str | None":
+    """The SHA-256 hex digest of *path*'s bytes; ``None`` when it is missing or unreadable.
+
+    A missing file is ``None``, never the digest of no bytes.
+    """
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
 
 
 def _remove_artifacts(app) -> None:

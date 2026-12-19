@@ -49,10 +49,7 @@ sys.path.insert(0, os.path.join(_ROOT, "tools"))
 # A bare `sphinx-build` with no launcher still works: the same resolver falls
 # back to the environment, so there is one interpretation of the inputs.
 from common.build_config import sphinx_config_for_this_process  # noqa: E402
-from common.constants import (  # noqa: E402
-    CLIENT_CONFIG_FILENAME, HTML_BUILDER_NAME, ManualExtension, RepeatableConf, SphinxEvent,
-)
-from common.durability import OPEN_FILE_MODE, durable_json  # noqa: E402
+from common.constants import HTML_BUILDER_NAME, ManualExtension, RepeatableConf, SphinxEvent  # noqa: E402
 
 _build_config, _language_config, _sv = sphinx_config_for_this_process(
     os.environ, _ROOT
@@ -721,25 +718,26 @@ elif tags.has("shared_stage6"):
 
 
 def _write_client_configuration(app: Sphinx, exception: Exception | None) -> None:
-    """Write the derived ``manual_config.json`` of a successful HTML build (static builds).
+    """Write the derived ``manual_config.json`` of a successful unmanaged HTML build (static builds).
 
-    The static counterpart of LiveHTML's ``GET /api/get_config``: the client
-    document of the one configuration owner (``build_config.client_document``),
-    written by ``durable_json``, which keeps a file that already holds the
-    same bytes (so its ETag stays). The build never reads the file back.
+    The static counterpart of LiveHTML's ``GET /api/get_config``, written by
+    the one configuration owner (``build_config.write_client_document``),
+    which keeps a file that already holds the same bytes (so its ETag stays).
+    The build never reads the file back.
     """
     if exception is None and app.builder.name == HTML_BUILDER_NAME:
-        durable_json(Path(app.outdir) / CLIENT_CONFIG_FILENAME, _build_config.client_document(),
-                     mode=OPEN_FILE_MODE)
+        _build_config.write_client_document(app.outdir)
 
 
 def setup(app):
     """Refuse a direct, unmanaged Sphinx write to the managed output tree; derive the client configuration.
 
-    Unmanaged HTML builds write ``manual_config.json`` at ``build-finished``.
-    Managed renders (``shared_stage5d``) do not: LiveHTML serves the same
-    document from ``/api/get_config``, and MIHR accepts only native or
-    managed ``build-finished`` listeners.
+    Unmanaged HTML builds write ``manual_config.json`` at ``build-finished``
+    (also a bare ``sphinx-build`` with no launcher). Managed renders
+    (``shared_stage5d``) do not: MIHR accepts only native or managed
+    ``build-finished`` listeners. Every launcher invocation, managed or not,
+    writes it without Sphinx when it publishes the configuration
+    (``MultiLanguageBuildConfig.write_snapshots``; review C4p-1 S4).
     """
     from resources.prepared_tree import MARKER
 

@@ -64,14 +64,14 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 # Logging goes through Sphinx's logging wrapper.
 from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
 from livehtml import serving_trace
-from livehtml.serving import ExpiredGeneration, GENERATION_HEADER
+from livehtml.serving import ExpiredGeneration, GENERATION_HEADER, PublishedResource
 from livehtml.browser_http import ALL_LANGUAGES, DomStreams, EVENTS_PATH, FRAGMENT_PATH, SCRIPT_PATH, WORKER_PATH
 from livehtml.http_names import (
     ACCEL_BUFFERING_OFF, ANY_ORIGIN, WEAK_ETAG_PREFIX, CacheDirective, ContentType, DomPayloadKey, HttpHeader,
 )
 from livehtml.serving_trace import RequestKind, TraceEvent
-from livehtml.reload_response import (etag_matches, resource_token, send_revalidatable_status, serve_revalidated_asset,
-                                      shared_path)
+from livehtml.reload_response import (etag_matches, resource_token, send_revalidatable_status, send_revalidated,
+                                      serve_revalidated_asset, shared_path)
 from common.utils import canonical_json  # type: ignore[import-not-found]
 
 _logger = _get_logger(__name__)
@@ -882,6 +882,9 @@ class DocsHandler(BaseHTTPRequestHandler):
                 serving_trace.complete(traced, None)
             return
 
+        if self._serve_generation_resource(lang, fs_path, ctype):
+            return
+
         if not os.path.isfile(fs_path):
             self._send_404()
             return
@@ -890,6 +893,29 @@ class DocsHandler(BaseHTTPRequestHandler):
             self._serve_html(fs_path, lang, ctype)
         else:
             serve_revalidated_asset(self, fs_path, ctype)
+
+    def _serve_generation_resource(self, lang: str, fs_path: str | None, ctype: str) -> bool:
+        """Serve a managed language's generation resource (``reading_hints.json``) from its published view.
+
+        While a native render is unpublished, the resource the visible HTML was
+        rendered with comes from the native snapshot, with the ETag of the file
+        it was copied from (``ServingState.generation_resource``). Returns
+        whether *fs_path* was such a resource (answered, 404 included); any
+        other file, or an unmanaged server, is left to the caller.
+        """
+        if fs_path is None or self.serving is None or lang not in self.serving.languages:
+            return False
+        resource: PublishedResource | None
+        try:
+            resource = self.serving.generation_resource(lang, fs_path)
+        except OSError:
+            self._send_404()
+            return True
+        if resource is None:
+            return False
+        with resource.stream:
+            send_revalidated(self, resource.stream, ctype, resource.stamp)
+        return True
 
     def _serve_managed_page(self, lang, fs_path, ctype, qs) -> None:
         try:

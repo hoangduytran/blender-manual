@@ -774,3 +774,158 @@ def test_the_same_records_write_the_same_bytes(tmp_path):
     sleep(1.1)  # gzip header times have a one-second resolution
     write_index(records, second)
     assert first.read_bytes() == second.read_bytes()
+
+
+# ---------------------------------------------------------------------------
+# C4p-2b: generation resources (reading_hints.json) switch with the native HTML
+# ---------------------------------------------------------------------------
+
+HINTS = "reading_hints.json"
+
+
+def resource(port, path, validator=None):
+    """``(status, ETag, body)`` of one GET, with ``If-None-Match`` when *validator* is given."""
+    connection = HTTPConnection("127.0.0.1", port, timeout=8)
+    try:
+        connection.request("GET", path, headers={"If-None-Match": validator} if validator else {})
+        response = connection.getresponse()
+        return response.status, response.getheader("ETag"), response.read()
+    finally:
+        connection.close()
+
+
+def publish_hints(output, data):
+    """Replace the hints as the render does (``replace_if_changed``: a new inode for new bytes)."""
+    from common.durability import OPEN_FILE_MODE, replace_if_changed
+
+    replace_if_changed(output / HINTS, data, mode=OPEN_FILE_MODE)
+
+
+@pytest.mark.parametrize("protected", [True, False], ids=["fix", "negative-control"])
+def test_native_publication_switches_the_reading_hints_with_the_html(tmp_path, monkeypatch, protected):
+    """Owner 15:00 R6 / 16:19 item 4: no browser pairs the old HTML with the new hints.
+
+    Between ``native_begin`` and ``native_commit`` the native render has
+    already written new pages and new hints; the served view keeps both old,
+    the hints with their old ETag (a 304 for the browser that has them). At
+    the commit both switch, and the old ETag gets the new document. Fails on
+    dc62b87d9, which served the hints from disk. The negative control
+    leaves the hints out of the snapshot: the window serves the new hints
+    with the old HTML.
+    """
+    import livehtml.serving as serving
+
+    if not protected:
+        monkeypatch.setattr(serving, "GENERATION_RESOURCES", ())
+    old, new = "Cũ [Old].", "Mới [New]."
+    with server(tmp_path, {"vi": [record("Old.", old, "vi")]}) as (state, client, port):
+        output = tmp_path / "vi"
+        publish_hints(output, b'{"hints":"old"}\n')
+        status, tag, body = resource(port, f"/vi/{HINTS}")
+        assert status == 200 and body == b'{"hints":"old"}\n'
+        assert resource(port, f"/vi/{HINTS}", tag)[:2] == (304, tag)
+        initial = page(client, "/vi/shapes.html", old)
+        state.native_begin("vi")
+        (output / "shapes.html").write_bytes(html(new))
+        publish_hints(output, b'{"hints":"new"}\n')
+        assert page(client, "/vi/shapes.html", old) == initial
+        during = resource(port, f"/vi/{HINTS}")
+        if not protected:
+            assert during[2] == b'{"hints":"new"}\n', "the window pairs the old HTML with the new hints"
+            return
+        assert during == (200, tag, b'{"hints":"old"}\n')
+        assert resource(port, f"/vi/{HINTS}", tag)[:2] == (304, tag)
+        committed = state.native_commit("vi")
+        assert page(client, "/vi/shapes.html", new) == committed
+        status, new_tag, body = resource(port, f"/vi/{HINTS}", tag)
+        assert (status, body) == (200, b'{"hints":"new"}\n') and new_tag != tag
+        assert resource(port, f"/vi/{HINTS}", new_tag)[:2] == (304, new_tag)
+
+
+def test_unchanged_hints_keep_their_etag_through_a_native_publication(tmp_path):
+    """A render that leaves the hints as they were (``replace_if_changed``) costs the browser only 304s."""
+    with server(tmp_path, {"vi": [record("Old.", "Cũ.", "vi")]}) as (state, _client, port):
+        publish_hints(tmp_path / "vi", b'{"hints":"same"}\n')
+        _, tag, _ = resource(port, f"/vi/{HINTS}")
+        state.native_begin("vi")
+        publish_hints(tmp_path / "vi", b'{"hints":"same"}\n')
+        assert resource(port, f"/vi/{HINTS}", tag)[:2] == (304, tag)
+        state.native_commit("vi")
+        assert resource(port, f"/vi/{HINTS}", tag)[:2] == (304, tag)
+
+
+def test_hints_absent_from_the_published_view_stay_absent_until_the_commit(tmp_path):
+    """Pages published without hints are not paired with hints a native render has just written."""
+    with server(tmp_path, {"vi": [record("Old.", "Cũ.", "vi")]}) as (state, _client, port):
+        assert resource(port, f"/vi/{HINTS}")[0] == 404
+        state.native_begin("vi")
+        publish_hints(tmp_path / "vi", b'{"hints":"new"}\n')
+        assert resource(port, f"/vi/{HINTS}")[0] == 404
+        state.native_commit("vi")
+        assert resource(port, f"/vi/{HINTS}")[:3:2] == (200, b'{"hints":"new"}\n')
+
+
+def test_hints_removed_by_a_native_render_are_served_until_the_commit(tmp_path):
+    """A failed render that removed the hints (records changed) leaves the published pair served."""
+    with server(tmp_path, {"vi": [record("Old.", "Cũ.", "vi")]}) as (state, _client, port):
+        publish_hints(tmp_path / "vi", b'{"hints":"old"}\n')
+        state.native_begin("vi")
+        (tmp_path / "vi" / HINTS).unlink()
+        assert resource(port, f"/vi/{HINTS}")[:3:2] == (200, b'{"hints":"old"}\n')
+        state.native_commit("vi")
+        assert resource(port, f"/vi/{HINTS}")[0] == 404
+
+
+def test_a_restarted_server_serves_the_rendered_hints(tmp_path):
+    """Restart: a new serving view over the same output has no snapshot and serves the file on disk.
+
+    The render that left it there made it equal to the digest its
+    environment records (``repeatable_builder``), so the pair on disk is
+    consistent; an abandoned snapshot of the killed process is not used.
+    """
+    from livehtml.serving import ServingState
+
+    with server(tmp_path, {"vi": [record("Old.", "Cũ.", "vi")]}) as (state, _client, _port):
+        publish_hints(tmp_path / "vi", b'{"hints":"old"}\n')
+        state.native_begin("vi")
+        publish_hints(tmp_path / "vi", b'{"hints":"new"}\n')
+        restarted = ServingState(tmp_path, {"vi": tmp_path / "vi"})
+        try:
+            published = restarted.generation_resource("vi", tmp_path / "vi" / HINTS)
+            with published.stream:
+                assert published.stream.read() == b'{"hints":"new"}\n'
+        finally:
+            restarted.close()
+
+
+def test_only_generation_resources_take_the_published_path(tmp_path):
+    """Other files, and paths outside the language, are left to ordinary static serving."""
+    with server(tmp_path, {"vi": [record("Old.", "Cũ.", "vi")]}) as (state, _client, port):
+        (tmp_path / "vi" / "other.json").write_bytes(b"{}")
+        assert state.generation_resource("vi", tmp_path / "vi" / "other.json") is None
+        assert state.generation_resource("vi", tmp_path / HINTS) is None
+        state.native_begin("vi")
+        (tmp_path / "vi" / "other.json").write_bytes(b'{"new":1}')
+        assert resource(port, "/vi/other.json")[:3:2] == (200, b'{"new":1}')
+        state.native_commit("vi")
+
+
+def test_a_linked_or_changing_resource_is_refused_by_the_snapshot(tmp_path):
+    from livehtml.serving import _snapshot_resource
+
+    live, copy = tmp_path / HINTS, tmp_path / "copy.json"
+    assert _snapshot_resource(live, copy, None) is None
+    target = tmp_path / "target.json"
+    target.write_bytes(b"{}")
+    live.symlink_to(target)
+    with pytest.raises(ValueError, match="Invalid generation resource"):
+        _snapshot_resource(live, copy, lambda *_: None)
+    live.unlink()
+    live.write_bytes(b"{}")
+
+    def copy_while_written(source, destination):
+        destination.write_bytes(source.read_bytes())
+        source.write_bytes(b'{"changed":1}')
+
+    with pytest.raises(ValueError, match="changed during the native snapshot"):
+        _snapshot_resource(live, copy, copy_while_written)
