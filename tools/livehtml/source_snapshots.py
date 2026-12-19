@@ -12,7 +12,7 @@ from pathlib import Path
 import time
 from typing import TYPE_CHECKING
 
-from common.constants import MS_PER_SECOND
+from common.constants import DEFAULT_LANGUAGE, MS_PER_SECOND
 from translations import catalogue_capture
 from translations.mihr_repository import COMPACT_LOOSE, SESSION_COMPACT_LOOSE, MihrRepository, build_key
 
@@ -56,9 +56,10 @@ def catalogue_path(config: 'MultiLanguageBuildConfig', code: str) -> str | None:
 class Staged:
     """The exact inputs of one language's render, captured before it starts.
 
-    ``index`` holds the English sources (a private index copy); ``data`` is
-    the catalogue's exact bytes and ``signature`` the file identity they were
-    read under. They stay in memory until the snapshot is durably recorded.
+    ``index`` holds the English sources (this language's private copy of the
+    batch's one English staging); ``data`` is the catalogue's exact bytes and
+    ``signature`` the file identity they were read under. They stay in memory
+    until the snapshot is durably recorded.
     """
 
     code: str
@@ -108,35 +109,61 @@ class LiveSnapshots:
         self.queues: dict[str, ThreadPoolExecutor] = {}
 
     def begin(self, codes: Iterable[str]) -> dict[str, Staged]:
-        """Capture each language's exact inputs; call before rendering."""
-        futures = {code: self.capture.submit(self._stage, code) for code in codes}
+        """Capture each language's exact inputs; call before rendering.
+
+        The English sources are staged once for the batch, into the English
+        index (``MihrRepository.stage`` of :data:`DEFAULT_LANGUAGE`), and each
+        language gets its own copy of that staging (CP8 C4f); the catalogues
+        are read on the capture workers meanwhile. The trees, commits and refs
+        are those of staging each language's own index: every language stages
+        the same pathspecs (:func:`source_paths`) of the same working files,
+        and ``MihrRepository.commit_snapshot`` adds its catalogue to its copy.
+        The per-language index files are no longer staged (and not deleted).
+
+        Coordinator thread. ``MihrRepository.stage`` holds the shared
+        repository lock and the English index lock, so a staging and the
+        English snapshot's commit are serialized.
+        """
+        codes = list(codes)
+        if not codes:
+            return {}
+        started = time.perf_counter()
+        reads = {code: self.capture.submit(self._read_catalogue, code) for code in codes}
+        shared = failure = None
+        try:
+            shared = self.repository.stage(DEFAULT_LANGUAGE, self.sources)
+        except Exception as exc:  # noqa: BLE001 - a record, never a batch failure
+            failure = exc
         handles = {}
-        for code, future in futures.items():
-            try:
-                handles[code] = future.result()
-            except Exception as exc:  # noqa: BLE001 - a record, never a batch failure
-                self.log(f'MIHR repository could not capture {code}: {exc}', flush=True)
+        try:
+            for code, future in reads.items():
+                error = failure
+                try:
+                    catalogue, data, signature = future.result()
+                    index = None if shared is None else self.repository.copy_index(shared, code)
+                except Exception as exc:  # noqa: BLE001 - a record, never a batch failure
+                    error, index = exc, None
+                if index is None:
+                    self.log(f'MIHR repository could not capture {code}: {error}', flush=True)
+                    continue
+                handles[code] = Staged(code, index, catalogue, data, signature, started)
+        finally:
+            if shared is not None:
+                shared.unlink(missing_ok=True)
         return handles
 
-    def _stage(self, code: str) -> Staged:
-        """Capture *code*'s inputs: its catalogue bytes in memory and the sources in its private index.
+    def _read_catalogue(self, code: str) -> tuple[str | None, bytes | None, tuple[int, ...] | None]:
+        """*code*'s catalogue path, exact bytes and identity; three ``None`` for English.
 
-        Runs on a capture worker. The catalogue is read outside any lock (the
-        capture is a stable read). ``MihrRepository.stage`` holds the shared
-        repository lock and the language's own index lock, so different
-        languages are staged concurrently and stages of one language's index
-        are serialized.
+        Runs on a capture worker, outside any lock (the capture is a stable
+        read). The process's shared capture: the incremental compiler of the
+        same save reuses these bytes instead of reading again.
         """
-        started = time.perf_counter()
         catalogue = catalogue_path(self.config, code)
-        data = signature = None
-        if catalogue is not None:
-            # The process's shared capture: the incremental compiler of the
-            # same save reuses these bytes instead of reading again.
-            capture = catalogue_capture.read(Path(self.config.project_root) / catalogue)
-            data, signature = capture.data, capture.signature
-        index = self.repository.stage(code, self.sources)
-        return Staged(code, index, catalogue, data, signature, started)
+        if catalogue is None:
+            return None, None, None
+        capture = catalogue_capture.read(Path(self.config.project_root) / catalogue)
+        return catalogue, capture.data, capture.signature
 
     def published(self, handles: dict[str, Staged], codes: Iterable[str]) -> None:
         """Queue the durable record of languages whose generation is visible."""

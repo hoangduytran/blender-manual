@@ -48,6 +48,46 @@ def test_live_snapshots_publish_exactly_the_captured_inputs(setup):
         live.close()
 
 
+def _tree_oid(repo, commit):
+    return repo._git('rev-parse', f'{commit}^{{tree}}').stdout.decode().strip()
+
+
+def test_live_snapshots_stage_english_once_per_batch_with_the_per_language_trees(setup):
+    """CP8 C4f (plan §4 test 9): one English staging per batch, whatever the number of languages.
+
+    ``begin`` stages the English sources once and gives each language a copy.
+    Each language's observed snapshot is the one its own staging gives (the
+    per-language index staged before C4f): committing that staging with the
+    same catalogue bytes makes no new commit, so the tree OIDs are the same.
+    Also after an English save in a batch English is not part of. The
+    per-language index files stay, and every index copy is removed.
+    """
+    checkout, parent, repo = setup
+    lines = []
+    live = _live(checkout, parent, repo, lines)
+    try:
+        for codes, text in ((['en', 'vi', 'fr'], b'Text.'), (['vi', 'fr'], b'Edited.')):
+            with patch.object(repo, 'stage', wraps=repo.stage) as stage:
+                handles = live.begin(codes)
+            assert [call.args[0] for call in stage.call_args_list] == ['en']
+            assert sorted(handles) == sorted(codes)
+            live.published(handles, codes)
+            live.drain()
+            for code in codes:
+                observed, published = repo.state(code, live.build)
+                assert observed == published
+                blobs = {catalogue(code): (checkout / catalogue(code)).read_bytes()} if code != 'en' else None
+                own = repo.commit_snapshot(code, repo.stage(code, live.sources), blobs)
+                assert own == (observed, False)
+                assert _tree_oid(repo, own[0]) == _tree_oid(repo, observed)
+                assert repo.blob(observed, 'manual/a/page.rst') == b'Page\n====\n\n' + text + b'\n'
+            assert all((repo.indexes / code).is_file() for code in codes)
+            assert not list(repo.indexes.glob('.*.idx'))
+            (checkout / 'manual' / 'a' / 'page.rst').write_text('Page\n====\n\nEdited.\n', encoding='utf-8')
+    finally:
+        live.close()
+
+
 def test_live_snapshots_never_publish_a_newer_working_catalogue(setup):
     checkout, parent, repo = setup
     lines = []

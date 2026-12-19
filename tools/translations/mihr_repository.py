@@ -340,10 +340,29 @@ class MihrRepository:
         with self.locked(language):
             index = self.indexes / language
             self._git('add', '--all', '--force', '--', *specs, index=index)
-            fd, name = tempfile.mkstemp(prefix=f'.{language}.', suffix=_INDEX_COPY_SUFFIX, dir=self.indexes)
-            with os.fdopen(fd, 'wb') as stream:
-                stream.write(index.read_bytes() if index.exists() else b'')
-            return Path(name)
+            return self._index_copy(index.read_bytes() if index.exists() else b'', language)
+
+    def copy_index(self, staged: Path, language: str) -> Path:
+        """A private copy of the staged index copy *staged*, for *language*.
+
+        One staging of the English sources serves every language of a batch
+        (CP8 C4f): each language's snapshot completes its own copy, as one
+        returned by :meth:`stage`, which :meth:`commit_snapshot` completes and
+        removes. *staged* itself is left to its caller.
+        """
+        language = valid_language(language)
+        with self.locked():
+            return self._index_copy(Path(staged).read_bytes(), language)
+
+    def _index_copy(self, data: bytes, language: str) -> Path:
+        """Write *data* to a new private index copy for *language* in the index folder; its path.
+
+        The caller holds the repository lock (which creates the folder).
+        """
+        fd, name = tempfile.mkstemp(prefix=f'.{language}.', suffix=_INDEX_COPY_SUFFIX, dir=self.indexes)
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(data)
+        return Path(name)
 
     def unchanged(self, staged: Path, paths: list[str]) -> bool:
         """True if the working files under *paths* still match *staged*."""
