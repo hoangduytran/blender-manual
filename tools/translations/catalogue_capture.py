@@ -33,12 +33,19 @@ STABLE_READ_ATTEMPTS = 3
 # a 1 s (HFS+) or 2 s (FAT) file system, so its tick is COARSE_TICK_NS; one
 # with a sub-second part has the resolution its trailing zero digits allow
 # (10 ms on exFAT, 1 µs on some network volumes, 1 ns on APFS and ext4).
+#
+# A time's digits show the resolution it is stored with, not the clock that
+# set it: Linux stamps files from the coarse kernel clock, which advances
+# once per jiffy (1-10 ms) while its values look nanosecond-fine. So no tick
+# is taken below CLOCK_TICK_FLOOR_NS. LiveHTML reads a save after its 300 ms
+# debounce, so the floor never delays a reuse there.
 COARSE_TICK_NS = 2_000_000_000
+CLOCK_TICK_FLOOR_NS = 20_000_000
 SECOND_NS = 1_000_000_000
 
 
 def timestamp_tick(time_ns: int) -> int:
-    """The coarsest resolution *time_ns* (nanoseconds) is consistent with."""
+    """The coarsest stored resolution *time_ns* (nanoseconds) is consistent with (before the clock floor)."""
     if time_ns % SECOND_NS == 0:
         return COARSE_TICK_NS
     tick = 1
@@ -59,7 +66,7 @@ class Capture:
         """The file may have changed since the read without changing its identity."""
         return self.ambiguous_at(self.read_ns)
 
-    def ambiguous_at(self, read_ns: int, *, change_time: bool = True) -> bool:
+    def ambiguous_at(self, read_ns: int, *, change_time: bool = True, clock_floor: bool = True) -> bool:
         """A read of the file at *read_ns* (nanoseconds) may predate these bytes.
 
         A save in the same tick as that read can keep a modification time,
@@ -67,9 +74,14 @@ class Capture:
         checked, since either may be the coarser one. *change_time* false
         checks the modification time only, for a read time that Sphinx
         compares with the modification time alone (``env.all_docs``).
+        *clock_floor* false uses the stored resolution only: for that same
+        comparison, which Sphinx's own outdated check makes with no floor
+        either (and which, after a MIHR publication, compares the capture's
+        own time with itself).
         """
         stamps = self.signature[3:5] if change_time else self.signature[3:4]
-        return any(read_ns - stamp < timestamp_tick(stamp) for stamp in stamps)
+        floor = CLOCK_TICK_FLOOR_NS if clock_floor else 1
+        return any(read_ns - stamp < max(timestamp_tick(stamp), floor) for stamp in stamps)
 
 
 _LOCK = Lock()

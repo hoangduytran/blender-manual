@@ -15,6 +15,7 @@ import shutil
 import tempfile
 from time import perf_counter
 from common.build_config import project_layout
+from common.durability import sync_directory, sync_fd
 
 MARKER = '.shared-resource-preview-v1'
 BRANCH = 'feature/new_make_for_foreign_languages'
@@ -48,22 +49,38 @@ def signature(path: Path) -> list[int]:
 
 
 def atomic_copy(src: Path, dst: Path, *, scratch: Path | None = None) -> None:
+    """Copy *src* to *dst* atomically, its data durable before the rename.
+
+    A copy is reused later by its signature alone (``.images.json``), so its
+    bytes must be on storage before the name points at them. The caller
+    syncs the directory once for a whole copy pass, before its manifest
+    (:func:`prepare`).
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=dst.parent if scratch is None else scratch, delete=False) as f:
         tmp = Path(f.name)
     try:
         shutil.copy2(src, tmp)
+        fd = os.open(tmp, os.O_RDONLY)
+        try:
+            sync_fd(fd)
+        finally:
+            os.close(fd)
         os.replace(tmp, dst)
     finally:
         tmp.unlink(missing_ok=True)
 
 
 def atomic_json(dst: Path, value: dict) -> None:
+    """Write a manifest atomically and durably: the English renderer and later runs trust it."""
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=dst.parent, delete=False) as f:
         tmp = Path(f.name)
         json.dump(value, f, sort_keys=True, indent=2)
+        f.flush()
+        sync_fd(f.fileno())
     try:
         os.replace(tmp, dst)
+        sync_directory(dst.parent)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -155,6 +172,9 @@ def prepare(repo: Path, root: Path, languages: list[str]) -> dict:
                 raise ValueError('Invalid old manifest entry')
             (shared / name).unlink(missing_ok=True)
             removed += 1
+        if copied or removed:
+            # The copies' renames, before the manifest that names them.
+            sync_directory(shared)
         atomic_json(manifest_path, new)
         for code in languages:
             dst = root / code / '_images'

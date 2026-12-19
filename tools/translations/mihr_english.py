@@ -280,7 +280,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     read_us = env.all_docs.get(doc)
     # Sphinx's own rule (``_last_modified_time``: microseconds rounded up):
     # the cached doctree is current only if the old source is not newer.
-    if read_us is None or -(old.signature[3] // -1_000) > read_us or old.ambiguous_at(read_us * 1_000, change_time=False):
+    if read_us is None or -(old.signature[3] // -1_000) > read_us or old.ambiguous_at(read_us * 1_000, change_time=False, clock_floor=False):
         # The second test: on a whole-second volume a save in the same tick
         # as Sphinx's read is not later than the read time.
         raise Refused(f'The cached doctree of {doc} may not be the captured source')

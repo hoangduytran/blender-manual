@@ -14,11 +14,14 @@ from translations import catalogue_capture  # noqa: E402
 from translations.incremental_compiler import _read_source  # noqa: E402
 from translations.po_delta import Unsupported  # noqa: E402
 
+CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
+
 
 @pytest.fixture
 def catalogue(tmp_path):
     path = tmp_path / 'blender_manual.po'
     path.write_bytes(b'msgid "a"\nmsgstr "b"\n')
+    time.sleep(CLOCK_TICK)  # a save LiveHTML reads after its debounce, past the racy window
     return path
 
 
@@ -72,6 +75,7 @@ def test_a_capture_with_a_whole_second_time_inside_the_coarse_tick_is_read_again
 def test_an_old_whole_second_time_is_not_racy(catalogue):
     old = (int(time.time()) - 10) * 1_000_000_000
     os.utime(catalogue, ns=(old, old))
+    time.sleep(CLOCK_TICK)  # the change time is the utime call's
     read_stable(catalogue)
     before = catalogue_capture.counts()
     _read_source(catalogue)
@@ -98,6 +102,15 @@ def test_a_recent_coarse_change_time_or_modification_time_is_racy(coarse):
     assert capture.racy()
     later = catalogue_capture.Capture(b'', (1, 2, 0, *times), read + 3_000_000_000)
     assert not later.racy()
+
+
+@pytest.mark.parametrize('age_ms, racy', [(5, True), (19, True), (30, False)])
+def test_a_fine_looking_time_is_racy_within_the_clock_floor(age_ms, racy):
+    """Review of 8cf1ce807: a coarse kernel clock (ext4: one jiffy) sets times that look nanosecond-fine."""
+    read = 1_766_000_000_500_000_000
+    stamp = read - age_ms * 1_000_000 + 123_457  # no trailing zeros: inferred tick 1 ns
+    capture = catalogue_capture.Capture(b'', (1, 2, 0, stamp, stamp), read)
+    assert catalogue_capture.timestamp_tick(stamp) == 1 and capture.racy() is racy
 
 
 def test_a_10_ms_time_inside_its_tick_is_racy():

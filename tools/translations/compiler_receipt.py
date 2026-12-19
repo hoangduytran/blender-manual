@@ -8,7 +8,6 @@ leaves that record available for conservative reconciliation on restart.
 from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
-import errno
 import hashlib
 import json
 import os
@@ -16,7 +15,7 @@ from pathlib import Path, PurePosixPath
 import stat
 import tempfile
 from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, mihr_document_limit
-from common.durability import sync_fd
+from common.durability import sync_directory, sync_fd
 from translations import pending_invalidations as pending
 
 SCHEMA = 1
@@ -248,14 +247,7 @@ def _durable_bytes(path, data):
 
 
 def fsync_directory(path):
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        sync_fd(fd)
-    except OSError as exc:
-        if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
-            raise
-    finally:
-        os.close(fd)
+    sync_directory(path)
 
 
 def read_previous(path, language):

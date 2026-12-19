@@ -1,0 +1,8 @@
+{
+  "catalogues": "untouched",
+  "implementation_changed": [
+    "tools/common/durability.py"
+  ],
+  "moved_aside": [],
+  "sources_changed": []
+}

@@ -16,6 +16,8 @@ native Sphinx:
 from pathlib import Path
 import tempfile
 
+import time
+
 import pytest
 from sphinx.application import Sphinx
 
@@ -48,6 +50,9 @@ Last paragraph.
 
 .. include:: part.inc
 '''
+
+
+CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
 
 
 def make(root: Path, page: str) -> Path:
@@ -93,6 +98,7 @@ def edit(source: Path, old: str, new: str) -> catalogue_capture.Capture:
     staged = source.with_suffix('.tmp')
     staged.write_text(text, encoding='utf-8')
     staged.replace(source)
+    time.sleep(CLOCK_TICK)  # LiveHTML reads a save after its debounce, past the racy window
     return catalogue_capture.read(source)
 
 

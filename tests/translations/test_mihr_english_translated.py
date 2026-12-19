@@ -16,9 +16,11 @@ with native Sphinx's incremental build of the same edit:
 from io import BytesIO
 from pathlib import Path
 import tempfile
+import time
 
 from babel.messages import Catalog
 from babel.messages.mofile import write_mo
+
 import pytest
 from sphinx.application import Sphinx
 
@@ -67,6 +69,9 @@ def catalogue(translations=TRANSLATIONS) -> bytes:
     stream = BytesIO()
     write_mo(stream, messages, use_fuzzy=False)
     return stream.getvalue()
+
+
+CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
 
 
 def make(root: Path, page: str) -> Path:
@@ -120,6 +125,7 @@ def edit(source: Path, old: str, new: str) -> catalogue_capture.Capture:
     staged = source.with_suffix('.tmp')
     staged.write_text(text.replace(old, new, 1), encoding='utf-8')
     staged.replace(source)
+    time.sleep(CLOCK_TICK)  # LiveHTML reads a save after its debounce, past the racy window
     return catalogue_capture.read(source)
 
 

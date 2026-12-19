@@ -34,8 +34,12 @@ from __future__ import annotations
 import errno
 import fcntl
 import os
+import time
 
 ENV_DURABILITY = 'BF_DURABILITY'
+# Opt-in diagnostics: a file to which every sync appends one line
+# ("<ns> <pid> <policy> <ms>"), to count syncs per save (review of 8cf1ce807).
+ENV_DURABILITY_TRACE = 'BF_DURABILITY_TRACE'
 STANDARD = 'standard'
 STRICT = 'strict'
 POLICIES = (STANDARD, STRICT)
@@ -54,7 +58,32 @@ def policy() -> str:
 
 def sync_fd(fd: int) -> None:
     """Force the written data of the open file or directory *fd* to storage under :func:`policy`."""
-    if policy() == STRICT and hasattr(fcntl, 'F_FULLFSYNC'):
+    trace = os.environ.get(ENV_DURABILITY_TRACE)
+    started = time.perf_counter_ns() if trace else 0
+    _sync(fd, policy())
+    if trace:
+        _trace(trace, f'{time.time_ns()} {os.getpid()} {policy()} {(time.perf_counter_ns() - started) / 1e6:.3f}\n')
+
+
+def _trace(path: str, line: str) -> None:
+    """Append one diagnostic line; never change what the caller does.
+
+    A process that forbids writes outside its own scratch folder (resource
+    generation installs such an audit hook) refuses the open; its syncs are
+    then not counted, and the sync itself has already happened.
+    """
+    try:
+        handle = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    except Exception:  # noqa: BLE001 - an audit hook may raise any exception type
+        return
+    try:
+        os.write(handle, line.encode())
+    finally:
+        os.close(handle)
+
+
+def _sync(fd: int, selected: str) -> None:
+    if selected == STRICT and hasattr(fcntl, 'F_FULLFSYNC'):
         try:
             fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
             return
@@ -62,3 +91,19 @@ def sync_fd(fd: int) -> None:
             if exc.errno not in _DECLINED:
                 raise
     os.fsync(fd)
+
+
+def sync_directory(path: str | os.PathLike[str]) -> None:
+    """Make the entries of directory *path* (a rename or a new file) durable under :func:`policy`.
+
+    A file system that cannot sync a directory (``EINVAL``, ``ENOTSUP``) is
+    skipped, as before for this project's directory syncs.
+    """
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        sync_fd(fd)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
+            raise
+    finally:
+        os.close(fd)

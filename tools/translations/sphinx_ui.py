@@ -12,6 +12,7 @@ from babel.messages.mofile import write_mo
 from sphinx_intl.catalog import load_po
 
 from common.constants import I18N_SHARDS_DIRNAME, LOCALE_DIR
+from common.durability import sync_directory, sync_fd
 from resources.prepared_tree import managed_root
 from common.build_config import project_layout, project_root_for
 
@@ -43,8 +44,13 @@ def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
             pending = Path(stream.name)
             try:
                 stream.write(payload)
+                stream.flush()
+                # Reused by modification time alone, so its bytes must be on
+                # storage before the name points at them.
+                sync_fd(stream.fileno())
                 stream.close()
                 os.replace(pending, target)
+                sync_directory(target.parent)
             finally:
                 pending.unlink(missing_ok=True)
     return sha256(payload).hexdigest()

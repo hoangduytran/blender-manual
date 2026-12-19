@@ -474,8 +474,9 @@ in ms; `data/durability/sync-and-git-run1.json`):
 | Internal (Apple Fabric), scratch | 0.03 | 3.91 | 0.24 | 4.71 | 260.4 | 240.3 |
 
 **Git already flushes the drive cache.** Our Git commands use
-`core.fsync=all` with `core.fsyncMethod=fsync`. Git implements that method on
-macOS with `F_FULLFSYNC`. The measurement agrees: one environment-sized
+`core.fsync=all` with `core.fsyncMethod=fsync`. Git (2.36 and later; this
+machine has 2.56.0 on macOS 26.6.2, `data/durability/git-version.txt`)
+implements that method on macOS with `F_FULLFSYNC`. The measurement agrees: one environment-sized
 `fast-import` costs 21–23 ms more than with `writeout-only` (plain fsync) on
 the NVMe and internal drives, and 114 ms more on the USB drive. That is
 about six to nine full flushes at the per-call costs above. Both policies
@@ -483,30 +484,47 @@ keep Git's setting, so the MIHR repository is strict under both. The
 `standard` policy changes only our own Python writes (receipts, snapshots,
 shards, pins, indexes, staging), as before.
 
-**Per save** (`run-measure.sh`: the partition lane of run 9, 12 rounds,
-medians of 10 saves, vi/fr, 20 MIHR and 10 native pages per language, no
-full rebuilds; `data/durability/partition-auth-run1[1-4]-*`):
+**Per save: corrected (P82).** Live runs 11–14, first reported here, **did
+not run the durability helper.** The Reduced Manual runs its own copy of
+`tools/`, and `run-measure.sh` did not refresh it, so those runs used the
+code of 323eca636, before `common/durability.py` existed, and
+`BF_DURABILITY` had no effect. Their data is kept as
+`data/durability/INVALID-stale-tools-*`. `run-measure.sh` now refreshes the
+fixture first (`fixture.py sync`) and stops if that fails.
 
-| Run | Policy | vi durable ack | vi page visible | vi Git ms/save | fr durable ack | fr page visible | fr Git ms/save |
-|---|---|---|---|---|---|---|---|
-| 9 (earlier) | standard | 1,773 | 2,536 | 479 | 1,715 | 2,867 | 530 |
-| 11 | standard | 1,785 | 2,558 | 512 | 1,686 | 2,885 | 529 |
-| 13 | standard | 1,783 | 2,531 | 471 | 1,665 | 2,867 | 527 |
-| 12 | strict | 1,754 | 2,550 | 496 | 1,655 | 2,870 | 542 |
-| 14 | strict | 1,762 | 2,530 | 497 | 1,649 | 2,846 | 553 |
+Runs 20–23 (same lane: 12 rounds, medians of the 10 concurrent rounds, one
+vi and one fr save per round, 20 MIHR and 10 native pages per language, no
+full rebuilds) ran on the current code with the opt-in sync trace
+(`BF_DURABILITY_TRACE`; `data/durability/syncs-run2*.log.txt`):
 
-On the NVMe drive, `strict` shows no difference above run-to-run noise in
-durable acknowledgement or visible latency. Our own syncs cost about 4 ms
-each there, and the Git writes, which already flush, dominate the
-persistence time. I did not count our syncs per save. On the USB drive a
-strict sync costs about 13 ms, so a build root there would pay more; no
-live run was made there. The PO catalogues were unchanged after all four
-runs.
+| Run | Policy | Syncs per round (median, range) | Sync time per round | vi durable ack | vi page visible | vi Git ms | fr durable ack | fr page visible | fr Git ms |
+|---|---|---|---|---|---|---|---|---|---|
+| 20 | standard | 134 (134–205) | 12 ms | 1,797 | 2,624 | 520 | 1,697 | 2,959 | 596 |
+| 22 | standard | 134 (134–205) | 12 ms | 1,844 | 2,639 | 525 | 1,696 | 2,954 | 545 |
+| 21 | strict | 134 (134–202) | 1,017 ms | 2,126 | 2,961 | 756 | 1,896 | 3,312 | 792 |
+| 23 | strict | 134 (134–202) | 1,035 ms | 2,133 | 2,975 | 774 | 1,936 | 3,322 | 822 |
 
-**Recommendation (owner's decision):** make `strict` the default for
-LiveHTML on macOS. It costs nothing measurable on the NVMe build drive, and
-it closes the gap between our files and the Git repository, which already
-flushes. Until decided, the default stays `standard`.
+- **One vi and one fr save cause 134 syncs** of our own (Git's are not
+  counted). In one round of run 21: the watcher process 62 (511 ms under
+  strict), each language's renderer 21 (about 230 ms), and four smaller
+  processes 3–12. The trace records process and time, not the call site.
+- **Strict costs about 7.5 ms per sync on the NVMe drive** (in contention;
+  3.4–4.3 ms alone), about 1 s of flushing per round, spread over the
+  processes. **Visible and durable latency rise by about 0.3 s**: vi ack
+  +0.31 s, vi page +0.34 s, fr ack +0.22 s, fr page +0.36 s. Git's time
+  per save also rises by about 0.24 s, because our syncs of Git's staging
+  and refs fall inside it.
+- On the USB drive (about 13 ms per strict sync alone), the same count
+  would add well over 1 s.
+- The PO catalogues were unchanged after all four runs.
+
+**Recommendation (owner's decision), revised:** keep `standard` as the
+default for now. Strict as measured costs about 0.3 s of visible latency per
+save, against the one-second target. Next, find out which of the 134 syncs
+per save are necessary: the trace gains the call site, and repeated syncs of
+the same directory or of files that are rewritten again within the same save
+are candidates for merging. Strict should be reconsidered after that, not
+by removing necessary durability operations.
 
 ## Reproducing
 
