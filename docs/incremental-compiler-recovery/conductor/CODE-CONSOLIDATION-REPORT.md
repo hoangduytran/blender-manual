@@ -130,6 +130,7 @@ private Git history, no Git persistence by default, no merge into main.
 | Step 1 style | b78a2c8f | 28,357 → 31,602 | 1,591/129 → 1,760/257 | 351 → 445 | 61 → 61 | none (style only) | 954 passed, 2 skipped (clean worktree) |
 | C1 dead experiments and obsolete switches | 87d80f89 | 31,602 → 30,257 (−1,345 code; physical +116/−1,673); files 137 → 129 | 1,760/257 → 1,675/249 | 445 → 392 | 61 → 59 | 8 modules (stage 2B–5A experiments, `resources-preview` chain), all branch-name guards, 2 never-set switches, test-only bindings, 4 dead symbols, unused declarations, 2 duplicate tag/switch definitions | 915 passed, 2 skipped (clean worktree; 39 tests of removed code removed with it, none of kept code changed); test code 22,594 → 22,081 |
 | C2 shared infrastructure | ab537aa5 | 30,257 → 30,223 (−34 code; physical +496/−535); files 129 → 129 | 1,675/249 → 1,669/249 | 392 → 412 (new edges all point at the leaf owners `constants` and `durability`) | 59 → 59 | 11 durable-write copies, 3 JSON encoders/separator copies (8), 9 file-stamp copies, the watcher's lock/session, ~10 duplicated constants; no new module | 933 passed, 2 skipped (clean worktree, twice); +18 tests |
+| C2b–C2d enums, review follow-ups, architecture checks, intermittent fixes | dd4185bf, 810c897f | 30,223 → 30,486 (+263 code: docstrings count as code lines, plus replace_file's options); files 129 → 129 | 1,669/249 → 1,670/244 | 412 → 415 | 59 → 59 | 5 duplicate enums, 2 own durable writers, FileVersion copy; two intermittent defects fixed | dd4185bf 933 passed; 810c897f 966 passed, 2 skipped (exact commit), serial order that used to fail every time now passes; +33 tests incl. tests/architecture |
 
 ### C1 notes
 
@@ -216,3 +217,16 @@ Intermittent failures (owner 06:33: not dismissed): one in step 1 (not identifie
 first working-tree run, `test_repeatable_generated_titles::test_a_todo_title_is_the_same_english_occurrence_in_every_language`
 (no detail captured; passed in all later runs, including two clean-worktree suites). Under
 investigation in C6 with failure capture.
+
+### C2b–C2d notes
+
+- Permanent architecture regression checks: `tests/architecture/test_architecture.py` (guidelines §17).
+  Baselines at 810c897f: 2 cycle groups (21 and 4 modules) with 70 internal edges frozen, 12 feedback
+  edges assigned to C3 and C5, 5 layering exceptions, 37 private cross-module names, each an entry with
+  owner, retirement and reason; none may grow. Independent reviewers planted violations twice; all are
+  caught (the first review found two gaps, both closed).
+- Intermittent failures: (1) Sphinx's process-wide translators let an earlier in-process French build
+  change a later Vietnamese label; fixed in the test build helper and by an autouse reset; (2) the REPEAT
+  catalogue's `POT-Creation-Date` was the minute of writing; it is now the REPEAT revision time, so a
+  regenerated catalogue is byte-identical. The step 1 failure was never captured; (1) is its likely cause.
+- dd4185bf was published early by the owner's CLAUDE.md push; its exact-commit qualification passed (P114).
