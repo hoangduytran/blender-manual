@@ -9,6 +9,21 @@
  * by order when the counts agree (isRepeat), and wrap exactly the exported
  * UTF-16 range. The script never classifies text: invalid, stale or ambiguous
  * data leaves the HTML unchanged.
+ *
+ * Find coexistence (owner 17:17, 18:04): LiveHTML Find opens a hit with a
+ * text fragment (#:~:text=…), which the browser highlights. Observed in
+ * Chromium 143 (C4p-2 review fix, b1-proof.txt): the highlight stays on the
+ * text that remains in the highlighted text node, also when that node is moved;
+ * text that any operation places in a new node (splitText's new node, the clone
+ * Range.surroundContents or extractContents makes, a new Text node) is no
+ * longer highlighted. A pill must isolate part of a text node, and no browser
+ * API tells which nodes the highlight covers, so a page view opened from a Find
+ * link shows no pills (Find takes precedence; custom highlighting is deferred
+ * to CP6). The suppression is for that page view only: the configuration is
+ * unchanged, and the next ordinary navigation pills again. When the pills
+ * come first, a later Find highlight covers them: pills split text only with
+ * splitText and otherwise move whole nodes, and remove() only unwraps, so no
+ * text node is cloned, merged or deleted.
  */
 (() => {
     "use strict";
@@ -57,6 +72,10 @@
     const sidebarTree = ".sidebar-tree";
     const toctreeWrapper = ".toctree-wrapper";
     const captions = `${sidebarTree} p.caption .caption-text, ${toctreeWrapper} p.caption .caption-text`;
+    // A page view opened from a Find hit (serve_docs.TEXT_FRAGMENT_DIRECTIVE, QueryParam.FIND_QUERY):
+    // presence checks only. The navigation entry keeps the URL's fragment directive; location does not.
+    const FRAGMENT_DIRECTIVE = ":~:";
+    const FIND_QUERY = "find-query";
     const PARSE_MEASURE = "reading-hints:parse";
     const LOOKUP_MEASURE = "reading-hints:lookup";
     const APPLY_MEASURE = "reading-hints:apply";
@@ -65,7 +84,9 @@
     let loading = null;         // Promise of {raw, lookup} for this page, fetched once
     let lookup = null;          // the validated lookup, once loaded
     let version = null;         // the validator (ETag, else Last-Modified) of the loaded resource
-    const stats = {pilled: 0, ambiguous: 0, rejected: 0};
+    // pilled; ambiguous (count mismatch); missing (no rendered element); rejected (failed verification).
+    const noCounts = () => ({pilled: 0, ambiguous: 0, missing: 0, rejected: 0});
+    const stats = noCounts();
 
     // ----- text -----------------------------------------------------------------
 
@@ -95,20 +116,34 @@
         return range;
     }
 
+    /**
+     * Wrap the text [start, end) of *host* in spans. The two ends are split with
+     * splitText, which keeps the leading text in the served node; the text in
+     * between is then moved as whole nodes, never cloned (as Range.surroundContents
+     * would clone a partly selected text node), so the browser's own marks on it
+     * (a Find highlight) move with it.
+     */
     function wrapText(host, start, end, createSpan) {
-        const parts = textParts(host);
-        const range = rangeFor(parts, start, end);
-        if (!range) return;
+        const parts = textParts(host).filter(part => part.start < end && part.end > start);
+        if (start >= end || !parts.length) return;
+        const first = parts[0];
+        const last = parts.at(-1);
+        if (end < last.end) last.node.splitText(end - last.start);
+        const nodes = parts.map(part => part.node);
+        if (start > first.start) nodes[0] = first.node.splitText(start - first.start);
+        const range = host.ownerDocument.createRange();
+        range.setStartBefore(nodes[0]);
+        range.setEndAfter(nodes.at(-1));
         try {
             range.surroundContents(createSpan());
         } catch (error) {
             if (error.name !== "InvalidStateError") throw error;
             // The group crosses inline elements. Wrap their text in place
             // so anchors and formatting keep their native DOM identity.
-            for (const part of parts.filter(part => part.start < end && part.end > start).reverse()) {
-                range.setStart(part.node, Math.max(start - part.start, 0));
-                range.setEnd(part.node, Math.min(end, part.end) - part.start);
-                range.surroundContents(createSpan());
+            for (const node of nodes) {
+                const span = createSpan();
+                node.before(span);
+                span.append(node);
             }
         }
     }
@@ -165,9 +200,14 @@
      * Validate a parsed reading_hints.json completely and index it.
      * Returns null on any structural fault, so a corrupt file changes nothing.
      */
+    /** A language code as Sphinx writes <html lang> (convert_locale_to_language_tag: "_" to "-"), case-folded (BCP 47). */
+    function languageTag(code) {
+        return typeof code === "string" ? code.replaceAll("_", "-").toLowerCase() : null;
+    }
+
     function buildLookup(body) {
-        if (!isPlainObject(body) || body.schema !== SCHEMA || !Array.isArray(body.hints) ||
-            !isPlainObject(body.pages) || body.language !== document.documentElement.lang) return null;
+        if (!isPlainObject(body) || body.schema !== SCHEMA || !Array.isArray(body.hints) || !isPlainObject(body.pages) ||
+            languageTag(body.language) !== languageTag(document.documentElement.lang)) return null;
         const rows = [];
         for (const row of body.hints) {
             const hint = hintOf(row);
@@ -349,6 +389,10 @@
                 const candidates = hosts.get(tag).get(hint.text) ?? [];
                 // An element located for a recorded body occurrence is never also bound as a link.
                 for (const host of candidates) claimed.add(host);
+                if (!candidates.length) {
+                    tally.missing += group.length;
+                    continue;
+                }
                 if (candidates.length !== group.length) {
                     tally.ambiguous += group.length;
                     continue;
@@ -418,7 +462,7 @@
         const root = contentRoot();
         if (!root) return;
         performance.mark(APPLY_MEASURE);
-        const tally = {pilled: 0, ambiguous: 0, rejected: 0};
+        const tally = noCounts();
         const page = pageKey(new URL(location.href), root);
         const entry = lookup.pages.get(page);
         const claimed = new Set();
@@ -429,23 +473,14 @@
     }
 
     /**
-     * Remove every pill in *subtree*, restoring the original text nodes.
+     * Remove every pill in *subtree*: unwrap only, restoring the served markup.
+     * Every text node stays (none is merged away), so the browser's marks on text
+     * the pills had split (a Find highlight) survive; a later apply() splits nothing again.
      * @param {Document|Element} [subtree=document]
      */
     function remove(subtree = document) {
-        const joinText = (before, after) => {
-            if (before?.nodeType !== Node.TEXT_NODE || after?.nodeType !== Node.TEXT_NODE) return;
-            before.appendData(after.data);
-            after.remove();
-        };
-        for (const span of [...subtree.querySelectorAll(styledSelector)].reverse()) {
-            const {previousSibling: before, nextSibling: after, firstChild: first, lastChild: last} = span;
-            span.replaceWith(...span.childNodes);
-            // Rejoin only the text this script split; other text nodes keep their identity.
-            joinText(last ?? before, after);
-            joinText(before, first);
-        }
-        Object.assign(stats, {pilled: 0, ambiguous: 0, rejected: 0});
+        for (const span of [...subtree.querySelectorAll(styledSelector)].reverse()) span.replaceWith(...span.childNodes);
+        Object.assign(stats, noCounts());
     }
 
     async function enable() {
@@ -457,8 +492,16 @@
         if (enabled) apply();
     }
 
+    /** Whether this page view was opened from a Find hit, whose highlight takes precedence over pills. */
+    function isFindPageView() {
+        const opened = performance.getEntriesByType("navigation")[0]?.name ?? location.href;
+        return opened.includes(FRAGMENT_DIRECTIVE) || new URL(location.href).searchParams.has(FIND_QUERY);
+    }
+
+    const findPageView = isFindPageView();
+
     function configure(config) {
-        if (config?.pilling_repeatable === true) {
+        if (config?.pilling_repeatable === true && !findPageView) {
             if (!enabled) enable();
         } else if (enabled) {
             enabled = false;
@@ -487,7 +530,7 @@
     window.ManualReadingHints = Object.freeze({
         apply,
         remove,
-        /** Counts of the last apply(): pilled, ambiguous and rejected occurrences. */
+        /** Counts of the last apply(): pilled, ambiguous, missing and rejected occurrences. */
         get stats() {
             return Object.freeze({...stats});
         },

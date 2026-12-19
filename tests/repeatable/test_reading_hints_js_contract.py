@@ -4,8 +4,9 @@
 import Python, so they repeat a few values: the two schema versions, the
 occurrence-id length, the ``HintSide`` values, the ``RepeatableTag`` names, the
 ``reading_hints.json`` keys, the client document keys and ``ClientField``
-names, the file names, and the whitespace set of ``str.split()`` that
-``repeatable_extract.normalized`` uses. The checks read the JavaScript source
+names, the file names, the whitespace set of ``str.split()`` that
+``repeatable_extract.normalized`` uses, and the two markers of a page opened
+from a LiveHTML Find hit (the fragment directive delimiter and ``find-query``). The checks read the JavaScript source
 and compare every mirrored value with its owner; the negative control plants
 one drift of each kind and shows it is reported.
 """
@@ -34,11 +35,15 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
 )
 from repeatable_extract import normalized  # type: ignore[import-not-found]  # noqa: E402
 from repeatable_json import OCCURRENCE_ID_HEX_LENGTH, HintsKey  # type: ignore[import-not-found]  # noqa: E402
+from search.index_searcher import TEXT_FRAGMENT_DIRECTIVE  # type: ignore[import-not-found]  # noqa: E402
+from serve_docs import QueryParam  # type: ignore[import-not-found]  # noqa: E402
 
 JS = _REPO_ROOT / "build_files" / "theme" / "js"
 # Keys of the JS configuration object that are not ClientField values.
 CONFIG_EXTRAS = {"fingerprint", "source"}
 MAX_CODE_POINT = 0x10FFFF
+# The fragment directive delimiter (":~:") ends at the second colon of TEXT_FRAGMENT_DIRECTIVE (":~:text=").
+DIRECTIVE_DELIMITER_END = TEXT_FRAGMENT_DIRECTIVE.index(":", 1) + 1
 
 
 def _block(source: str, name: str) -> str:
@@ -100,6 +105,11 @@ def _mirror_problems(hints_js: str, config_js: str) -> list[str]:
     same("reading_hints.json keys", read, {key.value for key in HintsKey})
     same("whitespace set", _whitespace(hints_js),
          {point for point in range(MAX_CODE_POINT + 1) if chr(point).isspace()})
+    directive = re.search(r'const FRAGMENT_DIRECTIVE = "([^"]+)";', hints_js)
+    same("fragment directive delimiter", directive and directive.group(1),
+         TEXT_FRAGMENT_DIRECTIVE[:DIRECTIVE_DELIMITER_END])
+    find_query = re.search(r'const FIND_QUERY = "([^"]+)";', hints_js)
+    same("find-query marker", find_query and find_query.group(1), QueryParam.FIND_QUERY.value)
 
     schema = re.search(r"const SCHEMA = (\d+);", config_js)
     same("client document schema", schema and int(schema.group(1)), CLIENT_CONFIG_SCHEMA_VERSION)
@@ -133,6 +143,9 @@ def test_every_mirrored_value_matches_its_python_owner() -> None:
     ("hints", "\\u3000]", "\\u3000\\ufeff]"),
     ("hints", "\\x1c-\\x20", "\\x20"),
     ("hints", 'const RESOURCE = "reading_hints.json";', 'const RESOURCE = "hints.json";'),
+    ("hints", 'const FRAGMENT_DIRECTIVE = ":~:";', 'const FRAGMENT_DIRECTIVE = ":~";'),
+    ("hints", 'const FRAGMENT_DIRECTIVE = ":~:";', 'const FRAGMENT_DIRECTIVE = ":~:text=";'),
+    ("hints", 'const FIND_QUERY = "find-query";', 'const FIND_QUERY = "find_query";'),
     ("config", "const SCHEMA = 1;", "const SCHEMA = 2;"),
     ("config", "        available_languages: Object.freeze([]),\n", ""),
     ("config", "values.pilling_repeatable", "values.pilling"),

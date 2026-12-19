@@ -9,15 +9,21 @@ are bound to the target page's recorded titles (plan v2 §5.7, option (a)).
 Each check has a negative control: an unrecorded element with identical text,
 a corrupt or stale resource, an invalid configuration, a stripped header.
 
+Find coexistence (owner 17:17): LiveHTML Find opens a hit with a text fragment
+(``#:~:text=``); the page styles ``::target-text`` magenta, so a screenshot
+shows whether the browser's own highlight is still painted.
+
 The pages are served by the real ``serve_docs.DocsHandler`` with the real
 ``build_config`` client document; the browser is Playwright's Chromium.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import sys
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
@@ -37,8 +43,10 @@ from common.build_config import MultiLanguageBuildConfig  # type: ignore[import-
 from common.utils import canonical_json  # type: ignore[import-not-found]  # noqa: E402
 from repeatable_json import encode_reading_hints  # type: ignore[import-not-found]  # noqa: E402
 from repeatable_record import RepeatableRecord  # type: ignore[import-not-found]  # noqa: E402
+from search.index_searcher import make_fragment_url  # type: ignore[import-not-found]  # noqa: E402
 
 playwright_api = pytest.importorskip("playwright.sync_api")
+pil_image = pytest.importorskip("PIL.Image")
 
 LANG = "vi"
 THEME = _REPO_ROOT / "build_files" / "theme"
@@ -51,6 +59,9 @@ STATIC_CONFIG_PATH = f"/{LANG}/manual_config.json"
 UTF16 = "utf-16-le"
 POLL_TIMEOUT_MS = 8000
 APPLIED = "performance.getEntriesByName('reading-hints:apply').length > 0"
+LOOKUP_BUILT = "performance.getEntriesByName('reading-hints:lookup').length > 0"
+HIGHLIGHT_TIMEOUT_S = 5.0
+HIGHLIGHT_POLL_S = 0.1
 
 # Elements pilled on doc.html: element id -> pill text. Everything else stays plain.
 EXPECTED = {
@@ -59,14 +70,16 @@ EXPECTED = {
     "h-inline": "Load", "h-reference": "Site", "h-mid": "Select", "h-strongspan": "Adjust",
     "twice-1": "Again", "twice-2": "Again", "h-astral": "Cam",
     "nav-doc": "Camera", "nav-other": "Options", "nav-caption": "Guide", "body-link": "Camera",
-    "related": "Options", "toc-top": "Camera",
+    "related": "Options", "toc-top": "Camera", "nest-inner": "Open",
 }
 UNPILLED = ("neg-term", "neg-field", "neg-p-strong", "dup-1", "dup-2", "nav-unrecorded",
-            "body-link-neg", "h-protected", "neg-other-section", "neg-marker", "neg-subsection")
+            "body-link-neg", "h-protected", "neg-other-section", "neg-marker", "neg-subsection",
+            "neg-code-span", "neg-not-section")
 
 PAGE = """<!doctype html>
 <html lang="vi" data-content_root="./"><head><meta charset="utf-8">
 <link rel="stylesheet" href="_static/css/theme_overrides.css">
+<style>::target-text { background-color: #ff00ff; }</style>
 <script src="_static/js/manual_config.js"></script>
 <script src="_static/js/reading_hints.js"></script>
 </head><body>
@@ -92,6 +105,9 @@ và <a class="reference external" href="https://example.org/" id="h-reference">T
 <p id="neg-p-strong">Quan Trọng [Important]</p>
 <p><span data-reading-hint="[Load]" data-reading-hint-offset="4" data-reading-hint-side="english"
 data-reading-hint-source="Load" id="neg-marker">Tải [Load]</span></p>
+<p><code><span id="neg-code-span">Tải [Load]</span></code></p>
+<p><span class="nest" id="nest-outer"><span id="nest-inner">Mở [Open]</span></span></p>
+<div id="not-a-section"><p class="rubric" id="neg-not-section">Lặp Lại [Again]</p></div>
 <section id="camera-sub"><p class="rubric" id="neg-subsection">Hiển Thị [Display]</p></section>
 </section>
 <section id="second"><h2 id="h-mid">Chọn [Select] Tất Cả<a class="headerlink" href="#second">¶</a></h2>
@@ -141,6 +157,8 @@ ROWS = [
     _row("Hướng Dẫn [Guide]", "[Guide]"),                       # 16
     _row("Tệp (.glb)", "(.glb)"),                               # 17 inside <code>
     _row("Mất [Gone]", "[Gone]"),                               # 18 section without anchor
+    _row("Mở [Open]", "[Open]"),                                # 19 nested hosts
+    _row("Việc Cần Làm [Todo]", "[Todo]"),                      # 20 recorded, never rendered
 ]
 
 
@@ -156,7 +174,8 @@ def _hints() -> dict:
         "pages": {
             "doc.html": {"body": {
                 "camera": body(("title", 0), ("title", 1), ("field_name", 2), ("term", 3), ("rubric", 4),
-                               ("caption", 5), ("emphasis", 6), ("strong", 7), ("inline", 8), ("reference", 9)),
+                               ("caption", 5), ("emphasis", 6), ("strong", 7), ("inline", 8), ("reference", 9),
+                               ("inline", 19), ("title", 20)),
                 "second": body(("title", 10)),
                 "adjust": body(("title", 11)),
                 "dup": body(("rubric", 12)),
@@ -164,6 +183,7 @@ def _hints() -> dict:
                 "unicode": body(("title", 14)),
                 "protected": body(("title", 17)),
                 "no-such-section": body(("title", 18)),
+                "not-a-section": body(("rubric", 13)),
             }},
             "other.html": {"body": {"options": body(("title", 15))}},
             "index.html": {"toc": [[next(ident), 16]]},
@@ -372,7 +392,11 @@ def test_enabled_pills_exactly_the_recorded_occurrences_and_their_ranges(browser
         assert page.locator("#h-title .headerlink").get_attribute("href") == "#camera"
         assert page.locator("#body-link").get_attribute("href") == "#camera"
         assert page.locator(NESTED).count() == 0
-        assert page.evaluate("ManualReadingHints.stats") == {"pilled": len(EXPECTED), "ambiguous": 1, "rejected": 2}
+        assert page.locator("#nest-inner > .i18n-en-hint").text_content() == "Open"
+        # dup: two rubrics for one occurrence (ambiguous); camera's Todo title is not rendered (missing);
+        # no-such-section, not-a-section (an id that names no <section>) and protected are rejected.
+        assert page.evaluate("ManualReadingHints.stats") == {
+            "pilled": len(EXPECTED), "ambiguous": 1, "missing": 1, "rejected": 3}
         page.close()
 
 
@@ -775,11 +799,14 @@ def test_the_browser_normalizes_whitespace_as_python_does(browser, tmp_path):
             page.close()
 
 
-def test_remove_rejoins_only_the_text_it_split(browser, tmp_path):
-    """Text nodes the pills never touched keep their identity, so Find highlights on them survive.
-    Control: Node.normalize() on the same parent would have merged the untouched node away."""
+def test_remove_unwraps_and_keeps_every_text_node(browser, tmp_path):
+    """remove() only unwraps: no text node is merged away, so a highlight on text the pills split (or
+    never touched) survives, the served markup returns, and apply() again splits nothing more.
+    Control: Node.normalize() on the same parent would have merged the split text away."""
     root = _site(tmp_path)
     with _serve(root, _config(tmp_path, True)) as base:
+        url = f"{base}/{LANG}/doc.html"
+        plain = _plain_html(browser, url)
         page = browser.new_page()
         # A Find-style split before the pills: "Tham " | "Chiếu [Reference]", with a highlight on "Tham".
         page.add_init_script("""document.addEventListener('DOMContentLoaded', () => {
@@ -791,16 +818,23 @@ def test_remove_rejoins_only_the_text_it_split(browser, tmp_path):
             window.highlight.setEnd(window.untouched, 4);
             CSS.highlights.set('find', new Highlight(window.highlight));
         });""")
-        page.goto(f"{base}/{LANG}/doc.html")
+        page.goto(url)
         page.wait_for_function(APPLIED)
         assert page.locator("#h-admonition .i18n-en-hint").text_content() == "Reference"
+        nodes = """() => [...document.getElementById('h-admonition').childNodes]"""
+        page.evaluate(f"window.pieces = ({nodes})().flatMap(node => node.nodeType === 3 ? [node] : [...node.childNodes])")
         page.evaluate("ManualReadingHints.remove()")
         assert page.evaluate("""() => [window.untouched.isConnected, window.untouched.data,
-            window.highlight.toString(), CSS.highlights.get('find').has(window.highlight),
-            document.getElementById('h-admonition').childNodes.length]""") == [True, "Tham ", "Tham", True, 2]
-        assert page.evaluate("window.rest.data") == "Chiếu [Reference]"
-        page.evaluate("document.getElementById('h-admonition').normalize()")
-        assert page.evaluate("window.rest.isConnected") is False      # control
+            window.highlight.toString(), CSS.highlights.get('find').has(window.highlight)]""") == \
+            [True, "Tham ", "Tham", True]
+        assert page.evaluate(f"window.pieces.every(node => node.isConnected) && ({nodes})().length === window.pieces.length")
+        assert page.evaluate("window.rest.data") == "Chiếu "      # the served node keeps its leading text
+        assert _markup(page) == plain
+        page.evaluate("ManualReadingHints.apply()")
+        assert page.evaluate(f"({nodes})().flatMap(node => node.nodeType === 3 ? [node] : [...node.childNodes])"
+                             ".every((node, i) => node === window.pieces[i])")
+        page.evaluate("ManualReadingHints.remove(); document.getElementById('h-admonition').normalize()")
+        assert page.evaluate("window.rest.isConnected") is False      # control: normalize() merged it away
         page.close()
 
 
@@ -915,3 +949,412 @@ def test_a_page_restored_from_the_back_forward_cache_revalidates_once(browser, t
         assert requests.count(HINTS_PATH) == 3 and page.evaluate(parses) == 2
         assert _pill_texts(page) == {key: value for key, value in before.items() if not key.startswith("twice")}
         page.close()
+
+
+# ---------------------------------------------------------------------------
+# Find and pills coexist (owner 17:17, 18:04). A page view opened from a Find hit shows no pills, since
+# no pill can be applied inside the browser's highlight without shrinking it (b1-proof.txt); when the
+# pills come first, a later Find highlight covers them and neither destroys the other's nodes.
+# ---------------------------------------------------------------------------
+
+FIND_PHRASE = "Quan Trọng [Important]"          # #h-strong, in the block #h-multi
+SPANNING_PHRASE = "Ghi Chú [Note] và Quan Trọng [Important]"     # two pills, three elements
+PILLED_PHRASE = "Tham Chiếu [Reference]"        # #h-admonition, pilled on an ordinary page view
+SETTLE_MS = 300
+
+
+def _find_hit(base: str, text: str, section: str = "camera") -> str:
+    """The URL LiveHTML Find opens for a hit on *text* (search.index_searcher.make_fragment_url)."""
+    return base + make_fragment_url(f"/{LANG}/doc.html", section, text)
+
+
+def _highlighted(page, selector: str) -> int:
+    """Pixels of *selector* painted in the page's ::target-text colour (magenta): the browser's Find highlight."""
+    image = pil_image.open(io.BytesIO(page.locator(selector).screenshot())).convert("RGB")
+    data = image.tobytes()
+    return sum(1 for i in range(0, len(data), 3) if data[i] > 200 and data[i + 1] < 80 and data[i + 2] > 200)
+
+
+def _wait_highlighted(page, selector: str) -> int:
+    """The highlight of *selector* once the browser has painted it (it searches after the load)."""
+    deadline = time.monotonic() + HIGHLIGHT_TIMEOUT_S
+    while (painted := _highlighted(page, selector)) == 0 and time.monotonic() < deadline:
+        time.sleep(HIGHLIGHT_POLL_S)
+    return painted
+
+
+def _open_find_hit(browser, base: str, text: str):
+    """Open the Find hit for *text*. Any reading_hints.json request is held until the browser has
+    highlighted the match (so pills could only come after it), then released; returns
+    (page, requests, highlight) once the configuration is read and the page has settled."""
+    page = browser.new_page()
+    requests = Requests(page)
+    routes: list = []
+    page.route(f"**{HINTS_PATH}", lambda route: routes.append(route))
+    page.goto(_find_hit(base, text))
+    before = _wait_highlighted(page, "#h-multi")
+    page.unroute(f"**{HINTS_PATH}")
+    for route in routes:
+        route.continue_()
+    page.wait_for_function("window.ManualConfig && ManualConfig.current() !== null")
+    page.wait_for_timeout(SETTLE_MS)
+    return page, requests, before
+
+
+def _open_pilled_then_find(browser, base: str):
+    """An ordinary (pilled) page view, then a Find hit on it (a same-document navigation) on a pilled heading."""
+    page, requests = _open(browser, f"{base}/{LANG}/doc.html")
+    page.goto(_find_hit(base, PILLED_PHRASE))
+    return page, requests, _wait_highlighted(page, "#h-admonition")
+
+
+# The elements and text nodes of #h-multi other than pills (which remove() takes away by design).
+SERVED_NODES = """() => { window.served = [...document.querySelectorAll('#h-multi, #h-multi *')]
+    .flatMap(element => [element, ...element.childNodes])
+    .filter(node => node.nodeType !== 1 || !node.hasAttribute('data-reading-hint-styled')); }"""
+SERVED_KEPT = "window.served.every(node => node.isConnected)"
+PILLS_KEPT = """() => { const now = [...document.querySelectorAll('[data-reading-hint-styled]')];
+    return now.length === window.pills.length && window.pills.every(pill => pill.isConnected); }"""
+REMEMBER_PILLS = "window.pills = [...document.querySelectorAll('[data-reading-hint-styled]')]"
+REPLACE_PARAGRAPH = """() => { for (let i = 0; i < 3; i++) {
+    const old = document.getElementById('neg-p-strong');
+    const fresh = Object.assign(document.createElement('p'), {id: 'neg-p-strong', textContent: old.textContent});
+    old.replaceWith(fresh); ManualReadingHints.apply(fresh); } }"""
+
+
+@pytest.mark.parametrize("pilling", [True, False])
+def test_a_find_page_view_keeps_its_highlight_and_shows_no_pills(browser, tmp_path, pilling):
+    """A page opened from a Find hit: the highlight is fully intact, no pill is applied, no hints are
+    fetched, and the configuration still enables pills. Off (the control): the same highlight.
+    Second control: wrapping the highlighted text, as a pill would, erases part of the painted highlight."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, pilling)) as base:
+        page, requests, before = _open_find_hit(browser, base, FIND_PHRASE)
+        assert before > 0
+        page.evaluate(SERVED_NODES)
+        page.wait_for_timeout(SETTLE_MS)
+        assert _highlighted(page, "#h-multi") == before and page.evaluate(SERVED_KEPT)
+        assert page.locator(STYLED).count() == 0 and requests.count(HINTS_PATH) == 0
+        assert page.evaluate("ManualConfig.current().pilling_repeatable") is pilling
+        page.evaluate("""() => { const text = document.getElementById('h-strong').firstChild;
+            const range = new Range(); range.setStart(text, 11); range.setEnd(text, 22);
+            range.surroundContents(document.createElement('span')); }""")
+        assert _highlighted(page, "#h-multi") < before
+        page.close()
+
+
+@pytest.mark.parametrize("opened", ["find-query", "plain"])
+def test_the_find_suppression_lasts_one_page_view(browser, tmp_path, opened):
+    """The suppression changes no setting and nothing persisted: a page carrying LiveHTML Find's
+    find-query marker is plain, and the next ordinary navigation pills again. Control: a plain URL pills."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        url = f"{base}/{LANG}/doc.html"
+        page = browser.new_page()
+        page.goto(f"{url}?find-query=Quan" if opened == "find-query" else url)
+        page.wait_for_function("window.ManualConfig && ManualConfig.current() !== null")
+        if opened == "plain":
+            page.wait_for_function(APPLIED)
+            assert _pill_texts(page) == EXPECTED
+        else:
+            page.wait_for_timeout(SETTLE_MS)
+            assert page.locator(STYLED).count() == 0
+        assert page.evaluate("ManualConfig.current().pilling_repeatable") is True
+        assert page.evaluate("localStorage.length + sessionStorage.length + document.cookie.length") == 0
+        page.goto(f"{base}/{LANG}/other.html")
+        page.goto(url)                  # an ordinary navigation back to the page
+        page.wait_for_function(APPLIED)
+        assert _pill_texts(page) == EXPECTED
+        page.close()
+
+
+def test_a_find_highlight_made_after_the_pills_covers_them(browser, tmp_path):
+    """A Find hit on a pilled page (a same-document navigation) highlights across the pill: the pills are
+    inline boxes in the text flow, so the browser's match is not cut at the pill. The pills stay as they are."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        page, _ = _open(browser, f"{base}/{LANG}/doc.html")
+        pills = _pill_texts(page)
+        page.evaluate(REMEMBER_PILLS)
+        page.goto(_find_hit(base, PILLED_PHRASE))
+        assert _wait_highlighted(page, "#h-admonition") > 0
+        assert _pill_texts(page) == pills and page.evaluate(PILLS_KEPT)
+        page.close()
+
+
+@pytest.mark.parametrize("order", ["find first", "pills first"])
+def test_a_find_match_wholly_inside_a_pill_is_highlighted(browser, tmp_path, order):
+    """"Important", the text of #h-strong's pill. Find first: the whole highlight, no pills. Pills first:
+    the highlight inside the pill, with every pill kept."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        if order == "find first":
+            page, _, before = _open_find_hit(browser, base, "Important")
+            assert before > 0 and _highlighted(page, "#h-multi") == before
+            assert page.locator(STYLED).count() == 0
+        else:
+            page, _ = _open(browser, f"{base}/{LANG}/doc.html")
+            page.evaluate(REMEMBER_PILLS)
+            page.goto(_find_hit(base, "Important"))
+            assert _wait_highlighted(page, "#h-strong .i18n-en-hint") > 0 and page.evaluate(PILLS_KEPT)
+        page.close()
+
+
+@pytest.mark.parametrize("order", ["find first", "pills first"])
+def test_a_find_match_spanning_pill_boundaries_is_highlighted(browser, tmp_path, order):
+    """A match across two pills and three elements of #h-multi, in both orders."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        if order == "find first":
+            page, _, before = _open_find_hit(browser, base, SPANNING_PHRASE)
+            assert before > 0 and _highlighted(page, "#h-multi") == before
+            assert page.locator(STYLED).count() == 0
+        else:
+            page, _ = _open(browser, f"{base}/{LANG}/doc.html")
+            assert page.locator(f"#h-multi {STYLED}").count() == 12      # four pills and their delimiters
+            page.evaluate(REMEMBER_PILLS)
+            page.goto(_find_hit(base, SPANNING_PHRASE))
+            assert _wait_highlighted(page, "#h-emphasis .i18n-en-hint") > 0
+            assert _highlighted(page, "#h-strong .i18n-en-hint") > 0 and page.evaluate(PILLS_KEPT)
+        page.close()
+
+
+@pytest.mark.parametrize("order", ["find first", "pills first"])
+def test_clearing_the_find_highlight_keeps_the_pills(browser, tmp_path, order):
+    """The browser clears a text-fragment highlight only when the page loads again without the fragment
+    (its context menu aside). Find first: that load pills the whole page. Pills first: every pill stays."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        if order == "find first":
+            page, _, before = _open_find_hit(browser, base, FIND_PHRASE)
+            assert before > 0 and page.locator(STYLED).count() == 0
+            selector = "#h-multi"
+        else:
+            page, _, before = _open_pilled_then_find(browser, base)
+            assert before > 0 and _pill_texts(page) == EXPECTED
+            selector = "#h-admonition"
+        page.goto(f"{base}/{LANG}/doc.html#camera")     # the section link (same document), then a reload
+        page.reload()
+        page.wait_for_function(APPLIED)
+        page.wait_for_timeout(SETTLE_MS)
+        assert _highlighted(page, selector) == 0
+        assert _pill_texts(page) == EXPECTED and page.locator(NESTED).count() == 0
+        page.close()
+
+
+@pytest.mark.parametrize("order", ["find first", "pills first"])
+def test_disabling_the_pills_keeps_the_find_highlights(browser, tmp_path, order):
+    """Pills off (a configuration change through observe()) unwraps the pills and keeps the highlight:
+    one made inside a pill (pills first), or the whole highlight of a Find page view (find first)."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        if order == "find first":
+            page, _, before = _open_find_hit(browser, base, FIND_PHRASE)
+            selector = "#h-multi"
+        else:
+            page, _, before = _open_pilled_then_find(browser, base)
+            selector = "#h-admonition"
+        assert before > 0
+        page.route(f"**{CONFIG_PATH}", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=_document(pilling_repeatable=False)))
+        page.evaluate("ManualConfig.observe('a'.repeat(64))")
+        page.wait_for_function("ManualConfig.current().pilling_repeatable === false")
+        page.wait_for_function(f"!document.querySelector('{STYLED}')")
+        page.wait_for_timeout(SETTLE_MS)
+        # Pills first: the pill's box is gone, the text it held stays highlighted (no fewer pixels).
+        assert _highlighted(page, selector) >= before
+        page.close()
+
+
+@pytest.mark.parametrize("order", ["find first", "pills first"])
+def test_a_dom_replacement_with_find_and_pills_active(browser, tmp_path, order):
+    """MIHR-style replacements of a paragraph in the highlighted section, each followed by apply() on it:
+    the highlight and the served nodes stay, the pills are unchanged (none in a Find page view), no nesting."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        if order == "find first":
+            page, _, before = _open_find_hit(browser, base, FIND_PHRASE)
+            selector = "#h-multi"
+        else:
+            page, _, before = _open_pilled_then_find(browser, base)
+            selector = "#h-admonition"
+        page.evaluate(SERVED_NODES)
+        page.evaluate(REMEMBER_PILLS)
+        page.evaluate(REPLACE_PARAGRAPH)
+        page.wait_for_timeout(SETTLE_MS)
+        assert _highlighted(page, selector) == before > 0 and page.evaluate(SERVED_KEPT)
+        assert page.evaluate(PILLS_KEPT) and page.locator(NESTED).count() == 0
+        assert page.locator(STYLED).count() == (0 if order == "find first" else len(EXPECTED) * 3)
+        page.close()
+
+
+@pytest.mark.parametrize("order", ["find first", "pills first"])
+def test_repeated_application_keeps_the_highlight_and_adds_nothing(browser, tmp_path, order):
+    """apply() three times, then remove() and apply() twice: the highlight and the served nodes stay,
+    no pill nests or repeats, and the second cycle leaves exactly the nodes of the first."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        if order == "find first":
+            page, _, before = _open_find_hit(browser, base, FIND_PHRASE)
+            selector = "#h-multi"
+        else:
+            page, _, before = _open_pilled_then_find(browser, base)
+            selector = "#h-admonition"
+        page.evaluate(SERVED_NODES)
+        pills = _pill_texts(page)
+        count = "document.querySelectorAll('article *, article').length + " \
+                "[...document.querySelectorAll('article *')].reduce((n, e) => n + e.childNodes.length, 0)"
+        page.evaluate("for (let i = 0; i < 3; i++) ManualReadingHints.apply()")
+        sizes = []
+        for _ in range(2):
+            page.evaluate("ManualReadingHints.remove(); ManualReadingHints.apply()")
+            sizes.append(page.evaluate(count))
+        page.wait_for_timeout(SETTLE_MS)
+        assert _highlighted(page, selector) == before > 0 and page.evaluate(SERVED_KEPT)
+        assert _pill_texts(page) == pills == ({} if order == "find first" else EXPECTED)
+        assert page.locator(NESTED).count() == 0 and sizes[0] == sizes[1]
+        page.close()
+
+
+def test_a_failed_configuration_refresh_gives_the_defaults_once(browser, tmp_path):
+    """observe() announces a new fingerprint whose get_config fails: the defaults apply (pills removed),
+    and later polls announcing the same fingerprint request nothing more (no request storm).
+    Control: another fingerprint makes exactly one more request."""
+    root = _site(tmp_path)
+    with _serve(root, _config(tmp_path, True)) as base:
+        page, requests = _open(browser, f"{base}/{LANG}/doc.html")
+        page.route(f"**{CONFIG_PATH}", lambda route: route.fulfill(status=500, content_type="text/plain", body="error"))
+        page.evaluate("ManualConfig.observe('b'.repeat(64))")
+        page.wait_for_function(f"!document.querySelector('{STYLED}')")
+        assert page.evaluate("ManualConfig.current()") == {
+            "pilling_repeatable": False, "languages": [], "available_languages": [], "fingerprint": None,
+            "source": "default"}
+        for _ in range(3):
+            page.evaluate("ManualConfig.observe('b'.repeat(64))")
+            page.wait_for_timeout(100)
+        assert requests.count(CONFIG_PATH) == 2
+        page.evaluate("ManualConfig.observe('c'.repeat(64))")
+        page.wait_for_timeout(300)
+        assert requests.count(CONFIG_PATH) == 3
+        page.close()
+
+
+def test_a_hint_at_the_start_of_its_element(browser, tmp_path):
+    """"[Display] Hiển Thị": the hint at offset 0. The served text node keeps the leading "[" (moved into the
+    delimiter, then back), and remove() restores the served markup."""
+    page_html = PAGE.replace('<p class="rubric" id="h-rubric">Hiển Thị [Display]</p>',
+                             '<p class="rubric" id="h-rubric">[Display] Hiển Thị</p>')
+    data = _hints()
+    data["hints"][4] = _row("[Display] Hiển Thị", "[Display]")
+    root = _site(tmp_path, hints=data, page=page_html)
+    with _serve(root, _config(tmp_path, True)) as base:
+        url = f"{base}/{LANG}/doc.html"
+        plain = _plain_html(browser, url)
+        page = browser.new_page()
+        page.add_init_script("""document.addEventListener('DOMContentLoaded', () => {
+            window.served = document.getElementById('h-rubric').firstChild; });""")
+        page.goto(url)
+        page.wait_for_function(APPLIED)
+        assert _pill_texts(page)["h-rubric"] == "Display"
+        assert page.evaluate("""() => { const rubric = document.getElementById('h-rubric');
+            return [rubric.firstChild.className, rubric.firstChild.firstChild === window.served,
+                    window.served.data, rubric.textContent]; }""") == \
+            ["reading-hint-delimiter", True, "[", "[Display] Hiển Thị"]
+        page.evaluate("ManualReadingHints.remove()")
+        assert _markup(page) == plain and page.evaluate("document.getElementById('h-rubric').firstChild === window.served")
+        page.close()
+
+
+@pytest.mark.parametrize("code, tag, pilled", [
+    ("vi", None, True), ("zh-hans", None, True), ("pt_BR", None, True), ("zh_HANS", None, True),
+    ("pt_BR", "pt", False),     # control: another language
+])
+def test_the_hints_language_matches_the_html_lang_sphinx_writes(browser, tmp_path, code, tag, pilled):
+    """<html lang> is Sphinx's convert_locale_to_language_tag(language) ("_" becomes "-"); the hints file
+    carries the build's language code. Both spellings of one code match; another language never does."""
+    from sphinx.builders.html import convert_locale_to_language_tag
+
+    lang = tag or convert_locale_to_language_tag(code)
+    data = _hints()
+    data["language"] = code
+    root = _site(tmp_path, hints=data, page=PAGE.replace('<html lang="vi"', f'<html lang="{lang}"'))
+    with _serve(root, _config(tmp_path, True)) as base:
+        page, requests = _open(browser, f"{base}/{LANG}/doc.html", wait_applied=pilled)
+        page.wait_for_timeout(200)
+        assert requests.count(HINTS_PATH) == 1
+        assert (page.locator(STYLED).count() > 0) is pilled
+        page.close()
+
+
+# ---------------------------------------------------------------------------
+# On the wire: the browser revalidates reading_hints.json (review B2; owner 14:59, 16:19, 18:04)
+# ---------------------------------------------------------------------------
+
+
+class Wire:
+    """reading_hints.json on the wire for one browser context: the status each response was sent with
+    (server side) and the bytes each transfer took (CDP Network.loadingFinished encodedDataLength)."""
+
+    def __init__(self, context, monkeypatch) -> None:
+        self.context = context
+        self.statuses: list[int] = []
+        self.transfers: list[int] = []
+        send_response = serve_docs.DocsHandler.send_response
+
+        def recorded(handler, code, message=None):
+            if handler.path.split("?")[0] == HINTS_PATH:
+                self.statuses.append(int(code))
+            return send_response(handler, code, message)
+
+        monkeypatch.setattr(serve_docs.DocsHandler, "send_response", recorded)
+
+    def page(self):
+        page = self.context.new_page()
+        session = self.context.new_cdp_session(page)
+        session.send("Network.enable")
+        hints: set[str] = set()
+        session.on("Network.responseReceived", lambda event: hints.add(event["requestId"])
+                   if event["response"]["url"].split("?")[0].endswith(HINTS_PATH) else None)
+        session.on("Network.loadingFinished", lambda event: self.transfers.append(int(event["encodedDataLength"]))
+                   if event["requestId"] in hints else None)
+        return page
+
+    def visit(self, page, url: str) -> tuple[list[int], list[int]]:
+        """Navigate and apply; the statuses and transfers this navigation added."""
+        statuses, transfers = len(self.statuses), len(self.transfers)
+        page.goto(url)
+        page.wait_for_function(APPLIED)
+        page.wait_for_timeout(200)
+        return self.statuses[statuses:], self.transfers[transfers:]
+
+
+def test_the_browser_revalidates_the_hints_and_downloads_them_only_when_changed(browser, tmp_path, monkeypatch):
+    """First navigation 200 with the body; the next navigation, a second tab and a restarted server
+    304 without it; a DOM update no request; a rewritten file 200 with the new content. On a 304 the
+    bytes on the wire are fewer than the decoded resource (the headers only)."""
+    root = _site(tmp_path)
+    resource = root / LANG / "reading_hints.json"
+    context = browser.new_context()
+    wire = Wire(context, monkeypatch)
+    with _serve(root, _config(tmp_path, True)) as base:
+        port = int(base.rsplit(":", 1)[1])
+        tab = wire.page()
+        size = resource.stat().st_size
+        statuses, transfers = wire.visit(tab, f"{base}/{LANG}/doc.html")
+        assert statuses == [200] and transfers[0] > size
+        statuses, transfers = wire.visit(tab, f"{base}/{LANG}/other.html")
+        assert statuses == [304] and transfers[0] < size
+        assert wire.visit(wire.page(), f"{base}/{LANG}/doc.html")[0] == [304]       # a second tab
+        before = len(wire.statuses)
+        tab.evaluate("ManualReadingHints.apply(document.getElementById('camera'))")
+        tab.wait_for_timeout(200)
+        assert len(wire.statuses) == before                                         # a DOM update
+        data = _hints()
+        del data["pages"]["doc.html"]["body"]["twice"]
+        resource.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        statuses, transfers = wire.visit(tab, f"{base}/{LANG}/doc.html")
+        assert statuses == [200] and transfers[0] > resource.stat().st_size
+        assert "twice-1" not in _pill_texts(tab)                                    # the new content
+    with _serve(root, _config(tmp_path, True), port) as base:                      # a restart
+        assert wire.visit(tab, f"{base}/{LANG}/other.html")[0] == [304]
+    context.close()

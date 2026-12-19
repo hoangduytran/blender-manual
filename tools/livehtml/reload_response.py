@@ -10,7 +10,9 @@ from pathlib import Path
 from urllib.parse import unquote
 from livehtml.http_names import (
     ANY_ETAG,
+    CONNECTION_CLOSE,
     ETAG_LIST_SEPARATOR,
+    HTTP_1_1,
     WEAK_ETAG_PREFIX,
     CacheDirective,
     HttpHeader,
@@ -107,8 +109,33 @@ def etag_matches(headers: Message | Mapping[str, str], tag: str) -> bool:
     return ANY_ETAG in validators or tag in validators
 
 
+def send_revalidatable_status(handler, status):
+    """Start a response that carries an ETag on *handler*: HTTP/1.1, closing the connection after it.
+
+    The LiveHTML handler speaks HTTP/1.0 (``BaseHTTPRequestHandler``'s default). Observed in
+    Chromium 143 (C4p-2 review B2): on an HTTP/1.0 response it never sent ``If-None-Match``,
+    for a weak or a strong ETag, so every ``no-cache`` fetch downloaded the whole body; on an
+    HTTP/1.1 response it sent ``If-None-Match`` and received ``304``. Only this response is
+    HTTP/1.1, and ``Connection: close`` keeps the HTTP/1.0 connection handling: one response
+    per connection, the end of the body marked by ``Content-Length`` and the close. Every other
+    response of the handler (pages, streams, errors) is unchanged.
+
+    Safe only together with ``Connection: close``: it changes ``protocol_version`` in the middle
+    of a request, on this handler instance (one per connection). ``BaseHTTPRequestHandler``
+    decides keep-alive in ``parse_request``, before this runs: with ``protocol_version``
+    still HTTP/1.0 it leaves ``close_connection`` true for every request, and
+    ``send_header(Connection, close)`` sets it true again. ``handle`` reads
+    ``close_connection`` after the response and ends the connection, so no later request is
+    ever parsed under HTTP/1.1 keep-alive rules and the class attribute stays HTTP/1.0.
+    """
+    handler.protocol_version = HTTP_1_1
+    handler.send_response(status)
+    handler.send_header(HttpHeader.CONNECTION, CONNECTION_CLOSE)
+
+
 def serve_revalidated_asset(handler, path, content_type):
-    """Send the file at *path* on the HTTP *handler* with a weak ETag and ``Cache-Control: no-cache``.
+    """Send the file at *path* on the HTTP *handler* with a weak ETag and ``Cache-Control: no-cache``,
+    as HTTP/1.1 (:func:`send_revalidatable_status`).
 
     The ETag is a SHA-256 of the open file's version stamp (:func:`common.durability.file_stamp`
     of ``fstat``), so the content is not hashed. When the request's ``If-None-Match`` lists that
@@ -127,7 +154,7 @@ def serve_revalidated_asset(handler, path, content_type):
         handler.send_response(HTTPStatus.NOT_FOUND)
         handler.end_headers()
         return
-    handler.send_response(HTTPStatus.NOT_MODIFIED if unchanged else HTTPStatus.OK)
+    send_revalidatable_status(handler, HTTPStatus.NOT_MODIFIED if unchanged else HTTPStatus.OK)
     handler.send_header(HttpHeader.ETAG, WEAK_ETAG_PREFIX + tag)
     handler.send_header(HttpHeader.CACHE_CONTROL, CacheDirective.NO_CACHE)
     if data is not None:

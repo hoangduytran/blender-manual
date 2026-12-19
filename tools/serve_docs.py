@@ -70,7 +70,8 @@ from livehtml.http_names import (
     ACCEL_BUFFERING_OFF, ANY_ORIGIN, WEAK_ETAG_PREFIX, CacheDirective, ContentType, DomPayloadKey, HttpHeader,
 )
 from livehtml.serving_trace import RequestKind, TraceEvent
-from livehtml.reload_response import etag_matches, resource_token, serve_revalidated_asset, shared_path
+from livehtml.reload_response import (etag_matches, resource_token, send_revalidatable_status, serve_revalidated_asset,
+                                      shared_path)
 from common.utils import canonical_json  # type: ignore[import-not-found]
 
 _logger = _get_logger(__name__)
@@ -1005,7 +1006,8 @@ class DocsHandler(BaseHTTPRequestHandler):
 
         The body is :meth:`MultiLanguageBuildConfig.client_document` of the
         resolved configuration, held in memory. It carries a weak ETag of the
-        client fingerprint and ``Cache-Control: no-cache``; a request whose
+        client fingerprint and ``Cache-Control: no-cache``, as HTTP/1.1 so a browser
+        revalidates it (:func:`send_revalidatable_status`); a request whose
         ``If-None-Match`` names it gets ``304`` without a body. The query string
         is ignored and the answer is the same for every language. A server
         started without a configuration answers ``404``. Only GET is defined, so
@@ -1016,7 +1018,7 @@ class DocsHandler(BaseHTTPRequestHandler):
             return
         tag = f'"{self.client_fingerprint}"'
         unchanged = etag_matches(self.headers, tag)
-        self.send_response(HTTPStatus.NOT_MODIFIED if unchanged else HTTPStatus.OK)
+        send_revalidatable_status(self, HTTPStatus.NOT_MODIFIED if unchanged else HTTPStatus.OK)
         self.send_header(HttpHeader.ETAG, WEAK_ETAG_PREFIX + tag)
         self.send_header(HttpHeader.CACHE_CONTROL, CacheDirective.NO_CACHE)
         if not unchanged:

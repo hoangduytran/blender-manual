@@ -238,7 +238,7 @@ def _raw_response(port: int, path: str, headers: dict | None = None) -> tuple[by
     """``(status line, every byte after the header block)`` of one request, read from the socket.
 
     ``http.client`` never reads the body of a 304, so it cannot show one was
-    sent. The server closes the connection after the response (HTTP/1.0), so
+    sent. The server closes the connection after the response (Connection: close), so
     everything up to EOF is the response.
     """
     lines = [f"GET {path} HTTP/1.1", "Host: 127.0.0.1", "Connection: close",
@@ -265,8 +265,8 @@ def test_a_304_sends_no_body_on_the_wire(project: Path, tmp_path: Path) -> None:
         for path, body in (("/api/get_config", canonical_json(config.client_document())),
                            ("/vi/reading_hints.json", b'{"schema":1}\n')):
             tag = _request(port, path)[1]["ETag"]
-            assert _raw_response(port, path) == (b"HTTP/1.0 200 OK", body)
-            assert _raw_response(port, path, {"If-None-Match": tag}) == (b"HTTP/1.0 304 Not Modified", b""), path
+            assert _raw_response(port, path) == (b"HTTP/1.1 200 OK", body)
+            assert _raw_response(port, path, {"If-None-Match": tag}) == (b"HTTP/1.1 304 Not Modified", b""), path
 
 
 @pytest.mark.parametrize("path", ["/api/get_config", "/vi/reading_hints.json"])

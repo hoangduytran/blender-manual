@@ -461,9 +461,12 @@ a.external:not(figure > a.external) {
 	--i18n-hint-print-font-size: 0.85em;
 }
 
+/* Pills and their delimiters stay inline boxes in the text flow: an atomic
+   (inline-block) or out-of-flow box ends the browser's Find and text-fragment
+   (#:~:text=) match, so a LiveHTML Find hit spanning a pill would not highlight. */
 .i18n-en-hint,
 .i18n-native-hint {
-	display: inline-block;
+	display: inline;
 	font-size: var(--i18n-hint-font-size);
 	font-weight: var(--i18n-hint-font-weight);
 	line-height: var(--i18n-hint-line-height);
@@ -506,12 +509,9 @@ a .i18n-native-hint {
 	font-weight: var(--i18n-hint-card-font-weight);
 }
 
+/* The delimiters stay in the text (copy, Find, screen readers) but take no space. */
 .reading-hint-delimiter {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
+	font-size: 0;
 }
 
 @media print {
@@ -523,7 +523,7 @@ a .i18n-native-hint {
 		padding: 0;
 		font-size: var(--i18n-hint-print-font-size);
 	}
-	.reading-hint-delimiter { position: static; clip-path: none; }
+	.reading-hint-delimiter { font-size: inherit; }
 }
 
 /* End English reading-hint pill. */

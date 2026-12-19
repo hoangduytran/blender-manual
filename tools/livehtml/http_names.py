@@ -13,6 +13,7 @@ class HttpHeader(StrEnum):
 
     CONTENT_TYPE = "Content-Type"
     CONTENT_LENGTH = "Content-Length"
+    CONNECTION = "Connection"
     CACHE_CONTROL = "Cache-Control"
     ETAG = "ETag"
     IF_NONE_MATCH = "If-None-Match"
@@ -70,3 +71,7 @@ WEAK_ETAG_PREFIX = "W/"
 ANY_ETAG = "*"
 # Separator between entity tags in an If-None-Match list.
 ETAG_LIST_SEPARATOR = ","
+# The protocol version of a response whose ETag a browser may revalidate (reload_response).
+HTTP_1_1 = "HTTP/1.1"
+# Connection value that ends the connection after the response.
+CONNECTION_CLOSE = "close"
