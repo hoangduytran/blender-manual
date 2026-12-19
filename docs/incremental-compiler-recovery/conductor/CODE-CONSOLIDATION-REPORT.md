@@ -129,6 +129,7 @@ private Git history, no Git persistence by default, no merge into main.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Step 1 style | b78a2c8f | 28,357 → 31,602 | 1,591/129 → 1,760/257 | 351 → 445 | 61 → 61 | none (style only) | 954 passed, 2 skipped (clean worktree) |
 | C1 dead experiments and obsolete switches | 87d80f89 | 31,602 → 30,257 (−1,345 code; physical +116/−1,673); files 137 → 129 | 1,760/257 → 1,675/249 | 445 → 392 | 61 → 59 | 8 modules (stage 2B–5A experiments, `resources-preview` chain), all branch-name guards, 2 never-set switches, test-only bindings, 4 dead symbols, unused declarations, 2 duplicate tag/switch definitions | 915 passed, 2 skipped (clean worktree; 39 tests of removed code removed with it, none of kept code changed); test code 22,594 → 22,081 |
+| C2 shared infrastructure | ab537aa5 | 30,257 → 30,223 (−34 code; physical +496/−535); files 129 → 129 | 1,675/249 → 1,669/249 | 392 → 412 (new edges all point at the leaf owners `constants` and `durability`) | 59 → 59 | 11 durable-write copies, 3 JSON encoders/separator copies (8), 9 file-stamp copies, the watcher's lock/session, ~10 duplicated constants; no new module | 933 passed, 2 skipped (clean worktree, twice); +18 tests |
 
 ### C1 notes
 
@@ -161,3 +162,57 @@ and whether any surviving behaviour lost coverage (independent review
 
 Three surviving behaviours lost their only tests. No recovery guarantee was among them.
 Replacement unit tests on the surviving functions, with negative controls, are part of C2.
+
+### C2 notes (details and every disabling edit: `cp8-analysis/c2-notes.md`)
+
+Owners after C2:
+
+| Responsibility | Owner | Copies removed |
+| --- | --- | --- |
+| Atomic replacement, durable bytes and JSON | `common.durability.replace_file`, `durable_json` | `compiler_receipt.durable_json/_durable_bytes/fsync_directory`, `smart_mo_compile._atomic_write_bytes`, inline bodies in `images.atomic_json`, `heading_cache`, `build_config.to_json`, `repeatable_builder._write_text_atomic`, `sphinx_ui`, `environment_git.write_native_environment` |
+| Canonical JSON | `common.utils.canonical_json`; `COMPACT_JSON_SEPARATORS` in `common.constants` | `private_git.canonical_json`, `compiler_receipt._compact_json`, 7 separator copies. Three encoders with different persisted options are kept apart deliberately (format preservation) |
+| File version stamp | `common.durability.file_stamp`, `file_version`, `previous_version`, `durable_version` | `compiler_receipt._file_signature`, `catalogue_capture._identity`, `source_inventory._version`, `managed_sphinx_hook._stat_signature`, four `mihr_reconciliation` helpers (private, used by 9 modules) |
+| Managed-root lock and session | `resources.prepared_tree` (O_NOFOLLOW) | watcher `lock`, `marked_root`, `session`, `_locked_session`, `RENDER_LOCK` |
+| Duplicated constants | `common.constants` (plain constants) | `MS_PER_SECOND` ×8, lock mode and suffix, doctree/MO/HTML/JSON suffixes, buildinfo and pickle names |
+| PO reads | `common.po_catalog` | direct `sphinx_intl` imports in `po_parser`, `sphinx_ui`, `smart_mo_compile` |
+
+Kept separate on purpose: `private_git.file_identity` (folder identity, other purpose); the
+render lock and the language lock (merging would change the soak lock-wait metric); the heading
+cache lock (search would otherwise import resources); `git_commands` and `private_git` (merging
+saves only a header). Merging the English and multi-render publish paths (D2) moves to C4, since it
+would change exception types.
+
+Correctness fixes: the `smart_mo_compile` language lock opened its file with `open(..., "w")`,
+which followed a symbolic link and truncated the link's target; it and `render_lock` now use
+O_NOFOLLOW (tests fail without it). Two fixed-name temporary files are now unique.
+
+Durability and recovery evidence: crash-injection tests and both diagnostic probes patch the new
+owner. Negative controls fail as expected (directory sync disabled; import-time bindings in
+`smart_mo_compile`, `compiler_receipt` and `pending_invalidations`). Shared resource copies need no
+directory sync: every reuse re-verifies the copy's own signature, and `SharedCopyRecoveryTests`
+shows a lost rename and a lost first entry are copied again with correct bytes (fails when reuse
+trusts the source signature only). Not physical power-loss proof.
+
+C1 review follow-ups: replacement tests for `images.inventory` (case-folded duplicate, symlinked
+source), `static_assets.collect` (excluded `translations.js` and templates, `a.js` versus `A.js` in
+different roots) and preparation through a symlinked repository path, each failing with its
+protection disabled (the alias protection is two `resolve()` calls; disabling one alone still
+passes, noted). `ReceiptField.MO_SHARDS` and `LifecycleAppAttr.OWNERS` restored (stored JSON and
+attribute names unchanged). Actual-static guard order restored (test). Pickles: a recursive
+`type(key) is str` check over the tier cache, deferred projection and recovery baseline; two
+layers protect it, and disabling both fails. Pickles written by the previous code (94efaefa) contain
+no non-plain values and are read by the current reader.
+
+Dependency graph (same resolver as `report-dependencies.md`):
+
+| Measure | Before C2 | After C2 |
+| --- | --- | --- |
+| Top-level import cycles | 0 | 0 |
+| Function-level cycle groups | one of 37 modules | 21 and 4 modules |
+| Two-module cycles | 10 | 6 |
+| Private cross-module name uses | 63 | 42 (15 are `incremental_compiler` → `smart_mo_compile`, C3/C4) |
+
+Intermittent failures (owner 06:33: not dismissed): one in step 1 (not identified) and one in C2's
+first working-tree run, `test_repeatable_generated_titles::test_a_todo_title_is_the_same_english_occurrence_in_every_language`
+(no detail captured; passed in all later runs, including two clean-worktree suites). Under
+investigation in C6 with failure capture.
