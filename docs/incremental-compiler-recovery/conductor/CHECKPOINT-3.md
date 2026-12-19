@@ -94,7 +94,7 @@ At Hoang's request the structure-by-structure sequence stops after step 6
 Manual scale (see `MARKER-INVESTIGATION.md`, LEDGER P30). The remaining CP-3
 work follows the marker plan there: M1 live marker path for the current scope,
 M2 any node with its own marked element (with the dependency gate), M3 inline
-markup through Sphinx's own node update, M4 Selection/Page/All partitioning.
+markup through Sphinx's own node update, M4 partitioning of a save by document (the earlier "Selection/Page/All" wording is withdrawn by the owner on 2026-12-18 at 18:59 UTC: these are the external editor's concepts, and the Manual only works from the changes it finds).
 The qualified fragment path stays until M1 is shown at least as fast and equally
 correct.
 

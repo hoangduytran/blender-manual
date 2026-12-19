@@ -3,7 +3,7 @@
 Date: 2026-12-17. Requested by Hoang ("mark what has changed, rather than teach
 MIHR how every possible document structure works"), extended with server-side
 HTML parsing (html.parser, lxml.html, hybrid byte ranges), a permanent
-marker-identity requirement, and change detection for Selection/Page/All.
+marker-identity requirement, and change detection for saves of any size. (The original wording, "Selection/Page/All", was withdrawn by the owner on 2026-12-18 at 18:59 UTC.)
 
 Status: **mechanism verified, prototype qualified at unit, fixture, Reduced
 Manual and Full Manual scale; not yet integrated into the live MIHR path.**
@@ -177,7 +177,9 @@ requirement: MIHR marker identity".
 - **Acknowledgement latency** is not measured yet: the marker path is not
   integrated into the live path. No latency claim is made.
 
-## 6. Change detection for Selection / Page / All (Hoang, 2026-12-17)
+## 6. Change detection for saves of any size (Hoang, 2026-12-17)
+
+This section was first titled "Selection / Page / All". That wording was withdrawn by the owner on 2026-12-18 at 18:59 UTC. Selection, Page and All are concepts of the separate find-replace editor; the Manual knows only the differences it discovers in a saved file. The requirement below was already stated in those terms and stands.
 
 Existing: `po_delta.inspect` compares the saved catalogue with the published one
 byte-wise, skips untouched records, and the compiler maps each changed message to
@@ -210,7 +212,7 @@ structure:
    need Hoang's approval first).
 3. **M3 – inline markup:** authoritative node update plus reference resolution,
    then the same marker splice.
-4. **M4 – Selection/Page/All partitioning** (§6) with per-document fallback.
+4. **M4 – partitioning of a save by document** (§6) with per-document fallback. (Formerly "Selection/Page/All"; withdrawn by the owner on 2026-12-18 at 18:59 UTC.)
 
 CP-4 (adaptive selector) then chooses per document between marker splice,
 dependency-aware multi-document marking, and native, using measured costs.

@@ -1,8 +1,9 @@
 # One private MIHR Git repository per installation
 
 Instruction: Hoang, 2026-12-18 09:21 UTC. Change detection comes from Git
-differences between recorded snapshots, not from separate Selection, Page or
-All modes. There is exactly one private MIHR Git repository per Blender Manual
+differences between recorded snapshots. The Manual has no editing modes: the
+Selection, Page and All modes of the external editor were withdrawn by the owner on 2026-12-18 at 18:59 UTC from the
+Manual's design. There is exactly one private MIHR Git repository per Blender Manual
 installation. It persists across builds, LiveHTML sessions, restarts and
 changes to the active language selection.
 
