@@ -13,6 +13,7 @@ import re
 from stat import S_ISREG
 
 from common.semantic_identity import message_key, message_value, semantic_digest
+from common.durability import sync_fd
 from translations import compiler_receipt as receipts
 from translations import pending_invalidations as pending
 
@@ -78,7 +79,7 @@ def baseline(cfg, token, cache, seed, write):
             with cfg.cache_path.open('rb') as stream:
                 if receipts._file_signature(os.fstat(stream.fileno())) != signature:
                     raise ValueError('Compiler projection changed before archive creation')
-                os.fsync(stream.fileno())
+                sync_fd(stream.fileno())
             os.link(cfg.cache_path, target, follow_symlinks=False)
             receipts.fsync_directory(target.parent)
     file_signature = _regular_signature(target)

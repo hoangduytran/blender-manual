@@ -6,6 +6,7 @@ import stat
 from pathlib import Path, PurePosixPath
 
 from common.build_commands import ENV_SOURCE_EVENTS
+from common.durability import sync_fd
 from translations.compiler_receipt import durable_json, fsync_directory
 
 
@@ -59,7 +60,7 @@ def unlink_artifact(root, relative):
             raise ValueError(f"Unsafe generated document artifact: {root / relative}")
         os.unlink(parts[-1], dir_fd=fd)
         try:
-            os.fsync(fd)
+            sync_fd(fd)
         except OSError as exc:
             if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
                 raise

@@ -12,6 +12,7 @@ from sphinx.transforms import SphinxTransform
 from sphinx.util.nodes import extract_messages
 
 from common.constants import ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED
+from common.durability import sync_fd
 from translations.mihr_parse import parsed_once, translated_text, translating
 from translations.mihr_paragraph_group import (
     MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_message, source_message,
@@ -228,7 +229,7 @@ class FragmentRender:
                 stream.write(body)
                 stream.flush()
                 stage.chmod(target.stat().st_mode & 0o777)
-                os.fsync(stream.fileno())
+                sync_fd(stream.fileno())
                 stream.close()
                 if (proof.before != {key: _version(path) for key, path in proof.outputs.items()}
                         or proof.inputs != _inputs(proof.cfg, proof.ticket)

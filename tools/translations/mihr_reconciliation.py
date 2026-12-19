@@ -15,6 +15,7 @@ from stat import S_ISREG
 from common.constants import (
     ENV_MIHR_AUTHORITATIVE, ENV_MIHR_FRAGMENT, ENV_MIHR_GROUPED, ENV_MIHR_MULTIDOC,
 )
+from common.durability import sync_fd
 from translations.compiler_receipt import (
     PENDING_MO, fsync_directory, input_signature, safe_slug,
 )
@@ -68,7 +69,7 @@ def _durable_version(path, *, digest=None):
         if (version != _signature(os.fstat(stream.fileno()))
                 or (digest is not None and sha256(stream.read()).digest() != digest)):
             raise RuntimeError(f'Render artifact changed before reconciliation: {path}')
-        os.fsync(stream.fileno())
+        sync_fd(stream.fileno())
     if version != _version(path):
         raise RuntimeError(f'Render artifact changed during reconciliation: {path}')
     return version

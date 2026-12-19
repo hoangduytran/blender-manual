@@ -48,6 +48,7 @@ else:
     from search.searchable_record import SearchableRecord  # type: ignore[import]
     from search.section_map import SectionMap, build_section_map, resolve_section_key  # type: ignore[import]
 
+from common.durability import sync_fd
 from common.semantic_identity import message_key, search_forms, semantic_digest
 from common.constants import (  # type: ignore[import-not-found]
     EMPTY_STRING,
@@ -217,7 +218,7 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
             with gzip.GzipFile(filename="", fileobj=stream, mode="wb", compresslevel=6) as fh:
                 pickle.dump(records, fh, protocol=pickle.HIGHEST_PROTOCOL)
             stream.flush()
-            os.fsync(stream.fileno())
+            sync_fd(stream.fileno())
         if before_publish is not None:
             before_publish()
         if publish is None:

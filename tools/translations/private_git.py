@@ -18,6 +18,8 @@ import stat
 import time
 import typing
 
+from common.durability import sync_fd
+
 
 ZERO = '0' * 40
 OID = re.compile(r'[0-9a-f]{40}')
@@ -52,7 +54,7 @@ def fsync_path(path: Path | int | typing.IO, *, directory: bool = False) -> None
         flags |= os.O_DIRECTORY
     fd = os.open(path, flags)
     try:
-        os.fsync(fd)
+        sync_fd(fd)
     finally:
         os.close(fd)
 

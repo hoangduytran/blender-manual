@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from sphinx.search import js_index
 
 from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_POOL, mihr_document_limit
+from common.durability import sync_fd
 from livehtml.serving import serving_call
 from translations import environment_authority as authority
 from translations.compiler_receipt import fsync_directory
@@ -176,7 +177,7 @@ class NativeIndexUpdate:
 
 def _sync(stream):
     stream.flush()
-    os.fsync(stream.fileno())
+    sync_fd(stream.fileno())
 
 
 def _write_stage(path, destination, writer, profile):

@@ -18,6 +18,7 @@ from translations.mihr_parse import translated_paragraph, translating
 from sphinx.util.docutils import LoggingReporter
 from sphinx.util.i18n import format_date
 
+from common.durability import sync_fd
 from translations.compiler_receipt import fsync_directory, safe_slug
 from translations.mihr_reconciliation import _inputs, _source_names, source_versions, _version
 
@@ -215,7 +216,7 @@ def _write_owned(path, before, write):
             stage.chmod(mode)
             write(target)
             target.flush()
-            os.fsync(target.fileno())
+            sync_fd(target.fileno())
             target.close()
             if _version(path) != before:
                 raise RuntimeError(f'MIHR output changed before publication: {path}')

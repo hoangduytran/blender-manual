@@ -14,6 +14,7 @@ from common.constants import (
     ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, mihr_document_limit,
 )
 from common.semantic_identity import message_key, semantic_digest
+from common.durability import sync_fd
 from search.po_parser import entries_from_catalog
 from resources.prepared_tree import MARKER, managed_root
 from translations import compiler_receipt as receipts
@@ -65,7 +66,7 @@ def _staged_file(path, body):
         try:
             stream.write(body)
             stream.flush()
-            os.fsync(stream.fileno())
+            sync_fd(stream.fileno())
             stream.close()
             yield temporary
         finally:

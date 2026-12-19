@@ -455,6 +455,59 @@ fall back to the 277 ms reload. That extension is not built: no workload
 has shown those changes to be frequent, and the note asks not to add
 indexing without a demonstrated benefit.
 
+### Durability policies: fsync and F_FULLFSYNC (P80, owner 18:52 UTC, 2026-12-19)
+
+`common.durability.sync_fd` is now the only place where the build and
+LiveHTML force data to storage. `BF_DURABILITY=standard` (default) uses
+`fsync`; `strict` uses `fcntl(F_FULLFSYNC)` on macOS, which also asks the
+drive to write its cache to permanent storage. Neither is a power-loss
+test: the project's kill tests establish recovery from process
+interruption only.
+
+**Per call** (`tests/conductor/durability_benchmark.py`, 20 rounds, medians
+in ms; `data/durability/sync-and-git-run1.json`):
+
+| Volume (APFS) | fsync 4 KiB | F_FULLFSYNC 4 KiB | fsync 1 MiB | F_FULLFSYNC 1 MiB | Git fast-import 5.9 MB, `fsyncMethod=fsync` | the same, `writeout-only` |
+|---|---|---|---|---|---|---|
+| NVMe (PCIe), Reduced Manual and MIHR Git | 0.03 | 3.39 | 0.43 | 4.28 | 261.9 | 238.9 |
+| 1TB_BK (USB), repository and evidence | 0.23 | 12.69 | 10.75 | 17.14 | 380.6 | 266.5 |
+| Internal (Apple Fabric), scratch | 0.03 | 3.91 | 0.24 | 4.71 | 260.4 | 240.3 |
+
+**Git already flushes the drive cache.** Our Git commands use
+`core.fsync=all` with `core.fsyncMethod=fsync`. Git implements that method on
+macOS with `F_FULLFSYNC`. The measurement agrees: one environment-sized
+`fast-import` costs 21–23 ms more than with `writeout-only` (plain fsync) on
+the NVMe and internal drives, and 114 ms more on the USB drive. That is
+about six to nine full flushes at the per-call costs above. Both policies
+keep Git's setting, so the MIHR repository is strict under both. The
+`standard` policy changes only our own Python writes (receipts, snapshots,
+shards, pins, indexes, staging), as before.
+
+**Per save** (`run-measure.sh`: the partition lane of run 9, 12 rounds,
+medians of 10 saves, vi/fr, 20 MIHR and 10 native pages per language, no
+full rebuilds; `data/durability/partition-auth-run1[1-4]-*`):
+
+| Run | Policy | vi durable ack | vi page visible | vi Git ms/save | fr durable ack | fr page visible | fr Git ms/save |
+|---|---|---|---|---|---|---|---|
+| 9 (earlier) | standard | 1,773 | 2,536 | 479 | 1,715 | 2,867 | 530 |
+| 11 | standard | 1,785 | 2,558 | 512 | 1,686 | 2,885 | 529 |
+| 13 | standard | 1,783 | 2,531 | 471 | 1,665 | 2,867 | 527 |
+| 12 | strict | 1,754 | 2,550 | 496 | 1,655 | 2,870 | 542 |
+| 14 | strict | 1,762 | 2,530 | 497 | 1,649 | 2,846 | 553 |
+
+On the NVMe drive, `strict` shows no difference above run-to-run noise in
+durable acknowledgement or visible latency. Our own syncs cost about 4 ms
+each there, and the Git writes, which already flush, dominate the
+persistence time. I did not count our syncs per save. On the USB drive a
+strict sync costs about 13 ms, so a build root there would pay more; no
+live run was made there. The PO catalogues were unchanged after all four
+runs.
+
+**Recommendation (owner's decision):** make `strict` the default for
+LiveHTML on macOS. It costs nothing measurable on the NVMe build drive, and
+it closes the gap between our files and the Git repository, which already
+flushes. Until decided, the default stays `standard`.
+
 ## Reproducing
 
 The run scripts in `scripts/` are exactly as they were run. They contain

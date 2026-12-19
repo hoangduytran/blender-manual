@@ -15,6 +15,7 @@ from threading import RLock
 import time
 import uuid
 
+from common.durability import sync_fd
 from translations.git_commands import run_git
 from translations.mihr_repository import MihrRepository, build_key, valid_language
 from translations.private_git import (
@@ -79,7 +80,7 @@ def write_native_environment(env: object, target: str | os.PathLike) -> None:
         with os.fdopen(fd, 'wb') as stream:
             pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL)
             stream.flush()
-            os.fsync(stream.fileno())
+            sync_fd(stream.fileno())
         os.replace(stage, target)
         fsync_path(target.parent, directory=True)
     finally:

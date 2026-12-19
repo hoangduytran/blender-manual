@@ -26,6 +26,7 @@ if __name__ == '__main__':
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
 from common.constants import ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_MARKERS
+from common.durability import sync_fd
 from translations.mihr_profile import RenderProfile
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
@@ -228,7 +229,7 @@ def _environment_snapshot(app, stage):
         with staged.open('xb') as stream:
             pickle_module.dump(value, stream, *args, **kwargs)
             stream.flush()
-            os.fsync(stream.fileno())
+            sync_fd(stream.fileno())
 
     def release_serializer():
         nonlocal publication
@@ -294,7 +295,7 @@ def _environment_snapshot(app, stage):
             directory = os.open(target.parent, os.O_RDONLY)
             try:
                 try:
-                    os.fsync(directory)
+                    sync_fd(directory)
                 except OSError as exc:
                     if exc.errno not in {errno.EINVAL, errno.ENOTSUP}:
                         raise
@@ -338,7 +339,7 @@ def _atomic_target_page(builder, document, proof, published, fragment=None):
             else:
                 staged.chmod(target.stat().st_mode & 0o777 if target.exists() else 0o644)
                 with staged.open('rb') as stream:
-                    os.fsync(stream.fileno())
+                    sync_fd(stream.fileno())
                 os.replace(staged, target)
                 if fragment is not None and fragment.published is not None:
                     print('MIHR replaced early HTML with the native page', flush=True)

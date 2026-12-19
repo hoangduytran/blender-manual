@@ -35,6 +35,7 @@ import pickle
 import time
 
 from common.constants import SEARCH_INDEX_FILENAME
+from common.durability import sync_fd
 from translations import catalogue_capture
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import NATIVE_INDEX, gains_reading_hint, pickle_doctree
@@ -67,7 +68,7 @@ def _stage(path: Path, destination: Path, write) -> None:
             os.fchmod(stream.fileno(), destination.stat().st_mode & 0o777)
         write(stream)
         stream.flush()
-        os.fsync(stream.fileno())
+        sync_fd(stream.fileno())
 
 
 def _replace(staged: Path, target: Path, before) -> None:
@@ -279,7 +280,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     read_us = env.all_docs.get(doc)
     # Sphinx's own rule (``_last_modified_time``: microseconds rounded up):
     # the cached doctree is current only if the old source is not newer.
-    if read_us is None or -(old.signature[3] // -1_000) > read_us or old.ambiguous_at(read_us * 1_000):
+    if read_us is None or -(old.signature[3] // -1_000) > read_us or old.ambiguous_at(read_us * 1_000, change_time=False):
         # The second test: on a whole-second volume a save in the same tick
         # as Sphinx's read is not later than the read time.
         raise Refused(f'The cached doctree of {doc} may not be the captured source')

@@ -25,14 +25,26 @@ from threading import Lock
 import time
 
 STABLE_READ_ATTEMPTS = 3
-# Racy-timestamp guard, as Git's index does: on a file system that stores
-# whole seconds (HFS+ 1 s, FAT 2 s, some network volumes) a same-size
-# rewrite within the same tick keeps the identity. A capture is reused only
-# when its file's modification time is visibly older than the read by more
-# than the coarsest such tick. Times with a sub-second part come from a
-# file system with fine timestamps (APFS, ext4: nanoseconds), where the
-# identity already changes.
+# Racy-timestamp guard, as Git's index does: a rewrite of the same size
+# within one tick of the file system's timestamp resolution keeps the
+# identity. A capture is reused only when its file's modification and change
+# times are both visibly older than the read by more than their tick. The
+# tick is inferred from each time: one stored as whole seconds may come from
+# a 1 s (HFS+) or 2 s (FAT) file system, so its tick is COARSE_TICK_NS; one
+# with a sub-second part has the resolution its trailing zero digits allow
+# (10 ms on exFAT, 1 µs on some network volumes, 1 ns on APFS and ext4).
 COARSE_TICK_NS = 2_000_000_000
+SECOND_NS = 1_000_000_000
+
+
+def timestamp_tick(time_ns: int) -> int:
+    """The coarsest resolution *time_ns* (nanoseconds) is consistent with."""
+    if time_ns % SECOND_NS == 0:
+        return COARSE_TICK_NS
+    tick = 1
+    while time_ns % (tick * 10) == 0:
+        tick *= 10
+    return tick
 
 
 @dataclass(frozen=True)
@@ -47,14 +59,17 @@ class Capture:
         """The file may have changed since the read without changing its identity."""
         return self.ambiguous_at(self.read_ns)
 
-    def ambiguous_at(self, read_ns: int) -> bool:
+    def ambiguous_at(self, read_ns: int, *, change_time: bool = True) -> bool:
         """A read of the file at *read_ns* (nanoseconds) may predate these bytes.
 
-        On a whole-second file system a save in the same tick as that read
-        keeps a modification time that is not later than the read.
+        A save in the same tick as that read can keep a modification time,
+        and a change time, that are not later than the read. Both times are
+        checked, since either may be the coarser one. *change_time* false
+        checks the modification time only, for a read time that Sphinx
+        compares with the modification time alone (``env.all_docs``).
         """
-        modified = self.signature[3]
-        return modified % 1_000_000_000 == 0 and read_ns - modified < COARSE_TICK_NS
+        stamps = self.signature[3:5] if change_time else self.signature[3:4]
+        return any(read_ns - stamp < timestamp_tick(stamp) for stamp in stamps)
 
 
 _LOCK = Lock()
@@ -63,12 +78,16 @@ _LATEST: dict[str, Capture] = {}
 _COUNTS = {'reads': 0, 'reused': 0}
 
 
+def _identity(info: os.stat_result) -> tuple[int, ...]:
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 def signature(path: Path) -> tuple[int, ...]:
     """The identity of a regular file, without following a symbolic link."""
     info = Path(path).lstat()
     if not stat.S_ISREG(info.st_mode):
         raise ValueError(f'Linked or non-regular catalogue: {path}')
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    return _identity(info)
 
 
 def _key(path: Path) -> str:
@@ -81,8 +100,13 @@ def read(path: Path) -> Capture:
     for _ in range(STABLE_READ_ATTEMPTS):
         before = signature(path)
         with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as stream:
+            # The opened descriptor must be the file the path named (no
+            # replacement between the lstat and the open) and stay so while
+            # it is read.
+            opened = _identity(os.fstat(stream.fileno()))
             data = stream.read()
-        if signature(path) == before and len(data) == before[2]:
+            held = _identity(os.fstat(stream.fileno()))
+        if opened == before == held == signature(path) and len(data) == before[2]:
             capture = Capture(data, before, time.time_ns())
             with _LOCK:
                 _LATEST[_key(path)] = capture

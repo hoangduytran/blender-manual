@@ -306,6 +306,7 @@ from common.semantic_identity import (  # noqa: E402
 )
 from translations import compiler_receipt as _receipt  # noqa: E402
 from translations import fragment_owners  # noqa: E402
+from common.durability import sync_fd  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
     LanguageBuildConfig,
@@ -677,7 +678,7 @@ def _write_po_snapshot(catalog, snapshot_path: Path, *, durable=False) -> None:
         dump_po(tmp, snapshot_contexts(catalog), width=4096)
         if durable:
             with open(tmp, 'rb') as stream:
-                os.fsync(stream.fileno())
+                sync_fd(stream.fileno())
         os.replace(tmp, snapshot_path)
         if durable:
             _receipt.fsync_directory(snapshot_path.parent)
@@ -852,7 +853,7 @@ def _atomic_write_bytes(path: Path, data: bytes, *, durable: bool = False) -> No
             f.write(data)
             if durable:
                 f.flush()
-                os.fsync(f.fileno())
+                sync_fd(f.fileno())
         os.replace(tmp, path)
         if durable:
             _receipt.fsync_directory(path.parent)

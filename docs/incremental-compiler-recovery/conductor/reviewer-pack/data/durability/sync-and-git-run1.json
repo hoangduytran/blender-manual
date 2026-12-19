@@ -1,0 +1,120 @@
+{
+ "/Volumes/NVME_9904TB/MYPART/hoangduytran/Dev/programming/blender-manual-test/build/durability": {
+  "sync standard 4096 B": {
+   "n": 20,
+   "median_ms": 0.03,
+   "p90_ms": 0.05,
+   "min_ms": 0.03
+  },
+  "sync strict 4096 B": {
+   "n": 20,
+   "median_ms": 3.39,
+   "p90_ms": 4.09,
+   "min_ms": 2.64
+  },
+  "sync standard 1048576 B": {
+   "n": 20,
+   "median_ms": 0.43,
+   "p90_ms": 0.67,
+   "min_ms": 0.42
+  },
+  "sync strict 1048576 B": {
+   "n": 20,
+   "median_ms": 4.28,
+   "p90_ms": 4.92,
+   "min_ms": 3.21
+  },
+  "git fast-import fsync 5900000 B": {
+   "n": 10,
+   "median_ms": 261.94,
+   "p90_ms": 262.76,
+   "min_ms": 256.45
+  },
+  "git fast-import writeout-only 5900000 B": {
+   "n": 10,
+   "median_ms": 238.94,
+   "p90_ms": 241.95,
+   "min_ms": 236.26
+  }
+ }
+}
+{
+ "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/durability": {
+  "sync standard 4096 B": {
+   "n": 20,
+   "median_ms": 0.23,
+   "p90_ms": 0.26,
+   "min_ms": 0.23
+  },
+  "sync strict 4096 B": {
+   "n": 20,
+   "median_ms": 12.69,
+   "p90_ms": 15.27,
+   "min_ms": 9.33
+  },
+  "sync standard 1048576 B": {
+   "n": 20,
+   "median_ms": 10.75,
+   "p90_ms": 12.37,
+   "min_ms": 2.5
+  },
+  "sync strict 1048576 B": {
+   "n": 20,
+   "median_ms": 17.14,
+   "p90_ms": 20.94,
+   "min_ms": 14.3
+  },
+  "git fast-import fsync 5900000 B": {
+   "n": 10,
+   "median_ms": 380.59,
+   "p90_ms": 395.2,
+   "min_ms": 364.44
+  },
+  "git fast-import writeout-only 5900000 B": {
+   "n": 10,
+   "median_ms": 266.54,
+   "p90_ms": 270.55,
+   "min_ms": 263.39
+  }
+ }
+}
+{
+ "/private/tmp/claude-501/s/796286061145/scratchpad": {
+  "sync standard 4096 B": {
+   "n": 20,
+   "median_ms": 0.03,
+   "p90_ms": 0.03,
+   "min_ms": 0.02
+  },
+  "sync strict 4096 B": {
+   "n": 20,
+   "median_ms": 3.91,
+   "p90_ms": 4.88,
+   "min_ms": 2.97
+  },
+  "sync standard 1048576 B": {
+   "n": 20,
+   "median_ms": 0.24,
+   "p90_ms": 0.48,
+   "min_ms": 0.24
+  },
+  "sync strict 1048576 B": {
+   "n": 20,
+   "median_ms": 4.71,
+   "p90_ms": 4.84,
+   "min_ms": 2.84
+  },
+  "git fast-import fsync 5900000 B": {
+   "n": 10,
+   "median_ms": 260.38,
+   "p90_ms": 263.59,
+   "min_ms": 255.68
+  },
+  "git fast-import writeout-only 5900000 B": {
+   "n": 10,
+   "median_ms": 240.31,
+   "p90_ms": 241.01,
+   "min_ms": 236.96
+  }
+ }
+}

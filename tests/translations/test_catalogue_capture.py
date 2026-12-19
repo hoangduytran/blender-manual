@@ -76,3 +76,55 @@ def test_an_old_whole_second_time_is_not_racy(catalogue):
     before = catalogue_capture.counts()
     _read_source(catalogue)
     assert catalogue_capture.counts()['reused'] - before['reused'] == 1
+
+
+@pytest.mark.parametrize('stamp, tick', [
+    (1_766_000_000_000_000_000, catalogue_capture.COARSE_TICK_NS),  # whole seconds: HFS+, FAT
+    (1_766_000_000_120_000_000, 10_000_000),                        # 10 ms: exFAT
+    (1_766_000_000_123_456_000, 1_000),                             # 1 µs
+    (1_766_000_000_123_456_789, 1),                                 # 1 ns: APFS, ext4
+])
+def test_the_tick_follows_the_resolution_a_time_shows(stamp, tick):
+    assert catalogue_capture.timestamp_tick(stamp) == tick
+
+
+@pytest.mark.parametrize('coarse', ['mtime', 'ctime'])
+def test_a_recent_coarse_change_time_or_modification_time_is_racy(coarse):
+    """Owner 18:52: the guard covers both times; either may carry the coarse resolution."""
+    read = 1_766_000_000_500_000_000
+    fine, whole = read - 300_000_000 + 7, read - read % 1_000_000_000
+    times = (whole, fine) if coarse == 'mtime' else (fine, whole)
+    capture = catalogue_capture.Capture(b'', (1, 2, 0, *times), read)
+    assert capture.racy()
+    later = catalogue_capture.Capture(b'', (1, 2, 0, *times), read + 3_000_000_000)
+    assert not later.racy()
+
+
+def test_a_10_ms_time_inside_its_tick_is_racy():
+    read = 1_766_000_000_125_000_000
+    capture = catalogue_capture.Capture(b'', (1, 2, 0, read - 5_000_000, read - 5_000_000), read)
+    assert capture.racy()
+
+
+def test_bytes_from_another_file_than_the_identity_names_are_read_again(catalogue, tmp_path, monkeypatch):
+    """Descriptor-level validation (owner 18:52): the opened file must be the one the path identity named.
+
+    The first open lands on another file (the path pointed elsewhere for
+    that instant) while the path's identity before and after the read is
+    unchanged; only the descriptor's ``fstat`` tells.
+    """
+    original = catalogue.read_bytes()
+    other = tmp_path / 'other.po'
+    other.write_bytes(b'msgid "x"\nmsgstr "y"\n')
+    real_open, diverted = os.open, []
+
+    def open_elsewhere_once(path, flags, *args):
+        if Path(path) == catalogue and not diverted:
+            diverted.append(True)
+            return real_open(other, flags, *args)
+        return real_open(path, flags, *args)
+
+    monkeypatch.setattr(catalogue_capture.os, 'open', open_elsewhere_once)
+    capture = catalogue_capture.read(catalogue)
+    assert diverted and capture.data == original
+    assert capture.signature == catalogue_capture.signature(catalogue)

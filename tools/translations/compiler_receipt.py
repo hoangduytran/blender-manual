@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 import stat
 import tempfile
 from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, mihr_document_limit
+from common.durability import sync_fd
 from translations import pending_invalidations as pending
 
 SCHEMA = 1
@@ -61,7 +62,7 @@ def durable_json(path, value):
     fd, name = tempfile.mkstemp(prefix=path.name+'.', dir=path.parent)
     try:
         with os.fdopen(fd, 'wb') as f:
-            f.write(data); f.flush(); os.fsync(f.fileno())
+            f.write(data); f.flush(); sync_fd(f.fileno())
         os.replace(name, path)
         fsync_directory(path.parent)
     finally:
@@ -239,7 +240,7 @@ def _durable_bytes(path, data):
     fd, name = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
     try:
         with os.fdopen(fd, 'wb') as f:
-            f.write(data); f.flush(); os.fsync(f.fileno())
+            f.write(data); f.flush(); sync_fd(f.fileno())
         os.replace(name, path)
         fsync_directory(path.parent)
     finally:
@@ -249,7 +250,7 @@ def _durable_bytes(path, data):
 def fsync_directory(path):
     fd = os.open(path, os.O_RDONLY)
     try:
-        os.fsync(fd)
+        sync_fd(fd)
     except OSError as exc:
         if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
             raise
