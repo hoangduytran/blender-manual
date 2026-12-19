@@ -110,6 +110,13 @@ NOT_SYNCED_HERE = {
         'data synced by _stage; publish_edit syncs each directory after the renames',
     'tools/translations/mihr_multi_render.py::_publish':
         'data synced by _write_stage/_sync; the caller syncs each directory (fsync_directory)',
+    'tools/translations/mihr_authoritative.py::_write_owned':
+        'publish_authoritative syncs every output directory (fsync_directory) before verification',
+    'tools/translations/mihr_fragment.py::publish_page':
+        'early fragment page; publish_authoritative syncs its directory before the receipt',
+    'tools/translations/prewarmed_sphinx.py::handle_page':
+        "native translated page; NativeProof.finish syncs each page's directory before acknowledgement",
+    'tools/resources/images.py::atomic_copy': 'prepare() syncs the shared folder once after all copies',
     'tools/resources/images.py::set_link':
         'a symbolic link to the shared folder; the manifest written after it is durable',
     # Deliberately not durable: regenerated or verified on use.
@@ -132,8 +139,17 @@ NOT_SYNCED_HERE = {
     'tools/utils_maintenance/image_optimize.py::exec': 'upstream maintenance script',
     'tools/utils_maintenance/update_screenshots.py::move_old_to_preview': 'upstream maintenance script',
 }
-SYNC_CALLS = {'sync_fd', 'sync_directory', 'durable_json', '_durable_bytes', 'fsync_path', 'fsync_directory',
-              '_write_po_snapshot', 'atomic_json', 'atomic_copy'}
+# A rename is durable only once its directory is synced: a file sync alone
+# (``sync_fd``) does not count (review of 0cd0b3d26). These calls sync the
+# directory themselves (``fsync_path`` only with ``directory=True``).
+DIRECTORY_SYNCS = {'sync_directory', 'fsync_directory', 'durable_json', '_durable_bytes', '_write_po_snapshot',
+                   'atomic_json'}
+
+
+def _syncs_directory(call) -> bool:
+    name = _call_name(call)
+    return name in DIRECTORY_SYNCS or name == 'fsync_path' and any(
+        keyword.arg == 'directory' and getattr(keyword.value, 'value', False) is True for keyword in call.keywords)
 
 
 def _call_name(call):
@@ -167,7 +183,7 @@ def _unsynced_renames():
                           and isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
                           for node in ast.walk(inner)}
                 calls = [node for node in ast.walk(function) if isinstance(node, ast.Call) and id(node) not in nested]
-                if any(_renames(call) for call in calls) and not any(_call_name(call) in SYNC_CALLS for call in calls):
+                if any(_renames(call) for call in calls) and not any(_syncs_directory(call) for call in calls):
                     found[f'{path.relative_to(ROOT)}::{function.name}'] = [
                         call.lineno for call in calls if _renames(call)]
     return found
@@ -186,13 +202,17 @@ def test_the_per_function_check_sees_a_rename_beside_a_durable_write(tmp_path):
     """Review of 2b59f799b: a module-level check let one durable call hide another rename."""
     module = ast.parse(
         'import os\n'
-        'def durable(a, b):\n    sync_fd(1)\n    os.replace(a, b)\n'
+        'def durable(a, b):\n    sync_fd(1)\n    os.replace(a, b)\n    sync_directory(b.parent)\n'
         'def not_durable(a, b):\n    os.replace(a, b)\n'
+        'def file_only(a, b):\n    sync_fd(1)\n    os.replace(a, b)\n'
+        'def file_path_only(a, b):\n    fsync_path(a)\n    os.replace(a, b)\n'
+        'def path_directory(a, b):\n    os.replace(a, b)\n    fsync_path(b.parent, directory=True)\n'
         'def copy(c):\n    return dataclasses.replace(c, x=1)\n')
     renaming = [function.name for function in module.body if isinstance(function, ast.FunctionDef)
                 and any(_renames(call) for call in ast.walk(function) if isinstance(call, ast.Call))
-                and not any(_call_name(call) in SYNC_CALLS for call in ast.walk(function) if isinstance(call, ast.Call))]
-    assert renaming == ['not_durable']
+                and not any(_syncs_directory(call) for call in ast.walk(function) if isinstance(call, ast.Call))]
+    # Review of 0cd0b3d26: a file sync beside a bare rename is not enough.
+    assert renaming == ['not_durable', 'file_only', 'file_path_only']
 
 
 def test_the_opt_in_trace_records_each_sync(tmp_path, monkeypatch):
@@ -225,3 +245,33 @@ def test_a_refused_trace_write_does_not_change_the_sync(tmp_path, monkeypatch):
         stream.flush()
         durability.sync_fd(stream.fileno())
     assert not (tmp_path / 'syncs.log').exists()
+
+
+def test_git_flushes_the_packs_and_refs_it_writes_under_our_config(tmp_path):
+    """Environment Git no longer re-syncs Git's own files: Git flushes them (trace2 counts each flush).
+
+    Without ``core.fsync`` Git flushes nothing, so this fails if the setting is
+    ever dropped from ``GIT_CONFIG``.
+    """
+    import subprocess
+
+    from translations.git_commands import run_git
+
+    repo = tmp_path / 'r.git'
+    subprocess.run(['git', 'init', '-q', '--bare', str(repo)], check=True)
+    blobs = b''.join(b'blob\nmark :%d\ndata 4\n%04d\n' % (i + 1, i) for i in range(3))
+    stream = blobs + b'commit refs/heads/x\ncommitter a <a> 0 +0000\ndata 1\nx\n' + b''.join(
+        b'M 100644 :%d f%d\n' % (i + 1, i) for i in range(3)) + b'\n'
+
+    def flushes(*args, data=None, config=()):
+        trace = tmp_path / 'trace'
+        trace.unlink(missing_ok=True)
+        run_git(repo, args, data=data, config=config, env={'GIT_TRACE2_PERF': str(trace)})
+        counts = re.findall(r'\| fsync +\| name:hardware-flush value:(\d+)', trace.read_text())
+        return int(counts[-1]) if counts else 0
+
+    # pack, its index and the ref
+    assert flushes('fast-import', '--quiet', data=stream, config=('fastimport.unpackLimit=0',)) >= 3
+    assert flushes('update-ref', '--no-deref', 'refs/pin/a', 'refs/heads/x', '0' * 40) >= 1
+    assert flushes('update-ref', '--no-deref', 'refs/pin/b', 'refs/heads/x', '0' * 40,
+                   config=('core.fsync=none',)) == 0

@@ -39,18 +39,14 @@ def stopped(action, selected, *args, **kwargs):
 sync = environment_git.fsync_path
 def sync_git(path, *, directory=False):
     label = None
+    if not directory:
+        raise AssertionError(f'Git already flushed {path}')
     if path == store.repo / 'objects/pack':
         label = 'pack-directory'
-    elif path == store.repo / store.head_ref:
-        label = 'head-file'
     elif path == (store.repo / store.head_ref).parent:
         label = 'head-directory'
-    elif path.name.startswith('pin-'):
-        label = 'retained-file'
     elif path == store.repo / store.ref_prefix.rstrip('/'):
         label = 'retained-directory'
-    elif path.suffix in ('.pack', '.idx'):
-        label = 'pack-file' if path.suffix == '.pack' else 'pack-index'
     return stopped(sync, label == phase, path, directory=directory)
 environment_git.fsync_path = sync_git
 
@@ -198,10 +194,15 @@ def _recover_natively(workspace, native):
     assert ticket(workspace.cfg).documents == ()
 
 
+# Git flushes the packs and refs it writes (``core.fsync=all``; see
+# ``test_durability.test_git_flushes_the_packs_and_refs_it_writes_under_our_config``),
+# so environment Git no longer syncs those files again. Their former kill
+# points ('pack-file', 'pack-index', 'head-file', 'retained-file') are the
+# same moments as after 'fast-import', 'head-ref' and 'retained-ref' below.
 @pytest.mark.parametrize('when', ['before', 'after'])
 @pytest.mark.parametrize('phase', [
-    'fast-import', 'pack-file', 'pack-index', 'pack-directory', 'head-ref', 'head-file', 'head-directory',
-    'retained-ref', 'retained-file', 'retained-directory',
+    'fast-import', 'pack-directory', 'head-ref', 'head-directory',
+    'retained-ref', 'retained-directory',
     'y.html', 'y.doctree', 'z.html', 'z.doctree', 'searchindex.js', 'html-directory', 'doctree-directory',
 ])
 def test_sigkill_keeps_acknowledged_pin_until_native_recovery(workspace, phase, when):

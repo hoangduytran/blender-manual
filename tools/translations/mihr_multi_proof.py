@@ -189,7 +189,10 @@ class MultiDocumentProof:
         root = self.cfg.record.output_dir
         dependents = {doc: _durable_version(root / (doc + '.html'), digest=digest)
                       for doc, digest in self.html_digests.items() if doc not in self.routes}
-        for parent in {self.environment.parent} | {
+        # Native Sphinx renamed every file into place before this point, so
+        # one sync of each directory, the output root included (search index
+        # and QA files), covers them all; the file syncs follow below.
+        for parent in {self.environment.parent, root} | {
             path.parent for files in self.routes.values() for path in files.values()
         } | {(root / doc).parent for doc in dependents}:
             fsync_directory(parent)
@@ -202,7 +205,6 @@ class MultiDocumentProof:
         artifacts = {'index_file': index_file,
                      'index': _durable_version(root / index_file) if index_file is not None else None,
                      'qa': {name: _durable_version(root / name) for name in qa}}
-        fsync_directory(root)
         direct = native_baseline(app, dependents) if self.paragraphs else None
         base = None
         if direct is not None:

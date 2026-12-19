@@ -233,10 +233,13 @@ class EnvironmentGit:
               flush=True)
 
     def _sync_refs(self, *, pins=False):
-        """Sync the HEAD ref file and its directory (and the pin directory)."""
+        """Sync the directories of the HEAD ref (and the pins).
+
+        Git itself flushes each ref file it writes (``core.fsync=all``, see
+        ``git_commands.GIT_CONFIG``) but not the directory that names it.
+        """
         head = self.repo / self.head_ref
         if head.exists():
-            fsync_path(head)
             fsync_path(head.parent, directory=True)
         pin_directory = self.repo / self.ref_prefix.rstrip('/')
         if pins and pin_directory.exists():
@@ -363,8 +366,9 @@ class EnvironmentGit:
                 for name in pack_names:
                     pack = packs / name.decode()
                     index = pack.with_suffix('.idx')
+                    # Git flushed the pack and its index (core.fsync=all);
+                    # their directory is synced below.
                     for path in (pack, index):
-                        fsync_path(path)
                         payload_bytes += path.stat().st_size
                     pack_bytes += pack.stat().st_size
                     objects += _pack_objects(index)
@@ -376,7 +380,6 @@ class EnvironmentGit:
                 if retain:
                     ref = self.ref_prefix + PIN + revision
                     self._git('update-ref', '--no-deref', ref, revision, ZERO)
-                    fsync_path(self.repo / ref)
                     fsync_path(self.repo / ref.rsplit('/', 1)[0], directory=True)
                 self.work['refs_ms'] = _ms(started)
             finally:
@@ -483,7 +486,6 @@ class EnvironmentGit:
             ref = self.ref_prefix + PIN + revision
             if self._git('show-ref', '--verify', '--hash', ref, check=False).stdout.strip() != revision.encode():
                 self._git('update-ref', '--no-deref', ref, revision, ZERO)
-                fsync_path(self.repo / ref)
                 fsync_path(self.repo / ref.rsplit('/', 1)[0], directory=True)
             return manifest['native_signature']
 
