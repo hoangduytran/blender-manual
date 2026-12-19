@@ -1,0 +1,146 @@
+[
+  {
+    "round": 0,
+    "visible_ms": {
+      "en": 1501.4,
+      "vi": 3929.1,
+      "fr": 4113.5
+    },
+    "find_ms": {
+      "en": 1628.7,
+      "asked": 1503.6,
+      "again_ms": 0.7,
+      "other_ms": 4.1,
+      "page_first": true,
+      "idle_request_ms": 1.0
+    },
+    "killed": null,
+    "published": [],
+    "order": {},
+    "baselines": null,
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 3,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 1,
+    "visible_ms": {
+      "en": 2515.9,
+      "vi": 4962.8,
+      "fr": 5147.9
+    },
+    "find_ms": {
+      "en": 2643.3,
+      "asked": 2518.1,
+      "again_ms": 0.7,
+      "other_ms": 4.3,
+      "page_first": true,
+      "idle_request_ms": 1.0
+    },
+    "killed": null,
+    "published": [],
+    "order": {},
+    "baselines": null,
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 5,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 2,
+    "visible_ms": {
+      "en": 2512.6,
+      "vi": 4952.8,
+      "fr": 5138.8
+    },
+    "find_ms": {
+      "en": 2640.9,
+      "asked": 2515.0,
+      "again_ms": 0.8,
+      "other_ms": 4.3,
+      "page_first": true,
+      "idle_request_ms": 1.2
+    },
+    "killed": null,
+    "published": [],
+    "order": {},
+    "baselines": null,
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 5,
+    "reading": [
+      "interface/selecting"
+    ]
+  },
+  {
+    "round": 3,
+    "visible_ms": {
+      "en": 2624.7,
+      "vi": 5164.6,
+      "fr": 5361.3
+    },
+    "find_ms": {
+      "en": 2750.6,
+      "asked": 2627.1,
+      "again_ms": 0.8,
+      "other_ms": 4.1,
+      "page_first": true,
+      "idle_request_ms": 1.0
+    },
+    "killed": null,
+    "published": [],
+    "order": {},
+    "baselines": [
+      "en",
+      "fr",
+      "vi"
+    ],
+    "renders": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "mihr": 0,
+    "native_snapshots": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "sphinx_runs": 8,
+    "reading": [
+      "interface/selecting"
+    ]
+  }
+]

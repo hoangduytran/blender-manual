@@ -913,6 +913,34 @@ run28 (`BUILD=build/tests-t1`, a new build root; `BASEWAIT=9`;
   the fresh build's. The negative control, without the extension,
   reproduces the loss.
 
+  **Live check (runs 29-33, fresh build root `build/tests-t2`, LEDGER
+  P93).** In every run, the final `searchindex.js` keeps all 220
+  `indexentries`, the same as the fresh build. In run29, the reference is
+  the fresh build that started before the fix had been carried into the
+  first native render, and the only remaining difference is the known
+  empty term lists of the removed edit tokens. In runs 30-33, en, vi and
+  fr each end with the page, `searchindex.js` and `searchindex.pkl.gz`
+  equal to the reference.
+
+  Two harness lessons from the same runs. Neither is a code change:
+  - Runs 29 and 30 omitted `NONAUTH=1`, so they ran the authoritative
+    Git lane. There, vi and fr English edits render natively by design
+    until T2. They are not a regression.
+  - With `NONAUTH=1` and `PAUSE=1` (run31), every round after the first
+    stayed native. After a native render the watcher discards the warm
+    renderers and primes new ones only after one full second with no
+    event and no pending Find, PO or source work. A save every second
+    never leaves that gap. With `PAUSE=3` (run32) the edits publish
+    through MIHR again: en 0.48-0.51 s, vi 1.04-1.15 s, fr 1.22-1.39 s.
+    Run28's PAUSE=1 rounds only just fitted. **Finding:** the warm
+    renderers' restart waits for a full idle second, so saves less than
+    about a second apart stay native. Starting the prime once the batch's
+    Find and PO work is done, instead of after a quiet second, is a
+    watcher change (TD-1), recorded here for the next increment.
+  - A control run (run33) without a proposed exemption from the 20 ms
+    startup floor behaved the same as run32. The exemption was therefore
+    not needed, and it was not committed.
+
 ### 6h-3. B: the English (and T1) environment Git baseline
 
 After a successful English edit (English or T1), the watcher no longer
