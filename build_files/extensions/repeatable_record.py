@@ -3,8 +3,9 @@
 A :class:`RepeatableRecord` is one occurrence of an allowlisted, translatable
 node (a title, term, reference, emphasis, …) captured from a translated build.
 It is a pure value object: no docutils node references, small, and safely
-picklable, so the whole inventory round-trips through a gzip-pickle and a PO
-catalogue without dragging the doctree along.
+picklable, so it persists in Sphinx's environment, and it round-trips through
+the JSON of ``repeatable_json`` and the derived PO catalogue without dragging
+the doctree along.
 """
 
 from __future__ import annotations

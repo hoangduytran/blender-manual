@@ -1,0 +1,3 @@
+interface/selecting.html: OK
+searchindex.js: OK
+searchindex.pkl.gz: OK

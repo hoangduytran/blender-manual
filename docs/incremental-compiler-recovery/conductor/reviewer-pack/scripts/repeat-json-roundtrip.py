@@ -1,15 +1,15 @@
-"""Compare the REPEAT JSON files with the PKZ package of a Reduced Manual build (REPEAT-JSON.md §6).
+"""Compare the REPEAT JSON files with the records of a Reduced Manual build (REPEAT-JSON.md §6).
 
 Usage: repeat-json-roundtrip.py CHECKOUT BUILD_ROOT OUT.json [LANG ...]
 
-For each language: encode every document of BUILD_ROOT/<lang>/repeatable.pkl.gz,
-decode it again, and check that the records and the PO export (build_catalog
-then dump_po) equal those of the package. Records sizes, times and the
+For each language: encode every document's records from Sphinx's environment
+(BUILD_ROOT/.doctrees/<lang>/environment.pickle), decode them again, and check
+that the records and the PO export (build_catalog then dump_po) are equal.
+(Evidence before the PKZ was retired read BUILD_ROOT/<lang>/repeatable.pkl.gz.) Records sizes, times and the
 number of distinct English occurrence files (Git blobs) over all languages. Reads
 only; writes OUT.json and temporary PO files it removes.
 """
 
-import gzip
 import hashlib
 import json
 import pickle
@@ -22,7 +22,7 @@ checkout, build_root, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[
 languages = sys.argv[4:] or ['vi', 'fr']
 sys.path[:0] = [str(checkout / 'build_files' / 'extensions'), str(checkout / 'tools')]
 
-from repeatable_extract import build_catalog  # noqa: E402
+from repeatable_extract import build_catalog, group_records_by_doc  # noqa: E402
 from repeatable_json import decode_document, encode_document  # noqa: E402
 from sphinx_intl.catalog import dump_po  # noqa: E402
 
@@ -45,9 +45,10 @@ english_blobs = {}  # Git blob names of the English occurrence files, all langua
 english_by_doc = {}  # document: {blob name of its English file in some language}
 with tempfile.TemporaryDirectory() as folder:
     for language in languages:
-        package = build_root / language / 'repeatable.pkl.gz'
-        with gzip.open(package, 'rb') as stream:
-            by_doc = pickle.load(stream)['records_by_doc']
+        environment = build_root / '.doctrees' / language / 'environment.pickle'
+        with environment.open('rb') as stream:
+            store = pickle.load(stream).repeatable_records
+        by_doc = group_records_by_doc([record for records in store.values() for record in records])
         started = time.perf_counter()
         encoded = {doc: encode_document(doc, language, records) for doc, records in by_doc.items()}
         encode_ms = (time.perf_counter() - started) * 1000
@@ -55,15 +56,14 @@ with tempfile.TemporaryDirectory() as folder:
         decoded = dict(decode_document(english, translation, language) for english, translation in encoded.values())
         decode_ms = (time.perf_counter() - started) * 1000
         po_json = exported(decoded, language, folder, f'{language}-json.po')
-        po_package = exported(by_doc, language, folder, f'{language}-package.po')
+        po_records = exported(by_doc, language, folder, f'{language}-records.po')
         for doc, (english, _) in encoded.items():
             english_blobs[blob_name(english)] = len(english)
             english_by_doc.setdefault(doc, set()).add(blob_name(english))
         result['languages'][language] = dict(
-            package_bytes=package.stat().st_size,
             documents=len(by_doc), records=sum(map(len, by_doc.values())),
-            records_equal=decoded == by_doc, po_equal=po_json == po_package,
-            po_bytes=len(po_package[0]), conflicts=len(po_package[1]),
+            records_equal=decoded == by_doc, po_equal=po_json == po_records,
+            po_bytes=len(po_records[0]), conflicts=len(po_records[1]),
             english_bytes=sum(len(english) for english, _ in encoded.values()),
             translation_bytes=sum(len(translation) for _, translation in encoded.values()),
             largest_translation_bytes=max(len(translation) for _, translation in encoded.values()),

@@ -75,9 +75,10 @@ def _supported(app):
     return True
 
 
-def _qa_artifacts(app):
+def qa_artifacts(app):
+    """The REPEAT catalogue a native render wrote, which a MIHR baseline is bound to."""
     if 'repeatable_builder' in app.extensions and app.config.is_check_repeatable:
-        return (app.config.repeatable_pickle_filename, app.config.repeatable_po_filename)
+        return (app.config.repeatable_po_filename,)
     return ()
 
 
@@ -90,7 +91,7 @@ def native_baseline(app, dependent_html):
         footer = _footer(app)
         if footer != app.builder.globalcontext.get('last_updated'):
             return None
-        artifacts = {name: _version(out / name) for name in _qa_artifacts(app)}
+        artifacts = {name: _version(out / name) for name in qa_artifacts(app)}
         index = _version(out / NATIVE_INDEX) if app.builder.search else None
         return {'version': _VERSION, 'footer': footer, 'dependent_html': dependent_html,
                 'index': index, 'qa': artifacts}
@@ -108,7 +109,7 @@ def _baseline_current(app, baseline):
             return False
         return (_supported(app) and baseline['footer'] == _footer(app)
                 and dependents == {doc: _version(out / (doc + '.html')) for doc in dependents}
-                and baseline['qa'] == {name: _version(out / name) for name in _qa_artifacts(app)}
+                and baseline['qa'] == {name: _version(out / name) for name in qa_artifacts(app)}
                 and baseline['index'] == (_version(out / NATIVE_INDEX) if app.builder.search else None))
     except (OSError, KeyError, RuntimeError, ValueError):
         return False
@@ -280,6 +281,8 @@ def verified_repeat(app, docs) -> dict | None:
     ``None`` when the build keeps no REPEAT records. A document published
     without the check is refused here, so a commit never carries REPEAT
     files a later bootstrap would reuse without the check behind them.
+    Each check is used once: the entries are removed here, so a later
+    commit in the same process needs its own check.
     """
     if getattr(app.env, 'repeatable_records', None) is None:
         return None
@@ -288,7 +291,7 @@ def verified_repeat(app, docs) -> dict | None:
         missing = sorted(doc for doc in docs if doc not in verified)
         if missing:
             raise RuntimeError(f'REPEAT records of {", ".join(missing)} were not checked against the published doctree')
-        return {doc: verified[doc] for doc in docs}
+        return {doc: verified.pop(doc) for doc in docs}
 
 
 def gains_reading_hint(node):

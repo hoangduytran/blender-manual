@@ -2,18 +2,9 @@
 
 from __future__ import annotations
 
-import gzip
-import pickle
-
-from test_repeatable_sphinx_build import _build, _write_project
+from test_repeatable_sphinx_build import _records, _write_project
 
 from repeatable_json import encode_document
-
-
-def _records(root, language):
-    outdir = _build(root, language, language)
-    with gzip.open(outdir / "repeatable.pkl.gz", "rb") as stream:
-        return pickle.load(stream)["records_by_doc"]
 
 
 def test_a_todo_title_is_the_same_english_occurrence_in_every_language(tmp_path):

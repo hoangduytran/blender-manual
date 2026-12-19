@@ -2,9 +2,9 @@
 
 Both ``search_index_builder`` (source language) and ``repeatable_builder``
 (translated languages) walk a resolved doctree, resolve deep-link anchors, map
-node source paths back to repo-relative RST paths, and serialise their result
-as an atomic gzip-pickle.  That common machinery lives here so neither
-extension re-implements it and the two stay byte-for-byte consistent.
+and map node source paths back to repo-relative RST paths. That common
+machinery lives here so neither extension re-implements it and the two stay
+consistent.
 
 Every function is pure or I/O-at-the-boundary and takes its dependencies as
 parameters, so it is unit-testable without a running Sphinx application.
@@ -12,9 +12,7 @@ parameters, so it is unit-testable without a running Sphinx application.
 
 from __future__ import annotations
 
-import gzip
 import os
-import pickle
 from pathlib import Path
 from typing import Callable
 
@@ -26,7 +24,6 @@ from common.constants import (  # type: ignore[import-not-found]
     DEFAULT_LANGUAGE,
     HTML_BUILDER_NAME,
     RST_SUFFIX,
-    TEMP_SUFFIX,
 )
 
 # A mapper from a node's absolute source path (+ docname fallback) to the
@@ -92,36 +89,6 @@ def make_rel_source(srcdir: Path) -> RelSource:
         return f"{source_dir_name}/{docname}{RST_SUFFIX}"
 
     return rel_source
-
-
-# ---------------------------------------------------------------------------
-# Atomic gzip-pickle writer
-# ---------------------------------------------------------------------------
-
-def write_gzip_pickle(payload: object, out_path: Path) -> None:
-    """Serialise *payload* as a gzip-compressed pickle, written atomically.
-
-    Writes to a temporary sibling then ``os.replace()`` so a concurrent reader
-    (e.g. the docs server) never sees a half-written file.  A trusted, local
-    build artifact only — never unpickle an untrusted file with the loader.
-
-    Args:
-        payload: Any picklable object (the extension's envelope dict).
-        out_path: Final destination path; parent directories are created.
-
-    Raises:
-        Exception: Re-raises any serialisation error after removing the temp
-            file, so a previously written final artifact is left intact.
-    """
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = out_path.parent / (out_path.name + TEMP_SUFFIX)
-    try:
-        with gzip.open(tmp_path, "wb", compresslevel=6) as handle:
-            pickle.dump(payload, handle, protocol=pickle.HIGHEST_PROTOCOL)
-        os.replace(tmp_path, out_path)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
 
 
 # ---------------------------------------------------------------------------

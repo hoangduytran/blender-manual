@@ -12,7 +12,7 @@ from pathlib import Path
 from common.constants import ENV_MIHR_MARKERS, mihr_document_limit
 from translations.compiler_receipt import PENDING_MO, _file_signature, fsync_directory, input_signature, safe_slug
 from translations import environment_authority as authority
-from translations.mihr_authoritative import NATIVE_INDEX, _qa_artifacts, native_baseline
+from translations.mihr_authoritative import NATIVE_INDEX, qa_artifacts, native_baseline
 from translations.mihr_multi_occurrences import capture_occurrences, native_occurrences
 from translations.mihr_reconciliation import _PROOF_FILE, _durable_version, _outputs, _previous_version, source_versions, _version
 from translations.pending_invalidations import FIELD, FRAGMENT_BASE, acknowledge_locked, render_snapshot_locked
@@ -199,7 +199,7 @@ class MultiDocumentProof:
         index_file = app.builder.searchindex_filename if app.builder.search else None
         if index_file is not None and not safe_slug(index_file):
             raise RuntimeError('Unexpected native search index path')
-        qa = _qa_artifacts(app)
+        qa = qa_artifacts(app)
         if not all(safe_slug(name) for name in qa):
             raise RuntimeError('Unexpected native QA path')
         artifacts = {'index_file': index_file,

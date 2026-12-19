@@ -32,7 +32,7 @@ def category(path: str, row: dict) -> str:
         return 'Sphinx environment'
     for suffix, label in (('.doctree', 'doctree'), ('.mo', 'MO shard'), ('.html', 'HTML page'),
                           ('searchindex.js', 'native search index'), ('searchindex.pkl.gz', 'Find index'),
-                          ('repeatable.po', 'REPEAT PO'), ('repeatable.pkl.gz', 'REPEAT pickle')):
+                          ('repeatable.po', 'REPEAT PO')):
         if name.endswith(suffix):
             return label
     if path.startswith('.translation_cache/'):

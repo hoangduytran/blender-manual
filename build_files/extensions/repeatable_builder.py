@@ -8,8 +8,11 @@ translated HTML build it:
    ``environment.pickle`` and survive incremental rebuilds for free.
 2. **Records provenance** for reading hints in ordinary semantic HTML.
    The browser supplies visual presentation.
-3. **Writes** ``build/<lang>/repeatable.{pkl.gz,po}`` atomically at
-   ``build-finished`` from the merged record snapshot.
+3. **Writes** the derived catalogue ``build/<lang>/repeatable.po`` (and the
+   reading-hint QA report) atomically at ``build-finished``, from the merged
+   record snapshot, when this build changed the records or the catalogue is
+   missing. With environment Git on, the records are also stored as JSON in
+   each environment commit (``repeatable_json``, ``REPEAT-JSON.md``).
 
 It is a no-op for the English/source build and for non-HTML builders.  Why the
 read/write split (and why ``rawsource`` still yields the source msgid on a
@@ -19,7 +22,6 @@ translated build) is documented in
 
 from __future__ import annotations
 
-import hashlib
 import os
 import sys
 from pathlib import Path
@@ -39,12 +41,10 @@ from _doctree_extract import (  # noqa: E402
     is_html_builder,
     is_translated_language,
     make_rel_source,
-    write_gzip_pickle,
 )
 from repeatable_extract import (  # noqa: E402
     ExtractionContext,
     build_catalog,
-    build_envelope,
     collect_hint_mismatches,
     extract_repeatable_records,
     format_mismatch_report,
@@ -61,14 +61,11 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     CONF_IS_CHECK_REPEATABLE,
     CONF_IS_PILLING_REPEATABLE,
     CONF_REPEATABLE_MISMATCH_FILENAME,
-    CONF_REPEATABLE_PICKLE_FILENAME,
     CONF_REPEATABLE_PO_FILENAME,
     FILE_ENCODING,
     HTML_SUFFIX,
     PO_WIDTH_UNWRAPPED,
-    REPEATABLE_FINGERPRINT_FILENAME,
     REPEATABLE_MISMATCH_FILENAME,
-    REPEATABLE_PICKLE_FILENAME,
     REPEATABLE_PO_FILENAME,
     TEMP_SUFFIX,
 )
@@ -85,8 +82,17 @@ _ENV_ATTR = "repeatable_records"
 # them changes how a source is read or how a page is rendered, so the scope is
 # "" -- Sphinx must not re-read 2295 documents (scope "env") or re-write every
 # page (scope "html") because a translator toggled the QA inventory. A missing
-# artifact is caught by ``_artifacts_match`` and simply rewritten.
+# catalogue is simply rewritten (``on_build_finished``).
 _CONFIG_REBUILD_SCOPE = ""
+
+# Set on the application when this build changed the record store: a
+# document re-read, purged or merged from a worker, or a removed document
+# pruned. Only then is the derived catalogue rewritten.
+_CHANGED_ATTR = "_repeatable_records_changed"
+
+
+def _mark_changed(app) -> None:
+    setattr(app, _CHANGED_ATTR, True)
 
 
 # ---------------------------------------------------------------------------
@@ -123,7 +129,7 @@ def _is_translated_html_build(app) -> bool:
 
 
 def _should_write_inventory(app) -> bool:
-    """True when ``build-finished`` should write repeatable.{pkl.gz,po}.
+    """True when ``build-finished`` should write ``repeatable.po`` and the QA report.
 
     ``is_check_repeatable`` (conf.py, default True; ``BF_CHECK_REPEATABLE=0``)
     gates only this post-build write. It is registered with rebuild scope ""
@@ -171,6 +177,7 @@ def on_doctree_read(app, doctree) -> None:
         return
     context = _build_context(app, docname)
     _records_store(env)[docname] = extract_repeatable_records(doctree, context)
+    _mark_changed(app)
     app._navigation_reading_hints = None
     mark_document(doctree)
 
@@ -178,8 +185,8 @@ def on_doctree_read(app, doctree) -> None:
 def on_env_purge_doc(app, env, docname) -> None:
     """Drop a document's records before it is re-read (clears stale entries)."""
     store = getattr(env, _ENV_ATTR, None)
-    if store is not None:
-        store.pop(docname, None)
+    if store is not None and store.pop(docname, None) is not None:
+        _mark_changed(app)
     app._navigation_reading_hints = None
 
 
@@ -190,6 +197,7 @@ def on_env_merge_info(app, env, docnames, other) -> None:
     for docname in docnames:
         if docname in source:
             destination[docname] = source[docname]
+            _mark_changed(app)
     app._navigation_reading_hints = None
 
 
@@ -208,111 +216,46 @@ def on_builder_inited(app):
 
 
 def on_build_finished(app, exception) -> None:
-    """Flush the merged snapshot to pickle + PO once the build succeeds.
+    """Write the derived catalogue and QA report when the records changed.
 
-    Extraction itself is already incremental: records are captured per
-    document at ``doctree-read`` (so only rebuilt documents are re-extracted)
-    and persist in ``environment.pickle``. Writing them out was not -- it
-    re-serialised every record from every document on every successful build,
-    including one that rebuilt no pages at all. The fingerprint check below
-    makes the write incremental too: an unchanged inventory keeps the existing
-    artifacts and skips both the ~3 MB catalogue rewrite and the re-reporting
-    of conflicts/mismatches that have not changed since the last build.
+    Records are extracted per document at ``doctree-read`` and persist in
+    ``environment.pickle``, so a build that re-read nothing keeps the
+    catalogue it already has: the write is proportional to the change. It
+    is rewritten when this build changed the record store or the catalogue
+    is missing. The translator's catalogues are never read or rewritten to
+    find this out.
+
+    A build that changed the records and failed, or that does not write the
+    inventory (``is_check_repeatable`` off), removes the catalogue instead:
+    one left behind would describe records the environment no longer holds,
+    and its absence makes the next writing build produce it again.
     """
-    if exception is not None:
-        return
-    if not _should_write_inventory(app):
+    if not _is_translated_html_build(app):
         return
     env = app.env
     store = getattr(env, _ENV_ATTR, None)
-    if not store:
+    if store is None:
         return
-    _prune_absent_docs(store, env.found_docs)
+    if _prune_absent_docs(store, env.found_docs):
+        _mark_changed(app)
+    changed = getattr(app, _CHANGED_ATTR, False)
+    po_path = Path(app.outdir) / app.config.repeatable_po_filename
+    if exception is not None or not app.config.is_check_repeatable:
+        if changed:
+            po_path.unlink(missing_ok=True)
+        return
+    if not changed and po_path.is_file():
+        return
     all_records = [record for records in store.values() for record in records]
-    records_by_doc = group_records_by_doc(all_records)
-
-    fingerprint = _records_fingerprint(records_by_doc)
-    if _artifacts_match(app, fingerprint):
-        logger.info(
-            "[repeatable_builder] inventory unchanged (%d records across %d docs); "
-            "kept existing %s + %s",
-            len(all_records),
-            len(records_by_doc),
-            app.config.repeatable_pickle_filename,
-            app.config.repeatable_po_filename,
-        )
-        return
-
-    _write_artifacts(app, records_by_doc)
-    # Only after a successful write, so an interrupted or failed build never
-    # leaves a fingerprint claiming the artifacts on disk are up to date.
-    _write_fingerprint(app, fingerprint)
+    _write_artifacts(app, group_records_by_doc(all_records))
 
 
-def _prune_absent_docs(store: dict, found_docs) -> None:
-    """Remove records for docs no longer present in the project."""
-    for docname in [name for name in store if name not in found_docs]:
+def _prune_absent_docs(store: dict, found_docs) -> bool:
+    """Remove records for docs no longer present in the project; whether any were."""
+    absent = [name for name in store if name not in found_docs]
+    for docname in absent:
         del store[docname]
-
-
-def _records_fingerprint(records_by_doc: dict) -> str:
-    """Stable digest identifying this exact record set.
-
-    Digests the records themselves rather than the files they produce: the PO
-    catalogue carries a ``POT-Creation-Date`` that differs on every build, so
-    two runs over an identical inventory always write different bytes.
-    Documents and records are visited in sorted order so the digest does not
-    depend on dictionary iteration order.
-    """
-    hasher = hashlib.sha256()
-    for docname in sorted(records_by_doc):
-        hasher.update(docname.encode(FILE_ENCODING))
-        hasher.update(b"\0")
-        for record in records_by_doc[docname]:
-            hasher.update(repr(record).encode(FILE_ENCODING))
-            hasher.update(b"\0")
-    return hasher.hexdigest()
-
-
-def _fingerprint_path(app) -> Path:
-    return Path(app.outdir) / REPEATABLE_FINGERPRINT_FILENAME
-
-
-def _artifacts_match(app, fingerprint: str) -> bool:
-    """True when the artifacts on disk were written from this record set.
-
-    Requires the artifacts to actually be present, so deleting one (or a
-    ``make clean``) correctly forces a rewrite even though the records are
-    unchanged. Any unreadable or malformed fingerprint means "rewrite".
-    """
-    outdir = Path(app.outdir)
-    for filename in (
-        app.config.repeatable_pickle_filename,
-        app.config.repeatable_po_filename,
-    ):
-        if not (outdir / filename).is_file():
-            return False
-    try:
-        stored = _fingerprint_path(app).read_text(encoding=FILE_ENCODING).strip()
-    except OSError:
-        return False
-    return stored == fingerprint
-
-
-def _write_fingerprint(app, fingerprint: str) -> None:
-    """Record the digest the artifacts were just written from."""
-    try:
-        _fingerprint_path(app).write_text(
-            fingerprint + "\n", encoding=FILE_ENCODING
-        )
-    except OSError as exc:
-        # Not fatal: the artifacts are correct, the next build just cannot
-        # prove it and will rewrite them.
-        logger.warning(
-            "[repeatable_builder] could not write %s: %s",
-            REPEATABLE_FINGERPRINT_FILENAME,
-            exc,
-        )
+    return bool(absent)
 
 
 # ---------------------------------------------------------------------------
@@ -321,13 +264,10 @@ def _write_fingerprint(app, fingerprint: str) -> None:
 
 
 def _write_artifacts(app, records_by_doc: dict) -> None:
-    """Write the gzip-pickle inventory and the PO catalogue atomically."""
+    """Write the PO catalogue and the reading-hint QA report atomically."""
     language = app.config.language
-    outdir = Path(app.outdir)
-    pickle_path = outdir / app.config.repeatable_pickle_filename
-    po_path = outdir / app.config.repeatable_po_filename
+    po_path = Path(app.outdir) / app.config.repeatable_po_filename
 
-    envelope = build_envelope(records_by_doc, language)
     catalog, conflicts = build_catalog(
         records_by_doc, language, app.config.project, app.config.version
     )
@@ -339,16 +279,14 @@ def _write_artifacts(app, records_by_doc: dict) -> None:
             conflict.values,
         )
 
-    write_gzip_pickle(envelope, pickle_path)
     _write_catalog_atomic(catalog, po_path)
     _report_hint_mismatches(app, records_by_doc)
 
     total_records = sum(len(records) for records in records_by_doc.values())
     logger.info(
-        "[repeatable_builder] wrote %d records across %d docs → %s, %s",
+        "[repeatable_builder] wrote %d records across %d docs → %s",
         total_records,
         len(records_by_doc),
-        pickle_path.name,
         po_path.name,
     )
 
@@ -425,12 +363,6 @@ def setup(app):
     )
     # Retain the old configuration key for callers. Presentation is client-side.
     app.add_config_value(CONF_IS_PILLING_REPEATABLE, False, "", [bool])
-    app.add_config_value(
-        CONF_REPEATABLE_PICKLE_FILENAME,
-        REPEATABLE_PICKLE_FILENAME,
-        _CONFIG_REBUILD_SCOPE,
-        [str],
-    )
     app.add_config_value(
         CONF_REPEATABLE_PO_FILENAME,
         REPEATABLE_PO_FILENAME,

@@ -101,7 +101,6 @@ from common.constants import (  # type: ignore[import-not-found]
     PO_CATALOG_NAME,
     PO_SUFFIX,
     REPEATABLE_MISMATCH_FILENAME,
-    REPEATABLE_PICKLE_FILENAME,
     REPEATABLE_PO_FILENAME,
     RST_SOURCE_DIR,
     SEARCH_INDEX_FILENAME,
@@ -857,7 +856,6 @@ class MultiLanguageBuildConfig:
     def post_build_projection(self) -> dict[str, Any]:
         return _sorted({
             "check_repeatable": self.check_repeatable,
-            "repeatable_pickle_filename": REPEATABLE_PICKLE_FILENAME,
             "repeatable_po_filename": REPEATABLE_PO_FILENAME,
             "repeatable_mismatch_filename": REPEATABLE_MISMATCH_FILENAME,
             "search_index_filename": SEARCH_INDEX_FILENAME,
@@ -952,7 +950,6 @@ class MultiLanguageBuildConfig:
             "html_use_opensearch": html["html_use_opensearch"],
             "is_pilling_repeatable": self.pilling_repeatable,
             "is_check_repeatable": post["check_repeatable"],
-            "repeatable_pickle_filename": post["repeatable_pickle_filename"],
             "repeatable_po_filename": post["repeatable_po_filename"],
             "repeatable_mismatch_filename": post["repeatable_mismatch_filename"],
             "shared_assets_enabled": shared["enabled"],

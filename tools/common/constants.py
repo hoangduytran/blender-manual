@@ -263,17 +263,15 @@ ENCODING_ERROR_MODE: str = "replace"
 # Repeatable-record extension (build_files/extensions/repeatable_builder.py)
 #
 # The extension extracts allowlisted translated nodes as RepeatableRecord
-# values, writes a gzip-pickle inventory plus a PO catalogue, and renders the
-# terminal English reading-hint as an ``.i18n-en-hint`` pill.  Output filenames
-# are *configured in manual/conf.py* (``repeatable_pickle_filename`` /
-# ``repeatable_po_filename``); the values below are the registration defaults
-# mirrored here so tools and tests share one source of truth.
+# values (kept in Sphinx's environment, and as JSON in each environment Git
+# commit) and writes a derived PO catalogue.  Output filenames are
+# *configured in manual/conf.py* (``repeatable_po_filename``); the values
+# below are the registration defaults mirrored here so tools and tests share
+# one source of truth.
 # ---------------------------------------------------------------------------
 
-REPEATABLE_PICKLE_FILENAME: str = "repeatable.pkl.gz"
 REPEATABLE_PO_FILENAME: str = "repeatable.po"
 REPEATABLE_PO_DOMAIN: str = "repeatable"          # Babel Catalog domain
-REPEATABLE_SCHEMA_VERSION: int = 2                # pickle envelope schema (2: +is_glossary)
 REPEATABLE_NODE_COMMENT_PREFIX: str = "repeatable-node: "  # PO auto comment
 PO_WIDTH_UNWRAPPED: int = 4096                     # dump_po width: no wrapping
 PO_LOCATION_UP_PREFIX: str = "../../"             # locale/<lang>/LC_MESSAGES → repo root
@@ -281,22 +279,13 @@ PO_LOCATION_UP_PREFIX: str = "../../"             # locale/<lang>/LC_MESSAGES �
 # Plain-text report of misaligned reading-hints (see HINT_NEAR_MISS_RATIO).
 REPEATABLE_MISMATCH_FILENAME: str = "repeatable_mismatch.txt"
 
-# Digest of the record set the artifacts above were last written from. Lets a
-# build that produced an identical inventory skip re-serialising them (the
-# catalogue is ~3 MB and its write is not incremental). Kept in a sidecar file
-# rather than compared against the written PO because the PO embeds a
-# POT-Creation-Date that changes on every build, so byte comparison would
-# never match.
-REPEATABLE_FINGERPRINT_FILENAME: str = "repeatable.fingerprint"
-
 # Names of the conf.py config values that override the filename defaults above.
-CONF_REPEATABLE_PICKLE_FILENAME: str = "repeatable_pickle_filename"
 CONF_REPEATABLE_PO_FILENAME: str = "repeatable_po_filename"
 CONF_REPEATABLE_MISMATCH_FILENAME: str = "repeatable_mismatch_filename"
 
 # conf.py switch: when False, the whole repeatable-record/reading-hints
 # extension is skipped (no extraction, no pill rewriting, no
-# repeatable.{po,pkl.gz} write) on every build, translated or not. Defaults to
+# repeatable.po write) on every build, translated or not. Defaults to
 # True (existing behaviour); set to False in conf.py -- or export
 # BF_CHECK_REPEATABLE=0 -- for build/timing tests where this QA feature's
 # per-build catalogue write (see build_catalog()) is not wanted.
@@ -305,7 +294,7 @@ CONF_IS_CHECK_REPEATABLE: str = "is_check_repeatable"
 # conf.py switch for the reading-hint "pill" rendering only -- the nodes
 # wrapped into the doctree at doctree-resolved and the navigation/TOC title
 # rewriting at html-page-context. Independent of the extraction above: with
-# this False the inventory is still built and repeatable.{po,pkl.gz} still
+# this False the inventory is still built and repeatable.po still
 # written, only the visible pills are left out. Currently defaults to False
 # because the pill component is being reimplemented; the QA data it depends on
 # is unaffected.
@@ -384,13 +373,6 @@ class RepeatableTag(str, Enum):
 # Frozen membership set derived from the enum — the single allowlist used by
 # is_repeatable_tag().
 REPEATABLE_NODE_TAGNAMES: frozenset[str] = frozenset(tag.value for tag in RepeatableTag)
-
-
-class PickleEnvelopeKey(str, Enum):
-    """Top-level keys of the repeatable gzip-pickle envelope."""
-    SCHEMA_VERSION = "schema_version"
-    LANGUAGE = "language"
-    RECORDS_BY_DOC = "records_by_doc"
 
 
 class HintSide(str, Enum):

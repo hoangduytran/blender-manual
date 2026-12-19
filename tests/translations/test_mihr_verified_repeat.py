@@ -25,3 +25,19 @@ def test_a_page_published_without_the_check_cannot_be_committed():
 
 def test_a_build_without_repeat_records_commits_none():
     assert verified_repeat(App(None), ['page']) is None
+
+
+def test_a_check_is_used_by_one_commit_only(monkeypatch):
+    from translations import mihr_authoritative
+
+    app = App({'page': ('record',)})
+    app.extensions = {'repeatable_builder': None}
+    app.config = SimpleNamespace(language='vi')
+    app.builder = SimpleNamespace(format='html', name='html')
+    monkeypatch.setattr('_doctree_extract.is_html_builder', lambda app: True)
+    monkeypatch.setattr('repeatable_builder.extract_repeatable_records', lambda tree, context: ('record',))
+    monkeypatch.setattr('repeatable_builder._build_context', lambda app, doc: None)
+    assert mihr_authoritative.repeat_unchanged(app, 'page', None)
+    assert verified_repeat(app, ['page']) == {'page': ('record',)}
+    with pytest.raises(RuntimeError, match='were not checked'):
+        verified_repeat(app, ['page'])

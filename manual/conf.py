@@ -107,7 +107,7 @@ extensions = [
     "search_index_builder",
     # Translated-language counterpart of search_index_builder: extracts
     # allowlisted translated nodes as RepeatableRecord values, writes
-    # build/<lang>/repeatable.{pkl.gz,po}, and renders the terminal English
+    # build/<lang>/repeatable.po, and renders the terminal English
     # reading-hint as an .i18n-en-hint pill. No-op for the English/source build.
     "repeatable_builder",
     # Centralises _static/_images under build/shared and references them per
@@ -256,9 +256,7 @@ sphinx_intl_command = "sphinx-intl"
 
 # Repeatable-record extension output filenames (build_files/extensions/
 # repeatable_builder.py).  The extension registers these as config values so
-# they are overridable here in one place; change a name and both the pickle
-# inventory and the PO catalogue follow.  Written to build/<lang>/.
-repeatable_pickle_filename = "repeatable.pkl.gz"
+# they are overridable here in one place.  Written to build/<lang>/.
 repeatable_po_filename = "repeatable.po"
 # Plain-text report of misaligned reading-hints: bracketed hints close to, but
 # not exactly matching, their English source.  They are pilled "as written" and

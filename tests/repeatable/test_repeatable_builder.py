@@ -1,7 +1,7 @@
 """Unit tests for the repeatable-record extension (pure logic, no Sphinx).
 
 Covers message filtering, English-hint validation, record construction and
-ordinals, the pill DOM mutation, gzip-pickle round-trip, and PO catalogue
+ordinals, the pill DOM mutation, and PO catalogue
 assembly (dedup, untranslated, conflicts).
 
 Run: python3 -m pytest tests/repeatable/test_repeatable_builder.py -q
@@ -9,9 +9,7 @@ Run: python3 -m pytest tests/repeatable/test_repeatable_builder.py -q
 
 from __future__ import annotations
 
-import gzip
 import os
-import pickle
 import sys
 
 from docutils import nodes
@@ -32,13 +30,11 @@ for _p in (
 from pathlib import Path  # noqa: E402
 
 import repeatable_extract as rx  # noqa: E402
-from _doctree_extract import make_rel_source, write_gzip_pickle  # noqa: E402
+from _doctree_extract import make_rel_source  # noqa: E402
 from repeatable_record import RepeatableRecord  # noqa: E402
 
 from common.constants import (  # noqa: E402  # type: ignore[import-not-found]
     HintSide,
-    PickleEnvelopeKey,
-    REPEATABLE_SCHEMA_VERSION,
 )
 
 
@@ -447,26 +443,6 @@ def test_group_records_by_doc_sorts_docnames():
     grouped = rx.group_records_by_doc(records)
     assert list(grouped) == ["a/one", "b/two"]
     assert all(isinstance(v, tuple) for v in grouped.values())
-
-
-def test_build_envelope_schema_and_language():
-    grouped = rx.group_records_by_doc([_record("a", "X")])
-    envelope = rx.build_envelope(grouped, "vi")
-    assert envelope[PickleEnvelopeKey.SCHEMA_VERSION.value] == REPEATABLE_SCHEMA_VERSION
-    assert envelope[PickleEnvelopeKey.LANGUAGE.value] == "vi"
-
-
-def test_gzip_pickle_round_trip(tmp_path):
-    grouped = rx.group_records_by_doc([_record("a", "X", msgstr="Y")])
-    out = tmp_path / "repeatable.pkl.gz"
-    write_gzip_pickle(rx.build_envelope(grouped, "vi"), out)
-
-    with gzip.open(out, "rb") as fh:
-        loaded = pickle.load(fh)
-    records = loaded[PickleEnvelopeKey.RECORDS_BY_DOC.value]["a"]
-    assert isinstance(records[0], RepeatableRecord)
-    assert records[0].msgstr == "Y"
-    assert loaded[PickleEnvelopeKey.LANGUAGE.value] == "vi"
 
 
 # ---------------------------------------------------------------------------

@@ -1,10 +1,10 @@
-"""Pure extraction, validation and PO/pickle assembly for repeatable records.
+"""Pure extraction, validation and PO assembly for repeatable records.
 
 This module holds the framework-free core of the repeatable-record extension:
 message filtering, English-hint validation, record construction, and the
-serialisable envelope / Babel catalogue builders.  Everything here is a pure
-function (or operates only on docutils nodes passed in), so it is unit-testable
-without a running Sphinx application.  The Sphinx event wiring and DOM mutation
+Babel catalogue builder.  Everything here is a pure function (or operates
+only on docutils nodes passed in), so it is unit-testable without a running
+Sphinx application.  The Sphinx event wiring and DOM mutation
 live in ``repeatable_builder``.
 """
 
@@ -31,12 +31,10 @@ from common.constants import (  # type: ignore[import-not-found]
     HINT_BRACKET_PAIRS,
     HINT_NEAR_MISS_RATIO,
     HintSide,
-    PickleEnvelopeKey,
     PO_LOCATION_UP_PREFIX,
     REPEATABLE_NODE_COMMENT_PREFIX,
     REPEATABLE_NODE_TAGNAMES,
     REPEATABLE_PO_DOMAIN,
-    REPEATABLE_SCHEMA_VERSION,
     RepeatableTag,
     SENTENCE_TERMINATOR,
     SOURCE_LINE_UNKNOWN,
@@ -633,17 +631,6 @@ def group_records_by_doc(
     return {
         docname: tuple(sorted(grouped[docname], key=record_sort_key))
         for docname in sorted(grouped)
-    }
-
-
-def build_envelope(
-    records_by_doc: dict[str, tuple[RepeatableRecord, ...]], language: str
-) -> dict:
-    """Build the versioned gzip-pickle envelope dict."""
-    return {
-        PickleEnvelopeKey.SCHEMA_VERSION.value: REPEATABLE_SCHEMA_VERSION,
-        PickleEnvelopeKey.LANGUAGE.value: language,
-        PickleEnvelopeKey.RECORDS_BY_DOC.value: records_by_doc,
     }
 
 

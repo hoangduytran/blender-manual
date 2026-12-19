@@ -1,15 +1,13 @@
-"""Canonical JSON for REPEAT records: equivalent to the PKZ package (REPEAT-JSON.md §5, step 1)."""
+"""Canonical JSON for REPEAT records: equivalent to the records a build keeps (REPEAT-JSON.md §5, step 1)."""
 
 from __future__ import annotations
 
 from dataclasses import replace
-import gzip
 import json
-import pickle
 
 import pytest
 
-from test_repeatable_sphinx_build import _build, project  # noqa: F401  (fixture)
+from test_repeatable_sphinx_build import _records, project  # noqa: F401  (fixture)
 
 from repeatable_extract import build_catalog, group_records_by_doc, record_sort_key
 from repeatable_json import FIELDS, decode_document, encode_document, occurrence_ids
@@ -18,9 +16,7 @@ from sphinx_intl.catalog import dump_po
 
 
 def _by_doc(project):  # noqa: F811
-    outdir = _build(project, "vi", "vi")
-    with gzip.open(outdir / "repeatable.pkl.gz", "rb") as fh:
-        return pickle.load(fh)["records_by_doc"]
+    return group_records_by_doc([record for records in _records(project, "vi").values() for record in records])
 
 
 def _dumps(value):
@@ -160,7 +156,7 @@ def test_anything_but_canonical_bytes_is_refused(damage):
         decode_document(_dumps(occurrences), _dumps(translated), "vi")
 
 
-def test_the_order_is_that_of_the_package(project):  # noqa: F811
+def test_the_order_is_that_of_the_grouped_records(project):  # noqa: F811
     for docname, records in _by_doc(project).items():
         assert group_records_by_doc(records)[docname] == records
         assert decode_document(*encode_document(docname, "vi", tuple(reversed(records))), "vi")[1] == records

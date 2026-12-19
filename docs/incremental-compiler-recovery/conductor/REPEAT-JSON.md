@@ -23,17 +23,18 @@ incremental: only re-read documents are re-extracted.
 `html_page`, `section_id`, `ordinal` and `is_glossary`. Its identity is
 `(docname, source_line, node_tagname, ordinal)`.
 
-**Outputs at `build-finished`** (`on_build_finished`). They are written only
-when the sha256 fingerprint of all records changed:
+**Outputs at `build-finished`** before step 4 (`on_build_finished`). They
+were written only when the sha256 fingerprint of all records changed:
 - `repeatable.pkl.gz`: the gzip pickle of `{schema_version: 2, language,
   records_by_doc}`;
 - `repeatable.po`: the `build_catalog` PO export through `dump_po`;
 - `repeatable_mismatch.txt`: the reading-hint QA report;
 - `repeatable.fingerprint`.
 
-When any record changes, all of these are written again in full: every
-record is pickled and the whole PO is dumped. This is the complete
-serialization after an ordinary save that §H forbids.
+When any record changes, all of these were written again in full: every
+record pickled and the whole PO dumped. This is the complete
+serialization after an ordinary save that §H forbids. Step 4 removed the
+pickle and the fingerprint (§6).
 
 ## 2. Consumers of the PKZ (requirement 12)
 
@@ -41,7 +42,7 @@ serialization after an ordinary save that §H forbids.
 | --- | --- | --- |
 | Browser reading hints (`theme/js/reading_hints.js`) | No | Reads HTML provenance attributes written at `doctree-resolved`; `tests/repeatable/test_repeatable_serving.py` serves "without QA artefacts" |
 | Navigation hints (`reading_hint_metadata.navigation_hints`) | No | Reads `env.repeatable_records` |
-| MIHR (`mihr_authoritative`, `mihr_multi_render`, `mihr_english`) | No | Compare re-extracted records with `env.repeatable_records`; `_qa_artifacts` only names the two files as QA outputs |
+| MIHR (`mihr_authoritative`, `mihr_multi_render`, `mihr_english`) | No | Compare re-extracted records with `env.repeatable_records`; `qa_artifacts` (then `_qa_artifacts`) only named the two files as QA outputs |
 | LiveHTML, search, serving (`tools/`) | No | No reader of `repeatable.pkl.gz` in `tools/` or `build_files/` |
 | Conductor tools | Lists the file | `tests/conductor/cache_inventory.py` (inventory row only) |
 | Tests | Yes | `tests/repeatable/test_repeatable_sphinx_build.py`, `test_repeatable_builder.py` (format tests) |
@@ -221,12 +222,26 @@ alone. Tests:
 - `test_mihr_verified_repeat`: a page published without the check cannot be
   committed.
 
-Found by the English test: an English edit that adds a line moved every
-later node down in native Sphinx, but not in the published doctree, so the
-REPEAT check refused it (correctly, but for a doctree that differed from
-native's). `mihr_english._shift_following_lines` now numbers the later
+Found by the English test: an English edit that adds a line moves every
+later node down in native Sphinx, but MIHR left them at their old lines in
+the published doctree. The REPEAT check, run on that doctree, then found
+the records unchanged and published, with lines that differed from
+native's. `mihr_english._shift_following_lines` now numbers the later
 nodes as Sphinx does, and a test compares every node's line with a native
 build.
+
+**Trade-off (review of 36cc17ef, point 2).** With the lines right, an
+English edit that adds or removes lines changes the `source_line` of every
+REPEAT record below it on that page, so MIHR refuses it and native Sphinx
+renders the page. Only a re-wrap that keeps the paragraph's line count, or
+an edit with no REPEAT record below it, stays on the fast path. A record
+with a wrong line would point the PO export and the JSON at the wrong
+source line, so correctness is kept at the cost of those edits going
+native.
+
+**Each check is used once (review of 36cc17ef, point 1).** `verified_repeat`
+removes the records it hands to a commit, so a second commit in the same
+process cannot reuse a check made for an earlier publication.
 
 **Incremental (requirement 6).** A bootstrap encodes only the documents
 re-read since its parent commit: those whose freshness record (read time)
@@ -247,13 +262,16 @@ either file, a file under another document's key, and non-canonical bytes.
 
 **PO export (requirement 9).** `repeatable.po` is generated from the records
 with the existing `build_catalog` and `dump_po`. It is never a second
-authoritative catalogue.
+authoritative catalogue. It is rewritten only when the build changed the
+record store (a document re-read, purged, merged from a worker, or a
+removed document pruned) or when it is missing. A build that changed the
+records and failed, or runs with `is_check_repeatable` off, removes it, so
+a catalogue never describes records the environment no longer holds.
 
 **QA report.** `repeatable_mismatch.txt` is unchanged.
 
 **Git disabled (requirement 11).** No JSON is written. The records persist in
-the environment as today, and the PO export and QA report are written as
-today.
+the environment, and the PO export and QA report are written as above.
 
 **Markers (requirement 10).** REPEAT markers are not translations. Records
 are never written into a translator's PO.
@@ -280,7 +298,8 @@ are never written into a translator's PO.
 4. **Retire the PKZ.** Owner instruction 2026-12-19 03:21 UTC: remove every
    PKZ writer, reader and fingerprinting path, the cache-inventory and
    QA-artifact references, and the format tests. Leave no dead code, and
-   list everything removed for the independent review.
+   list everything removed for the independent review. (Done; the list is
+   in §6.)
 
 ## 6. Progress
 
@@ -317,3 +336,53 @@ are never written into a translator's PO.
     reads back records equal to the package.
   - The separate store of 13f5c36f (`repeat_git.py` and its tests) is
     removed.
+- **Step 4 (PKZ retired).** Removed:
+  - `repeatable_builder`: the pickle write in `_write_artifacts`;
+    `_records_fingerprint`, `_fingerprint_path`, `_artifacts_match`,
+    `_write_fingerprint` and the `hashlib` import; the
+    `repeatable_pickle_filename` config value; the imports of
+    `write_gzip_pickle`, `build_envelope`, `CONF_REPEATABLE_PICKLE_FILENAME`,
+    `REPEATABLE_FINGERPRINT_FILENAME`, `REPEATABLE_PICKLE_FILENAME`.
+    Replaced by the change tracking described under "PO export" (§4).
+  - `repeatable_extract.build_envelope` and its imports
+    (`PickleEnvelopeKey`, `REPEATABLE_SCHEMA_VERSION`).
+  - `_doctree_extract.write_gzip_pickle` (no other user) and its `gzip`,
+    `pickle` and `TEMP_SUFFIX` imports.
+  - `common.constants`: `REPEATABLE_PICKLE_FILENAME`,
+    `REPEATABLE_SCHEMA_VERSION`, `REPEATABLE_FINGERPRINT_FILENAME`,
+    `CONF_REPEATABLE_PICKLE_FILENAME`, `PickleEnvelopeKey`, and the
+    comments naming `repeatable.{po,pkl.gz}`.
+  - `manual/conf.py`: `repeatable_pickle_filename` and its comments.
+  - `common.build_config`: the `repeatable_pickle_filename` entry in
+    `post_build_projection` and in the Sphinx overrides, and its import.
+  - `mihr_authoritative._qa_artifacts` names only `repeatable.po` and is
+    public (`qa_artifacts`), as `mihr_multi_proof` uses it.
+  - `tests/conductor/cache_inventory.py`: the "REPEAT pickle" row.
+  - `tests/translations/test_durability.py`: the `write_gzip_pickle`
+    entry; the catalogue entries describe the new write.
+  - Tests: `test_build_envelope_schema_and_language` and
+    `test_gzip_pickle_round_trip` (`test_repeatable_builder.py`);
+    `test_vi_build_writes_both_artifacts`,
+    `test_unchanged_repeatable_exports_keep_their_file_identity`,
+    `test_vi_pickle_round_trips_records` and
+    `test_vi_pickle_flags_glossary_records`
+    (`test_repeatable_sphinx_build.py`). The JSON and generated-title tests
+    read `env.repeatable_records` instead of the pickle.
+  - `reviewer-pack/scripts/repeat-json-roundtrip.py` reads the records from
+    `environment.pickle`; on `build/tests-t2` vi and fr are equal, PO
+    byte-equal, 56 shared English blobs.
+
+  Added tests (`test_repeatable_sphinx_build.py`): only the catalogue is
+  written; a build that reads nothing keeps it (same inode and time); a
+  build that changes records rewrites it; a missing one is written again; a
+  failed build, or one with `is_check_repeatable` off, that changed the
+  records removes it, and the next build writes it.
+
+  Not changed: the benchmark scripts hash `repeatable*` by glob, which now
+  matches the catalogue and QA report only. The plan document
+  `tests/20260622_…plan.md` is historical.
+
+  **Upgrade note:** build roots made before this change keep their old
+  `repeatable.pkl.gz` and `repeatable.fingerprint` files. Nothing reads or
+  writes them; they may be deleted by hand. No code removes them, so no
+  transitional code remains.
