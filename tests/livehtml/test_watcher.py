@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import io
 import json
@@ -859,3 +860,38 @@ def test_a_changed_source_is_classified_from_its_one_capture(tmp_path):
     assert effective == {'page.rst'}
     assert captures['page.rst'].data == b'Saved.\n'
     assert updates['page.rst'] == (captures['page.rst'].signature, sha256(b'Saved.\n').digest())
+
+
+def startup_publication_order(source):
+    """Return the names of the publication calls in ``run_live``, in source order.
+
+    :param source: Source text of ``livehtml/watcher.py``.
+    :returns: Names among ``publish_geometry`` and ``publish_client_documents``, ordered by position.
+    """
+    tree = ast.parse(source)
+    run_live = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run_live')
+    names = {'publish_geometry', 'publish_client_documents'}
+    calls = []
+    for node in ast.walk(run_live):
+        if isinstance(node, ast.Call):
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, 'id', None)
+            if name in names:
+                calls.append((node.lineno, node.col_offset, name))
+    return [name for _, _, name in sorted(calls)]
+
+
+class LiveStartupPublicationTests(unittest.TestCase):
+    """A cold live start publishes the client documents into the outputs it has just rendered (review-c4p2b Y3)."""
+
+    WATCHER = Path(__file__).resolve().parents[2] / 'tools' / 'livehtml' / 'watcher.py'
+
+    def test_run_live_publishes_client_documents_after_the_startup_geometry(self):
+        order = startup_publication_order(self.WATCHER.read_text(encoding='utf-8'))
+        self.assertIn('publish_client_documents', order)
+        self.assertEqual(order.index('publish_client_documents'), order.index('publish_geometry') + 1)
+
+    def test_the_order_check_rejects_a_missing_publication(self):
+        source = ('def run_live(args, config, launcher):\n'
+                  '    publish_geometry(root, *geometry)\n')
+        self.assertNotIn('publish_client_documents', startup_publication_order(source))
