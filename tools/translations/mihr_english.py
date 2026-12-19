@@ -47,11 +47,9 @@ from docutils import nodes
 from common.constants import DEFAULT_LANGUAGE, DOCTREE_SUFFIX, MO_SUFFIX, SEARCH_INDEX_FILENAME, ManualExtension
 from common.durability import sync_directory, sync_fd
 from translations import catalogue_capture
-from translations.mihr_authoritative import (
-    NATIVE_INDEX, gains_reading_hint, pickle_doctree, repeat_unchanged, verified_repeat,
-)
+from translations.mihr_authoritative import gains_reading_hint, pickle_doctree, repeat_unchanged, verified_repeat
 from common.constants import MS_PER_SECOND
-from translations.mihr_keys import NS_PER_US, PERMISSION_BITS, TRANSLATED_ATTRIBUTE, EnglishStage
+from translations.mihr_keys import NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TRANSLATED_ATTRIBUTE, EnglishStage
 from translations.mihr_multi_render import NativeIndexUpdate
 from translations.mihr_rst_edit import Refused, paragraph_patches
 from translations.mihr_rst_index import resolve
@@ -91,8 +89,8 @@ class EnvironmentEdit:
         self.cfg, self.parent, self.token = cfg, parent, token
 
     def check(self) -> None:
-        """Refuse before anything is committed when the edit pin could not be recorded."""
-        from translations.pending_invalidations import edit_pin_base_locked
+        """Refuse before anything is committed when the edit pin could not be recorded (render lock held)."""
+        from translations.environment_authority import edit_pin_base_locked
 
         try:
             edit_pin_base_locked(self.cfg, self.token, self.parent)
@@ -129,7 +127,12 @@ class EnvironmentEdit:
         return authority.make_pin(store, revision, self.token)
 
     def acknowledge(self, pin: dict, sources: dict) -> dict:
-        from translations.pending_invalidations import record_edit_pin_locked
+        """Record *pin* as the receipt's edit pin with the edited page's *sources* (render lock held).
+
+        ``environment_authority.record_edit_pin_locked`` checks the receipt
+        again under the same lock as :meth:`check`, then writes it durably.
+        """
+        from translations.environment_authority import record_edit_pin_locked
 
         return record_edit_pin_locked(self.cfg, self.token, self.parent, pin, sources)
 

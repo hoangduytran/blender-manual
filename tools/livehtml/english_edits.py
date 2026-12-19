@@ -12,8 +12,6 @@ from common.constants import ENV_FLAG_ON, ENV_MIHR_ENGLISH, ENV_SERVING_SOCKET, 
 
 # Status of a render or publication that succeeded.
 SUCCESS_STATUS = 0
-# A receipt pin's kind field (translations.environment_authority).
-PIN_KIND_FIELD = 'kind'
 # After an English edit the language's environment Git baseline is older
 # than its environment: safe (the edited pages are read again after a
 # restart) but slower. It is refreshed this long after the last edit, when
@@ -62,7 +60,7 @@ def start(config, launcher, code: str):
     """
     from resources.managed_sphinx_hook import TARGETED_RESOURCES
     from translations.prewarmed_sphinx import EnglishRenderer
-    from translations.render_acknowledgement import MIHR_DURABLE_RENDER
+    from translations.mihr_reconciliation import MIHR_DURABLE_RENDER
 
     try:
         environment = launcher.commands.child_environment(config, code)
@@ -105,27 +103,6 @@ def _is_single_rst_edit(sources) -> bool:
     return len(sources) == 1 and sources[0].endswith(RST_SUFFIX)
 
 
-def needs_preparation(shard_config) -> bool:
-    """Whether the language's environment must be prepared natively before an English edit.
-
-    Under authoritative environment Git the environment is the receipt pin's
-    (the renderer recovers it and verifies the pin again under the render
-    lock); only a guarded native pickle without a usable complete or edit
-    pin must be prepared.
-    """
-    from translations import environment_authority as authority
-
-    if not authority.needs_native_preparation(shard_config):
-        return False
-    if not shard_config.build.environment_git_authoritative:
-        return True
-    try:
-        pin = authority.read_pin(shard_config)
-    except (KeyError, ValueError):
-        return True
-    return pin is None or pin.get(PIN_KIND_FIELD) == authority.PIN_PARTIAL
-
-
 def publish_translation(renderer, sources, render, shard_config, *, hold=None):
     """Publish a one-page English edit to a translated language: 0 when published, None to render natively.
 
@@ -134,12 +111,15 @@ def publish_translation(renderer, sources, render, shard_config, *, hold=None):
     render ticket and its receipt: it refuses when a catalogue generation is
     pending. *hold* keeps the served view until the native commit that
     follows the language's Find update (``publish_search``), so the page and
-    Find become visible together.
+    Find become visible together. Whether the language's environment must
+    first be prepared natively is ``environment_authority.needs_edit_preparation``'s rule.
     """
+    from translations.environment_authority import needs_edit_preparation
+
     if not _is_single_rst_edit(sources):
         print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
         return None
-    if needs_preparation(shard_config):
+    if needs_edit_preparation(shard_config):
         print(f'MIHR English edit not attempted: {renderer.code} needs native preparation', flush=True)
         return None
     if hold is not None:

@@ -89,12 +89,13 @@ def test_under_authoritative_git_only_a_complete_or_edit_pin_avoids_native_prepa
     monkeypatch.setattr(environment_authority, 'needs_native_preparation', lambda cfg: True)
     monkeypatch.setattr(environment_authority, 'read_pin', read_pin)
     authoritative = SimpleNamespace(build=SimpleNamespace(environment_git_authoritative=True))
-    assert english_edits.needs_preparation(authoritative) is needed
+    assert environment_authority.needs_edit_preparation(authoritative) is needed
 
 
 def test_without_a_guard_or_pin_no_preparation_is_needed(monkeypatch):
     monkeypatch.setattr(environment_authority, 'needs_native_preparation', lambda cfg: False)
-    assert english_edits.needs_preparation(SimpleNamespace(build=SimpleNamespace(environment_git_authoritative=True))) is False
+    assert environment_authority.needs_edit_preparation(
+        SimpleNamespace(build=SimpleNamespace(environment_git_authoritative=True))) is False
 
 
 def test_a_baseline_is_refreshed_when_due_and_only_at_idle():

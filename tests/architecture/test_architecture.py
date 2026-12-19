@@ -109,8 +109,9 @@ ALLOWED_FEEDBACK_EDGES = {
         {FUNCTION}, {'CACHE_DEFERRED', 'read_previous', 'receipt_path'}, Entry(
         _COMPILER, 'C5', 'receipt read/rewrite inside pending; receipt I/O belongs to compiler_receipt')),
     (T + 'pending_invalidations', T + 'environment_authority'): (
-        {FUNCTION}, {None, 'PIN_COMPLETE', 'PIN_PARTIAL', 'RECEIPT_PIN'}, Entry(
-        _COMPILER, 'C5', 'pin constants and edit-pin rules inside pending; they belong to environment_authority')),
+        {FUNCTION}, {'PIN_COMPLETE', 'PIN_PARTIAL', 'RECEIPT_PIN'}, Entry(
+        _COMPILER, 'C4', 'pin constants written by acknowledge_locked; they belong to compiler_keys (C4h) '
+        '(CP8 C4b moved the edit-pin rules to environment_authority)')),
     (T + 'compiler_receipt', T + 'environment_authority'): ({FUNCTION}, {'RECEIPT_COMPLETED', 'RECEIPT_PIN'}, Entry(
         _COMPILER, 'C5', 'RECEIPT_PIN/RECEIPT_COMPLETED are receipt field names; move to compiler_keys')),
     (T + 'smart_mo_compile', 'incremental_build.document_removals'): ({FUNCTION}, {'unlink_artifact'}, Entry(
@@ -183,10 +184,8 @@ CYCLE_EDGES = {
 _FORWARD = Entry('importer', 'C5', 'import the name from its owner, then delete the re-export')
 ALLOWED_FORWARDING = {
     ('ext.i18n_shards', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
-    ('livehtml.english_edits', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
     (T + 'prewarmed_sphinx', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
     ('resources.managed_command', 'livehtml.watcher', 'GEOMETRY'): _FORWARD,
-    (T + 'mihr_english', T + 'mihr_authoritative', 'NATIVE_INDEX'): _FORWARD,
     (T + 'mihr_authoritative', 'ext.repeatable_builder', 'extract_repeatable_records'): _FORWARD,
 }
 # (module, argument as written): dynamic imports with a computed name, each external only.
@@ -369,7 +368,7 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
-    'ALLOWED_FEEDBACK_EDGES': 9, 'CYCLE_EDGES': 36, 'ALLOWED_FORWARDING': 6, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'ALLOWED_FEEDBACK_EDGES': 9, 'CYCLE_EDGES': 36, 'ALLOWED_FORWARDING': 4, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
     'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 25, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }

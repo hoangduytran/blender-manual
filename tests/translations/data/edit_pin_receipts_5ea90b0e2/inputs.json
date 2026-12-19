@@ -1,0 +1,30 @@
+{
+ "parent": {
+  "compiler": {
+   "epoch": "0123456789abcdef0123456789abcdef",
+   "fingerprint": "A",
+   "generation": 1
+  },
+  "kind": "complete",
+  "parent": "/store/vi",
+  "revision": "1111111111111111111111111111111111111111"
+ },
+ "pin": {
+  "compiler": {
+   "epoch": "0123456789abcdef0123456789abcdef",
+   "fingerprint": "A",
+   "generation": 1
+  },
+  "parent": "/store/vi",
+  "revision": "2222222222222222222222222222222222222222"
+ },
+ "sources": {
+  "y": {
+   "y.rst": [
+    1,
+    2,
+    3
+   ]
+  }
+ }
+}

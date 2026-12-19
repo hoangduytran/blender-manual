@@ -11,10 +11,12 @@ Each case ends equal to a clean native build of the same sources.
 from dataclasses import replace
 import json
 import os
+from pathlib import Path
 import pickle
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,7 +25,8 @@ from common import build_commands
 from translations import catalogue_capture
 from translations import environment_authority as authority
 from translations.compiler_receipt import receipt_path
-from translations.pending_invalidations import FIELD, RenderTicket, edit_pin_base_locked, render_lock, ticket
+from translations.environment_authority import edit_pin_base_locked
+from translations.pending_invalidations import FIELD, RenderTicket, render_lock, ticket
 
 from test_mihr_multidoc_native import DISTINCT, NativeWorkspace, git_workspace
 from unittest.mock import patch
@@ -34,6 +37,8 @@ EDITED = 'An untranslated English paragraph, now edited.'
 AGAIN = 'An untranslated English paragraph, edited twice.'
 CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
 REFUSED = 3
+# Receipts written by the edit-pin code of 5ea90b0e2, before CP8 C4b moved it (``generate.py`` beside them).
+OLD_RECEIPTS = Path(__file__).resolve().parent / 'data' / 'edit_pin_receipts_5ea90b0e2'
 
 _EDIT = '''
 import os
@@ -354,3 +359,29 @@ def test_a_kill_during_an_edit_of_the_native_environment_recovers_a_correct_buil
         assert 'completed pin materialized' in log
     assert EDITED.encode() in page(state)
     assert published(state, native) == clean_native(state, native)
+
+
+def test_an_old_receipt_holding_an_edit_pin_loads_and_is_recorded_with_identical_bytes(tmp_path):
+    """CP8 C4b (plan §4 test 12): moving the edit-pin rules changed no receipt byte.
+
+    ``after.json`` holds an edit pin written by ``record_edit_pin_locked`` of
+    5ea90b0e2 into ``before.json``. Loaded by the moved rules, it gives its
+    base and sources back and stays byte-identical; recording the same edit
+    into ``before.json`` again writes exactly ``after.json``.
+    """
+    inputs = json.loads((OLD_RECEIPTS / 'inputs.json').read_text())
+    old = (OLD_RECEIPTS / 'after.json').read_bytes()
+    cfg = SimpleNamespace(language='vi', cache_dir=tmp_path)
+    path = receipt_path(cfg)
+    path.write_bytes(old)
+    stored = json.loads(old)[authority.RECEIPT_PIN]
+    current = ticket(cfg)
+    assert authority.read_pin(cfg) == stored and stored['kind'] == authority.PIN_EDIT
+    with render_lock(cfg):
+        _, base, earlier = edit_pin_base_locked(cfg, current, stored)
+    assert base == inputs['parent'] and earlier == inputs['sources']
+    assert path.read_bytes() == old
+    path.write_bytes((OLD_RECEIPTS / 'before.json').read_bytes())
+    with render_lock(cfg):
+        authority.record_edit_pin_locked(cfg, current, inputs['parent'], inputs['pin'], inputs['sources'])
+    assert path.read_bytes() == old

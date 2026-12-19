@@ -199,6 +199,121 @@ def read_pin(cfg):
     return receipt_pin(previous)
 
 
+def edit_pin_base_locked(cfg, token, parent):
+    """Check that an English edit may be pinned: the receipt, its base and its earlier sources (lock held).
+
+    *token* must be the acknowledged generation with nothing pending, and
+    the receipt must still name *parent*, the pin the edit's environment
+    was recovered from (``None``: the native environment, whose completed
+    pin is then the base). Raises otherwise.
+
+    Returns:
+        ``(receipt, base, earlier)``: the receipt as read, the pin the edit
+        is committed over, and the sources of the edits already pinned over
+        that base (``{}`` for the first edit).
+
+    Lock: the caller holds the language's render lock
+    (``pending_invalidations.render_lock``) and keeps it until the pin is
+    recorded (:func:`record_edit_pin_locked`), so the receipt checked here is
+    the one written there. The receipt and its validated pending state are
+    read through ``pending_invalidations.render_snapshot_locked``, which owns
+    that read; nothing is written.
+    """
+    from translations.pending_invalidations import FIELD, render_snapshot_locked
+
+    previous, _ = render_snapshot_locked(cfg)
+    state = previous[FIELD]
+    if not _is_settled_acknowledgement(token, cfg, state):
+        raise RuntimeError('An edit pin needs the acknowledged generation with nothing pending')
+    current = receipt_pin(previous)
+    is_edit_base_kind = current is None or current.get(PinKey.KIND) in (PIN_COMPLETE, PIN_EDIT)
+    if not same_pin(current, parent) or not is_edit_base_kind:
+        raise RuntimeError('The environment pin changed since the edit started')
+    if current is None:
+        base = completed_pin(previous)
+        if base is None:
+            raise RuntimeError('An edit of the native environment needs its completed pin')
+        return previous, base, {}
+    if current.get(PinKey.KIND) == PIN_EDIT:
+        return previous, current[PinKey.BASE], current[PinKey.SOURCES]
+    return previous, {**current, PinKey.KIND.value: PIN_COMPLETE}, {}
+
+
+def _is_settled_acknowledgement(token, cfg, state) -> bool:
+    """Whether *token* is the acknowledged generation of this epoch with nothing pending.
+
+    *state* is the receipt's validated pending state (``pending_invalidations.FIELD``).
+    """
+    is_same_language = token.language == cfg.language and token.epoch == state[PendingStateKey.EPOCH]
+    has_nothing_pending = not token.documents and not state[PendingStateKey.PENDING]
+    is_rendered_generation = (token.generation == state[PendingStateKey.COMPILED_GENERATION]
+                              and token.generation == state[PendingStateKey.RENDERED_GENERATION])
+    is_rendered_fingerprint = (token.fingerprint == state[PendingStateKey.COMPILED_FINGERPRINT]
+                               and token.fingerprint == state[PendingStateKey.RENDERED_FINGERPRINT])
+    return is_same_language and has_nothing_pending and is_rendered_generation and is_rendered_fingerprint
+
+
+def record_edit_pin_locked(cfg, token, parent, pin, sources):
+    """Record an English edit's environment commit for the acknowledged generation (lock held).
+
+    ENGLISH-RST §6h-4 (T2). An English edit keeps the compiler generation
+    and leaves nothing pending, so it is not an acknowledgement: *pin*
+    (``make_pin`` of the commit) is recorded as an edit pin under the
+    conditions of :func:`edit_pin_base_locked`. *sources* maps each edited
+    page to its source versions as published. Edits accumulate their
+    sources over one base; a catalogue generation replaces the edit pin
+    with a complete one.
+
+    The fragment base names the environment before the edit, so the next
+    catalogue generation renders natively and records a new one.
+
+    Returns:
+        The edit pin as recorded in the receipt.
+
+    Lock: the caller holds the language's render lock
+    (``pending_invalidations.render_lock``) from :func:`edit_pin_base_locked`
+    to this call. The receipt is rewritten whole with
+    ``common.durability.durable_json``, as :func:`record_completed` does, so a
+    crash leaves either the old receipt or the new one.
+    """
+    from translations.compiler_receipt import receipt_path
+    from translations.pending_invalidations import FRAGMENT_BASE
+
+    previous, base, earlier = edit_pin_base_locked(cfg, token, parent)
+    has_page_versions = bool(sources) and all(isinstance(versions, dict) and versions for versions in sources.values())
+    if not has_page_versions:
+        raise ValueError('An edit pin needs the source versions of its pages')
+    previous[RECEIPT_PIN] = {**pin, PinKey.KIND.value: PIN_EDIT,
+                             PinKey.SOURCES.value: {**earlier, **sources}, PinKey.BASE.value: base}
+    previous.pop(FRAGMENT_BASE, None)
+    receipt_pin(previous)  # the record it writes must read back as valid
+    durability.durable_json(receipt_path(cfg), previous)
+    return previous[RECEIPT_PIN]
+
+
+def needs_edit_preparation(cfg) -> bool:
+    """Whether the language's environment must be prepared natively before an English edit.
+
+    Under authoritative environment Git the environment is the receipt pin's
+    (the renderer recovers it and verifies the pin again under the render
+    lock); only a guarded native pickle without a usable complete or edit
+    pin must be prepared. *cfg* is the language's ``ShardRunConfig``.
+
+    Lock: none. The receipt is read without the render lock, as
+    :func:`read_pin` reads it: the answer only decides whether an edit is
+    attempted, and the renderer checks the pin again under the lock.
+    """
+    if not needs_native_preparation(cfg):
+        return False
+    if not cfg.build.environment_git_authoritative:
+        return True
+    try:
+        pin = read_pin(cfg)
+    except (KeyError, ValueError):
+        return True
+    return pin is None or pin.get(PinKey.KIND) == PIN_PARTIAL
+
+
 BOOTSTRAP_REMEDY = ('To continue without Git persistence, stop LiveHTML, unset BF_LIVEHTML_ENVIRONMENT_GIT '
                     'and BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE, and run a native build. It restores the '
                     'receipt-pinned environment when it verifies, or rebuilds the language natively.')
