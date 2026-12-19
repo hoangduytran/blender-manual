@@ -47,6 +47,8 @@ CONTROL = '.stage6-control'
 STABLE = '.stable-image-links-v1'
 GEOMETRY = '.stage6-image-geometry.json'
 IMAGES = {'.png','.jpg','.jpeg','.gif','.svg','.svgz','.webp','.avif','.bmp','.tif','.tiff','.ico'}
+# Idle gap after which warm renderers discarded by a batch are primed again.
+PRIME_GAP_SECONDS = 0.25
 
 
 def below(path, parent):
@@ -1415,7 +1417,11 @@ def run_live(args,config,launcher):
                 while True:
                     if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
                     active = coordinator.maintenance is not None and coordinator.maintenance.active is not None
-                    try: batch=events.get(timeout=0.05 if active else 1)
+                    # A renderer to prime waits for a quarter-second gap, not a
+                    # whole idle second: saves a second apart must find it warm
+                    # (english-run31). It starts in the background and captures
+                    # its sources before the next save (ENGLISH-RST §6h-2d).
+                    try: batch=events.get(timeout=0.05 if active else PRIME_GAP_SECONDS if needs_prime else 1)
                     except queue.Empty:
                         coordinator.poll_maintenance()
                         if (needs_prime and not coordinator.pending_search and not coordinator.pending_po
