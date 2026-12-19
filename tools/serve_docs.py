@@ -70,7 +70,7 @@ from livehtml.http_names import (
     ACCEL_BUFFERING_OFF, ANY_ORIGIN, WEAK_ETAG_PREFIX, CacheDirective, ContentType, DomPayloadKey, HttpHeader,
 )
 from livehtml.serving_trace import RequestKind, TraceEvent
-from livehtml.reload_response import etag_matches, serve_revalidated_asset
+from livehtml.reload_response import etag_matches, resource_token, serve_revalidated_asset, shared_path
 from common.utils import canonical_json  # type: ignore[import-not-found]
 
 _logger = _get_logger(__name__)
@@ -799,7 +799,6 @@ class DocsHandler(BaseHTTPRequestHandler):
         path = parsed.path
         is_external_watch = getattr(self, "stage6_external_watch", False)
         if is_external_watch and path.startswith(Route.SHARED_PREFIX):
-            from livehtml.reload_response import shared_path
             asset = shared_path(self.build_dir, path)
             if asset is None:
                 self._send_404()
@@ -980,7 +979,6 @@ class DocsHandler(BaseHTTPRequestHandler):
                     mtime = NO_RELOAD_TOKEN
 
         if mtime and getattr(self, "stage6_external_watch", False):
-            from livehtml.reload_response import resource_token
             mtime = max(mtime, resource_token(self.build_dir, lang))
         body = f"{mtime:{TOKEN_FORMAT}}".encode()
         self.send_response(HTTPStatus.OK)
@@ -1171,7 +1169,6 @@ class DocsHandler(BaseHTTPRequestHandler):
     def _serve_html(self, fs_path: str, lang: str, ctype: str, *, page=None) -> None:
         resource_version = None
         if getattr(self, "stage6_external_watch", False):
-            from livehtml.reload_response import resource_token
             resource_version = resource_token(self.build_dir, lang)
         if page is None:
             generation = None

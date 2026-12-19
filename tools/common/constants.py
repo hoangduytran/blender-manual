@@ -145,7 +145,8 @@ BUILD_CONFIG_SNAPSHOT_FILENAME: str = ".build_config.json"   # <build_root>/…
 BUILD_CONFIG_SCHEMA_VERSION: int = 1
 # The client configuration document (``MultiLanguageBuildConfig.client_document``):
 # the body of ``GET /api/get_config`` and, for static builds, the derived
-# ``<lang output>/manual_config.json`` with the same bytes (CP8 C4p).
+# ``<lang output>/manual_config.json``: the same document value (the file
+# ends with a newline, the endpoint body does not) (CP8 C4p).
 CLIENT_CONFIG_SCHEMA_VERSION: int = 1
 CLIENT_CONFIG_FILENAME: str = "manual_config.json"
 

@@ -14,6 +14,7 @@ import ast
 import http.client
 import json
 import os
+import socket
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -231,6 +232,55 @@ def test_get_config_serves_the_document_with_a_revalidating_etag(project: Path, 
         # Negative control: another tag (an older configuration) gets the document.
         status, _, body = _request(port, "/api/get_config", headers={"If-None-Match": 'W/"older"'})
         assert (status, body) == (200, canonical_json(config.client_document()))
+
+
+def _raw_response(port: int, path: str, headers: dict | None = None) -> tuple[bytes, bytes]:
+    """``(status line, every byte after the header block)`` of one request, read from the socket.
+
+    ``http.client`` never reads the body of a 304, so it cannot show one was
+    sent. The server closes the connection after the response (HTTP/1.0), so
+    everything up to EOF is the response.
+    """
+    lines = [f"GET {path} HTTP/1.1", "Host: 127.0.0.1", "Connection: close",
+             *(f"{name}: {value}" for name, value in (headers or {}).items())]
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+        connection.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("ascii"))
+        chunks = []
+        while chunk := connection.recv(65536):
+            chunks.append(chunk)
+    head, separator, rest = b"".join(chunks).partition(b"\r\n\r\n")
+    assert separator, "a complete header block"
+    return head.split(b"\r\n", 1)[0], rest
+
+
+def test_a_304_sends_no_body_on_the_wire(project: Path, tmp_path: Path) -> None:
+    """Neither the endpoint nor a revalidated static file writes a body after a 304.
+
+    The 200 answers are the negative control: the same raw read sees their bodies.
+    """
+    config = _config(project)
+    (tmp_path / "vi").mkdir()
+    (tmp_path / "vi" / "reading_hints.json").write_bytes(b'{"schema":1}\n')
+    with _serve(tmp_path, config) as port:
+        for path, body in (("/api/get_config", canonical_json(config.client_document())),
+                           ("/vi/reading_hints.json", b'{"schema":1}\n')):
+            tag = _request(port, path)[1]["ETag"]
+            assert _raw_response(port, path) == (b"HTTP/1.0 200 OK", body)
+            assert _raw_response(port, path, {"If-None-Match": tag}) == (b"HTTP/1.0 304 Not Modified", b""), path
+
+
+@pytest.mark.parametrize("path", ["/api/get_config", "/vi/reading_hints.json"])
+def test_if_none_match_accepts_any_tag_and_lists_of_tags(project: Path, tmp_path: Path, path: str) -> None:
+    """``*`` and a list naming the current tag (weak or strong) revalidate; a list of others does not."""
+    (tmp_path / "vi").mkdir()
+    (tmp_path / "vi" / "reading_hints.json").write_bytes(b'{"schema":1}\n')
+    with _serve(tmp_path, _config(project)) as port:
+        tag = _request(port, path)[1]["ETag"]
+        strong = tag.removeprefix("W/")
+        for validator in ("*", f'W/"older", {tag}', f'"older",{strong}', f' {tag} , W/"newer"'):
+            assert _request(port, path, headers={"If-None-Match": validator})[0] == 304, validator
+        for validator in ('W/"older", "newer"', '"*"', ""):
+            assert _request(port, path, headers={"If-None-Match": validator})[0] == 200, validator
 
 
 def test_get_config_ignores_the_query_string_and_is_language_agnostic(project: Path, tmp_path: Path) -> None:

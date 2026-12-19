@@ -41,7 +41,7 @@ def _reset_sphinx_translations(base: Path) -> None:
     cleanup of ``sphinx.testing``; production renderers reset only the
     project's own catalogues (``tools/translations/prewarmed_sphinx.py``).
     Defence in depth: the regression test for the observed leak exercises the
-    reset in ``tests/repeatable/test_repeatable_sphinx_build._app``; this
+    reset in ``tests/repeatable/repeatable_project.build_app``; this
     fixture has no negative control of its own.
 
     :param base: the session's temporary base directory.

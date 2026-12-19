@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from test_repeatable_sphinx_build import _records, project  # noqa: F401  (fixture)
+from repeatable_project import fresh_records
 
 from repeatable_extract import build_catalog, group_records_by_doc, record_sort_key
 from repeatable_json import FIELDS, decode_document, encode_document, occurrence_ids
@@ -15,8 +15,8 @@ from repeatable_record import RepeatableRecord
 from sphinx_intl.catalog import dump_po
 
 
-def _by_doc(project):  # noqa: F811
-    return group_records_by_doc([record for records in _records(project, "vi").values() for record in records])
+def _by_doc(project):
+    return group_records_by_doc([record for records in fresh_records(project, "vi").values() for record in records])
 
 
 def _dumps(value):
@@ -29,14 +29,14 @@ def record(line, msgid, msgstr="", doc="page", language="vi", ordinal=None):
                             section_id="s", ordinal=line if ordinal is None else ordinal, is_glossary=False)
 
 
-def test_every_document_round_trips_to_the_same_records(project):  # noqa: F811
+def test_every_document_round_trips_to_the_same_records(project):
     by_doc = _by_doc(project)
     assert by_doc
     for docname, records in by_doc.items():
         assert decode_document(*encode_document(docname, "vi", records), "vi") == (docname, records)
 
 
-def test_the_bytes_are_canonical_utf8(project):  # noqa: F811
+def test_the_bytes_are_canonical_utf8(project):
     for docname, records in _by_doc(project).items():
         english, translation = encode_document(docname, "vi", records)
         assert (english, translation) == encode_document(docname, "vi", tuple(reversed(records)))
@@ -44,7 +44,7 @@ def test_the_bytes_are_canonical_utf8(project):  # noqa: F811
         assert b"/vi/" not in english  # the occurrence file is the same for every language
 
 
-def test_the_po_export_from_json_equals_the_export_from_the_records(project, tmp_path):  # noqa: F811
+def test_the_po_export_from_json_equals_the_export_from_the_records(project, tmp_path):
     by_doc = _by_doc(project)
     decoded = {doc: decode_document(*encode_document(doc, "vi", records), "vi")[1] for doc, records in by_doc.items()}
 
@@ -156,7 +156,7 @@ def test_anything_but_canonical_bytes_is_refused(damage):
         decode_document(_dumps(occurrences), _dumps(translated), "vi")
 
 
-def test_the_order_is_that_of_the_grouped_records(project):  # noqa: F811
+def test_the_order_is_that_of_the_grouped_records(project):
     for docname, records in _by_doc(project).items():
         assert group_records_by_doc(records)[docname] == records
         assert decode_document(*encode_document(docname, "vi", tuple(reversed(records))), "vi")[1] == records

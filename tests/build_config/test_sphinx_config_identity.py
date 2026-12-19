@@ -224,6 +224,19 @@ def test_static_builds_derive_manual_config_json_from_the_client_projection(
     assert documents["0"]["fingerprint"] != documents["1"]["fingerprint"]
 
 
+def test_only_html_builds_write_manual_config_json(tmp_path: Path, clean_env: pytest.MonkeyPatch) -> None:
+    """Another builder (gettext, latex, …) writes no ``manual_config.json``; the HTML builder does."""
+    app = make_app(tmp_path, "builders", clean_env)
+    (writer,) = _client_configuration_writers(app)
+    path = Path(app.outdir) / "manual_config.json"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(app.builder, "name", "gettext")
+        writer(app, None)
+    assert not path.exists()
+    writer(app, None)
+    assert path.is_file(), "negative control: the same call from the HTML builder writes it"
+
+
 # ---------------------------------------------------------------------------
 # NO_INTERSPHINX must not change the extension list (design section 6.3)
 # ---------------------------------------------------------------------------

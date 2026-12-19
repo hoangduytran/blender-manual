@@ -1173,8 +1173,9 @@ class MultiLanguageBuildConfig:
     def client_fingerprint(self) -> str:
         """Fingerprint of the client projection and its document schema.
 
-        The ETag of ``GET /api/get_config`` and the value of the
-        ``X-Manual-Config`` header: it changes exactly when the document does.
+        The ETag of ``GET /api/get_config`` and the document's ``fingerprint``
+        field: it changes exactly when the document does. (No LiveHTML event
+        carries it yet; announcing a change to polling pages is C4p-2.)
         """
         return _fingerprint(self._client_payload())
 
@@ -1183,8 +1184,9 @@ class MultiLanguageBuildConfig:
 
         A pure value. LiveHTML serves its ``common.utils.canonical_json``
         bytes at ``GET /api/get_config``; a static build writes it as
-        ``manual_config.json`` through ``common.durability.durable_json``
-        (the same canonical JSON, one line).
+        ``manual_config.json`` through ``common.durability.durable_json``:
+        the same document value, as the same canonical JSON plus a final
+        newline.
         """
         return {**self._client_payload(), ClientDocumentKey.FINGERPRINT: self.client_fingerprint()}
 

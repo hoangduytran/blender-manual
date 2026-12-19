@@ -401,15 +401,21 @@ def on_build_finished(app, exception) -> None:
     source, whenever its header does not name the environment's revision.
     The translator's catalogues are never read or rewritten to find this out.
 
-    A build that changed the records and failed, or that does not write the
-    files (``is_check_repeatable`` off), removes them instead: files left
-    behind would describe records the environment no longer holds.
+    A catalogue that does not name the revision is removed before anything
+    is derived, and written again only if this build writes the files
+    (``is_check_repeatable``). A build that changed the records and failed
+    removes them too: files left behind would describe records the
+    environment no longer holds.
 
     ``reading_hints.json`` is not gated by ``is_check_repeatable``
-    (:func:`_export_reading_hints`). It is written before the catalogue, so
-    a build stopped between the two leaves a catalogue that does not name
-    the revision, and the next build derives the hints again. A failed
-    build that changed the records removes it, like the catalogue.
+    (:func:`_export_reading_hints`). It is written after the stale catalogue
+    is removed and before the new one is written, so a build stopped between
+    the two leaves no catalogue, and the next build derives the hints again
+    from the records it then holds. That holds even when recovery restores an
+    environment whose revision the removed catalogue named (a pinned
+    environment materialized again, the edit reverted): a catalogue naming
+    that revision would have kept hints derived from newer records. A failed
+    build that changed the records removes the hints, like the catalogue.
     """
     if not _is_translated_html_build(app):
         return
@@ -429,13 +435,11 @@ def on_build_finished(app, exception) -> None:
     revision = getattr(env, RepeatableEnv.REVISION.value, None)
     revision_time = getattr(env, RepeatableEnv.REVISION_TIME.value, None)
     reason = po_rewrite_reason(po_path, revision, records_changed)
+    is_catalogue_current = reason == PoRewrite.NONE
+    if not is_catalogue_current:
+        _remove_artifacts(app)   # before the hints: a stop until the rewrite leaves no catalogue
     _export_reading_hints(app, store, reason)
-    if not _writes_files(app):
-        if records_changed:
-            _remove_artifacts(app)
-        return
-    is_catalogue_current = not reason & (PoRewrite.MISSING | PoRewrite.STALE)
-    if is_catalogue_current:
+    if is_catalogue_current or not _writes_files(app):
         return
     logger.info("%s regenerating %s: %s (records: %s)", _LOG_PREFIX, po_path.name, reason, change)
     all_records = [record for records in store.values() for record in records]

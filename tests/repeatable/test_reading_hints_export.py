@@ -36,7 +36,7 @@ from repeatable_json import (  # type: ignore[import-not-found]  # noqa: E402
     occurrence_ids,
 )
 from repeatable_record import RepeatableRecord  # type: ignore[import-not-found]  # noqa: E402
-from test_repeatable_sphinx_build import _CHILD_RST, _INDEX_RST, _PO, _app, _write_project  # noqa: E402
+from repeatable_project import CHILD_RST, INDEX_RST, PO, build_app, write_project  # noqa: E402
 
 HINTS = "reading_hints.json"
 # Pages of the project and the derived REPEAT files (Sphinx rewrites its own indexes on every build).
@@ -107,9 +107,9 @@ def test_validity_check_names_schema_and_language(tmp_path: Path) -> None:
 @pytest.fixture()
 def project(tmp_path: Path) -> Path:
     """The tiny vi project plus one label whose translation carries no hint."""
-    _write_project(tmp_path)
-    (tmp_path / "index.rst").write_text(_INDEX_RST + PLAIN_LABEL_RST, encoding="utf-8")
-    (tmp_path / "locale/vi/LC_MESSAGES/messages.po").write_text(_PO + PLAIN_LABEL_PO, encoding="utf-8")
+    write_project(tmp_path)
+    (tmp_path / "index.rst").write_text(INDEX_RST + PLAIN_LABEL_RST, encoding="utf-8")
+    (tmp_path / "locale/vi/LC_MESSAGES/messages.po").write_text(PO + PLAIN_LABEL_PO, encoding="utf-8")
     return tmp_path
 
 
@@ -159,7 +159,7 @@ def _set_po(project: Path, old: str, new: str) -> None:
 
 
 def _shift_lines(project: Path) -> None:
-    (project / "child.rst").write_text("\n\n" + _CHILD_RST, encoding="utf-8")
+    (project / "child.rst").write_text("\n\n" + CHILD_RST, encoding="utf-8")
 
 
 def _edit_untranslated_paragraph(project: Path) -> None:
@@ -178,11 +178,11 @@ UNRELATED_EDITS = {
 def _rebuild(project: Path, case: str):
     edit, _ = UNRELATED_EDITS[case]
     edit(project)
-    return _app(project, "vi", "vi", fresh=case == "fresh environment")
+    return build_app(project, "vi", "vi", fresh=case == "fresh environment")
 
 
 def test_the_export_equals_the_derivation_from_the_current_records(project: Path) -> None:
-    app = _app(project, "vi", "vi")
+    app = build_app(project, "vi", "vi")
     path = Path(app.outdir) / HINTS
     assert path.read_bytes() == encode_reading_hints("vi", _records(app))
     assert path.stat().st_mode & 0o777 == 0o666 & ~_umask(), "served output, created like open() creates files"
@@ -194,7 +194,7 @@ def test_the_export_equals_the_derivation_from_the_current_records(project: Path
 @pytest.mark.parametrize("case", sorted(UNRELATED_EDITS))
 def test_an_unrelated_change_keeps_the_file_and_its_etag(project: Path, case: str) -> None:
     """R2 and R4: the stamp and the ETag survive; the catalogue shows when the revision changed."""
-    app = _app(project, "vi", "vi")
+    app = build_app(project, "vi", "vi")
     out = Path(app.outdir)
     revision = _revision(app)
     hints, catalogue = _version(out / HINTS), _version(out / "repeatable.po")
@@ -218,7 +218,7 @@ def test_negative_control_a_file_naming_the_revision_is_rewritten(project: Path,
         replace_if_changed(Path(app.outdir) / HINTS, data)
 
     monkeypatch.setattr(repeatable_builder, "_export_reading_hints", export_with_revision)
-    out = Path(_app(project, "vi", "vi").outdir)
+    out = Path(build_app(project, "vi", "vi").outdir)
     before = _version(out / HINTS)
     _rebuild(project, case)
     assert _version(out / HINTS) != before
@@ -226,11 +226,11 @@ def test_negative_control_a_file_naming_the_revision_is_rewritten(project: Path,
 
 def test_a_changed_hint_gets_a_new_file_and_a_new_etag(project: Path) -> None:
     """R3: the old ETag is answered with the new document."""
-    out = Path(_app(project, "vi", "vi").outdir)
+    out = Path(build_app(project, "vi", "vi").outdir)
     before = _version(out / HINTS)
     _, tag = _etag(out / HINTS)
     _set_po(project, "Màn Chắn Lọc [Mask]", "Mặt Nạ [Mask]")
-    app = _app(project, "vi", "vi", fresh=False)
+    app = build_app(project, "vi", "vi", fresh=False)
     assert _version(out / HINTS) != before
     status, new_tag = _etag(out / HINTS, tag)
     assert status == 200 and new_tag != tag
@@ -245,62 +245,129 @@ def test_a_pilling_setting_is_no_input_of_the_export(project: Path, monkeypatch)
     pages, the hints and the catalogue keep their stamps.
     """
     monkeypatch.setenv("IS_PILLING_REPEATABLE", "0")
-    out = Path(_app(project, "vi", "vi").outdir)
+    out = Path(build_app(project, "vi", "vi").outdir)
     before = {name: _version(out / name) for name in OUTPUTS}
     monkeypatch.setenv("IS_PILLING_REPEATABLE", "1")
-    _app(project, "vi", "vi", fresh=False)
+    build_app(project, "vi", "vi", fresh=False)
     assert {name: _version(out / name) for name in OUTPUTS} == before
 
 
 def test_a_pilling_setting_is_no_input_of_the_derivation(project: Path, monkeypatch) -> None:
     """R5 with a fresh environment, so that the derivation runs again under the other setting."""
     monkeypatch.setenv("IS_PILLING_REPEATABLE", "0")
-    out = Path(_app(project, "vi", "vi").outdir)
+    out = Path(build_app(project, "vi", "vi").outdir)
     before = _version(out / HINTS)
     monkeypatch.setenv("IS_PILLING_REPEATABLE", "1")
     calls = _count_derivations(monkeypatch)
-    _app(project, "vi", "vi", fresh=True)
+    build_app(project, "vi", "vi", fresh=True)
     assert calls == ["vi"] and _version(out / HINTS) == before
 
 
 def test_a_missing_or_damaged_file_is_derived_again(project: Path) -> None:
-    out = Path(_app(project, "vi", "vi").outdir)
+    out = Path(build_app(project, "vi", "vi").outdir)
     expected = (out / HINTS).read_bytes()
     (out / HINTS).unlink()
-    _app(project, "vi", "vi", fresh=False)
+    build_app(project, "vi", "vi", fresh=False)
     assert (out / HINTS).read_bytes() == expected
     (out / HINTS).write_bytes(b"{damaged")
-    _app(project, "vi", "vi", fresh=False)
+    build_app(project, "vi", "vi", fresh=False)
     assert (out / HINTS).read_bytes() == expected
 
 
 def test_a_stale_file_is_corrected_when_the_catalogue_is_stale(project: Path) -> None:
     """A rolled-back or restored environment no longer matches the catalogue's revision: the hints follow."""
-    out = Path(_app(project, "vi", "vi").outdir)
+    out = Path(build_app(project, "vi", "vi").outdir)
     expected = (out / HINTS).read_bytes()
     (out / HINTS).write_bytes(encode_reading_hints("vi", {}))
     (out / "repeatable.po").unlink()
-    _app(project, "vi", "vi", fresh=False)
+    build_app(project, "vi", "vi", fresh=False)
     assert (out / HINTS).read_bytes() == expected
 
 
 def test_the_export_is_not_gated_by_the_qa_switch(project: Path) -> None:
-    out = Path(_app(project, "vi", "vi", is_check_repeatable=False).outdir)
+    out = Path(build_app(project, "vi", "vi", is_check_repeatable=False).outdir)
     assert not (out / "repeatable.po").exists()
     assert is_reading_hints_document(out / HINTS, "vi")
 
 
 def test_a_failed_build_that_changed_records_removes_the_file(project: Path) -> None:
-    out = Path(_app(project, "vi", "vi").outdir)
+    out = Path(build_app(project, "vi", "vi").outdir)
     _set_po(project, "Màn Chắn Lọc [Mask]", "Mặt Nạ [Mask]")
-    app = _app(project, "vi", "vi", fresh=False)
+    app = build_app(project, "vi", "vi", fresh=False)
     assert repeatable_builder._state(app).change
     repeatable_builder.on_build_finished(app, RuntimeError("failed build"))
     assert not (out / HINTS).exists() and not (out / "repeatable.po").exists()
 
 
+def test_records_without_stable_ids_remove_the_file_with_a_warning(project: Path, monkeypatch) -> None:
+    """The ``ValueError`` branch: no hints rather than the previous build's hints for other records.
+
+    The extension logs through Sphinx's logger, which does not propagate to
+    pytest's capture, so the logger is replaced by a mock.
+    """
+    app = build_app(project, "vi", "vi")
+    path = Path(app.outdir) / HINTS
+    assert path.is_file()
+    shared_ordinal = {"doc": [_record("Mask", "Màn Chắn Lọc [Mask]", 0),
+                              _record("Mask", "Màn Chắn Lọc [Mask]", 0, line=2)]}
+    with pytest.raises(ValueError):
+        encode_reading_hints("vi", shared_ordinal)
+    logger = Mock()
+    monkeypatch.setattr(repeatable_builder, "logger", logger)
+    repeatable_builder._export_reading_hints(app, shared_ordinal, repeatable_builder.PoRewrite.STALE)
+    assert not path.exists()
+    (warning,) = logger.warning.call_args_list
+    assert HINTS in warning.args and "share an id or an ordinal" in str(warning.args[-1])
+
+
+OLD_HINT, NEW_HINT = "Màn Chắn Lọc [Mask]", "Mặt Nạ [Mask]"
+
+
+@pytest.mark.parametrize("fixed", [True, False], ids=["fix", "negative-control"])
+def test_a_stop_before_the_catalogue_then_a_rollback_derives_the_hints_again(
+        project: Path, fixed: bool, monkeypatch) -> None:
+    """Independent review C4p-1 S1: hints of newer records must not outlive a crash and a rollback.
+
+    Build B changes a hint and is killed after the hints are written and
+    before the catalogue is. Recovery then restores the environment pinned
+    after build A (as ``EnvironmentGit.materialize`` restores a pin) and the
+    edit is reverted, so build C holds build A's records and revision. The
+    stale catalogue is removed before the hints are written, so C finds no
+    catalogue and derives the hints from the records it holds. The negative
+    control keeps the stale catalogue (the removal disabled during B): it
+    still names A's revision, C trusts it, and B's hints stay.
+    """
+    first = build_app(project, "vi", "vi")
+    out, environment = Path(first.outdir), project / "vi.doctrees" / "environment.pickle"
+    revision, first_hints = _revision(first), (out / HINTS).read_bytes()
+    pin = environment.read_bytes()
+    _set_po(project, OLD_HINT, NEW_HINT)
+
+    def killed(*_args, **_kwargs):
+        """A stop between the hints and the catalogue (not an ``Exception``: no failed-build pass)."""
+        raise KeyboardInterrupt("stopped before the catalogue is written")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(repeatable_builder, "_write_artifacts", killed)
+        if not fixed:
+            patch.setattr(repeatable_builder, "_remove_artifacts", lambda _app: None)
+        with pytest.raises(KeyboardInterrupt):
+            build_app(project, "vi", "vi", fresh=False)
+    assert (out / HINTS).read_bytes() != first_hints, "build B wrote the hints of its records"
+    catalogue_kept = (out / "repeatable.po").exists()
+    environment.write_bytes(pin)
+    _set_po(project, NEW_HINT, OLD_HINT)
+    recovered = build_app(project, "vi", "vi", fresh=False)
+    assert _revision(recovered) == revision, "build C holds build A's records and revision"
+    is_current = (out / HINTS).read_bytes() == encode_reading_hints("vi", _records(recovered))
+    assert is_current is fixed, "reading_hints.json is current after the recovered build"
+    assert catalogue_kept is not fixed, "the stop left the stale catalogue"
+    if fixed:
+        assert (out / HINTS).read_bytes() == first_hints
+
+
 def test_english_builds_write_no_hints(project: Path) -> None:
-    assert not (Path(_app(project, "en", None).outdir) / HINTS).exists()
+    assert not (Path(build_app(project, "en", None).outdir) / HINTS).exists()
 
 
 def _count_derivations(monkeypatch) -> list[str]:
@@ -318,15 +385,15 @@ def _count_derivations(monkeypatch) -> list[str]:
 
 def test_an_unchanged_build_does_not_derive_again(project: Path, monkeypatch) -> None:
     """The Full Manual derivation costs about 0.3 s: a build whose records and catalogue are current skips it."""
-    _app(project, "vi", "vi")
+    build_app(project, "vi", "vi")
     calls = _count_derivations(monkeypatch)
-    _app(project, "vi", "vi", fresh=False)
+    build_app(project, "vi", "vi", fresh=False)
     assert calls == []
 
 
 def test_negative_control_a_changed_record_is_derived(project: Path, monkeypatch) -> None:
-    _app(project, "vi", "vi")
+    build_app(project, "vi", "vi")
     calls = _count_derivations(monkeypatch)
     _set_po(project, "Nhãn Thường", "Nhãn Khác")
-    _app(project, "vi", "vi", fresh=False)
+    build_app(project, "vi", "vi", fresh=False)
     assert calls == ["vi"]

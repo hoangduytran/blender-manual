@@ -4,7 +4,7 @@ Puts ``<repo>/tools`` (home of ``common.build_config``, the module under test)
 and ``<repo>/build_files/extensions`` (the Sphinx extensions ``manual/conf.py``
 loads) on ``sys.path`` so the unit tests can import the resolver directly and
 the characterisation tests can instantiate the real ``manual/conf.py`` under
-Sphinx.  Mirrors the path setup in ``tests/repeatable/test_repeatable_sphinx_build.py``.
+Sphinx.  Mirrors the path setup in ``tests/repeatable/repeatable_project.py``.
 """
 
 from __future__ import annotations
