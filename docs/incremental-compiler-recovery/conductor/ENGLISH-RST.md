@@ -896,6 +896,23 @@ run28 (`BUILD=build/tests-t1`, a new build root; `BASEWAIT=9`;
   a Sphinx defect that a managed native build could repair. Not changed
   until decided.
 
+  **Decided and corrected (owner 2026-12-19 01:01 UTC, LEDGER P92).** The
+  entries are kept. The cause: Sphinx feeds the search index during the
+  write phase, after the environment is pickled, so
+  `env._search_index_index_entries` is always pickled empty, and
+  `IndexBuilder.load` does not restore it from `searchindex.js`.
+  `build_files/extensions/native_index_entries.py` is set up from
+  `search_index_builder`, so the configured extensions list and every
+  environment stay as they are. It wraps the builder's `load_indexer`,
+  keeps the `searchindex.js` data Sphinx has just parsed (no second parse),
+  and puts back the entries of the pages Sphinx keeps. Pages Sphinx writes
+  again are fed as before, and entries of removed pages are dropped. The
+  native `searchindex.js` format is unchanged. Tests build a small project
+  fresh and incrementally: after an edit of another page, an edit of the
+  page itself, and a page's removal, the incremental index entries equal
+  the fresh build's. The negative control, without the extension,
+  reproduces the loss.
+
 ### 6h-3. B: the English (and T1) environment Git baseline
 
 After a successful English edit (English or T1), the watcher no longer
