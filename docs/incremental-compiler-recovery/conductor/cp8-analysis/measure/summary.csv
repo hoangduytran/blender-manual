@@ -1,0 +1,120 @@
+group,category,pre_cp8,post_style,final,post_style-pre_cp8,final-post_style,final-pre_cp8
+production,files,128,134,125,6,-9,-3
+production,physical,35143,39271,39383,4128,112,4240
+production,blank,4610,5393,5127,783,-266,517
+production,comment,2126,2311,2303,185,-8,177
+production,docstring,3956,4355,6609,399,2254,2653
+production,documentation,6082,6666,8912,584,2246,2830
+production,executable,18635,19603,18176,968,-1427,-459
+production,import,1591,1857,1701,266,-156,110
+production,all,37,37,37,0,0,0
+production,constant,1669,2250,2144,581,-106,475
+production,type_decl,313,966,924,653,-42,611
+production,decorator,135,143,141,8,-2,6
+production,declaration,3745,5253,4947,1508,-306,1202
+production,def_header,1944,2109,1989,165,-120,45
+production,class_header,127,247,232,120,-15,105
+production,headers,2071,2356,2221,285,-135,150
+production,legacy_sloc,27791,30922,30955,3131,33,3164
+report_scope (production+diagnostic),files,131,137,128,6,-9,-3
+report_scope (production+diagnostic),physical,35819,40101,40365,4282,264,4546
+report_scope (production+diagnostic),blank,4701,5522,5261,821,-261,560
+report_scope (production+diagnostic),comment,2130,2317,2309,187,-8,179
+report_scope (production+diagnostic),docstring,4037,4447,6836,410,2389,2799
+report_scope (production+diagnostic),documentation,6167,6764,9145,597,2381,2978
+report_scope (production+diagnostic),executable,19031,20014,18597,983,-1417,-434
+report_scope (production+diagnostic),import,1617,1885,1730,268,-155,113
+report_scope (production+diagnostic),all,37,37,37,0,0,0
+report_scope (production+diagnostic),constant,1704,2314,2207,610,-107,503
+report_scope (production+diagnostic),type_decl,313,1010,968,697,-42,655
+report_scope (production+diagnostic),decorator,137,145,143,8,-2,6
+report_scope (production+diagnostic),declaration,3808,5391,5085,1583,-306,1277
+report_scope (production+diagnostic),def_header,1983,2153,2035,170,-118,52
+report_scope (production+diagnostic),class_header,129,257,242,128,-15,113
+report_scope (production+diagnostic),headers,2112,2410,2277,298,-133,165
+report_scope (production+diagnostic),legacy_sloc,28357,31602,31761,3245,159,3404
+generated,files,1,1,1,0,0,0
+generated,physical,9287,9287,9287,0,0,0
+generated,blank,0,0,0,0,0,0
+generated,comment,1,1,1,0,0,0
+generated,docstring,0,0,0,0,0,0
+generated,documentation,1,1,1,0,0,0
+generated,executable,0,0,0,0,0,0
+generated,import,0,0,0,0,0,0
+generated,all,0,0,0,0,0,0
+generated,constant,9286,9286,9286,0,0,0
+generated,type_decl,0,0,0,0,0,0
+generated,decorator,0,0,0,0,0,0
+generated,declaration,9286,9286,9286,0,0,0
+generated,def_header,0,0,0,0,0,0
+generated,class_header,0,0,0,0,0,0
+generated,headers,0,0,0,0,0,0
+generated,legacy_sloc,9286,9286,9286,0,0,0
+diagnostic (tools/),files,3,3,3,0,0,0
+diagnostic (tools/),physical,676,830,982,154,152,306
+diagnostic (tools/),blank,91,129,134,38,5,43
+diagnostic (tools/),comment,4,6,6,2,0,2
+diagnostic (tools/),docstring,81,92,227,11,135,146
+diagnostic (tools/),documentation,85,98,233,13,135,148
+diagnostic (tools/),executable,396,411,421,15,10,25
+diagnostic (tools/),import,26,28,29,2,1,3
+diagnostic (tools/),all,0,0,0,0,0,0
+diagnostic (tools/),constant,35,64,63,29,-1,28
+diagnostic (tools/),type_decl,0,44,44,44,0,44
+diagnostic (tools/),decorator,2,2,2,0,0,0
+diagnostic (tools/),declaration,63,138,138,75,0,75
+diagnostic (tools/),def_header,39,44,46,5,2,7
+diagnostic (tools/),class_header,2,10,10,8,0,8
+diagnostic (tools/),headers,41,54,56,13,2,15
+diagnostic (tools/),legacy_sloc,566,680,806,114,126,240
+test_suite,files,93,93,91,0,-2,-2
+test_suite,physical,18690,18706,21906,16,3200,3216
+test_suite,blank,2728,2732,3197,4,465,469
+test_suite,comment,414,415,482,1,67,68
+test_suite,docstring,613,616,1254,3,638,641
+test_suite,documentation,1027,1031,1736,4,705,709
+test_suite,executable,11315,11320,12753,5,1433,1438
+test_suite,import,978,976,1064,-2,88,86
+test_suite,all,0,0,0,0,0,0
+test_suite,constant,1066,1069,1284,3,215,218
+test_suite,type_decl,8,8,27,0,19,19
+test_suite,decorator,266,267,346,1,79,80
+test_suite,declaration,2318,2320,2721,2,401,403
+test_suite,def_header,1245,1246,1428,1,182,183
+test_suite,class_header,57,57,71,0,14,14
+test_suite,headers,1302,1303,1499,1,196,197
+test_suite,legacy_sloc,15361,15372,17967,11,2595,2606
+test_harness,files,37,37,37,0,0,0
+test_harness,physical,8329,8329,8405,0,76,76
+test_harness,blank,833,833,846,0,13,13
+test_harness,comment,145,145,152,0,7,7
+test_harness,docstring,707,707,731,0,24,24
+test_harness,documentation,852,852,883,0,31,31
+test_harness,executable,5512,5512,5529,0,17,17
+test_harness,import,380,380,381,0,1,1
+test_harness,all,0,0,0,0,0,0
+test_harness,constant,331,331,341,0,10,10
+test_harness,type_decl,1,1,1,0,0,0
+test_harness,decorator,6,6,6,0,0,0
+test_harness,declaration,718,718,729,0,11,11
+test_harness,def_header,397,397,401,0,4,4
+test_harness,class_header,17,17,17,0,0,0
+test_harness,headers,414,414,418,0,4,4
+test_harness,legacy_sloc,7222,7222,7276,0,54,54
+evidence (docs/**.py),files,12,12,20,0,8,8
+evidence (docs/**.py),physical,1252,1252,1676,0,424,424
+evidence (docs/**.py),blank,119,119,159,0,40,40
+evidence (docs/**.py),comment,9,9,12,0,3,3
+evidence (docs/**.py),docstring,110,110,160,0,50,50
+evidence (docs/**.py),documentation,119,119,172,0,53,53
+evidence (docs/**.py),executable,845,845,1117,0,272,272
+evidence (docs/**.py),import,104,104,129,0,25,25
+evidence (docs/**.py),all,0,0,0,0,0,0
+evidence (docs/**.py),constant,21,21,40,0,19,19
+evidence (docs/**.py),type_decl,0,0,0,0,0,0
+evidence (docs/**.py),decorator,0,0,1,0,1,1
+evidence (docs/**.py),declaration,125,125,170,0,45,45
+evidence (docs/**.py),def_header,41,41,55,0,14,14
+evidence (docs/**.py),class_header,3,3,3,0,0,0
+evidence (docs/**.py),headers,44,44,58,0,14,14
+evidence (docs/**.py),legacy_sloc,1108,1108,1481,0,373,373
