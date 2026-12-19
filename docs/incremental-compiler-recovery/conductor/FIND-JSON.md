@@ -94,6 +94,42 @@ catalogue messages with their effective text).
 4. **Sphinx's incremental index-entry defect (requirement 10)** is a
    separate fix to `searchindex.js`, not part of this format change.
 
+### Step 2 result: English text in translated pages (open point 3)
+
+Checked on the Reduced Manual's current vi index (`build/tests-t2`):
+- The vi catalogue has 48,406 messages, 22 untranslated and 3 fuzzy. An
+  untranslated message *is* indexed (msgid, empty msgstr) and Find answers
+  its English words (`SearchField.BOTH`): tested with "Julian Eisel, …" on
+  `addons/vr_scene_inspection`.
+- What Find does not answer is English text that is **not in the
+  catalogue**: a paragraph added or edited in English since the catalogue
+  was last merged (ENGLISH-RST.md, run22: no vi or fr round answered the
+  edit's word), and text the catalogue does not extract. The page shows it
+  in English; the catalogue-built index cannot contain it.
+- The reverse also holds: a fuzzy entry's msgstr is indexed, but the page
+  shows the English msgid (fuzzy entries are not compiled), so Find can
+  answer a translation the page does not show.
+
+So the catalogue is not the effective published content (requirement 6).
+The page's own doctree is: the translated text Sphinx shows, or the English
+text where nothing applies.
+
+**Recommendation.** Build translated Find the way English Find is already
+built (`search_index_builder`): per-document records extracted from the
+translated doctree at `doctree-read`, kept in the environment like REPEAT's,
+with `msgid` the source text and `msgstr` the text shown (empty when the
+page shows the English). This gives requirement 6 by construction, and
+per-document records make the JSON layout and incremental writes natural
+(requirements 4 and 7). MIHR publications would re-extract the published
+documents' records, as the REPEAT check already does.
+
+Its consequence: translated Find would be published with the HTML of the
+same generation (requirement 8), instead of being acknowledged from the
+catalogue before the HTML (`build_compiled_index`, background search). A
+catalogue save then shows in Find when its page is published, not earlier.
+This reverses an earlier qualified design, so it is put to the owner
+before the codec is written.
+
 ## 4. Steps
 
 1. Inventory, measurements and design (this document).
