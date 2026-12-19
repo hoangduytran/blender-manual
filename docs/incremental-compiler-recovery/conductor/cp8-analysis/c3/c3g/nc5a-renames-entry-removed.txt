@@ -1,0 +1,392 @@
+.F..F...FF..F....F.......F..F                                            [100%]
+=================================== FAILURES ===================================
+________________ ArchitectureTests.test_a_no_unjustified_cycles ________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_a_no_unjustified_cycles>
+
+    def test_a_no_unjustified_cycles(self):
+>       self._assert_clean('cycles')
+
+architecture/test_architecture.py:1095: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+architecture/test_architecture.py:1083: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ["ALLOWED_UNRESOLVED_DYNAMIC entry ('conf'[42 chars] it"]
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   "ALLOWED_UNRESOLVED_DYNAMIC entry ('conf', 'module_name') no longer matches: delete it"
+E   
+E   - []
+E   + ["ALLOWED_UNRESOLVED_DYNAMIC entry ('conf', 'module_name') no longer matches: "
+E   +  'delete it'] : ALLOWED_UNRESOLVED_DYNAMIC entry ('conf', 'module_name') no longer matches: delete it
+____________ ArchitectureTests.test_d_f_durability_locking_and_git _____________
+
+self = <test_architecture.ArchitectureTests testMethod=test_d_f_durability_locking_and_git>
+
+    def test_d_f_durability_locking_and_git(self):
+>       self._assert_clean('infrastructure')
+
+architecture/test_architecture.py:1107: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+architecture/test_architecture.py:1083: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ['New rename into place in translations.pr[152 chars]son']
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   'New rename into place in translations.prewarmed_sphinx::_atomic_target_page.handle_page (directory not synced here): use common.durability.replace_file, or catalogue it in RENAMES with its reason'
+E   
+E   - []
+E   + ['New rename into place in '
+E   +  'translations.prewarmed_sphinx::_atomic_target_page.handle_page (directory '
+E   +  'not synced here): use common.durability.replace_file, or catalogue it in '
+E   +  'RENAMES with its reason'] : New rename into place in translations.prewarmed_sphinx::_atomic_target_page.handle_page (directory not synced here): use common.durability.replace_file, or catalogue it in RENAMES with its reason
+______________________ ArchitectureTests.test_g_switches _______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_g_switches>
+
+    def test_g_switches(self):
+>       self._assert_clean('switches')
+
+architecture/test_architecture.py:1113: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+architecture/test_architecture.py:1083: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ['Switch BF_AUTOBUILD_PORT (tools/common/c[8600 chars]16)']
+E   
+E   Second list contains 51 additional elements.
+E   First extra element 0:
+E   'Switch BF_AUTOBUILD_PORT (tools/common/constants.py:201) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)'
+E   
+E   Diff is 9513 characters long. Set self.maxDiff to None to see it. : Switch BF_AUTOBUILD_PORT (tools/common/constants.py:201) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_BUILD_CONFIG (tools/common/constants.py:147) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_CHECK_REPEATABLE (tools/common/constants.py:152) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_DELAY (tools/common/constants.py:202) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_DURABILITY (tools/common/durability.py:53) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_DURABILITY_TRACE (tools/common/durability.py:57) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_FORCE_REBUILD (tools/common/constants.py:204) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_HOST (tools/common/constants.py:200) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_JOBS (tools/common/constants.py:197) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LANG (tools/common/constants.py:148) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LANGS (tools/common/constants.py:149) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVE (tools/common/constants.py:160) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_BACKGROUND_SEARCH (tools/common/build_config.py:153) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_ENVIRONMENT_GIT (tools/common/build_config.py:154) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE (tools/common/build_config.py:155) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_FAST (tools/common/build_config.py:152) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_INCREMENTAL_RECOVERY (tools/common/constants.py:176) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_MIHR (tools/common/constants.py:164) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_MIHR_DOM (tools/common/constants.py:166) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_MIHR_ENGLISH (tools/common/constants.py:175) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_MIHR_MARKERS (tools/common/constants.py:168) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_MIHR_PARTITION (tools/common/constants.py:171) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_MIHR_PROFILE (tools/common/constants.py:165) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_MIHR_SYNC_FIND (tools/common/constants.py:167) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_PARALLEL_LANGUAGES (tools/common/constants.py:172) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_LIVEHTML_SERVING_TRACE (tools/livehtml/serving_trace.py:35) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_MANAGED_BUILD (tools/common/build_config.py:149) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_MIHR_DURABLE_RENDER (tools/translations/mihr_reconciliation.py:13) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_MIHR_GIT_NATIVE_SEED (tools/translations/environment_authority.py:35) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_NO_TOUCH_RST (tools/common/constants.py:205) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_OPEN_BROWSER (tools/common/constants.py:203) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_PATH_FOR_PRIVATE_GIT_LIVEHTML (tools/common/build_config.py:156) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_PORT (tools/common/constants.py:199) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_PREWARMED_SPHINX_RENDER (tools/translations/render_acknowledgement.py:21) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_PRIORITIZE_TRANSLATED_PAGE (tools/translations/render_acknowledgement.py:20) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_RECONCILE_SHARD_SOURCES (tools/common/build_commands.py:44) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_RENDER_PROOF_DIR (tools/translations/render_acknowledgement.py:19) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SHARED_ASSETS (tools/common/constants.py:154) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SHARED_COPY_NEW (tools/common/constants.py:157) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SHARED_LINK_MODE (tools/common/constants.py:156) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SHARED_OVERRIDE_ROOT (tools/common/constants.py:159) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SHARED_ROOT (tools/common/constants.py:158) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SHARED_STAGE5D (tools/common/build_config.py:151) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SHARED_STAGE6 (tools/common/build_config.py:150) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SHARED_SUBDIRS (tools/common/constants.py:155) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SPHINX_SOURCE_EVENTS (tools/common/build_commands.py:42) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_SPHINX_TRACKED_DOCUMENTS (tools/common/build_commands.py:43) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_TARGETED_RENDER_RESOURCES (tools/resources/managed_sphinx_hook.py:69) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_TEST_MODE (tools/common/constants.py:129) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_TRACKED_ASSET_CHECKSUMS (tools/resources/managed_sphinx_hook.py:70) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+E   
+E   Switch BF_VERBOSE (tools/common/constants.py:198) is not in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: record it (§16)
+___________________ ArchitectureTests.test_graph_is_complete ___________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_graph_is_complete>
+
+    def test_graph_is_complete(self):
+        """A discovery bug must not silently empty the graph."""
+        self.assertGreater(len(self.graph.modules), 100)
+        self.assertIn(T + 'compiler_receipt', self.graph.modules)
+>       self.assertGreater(len(documented_switches(ROOT)), 40)
+E       AssertionError: 0 not greater than 40
+
+architecture/test_architecture.py:1092: AssertionError
+________ NegativeControls.test_a_a_retired_module_imported_again_fails _________
+
+self = <test_architecture.NegativeControls testMethod=test_a_a_retired_module_imported_again_fails>
+
+    def test_a_a_retired_module_imported_again_fails(self):
+        """Review of C3c/C3d S6: a lazy production import of a retired module, in each written form."""
+        lazy = '+\n\ndef _planted():\n    {}\n'
+        for rel, statement, missing in (
+                ('tools/translations/mihr_multi_occurrences.py',
+                 'from translations.mihr_fragment import FragmentUpdate', T + 'mihr_fragment'),
+                ('tools/translations/mihr_multi_occurrences.py',
+                 'from translations import mihr_fragment', T + 'mihr_fragment'),
+                ('tools/translations/mihr_multi_occurrences.py', 'import translations.mihr_fragment',
+                 T + 'mihr_fragment'),
+                ('tools/search/index_builder.py', 'from .gone import x', 'search.gone'),
+                ('tools/livehtml/watcher.py', 'from build_files.extensions.gone import x', 'ext.gone'),
+                ('tools/livehtml/watcher.py', 'import importlib; importlib.import_module("livehtml.gone")',
+                 'livehtml.gone')):
+>           problems = missing_module_violations(self._tree({rel: lazy.format(statement)}, real=True))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+architecture/test_architecture.py:1214: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+architecture/test_architecture.py:1147: in _tree
+    shutil.copy2(source, root / top)
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/shutil.py:529: in copy2
+    copyfile(src, dst, follow_symlinks=follow_symlinks)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+src = PosixPath('/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c3g/nc/repo/manual/conf.py')
+dst = PosixPath('/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/tmpxloz5t2h/manual/conf.py')
+follow_symlinks = True
+
+    def copyfile(src, dst, *, follow_symlinks=True):
+        """Copy data from src to dst in the most efficient way possible.
+    
+        If follow_symlinks is not set and src is a symbolic link, a new
+        symlink will be created instead of copying the file it points to.
+    
+        """
+        sys.audit("shutil.copyfile", src, dst)
+    
+        if _samefile(src, dst):
+            raise SameFileError("{!r} and {!r} are the same file".format(src, dst))
+    
+        file_size = 0
+        for i, fn in enumerate([src, dst]):
+            try:
+                st = _stat(fn)
+            except OSError:
+                # File most likely does not exist
+                pass
+            else:
+                # XXX What about other special files? (sockets, devices...)
+                if stat.S_ISFIFO(st.st_mode):
+                    fn = fn.path if isinstance(fn, os.DirEntry) else fn
+                    raise SpecialFileError("`%s` is a named pipe" % fn)
+                if _WINDOWS and i == 0:
+                    file_size = st.st_size
+    
+        if not follow_symlinks and _islink(src):
+            os.symlink(os.readlink(src), dst)
+        else:
+>           with open(src, 'rb') as fsrc:
+                 ^^^^^^^^^^^^^^^
+E           FileNotFoundError: [Errno 2] No such file or directory: '/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c3g/nc/repo/manual/conf.py'
+
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/shutil.py:313: FileNotFoundError
+_________ NegativeControls.test_a_planted_cycles_fail_on_the_real_tree _________
+
+self = <test_architecture.NegativeControls testMethod=test_a_planted_cycles_fail_on_the_real_tree>
+
+    def test_a_planted_cycles_fail_on_the_real_tree(self):
+        """Review of C2c B1: also a cycle closed through an allowlisted edge, and a kind gained."""
+        for planted, expected in (
+                ({'tools/common/durability.py': '+\n\ndef _planted():\n'
+                                                '    from translations.compiler_receipt import receipt_path\n'},
+                 'Unlisted runtime import cycle'),
+                ({'tools/translations/mihr_multi_proof.py': '+\n\ndef _planted():\n'
+                                                            '    from translations import render_acknowledgement\n'},
+                 'New import inside a cycle'),
+                # The reciprocal edge C3 retired: mihr_reconciliation is no longer on a cycle.
+                ({'tools/translations/mihr_reconciliation.py': '+\n\ndef _planted():\n'
+                                                               '    from translations import mihr_multi_proof\n'},
+                 'Unlisted runtime import cycle'),
+                ({'tools/incremental_build/document_removals.py': '+\nfrom translations import smart_mo_compile\n'},
+                 'New import inside a cycle'),
+                ({'tools/translations/pending_invalidations.py':
+                  '+\n\ndef _planted():\n    from translations.compiler_receipt import safe_slug\n'},
+                 'a widened debt edge')):
+>           problems = cycle_violations(self._tree(planted, real=True))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+architecture/test_architecture.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+architecture/test_architecture.py:1147: in _tree
+    shutil.copy2(source, root / top)
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/shutil.py:529: in copy2
+    copyfile(src, dst, follow_symlinks=follow_symlinks)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+src = PosixPath('/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c3g/nc/repo/manual/conf.py')
+dst = PosixPath('/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/tmpdhpen_5h/manual/conf.py')
+follow_symlinks = True
+
+    def copyfile(src, dst, *, follow_symlinks=True):
+        """Copy data from src to dst in the most efficient way possible.
+    
+        If follow_symlinks is not set and src is a symbolic link, a new
+        symlink will be created instead of copying the file it points to.
+    
+        """
+        sys.audit("shutil.copyfile", src, dst)
+    
+        if _samefile(src, dst):
+            raise SameFileError("{!r} and {!r} are the same file".format(src, dst))
+    
+        file_size = 0
+        for i, fn in enumerate([src, dst]):
+            try:
+                st = _stat(fn)
+            except OSError:
+                # File most likely does not exist
+                pass
+            else:
+                # XXX What about other special files? (sockets, devices...)
+                if stat.S_ISFIFO(st.st_mode):
+                    fn = fn.path if isinstance(fn, os.DirEntry) else fn
+                    raise SpecialFileError("`%s` is a named pipe" % fn)
+                if _WINDOWS and i == 0:
+                    file_size = st.st_size
+    
+        if not follow_symlinks and _islink(src):
+            os.symlink(os.readlink(src), dst)
+        else:
+>           with open(src, 'rb') as fsrc:
+                 ^^^^^^^^^^^^^^^
+E           FileNotFoundError: [Errno 2] No such file or directory: '/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c3g/nc/repo/manual/conf.py'
+
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/shutil.py:313: FileNotFoundError
+_______ NegativeControls.test_f_a_new_runner_in_an_excepted_module_fails _______
+
+self = <test_architecture.NegativeControls testMethod=test_f_a_new_runner_in_an_excepted_module_fails>
+
+    def test_f_a_new_runner_in_an_excepted_module_fails(self):
+        """S4: exceptions are per function, so a second runner beside an excepted one is new."""
+>       graph = self._tree({'tools/translations/update_po.py': '+\n\ndef _planted():\n'
+                                                               '    import subprocess\n'
+                                                               '    subprocess.run(["git", "gc"])\n'}, real=True)
+
+architecture/test_architecture.py:1312: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+architecture/test_architecture.py:1147: in _tree
+    shutil.copy2(source, root / top)
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/shutil.py:529: in copy2
+    copyfile(src, dst, follow_symlinks=follow_symlinks)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+src = PosixPath('/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c3g/nc/repo/manual/conf.py')
+dst = PosixPath('/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/tmp8nefmbkb/manual/conf.py')
+follow_symlinks = True
+
+    def copyfile(src, dst, *, follow_symlinks=True):
+        """Copy data from src to dst in the most efficient way possible.
+    
+        If follow_symlinks is not set and src is a symbolic link, a new
+        symlink will be created instead of copying the file it points to.
+    
+        """
+        sys.audit("shutil.copyfile", src, dst)
+    
+        if _samefile(src, dst):
+            raise SameFileError("{!r} and {!r} are the same file".format(src, dst))
+    
+        file_size = 0
+        for i, fn in enumerate([src, dst]):
+            try:
+                st = _stat(fn)
+            except OSError:
+                # File most likely does not exist
+                pass
+            else:
+                # XXX What about other special files? (sockets, devices...)
+                if stat.S_ISFIFO(st.st_mode):
+                    fn = fn.path if isinstance(fn, os.DirEntry) else fn
+                    raise SpecialFileError("`%s` is a named pipe" % fn)
+                if _WINDOWS and i == 0:
+                    file_size = st.st_size
+    
+        if not follow_symlinks and _islink(src):
+            os.symlink(os.readlink(src), dst)
+        else:
+>           with open(src, 'rb') as fsrc:
+                 ^^^^^^^^^^^^^^^
+E           FileNotFoundError: [Errno 2] No such file or directory: '/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c3g/nc/repo/manual/conf.py'
+
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/shutil.py:313: FileNotFoundError
+__________ NegativeControls.test_g_the_c3e_lane_switches_are_retired ___________
+
+self = <test_architecture.NegativeControls testMethod=test_g_the_c3e_lane_switches_are_retired>
+
+    def test_g_the_c3e_lane_switches_are_retired(self):
+        """CP8 C3e: the four folded MIHR lane switches are listed as retired in the real inventory."""
+>       self.assertLessEqual({'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_AUTHORITATIVE', 'BF_LIVEHTML_MIHR_GROUPED',
+                              'BF_LIVEHTML_MIHR_MULTIDOC'}, retired_switches(ROOT))
+E       AssertionError: {'BF_LIVEHTML_MIHR_FRAGMENT', 'BF_LIVEHTML_MIHR_GROUPED', 'BF_LIVEHTML_MIHR_MULTIDOC', 'BF_LIVEHTML_MIHR_AUTHORITATIVE'} not less than or equal to set()
+
+architecture/test_architecture.py:1343: AssertionError
+=========================== short test summary info ============================
+FAILED architecture/test_architecture.py::ArchitectureTests::test_a_no_unjustified_cycles
+FAILED architecture/test_architecture.py::ArchitectureTests::test_d_f_durability_locking_and_git
+FAILED architecture/test_architecture.py::ArchitectureTests::test_g_switches
+FAILED architecture/test_architecture.py::ArchitectureTests::test_graph_is_complete
+FAILED architecture/test_architecture.py::NegativeControls::test_a_a_retired_module_imported_again_fails
+FAILED architecture/test_architecture.py::NegativeControls::test_a_planted_cycles_fail_on_the_real_tree
+FAILED architecture/test_architecture.py::NegativeControls::test_f_a_new_runner_in_an_excepted_module_fails
+FAILED architecture/test_architecture.py::NegativeControls::test_g_the_c3e_lane_switches_are_retired
+8 failed, 21 passed in 1.83s

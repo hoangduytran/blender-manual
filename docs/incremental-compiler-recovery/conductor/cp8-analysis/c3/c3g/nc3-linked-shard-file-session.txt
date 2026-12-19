@@ -1,0 +1,29 @@
+.................F.                                                      [100%]
+=================================== FAILURES ===================================
+__________ test_a_linked_shard_file_is_refused_once_at_session_start ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x109c8b070>
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-1108/test_a_linked_shard_file_is_re0')
+
+    def test_a_linked_shard_file_is_refused_once_at_session_start(monkeypatch, tmp_path):
+        """Review of CP8 C3 §5: a linked shard file, at any depth, is refused like a linked directory.
+    
+        ``compiler_receipt.pending_mo`` never stamps it, so every save of its
+        document would render natively; the compiler rewrites it only when the
+        shard's bytes change.
+        """
+        shards = tmp_path / 'build' / '.i18n_shards' / 'locale' / 'vi' / 'LC_MESSAGES'
+        (shards / 'section').mkdir(parents=True)
+        (shards / 'x.mo').write_bytes(b'regular')
+        real = tmp_path / 'elsewhere.mo'
+        real.write_bytes(b'linked')
+        linked = shards / 'section' / 'y.mo'
+        linked.symlink_to(real)
+>       assert _run(monkeypatch, tmp_path, (MIHR,), shards=shards) == f'{LINKED_SHARDS}: {linked}'
+E       AssertionError: assert None == 'Managed MIHR refuses a linked compiler shard: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-1108/test_a_linked_shard_file_is_re0/build/.i18n_shards/locale/vi/LC_MESSAGES/section/y.mo'
+E        +  where None = _run(<_pytest.monkeypatch.MonkeyPatch object at 0x109c8b070>, PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-1108/test_a_linked_shard_file_is_re0'), ('BF_LIVEHTML_MIHR',), shards=PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-1108/test_a_linked_shard_file_is_re0/build/.i18n_shards/locale/vi/LC_MESSAGES'))
+
+livehtml/test_live_validation.py:130: AssertionError
+=========================== short test summary info ============================
+FAILED livehtml/test_live_validation.py::test_a_linked_shard_file_is_refused_once_at_session_start
+1 failed, 18 passed in 0.22s

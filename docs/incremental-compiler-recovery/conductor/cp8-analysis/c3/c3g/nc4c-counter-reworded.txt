@@ -1,0 +1,46 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_the_benchmark_counts_the_mihr_outcome_lines_the_renderer_prints _____
+
+    def test_the_benchmark_counts_the_mihr_outcome_lines_the_renderer_prints():
+        """Review of CP8 C3 §7: the four MIHR outcome lines are one ``MihrOutcome`` for producer and counter.
+    
+        ``_child`` prints each outcome through its member, and
+        ``manual_warm_benchmark`` counts each member; neither spells a line out,
+        so a change of wording reaches both or neither.
+        """
+        import ast
+        import inspect
+    
+        import manual_warm_benchmark as benchmark
+        from translations import prewarmed_sphinx
+        from translations.mihr_keys import MihrOutcome
+    
+        def printed_outcomes(function):
+            """The ``MihrOutcome`` members at the head of the f-strings *function* prints."""
+            members = []
+            for node in ast.walk(ast.parse(inspect.getsource(function))):
+                is_print = isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'print'
+                if not (is_print and node.args and isinstance(node.args[0], ast.JoinedStr)):
+                    continue
+                head = node.args[0].values[0]
+                if isinstance(head, ast.FormattedValue) and isinstance(head.value, ast.Attribute):
+                    if getattr(head.value.value, 'id', None) == MihrOutcome.__name__:
+                        members.append(MihrOutcome[head.value.attr])
+            return members
+    
+        produced = printed_outcomes(prewarmed_sphinx._child)
+        assert sorted(produced) == sorted(MihrOutcome)
+>       assert set(benchmark.MIHR_OUTCOME_COUNTERS.values()) == set(MihrOutcome)
+E       AssertionError: assert {<MihrOutcome...e published'>} == {<MihrOutcome...e published'>}
+E         
+E         Extra items in the left set:
+E         'MIHR multi-document generation refused'
+E         Extra items in the right set:
+E         <MihrOutcome.DECLINED: 'MIHR multi-document generation declined'>
+E         Use -v to get more diff
+
+translations/test_prewarmed_sphinx.py:195: AssertionError
+=========================== short test summary info ============================
+FAILED translations/test_prewarmed_sphinx.py::test_the_benchmark_counts_the_mihr_outcome_lines_the_renderer_prints
+1 failed, 6 deselected in 0.21s

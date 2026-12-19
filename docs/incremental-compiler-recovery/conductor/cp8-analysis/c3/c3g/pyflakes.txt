@@ -1,0 +1,21 @@
+tests/translations/test_mihr_partial_pins.py:21:1: 'test_mihr_multidoc_native.markers' imported but unused
+tests/translations/test_mihr_partial_pins.py:21:1: 'test_mihr_multidoc_native.workspace' imported but unused
+tests/translations/test_mihr_partial_pins.py:24:1: 'test_mihr_partition.served' imported but unused
+tests/translations/test_mihr_partial_pins.py:30:13: redefinition of unused 'served' from line 24
+tests/translations/test_mihr_partial_pins.py:32:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:43:13: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:48:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:60:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:71:15: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:84:21: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:91:25: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:104:18: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:119:86: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:148:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:170:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:193:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:204:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:216:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:226:75: redefinition of unused 'served' from line 24
+tests/translations/test_mihr_partial_pins.py:227:5: redefinition of unused 'workspace' from line 21
+tests/translations/test_mihr_partial_pins.py:243:5: redefinition of unused 'workspace' from line 21

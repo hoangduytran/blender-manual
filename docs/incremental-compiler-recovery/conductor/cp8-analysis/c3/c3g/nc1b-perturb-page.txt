@@ -1,0 +1,102 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_one_document_publication_with_authoritative_git_equals_a_clean_native_build[paragraph-table] _
+
+workspace = <test_mihr_multidoc_native.NativeWorkspace testMethod=runTest>
+
+    @LOCATORS
+    def test_one_document_publication_with_authoritative_git_equals_a_clean_native_build(workspace):  # noqa: F811
+        """Review of CP8 C3 §2: a one-document PO save with authoritative environment Git, against native Sphinx.
+    
+        The Git-off equivalent is ``test_one_document_one_message_without_git_matches_native``.
+        Here the ticket of one page is published directly (exit 0; a decline
+        exits 84) and pinned in Git, with no environment pickle on disk. The
+        pinned environment is then materialized, and pages, doctrees, the search
+        index and every document's environment record equal what native Sphinx
+        renders from nothing, for each element locator.
+        """
+        store, native = git_workspace(workspace)
+        text = 'Một thông điệp duy nhất khi Git là nguồn chuẩn.'
+        compiled = workspace.change({DISTINCT[1]: text})
+        assert ticket(workspace.cfg).documents == ('z',)
+        workspace.render('git-direct')
+        assert multi_timings(workspace)['document_count'] == 1
+        assert not ticket(workspace.cfg).documents
+        pin = authority.read_pin(workspace.cfg)
+        assert pin is not None and not native.exists()
+        store.verify_authoritative(pin)
+        assert compiled.persist()
+        assert authority.prepare_native(workspace.cfg)
+        observed = published(workspace, native)
+        oracle = clean_native(workspace, native)
+>       assert observed == oracle
+E       assert {'html': {'x'...frag')]}, ...} == {'html': {'x'...frag')]}, ...}
+E         
+E         Omitting 5 identical items, use -vv to show
+E         Differing items:
+E         {'html': {'x': b'<!DOCTYPE html>\n\n<html lang="vi" data-content_root="./">\n  <head>\n    <meta charset="utf-8" />\n ...\x81n .\n      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.\n    </div>\n  </body>\n</html>'}} != {'html': {'x': b'<!DOCTYPE html>\n\n<html lang="vi" data-content_root="./">\n  <head>\n    <meta charset="utf-8" />\n ...\x81n .\n      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.\n    </div>\n  </body>\n</html>'}}
+E         Use -v to get more diff
+
+translations/test_mihr_partial_pins.py:143: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+NATIVE compiler elapsed=0.0076s smart_mo_compile: tier 4 (shard): wrote=4 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 4, "input_fingerprint": "f77213b5afb3d1a4be1293723482427077393740090dc5f7f5e65871d185a1ac", "language": "vi", "mutations": {"created": 4, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-dmzxr9uu/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+NATIVE compiler elapsed=0.0027s smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard) | COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "f77213b5afb3d1a4be1293723482427077393740090dc5f7f5e65871d185a1ac", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-dmzxr9uu/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "2e8e2559af61df5b3837bf694bf028062a7b64ccc51b017c529eb7aa30f0b05d", "language": "vi", "mutations": {"created": 0, "modified": 3, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-dmzxr9uu/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 2
+----------------------------- Captured stdout call -----------------------------
+COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "8ca8763fa9a5419f86ae8b9b7023c6916d04b650055e934f331b801e9285c2bf", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-dmzxr9uu/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 0, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 3
+MIHR Git environment complete pin materialized for vi
+MIHR Git environment complete pin materialized for vi
+_ test_one_document_publication_with_authoritative_git_equals_a_clean_native_build[markers] _
+
+workspace = <test_mihr_multidoc_native.NativeWorkspace testMethod=runTest>
+
+    @LOCATORS
+    def test_one_document_publication_with_authoritative_git_equals_a_clean_native_build(workspace):  # noqa: F811
+        """Review of CP8 C3 §2: a one-document PO save with authoritative environment Git, against native Sphinx.
+    
+        The Git-off equivalent is ``test_one_document_one_message_without_git_matches_native``.
+        Here the ticket of one page is published directly (exit 0; a decline
+        exits 84) and pinned in Git, with no environment pickle on disk. The
+        pinned environment is then materialized, and pages, doctrees, the search
+        index and every document's environment record equal what native Sphinx
+        renders from nothing, for each element locator.
+        """
+        store, native = git_workspace(workspace)
+        text = 'Một thông điệp duy nhất khi Git là nguồn chuẩn.'
+        compiled = workspace.change({DISTINCT[1]: text})
+        assert ticket(workspace.cfg).documents == ('z',)
+        workspace.render('git-direct')
+        assert multi_timings(workspace)['document_count'] == 1
+        assert not ticket(workspace.cfg).documents
+        pin = authority.read_pin(workspace.cfg)
+        assert pin is not None and not native.exists()
+        store.verify_authoritative(pin)
+        assert compiled.persist()
+        assert authority.prepare_native(workspace.cfg)
+        observed = published(workspace, native)
+        oracle = clean_native(workspace, native)
+>       assert observed == oracle
+E       assert {'html': {'x'...frag')]}, ...} == {'html': {'x'...frag')]}, ...}
+E         
+E         Omitting 5 identical items, use -vv to show
+E         Differing items:
+E         {'html': {'x': b'<!DOCTYPE html>\n\n<html lang="vi" data-content_root="./">\n  <head>\n    <meta charset="utf-8" />\n ...\x81n .\n      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.\n    </div>\n  </body>\n</html>'}} != {'html': {'x': b'<!DOCTYPE html>\n\n<html lang="vi" data-content_root="./">\n  <head>\n    <meta charset="utf-8" />\n ...\x81n .\n      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.0.\n    </div>\n  </body>\n</html>'}}
+E         Use -v to get more diff
+
+translations/test_mihr_partial_pins.py:143: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+NATIVE compiler elapsed=0.0042s smart_mo_compile: tier 4 (shard): wrote=4 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 4, "input_fingerprint": "f77213b5afb3d1a4be1293723482427077393740090dc5f7f5e65871d185a1ac", "language": "vi", "mutations": {"created": 4, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-2dj5it7d/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+NATIVE compiler elapsed=0.0024s smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard) | COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "f77213b5afb3d1a4be1293723482427077393740090dc5f7f5e65871d185a1ac", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-2dj5it7d/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "2e8e2559af61df5b3837bf694bf028062a7b64ccc51b017c529eb7aa30f0b05d", "language": "vi", "mutations": {"created": 0, "modified": 3, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-2dj5it7d/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 2
+----------------------------- Captured stdout call -----------------------------
+COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "8ca8763fa9a5419f86ae8b9b7023c6916d04b650055e934f331b801e9285c2bf", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-2dj5it7d/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 0, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 3
+MIHR Git environment complete pin materialized for vi
+MIHR Git environment complete pin materialized for vi
+=========================== short test summary info ============================
+FAILED translations/test_mihr_partial_pins.py::test_one_document_publication_with_authoritative_git_equals_a_clean_native_build[paragraph-table]
+FAILED translations/test_mihr_partial_pins.py::test_one_document_publication_with_authoritative_git_equals_a_clean_native_build[markers]
+2 failed, 11 deselected in 4.67s

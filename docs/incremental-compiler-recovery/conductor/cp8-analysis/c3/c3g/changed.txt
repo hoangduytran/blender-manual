@@ -1,0 +1,13 @@
+tests/architecture/test_architecture.py
+tests/livehtml/test_live_validation.py
+tests/manual_warm_benchmark.py
+tests/translations/test_incremental_compiler_native.py
+tests/translations/test_mihr_partial_pins.py
+tests/translations/test_prewarmed_sphinx.py
+tools/livehtml/watcher.py
+tools/translations/compiler_receipt.py
+tools/translations/incremental_compiler.py
+tools/translations/mihr_authoritative.py
+tools/translations/mihr_keys.py
+tools/translations/mihr_multi_proof.py
+tools/translations/prewarmed_sphinx.py

@@ -1,0 +1,78 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ IncrementalCompilerTests.test_linked_shard_file_still_compiles_natively_under_mihr _
+
+self = <test_incremental_compiler_native.IncrementalCompilerTests testMethod=test_linked_shard_file_still_compiles_natively_under_mihr>
+
+    def test_linked_shard_file_still_compiles_natively_under_mihr(self):
+        """Review of CP8 C3 §5: a linked shard file, like a linked shard directory, is not stamped, never fatal.
+    
+        The receipt stamps each pending document's shard when it opens
+        (``Receipt.pending_mo``). A shard that is itself a link used to raise
+        there, so every compile failed, the native one included. It is now
+        unproven like a shard under a linked directory: the compile completes
+        with the document pending and its stamp recovered, and the compiler's
+        own write replaces the link with a regular file.
+        """
+        shard = self.mo('x')
+        real = self.cfg.shard_lc_dir.parent / 'x-real.mo'
+        with patch.dict('os.environ', MIHR_FLAGS):
+            self.change('Pending before the link')
+            self.compile()
+            self.assertIn('x', self.receipt()[receipts.PENDING_MO])
+            for value in ('Linked shard', 'Linked shard again'):
+                shard.rename(real)
+                shard.symlink_to(real)
+                self.change(value)
+>               self.compile()
+
+translations/test_incremental_compiler_native.py:317: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+translations/test_gettext_identity_native.py:78: in compile
+    self.assertEqual(compiler._main_shard(self.cfg),0)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../tools/translations/smart_mo_compile.py:2002: in _main_shard
+    return _shard_locked_body(replace(config_record))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../tools/translations/smart_mo_compile.py:2025: in _shard_locked_body
+    with _receipt.transaction(config_record, baseline) as receipt:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:141: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+../tools/translations/compiler_receipt.py:638: in transaction
+    r = Receipt(cfg, old, warm=warm)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../tools/translations/compiler_receipt.py:422: in __init__
+    signatures = self.pending_mos(documents)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../tools/translations/compiler_receipt.py:475: in pending_mos
+    return {doc: signature for doc in sorted(documents) if (signature := self.pending_mo(doc)) is not None}
+                                                                         ^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <translations.compiler_receipt.Receipt object at 0x107fa74d0>
+document = 'x'
+
+    def pending_mo(self, document):
+        """The stamp of *document*'s MO shard (``durability.file_stamp`` as a list), or ``None``.
+    
+        ``None`` when the shard is absent, is a link, lies under a linked
+        directory or is not a regular file: such a shard is not stamped, so no
+        durable MIHR render can prove it (``MultiDocumentProof`` refuses it)
+        while the native compiler and render still complete (review of C3e
+        SF1, and of CP8 C3 §5 for a linked shard file). The watcher refuses a
+        linked shard directory or shard file at session start.
+        """
+        path = self.cfg.shard_lc_dir / (document + MO_SUFFIX)
+        if path.is_symlink():  # NC2: the raise before the fix
+>           raise RuntimeError(f'Linked compiler shard refused: {path}')
+E           RuntimeError: Linked compiler shard refused: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-wgj3brjb/build/.i18n_shards/locale/vi/LC_MESSAGES/x.mo
+
+../tools/translations/compiler_receipt.py:455: RuntimeError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0146s smart_mo_compile: tier 4 (shard): wrote=3 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "3c70749937e7212cab3c51cc2713e7f3a3c8a01977de7b67356b3de3c9156d33", "language": "vi", "mutations": {"created": 3, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-wgj3brjb/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+NATIVE compiler elapsed=0.0033s smart_mo_compile: tier 4 (shard): partial wrote=1 skipped=0 deleted=0 touched=0 msgids=1 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "67fb8cbd384ad37209b825a999dcc55e44b99d862c7e56b54a11e17bc2f8eb09", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-wgj3brjb/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+=========================== short test summary info ============================
+FAILED translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_linked_shard_file_still_compiles_natively_under_mihr
+1 failed, 29 deselected in 0.27s

@@ -1,0 +1,8 @@
+FAILED architecture/test_architecture.py::ArchitectureTests::test_a_no_unjustified_cycles
+FAILED architecture/test_architecture.py::ArchitectureTests::test_d_f_durability_locking_and_git
+FAILED architecture/test_architecture.py::ArchitectureTests::test_g_switches
+FAILED architecture/test_architecture.py::ArchitectureTests::test_graph_is_complete
+FAILED architecture/test_architecture.py::NegativeControls::test_a_a_retired_module_imported_again_fails
+FAILED architecture/test_architecture.py::NegativeControls::test_a_planted_cycles_fail_on_the_real_tree
+FAILED architecture/test_architecture.py::NegativeControls::test_f_a_new_runner_in_an_excepted_module_fails
+FAILED architecture/test_architecture.py::NegativeControls::test_g_the_c3e_lane_switches_are_retired
