@@ -1,0 +1,4 @@
+interface/selecting.html: FAILED
+searchindex.js: FAILED
+searchindex.pkl.gz: FAILED
+shasum: WARNING: 3 computed checksums did NOT match

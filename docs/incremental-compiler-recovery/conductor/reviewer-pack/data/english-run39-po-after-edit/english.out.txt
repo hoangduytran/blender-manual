@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/english_edit.py", line 339, in <module>
+    main()
+    ~~~~^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/english_edit.py", line 330, in main
+    rows.append(tool.round(index))
+                ~~~~~~~~~~^^^^^^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/english_edit.py", line 253, in round
+    catalogue = dict(edit=self.soak.round(index, ('vi', 'fr')))
+                          ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/soak.py", line 308, in round
+    raise RuntimeError(f'round {index} {lang}: pages lack {missing[:2]}') from None
+RuntimeError: round 0 vi: pages lack ['interface/selecting']

@@ -215,7 +215,9 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
     tmp = Path(stream.name)
     try:
         with stream:
-            with gzip.GzipFile(filename="", fileobj=stream, mode="wb", compresslevel=6) as fh:
+            # mtime=0: the same records give the same bytes (no header timestamp), so a
+            # rewritten index can be compared with a clean build byte for byte.
+            with gzip.GzipFile(filename="", fileobj=stream, mode="wb", compresslevel=6, mtime=0) as fh:
                 pickle.dump(records, fh, protocol=pickle.HIGHEST_PROTOCOL)
             stream.flush()
             sync_fd(stream.fileno())

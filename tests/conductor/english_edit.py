@@ -189,6 +189,19 @@ class EnglishEdit:
                     first_still_found=bool(self.soak.served_places('en', token)),
                     first_still_served=self.served('en', token))
 
+    def catalogue_round(self, index: int) -> dict:
+        """One vi and fr catalogue save (or its restore) of another page's messages.
+
+        Not the edited page: its changed paragraph's message no longer exists
+        in the source, so a translation of it would not be shown.
+        """
+        pages = self.soak.pages
+        self.soak.pages = [self.opts.po_page]
+        try:
+            return self.soak.round(index, ('vi', 'fr'))
+        finally:
+            self.soak.pages = pages
+
     def round(self, index: int) -> dict:
         token = f'enedit{index:04d}x'
         offset = len(self.soak.text())
@@ -245,6 +258,12 @@ class EnglishEdit:
         self.soak.served_places('en', token)
         found['idle_request_ms'] = round((time.monotonic() - asked) * 1000, 1)
         two = self.second_page(index, token) if self.second is not None else {}
+        catalogue = None
+        if self.opts.po_after:
+            # A translator's save while the English edit is current (review of
+            # 671b9d2c): under authoritative Git it renders from the edit pin,
+            # never from a fresh environment.
+            catalogue = dict(edit=self.catalogue_round(index))
         baselines = None
         if self.opts.baseline_wait and index == self.opts.rounds - 1:
             # The edit stays saved while LiveHTML is idle: each language's
@@ -263,7 +282,12 @@ class EnglishEdit:
                     and time.monotonic() - restored < 120:
                 time.sleep(.01)
             self.soak.wait(self.soak.idle, 300, f'round {index} restore idle')
-        return dict(round=index, visible_ms=visible, find_ms=found, **two, killed=killed,
+        if catalogue is not None:
+            catalogue['restore'] = self.catalogue_round(index)
+            text = self.soak.text()[offset:]
+            catalogue.update(fresh_builds=text.count('requires a fresh native build'),
+                             edit_pins=re.findall(r'MIHR Git environment (edit pin(?: base)?) materialized for (\w+)', text))
+        return dict(round=index, visible_ms=visible, find_ms=found, **two, killed=killed, catalogue=catalogue,
                     published=re.findall(r'MIHR English edit published (\w+)', log),
                     order=sequence(log), baselines=baselines,
                     renders=re.findall(r'STAGE6 render acknowledged (\w+)', log),
@@ -279,6 +303,9 @@ class EnglishEdit:
             for page in (self.first, self.second):
                 if page is not None:
                     page.restore()
+            # Catalogues a --po-after round left edited (a failed round).
+            for lang in sorted(self.soak.modified):
+                self.soak.write_po(lang, self.soak.original[lang])
             self.soak.events.close()
 
 
@@ -289,6 +316,9 @@ def main() -> None:
     parser.add_argument('out', type=Path)
     parser.add_argument('--page', required=True)
     parser.add_argument('--second', help='a second page, edited while the first stays edited')
+    parser.add_argument('--po-after', action='store_true',
+                        help='save vi and fr catalogues while the English edit is current, then restore them')
+    parser.add_argument('--po-page', default='interface/undo_redo', help='the page whose messages --po-after edits')
     parser.add_argument('--restart-kill', action='store_true',
                         help='in the last round, SIGKILL LiveHTML during the English publication and start it again')
     parser.add_argument('--kill-before-find', metavar='LANG',
@@ -305,7 +335,7 @@ def main() -> None:
     parser.add_argument('--workloads', type=Path, required=True)
     harness.add_lane_options(parser)
     opts = parser.parse_args()
-    opts.per_page = 0
+    opts.per_page, opts.rotate = 1, 0  # one message per catalogue save (--po-after)
     if not any((opts.checkout / name).is_file() for name in ('.conductor-soak-owned', '.reduced-manual-owned')):
         raise SystemExit('Refusing to run outside a marked disposable soak checkout')
     opts.out.mkdir(parents=True, exist_ok=True)

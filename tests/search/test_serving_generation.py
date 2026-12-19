@@ -764,3 +764,13 @@ def test_dom_endpoints_are_absent_without_opt_in(tmp_path):
         status, generation, body = client.get("/vi/shapes.html")
         assert status == 200 and generation and b"/__livereload" in body
         assert b"__manual_dom" not in body
+
+
+def test_the_same_records_write_the_same_bytes(tmp_path):
+    """No gzip header timestamp: a rewritten index equals a clean build's byte for byte (run40)."""
+    records = [record("Resident page.", "Trang thường trú.", "vi")]
+    first, second = tmp_path / "a" / SEARCH_INDEX_FILENAME, tmp_path / "b" / SEARCH_INDEX_FILENAME
+    write_index(records, first)
+    sleep(1.1)  # gzip header times have a one-second resolution
+    write_index(records, second)
+    assert first.read_bytes() == second.read_bytes()
