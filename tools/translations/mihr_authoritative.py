@@ -1,32 +1,32 @@
-"""Reconcile one qualified translation paragraph without a native page build."""
+"""The native baseline and checks that MIHR's direct publication shares.
 
-from dataclasses import asdict, replace
+What a direct publication may assume of native Sphinx: the supported
+extensions and listeners (``_supported``), the native baseline of a proven
+render (:func:`native_baseline`, :func:`baseline_current`), the translated
+doctree leaves (:func:`replace_leaves`), the page's native search terms
+(:func:`index_terms`) and the REPEAT records (:func:`repeat_unchanged`,
+:func:`verified_repeat`). The multi-document lane (``mihr_multi_proof``,
+``mihr_multi_render``) and English edits (``mihr_english``) use them.
+"""
+
 from enum import StrEnum
-import io
-import json
 from pathlib import Path
 import pickle
-import resource
 import threading
-import time
 import weakref
 
 from docutils import nodes
 from docutils.utils import DependencyList, new_document
-from sphinx.search import IndexBuilder, js_index
+from sphinx.search import IndexBuilder
 from sphinx.transforms.i18n import _NodeUpdater
 from translations.mihr_parse import translated_paragraph, translating
 from sphinx.util.docutils import LoggingReporter
 from sphinx.util.i18n import format_date
 
 from common.constants import HTML_SUFFIX, ManualExtension, RepeatableEnv
-from common.durability import FileVersion, file_version, replace_file, sync_directory
+from common.durability import file_version
 from translations.compiler_receipt import safe_slug
-from translations.mihr_keys import (
-    MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, BaseKey, SearchIndexKey, InputKey, NativeBaseline, OutputKey,
-    ProofKey, TimingMetric, elapsed_ms,
-)
-from translations.mihr_reconciliation import _inputs, _source_names, source_versions
+from translations.mihr_keys import NATIVE_INDEX, SearchIndexKey, NativeBaseline
 
 
 class _PreviewExtension(StrEnum):
@@ -265,80 +265,6 @@ def index_terms(app, doc, tree, frozen):
     return indexer.get_terms({doc: 0})
 
 
-def _posting_holds(offsets, position) -> bool:
-    """Whether a search-index posting (one position or a list of them) names *position*."""
-    return offsets == position or (isinstance(offsets, list) and position in offsets)
-
-
-def _index_data(app, doc, tree, stream):
-    """Replace only the changed document's native body terms."""
-    frozen = js_index.load(stream)
-    position = frozen[SearchIndexKey.DOCNAMES].index(doc)
-    terms, title_terms = index_terms(app, doc, tree, frozen)
-    prior_titles = {term for term, offsets in frozen[SearchIndexKey.TITLE_TERMS].items() if _posting_holds(offsets, position)}
-    if prior_titles != title_terms.keys():
-        raise ValueError('Direct MIHR would change native search title terms')
-
-    body_terms = frozen[SearchIndexKey.TERMS]
-    changed = False
-    # A word no page holds any more is removed, as in a clean build (native
-    # incremental Sphinx leaves ``[]``; ``native_index_entries`` drops it).
-    only_here = [term for term, offsets in body_terms.items() if offsets == position and term not in terms]
-    for term in only_here:
-        del body_terms[term]
-        changed = True
-    for term, offsets in body_terms.items():
-        if term in terms:
-            continue
-        if isinstance(offsets, list) and position in offsets:
-            offsets = [offset for offset in offsets if offset != position]
-            body_terms[term] = offsets[0] if len(offsets) == 1 else offsets
-            changed = True
-    for term in terms:
-        offsets = body_terms.get(term)
-        is_unposted = offsets is None or offsets == []
-        if is_unposted:
-            body_terms[term] = position
-            changed = True
-        elif isinstance(offsets, list):
-            if position not in offsets:
-                body_terms[term] = sorted([*offsets, position])
-                changed = True
-        elif offsets != position:
-            body_terms[term] = sorted([offsets, position])
-            changed = True
-    return js_index.dumps(frozen).encode('utf-8') if changed else None
-
-
-def _write_owned(path, before, write):
-    """Atomically replace an owned output whose old version is known.
-
-    Parameters:
-        path: the output (doctree, environment pickle or native search index).
-        before: its :func:`~common.durability.file_version` when the proof was made.
-        write: writes the new content to the open binary stream.
-
-    Returns:
-        The new file version.
-
-    Raises:
-        RuntimeError: the output changed while preparing (before writing) or
-            before publication (between the sync and the rename); it is left as it was.
-        OSError: from writing, syncing or renaming (the temporary is removed).
-
-    Side effects:
-        The data is synced and the file keeps its permission bits; the directory
-        is not synced here (``publish_authoritative`` syncs every output directory).
-    """
-    if file_version(path) != before:
-        raise RuntimeError(f'MIHR output changed while preparing {path}')
-    is_replaced = replace_file(path, write, sync_parent=False, permissions=path.stat().st_mode & PERMISSION_BITS,
-                               prefix='.' + path.name + '.', before_replace=lambda: file_version(path) == before)
-    if not is_replaced:
-        raise RuntimeError(f'MIHR output changed before publication: {path}')
-    return file_version(path)
-
-
 def pickle_doctree(tree, stream):
     # Use the on-disk representation from Sphinx 9.1 Builder.write_doctree.
     tree.reporter = None
@@ -412,109 +338,3 @@ def gains_reading_hint(node):
     probe = node.deepcopy()
     mark_document(probe)
     return _has_marker(probe)
-
-
-def _read_after(version, read_time: int) -> bool:
-    """Whether a file version was written after *read_time* (microseconds, as ``env.all_docs``)."""
-    return FileVersion(*version).mtime_ns // NS_PER_US > read_time
-
-
-def _proof_still_current(app, proof, after, direct) -> bool:
-    """Whether inputs, sources, published files and the baseline are still the ones just written.
-
-    Checked in turn: a later check may raise when an earlier one already failed.
-    """
-    if proof.inputs != _inputs(proof.cfg, proof.ticket):
-        return False
-    if proof.sources != source_versions(proof.cfg.srcdir, _source_names(app, proof.cfg, proof.doc)):
-        return False
-    if after != {key: file_version(path) for key, path in proof.outputs.items()}:
-        return False
-    return baseline_current(app, direct)
-
-
-def reconcile_fragment(app, fragment, directory):
-    """Complete document-owned artifacts while the compiler ticket is pending."""
-    start = time.perf_counter()
-    cpu = time.process_time()
-    stored_baseline = (fragment.base or {}).get(BaseKey.DIRECT)
-    proof, env = fragment.proof, app.env
-    is_root_document = proof.doc == app.config.root_doc
-    if is_root_document or not baseline_current(app, stored_baseline):
-        return False
-    baseline = NativeBaseline.from_dict(stored_baseline)
-    update = fragment.prepare_authoritative()
-    if update is None or not replace_leaves(app, update, fragment.source, proof.doc):
-        return False
-    read_time = time.time_ns() // NS_PER_US
-    has_newer_input = any(_read_after(version, read_time)
-                          for version in (*proof.sources.values(), proof.inputs[InputKey.MO]))
-    if has_newer_input:
-        return False
-    if has_repeat_extension(app):
-        adds_reading_hint = any(gains_reading_hint(node) for node, _ in update.replacements)
-        if adds_reading_hint:
-            return False
-    if not repeat_unchanged(app, proof.doc, update.doctree):
-        return False
-    if not fragment.publish_page(update.body):
-        return False
-    html_ready = time.perf_counter()
-
-    doctree_stream = io.BytesIO()
-    pickle_doctree(update.doctree, doctree_stream)
-    doctree_bytes = doctree_stream.getvalue()
-    # Native Find publication is independent. Keep Sphinx's shipped search
-    # index coherent as well, by recalculating only this document's body terms.
-    after = {OutputKey.HTML.value: fragment.published[0]}
-    index = index_data = None
-    index_path = Path(app.outdir) / NATIVE_INDEX
-    if baseline.index is not None:
-        with index_path.open(encoding='utf-8') as stream:
-            index_data = _index_data(app, proof.doc, update.doctree, stream)
-        index = baseline.index if index_data is None else _write_owned(
-            index_path, baseline.index, lambda out: out.write(index_data))
-    index_ready = time.perf_counter()
-    after[OutputKey.DOCTREE.value] = _write_owned(proof.outputs[OutputKey.DOCTREE], proof.before[OutputKey.DOCTREE],
-                                                  lambda out: out.write(doctree_bytes))
-    env.all_docs[proof.doc] = read_time
-    env._pickled_doctree_cache.pop(proof.doc, None)
-    env._write_doc_doctree_cache.pop(proof.doc, None)
-    env.__dict__.pop(MASTER_DOCTREE_CACHE, None)
-    env_started = time.perf_counter()
-    after[OutputKey.ENVIRONMENT.value] = _write_owned(
-        proof.outputs[OutputKey.ENVIRONMENT], proof.before[OutputKey.ENVIRONMENT],
-        lambda out: pickle.dump(env, out, pickle.HIGHEST_PROTOCOL))
-    env_ready = time.perf_counter()
-
-    for parent in {path.parent for path in proof.outputs.values()} | {index_path.parent}:
-        sync_directory(parent)
-    direct = replace(baseline, index=index).to_dict()
-    if not _proof_still_current(app, proof, after, direct):
-        raise RuntimeError('Inputs or durable files changed during authoritative MIHR')
-    proof.file.write_text(json.dumps({
-        ProofKey.TICKET: asdict(proof.ticket), ProofKey.INPUTS: proof.inputs, ProofKey.SOURCES: proof.sources,
-        ProofKey.OUTPUTS: after, ProofKey.DEPENDENT_HTML: baseline.dependent_html,
-        ProofKey.NATIVE_INDEX: index, ProofKey.QA: baseline.qa,
-        ProofKey.FRAGMENT_BASE: fragment.seed(after, direct=direct, authoritative=True,
-                                              paragraphs=update.paragraphs),
-    }), encoding='utf-8')
-    (directory / '0').touch()
-    finished = time.perf_counter()
-    usage = resource.getrusage(resource.RUSAGE_SELF)
-    print('MIHR authoritative timings ' + json.dumps({
-        TimingMetric.FRAGMENT_COUNT: len(update.replacements),
-        TimingMetric.NODE_UPDATE_COUNT: len(update.replacements),
-        TimingMetric.HTML_PUBLICATION_COUNT: 1,
-        TimingMetric.DOCTREE_WRITE_COUNT: 1,
-        TimingMetric.ENVIRONMENT_SERIALIZATION_COUNT: 1,
-        TimingMetric.NATIVE_INDEX_UPDATE_COUNT: int(index_data is not None),
-        TimingMetric.PREPARE_AND_PUBLISH_MS: elapsed_ms(html_ready - start),
-        TimingMetric.DOCTREE_PREPARATION_AND_NATIVE_SEARCH_MS: elapsed_ms(index_ready - html_ready),
-        TimingMetric.DOCTREE_WRITE_MS: elapsed_ms(env_started - index_ready),
-        TimingMetric.ENVIRONMENT_MS: elapsed_ms(env_ready - env_started),
-        TimingMetric.VERIFY_MS: elapsed_ms(finished - env_ready),
-        TimingMetric.CPU_MS: elapsed_ms(time.process_time() - cpu),
-        TimingMetric.PEAK_RSS_OS_UNITS: usage.ru_maxrss,
-    }), flush=True)
-    return True

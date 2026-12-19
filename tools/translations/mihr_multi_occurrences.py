@@ -1,27 +1,49 @@
 """Native-owned paragraph occurrences for a multi-document render ticket."""
 
 from collections import defaultdict
+from dataclasses import dataclass
 from gettext import GNUTranslations
 import os
+import re
 
 from docutils import nodes
 from sphinx.util.nodes import extract_messages
 
 from common.constants import ENV_FLAG_ON, ENV_MIHR_MARKERS
 from translations.mihr_keys import TRANSLATED_ATTRIBUTE
-from translations.mihr_fragment import FragmentUpdate
 from translations.mihr_parse import occurrence_copy, parsed_once
 from translations.mihr_paragraph_group import (
-    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, _PARAGRAPH, has_inline, is_marked_paragraph, is_plain_paragraph,
+    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, has_inline, is_marked_paragraph, is_plain_paragraph,
     is_message, node_source,
     render_paragraph, source_message,
 )
 
 
+# Safe fragments contain one Text node. Native HTML escapes literal angle brackets.
+_PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 # Source files whose paragraphs a translation may change in place.
 _PARAGRAPH_SOURCE_SUFFIXES = ('.rst', '.frag', '.inc', '.txt')
 # A stored occurrence row: [source, line, before_text, start, end].
 _OCCURRENCE_ROW_FIELDS = 5
+
+
+@dataclass(frozen=True)
+class FragmentUpdate:
+    """One document's prepared direct publication (:func:`prepare_document`).
+
+    Attributes:
+        doctree: the stored doctree with the translated nodes replaced.
+        body: the complete new HTML page.
+        replacements: each replaced node with its new node.
+        paragraphs: the document's occurrence table moved to the new page offsets.
+        browser: the live-DOM patch of the page, or ``None`` when none was asked for.
+    """
+
+    doctree: nodes.document
+    body: bytes
+    replacements: tuple[tuple[nodes.paragraph, nodes.paragraph], ...]
+    paragraphs: dict | None = None
+    browser: dict | None = None
 
 
 def _markers():

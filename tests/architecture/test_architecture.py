@@ -99,8 +99,6 @@ _ROOT = 'composition root (launcher, watcher)'
 # leaves the runtime graph acyclic
 # (report-cycles-ab537aa5.md §4). Start: 35842e5f9.
 ALLOWED_FEEDBACK_EDGES = {
-    (T + 'mihr_reconciliation', T + 'mihr_authoritative'): ({FUNCTION}, {'native_baseline'}, Entry(
-        _MIHR, 'C3', 'ReconciliationProof.finish -> native_baseline: single-document proof (retired)')),
     (T + 'pending_invalidations', T + 'compiler_receipt'): (
         {FUNCTION}, {'CACHE_DEFERRED', 'read_previous', 'receipt_path'}, Entry(
         _COMPILER, 'C5', 'receipt read/rewrite inside pending; receipt I/O belongs to compiler_receipt')),
@@ -109,8 +107,6 @@ ALLOWED_FEEDBACK_EDGES = {
         _COMPILER, 'C5', 'pin constants and edit-pin rules inside pending; they belong to environment_authority')),
     (T + 'compiler_receipt', T + 'environment_authority'): ({FUNCTION}, {'RECEIPT_COMPLETED', 'RECEIPT_PIN'}, Entry(
         _COMPILER, 'C5', 'RECEIPT_PIN/RECEIPT_COMPLETED are receipt field names; move to compiler_keys')),
-    (T + 'environment_authority', T + 'mihr_reconciliation'): ({FUNCTION}, {'source_versions'}, Entry(
-        _COMPILER, 'C5', 'source_versions is pin evidence; move to environment_authority')),
     (T + 'smart_mo_compile', 'incremental_build.document_removals'): ({FUNCTION}, {'unlink_artifact'}, Entry(
         _COMPILER, 'C5', 'unlink_artifact is a no-follow durable unlink; move to common.durability')),
     ('incremental_build.document_removals', 'ext.i18n_shards'): ({FUNCTION}, {'_record_page_writes'}, Entry(
@@ -126,76 +122,48 @@ ALLOWED_FEEDBACK_EDGES = {
 }
 # Every runtime edge between two modules of one cycle (SCC), with its kinds ('top+function': both).
 # A new edge inside a cycle, a module joining one, or a kind gained (function -> top) fails.
+_COMPILER_KNOT = Entry(_COMPILER, 'C5', 'the 3-module compiler knot (receipt, pending state, environment pins) '
+                       'left after C3 retired the single-document lane; C5 makes the ownership moves '
+                       '(report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
 _KNOT = Entry(_COMPILER + ', ' + _MIHR, 'C5',
-              'the 21-module compiler/MIHR knot: C3 retires the single-document lane, C5 makes the ownership moves '
-              '(report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
+              'the 14-module MIHR/extension knot left after C3 retired the single-document lane; C5 makes the '
+              'ownership moves (report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
 _COMPOSITION = Entry(_ROOT, 'C5', 'resource modules reaching back into the watcher and launcher (edges C9, C10)')
 CYCLE_EDGES = {
-    # SCC of 21 modules, 61 edges
-    ('ext.i18n_shards', T + 'compiler_receipt'): ('function', _KNOT),
+    # SCC of 3 modules, 6 edges
+    (T + 'compiler_receipt', T + 'environment_authority'): ('function', _COMPILER_KNOT),
+    (T + 'compiler_receipt', T + 'pending_invalidations'): ('top', _COMPILER_KNOT),
+    (T + 'environment_authority', T + 'compiler_receipt'): ('function', _COMPILER_KNOT),
+    (T + 'environment_authority', T + 'pending_invalidations'): ('function', _COMPILER_KNOT),
+    (T + 'pending_invalidations', T + 'compiler_receipt'): ('function', _COMPILER_KNOT),
+    (T + 'pending_invalidations', T + 'environment_authority'): ('function', _COMPILER_KNOT),
+    # SCC of 14 modules, 23 edges
     ('ext.i18n_shards', T + 'mihr_multi_proof'): ('function', _KNOT),
-    ('ext.i18n_shards', T + 'pending_invalidations'): ('function', _KNOT),
     ('ext.i18n_shards', T + 'render_acknowledgement'): ('function', _KNOT),
     ('ext.i18n_shards', T + 'smart_mo_compile'): ('function', _KNOT),
     ('incremental_build.document_removals', 'ext.i18n_shards'): ('function', _KNOT),
     ('incremental_build.document_removals', 'resources.managed_sphinx_hook'): ('function', _KNOT),
     ('incremental_build.tracked_documents', 'incremental_build.warm_start'): ('function', _KNOT),
-    ('incremental_build.warm_start', T + 'pending_invalidations'): ('function', _KNOT),
     ('incremental_build.warm_start', T + 'smart_mo_compile'): ('function', _KNOT),
     ('livehtml.serving', 'search.resident_index'): ('function', _KNOT),
-    ('livehtml.serving', T + 'compiler_receipt'): ('function', _KNOT),
-    ('livehtml.serving', T + 'compiler_recovery'): ('function', _KNOT),
-    ('livehtml.serving', T + 'pending_invalidations'): ('function', _KNOT),
     ('livehtml.serving', T + 'smart_mo_compile'): ('function', _KNOT),
     ('resources.managed_sphinx_hook', 'incremental_build.tracked_documents'): ('function', _KNOT),
-    ('search.index_builder', T + 'compiler_receipt'): ('function', _KNOT),
-    ('search.index_builder', T + 'compiler_recovery'): ('function', _KNOT),
-    ('search.index_builder', T + 'pending_invalidations'): ('function', _KNOT),
     ('search.index_builder', T + 'smart_mo_compile'): ('function', _KNOT),
     ('search.index_searcher', 'search.index_builder'): ('function', _KNOT),
     ('search.resident_index', 'search.index_builder'): ('top', _KNOT),
     ('search.resident_index', 'search.index_searcher'): ('top', _KNOT),
-    (T + 'compiler_receipt', T + 'environment_authority'): ('function', _KNOT),
-    (T + 'compiler_receipt', T + 'pending_invalidations'): ('top', _KNOT),
-    (T + 'compiler_recovery', T + 'compiler_receipt'): ('top', _KNOT),
-    (T + 'compiler_recovery', T + 'pending_invalidations'): ('top', _KNOT),
-    (T + 'environment_authority', T + 'compiler_receipt'): ('function', _KNOT),
-    (T + 'environment_authority', T + 'mihr_reconciliation'): ('function', _KNOT),
-    (T + 'environment_authority', T + 'pending_invalidations'): ('function', _KNOT),
     (T + 'mihr_authoritative', 'incremental_build.document_removals'): ('function', _KNOT),
-    (T + 'mihr_authoritative', T + 'compiler_receipt'): ('top', _KNOT),
-    (T + 'mihr_authoritative', T + 'mihr_reconciliation'): ('top', _KNOT),
-    (T + 'mihr_fragment', T + 'mihr_reconciliation'): ('top', _KNOT),
-    (T + 'mihr_multi_occurrences', T + 'mihr_fragment'): ('top', _KNOT),
-    (T + 'mihr_multi_proof', T + 'compiler_receipt'): ('top', _KNOT),
-    (T + 'mihr_multi_proof', T + 'environment_authority'): ('top', _KNOT),
     (T + 'mihr_multi_proof', T + 'mihr_authoritative'): ('top', _KNOT),
-    (T + 'mihr_multi_proof', T + 'mihr_multi_occurrences'): ('function+top', _KNOT),
-    (T + 'mihr_multi_proof', T + 'mihr_reconciliation'): ('top', _KNOT),
-    (T + 'mihr_multi_proof', T + 'pending_invalidations'): ('top', _KNOT),
     (T + 'mihr_multi_render', 'livehtml.serving'): ('top', _KNOT),
-    (T + 'mihr_multi_render', T + 'environment_authority'): ('top', _KNOT),
     (T + 'mihr_multi_render', T + 'mihr_authoritative'): ('top', _KNOT),
-    (T + 'mihr_multi_render', T + 'mihr_multi_occurrences'): ('function+top', _KNOT),
     (T + 'mihr_multi_render', T + 'mihr_multi_proof'): ('top', _KNOT),
-    (T + 'mihr_multi_render', T + 'pending_invalidations'): ('top', _KNOT),
-    (T + 'mihr_reconciliation', T + 'compiler_receipt'): ('top', _KNOT),
-    (T + 'mihr_reconciliation', T + 'mihr_authoritative'): ('function', _KNOT),
-    (T + 'mihr_reconciliation', T + 'pending_invalidations'): ('top', _KNOT),
-    (T + 'pending_invalidations', T + 'compiler_receipt'): ('function', _KNOT),
-    (T + 'pending_invalidations', T + 'environment_authority'): ('function', _KNOT),
-    (T + 'render_acknowledgement', T + 'environment_authority'): ('function', _KNOT),
     (T + 'render_acknowledgement', T + 'mihr_multi_proof'): ('function', Entry('C5', 'C5',
         'CP8 C3c moved acknowledge_reconciled to its owner mihr_multi_proof (multi-only); the acknowledgement '
         'imports it at function level, pointing down, in place of its mihr_reconciliation import (R2); '
         'it leaves with the C5 knot')),
     (T + 'render_acknowledgement', T + 'mihr_multi_render'): ('function', _KNOT),
-    (T + 'render_acknowledgement', T + 'mihr_reconciliation'): ('top', _KNOT),
-    (T + 'render_acknowledgement', T + 'pending_invalidations'): ('function+top', _KNOT),
     (T + 'render_acknowledgement', T + 'smart_mo_compile'): ('function', _KNOT),
     (T + 'smart_mo_compile', 'incremental_build.document_removals'): ('function', _KNOT),
-    (T + 'smart_mo_compile', T + 'compiler_receipt'): ('top', _KNOT),
-    (T + 'smart_mo_compile', T + 'compiler_recovery'): ('function', _KNOT),
     # SCC of 4 modules, 7 edges
     ('launcher', 'livehtml.watcher'): ('function', _COMPOSITION),
     ('launcher', 'resources.managed_command'): ('function', _COMPOSITION),
@@ -242,7 +210,6 @@ _TEST_PACKAGES = {'tests', 'conftest'}
 
 # ---------------------------------------------------------------- c. private names
 # (importer, owner module, name) -> entry. Fix: a public, documented name in the owner.
-_LANE = Entry(_MIHR, 'C3', 'single-document reconciliation internals; go with the retired lane')
 _COMPILER_INTERNALS = Entry('compiler (smart_mo_compile)', 'C5',
                             'incremental_compiler reuses the full compiler internals; publish them as its API')
 _SEARCH = Entry('search', 'C5', 'search helpers shared between search modules; make them public in their owner')
@@ -263,12 +230,8 @@ PRIVATE_BASELINE = {
         '_partial_cache_inputs', '_msgstr_of', '_existing_shard_slugs', '_read_cache', '_index_messages_by_id',
         '_build_msgid_to_docs', '_is_effective_translation', '_msgid_of', '_shard_target_path', '_build_doc_shard',
         '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_write_shard_if_changed', '_rst_path_for_slug')},
-    (T + 'mihr_authoritative', T + 'mihr_reconciliation', '_inputs'): _LANE,
-    (T + 'mihr_authoritative', T + 'mihr_reconciliation', '_source_names'): _LANE,
     (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'): _MIHR_PRIVATE,
     (T + 'mihr_authoritative', 'ext.reading_hint_metadata', '_has_marker'): _MIHR_PRIVATE,
-    (T + 'mihr_fragment', T + 'mihr_reconciliation', '_inputs'): _LANE,
-    (T + 'mihr_multi_occurrences', T + 'mihr_paragraph_group', '_PARAGRAPH'): _MIHR_PRIVATE,
     (T + 'mihr_multi_occurrences', T + 'mihr_marker_render', '_render'): _MIHR_PRIVATE,
 }
 
@@ -318,12 +281,6 @@ RENAMES = {
     T + 'mihr_multi_render::_publish': (NOT_SYNCED_HERE, Entry(
         _MIHR, PERMANENT + 'while pages publish as one batch',
         'data synced by _write_stage/_sync; the caller syncs each directory (sync_directory)')),
-    T + 'mihr_authoritative::_write_owned': (NOT_SYNCED_HERE, Entry(
-        _MIHR, PERMANENT + 'while outputs publish as one batch',
-        'replace_file(sync_parent=False); publish_authoritative syncs every output directory before verification')),
-    T + 'mihr_fragment::FragmentRender.publish_page': (NOT_SYNCED_HERE, Entry(
-        _MIHR, PERMANENT + 'while outputs publish as one batch',
-        'early fragment page, replace_file(sync_parent=False); publish_authoritative syncs its directory')),
     T + 'prewarmed_sphinx::_atomic_target_page.handle_page': (NOT_SYNCED_HERE, Entry(
         _MIHR, PERMANENT + 'while Sphinx writes pages by path',
         "Sphinx writes the staged page by path; NativeProof.finish syncs each page's directory")),
@@ -402,8 +359,8 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
-    'ALLOWED_FEEDBACK_EDGES': 11, 'CYCLE_EDGES': 68, 'ALLOWED_FORWARDING': 6, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 29, 'RENAMES': 26, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'ALLOWED_FEEDBACK_EDGES': 9, 'CYCLE_EDGES': 36, 'ALLOWED_FORWARDING': 6, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 25, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }
 
@@ -1148,9 +1105,13 @@ class NegativeControls(unittest.TestCase):
                 ({'tools/common/durability.py': '+\n\ndef _planted():\n'
                                                 '    from translations.compiler_receipt import receipt_path\n'},
                  'Unlisted runtime import cycle'),
-                ({'tools/translations/mihr_reconciliation.py': '+\n\ndef _planted():\n'
-                                                               '    from translations import environment_authority\n'},
+                ({'tools/translations/mihr_multi_proof.py': '+\n\ndef _planted():\n'
+                                                            '    from translations import render_acknowledgement\n'},
                  'New import inside a cycle'),
+                # The reciprocal edge C3 retired: mihr_reconciliation is no longer on a cycle.
+                ({'tools/translations/mihr_reconciliation.py': '+\n\ndef _planted():\n'
+                                                               '    from translations import mihr_multi_proof\n'},
+                 'Unlisted runtime import cycle'),
                 ({'tools/incremental_build/document_removals.py': '+\nfrom translations import smart_mo_compile\n'},
                  'New import inside a cycle'),
                 ({'tools/translations/pending_invalidations.py':

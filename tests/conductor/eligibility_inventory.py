@@ -22,7 +22,9 @@ English doctrees are searched for its gettext occurrences (Sphinx's own
 
 ``eligible_now`` reproduces the static part of the rule in
 ``translations.mihr_paragraph_group`` (``is_message``, ``is_plain_paragraph``,
-the single-line capture of ``capture_source``); the rendered-fragment check
+the single-line capture of ``capture_source``, retired in CP8 C3d with the
+single-document lane; the multi lane captures with
+``mihr_multi_occurrences.capture_occurrences``); the rendered-fragment check
 (exact ``<p>`` in the page) is runtime evidence and is reported separately by
 ``reduced_workloads.py --baseline``.
 

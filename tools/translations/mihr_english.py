@@ -100,7 +100,12 @@ class EnvironmentEdit:
             raise Refused(f'No edit pin can be recorded: {exc}') from exc
 
     def sources(self, source: Path) -> dict:
-        from translations.mihr_reconciliation import source_versions
+        """The version of *source* (``environment_authority.source_versions``), keyed by its relative name.
+
+        Raises:
+            Refused: *source* is outside the managed sources.
+        """
+        from translations.environment_authority import source_versions
 
         try:
             name = source.relative_to(self.cfg.srcdir).as_posix()

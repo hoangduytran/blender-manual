@@ -1059,6 +1059,18 @@ class LanguageRenders:
                 print(f'STAGE6 prewarmed renderer unavailable for {code}: {exc}', flush=True)
 
     def build(self, code,docs=None,po=False,sources=(),*,tracked=False,before_ack=None):
+        """Compile and render one language for a batch of changed documents, PO edits or sources.
+
+        Chooses the cheapest proven route and falls back to a native render:
+        the incremental compiler, then a prewarmed or cold Sphinx render. With
+        MIHR, a ticket of one pending document (up to ``mihr_document_limit()``
+        with the multi-document switches on) is a durable render on the one
+        MIHR lane (``MultiDocumentProof``); a refused proof
+        (``ReconciliationError``) gets one native retry.
+
+        Raises:
+            RuntimeError: compilation or the final native render failed.
+        """
         from translations.compiler_receipt import SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path
         from translations.pending_invalidations import ticket
         from translations.smart_mo_compile import ShardRunConfig

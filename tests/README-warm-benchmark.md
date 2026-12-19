@@ -234,7 +234,7 @@ configured Python.
 
 ```bash
 export PYTHONPATH="$PWD/tools:$PWD/build_files/extensions"
-python3 -B -m pytest -q tests/translations/test_mihr_grouped_native.py
+python3 -B -m pytest -q tests/translations/test_mihr_one_document_native.py -k group
 ```
 
 Clear `BF_LIVEHTML_MIHR_GROUPED` to restore the previous single-paragraph

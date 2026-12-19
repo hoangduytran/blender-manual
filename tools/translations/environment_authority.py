@@ -355,10 +355,29 @@ def _read_completed(cfg):
     return None if corrupt else completed_pin(receipt)
 
 
+def source_versions(root, names):
+    """The version of each named source file under *root*: the source evidence of pins and MIHR proofs.
+
+    Parameters:
+        root: the source directory.
+        names: source paths relative to *root*.
+
+    Returns:
+        ``{name: previous_version(root / name)}``; ``None`` for a file that does not exist.
+
+    Raises:
+        RuntimeError: *names* is empty, or a name is not an owned relative path (``safe_slug``).
+    """
+    from translations.compiler_receipt import safe_slug
+
+    has_only_owned_names = bool(names) and all(isinstance(name, str) and safe_slug(name) for name in names)
+    if not has_only_owned_names:
+        raise RuntimeError('Unowned MIHR source dependency')
+    return {name: durability.previous_version(root / name) for name in names}
+
+
 def _verify_sources(cfg, pin):
     """A partial or edit pin is valid only for the source versions its pages were rendered from."""
-    from translations.mihr_reconciliation import source_versions
-
     for doc, versions in pin[PinKey.SOURCES].items():
         if versions and source_versions(cfg.srcdir, versions) != versions:
             raise ValueError(f'The sources of {doc} changed after the {pin.get(PinKey.KIND)} environment pin')

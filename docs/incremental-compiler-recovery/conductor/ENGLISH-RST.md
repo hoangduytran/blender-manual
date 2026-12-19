@@ -1040,7 +1040,7 @@ another. It must keep the single-owner rule of mihr.git maintenance.
        generation (`rendered_generation == compiled_generation`), by the
        new `pending_invalidations` operation, under the render lock;
      - its `sources` maps each edited page to
-       `mihr_reconciliation.source_versions` of its RST, from the edit's
+       `environment_authority.source_versions` of its RST, from the edit's
        capture;
      - its parent is the previous pin (complete or edit), so recovery can
        fall back one step;

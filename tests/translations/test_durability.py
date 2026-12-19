@@ -1,7 +1,6 @@
 """The one durability helper (owner 18:52 UTC): policies, F_FULLFSYNC, fallback, single owner."""
 
 import errno
-import hashlib
 import fcntl
 import os
 from pathlib import Path
@@ -282,50 +281,6 @@ def test_the_single_writer_owners_remove_their_stale_temporaries(tmp_path):
     orphan = _killed_write(report)
     repeatable_builder._write_text_atomic('report', report)
     assert report.read_text() == 'report' and not (tmp_path / orphan).exists()
-
-
-def test_an_owned_mihr_output_keeps_its_bits_and_a_concurrent_change_is_refused(tmp_path):
-    """``mihr_authoritative._write_owned`` through ``replace_file``: exact bits, no rename over a changed file."""
-    from translations import mihr_authoritative
-
-    output = tmp_path / 'doc.doctree'
-    output.write_bytes(b'old')
-    output.chmod(0o664)
-    before = durability.file_version(output)
-    after = mihr_authoritative._write_owned(output, before, lambda out: out.write(b'new'))
-    assert output.read_bytes() == b'new' and output.stat().st_mode & 0o777 == 0o664
-    assert after == durability.file_version(output) and os.listdir(tmp_path) == ['doc.doctree']
-
-    def write_while_another_writer_replaces(out):
-        out.write(b'mine')
-        (tmp_path / 'other').write_bytes(b'theirs')
-        os.replace(tmp_path / 'other', output)
-
-    with pytest.raises(RuntimeError, match='changed before publication'):
-        mihr_authoritative._write_owned(output, after, write_while_another_writer_replaces)
-    assert output.read_bytes() == b'theirs' and os.listdir(tmp_path) == ['doc.doctree']
-
-
-def test_an_early_fragment_page_is_not_published_over_a_changed_proof(tmp_path):
-    """``FragmentRender.publish_page``: ``_proof_unchanged`` decides, after the sync and before the rename."""
-    from types import SimpleNamespace
-    from unittest import mock
-
-    from translations import mihr_fragment
-    from translations.mihr_keys import OutputKey
-
-    page = tmp_path / 'doc.html'
-    page.write_bytes(b'old')
-    page.chmod(0o644)
-    render = object.__new__(mihr_fragment.FragmentRender)
-    render.proof, render.published = SimpleNamespace(outputs={OutputKey.HTML: page}), None
-    with mock.patch.object(mihr_fragment, '_proof_unchanged', return_value=False):
-        assert render.publish_page(b'early') is False
-    assert page.read_bytes() == b'old' and render.published is None and os.listdir(tmp_path) == ['doc.html']
-    with mock.patch.object(mihr_fragment, '_proof_unchanged', return_value=True):
-        assert render.publish_page(b'early') is True
-    assert page.read_bytes() == b'early' and page.stat().st_mode & 0o777 == 0o644
-    assert render.published == (durability.file_version(page), hashlib.sha256(b'early').digest())
 
 
 def _staged_mihr_output(tmp_path, data):

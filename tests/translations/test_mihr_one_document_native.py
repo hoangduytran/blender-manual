@@ -1,7 +1,7 @@
 """One-document MIHR generations on the multi lane, against independent native Sphinx builds (CP8 C3b).
 
 The single-document lane (``mihr_fragment``, ``mihr_authoritative.reconcile_fragment``,
-``ReconciliationProof``) retires in C3d. Its native tests are ported here to the
+``ReconciliationProof``) retired in C3d. Its native tests are ported here to the
 multi lane (``MultiDocumentProof`` and ``mihr_multi_render.reconcile_generation``)
 for a ticket of one document:
 

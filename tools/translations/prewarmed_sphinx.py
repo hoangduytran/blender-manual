@@ -26,7 +26,7 @@ if __name__ == '__main__':
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
 from common.constants import (
-    DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_MARKERS,
+    DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_MARKERS,
     RenderAppAttr, SphinxEvent,
 )
 from common.durability import file_stamp, sync_directory, sync_fd
@@ -402,7 +402,19 @@ def _environment_snapshot(app, stage):
             native.open = open_file
 
 
-def _atomic_target_page(builder, document, proof, published, fragment=None):
+def _atomic_target_page(builder, document, proof, published):
+    """Write *document*'s page through a synced temporary renamed over the target.
+
+    Wraps ``builder.handle_page`` for the warm native build of one pending
+    document. Sphinx writes the page to a temporary beside the target; the
+    rename happens only after the native write hook verified the bytes it
+    rendered (the proof file ``0`` in *proof*), and ``published`` is then
+    called. Other pages are written as Sphinx writes them.
+
+    Raises:
+        RuntimeError: the target is not a resolved path in the output
+            directory, or Sphinx did not finish writing the page.
+    """
     write = builder.handle_page
 
     def handle_page(pagename, addctx, templatename='page.html', *, outfilename=None, event_arg=None):
@@ -421,16 +433,10 @@ def _atomic_target_page(builder, document, proof, published, fragment=None):
             # The native proof hook compared the rendered bytes against this file.
             if not (proof/'0').is_file():
                 raise RuntimeError('Sphinx did not finish writing the translated page')
-            reuses_fragment = fragment is not None and fragment.reuse_page(target)
-            if reuses_fragment:
-                print('MIHR native page matches published fragment', flush=True)
-            else:
-                staged.chmod(target.stat().st_mode & PERMISSION_BITS if target.exists() else _NEW_PAGE_MODE)
-                with staged.open('rb') as stream:
-                    sync_fd(stream.fileno())
-                os.replace(staged, target)
-                if fragment is not None and fragment.published is not None:
-                    print('MIHR replaced early HTML with the native page', flush=True)
+            staged.chmod(target.stat().st_mode & PERMISSION_BITS if target.exists() else _NEW_PAGE_MODE)
+            with staged.open('rb') as stream:
+                sync_fd(stream.fileno())
+            os.replace(staged, target)
             published()
             return result
         finally:
@@ -502,34 +508,12 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
             raise RuntimeError('Prewarmed Sphinx requires one pending translated document')
         if sidebar is not None:
             sidebar.install()
-        fragment = getattr(app, RenderAppAttr.MIHR_FRAGMENT.value, None)
-        has_tracked_fragment = fragment is not None and getattr(app, _TRACKED_DOCUMENTS_INSTALLED, False)
-        if has_tracked_fragment:
-            if os.environ.get(ENV_MIHR_AUTHORITATIVE) == ENV_FLAG_ON:
-                from translations.mihr_authoritative import reconcile_fragment
-
-                try:
-                    if reconcile_fragment(app, fragment, proof):
-                        print(f'MIHR authoritative document state published {cfg.language} '
-                              f'generation {fragment.proof.ticket.generation}', flush=True)
-                        return 0
-                except Exception as exc:
-                    print(f'MIHR authoritative reconciliation requires native recovery: {exc}', flush=True)
-                    return _FAILED
-            try:
-                if fragment.publish():
-                    print(f'MIHR fragment published {cfg.language} generation {fragment.proof.ticket.generation}',
-                          flush=True)
-            except Exception as exc:
-                print(f'MIHR using native page: {exc}', flush=True)
+        # A render without a durable proof: a warm native build in this fork.
         with _environment_snapshot(app, Path(stage)) as published:
-            _atomic_target_page(app.builder, getattr(app, RenderAppAttr.DOCUMENTS.value)[0], proof, published,
-                                fragment)
+            _atomic_target_page(app.builder, getattr(app, RenderAppAttr.DOCUMENTS.value)[0], proof, published)
             app.build()
             if app.statuscode:
                 raise RuntimeError(f'Prewarmed Sphinx failed with status {app.statuscode}')
-        if reconcile:
-            getattr(app, RenderAppAttr.MIHR_RECONCILIATION.value).finish(app)
         return 0
     finally:
         render_lock = getattr(app, RenderAppAttr.LOCK.value, None)

@@ -18,9 +18,7 @@ from translations import compiler_receipt as receipts
 from translations import pending_invalidations as pending
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_multi_occurrences import _splice, _valid_table, native_occurrences
-from translations.mihr_paragraph_group import (
-    MAX_BASELINE_CHARACTERS, MAX_MESSAGE_CHARACTERS, MAX_PARAGRAPHS, assemble_page, native_paragraphs,
-)
+from translations.mihr_paragraph_group import MAX_BASELINE_CHARACTERS, MAX_MESSAGE_CHARACTERS, MAX_PARAGRAPHS
 
 
 MULTIDOC = {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MULTIDOC: '1'}
@@ -123,65 +121,7 @@ def _page(texts):
 
 
 class ParagraphBoundTests(unittest.TestCase):
-    """A document beyond the bound cannot extend a fragment table past 256 rows or 48,000 characters."""
-
-    def setUp(self):
-        from pathlib import Path
-        self.source = Path('/fixture/manual/page.rst')
-
-    def table(self, texts):
-        tree = _doctree(texts, self.source)
-        captured = {text: line for line, text in enumerate(texts, 1)}
-        body, page = _page(texts)
-        return native_paragraphs(_Builder, tree, self.source, captured, body, page), page
-
-    def test_paragraph_table_is_capped_at_256_rows(self):
-        texts = [sentence(index) for index in range(MAX_PARAGRAPHS + 44)]
-        table, page = self.table(texts)
-        self.assertEqual(len(table), MAX_PARAGRAPHS)
-        self.assertEqual(set(table), set(texts[:MAX_PARAGRAPHS]))
-        # A later edit to a paragraph beyond the bound cannot use the table.
-        beyond = texts[-1]
-        before = f'<p>{beyond}</p>\n'.encode()
-        self.assertIsNone(assemble_page(page, table, {beyond: ('Replacement value text.', before, b'<p>x</p>\n')}))
-        # An edit inside the bound still assembles.
-        inside = texts[0]
-        start, end = table[inside][2:]
-        result = assemble_page(page, table, {inside: ('Replacement value text.', page[start:end],
-                                                       b'<p>Replacement value text.</p>\n')})
-        self.assertIsNotNone(result)
-
-    def test_paragraph_table_is_capped_at_48000_characters(self):
-        texts = [sentence(index, 140) for index in range(80)]
-        size = 2 * len(texts[0])
-        self.assertGreater(size * len(texts), MAX_BASELINE_CHARACTERS)
-        table, _ = self.table(texts)
-        used = sum(len(identity) + len(row[1]) for identity, row in table.items())
-        self.assertLessEqual(used, MAX_BASELINE_CHARACTERS)
-        self.assertGreater(used + size, MAX_BASELINE_CHARACTERS)
-        self.assertLess(len(table), len(texts))
-
-    def test_assemble_page_refuses_tables_beyond_either_bound(self):
-        texts = [sentence(index) for index in range(MAX_PARAGRAPHS + 1)]
-        body, page = _page(texts)
-        rows, cursor = {}, page.index(body.encode())
-        for line, text in enumerate(texts, 1):
-            fragment = f'<p>{text}</p>\n'.encode()
-            rows[text] = [line, text, cursor, cursor + len(fragment)]
-            cursor += len(fragment)
-        bounded = dict(list(rows.items())[:MAX_PARAGRAPHS])
-        self.assertIsNotNone(assemble_page(page, bounded, {}))
-        self.assertIsNone(assemble_page(page, rows, {}))
-
-        long_texts = [sentence(index, 140) for index in range(80)]
-        body, page = _page(long_texts)
-        rows, cursor = {}, page.index(body.encode())
-        for line, text in enumerate(long_texts, 1):
-            fragment = f'<p>{text}</p>\n'.encode()
-            rows[text] = [line, text, cursor, cursor + len(fragment)]
-            cursor += len(fragment)
-        self.assertGreater(sum(2 * len(text) for text in long_texts), MAX_BASELINE_CHARACTERS)
-        self.assertIsNone(assemble_page(page, rows, {}))
+    """An occurrence table beyond 256 rows or 48,000 characters is refused, and a splice keeps it within both."""
 
     def test_multi_document_occurrence_table_enforces_both_bounds(self):
         sources = {'page.rst'}
@@ -245,10 +185,9 @@ class ParagraphBoundTests(unittest.TestCase):
 class OccurrenceBoundTests(unittest.TestCase):
     """CP8 C3b: the paragraph-table bounds on the multi lane's occurrence table (``native_occurrences``).
 
-    Ports of the first two :class:`ParagraphBoundTests` (``native_paragraphs``
-    and ``assemble_page``, which retire with the single-document lane). The
-    third, the refusal of an over-bound table, is
-    ``test_multi_document_occurrence_table_enforces_both_bounds`` already.
+    Ports of the single-document lane's paragraph-table tests (``native_paragraphs``
+    and ``assemble_page``, retired in C3d). The third, the refusal of an
+    over-bound table, is ``ParagraphBoundTests.test_multi_document_occurrence_table_enforces_both_bounds``.
     """
 
     def setUp(self):

@@ -1,10 +1,11 @@
 """Native coverage of the opt-in durable render acknowledgement gate.
 
 Since CP8 C3c every durable render takes the one MIHR proof
-(``MultiDocumentProof``). :class:`NativeMIHRReconciliationTests` runs it with
-no lane switch (the single-document lane's set-up, paragraph-table locator);
-the subclasses at the end of the module set the multi lane's switches
-(``lane``) for each element locator and keep every assertion.
+(``MultiDocumentProof``); the single-document lane retired in C3d.
+:class:`NativeMIHRReconciliationTests` runs it with no lane switch
+(paragraph-table locator); the subclasses at the end of the module set the
+multi lane's switches (``lane``) for each element locator and keep every
+assertion. The three collapse into one when C3e removes the lane switches.
 """
 
 from dataclasses import asdict
@@ -24,7 +25,8 @@ from test_gettext_identity_native import fingerprint
 from test_mihr_one_document_native import LANE_FLAGS, MARKERS, PARAGRAPH_TABLE
 from translations.compiler_receipt import input_signature
 from translations.mihr_keys import InputKey, OutputKey, ProofKey
-from translations.mihr_reconciliation import PROOF_FILE, incremental_changes, source_versions
+from translations.environment_authority import source_versions
+from translations.mihr_reconciliation import PROOF_FILE, incremental_changes
 from translations.pending_invalidations import render_lock, render_snapshot_locked, ticket
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER,

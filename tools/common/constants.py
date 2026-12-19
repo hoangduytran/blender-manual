@@ -96,9 +96,7 @@ class RenderAppAttr(StrEnum):
 
     DOCUMENTS = "_translation_render_documents"      # documents this render publishes
     LOCK = "_translation_render_lock"                # held render lock stack
-    MIHR_RECONCILIATION = "_mihr_reconciliation"     # pending MIHR reconciliation
-    MIHR_MULTI = "_mihr_multi"                       # multi-document MIHR proof
-    MIHR_FRAGMENT = "_mihr_fragment"                 # MIHR fragment render
+    MIHR_MULTI = "_mihr_multi"                       # the durable render's MIHR proof
     ENVIRONMENT_SERIALIZATION = "_environment_serialization"  # (start, pickle stamp)
 
 

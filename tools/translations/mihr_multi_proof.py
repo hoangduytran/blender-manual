@@ -21,9 +21,8 @@ from translations.mihr_keys import (
     BaseKey, InputKey, NativeArtifacts, OutputKey, PinKey, ProofFormat, ProofKey,
 )
 from translations.mihr_multi_occurrences import capture_occurrences, native_occurrences
-from translations.mihr_reconciliation import (
-    PROOF_FILE, ReconciliationError, incremental_changes, outputs, source_versions,
-)
+from translations.environment_authority import source_versions
+from translations.mihr_reconciliation import PROOF_FILE, ReconciliationError, incremental_changes, outputs
 from translations.pending_invalidations import (
     FIELD, FRAGMENT_BASE, acknowledge_locked, render_lock, render_snapshot_locked,
 )

@@ -163,14 +163,28 @@ def _output_version(path):
     return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
 
 
-def _record_page_writes(builder, directory, documents, reconciliation=None, fragment=None, verified=None,
-                        *, multi=None):
-    """Record a page only when Sphinx wrote the complete HTML it rendered."""
+def _record_page_writes(builder, directory, documents, verified=None, *, multi=None):
+    """Record a page only when Sphinx wrote the complete HTML it rendered.
+
+    Wraps ``builder.handle_page``. A page is recorded when Sphinx wrote to
+    its output exactly the bytes its template rendered.
+
+    Parameters:
+        builder: the HTML builder.
+        directory: the render proof directory: a written page of *documents*
+            leaves the file named by its position; ``None``: none is left.
+        documents: the pages whose writes are recorded.
+        verified: a set that receives each written page of *documents*.
+        multi: the durable render's :class:`MultiDocumentProof`: it records
+            the digest of every page it selected or *documents* names
+            (``record_html``) and binds each page of *documents* to its native
+            occurrences (``confirm``); ``None`` for a render without proof.
+    """
     original = builder.handle_page
     positions = {doc: index for index, doc in enumerate(documents)}
 
     def handle_page(pagename, addctx, templatename="page.html", *, outfilename=None, event_arg=None):
-        is_selected = reconciliation is not None and pagename in reconciliation.selected_pages
+        is_selected = multi is not None and pagename in multi.selected_pages
         is_tracked = pagename in positions or is_selected
         if not is_tracked or event_arg is None:
             return original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
@@ -194,14 +208,9 @@ def _record_page_writes(builder, directory, documents, reconciliation=None, frag
         is_written = expected is not None and _output_version(path) != before
         wrote_rendered_html = is_written and path.read_bytes() == expected
         if wrote_rendered_html:
-            if reconciliation is not None:
-                reconciliation.record_html(pagename, builder.get_output_path(pagename), expected)
+            if multi is not None:
+                multi.record_html(pagename, builder.get_output_path(pagename), expected)
             if pagename in positions:
-                if fragment is not None:
-                    try:
-                        fragment.confirm_native_paragraph(event_arg, addctx.get(_CONTEXT_BODY), expected)
-                    except Exception as exc:
-                        logger.info('MIHR native paragraph proof unavailable: %s', exc)
                 if multi is not None:
                     try:
                         multi.confirm(builder, pagename, event_arg, addctx.get(_CONTEXT_BODY), expected)
@@ -267,7 +276,7 @@ def _start_render(app):
     Side effects:
         Keeps the render lock open on the app (``RenderAppAttr.LOCK``) until
         :func:`_finish_render`; sets ``RenderAppAttr.DOCUMENTS`` and, for a
-        durable render, ``MIHR_MULTI`` and ``MIHR_RECONCILIATION``.
+        durable render, ``MIHR_MULTI``.
     """
     from common.build_config import MultiLanguageBuildConfig
     from common.constants import ENV_BUILD_CONFIG
@@ -302,9 +311,8 @@ def _start_render(app):
 
             multi = MultiDocumentProof(app, cfg, directory, ticket, (receipt, ticket))
             setattr(app, RenderAppAttr.MIHR_MULTI.value, multi)
-            setattr(app, RenderAppAttr.MIHR_RECONCILIATION.value, multi)
         if ticket.documents:
-            _record_page_writes(app.builder, directory, ticket.documents, multi, multi=multi)
+            _record_page_writes(app.builder, directory, ticket.documents, multi=multi)
         is_single_document = len(ticket.documents) == 1
         puts_page_first = is_single_document and (multi is not None or _env_flag(PRIORITIZE_TRANSLATED_PAGE))
         first = ticket.documents[0] if puts_page_first else None
@@ -314,6 +322,18 @@ def _start_render(app):
 
 
 def _finish_render(app, exception):
+    """Close a successful translated HTML render opened by :func:`_start_render`.
+
+    Runs on ``build-finished``. After a successful HTML build it publishes the
+    fragment owners, marks each ticket document that no longer exists as
+    retired in the proof directory and, for a durable render outside a
+    prewarmed fork, seals the native proof (``MultiDocumentProof.finish``). A
+    proof that cannot be sealed is logged, never raised: Sphinx would discard
+    its environment, and the coordinator refuses the missing proof instead.
+
+    Side effects:
+        Releases the render lock, except in a prewarmed fork (its parent owns it).
+    """
     from translations.render_acknowledgement import PREWARMED_RENDER
 
     prewarmed = _env_flag(PREWARMED_RENDER)
@@ -332,10 +352,10 @@ def _finish_render(app, exception):
                     is_retired = doc not in app.env.found_docs and not app.builder.get_output_path(doc).exists()
                     if is_retired:
                         (Path(directory) / f"{index}{_RETIRED_SUFFIX}").touch()
-            reconciliation = getattr(app, RenderAppAttr.MIHR_RECONCILIATION.value, None)
-            if reconciliation is not None and not prewarmed:
+            multi = getattr(app, RenderAppAttr.MIHR_MULTI.value, None)
+            if multi is not None and not prewarmed:
                 try:
-                    reconciliation.finish(app)
+                    multi.finish(app)
                 except (OSError, RuntimeError, ValueError) as exc:
                     # Sphinx removes its otherwise valid environment if a
                     # build-finished listener raises. The coordinator treats

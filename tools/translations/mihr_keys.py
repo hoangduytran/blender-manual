@@ -1,7 +1,7 @@
 """Field names and records of the MIHR proof, baseline and receipt JSON.
 
 Shared by the MIHR modules (``mihr_reconciliation``, ``mihr_multi_proof``,
-``mihr_authoritative``, ``mihr_multi_render``, ``mihr_fragment``) and the
+``mihr_authoritative``, ``mihr_multi_render``, ``mihr_english``) and the
 receipt-pinned environment (``environment_authority``). Every value is the
 spelling on disk: a ``StrEnum`` member serializes as its plain string, so a
 file written with these names is byte-for-byte the file written before.
@@ -46,11 +46,7 @@ class TimingMetric(StrEnum):
     ENVIRONMENT_GIT_CPU_MS = 'environment_git_cpu_ms'
     NATIVE_INDEX_LOAD_COUNT = 'native_index_load_count'
     NATIVE_INDEX_UPDATE_COUNT = 'native_index_update_count'
-    PREPARE_AND_PUBLISH_MS = 'prepare_and_publish_ms'
-    DOCTREE_PREPARATION_AND_NATIVE_SEARCH_MS = 'doctree_preparation_and_native_search_ms'
-    DOCTREE_WRITE_MS = 'doctree_write_ms'
     ENVIRONMENT_MS = 'environment_ms'
-    VERIFY_MS = 'verify_ms'
     ELAPSED_MS = 'elapsed_ms'
     CPU_MS = 'cpu_ms'
     PEAK_RSS_OS_UNITS = 'peak_rss_os_units'
@@ -120,7 +116,7 @@ class ProofKey(StrEnum):
 
 
 class ProofFormat(StrEnum):
-    """Values of :attr:`ProofKey.FORMAT` (absent for a single-document proof)."""
+    """Values of :attr:`ProofKey.FORMAT`; a proof without the field (an earlier release's) is refused."""
 
     MULTI = 'multi'
 
@@ -136,8 +132,6 @@ class BaseKey(StrEnum):
     PARAGRAPHS = 'paragraphs'
     SOURCES = 'sources'
     OUTPUTS = 'outputs'
-    IDENTITY = 'identity'
-    VALUE = 'value'
 
 
 class BaselineKey(StrEnum):
