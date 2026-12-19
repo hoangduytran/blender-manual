@@ -276,6 +276,12 @@ REPEATABLE_NODE_COMMENT_PREFIX: str = "repeatable-node: "  # PO auto comment
 PO_WIDTH_UNWRAPPED: int = 4096                     # dump_po width: no wrapping
 PO_LOCATION_UP_PREFIX: str = "../../"             # locale/<lang>/LC_MESSAGES → repo root
 
+# The REPEAT revision (owner design 2026-12-19): a token on Sphinx's environment,
+# replaced whenever a build changes the records, and named in the header of the
+# repeatable.po made from them. A catalogue that does not name it is regenerated.
+REPEATABLE_REVISION_ATTR: str = "repeatable_revision"
+REPEATABLE_REVISION_COMMENT: str = "# REPEAT revision: "
+
 # Plain-text report of misaligned reading-hints (see HINT_NEAR_MISS_RATIO).
 REPEATABLE_MISMATCH_FILENAME: str = "repeatable_mismatch.txt"
 

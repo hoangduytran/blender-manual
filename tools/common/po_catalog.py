@@ -34,19 +34,21 @@ def serialized(catalog, *, width: int = PO_WIDTH_UNWRAPPED) -> bytes:
 
 
 def write_po_atomic(path: str | os.PathLike[str], catalog, *, width: int = PO_WIDTH_UNWRAPPED,
-                    durable: bool = True) -> None:
+                    durable: bool = True, **write_options) -> None:
     """Write *catalog* to *path* through ``dump_po``: a temporary sibling, then ``os.replace``.
 
     With *durable* the file is flushed before the rename and the directory
     after it (``common.durability``), so the rename is never visible before
-    the bytes it names.
+    the bytes it names. A derived export that is checked and regenerated
+    when it is lost can pass ``durable=False``. *write_options* go to
+    Babel's ``write_po`` (``sort_output``, ...).
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, staged = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
     os.close(fd)
     try:
-        dump_po(staged, catalog, width=width)
+        dump_po(staged, catalog, width=width, **write_options)
         if durable:
             with open(staged, "rb") as stream:
                 sync_fd(stream.fileno())

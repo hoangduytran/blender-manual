@@ -22,13 +22,14 @@ translated build) is documented in
 
 from __future__ import annotations
 
+import enum
 import os
 import sys
 from pathlib import Path
+import uuid
 
 from docutils import nodes
 from sphinx.util import logging
-from sphinx_intl.catalog import dump_po
 
 # tools/ is on sys.path during a Sphinx build via conf.py; add it defensively so
 # the shared constants import cleanly when loaded outside that bootstrap.
@@ -64,11 +65,14 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     CONF_REPEATABLE_PO_FILENAME,
     FILE_ENCODING,
     HTML_SUFFIX,
-    PO_WIDTH_UNWRAPPED,
     REPEATABLE_MISMATCH_FILENAME,
     REPEATABLE_PO_FILENAME,
+    REPEATABLE_REVISION_ATTR,
+    REPEATABLE_REVISION_COMMENT,
     TEMP_SUFFIX,
 )
+
+from common.po_catalog import write_po_atomic  # type: ignore[import-not-found]  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +96,19 @@ _CONFIG_REBUILD_SCOPE = ""
 # (an edit with no REPEAT effect) leaves the catalogue alone.
 _CHANGED_ATTR = "_repeatable_records_changed"
 
+# The REPEAT revision: a token kept in Sphinx's environment, the authoritative
+# record store (pickled by Sphinx, carried by every MIHR environment commit and
+# restored with it on recovery or rollback). It is replaced whenever a build
+# changes the records, before Sphinx pickles the environment
+# (``env-updated``). The derived ``repeatable.po`` names the revision it was
+# made from in its header, so a catalogue that does not name the current
+# revision -- the build that changed the records stopped before exporting, the
+# file was deleted or damaged, or the environment was rolled back -- is
+# regenerated from the records, and only then. No local flag, timestamp or
+# the file's existence decides it.
+_REVISION_ATTR = REPEATABLE_REVISION_ATTR
+_REVISION_COMMENT = REPEATABLE_REVISION_COMMENT
+
 # Records a purged document had, kept on the application for this build
 # until the document is read again (or merged from a worker) and compared.
 _PURGED_ATTR = "_repeatable_purged_records"
@@ -109,8 +126,14 @@ def _purged(app) -> dict:
     return purged
 
 
+# Set when this build read (or merged) at least one document, so Sphinx
+# pickles the environment.
+_READ_ATTR = "_repeatable_read_any"
+
+
 def _settle(app, docname: str, records) -> None:
     """Mark the build changed when *docname*'s new records differ from those it had."""
+    setattr(app, _READ_ATTR, True)
     if tuple(_purged(app).pop(docname, ())) != tuple(records):
         _mark_changed(app)
 
@@ -230,15 +253,71 @@ def on_builder_inited(app):
         install_navigation(app)
 
 
+def on_env_updated(app, env):
+    """Settle this build's record changes and give them a new revision before Sphinx pickles the env.
+
+    Sphinx pickles the environment only when a document was read. A new
+    revision with nothing read (a removal only, or an environment from
+    before revisions) asks for the root document, so the revision is saved.
+    """
+    if not _is_translated_html_build(app):
+        return None
+    store = getattr(env, _ENV_ATTR, None)
+    if store is None:
+        return None
+    if _prune_absent_docs(store, env.found_docs):
+        _mark_changed(app)
+    if any(_purged(app).values()):  # purged with records and not read again: removed
+        _mark_changed(app)
+    _purged(app).clear()
+    if not (getattr(app, _CHANGED_ATTR, False) or not getattr(env, _REVISION_ATTR, None)):
+        return None
+    setattr(env, _REVISION_ATTR, uuid.uuid4().hex)
+    return None if getattr(app, _READ_ATTR, False) else [app.config.root_doc]
+
+
+class PoRewrite(enum.Flag):
+    """Why a build regenerates ``repeatable.po`` (logged; none: the catalogue is kept)."""
+
+    NONE = 0
+    RECORDS_CHANGED = enum.auto()   # this build changed the records (a new revision)
+    MISSING = enum.auto()           # no catalogue
+    STALE = enum.auto()             # the catalogue names no revision or another one
+
+
+def po_rewrite_reason(po_path: Path, revision: "str | None", records_changed: bool) -> PoRewrite:
+    """The reasons to regenerate *po_path* for the environment's *revision*."""
+    reason = PoRewrite.RECORDS_CHANGED if records_changed else PoRewrite.NONE
+    if not po_path.is_file():
+        return reason | PoRewrite.MISSING
+    if not revision or exported_revision(po_path) != revision:
+        reason |= PoRewrite.STALE
+    return reason
+
+
+def exported_revision(po_path: Path) -> "str | None":
+    """The REPEAT revision *po_path*'s header names, or None (missing, unreadable, or none named)."""
+    try:
+        with open(po_path, encoding="utf-8") as stream:
+            for line in stream:
+                if not line.startswith("#"):
+                    return None
+                if line.startswith(_REVISION_COMMENT):
+                    return line[len(_REVISION_COMMENT):].strip() or None
+    except (OSError, UnicodeDecodeError):
+        return None
+    return None
+
+
 def on_build_finished(app, exception) -> None:
-    """Write the derived catalogue and QA report when the records changed.
+    """Write the derived catalogue and QA report when they do not name the current REPEAT revision.
 
     Records are extracted per document at ``doctree-read`` and persist in
-    ``environment.pickle``, so a build that re-read nothing keeps the
-    catalogue it already has: the write is proportional to the change. It
-    is rewritten when this build changed the record store or the catalogue
-    is missing. The translator's catalogues are never read or rewritten to
-    find this out.
+    ``environment.pickle``, so a build that re-read nothing, or re-read
+    documents whose records did not change, keeps the catalogue it already
+    has. It is regenerated from the stored records, without reading any
+    source, whenever its header does not name the environment's revision.
+    The translator's catalogues are never read or rewritten to find this out.
 
     A build that changed the records and failed, or that does not write the
     inventory (``is_check_repeatable`` off), removes the catalogue instead:
@@ -251,20 +330,19 @@ def on_build_finished(app, exception) -> None:
     store = getattr(env, _ENV_ATTR, None)
     if store is None:
         return
-    if _prune_absent_docs(store, env.found_docs):
-        _mark_changed(app)
-    if any(_purged(app).values()):  # purged with records and not read again: removed
-        _mark_changed(app)
     changed = getattr(app, _CHANGED_ATTR, False)
     po_path = Path(app.outdir) / app.config.repeatable_po_filename
     if exception is not None or not app.config.is_check_repeatable:
         if changed:
             _remove_artifacts(app)
         return
-    if not changed and po_path.is_file():
-        return
+    revision = getattr(env, _REVISION_ATTR, None)
+    reason = po_rewrite_reason(po_path, revision, changed)
+    if not reason & (PoRewrite.MISSING | PoRewrite.STALE):
+        return  # the catalogue names the current revision
+    logger.info("[repeatable_builder] regenerating %s: %s", po_path.name, reason)
     all_records = [record for records in store.values() for record in records]
-    _write_artifacts(app, group_records_by_doc(all_records))
+    _write_artifacts(app, group_records_by_doc(all_records), revision)
 
 
 def _remove_artifacts(app) -> None:
@@ -287,8 +365,8 @@ def _prune_absent_docs(store: dict, found_docs) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _write_artifacts(app, records_by_doc: dict) -> None:
-    """Write the PO catalogue and the reading-hint QA report atomically."""
+def _write_artifacts(app, records_by_doc: dict, revision: "str | None" = None) -> None:
+    """Write the PO catalogue (naming *revision*) and the reading-hint QA report atomically."""
     language = app.config.language
     po_path = Path(app.outdir) / app.config.repeatable_po_filename
 
@@ -303,8 +381,13 @@ def _write_artifacts(app, records_by_doc: dict) -> None:
             conflict.values,
         )
 
-    _write_catalog_atomic(catalog, po_path)
     _report_hint_mismatches(app, records_by_doc)
+    if revision:
+        catalog.header_comment = catalog.header_comment.rstrip("\n") + "\n" + _REVISION_COMMENT + revision
+    # Last, so a catalogue that names the revision is never older than its report.
+    # Not flushed: a lost write leaves a catalogue that does not name the
+    # revision, which the next build regenerates (owner 00:54 §B).
+    write_po_atomic(po_path, catalog, durable=False, sort_output=True)
 
     total_records = sum(len(records) for records in records_by_doc.values())
     logger.info(
@@ -360,18 +443,6 @@ def _write_text_atomic(text: str, path: Path) -> None:
         raise
 
 
-def _write_catalog_atomic(catalog, po_path: Path) -> None:
-    """Write *catalog* to *po_path* via a temp sibling + os.replace."""
-    po_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = po_path.parent / (po_path.name + TEMP_SUFFIX)
-    try:
-        dump_po(str(tmp_path), catalog, width=PO_WIDTH_UNWRAPPED, sort_output=True)
-        os.replace(tmp_path, po_path)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
-
-
 # ---------------------------------------------------------------------------
 # Sphinx registration
 # ---------------------------------------------------------------------------
@@ -406,6 +477,7 @@ def setup(app):
     app.connect("env-purge-doc", on_env_purge_doc)
     app.connect("env-merge-info", on_env_merge_info)
     app.connect("doctree-resolved", on_doctree_resolved)
+    app.connect("env-updated", on_env_updated)
     app.connect("build-finished", on_build_finished)
     return {
         "version": "1.2",

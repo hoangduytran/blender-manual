@@ -122,9 +122,6 @@ NOT_SYNCED_HERE = {
         'configuration snapshot, rewritten by every invocation before its children read it',
     'build_files/extensions/repeatable_builder.py::_write_text_atomic':
         'REPEAT QA report, rewritten with the catalogue',
-    'build_files/extensions/repeatable_builder.py::_write_catalog_atomic':
-        'derived REPEAT catalogue in the build output, rewritten when a build changes the records '
-        'or finds it missing, and removed by a failed build that changed them',
     # Tools outside LiveHTML and the managed build:
     'tools/reduced_manual/fixture.py::copy_if_changed': 'test-fixture preparation',
     'tools/reduced_manual/fixture.py::_sync_implementation': 'test-fixture preparation',

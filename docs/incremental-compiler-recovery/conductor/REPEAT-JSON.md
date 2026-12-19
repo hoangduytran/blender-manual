@@ -386,3 +386,46 @@ are never written into a translator's PO.
   `repeatable.pkl.gz` and `repeatable.fingerprint` files. Nothing reads or
   writes them; they may be deleted by hand. No code removes them, so no
   transitional code remains.
+
+### Step 5: `repeatable.po` bound to its REPEAT revision (owner design, 2026-12-19 04:20)
+
+Three operations, each only when needed: records are extracted when a
+document is read; stored as JSON in MIHR Git when they change; and
+`repeatable.po` is generated when it is missing, damaged or does not
+correspond to the current records.
+
+- Sphinx's environment (the authoritative record store, pickled by Sphinx and
+  carried by each MIHR environment commit) holds a REPEAT revision token,
+  `repeatable_revision`. `env-updated`, before Sphinx pickles the
+  environment, settles the build's record changes and gives them a new token
+  only when a document's records differ from the ones it had, a document with
+  records was removed, or one was pruned. Pruning moved from `build-finished`
+  to `env-updated`, so it is saved too.
+- `repeatable.po` names the token in its header (`# REPEAT revision: …`).
+  `build-finished` regenerates it from the stored records, without reading any
+  source, whenever the header does not name the environment's token, and only
+  then. The reasons are logged as a `PoRewrite` flag (records changed,
+  missing, stale).
+- This needs no local flag, timestamp or test of the file's existence, and no
+  whole-inventory fingerprint. Git-disabled builds work the same way, since
+  the token lives in the environment both lanes keep.
+- An environment from before tokens gets one. If nothing was read, the
+  root document is asked for, so Sphinx saves the environment once.
+- The catalogue is written last and atomically through `common.po_catalog`.
+  It is not flushed: a lost write leaves a catalogue without the current
+  token, and the next build regenerates it (owner 00:54 §B).
+- Tests (`tests/repeatable/test_repeatable_revision.py`) run each build in its
+  own process and kill it with `os._exit`:
+  - Crash points: before the environment is pickled, after it, before the
+    atomic replace, and after the replace. A normal build then leaves a
+    catalogue equal to the records, and the build after that keeps it.
+  - A deleted catalogue, a header with no token, a header with another token,
+    and bytes that are not text are each regenerated, with the environment
+    untouched (nothing re-read).
+  - A rolled-back environment regenerates the catalogue.
+  - A re-read with the same records, and a restart, keep the catalogue and
+    the token.
+  - Negative control: trusting the existing file leaves a stale catalogue.
+    Six of these tests fail on the previous code.
+  - These are process-kill tests, not power-loss proof.
+
