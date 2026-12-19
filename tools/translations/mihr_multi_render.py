@@ -162,8 +162,11 @@ class NativeIndexUpdate:
             old = self._positions(posting)
             new = old - affected | desired
             if old != new:
-                mapping[term] = next(iter(new)) if len(new) == 1 else sorted(new)
+                # An empty posting is removed, as in a clean build.
+                mapping[term] = next(iter(new)) if len(new) == 1 else sorted(new) if new else None
                 self.changed = True
+        for term in [term for term, posting in mapping.items() if posting is None]:
+            del mapping[term]
         for term, posting in self.desired.items():
             mapping[term] = next(iter(posting)) if len(posting) == 1 else sorted(posting)
             self.changed = True

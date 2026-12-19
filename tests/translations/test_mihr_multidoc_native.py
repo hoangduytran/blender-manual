@@ -133,7 +133,7 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         self.record = self.config.for_language('vi')
         (self.src / 'conf.py').write_text(
             f"import sys\nsys.path.insert(0, {str(fixture.REPO / 'build_files/extensions')!r})\n"
-            "extensions = ['i18n_shards']\nhtml_theme = 'basic'\nmaster_doc = 'x'\ngettext_compact = False\n"
+            "extensions = ['i18n_shards', 'native_index_entries']\nhtml_theme = 'basic'\nmaster_doc = 'x'\ngettext_compact = False\n"
             f"locale_dirs = {[str(self.cfg.shard_root)]!r}\n",
             encoding='utf-8',
         )

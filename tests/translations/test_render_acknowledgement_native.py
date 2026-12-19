@@ -44,7 +44,7 @@ class NativeRenderTests(unittest.TestCase):
         settings = (
             "import os, sys\n"
             f"sys.path[:0] = {[str(base.REPO / 'tools'), str(base.REPO / 'build_files/extensions')]!r}\n"
-            "extensions = ['i18n_shards']\n"
+            "extensions = ['i18n_shards', 'native_index_entries']\n"
             "master_doc = 'x'\n"
             "gettext_compact = False\n"
             f"locale_dirs = {[str(self.cfg.shard_root)]!r}\n"

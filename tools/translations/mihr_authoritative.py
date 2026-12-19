@@ -32,6 +32,9 @@ _EXTENSIONS = {
     'sphinx.ext.todo', 'sphinx.ext.intersphinx', 'sphinx_copybutton',
     # Sphinx retains these registration names for compatibility with existing environments.
     'shared_manual_guard_preview', 'shared_stage5d_guard_preview', _DOCUMENT_EXTENSION,
+    # Set up by search_index_builder in the Manual; named directly by fixtures
+    # whose native oracle must be the clean-build index.
+    'native_index_entries',
 }
 _MANAGED_LISTENERS = {
     'resources.legacy_sphinx_hook', 'resources.managed_sphinx_hook', 'resources.urls',
@@ -180,13 +183,15 @@ def _index_data(app, doc, tree, stream):
 
     body_terms = frozen['terms']
     changed = False
+    # A word no page holds any more is removed, as in a clean build (native
+    # incremental Sphinx leaves ``[]``; ``native_index_entries`` drops it).
+    for term in [term for term, offsets in body_terms.items() if offsets == position and term not in terms]:
+        del body_terms[term]
+        changed = True
     for term, offsets in body_terms.items():
         if term in terms:
             continue
-        if offsets == position:
-            body_terms[term] = []
-            changed = True
-        elif isinstance(offsets, list) and position in offsets:
+        if isinstance(offsets, list) and position in offsets:
             offsets = [offset for offset in offsets if offset != position]
             body_terms[term] = offsets[0] if len(offsets) == 1 else offsets
             changed = True

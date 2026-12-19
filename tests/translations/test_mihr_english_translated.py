@@ -25,6 +25,8 @@ import pytest
 from sphinx.application import Sphinx
 
 from translations import catalogue_capture  # pyright: ignore
+
+ROOT = Path(__file__).resolve().parents[2]
 from translations import mihr_english  # pyright: ignore
 from translations.mihr_rst_edit import Refused  # pyright: ignore
 
@@ -78,6 +80,9 @@ def make(root: Path, page: str) -> Path:
     source = root / 'src'
     source.mkdir(parents=True)
     (source / 'conf.py').write_text(
+        f"import sys\nsys.path.insert(0, {str(ROOT / 'build_files' / 'extensions')!r})\n"
+        # The clean-build search index, as production's conf (via search_index_builder).
+        "extensions = ['native_index_entries']\n"
         "project = 'p'\nhtml_last_updated_fmt = None\nlanguage = 'vi'\n"
         "locale_dirs = ['../locale']\ngettext_compact = False\n", encoding='utf-8')
     (source / 'index.rst').write_text(INDEX, encoding='utf-8')

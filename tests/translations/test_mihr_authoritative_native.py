@@ -120,7 +120,7 @@ class AuthoritativeMIHRNativeTests(unittest.TestCase):
         self.write()
         (self.src / 'conf.py').write_text(
             f"import sys\nsys.path.insert(0, {str(fixture.REPO / 'build_files/extensions')!r})\n"
-            "extensions = ['i18n_shards']\n"
+            "extensions = ['i18n_shards', 'native_index_entries']\n"
             "html_theme = 'basic'\n"
             "master_doc = 'x'\n"
             "gettext_compact = False\n"
@@ -258,7 +258,8 @@ class AuthoritativeMIHRNativeTests(unittest.TestCase):
         self.assertEqual(self.render(direct='normal'), 0)
         direct_html = self.html.read_bytes()
         direct_index = self.index.read_bytes()
-        self.assertEqual(js_index.loads(direct_index.decode())['terms']['xylophon'], [])
+        # A word no page holds any more is removed, as in a clean build.
+        self.assertNotIn('xylophon', js_index.loads(direct_index.decode())['terms'])
         old_env = pickle.loads(prior[self.environment])
         direct_env = pickle.loads(self.environment.read_bytes())
         self.assertEqual(old_env._search_index_mapping, direct_env._search_index_mapping)
