@@ -1,0 +1,1291 @@
+"""Permanent architecture regression checks (architecture-technique-guidelines §17, owner 2026-12-19).
+
+One walker parses every production module once (``tools/**``, ``build_files/**``,
+``manual/conf.py``) without importing it; the checks read its records.
+
+Import kinds:
+
+``top``        an import executed when the module is imported (class bodies,
+               ``try``/``if`` included; an annotation-only name still runs)
+``function``   an import inside a function or lambda: a runtime dependency all the same
+``dynamic``    ``importlib.import_module``/``__import__``/``setup_extension`` with a
+               constant internal name, and conf.py's ``ManualExtension`` list
+``type-only``  under ``if TYPE_CHECKING:``; reported, never part of the runtime graph
+
+Checks (each fails the suite; each has a negative control that plants the
+violation in a temporary tree):
+
+a. Import cycles: every runtime edge between two modules of one cycle is in
+   :data:`CYCLE_EDGES` (no new edge inside a cycle, no new module joining one,
+   no kind gained); the runtime graph minus :data:`ALLOWED_FEEDBACK_EDGES` is
+   acyclic and the top-level graph has no cycle at all; no import of a
+   re-exported internal name; no computed dynamic import.
+b. Layers (§2): ``common`` imports nothing above it, ``translations`` never
+   imports ``livehtml``, no module imports an orchestrator
+   (:data:`ORCHESTRATORS`), production never imports test code (also through
+   ``importlib``/``__import__`` with a constant name).
+c. Private cross-module names (``_name`` imported or read through a module alias).
+d. Durability and locking: every function that renames a file into place is
+   catalogued in :data:`RENAMES` (the one rename catalogue: whether it syncs
+   the directory itself, and why it is not ``common.durability.replace_file``);
+   ``flock``/``lockf`` only in the lock owners and exceptions.
+e. PO I/O (§15): Babel's ``read_po``/``write_po``/``PoFileParser`` and polib only in
+   the owner and the recorded §15 exception.
+f. Git: a Git command (``"git"``, a path ending in ``/git``, a string starting
+   ``git ``, or a ``git_command``/``git_executable`` name heading an argument
+   list) only in the Git owner and the recorded per-function exceptions.
+g. Configuration (§16): every ``BF_*`` name in production is in the switch
+   inventory (:data:`SWITCH_INVENTORY`).
+
+Every baseline and exception entry is an :class:`Entry`: owner, retirement
+(the increment that removes it, or ``permanent: <condition>`` for a different
+operation kept on purpose) and reason. Every collection fails when an entry no
+longer matches (delete it), and :data:`CEILINGS` pins each collection's size,
+so growth is a visible edit with a reason. Serialization
+(``PickledPayloadKeyTests``, ``test_old_compiler_pickles``) and recovery (the
+fault-injection tests) are checked where they live, not here.
+
+Not detectable here (review): a ``getattr`` with a computed name; a rename
+through a helper of another module; a Git command built at run time; a
+``BF_*`` name built in an f-string; a second name on a cycle edge that is not
+a feedback edge (:data:`CYCLE_EDGES` is per pair; the feedback edges pin
+their names).
+
+``python3 tests/architecture/test_architecture.py`` prints the measured state;
+``docs/incremental-compiler-recovery/conductor/reviewer-pack/scripts/dependency-graph.py``
+reports the graph (SCCs, elementary cycles, private uses) of any tree.
+"""
+
+from __future__ import annotations
+
+import ast
+from collections import defaultdict
+from collections.abc import Collection
+from dataclasses import dataclass, field
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+import unittest.mock
+
+ROOT = Path(__file__).resolve().parents[2]
+TOP, FUNCTION, DYNAMIC, TYPE_ONLY = 'top', 'function', 'dynamic', 'type-only'
+RUNTIME_KINDS = frozenset({TOP, FUNCTION, DYNAMIC})
+TIME_LIMIT_SECONDS = 5.0
+INCREMENTS = frozenset({'C3', 'C4', 'C5'})
+PERMANENT = 'permanent: '
+T = 'translations.'
+# The documented switch inventory (§16): every name read in production is listed there.
+SWITCH_INVENTORY = Path('docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md')
+
+
+@dataclass(frozen=True)
+class Entry:
+    """Why a baseline or exception entry exists: its owner, its retirement and the reason."""
+
+    owner: str
+    retirement: str   # an increment of INCREMENTS, or PERMANENT + the condition under which it would go
+    reason: str
+
+
+# ---------------------------------------------------------------- a. cycles
+_MIHR = 'MIHR renderer'
+_COMPILER = 'compiler (receipt, pending, recovery)'
+_ROOT = 'composition root (launcher, watcher)'
+# (importer, imported) -> (kinds allowed, names imported (None: the module), entry). Removing every entry
+# leaves the runtime graph acyclic
+# (report-cycles-ab537aa5.md §4). Start: 35842e5f9.
+ALLOWED_FEEDBACK_EDGES = {
+    (T + 'mihr_reconciliation', T + 'mihr_authoritative'): ({FUNCTION}, {'native_baseline'}, Entry(
+        _MIHR, 'C3', 'ReconciliationProof.finish -> native_baseline: single-document proof (retired)')),
+    (T + 'mihr_reconciliation', T + 'mihr_multi_proof'): ({FUNCTION}, {'acknowledge_multi_locked'}, Entry(
+        _MIHR, 'C3', 'acknowledge_reconciled dispatches multi-format proofs; becomes multi_proof-only')),
+    (T + 'pending_invalidations', T + 'compiler_receipt'): (
+        {FUNCTION}, {'CACHE_DEFERRED', 'read_previous', 'receipt_path'}, Entry(
+        _COMPILER, 'C5', 'receipt read/rewrite inside pending; receipt I/O belongs to compiler_receipt')),
+    (T + 'pending_invalidations', T + 'environment_authority'): (
+        {FUNCTION}, {None, 'PIN_COMPLETE', 'PIN_PARTIAL', 'RECEIPT_PIN'}, Entry(
+        _COMPILER, 'C5', 'pin constants and edit-pin rules inside pending; they belong to environment_authority')),
+    (T + 'compiler_receipt', T + 'environment_authority'): ({FUNCTION}, {'RECEIPT_COMPLETED', 'RECEIPT_PIN'}, Entry(
+        _COMPILER, 'C5', 'RECEIPT_PIN/RECEIPT_COMPLETED are receipt field names; move to compiler_keys')),
+    (T + 'environment_authority', T + 'mihr_reconciliation'): ({FUNCTION}, {'source_versions'}, Entry(
+        _COMPILER, 'C5', 'source_versions is pin evidence; move to environment_authority')),
+    (T + 'smart_mo_compile', 'incremental_build.document_removals'): ({FUNCTION}, {'unlink_artifact'}, Entry(
+        _COMPILER, 'C5', 'unlink_artifact is a no-follow durable unlink; move to common.durability')),
+    ('incremental_build.document_removals', 'ext.i18n_shards'): ({FUNCTION}, {'_record_page_writes'}, Entry(
+        'incremental_build', 'C5', '_record_page_writes (verified HTML writes) lives in a Sphinx extension')),
+    (T + 'mihr_multi_render', 'livehtml.serving'): ({TOP}, {'ServingOperation', 'serving_call'}, Entry(
+        _MIHR, 'C5', 'serving_call is the control-socket client; move it beside the protocol')),
+    ('resources.managed_sphinx_hook', 'incremental_build.tracked_documents'): ({FUNCTION}, {'install'}, Entry(
+        'resources', 'C5', 'the resource hook installs incremental tracking; register it from the root')),
+    ('resources.managed_command', 'livehtml.watcher'): ({FUNCTION}, {'GEOMETRY', 'startup_geometry'}, Entry(
+        'resources', 'C5', 'startup_geometry/GEOMETRY are resource geometry; move to resources')),
+    ('resources.sphinx_static_assets', 'launcher'): ({FUNCTION}, {None}, Entry(
+        'resources', 'C5', 'configure() re-resolves the launcher config; callers pass the resolved config')),
+}
+# Every runtime edge between two modules of one cycle (SCC), with its kinds ('top+function': both).
+# A new edge inside a cycle, a module joining one, or a kind gained (function -> top) fails.
+_KNOT = Entry(_COMPILER + ', ' + _MIHR, 'C5',
+              'the 21-module compiler/MIHR knot: C3 retires the single-document lane, C5 makes the ownership moves '
+              '(report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
+_COMPOSITION = Entry(_ROOT, 'C5', 'resource modules reaching back into the watcher and launcher (edges C9, C10)')
+CYCLE_EDGES = {
+    # SCC of 21 modules, 63 edges
+    ('ext.i18n_shards', T + 'compiler_receipt'): ('function', _KNOT),
+    ('ext.i18n_shards', T + 'mihr_fragment'): ('function', _KNOT),
+    ('ext.i18n_shards', T + 'mihr_multi_proof'): ('function', _KNOT),
+    ('ext.i18n_shards', T + 'mihr_reconciliation'): ('function', _KNOT),
+    ('ext.i18n_shards', T + 'pending_invalidations'): ('function', _KNOT),
+    ('ext.i18n_shards', T + 'render_acknowledgement'): ('function', _KNOT),
+    ('ext.i18n_shards', T + 'smart_mo_compile'): ('function', _KNOT),
+    ('incremental_build.document_removals', 'ext.i18n_shards'): ('function', _KNOT),
+    ('incremental_build.document_removals', 'resources.managed_sphinx_hook'): ('function', _KNOT),
+    ('incremental_build.tracked_documents', 'incremental_build.warm_start'): ('function', _KNOT),
+    ('incremental_build.warm_start', T + 'pending_invalidations'): ('function', _KNOT),
+    ('incremental_build.warm_start', T + 'smart_mo_compile'): ('function', _KNOT),
+    ('livehtml.serving', 'search.resident_index'): ('function', _KNOT),
+    ('livehtml.serving', T + 'compiler_receipt'): ('function', _KNOT),
+    ('livehtml.serving', T + 'compiler_recovery'): ('function', _KNOT),
+    ('livehtml.serving', T + 'pending_invalidations'): ('function', _KNOT),
+    ('livehtml.serving', T + 'smart_mo_compile'): ('function', _KNOT),
+    ('resources.managed_sphinx_hook', 'incremental_build.tracked_documents'): ('function', _KNOT),
+    ('search.index_builder', T + 'compiler_receipt'): ('function', _KNOT),
+    ('search.index_builder', T + 'compiler_recovery'): ('function', _KNOT),
+    ('search.index_builder', T + 'pending_invalidations'): ('function', _KNOT),
+    ('search.index_builder', T + 'smart_mo_compile'): ('function', _KNOT),
+    ('search.index_searcher', 'search.index_builder'): ('function', _KNOT),
+    ('search.resident_index', 'search.index_builder'): ('top', _KNOT),
+    ('search.resident_index', 'search.index_searcher'): ('top', _KNOT),
+    (T + 'compiler_receipt', T + 'environment_authority'): ('function', _KNOT),
+    (T + 'compiler_receipt', T + 'pending_invalidations'): ('top', _KNOT),
+    (T + 'compiler_recovery', T + 'compiler_receipt'): ('top', _KNOT),
+    (T + 'compiler_recovery', T + 'pending_invalidations'): ('top', _KNOT),
+    (T + 'environment_authority', T + 'compiler_receipt'): ('function', _KNOT),
+    (T + 'environment_authority', T + 'mihr_reconciliation'): ('function', _KNOT),
+    (T + 'environment_authority', T + 'pending_invalidations'): ('function', _KNOT),
+    (T + 'mihr_authoritative', 'incremental_build.document_removals'): ('function', _KNOT),
+    (T + 'mihr_authoritative', T + 'compiler_receipt'): ('top', _KNOT),
+    (T + 'mihr_authoritative', T + 'mihr_reconciliation'): ('top', _KNOT),
+    (T + 'mihr_fragment', T + 'mihr_reconciliation'): ('top', _KNOT),
+    (T + 'mihr_multi_occurrences', T + 'mihr_fragment'): ('top', _KNOT),
+    (T + 'mihr_multi_proof', T + 'compiler_receipt'): ('top', _KNOT),
+    (T + 'mihr_multi_proof', T + 'environment_authority'): ('top', _KNOT),
+    (T + 'mihr_multi_proof', T + 'mihr_authoritative'): ('top', _KNOT),
+    (T + 'mihr_multi_proof', T + 'mihr_multi_occurrences'): ('function+top', _KNOT),
+    (T + 'mihr_multi_proof', T + 'mihr_reconciliation'): ('top', _KNOT),
+    (T + 'mihr_multi_proof', T + 'pending_invalidations'): ('top', _KNOT),
+    (T + 'mihr_multi_render', 'livehtml.serving'): ('top', _KNOT),
+    (T + 'mihr_multi_render', T + 'environment_authority'): ('top', _KNOT),
+    (T + 'mihr_multi_render', T + 'mihr_authoritative'): ('top', _KNOT),
+    (T + 'mihr_multi_render', T + 'mihr_multi_occurrences'): ('function+top', _KNOT),
+    (T + 'mihr_multi_render', T + 'mihr_multi_proof'): ('top', _KNOT),
+    (T + 'mihr_multi_render', T + 'pending_invalidations'): ('top', _KNOT),
+    (T + 'mihr_reconciliation', T + 'compiler_receipt'): ('top', _KNOT),
+    (T + 'mihr_reconciliation', T + 'mihr_authoritative'): ('function', _KNOT),
+    (T + 'mihr_reconciliation', T + 'mihr_multi_proof'): ('function', _KNOT),
+    (T + 'mihr_reconciliation', T + 'pending_invalidations'): ('top', _KNOT),
+    (T + 'pending_invalidations', T + 'compiler_receipt'): ('function', _KNOT),
+    (T + 'pending_invalidations', T + 'environment_authority'): ('function', _KNOT),
+    (T + 'render_acknowledgement', T + 'environment_authority'): ('function', _KNOT),
+    (T + 'render_acknowledgement', T + 'mihr_multi_render'): ('function', _KNOT),
+    (T + 'render_acknowledgement', T + 'mihr_reconciliation'): ('top', _KNOT),
+    (T + 'render_acknowledgement', T + 'pending_invalidations'): ('function+top', _KNOT),
+    (T + 'render_acknowledgement', T + 'smart_mo_compile'): ('function', _KNOT),
+    (T + 'smart_mo_compile', 'incremental_build.document_removals'): ('function', _KNOT),
+    (T + 'smart_mo_compile', T + 'compiler_receipt'): ('top', _KNOT),
+    (T + 'smart_mo_compile', T + 'compiler_recovery'): ('function', _KNOT),
+    # SCC of 4 modules, 7 edges
+    ('launcher', 'livehtml.watcher'): ('function', _COMPOSITION),
+    ('launcher', 'resources.managed_command'): ('function', _COMPOSITION),
+    ('livehtml.watcher', 'resources.managed_command'): ('function', _COMPOSITION),
+    ('livehtml.watcher', 'resources.sphinx_static_assets'): ('top', _COMPOSITION),
+    ('resources.managed_command', 'livehtml.watcher'): ('function', _COMPOSITION),
+    ('resources.managed_command', 'resources.sphinx_static_assets'): ('top', _COMPOSITION),
+    ('resources.sphinx_static_assets', 'launcher'): ('function', _COMPOSITION),
+}
+# (importer, module imported from, name): imports of a name the module only re-imports.
+_FORWARD = Entry('importer', 'C5', 'import the name from its owner, then delete the re-export')
+ALLOWED_FORWARDING = {
+    ('ext.i18n_shards', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
+    ('livehtml.english_edits', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
+    (T + 'prewarmed_sphinx', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
+    ('resources.managed_command', 'livehtml.watcher', 'GEOMETRY'): _FORWARD,
+    (T + 'mihr_english', T + 'mihr_authoritative', 'NATIVE_INDEX'): _FORWARD,
+    (T + 'mihr_authoritative', 'ext.repeatable_builder', 'extract_repeatable_records'): _FORWARD,
+}
+# (module, argument as written): dynamic imports with a computed name, each external only.
+ALLOWED_UNRESOLVED_DYNAMIC = {
+    ('conf', 'module_name'): Entry('manual conf.py', PERMANENT + 'while conf probes optional extensions',
+                                   'has_module() probes optional third-party Sphinx extensions'),
+}
+
+# ---------------------------------------------------------------- b. layers
+# Composition roots and entry points: no module below them may import them.
+ORCHESTRATORS = {'livehtml.watcher': {'launcher'}, 'launcher': set()}  # orchestrator -> importers allowed
+# (importer, imported) -> entry.
+LAYER_BASELINE = {
+    ('resources.managed_command', 'livehtml.watcher'): Entry(
+        'resources', 'C5', 'resource geometry read from the watcher (cycle edge C9)'),
+    ('resources.sphinx_static_assets', 'launcher'): Entry(
+        'resources', 'C5', 'configure() re-resolves the launcher config (cycle edge C10)'),
+    (T + 'mihr_multi_render', 'livehtml.serving'): Entry(
+        _MIHR, 'C5', 'serving_call, the control-socket client, lives in the server (cycle edge C7)'),
+    (T + 'mihr_multi_render', 'livehtml.fragments'): Entry(
+        _MIHR, 'C5', 'MAX_PROOF_BYTES of the browser patch builder; move livehtml.fragments below livehtml'),
+    (T + 'mihr_multi_occurrences', 'livehtml.fragments'): Entry(
+        _MIHR, 'C5', 'native_patches, the browser patch builder; move livehtml.fragments below livehtml'),
+}
+# Import heads that name test code: tests/** module names (harnesses are imported flat) and the package.
+_TEST_PACKAGES = {'tests', 'conftest'}
+
+# ---------------------------------------------------------------- c. private names
+# (importer, owner module, name) -> entry. Fix: a public, documented name in the owner.
+_LANE = Entry(_MIHR, 'C3', 'single-document reconciliation internals; go with the retired lane')
+_COMPILER_INTERNALS = Entry('compiler (smart_mo_compile)', 'C5',
+                            'incremental_compiler reuses the full compiler internals; publish them as its API')
+_SEARCH = Entry('search', 'C5', 'search helpers shared between search modules; make them public in their owner')
+_MIHR_PRIVATE = Entry(_MIHR, 'C5', 'helper of another MIHR or extension module; give it a public name')
+PRIVATE_BASELINE = {
+    ('ext.search_index_builder', 'search.index_builder', '_strip_tones'): _SEARCH,
+    ('incremental_build.document_removals', 'ext.i18n_shards', '_record_page_writes'): Entry(
+        'incremental_build', 'C5', 'the verified-HTML-write recorder moves below both users (cycle edge C6)'),
+    ('resources.sphinx_static_assets', 'launcher', '_parse'): Entry(
+        'resources', 'C5', 'configure() re-parses the launcher arguments (cycle edge C10)'),
+    ('search.heading_cache', 'search.section_map', '_scan_rst'): _SEARCH,
+    ('search.index_builder', T + 'smart_mo_compile', '_read_cache'): Entry(
+        'search', 'C5', 'search reads the compiler tier cache; give the reader a public name'),
+    ('search.index_searcher', 'search.index_builder', '_PRECOMPOSED'): _SEARCH,
+    ('search.resident_index', 'search.index_builder', '_strip_tones'): _SEARCH,
+    ('search.resident_index', 'search.index_loader', '_n_workers'): _SEARCH,
+    **{(T + 'incremental_compiler', T + 'smart_mo_compile', name): _COMPILER_INTERNALS for name in (
+        '_partial_cache_inputs', '_msgstr_of', '_existing_shard_slugs', '_read_cache', '_index_messages_by_id',
+        '_build_msgid_to_docs', '_is_effective_translation', '_msgid_of', '_shard_target_path', '_build_doc_shard',
+        '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_write_shard_if_changed', '_rst_path_for_slug')},
+    (T + 'mihr_authoritative', T + 'mihr_reconciliation', '_inputs'): _LANE,
+    (T + 'mihr_authoritative', T + 'mihr_reconciliation', '_source_names'): _LANE,
+    (T + 'mihr_authoritative', 'incremental_build.document_removals', '_read_journal'): Entry(
+        _MIHR, 'C3', 'becomes a public pending_changes(app) in document_removals (report-cycles §4)'),
+    (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'): _MIHR_PRIVATE,
+    (T + 'mihr_authoritative', 'ext.reading_hint_metadata', '_has_marker'): _MIHR_PRIVATE,
+    (T + 'mihr_fragment', T + 'mihr_reconciliation', '_inputs'): _LANE,
+    (T + 'mihr_multi_occurrences', T + 'mihr_paragraph_group', '_PARAGRAPH'): _MIHR_PRIVATE,
+    (T + 'mihr_multi_occurrences', T + 'mihr_marker_render', '_render'): _MIHR_PRIVATE,
+    (T + 'mihr_multi_proof', T + 'mihr_reconciliation', '_PROOF_FILE'): _LANE,
+    (T + 'mihr_multi_proof', T + 'mihr_reconciliation', '_outputs'): _LANE,
+    (T + 'mihr_multi_render', T + 'mihr_authoritative', '_baseline_current'): _LANE,
+    (T + 'mihr_multi_render', T + 'mihr_authoritative', '_index_terms'): _LANE,
+    (T + 'mihr_multi_render', T + 'mihr_authoritative', '_replace_leaves'): _LANE,
+    (T + 'mihr_multi_render', T + 'mihr_multi_proof', '_versions'): _LANE,
+    (T + 'prewarmed_sphinx', T + 'mihr_reconciliation', '_PROOF_FILE'): _LANE,
+}
+
+# ---------------------------------------------------------------- d. durability and locking
+# The owner of atomic replacement and of syncing: its functions are not catalogued.
+DURABILITY_OWNER = 'common.durability'
+# Calls that make a rename durable by syncing its directory (``fsync_path`` only with ``directory=True``;
+# ``replace_file`` unless given ``durable=False`` or ``sync_parent=False``).
+DIRECTORY_SYNCS = {'sync_directory', 'durable_json', '_write_po_snapshot', 'atomic_json', 'write_po_atomic'}
+# Keywords of ``replace_file`` that, given as ``False``, leave the rename unsynced (a rename to catalogue).
+_UNSYNCED_REPLACE_KEYWORDS = {'durable', 'sync_parent'}
+SYNCS_DIRECTORY, NOT_SYNCED_HERE = 'syncs its directory', 'directory not synced here'
+# The one rename catalogue: ``module::Qualified.name`` -> (whether it syncs the renamed entry's directory
+# itself, entry). Every function outside DURABILITY_OWNER that renames a file into place is listed.
+_FIXTURE = Entry('reduced_manual', PERMANENT + 'fixture tooling', 'test-fixture preparation, outside the product')
+_UPSTREAM = Entry('upstream maintenance', PERMANENT + 'upstream script', 'upstream maintenance script')
+RENAMES = {
+    # Durable here: renames and syncs the directory itself, as an operation replace_file cannot do.
+    'common.po_catalog::write_po_atomic': (SYNCS_DIRECTORY, Entry(
+        'common.po_catalog', PERMANENT + 'while dump_po writes by path',
+        'dump_po (the one PO writer, §15) writes by path, so the temporary is a named file, not a stream')),
+    'search.index_builder::write_index': (SYNCS_DIRECTORY, Entry(
+        'search', PERMANENT + 'while publication is acknowledged under the render lock',
+        'the concurrent publication renames, syncs and acknowledges inside the render lock (guarded_publish)')),
+    'search.index_builder::build_compiled_index.publish_index.guarded_publish': (SYNCS_DIRECTORY, Entry(
+        'search', PERMANENT + 'while publication is acknowledged under the render lock',
+        'rename, directory sync and receipt acknowledgement are one critical section under the render lock')),
+    T + 'prewarmed_sphinx::_environment_snapshot': (SYNCS_DIRECTORY, Entry(
+        _MIHR, PERMANENT + 'while a forked serializer writes the pickle',
+        'publication of an environment pickle a forked serializer already wrote and synced')),
+    T + 'incremental_compiler::DeferredCache.persist': (SYNCS_DIRECTORY, Entry(
+        _COMPILER, PERMANENT + 'while the cache is published in two phases',
+        'two-phase cache publication: every file staged before any rename, all renamed inside the render lock')),
+    T + 'environment_git::write_native_environment': (SYNCS_DIRECTORY, Entry(
+        'environment_git', 'C5', 'replace_file(sync_parent=False) then fsync_path(directory=True): '
+                                 'use replace_file\'s own directory sync')),
+    T + 'environment_git::EnvironmentGit._retire_legacy': (SYNCS_DIRECTORY, Entry(
+        'environment_git', PERMANENT + 'a directory, not a file', 'a directory renamed aside (never deleted)')),
+    T + 'mihr_repository::MihrRepository.initialize': (SYNCS_DIRECTORY, Entry(
+        _MIHR, PERMANENT + 'a directory, not a file', 'a prepared repository directory renamed into place')),
+    T + 'mihr_repository::MihrRepository.salvage': (SYNCS_DIRECTORY, Entry(
+        _MIHR, PERMANENT + 'a directory, not a file', 'a damaged repository directory renamed aside (never deleted)')),
+    # Durable, with the directory synced by the caller (reviews of 8cf1ce807 and 2b59f799b).
+    T + 'mihr_english::_replace': (NOT_SYNCED_HERE, Entry(
+        _MIHR, PERMANENT + 'while edits publish as one batch',
+        'data synced by _stage; publish_edit syncs each directory after the renames')),
+    T + 'mihr_multi_render::_publish': (NOT_SYNCED_HERE, Entry(
+        _MIHR, PERMANENT + 'while pages publish as one batch',
+        'data synced by _write_stage/_sync; the caller syncs each directory (sync_directory)')),
+    T + 'mihr_authoritative::_write_owned': (NOT_SYNCED_HERE, Entry(
+        _MIHR, PERMANENT + 'while outputs publish as one batch',
+        'replace_file(sync_parent=False); publish_authoritative syncs every output directory before verification')),
+    T + 'mihr_fragment::FragmentRender.publish_page': (NOT_SYNCED_HERE, Entry(
+        _MIHR, PERMANENT + 'while outputs publish as one batch',
+        'early fragment page, replace_file(sync_parent=False); publish_authoritative syncs its directory')),
+    T + 'prewarmed_sphinx::_atomic_target_page.handle_page': (NOT_SYNCED_HERE, Entry(
+        _MIHR, PERMANENT + 'while Sphinx writes pages by path',
+        "Sphinx writes the staged page by path; NativeProof.finish syncs each page's directory")),
+    'resources.images::atomic_copy': (NOT_SYNCED_HERE, Entry(
+        'resources', PERMANENT + 'while every reuse re-verifies the copy',
+        'shutil.copy2 by path (metadata kept); data synced, directory not: every reuse re-verifies the copy '
+        '(prepared_tree.sync_shared, _verify_shared_files), so a lost rename is copied again')),
+    'resources.images::set_link': (NOT_SYNCED_HERE, Entry(
+        'resources', PERMANENT + 'a symbolic link', 'a link to the shared folder; the manifest written after it is '
+                                                    'durable')),
+    # Deliberately not durable: regenerated or verified on use.
+    'search.heading_cache::cached_sections': (NOT_SYNCED_HERE, Entry(
+        'search', PERMANENT + 'a verified cache', 'section-range cache; an unreadable cache is discarded and each '
+                                                  'record is verified against its RST signature')),
+    'common.build_config::MultiLanguageBuildConfig.to_json': (NOT_SYNCED_HERE, Entry(
+        'common.build_config', PERMANENT + 'a regenerated snapshot',
+        'configuration snapshot, rewritten by every invocation before its children read it')),
+    'ext.repeatable_builder::_write_text_atomic': (NOT_SYNCED_HERE, Entry(
+        'ext.repeatable_builder', PERMANENT + 'a regenerated report',
+        'REPEAT QA report, rewritten with the catalogue (one Sphinx build per outdir)')),
+    # Tools outside LiveHTML and the managed build.
+    **{'reduced_manual.fixture::' + name: (NOT_SYNCED_HERE, _FIXTURE) for name in (
+        'copy_if_changed', '_sync_implementation', 'write_source_inventory', '_sync_sources', '_write_manifest')},
+    'utils_maintenance.image_optimize::exec': (NOT_SYNCED_HERE, _UPSTREAM),
+    'utils_maintenance.update_screenshots::move_old_to_preview': (NOT_SYNCED_HERE, _UPSTREAM),
+}
+# Functions (``module::Qualified.name``) that call flock/lockf.
+LOCKS = {
+    'resources.prepared_tree::lock': Entry('resources.prepared_tree', PERMANENT + 'the owner',
+                                           'the prepared-tree lock (one owner per shared tree)'),
+    T + 'pending_invalidations::render_lock': Entry(_COMPILER, PERMANENT + 'the owner', 'the language render lock'),
+    T + 'smart_mo_compile::_main_shard': Entry(_COMPILER, PERMANENT + 'the owner',
+                                               'the language lock render_lock also takes'),
+    'search.heading_cache::cached_sections': Entry('search', PERMANENT + 'the owner', 'the section-cache lock'),
+    T + 'private_git::timed_flock': Entry('translations.private_git', PERMANENT + 'the owner',
+                                          'the private repository lock (private_git owns the lock order)'),
+    'livehtml.serving::NativeSnapshot.__init__': Entry(
+        'livehtml.serving', PERMANENT + 'the owner', 'the snapshot owner lock: one serving process per snapshot'),
+    'livehtml.serving::_cleanup_abandoned_snapshots': Entry(
+        'livehtml.serving', PERMANENT + 'the owner', 'nonblocking probe of a snapshot owner lock before removal'),
+}
+
+# ---------------------------------------------------------------- e. PO I/O
+PO_IO_NAMES = {'read_po', 'write_po', 'PoFileParser'}
+PO_IO_OWNERS = {
+    'common.po_catalog': Entry('common.po_catalog', PERMANENT + 'the owner (§15)',
+                               'the one complete-catalogue reader and writer (load_po/dump_po; serialized bytes)'),
+    T + 'po_delta': Entry('translations.po_delta', PERMANENT + 'the §15 recorded exception (Hoang 2026-12-18)',
+                          'duplicate detection and bounded record parsing (test_po_io.py)'),
+}
+
+# ---------------------------------------------------------------- f. Git
+GIT_OWNER = T + 'git_commands'   # the one Git command runner of the private repositories
+_USER_GIT = Entry('make update', PERMANENT + 'Git of the user checkout',
+                  'make update / checkout_locale: Git of the user checkout, user-chosen --git-command')
+# ``module::Qualified.name`` (``<module>`` for module level) -> entry.
+GIT_EXCEPTIONS = {
+    **{'build_files.utils.make_update::' + name: _USER_GIT for name in (
+        'parse_arguments', 'run_git', 'get_manual_git_root', 'git_update_skip', 'use_upstream_workflow',
+        'work_tree_update_upstream_workflow')},
+    **{'build_files.utils.make_utils::' + name: _USER_GIT for name in (
+        'git_branch', 'git_local_branch_exists', 'git_remote_branch_exists')},
+    **{'build_files.utils.checkout_locale::' + name: _USER_GIT for name in (
+        'parse_arguments', 'run_git', 'get_manual_git_root', 'sparse_checkout_enabled')},
+    **{T + 'update_po::' + name: Entry('translations.update_po', PERMANENT + 'Git of the user checkout',
+                                       'sphinx-intl update helper: Git of the user checkout, not a private repository')
+       for name in ('run_git', 'main')},
+    'reduced_manual.fixture::_commit': Entry('reduced_manual', PERMANENT + 'fixture tooling',
+                                             'test-fixture tooling: commits the fixture repository'),
+}
+_GIT_ARGV_NAME = re.compile(r'git_?(command|executable)', re.IGNORECASE)
+_GIT_STRING = re.compile(r'git(\s.*)?|.*/git', re.DOTALL)
+
+_BF_NAME = re.compile(r'BF_[A-Z0-9_]+')
+_DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)|(?![A-Z0-9_{]))')
+
+# The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
+CEILINGS = {
+    'ALLOWED_FEEDBACK_EDGES': 12, 'CYCLE_EDGES': 70, 'ALLOWED_FORWARDING': 6, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'LAYER_BASELINE': 5, 'PRIVATE_BASELINE': 37, 'RENAMES': 26, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'GIT_EXCEPTIONS': 16,
+}
+
+
+@dataclass(frozen=True)
+class Edge:
+    """One imported name (or module) resolved to an internal module."""
+
+    src: str
+    dst: str
+    kind: str
+    line: int
+    symbol: str | None
+
+
+@dataclass(frozen=True)
+class Import:
+    """One import as written, internal or external (for the PO and test-code checks)."""
+
+    src: str
+    dotted: str
+    names: tuple[str, ...]
+    line: int
+
+
+@dataclass
+class Graph:
+    """The parsed production tree: modules, resolved edges and the raw records the checks read."""
+
+    root: Path
+    modules: dict[str, Path]
+    trees: dict[str, ast.Module] = field(default_factory=dict)
+    edges: list[Edge] = field(default_factory=list)
+    imports: list[Import] = field(default_factory=list)
+    unresolved_dynamic: list[tuple[str, str, int]] = field(default_factory=list)
+    defined: dict[str, set[str]] = field(default_factory=dict)
+
+    def pairs(self, kinds: Collection[str] = RUNTIME_KINDS) -> dict[tuple[str, str], set[str]]:
+        """Module edges of *kinds*, each with the kinds that make it."""
+        out = defaultdict(set)
+        for edge in self.edges:
+            if edge.kind in kinds:
+                out[(edge.src, edge.dst)].add(edge.kind)
+        return out
+
+    def where(self, src: str, dst: str) -> list[str]:
+        """``file:line (kind, name)`` of each import from *src* to *dst*, for failure messages."""
+        return [f'{self.modules[src].as_posix()}:{e.line} ({e.kind}{", " + e.symbol if e.symbol else ""})'
+                for e in self.edges if e.src == src and e.dst == dst]
+
+
+def module_name(rel: str) -> str | None:
+    """The import name of a production file (extensions as ``ext.<name>``), or ``None``."""
+    if rel.startswith('tools/'):
+        name = rel[len('tools/'):-3].replace('/', '.')
+    elif rel.startswith('build_files/extensions/'):
+        name = 'ext.' + rel[len('build_files/extensions/'):-3].replace('/', '.')
+    elif rel.startswith('build_files/'):
+        name = 'build_files.' + rel[len('build_files/'):-3].replace('/', '.')
+    elif rel == 'manual/conf.py':
+        name = 'conf'
+    else:
+        return None
+    return name[:-len('.__init__')] if name.endswith('.__init__') else name
+
+
+def discover(root: Path) -> dict[str, Path]:
+    """Every production module of *root*: name -> path relative to *root*."""
+    modules = {}
+    for top in ('tools', 'build_files'):
+        for path in sorted((root / top).rglob('*.py')):
+            name = module_name(path.relative_to(root).as_posix())
+            if name:
+                modules[name] = path.relative_to(root)
+    if (root / 'manual/conf.py').is_file():
+        modules['conf'] = Path('manual/conf.py')
+    return modules
+
+
+class _Resolver:
+    """Maps an import as written to an internal module, or ``None`` (external)."""
+
+    def __init__(self, modules):
+        self.modules = modules
+        # Extensions are imported flat (sys.path holds build_files/extensions) or as build_files.extensions.X.
+        self.flat_ext = {n[len('ext.'):].split('.')[0]: n for n in modules if n.startswith('ext.')}
+
+    def __call__(self, current: str, dotted: str | None, level: int = 0) -> str | None:
+        if level:
+            parts = current.split('.')
+            base = parts if self.modules[current].name == '__init__.py' else parts[:-1]
+            base = base[:len(base) - (level - 1)] if level > 1 else base
+            dotted = '.'.join(base + ([dotted] if dotted else []))
+        if not dotted:
+            return None
+        if dotted.startswith('build_files.extensions.'):
+            dotted = 'ext.' + dotted[len('build_files.extensions.'):]
+        if dotted in self.modules:
+            return dotted
+        head = dotted.split('.')[0]
+        if head in self.flat_ext:
+            return self.flat_ext[head]
+        parts = dotted.split('.')
+        for i in range(len(parts) - 1, 0, -1):
+            prefix = '.'.join(parts[:i])
+            if prefix in self.modules:
+                return prefix
+        return None
+
+
+def _is_type_checking(test: ast.expr) -> bool:
+    return any(isinstance(n, ast.Name) and n.id == 'TYPE_CHECKING' or
+               isinstance(n, ast.Attribute) and n.attr == 'TYPE_CHECKING' for n in ast.walk(test))
+
+
+def _manual_extensions(root: Path) -> dict[str, str]:
+    path = root / 'tools/common/constants.py'
+    if not path.is_file():
+        return {}
+    for node in ast.parse(path.read_text(encoding='utf-8')).body:
+        if isinstance(node, ast.ClassDef) and node.name == 'ManualExtension':
+            return {s.targets[0].id: s.value.value for s in node.body
+                    if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Name)
+                    and isinstance(s.value, ast.Constant) and isinstance(s.value.value, str)}
+    return {}
+
+
+def _top_level_names(tree: ast.Module) -> set[str]:
+    """Names a module defines itself (an ``__all__`` facade counts as defining what it lists)."""
+    names = set()
+
+    def bind(target):
+        if isinstance(target, ast.Name):
+            names.add(target.id)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for element in target.elts:
+                bind(element)
+
+    def walk(body):
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names.add(node.name)
+            elif isinstance(node, ast.Assign):
+                for target in node.targets:
+                    bind(target)
+            elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+                bind(node.target)
+            elif isinstance(node, (ast.If, ast.Try, ast.With)):
+                walk(node.body)
+                walk(getattr(node, 'orelse', []))
+                for handler in getattr(node, 'handlers', []):
+                    walk(handler.body)
+    walk(tree.body)
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == '__all__' for t in node.targets):
+            names |= {c.value for c in ast.walk(node.value) if isinstance(c, ast.Constant)}
+    return names
+
+
+def build_graph(root: Path = ROOT) -> Graph:
+    """Parse every production module of *root* once and record its imports."""
+    graph = Graph(root, discover(root))
+    resolve = _Resolver(graph.modules)
+    extensions = _manual_extensions(root)
+
+    for current, rel in graph.modules.items():
+        source = (root / rel).read_text(encoding='utf-8')
+        tree = graph.trees[current] = ast.parse(source, filename=str(rel))
+        graph.defined[current] = _top_level_names(tree)
+
+        def add(dst, kind, line, symbol=None):
+            if dst is not None and dst != current:
+                graph.edges.append(Edge(current, dst, kind, line, symbol))
+
+        def extension_target(arg):
+            match = re.fullmatch(r'ManualExtension\.(\w+)\.value', ast.unparse(arg))
+            if match:
+                return extensions.get(match.group(1))
+            return arg.value if isinstance(arg, ast.Constant) and isinstance(arg.value, str) else None
+
+        def visit(node, kind):
+            for child in ast.iter_child_nodes(node):
+                child_kind = FUNCTION if kind == TOP and isinstance(
+                    child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) else kind
+                if isinstance(child, ast.If) and _is_type_checking(child.test):
+                    for statement in child.body:
+                        visit(ast.Module(body=[statement], type_ignores=[]), TYPE_ONLY)
+                    for statement in child.orelse:
+                        visit(ast.Module(body=[statement], type_ignores=[]), kind)
+                    continue
+                if isinstance(child, ast.Import):
+                    for alias in child.names:
+                        graph.imports.append(Import(current, alias.name, (), child.lineno))
+                        add(resolve(current, alias.name), kind, child.lineno)
+                elif isinstance(child, ast.ImportFrom):
+                    graph.imports.append(Import(current, '.' * child.level + (child.module or ''),
+                                                tuple(a.name for a in child.names), child.lineno))
+                    base = resolve(current, child.module, child.level)
+                    for alias in child.names:
+                        dotted = f'{child.module}.{alias.name}' if child.module else alias.name
+                        sub = resolve(current, dotted, child.level)
+                        if sub and sub != base and sub.endswith('.' + alias.name):
+                            add(sub, kind, child.lineno)  # from package import submodule
+                        else:
+                            add(base, kind, child.lineno, alias.name)
+                elif isinstance(child, ast.Call):
+                    func = ast.unparse(child.func)
+                    dynamic_kind = TYPE_ONLY if kind == TYPE_ONLY else DYNAMIC
+                    if func in ('importlib.import_module', 'import_module', '__import__') and child.args:
+                        arg = child.args[0]
+                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                            graph.imports.append(Import(current, arg.value, (), child.lineno))
+                            add(resolve(current, arg.value), dynamic_kind, child.lineno)
+                        else:
+                            graph.unresolved_dynamic.append((current, ast.unparse(arg), child.lineno))
+                    elif func.endswith('.setup_extension') and child.args:
+                        add(resolve(current, extension_target(child.args[0]) or ''), dynamic_kind, child.lineno)
+                visit(child, child_kind)
+
+        visit(tree, TOP)
+        if current == 'conf':  # Sphinx loads conf.extensions by name
+            for match in re.finditer(r'ManualExtension\.(\w+)\.value', source):
+                name = extensions.get(match.group(1))
+                if name:
+                    add(resolve(current, name), DYNAMIC, source.count('\n', 0, match.start()) + 1)
+    return graph
+
+
+def strongly_connected(pairs) -> list[list[str]]:
+    """Components of more than one module (iterative Tarjan), each sorted."""
+    adjacency = defaultdict(set)
+    for a, b in pairs:
+        adjacency[a].add(b)
+    index, low, on_stack, stack, components = {}, {}, set(), [], []
+    for start in sorted({n for p in pairs for n in p}):
+        if start in index:
+            continue
+        index[start] = low[start] = len(index)
+        stack.append(start)
+        on_stack.add(start)
+        work = [(start, iter(sorted(adjacency[start])))]
+        while work:
+            node, children = work[-1]
+            for child in children:
+                if child not in index:
+                    index[child] = low[child] = len(index)
+                    stack.append(child)
+                    on_stack.add(child)
+                    work.append((child, iter(sorted(adjacency[child]))))
+                    break
+                if child in on_stack:
+                    low[node] = min(low[node], index[child])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
+                if low[node] == index[node]:
+                    component = []
+                    while True:
+                        member = stack.pop()
+                        on_stack.discard(member)
+                        component.append(member)
+                        if member == node:
+                            break
+                    if len(component) > 1:
+                        components.append(sorted(component))
+    return components
+
+
+def find_cycle(pairs, component) -> list[str]:
+    """One shortest cycle through the first module of *component*, for the failure message."""
+    members = set(component)
+    adjacency = defaultdict(list)
+    for a, b in sorted(pairs):
+        if a in members and b in members:
+            adjacency[a].append(b)
+    start = component[0]
+    parent, frontier = {start: None}, [start]
+    while frontier:
+        following = []
+        for node in frontier:
+            for child in adjacency[node]:
+                if child == start:
+                    path = [node]
+                    while parent[path[-1]] is not None:
+                        path.append(parent[path[-1]])
+                    return path[::-1] + [start]
+                if child not in parent:
+                    parent[child] = node
+                    following.append(child)
+        frontier = following
+    return component
+
+
+def _describe(graph: Graph, pairs, components) -> str:
+    lines = []
+    for component in components:
+        cycle = find_cycle(pairs, component)
+        lines.append(f'cycle among {len(component)} modules: ' + ' -> '.join(cycle))
+        for a, b in zip(cycle, cycle[1:]):
+            lines.extend(f'    {a} -> {b}: {where}' for where in graph.where(a, b))
+    return '\n'.join(lines)
+
+
+def forwarding_imports(graph: Graph) -> set[tuple[str, str, str]]:
+    """(importer, module, name) where the module only re-imports *name* (not an ``__init__``/``__all__`` facade)."""
+    return {(e.src, e.dst, e.symbol) for e in graph.edges
+            if e.symbol and e.symbol != '*' and e.kind != TYPE_ONLY
+            and graph.modules[e.dst].name != '__init__.py'
+            and e.symbol not in graph.defined.get(e.dst, ())}
+
+
+
+def _stale(entries, found, label) -> list[str]:
+    return [f'{label} entry {entry!r} no longer matches: delete it' for entry in sorted(set(entries) - set(found))]
+
+
+def cycle_violations(graph: Graph, allowed=ALLOWED_FEEDBACK_EDGES, cycle_edges=CYCLE_EDGES) -> list[str]:
+    """Check a: edges inside cycles, the feedback cut, top-level cycles, re-exports, computed imports."""
+    problems = []
+    runtime = graph.pairs()
+    inside = {pair: kinds for component in strongly_connected(runtime) for pair, kinds in runtime.items()
+              if pair[0] in component and pair[1] in component}
+    for pair, kinds in sorted(inside.items()):
+        listed = set(cycle_edges[pair][0].split('+')) if pair in cycle_edges else set()
+        if not kinds <= listed:
+            problems.append(f'New import inside a cycle {pair} ({sorted(kinds - listed)}): {graph.where(*pair)}')
+    problems += _stale(cycle_edges, inside, 'CYCLE_EDGES')
+    remaining = {p for p in runtime if p not in allowed}
+    if components := strongly_connected(remaining):
+        problems.append('Unlisted runtime import cycle(s):\n' + _describe(graph, remaining, components))
+    top = graph.pairs({TOP})
+    if components := strongly_connected(top):
+        problems.append('Top-level import cycle(s):\n' + _describe(graph, top, components))
+    for pair, (kinds, names, entry) in sorted(allowed.items()):
+        imported = {edge.symbol for edge in graph.edges if (edge.src, edge.dst) == pair and edge.kind in kinds}
+        if pair not in inside:
+            problems.append(f'Allowlisted edge {pair} ({entry.retirement}) is no longer on a cycle: delete it')
+        elif not runtime[pair] <= kinds:
+            problems.append(f'Allowlisted edge {pair} gained kind(s) {sorted(runtime[pair] - kinds)}: '
+                            f'{graph.where(*pair)}')
+        elif imported != names:
+            problems.append(f'Allowlisted edge {pair} imports {sorted(imported, key=str)}, listed '
+                            f'{sorted(names, key=str)}: a widened debt edge, or a narrowed one to record')
+    forwarding = forwarding_imports(graph)
+    if new := forwarding - set(ALLOWED_FORWARDING):
+        problems.append(f'Import of a re-exported internal name (import it from its owner): {sorted(new)}')
+    problems += _stale(ALLOWED_FORWARDING, forwarding, 'ALLOWED_FORWARDING')
+    computed = {(m, arg) for m, arg, _ in graph.unresolved_dynamic}
+    if new := computed - set(ALLOWED_UNRESOLVED_DYNAMIC):
+        problems.append(f'Dynamic import with a computed internal name: {sorted(new)}')
+    return problems + _stale(ALLOWED_UNRESOLVED_DYNAMIC, computed, 'ALLOWED_UNRESOLVED_DYNAMIC')
+
+
+def _test_module_names(root: Path) -> set[str]:
+    tests = root / 'tests'
+    names = {path.stem for path in tests.rglob('*.py')} if tests.is_dir() else set()
+    return names | _TEST_PACKAGES
+
+
+def layer_edges(graph: Graph) -> dict[tuple[str, str], list[str]]:
+    """Check b: imports against the layering (§2), runtime and type-only alike."""
+    found = {}
+    for (src, dst) in graph.pairs(RUNTIME_KINDS | {TYPE_ONLY}):
+        is_upward_from_common = src.startswith('common') and not dst.startswith('common.')
+        is_translations_to_livehtml = src.startswith(T) and dst.startswith('livehtml.')
+        is_orchestrator_import = dst in ORCHESTRATORS and src not in ORCHESTRATORS[dst]
+        if is_upward_from_common or is_translations_to_livehtml or is_orchestrator_import:
+            found[(src, dst)] = graph.where(src, dst)
+    test_names = _test_module_names(graph.root) - set(graph.modules) - {m.split('.')[-1] for m in graph.modules}
+    for record in graph.imports:
+        head = record.dotted.lstrip('.').split('.')[0]
+        if not record.dotted.startswith('.') and head in test_names:
+            found[(record.src, record.dotted)] = [f'{graph.modules[record.src].as_posix()}:{record.line}']
+    return found
+
+
+def layer_violations(graph: Graph, baseline=LAYER_BASELINE) -> list[str]:
+    """Check b failures: a new upward or orchestrator import, production importing tests, or a stale entry."""
+    found = layer_edges(graph)
+    return ([f'Layering violation {pair}: {where}' for pair, where in sorted(found.items()) if pair not in baseline]
+            + _stale(baseline, found, 'LAYER_BASELINE'))
+
+
+def private_uses(graph: Graph) -> list[tuple[str, int, str, str]]:
+    """Check c: every use of another module's ``_name`` as (importer, line, owner, name)."""
+    resolve = _Resolver(graph.modules)
+    uses = [(e.src, e.line, e.dst, e.symbol) for e in graph.edges
+            if e.symbol and e.symbol.startswith('_') and not e.symbol.startswith('__') and e.kind != TYPE_ONLY]
+    for current, tree in graph.trees.items():
+        aliases = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    target = resolve(current, alias.name)
+                    if target and (alias.asname or target == alias.name.split('.')[0]):
+                        aliases[alias.asname or alias.name.split('.')[0]] = target
+            elif isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    dotted = f'{node.module}.{alias.name}' if node.module else alias.name
+                    target = resolve(current, dotted, node.level)
+                    if target and target.endswith(alias.name) and target != resolve(current, node.module, node.level):
+                        aliases[alias.asname or alias.name] = target
+        def owner_of(value: ast.expr) -> str | None:   # an alias, or a dotted module path
+            if isinstance(value, ast.Name):
+                return aliases.get(value.id)
+            dotted = ast.unparse(value) if isinstance(value, ast.Attribute) else None
+            return dotted if dotted in graph.modules else None
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute):
+                value, name = node.value, node.attr
+            elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'getattr'
+                  and len(node.args) >= 2 and isinstance(node.args[1], ast.Constant)
+                  and isinstance(node.args[1].value, str)):
+                value, name = node.args[0], node.args[1].value
+            else:
+                continue
+            owner = owner_of(value)
+            if name.startswith('_') and not name.startswith('__') and owner is not None and owner != current:
+                uses.append((current, node.lineno, owner, name))
+    return sorted(set(uses))
+
+
+def private_violations(graph: Graph, baseline=PRIVATE_BASELINE) -> list[str]:
+    """Check c failures: a private name used across modules without an entry, or a stale entry."""
+    found = {(src, dst, name): line for src, line, dst, name in private_uses(graph)}
+    return ([f'Private name {name} of {dst} used by {src} (line {line}): give it a public, documented name'
+             for (src, dst, name), line in sorted(found.items()) if (src, dst, name) not in baseline]
+            + _stale(baseline, found, 'PRIVATE_BASELINE'))
+
+
+def _functions(tree: ast.Module):
+    """(qualified name, calls made directly in its body) for the module body and every function.
+
+    Names are ``Class.method``/``outer.inner`` (``<module>`` for module level),
+    so a method is never confused with a same-named one of another class.
+    """
+    def direct_calls(body_owner):
+        stack, calls = list(ast.iter_child_nodes(body_owner)), []
+        while stack:
+            node = stack.pop()
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                continue
+            if isinstance(node, ast.Call):
+                calls.append(node)
+            stack.extend(ast.iter_child_nodes(node))
+        return calls
+
+    def walk(node, prefix):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                yield prefix + child.name, child, direct_calls(child)
+                yield from walk(child, prefix + child.name + '.')
+            elif isinstance(child, ast.ClassDef):
+                yield from walk(child, prefix + child.name + '.')
+            else:
+                yield from walk(child, prefix)
+
+    yield '<module>', tree, direct_calls(tree)
+    yield from walk(tree, '')
+
+
+def _call_name(call: ast.Call) -> str | None:
+    func = call.func
+    return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else None
+
+
+def _unsynced_replace(call: ast.Call) -> bool:
+    return _call_name(call) == 'replace_file' and any(
+        keyword.arg in _UNSYNCED_REPLACE_KEYWORDS and isinstance(keyword.value, ast.Constant)
+        and keyword.value.value is False for keyword in call.keywords)
+
+
+def renames(call: ast.Call, bare: Collection[str] = ()) -> bool:
+    """``os.replace``/``os.rename``, ``shutil.move``, ``Path.rename(x)``, ``Path.replace(x)`` (not
+    ``str``/``dataclasses``), a *bare* name imported from ``os``/``shutil``, or a ``replace_file`` that
+    leaves the rename unsynced."""
+    if _unsynced_replace(call):
+        return True
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id in bare
+    if isinstance(func, ast.Attribute) and func.attr == 'move':
+        return isinstance(func.value, ast.Name) and func.value.id == 'shutil'
+    if not isinstance(func, ast.Attribute) or func.attr not in {'replace', 'rename'}:
+        return False
+    if func.attr == 'rename':
+        return True
+    if isinstance(func.value, ast.Constant):
+        return False
+    if isinstance(func.value, ast.Name) and func.value.id in {'os', 'dataclasses'}:
+        return func.value.id == 'os'
+    return len(call.args) == 1 and not call.keywords and not isinstance(call.args[0], ast.Constant)
+
+
+def syncs_directory(call: ast.Call) -> bool:
+    """Whether *call* makes a rename durable: it syncs the directory (a file sync alone does not count)."""
+    name = _call_name(call)
+    if name == 'replace_file':
+        return not _unsynced_replace(call)
+    return name in DIRECTORY_SYNCS or name == 'fsync_path' and any(
+        keyword.arg == 'directory' and isinstance(keyword.value, ast.Constant) and keyword.value.value is True
+        for keyword in call.keywords)
+
+
+_LOCK_CALLS = {'flock', 'lockf'}
+
+
+def _is_git_command(node: ast.AST, docstrings: set[int]) -> bool:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+        return _GIT_STRING.fullmatch(node.value) is not None
+    if isinstance(node, (ast.List, ast.Tuple)) and node.elts:
+        first = node.elts[0]
+        return not isinstance(first, ast.Constant) and _GIT_ARGV_NAME.search(ast.unparse(first)) is not None
+    return False
+
+
+def _docstrings(tree: ast.Module) -> set[int]:
+    found = set()
+    for node in ast.walk(tree):
+        body = getattr(node, 'body', None)
+        if isinstance(body, list) and body and isinstance(body[0], ast.Expr) \
+                and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+            found.add(id(body[0].value))
+    return found
+
+
+def infrastructure_sites(graph: Graph) -> dict[str, dict[str, object]]:
+    """Checks d and f: ``module::Qualified.name`` of each rename (and whether it syncs), lock and Git command."""
+    sites: dict[str, dict[str, object]] = {'rename': {}, 'lock': {}, 'git': {}}
+    for module, tree in graph.trees.items():
+        docstrings = _docstrings(tree)
+        bare = {alias.asname or alias.name for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom) and node.module in {'os', 'shutil'}
+                for alias in node.names if alias.name in {'replace', 'rename', 'move'}}
+        for name, node, calls in _functions(tree):
+            key = f'{module}::{name}'
+            if module != DURABILITY_OWNER and any(renames(c, bare) for c in calls):
+                sites['rename'][key] = SYNCS_DIRECTORY if any(syncs_directory(c) for c in calls) else NOT_SYNCED_HERE
+            if any(_call_name(c) in _LOCK_CALLS for c in calls):
+                sites['lock'][key] = [c.lineno for c in calls if _call_name(c) in _LOCK_CALLS]
+            if module != GIT_OWNER:
+                body = [node] if name == '<module>' else node.body
+                lines = sorted({n.lineno for statement in body for n in _own_nodes(statement)
+                                if isinstance(n, ast.expr) and _is_git_command(n, docstrings)})
+                if lines:
+                    sites['git'][key] = lines
+    return sites
+
+
+def _own_nodes(statement: ast.AST):
+    """The nodes of *statement* outside nested functions and classes (they have their own key)."""
+    stack = [statement]
+    while stack:
+        node = stack.pop()
+        yield node
+        stack.extend(child for child in ast.iter_child_nodes(node)
+                     if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))
+
+
+def infrastructure_violations(graph: Graph) -> list[str]:
+    """Checks d and f: an uncatalogued rename, lock or Git command; a changed classification; a stale entry."""
+    sites = infrastructure_sites(graph)
+    problems = []
+    for key, how in sorted(sites['rename'].items()):
+        if key not in RENAMES:
+            problems.append(f'New rename into place in {key} ({how}): use common.durability.replace_file, '
+                            f'or catalogue it in RENAMES with its reason')
+        elif RENAMES[key][0] != how:
+            problems.append(f'{key} now {how}; RENAMES says it {RENAMES[key][0]}: revisit the entry')
+    for kind, catalogue, what in (('lock', LOCKS, 'flock/lockf (use a lock owner)'),
+                                  ('git', GIT_EXCEPTIONS, 'Git command (use translations.git_commands)')):
+        problems += [f'New {what} in {key}, lines {lines}'
+                     for key, lines in sorted(sites[kind].items()) if key not in catalogue]
+    return (problems + _stale(RENAMES, sites['rename'], 'RENAMES') + _stale(LOCKS, sites['lock'], 'LOCKS')
+            + _stale(GIT_EXCEPTIONS, sites['git'], 'GIT_EXCEPTIONS'))
+
+
+def po_io_violations(graph: Graph) -> list[str]:
+    """Check e: Babel's PO reader/writer and polib only in the PO owners (§15)."""
+    problems = []
+    for record in graph.imports:
+        is_polib = record.dotted.split('.')[0] == 'polib'
+        is_pofile = record.dotted == 'babel.messages.pofile'
+        is_babel_po = (is_pofile and (not record.names or PO_IO_NAMES & set(record.names))
+                       or record.dotted == 'babel.messages' and 'pofile' in record.names)
+        if (is_polib or is_babel_po) and record.src not in PO_IO_OWNERS:
+            problems.append(f'PO catalogue I/O outside its owner: {graph.modules[record.src].as_posix()}:'
+                            f'{record.line} imports {record.dotted} {record.names} (use common.po_catalog)')
+    used = {r.src for r in graph.imports if r.dotted == 'babel.messages.pofile'}
+    return problems + _stale(PO_IO_OWNERS, used, 'PO_IO_OWNERS')
+
+
+def documented_switches(root: Path) -> set[str]:
+    """``BF_*`` names of the switch inventory, with its brace lists (``BF_SHARED_{ROOT,…}``) expanded."""
+    path = root / SWITCH_INVENTORY
+    text = path.read_text(encoding='utf-8') if path.is_file() else ''
+    names = set()
+    for match in _DOCUMENTED_BF.finditer(text):
+        prefix, choices, suffix = match.group(1), match.group(2), match.group(3) or ''
+        names |= {prefix + choice + suffix for choice in choices.split(',')} if choices else {prefix}
+    return names
+
+
+def switch_violations(graph: Graph) -> list[str]:
+    """Check g: every ``BF_*`` name in production code is in the documented inventory (§16)."""
+    used = defaultdict(list)
+    for module, tree in graph.trees.items():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and _BF_NAME.fullmatch(node.value):
+                used[node.value].append(f'{graph.modules[module].as_posix()}:{node.lineno}')
+    documented = documented_switches(graph.root)
+    return [f'Switch {name} ({where[0]}) is not in {SWITCH_INVENTORY}: record it (§16)'
+            for name, where in sorted(used.items()) if name not in documented]
+
+
+
+def all_violations(graph: Graph) -> list[str]:
+    """Every failure of checks a to g."""
+    return (cycle_violations(graph) + layer_violations(graph) + private_violations(graph)
+            + infrastructure_violations(graph) + po_io_violations(graph) + switch_violations(graph))
+
+
+def _entries(name: str) -> list[Entry]:
+    """The :class:`Entry` values of the collection *name* (feedback and cycle edges carry kinds first)."""
+    values = globals()[name].values()
+    return [value[-1] if isinstance(value, tuple) else value for value in values]
+
+
+class ArchitectureTests(unittest.TestCase):
+    """The production tree conforms; every entry is justified and still matches."""
+
+    @classmethod
+    def setUpClass(cls):
+        started = time.perf_counter()
+        cls.graph = build_graph()
+        cls.results = {
+            'cycles': cycle_violations(cls.graph), 'layers': layer_violations(cls.graph),
+            'private': private_violations(cls.graph), 'infrastructure': infrastructure_violations(cls.graph),
+            'po_io': po_io_violations(cls.graph), 'switches': switch_violations(cls.graph),
+        }
+        cls.elapsed = time.perf_counter() - started
+
+    def _assert_clean(self, check):
+        self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+
+    def test_runs_quickly(self):
+        self.assertLess(self.elapsed, TIME_LIMIT_SECONDS)
+
+    def test_graph_is_complete(self):
+        """A discovery bug must not silently empty the graph."""
+        self.assertGreater(len(self.graph.modules), 100)
+        self.assertIn(T + 'compiler_receipt', self.graph.modules)
+        self.assertGreater(len(documented_switches(ROOT)), 40)
+
+    def test_a_no_unjustified_cycles(self):
+        self._assert_clean('cycles')
+
+    def test_b_layers(self):
+        self._assert_clean('layers')
+
+    def test_c_private_names(self):
+        self._assert_clean('private')
+
+    def test_d_f_durability_locking_and_git(self):
+        self._assert_clean('infrastructure')
+
+    def test_e_po_io(self):
+        self._assert_clean('po_io')
+
+    def test_g_switches(self):
+        self._assert_clean('switches')
+
+    def test_every_entry_has_an_owner_a_retirement_and_a_reason(self):
+        for name in CEILINGS:
+            for entry in _entries(name):
+                is_retirement = entry.retirement in INCREMENTS or (
+                    entry.retirement.startswith(PERMANENT) and len(entry.retirement) > len(PERMANENT))
+                self.assertTrue(entry.owner and entry.reason and is_retirement, (name, entry))
+
+    def test_debt_baselines_name_the_increment_that_removes_them(self):
+        for name in ('ALLOWED_FEEDBACK_EDGES', 'CYCLE_EDGES', 'ALLOWED_FORWARDING', 'LAYER_BASELINE',
+                     'PRIVATE_BASELINE'):
+            self.assertTrue(all(entry.retirement in INCREMENTS for entry in _entries(name)), name)
+
+    def test_no_collection_grows(self):
+        """CEILINGS pins each size: lower it when an entry goes; raising it is a visible, reasoned edit."""
+        for name, ceiling in CEILINGS.items():
+            self.assertLessEqual(len(globals()[name]), ceiling, name)
+
+
+class NegativeControls(unittest.TestCase):
+    """Each check fails when the prohibited pattern is planted in a temporary tree."""
+
+    def _tree(self, files: dict[str, str], *, real: bool = False) -> Graph:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        if real:  # the production tree plus the planted files
+            for top in ('tools', 'build_files', 'manual/conf.py', str(SWITCH_INVENTORY)):
+                source = ROOT / top
+                if source.is_dir():
+                    shutil.copytree(source, root / top, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+                else:
+                    (root / top).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, root / top)
+        for rel, text in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if text.startswith('+'):   # append to the copied file
+                text = path.read_text(encoding='utf-8') + text[1:]
+            path.write_text(text, encoding='utf-8')
+        return build_graph(root)
+
+    def test_a_function_level_cycle_is_found(self):
+        graph = self._tree({'tools/pkg/a.py': 'from pkg.b import x\n',
+                            'tools/pkg/b.py': 'def x():\n    from pkg.a import y\n'})
+        self.assertEqual([['pkg.a', 'pkg.b']], strongly_connected(graph.pairs()))
+        self.assertEqual([], strongly_connected(graph.pairs({TOP})))
+
+    def test_a_dynamic_cycle_is_found(self):
+        graph = self._tree({'tools/pkg/a.py': 'import pkg.b\n',
+                            'tools/pkg/b.py': 'import importlib\ndef f():\n    importlib.import_module("pkg.a")\n'})
+        self.assertEqual([['pkg.a', 'pkg.b']], strongly_connected(graph.pairs()))
+
+    def test_a_type_checking_and_external_imports_are_ignored(self):
+        graph = self._tree({'tools/pkg/a.py': 'import os, sphinx\nfrom pkg.b import x\n',
+                            'tools/pkg/b.py': 'from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n'
+                                              '    from pkg.a import y\nx = 1\n'})
+        self.assertEqual([], strongly_connected(graph.pairs()))
+        self.assertEqual({TYPE_ONLY}, {e.kind for e in graph.edges if e.src == 'pkg.b'})
+
+    def test_a_reexport_is_found(self):
+        graph = self._tree({'tools/pkg/owner.py': 'X = 1\n', 'tools/pkg/middle.py': 'from pkg.owner import X\n',
+                            'tools/pkg/user.py': 'from pkg.middle import X\n'})
+        self.assertEqual({('pkg.user', 'pkg.middle', 'X')}, forwarding_imports(graph))
+
+    def test_a_planted_cycles_fail_on_the_real_tree(self):
+        """Review of C2c B1: also a cycle closed through an allowlisted edge, and a kind gained."""
+        for planted, expected in (
+                ({'tools/common/durability.py': '+\n\ndef _planted():\n'
+                                                '    from translations.compiler_receipt import receipt_path\n'},
+                 'Unlisted runtime import cycle'),
+                ({'tools/translations/mihr_reconciliation.py': '+\n\ndef _planted():\n'
+                                                               '    from translations import environment_authority\n'},
+                 'New import inside a cycle'),
+                ({'tools/incremental_build/document_removals.py': '+\nfrom translations import smart_mo_compile\n'},
+                 'New import inside a cycle'),
+                ({'tools/translations/pending_invalidations.py':
+                  '+\n\ndef _planted():\n    from translations.compiler_receipt import safe_slug\n'},
+                 'a widened debt edge')):
+            problems = cycle_violations(self._tree(planted, real=True))
+            self.assertTrue(any(expected in p for p in problems), (planted, problems))
+
+    def test_a_entries_must_still_match(self):
+        """S1: a dropped feedback edge, and an extra entry in every cycle collection, fail."""
+        graph = build_graph()
+        allowed = dict(ALLOWED_FEEDBACK_EDGES)
+        allowed.pop((T + 'pending_invalidations', T + 'compiler_receipt'))
+        self.assertTrue(any('Unlisted runtime import cycle' in p for p in cycle_violations(graph, allowed)))
+        extra = Entry('x', 'C5', 'planted')
+        cases = (('ALLOWED_FEEDBACK_EDGES', ('common.utils', 'common.constants'), ({TOP}, {None}, extra)),
+                 ('CYCLE_EDGES', ('common.utils', 'common.constants'), ('top', extra)),
+                 ('ALLOWED_FORWARDING', ('a', 'b', 'c'), extra),
+                 ('ALLOWED_UNRESOLVED_DYNAMIC', ('a', 'name'), extra))
+        for name, key, value in cases:
+            planted = {**globals()[name], key: value}
+            with unittest.mock.patch.dict(globals(), {name: planted}):
+                problems = cycle_violations(graph, ALLOWED_FEEDBACK_EDGES, CYCLE_EDGES)
+            self.assertTrue(any(repr(key) in p or str(key) in p for p in problems), (name, problems))
+
+    def test_b_upward_imports_and_test_code_are_found(self):
+        graph = self._tree({
+            'tools/common/low.py': 'from translations import high\n',
+            'tools/translations/high.py': 'from livehtml import serving\n',
+            'tools/livehtml/serving.py': '', 'tools/livehtml/watcher.py': '', 'tools/launcher.py': '',
+            'tools/resources/lower.py': 'def f():\n    from livehtml import watcher\n    import launcher\n',
+            'tools/search/probe.py': 'import soak\nfrom tests.conductor import oracle_check\n'
+                                     'import importlib\nimportlib.import_module("tests.conductor.oracle_check")\n'
+                                     '__import__("soak_sampler")\n',
+            'tests/conductor/soak.py': '', 'tests/conductor/soak_sampler.py': ''})
+        self.assertEqual({('common.low', T + 'high'), (T + 'high', 'livehtml.serving'),
+                          ('resources.lower', 'livehtml.watcher'), ('resources.lower', 'launcher'),
+                          ('search.probe', 'soak'), ('search.probe', 'tests.conductor'),
+                          ('search.probe', 'tests.conductor.oracle_check'), ('search.probe', 'soak_sampler')},
+                         set(layer_edges(graph)))
+        self.assertTrue(layer_violations(graph))
+
+    def test_c_a_new_private_import_fails(self):
+        graph = self._tree({'tools/pkg/owner.py': '_hidden = 1\n',
+                            'tools/pkg/user.py': 'from pkg.owner import _hidden\nimport pkg.owner as o\n'
+                                                 'o._hidden\nimport pkg.owner\npkg.owner._hidden\n'
+                                                 'getattr(o, "_hidden")\n'})
+        self.assertEqual([('pkg.user', line, 'pkg.owner', '_hidden') for line in (1, 3, 5, 6)],
+                         private_uses(graph))
+        self.assertTrue(any('Private name _hidden' in p for p in private_violations(graph)))
+
+    def test_d_the_rename_matcher(self):
+        """Review of 2b59f799b and 0cd0b3d26: per function; a file sync beside a bare rename is not enough."""
+        module = ast.parse(
+            'import os\n'
+            'def durable(a, b):\n    sync_fd(1)\n    os.replace(a, b)\n    sync_directory(b.parent)\n'
+            'def not_durable(a, b):\n    os.replace(a, b)\n'
+            'def file_only(a, b):\n    sync_fd(1)\n    os.replace(a, b)\n'
+            'def file_path_only(a, b):\n    fsync_path(a)\n    os.replace(a, b)\n'
+            'def path_directory(a, b):\n    os.replace(a, b)\n    fsync_path(b.parent, directory=True)\n'
+            'def unsynced_owner(a):\n    replace_file(a, b"", durable=False)\n'
+            'def owner(a):\n    replace_file(a, b"")\n'
+            'def moved(a, b):\n    shutil.move(a, b)\n'
+            'def bare(a, b):\n    replace(a, b)\n'
+            'def copy(c):\n    return dataclasses.replace(c, x=1), "a".replace("a", "b")\n')
+        found = {name: any(syncs_directory(c) for c in calls)
+                 for name, _, calls in _functions(module) if any(renames(c, {'replace'}) for c in calls)}
+        self.assertEqual({'durable': True, 'not_durable': False, 'file_only': False, 'file_path_only': False,
+                          'path_directory': True, 'unsynced_owner': False, 'moved': False, 'bare': False}, found)
+
+    def test_d_f_a_second_durable_write_lock_and_git_runner_fail(self):
+        graph = self._tree({'tools/pkg/writer.py': (
+            'import os, fcntl, subprocess\nGIT = "git"\n'
+            'def save(a, b):\n    sync_fd(1)\n    os.replace(a, b)\n    sync_directory(b)\n'
+            'class Guard:\n    def __init__(self, f):\n        fcntl.flock(f, fcntl.LOCK_EX)\n'
+            'def run():\n    subprocess.run(["git", "status"])\n'
+            'def shell():\n    subprocess.run("git gc --auto", shell=True)\n'
+            'def absolute():\n    subprocess.run(["/usr/bin/git", "status"])\n'
+            'def named(git_command):\n    subprocess.run([git_command, "status"])\n'
+            'def unrelated():\n    """git is mentioned in a docstring."""\n    return "github", "gitignore"\n')})
+        sites = infrastructure_sites(graph)
+        self.assertEqual({'pkg.writer::save': SYNCS_DIRECTORY}, sites['rename'])
+        self.assertEqual({'pkg.writer::Guard.__init__': [9]}, sites['lock'])
+        self.assertEqual({'pkg.writer::<module>', 'pkg.writer::run', 'pkg.writer::shell', 'pkg.writer::absolute',
+                          'pkg.writer::named'}, set(sites['git']))
+        problems = infrastructure_violations(graph)
+        for expected in ('New rename into place in pkg.writer::save', 'flock/lockf', 'Git command'):
+            self.assertTrue(any(expected in p for p in problems), expected)
+
+    def test_f_a_new_runner_in_an_excepted_module_fails(self):
+        """S4: exceptions are per function, so a second runner beside an excepted one is new."""
+        graph = self._tree({'tools/translations/update_po.py': '+\n\ndef _planted():\n'
+                                                               '    import subprocess\n'
+                                                               '    subprocess.run(["git", "gc"])\n'}, real=True)
+        problems = [p for p in infrastructure_violations(graph) if 'Git command' in p]
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn('translations.update_po::_planted', problems[0])
+
+    def test_e_babel_po_io_outside_the_owner_fails(self):
+        graph = self._tree({'tools/pkg/reader.py': 'from babel.messages.pofile import read_po\n',
+                            'tools/pkg/other.py': 'import polib\n'})
+        self.assertEqual(2, sum('PO catalogue I/O outside its owner' in p for p in po_io_violations(graph)))
+
+    def test_g_an_undocumented_switch_fails(self):
+        graph = self._tree({'tools/pkg/flags.py': "ENV_NEW = 'BF_PLANTED_SWITCH'\n",
+                            str(SWITCH_INVENTORY): 'BF_LIVE and BF_SHARED_{ROOT,LINK_MODE} are documented.\n'})
+        self.assertEqual({'BF_LIVE', 'BF_SHARED_ROOT', 'BF_SHARED_LINK_MODE'}, documented_switches(graph.root))
+        self.assertEqual(1, len(switch_violations(graph)))
+
+
+def report(root: Path = ROOT) -> None:
+    """Print the measured state of every check (used to record the graph after each increment)."""
+    graph = build_graph(root)
+    runtime, top = graph.pairs(), graph.pairs({TOP})
+    print(f'{len(graph.modules)} modules, {len(runtime)} runtime module edges, {len(top)} top-level')
+    for component in strongly_connected(runtime):
+        print(f'runtime SCC ({len(component)}): {", ".join(component)}')
+    uses = private_uses(graph)
+    print(f'private cross-module uses: {len(uses)} ({len({(s, d, n) for s, _, d, n in uses})} distinct names)')
+    for kind, found in infrastructure_sites(graph).items():
+        for key, value in sorted(found.items()):
+            print(f'{kind} {key}: {value}')
+    for problem in all_violations(graph):
+        print('PROBLEM', problem)
+
+
+if __name__ == '__main__':
+    report(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT)

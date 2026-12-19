@@ -17,6 +17,7 @@ These are process-kill tests, not proof of durability across power loss.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import enum
 import os
 from pathlib import Path
@@ -43,6 +44,7 @@ from sphinx_intl.catalog import load_po  # noqa: E402
 
 REPEATABLE_PO_FILENAME = RepeatableFile.PO.value
 REPEATABLE_REVISION_ATTR = RepeatableEnv.REVISION.value
+REPEATABLE_REVISION_TIME_ATTR = RepeatableEnv.REVISION_TIME.value
 REPEATABLE_REVISION_COMMENT = REPEATABLE_PO_FORMAT.revision_comment
 LANGUAGE = "vi"
 PROJECT = "Repeatable Test"
@@ -280,15 +282,28 @@ def test_a_rolled_back_environment_regenerates_the_catalogue(project: Path):
     assert not any("child.rst" in path for path, _ in mask.locations)
 
 
-def test_an_environment_from_before_revisions_gets_one_and_keeps_it(project: Path):
+@pytest.mark.parametrize("missing", [(REPEATABLE_REVISION_ATTR, REPEATABLE_REVISION_TIME_ATTR),
+                                     (REPEATABLE_REVISION_TIME_ATTR,)],
+                         ids=["no_revision", "token_without_time"])
+def test_an_environment_from_before_revisions_gets_one_and_keeps_it(project: Path, missing):
+    """An older environment gets one revision (token and time) and keeps it.
+
+    ``token_without_time`` is an environment written before revision times:
+    it gets a new revision once, and the catalogue's ``POT-Creation-Date`` is
+    then the revision time, so a later rebuild keeps the file.
+    """
     assert _build(project) == 0
     environment = _environment(project)
-    delattr(environment, REPEATABLE_REVISION_ATTR)
+    for name in missing:
+        delattr(environment, name)
     with open(_env_path(project), "wb") as stream:
         pickle.dump(environment, stream, pickle.HIGHEST_PROTOCOL)
     assert _build(project) == 0
     revision = _revision(project)
     assert revision and _current(project)
+    made = getattr(_environment(project), REPEATABLE_REVISION_TIME_ATTR)
+    stamp = datetime.fromtimestamp(made, timezone.utc).strftime("%Y-%m-%d %H:%M")
+    assert f'"POT-Creation-Date: {stamp}+0000' in _catalogue(project).read_text(encoding="utf-8")
     kept = _identity(_catalogue(project))
     assert _build(project) == 0
     assert _revision(project) == revision

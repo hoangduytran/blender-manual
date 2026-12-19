@@ -14,6 +14,8 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import stat
+from typing import Any
+
 from common.constants import (
     COMPACT_JSON_SEPARATORS, ENV_FLAG_ON, ENV_LIVEHTML_MIHR, ENV_MIHR_MULTIDOC, FILE_ENCODING, JSON_LINE_END, JSON_SUFFIX,
     MO_SUFFIX, RST_SOURCE_DIR, mihr_document_limit,
@@ -575,7 +577,7 @@ class Receipt:
             recovery_status = RecoveryStatus.BASELINE_UNKNOWN
         else:
             recovery_status = RecoveryStatus.NORMAL
-        rec = dict(self.base(), status=ReceiptStatus.COMPILED.value, input_fingerprint=raw_hash,
+        rec: dict[str, Any] = dict(self.base(), status=ReceiptStatus.COMPILED.value, input_fingerprint=raw_hash,
                    **{pending.FIELD: state},
                    **{SEARCH_FINGERPRINT: cache.get(SEARCH_FINGERPRINT, raw_hash)},
                    semantic_fingerprint=cache[CacheKey.SEMANTIC_HASH],
@@ -588,10 +590,10 @@ class Receipt:
                    effective_document_translations_changed=None if docs is None else bool(docs),
                    affected_documents=sorted(affected),
                    unconsumed_intent_documents=sorted(state[PendingStateKey.PENDING]),
-                   **{ReceiptField.MO_SHARDS.value: {k: sorted(v) for k, v in self.mutations.items()}},
                    unresolved_source_references=write_unresolved(self.cfg, cache.get(UNRESOLVED, [])),
                    recovery_status=recovery_status.value,
                    reconciliation_required=bool(self.recovery or self.old is None))
+        rec[ReceiptField.MO_SHARDS] = {k: sorted(v) for k, v in self.mutations.items()}
         keeps_fragment_base = (self.track_pending_mo and self.fragment_base is not None
                                and not self.interrupted)
         if keeps_fragment_base:

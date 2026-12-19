@@ -35,7 +35,7 @@ if log:
         "_shard_tier4_run": ("/tools/translations/smart_mo_compile.py", "po_shard_update"),
         "_publish_po_snapshot": ("/tools/translations/smart_mo_compile.py", "po_snapshot"),
         "_write_po_snapshot": ("/tools/translations/smart_mo_compile.py", "po_snapshot_serialization"),
-        "durable_json": ("/tools/translations/compiler_receipt.py", "compiler_receipt_write"),
+        "durable_json": ("/tools/common/durability.py", "compiler_receipt_write"),
         "_init_i18n": ("/sphinx/application.py", "sphinx_initialize_i18n"),
         "_load_existing_env": ("/sphinx/application.py", "sphinx_load_environment"),
         "find_files": ("/sphinx/environment/__init__.py", "sphinx_source_inventory"),

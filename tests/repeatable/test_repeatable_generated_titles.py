@@ -5,6 +5,7 @@ from __future__ import annotations
 from test_repeatable_sphinx_build import _records, _write_project
 
 from repeatable_json import encode_document
+from sphinx.application import Sphinx
 
 
 def test_a_todo_title_is_the_same_english_occurrence_in_every_language(tmp_path):
@@ -27,3 +28,21 @@ def test_a_todo_title_is_the_same_english_occurrence_in_every_language(tmp_path)
     assert not any(record.msgid == "À faire" for record in fr["child"])
     # So the page's English occurrence file is shared by both languages.
     assert encode_document("child", "vi", vi["child"])[0] == encode_document("child", "fr", fr["child"])[0]
+
+
+def test_a_todo_title_does_not_depend_on_an_earlier_build_language(tmp_path):
+    """An earlier in-process French build must not change the label the vi build shows.
+
+    Reproduces the intermittent failure of 2026-12-19
+    (``docs/incremental-compiler-recovery/conductor/cp8-analysis/intermittent/``):
+    without the translator reset in ``_app`` the vi record reads "À faire".
+    """
+    earlier = tmp_path / "earlier"
+    earlier.mkdir()
+    (earlier / "conf.py").write_text("language = 'fr'\n")
+    (earlier / "index.rst").write_text("Title\n=====\n")
+    Sphinx(str(earlier), str(earlier), str(earlier / "out"), str(earlier / "doctrees"), "html",
+           status=None, warning=None, freshenv=True).build()
+    project = tmp_path / "project"
+    project.mkdir()
+    test_a_todo_title_is_the_same_english_occurrence_in_every_language(project)

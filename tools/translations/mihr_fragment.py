@@ -5,14 +5,13 @@ from gettext import GNUTranslations
 from hashlib import sha256
 from pathlib import Path
 import os
-from tempfile import NamedTemporaryFile
 
 from docutils import nodes
 from sphinx.transforms import SphinxTransform
 from sphinx.util.nodes import extract_messages
 
 from common.constants import ENV_FLAG_ON, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_GROUPED, MO_SUFFIX, RenderAppAttr
-from common.durability import sync_fd
+from common.durability import replace_file
 from translations.mihr_parse import parsed_once, translated_text, translating
 from translations.mihr_paragraph_group import (
     MAX_CHANGES, assemble_page, capture_source, is_plain_paragraph, is_message, source_message,
@@ -276,23 +275,33 @@ class FragmentRender:
         return update is not None and self.publish_page(update.body)
 
     def publish_page(self, body):
+        """Replace the proof's HTML page by *body*, unless the proof's files changed meanwhile.
+
+        Parameters:
+            body: the assembled page bytes.
+
+        Returns:
+            ``True`` when the page was replaced; ``False`` when an output, input
+            or source no longer has the version the proof recorded (``_proof_unchanged``,
+            checked after the new bytes are synced and before the rename).
+
+        Raises:
+            OSError: the page does not exist, or writing, syncing or renaming failed
+                (the temporary is removed; the page keeps its old bytes).
+
+        Side effects:
+            On success, records ``published`` (the new file version and SHA-256).
+            The page keeps its permission bits; its directory is not synced here
+            (``publish_authoritative`` syncs it before the receipt).
+        """
         proof = self.proof
         target = proof.outputs[OutputKey.HTML]
-        with NamedTemporaryFile(dir=target.parent, prefix='.' + target.name + '.', delete=False) as stream:
-            stage = Path(stream.name)
-            try:
-                stream.write(body)
-                stream.flush()
-                stage.chmod(target.stat().st_mode & PERMISSION_BITS)
-                sync_fd(stream.fileno())
-                stream.close()
-                if not _proof_unchanged(proof):
-                    return False
-                os.replace(stage, target)
-                self.published = (file_version(target), sha256(body).digest())
-            finally:
-                stage.unlink(missing_ok=True)
-        return True
+        is_replaced = replace_file(target, body, sync_parent=False,
+                                   permissions=target.stat().st_mode & PERMISSION_BITS,
+                                   prefix='.' + target.name + '.', before_replace=lambda: _proof_unchanged(proof))
+        if is_replaced:
+            self.published = (file_version(target), sha256(body).digest())
+        return is_replaced
 
     def reuse_page(self, target):
         """Reuse early HTML only when the native writer verified the same bytes."""

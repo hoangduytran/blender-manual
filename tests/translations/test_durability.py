@@ -1,7 +1,7 @@
 """The one durability helper (owner 18:52 UTC): policies, F_FULLFSYNC, fallback, single owner."""
 
-import ast
 import errno
+import hashlib
 import fcntl
 import os
 from pathlib import Path
@@ -95,132 +95,9 @@ def test_no_other_module_syncs_on_its_own():
     assert found == []
 
 
-# Functions that rename files into place without a sync of their own, and why
-# (reviews of 8cf1ce807 and 2b59f799b). The check is per function, so one
-# durable write in a module cannot hide another that is not. Every other
-# function that renames must itself call the helper (``sync_fd``,
-# ``sync_directory``) or one of its documented wrappers. A call of
-# ``durability.replace_file`` with ``durable=False`` or ``sync_parent=False``
-# is such a rename.
-NOT_SYNCED_HERE = {
-    # Durable, with the syncs split between functions:
-    'tools/translations/mihr_english.py::_replace':
-        'data synced by _stage; publish_edit syncs each directory after the renames',
-    'tools/translations/mihr_multi_render.py::_publish':
-        'data synced by _write_stage/_sync; the caller syncs each directory (sync_directory)',
-    'tools/translations/mihr_authoritative.py::_write_owned':
-        'publish_authoritative syncs every output directory (sync_directory) before verification',
-    'tools/translations/mihr_fragment.py::publish_page':
-        'early fragment page; publish_authoritative syncs its directory before the receipt',
-    'tools/translations/prewarmed_sphinx.py::handle_page':
-        "native translated page; NativeProof.finish syncs each page's directory before acknowledgement",
-    'tools/resources/images.py::atomic_copy':
-        'data synced; directory entry not: every reuse re-verifies the copy signature (prepared_tree.sync_shared, '
-        '_verify_shared_files) or content (actual-static worker), so a lost rename is copied again '
-        '(test_prepared_tree.SharedCopyRecoveryTests)',
-    'tools/resources/images.py::set_link':
-        'a symbolic link to the shared folder; the manifest written after it is durable',
-    # Deliberately not durable: regenerated or verified on use.
-    'tools/search/heading_cache.py::cached_sections':
-        'section-range cache; an unreadable cache is discarded and each record is verified against its RST signature',
-    'tools/common/build_config.py::to_json':
-        'configuration snapshot, rewritten by every invocation before its children read it',
-    'build_files/extensions/repeatable_builder.py::_write_text_atomic':
-        'REPEAT QA report, rewritten with the catalogue',
-    # Tools outside LiveHTML and the managed build:
-    'tools/reduced_manual/fixture.py::copy_if_changed': 'test-fixture preparation',
-    'tools/reduced_manual/fixture.py::_sync_implementation': 'test-fixture preparation',
-    'tools/reduced_manual/fixture.py::write_source_inventory': 'test-fixture preparation',
-    'tools/reduced_manual/fixture.py::_sync_sources': 'test-fixture preparation',
-    'tools/reduced_manual/fixture.py::_write_manifest': 'test-fixture preparation',
-    'tools/utils_maintenance/image_optimize.py::exec': 'upstream maintenance script',
-    'tools/utils_maintenance/update_screenshots.py::move_old_to_preview': 'upstream maintenance script',
-}
-# A rename is durable only once its directory is synced: a file sync alone
-# (``sync_fd``) does not count (review of 0cd0b3d26). These calls sync the
-# directory themselves (``fsync_path`` only with ``directory=True``).
-DIRECTORY_SYNCS = {'sync_directory', 'durable_json', '_write_po_snapshot', 'atomic_json', 'write_po_atomic'}
-# Keywords of ``durability.replace_file`` that, given as ``False``, leave the rename unsynced.
-_UNSYNCED_REPLACE_KEYWORDS = {'durable', 'sync_parent'}
-
-
-def _syncs_directory(call) -> bool:
-    name = _call_name(call)
-    if name == 'replace_file':
-        return not _unsynced_replace(call)
-    return name in DIRECTORY_SYNCS or name == 'fsync_path' and any(
-        keyword.arg == 'directory' and getattr(keyword.value, 'value', False) is True for keyword in call.keywords)
-
-
-def _unsynced_replace(call) -> bool:
-    return _call_name(call) == 'replace_file' and any(
-        keyword.arg in _UNSYNCED_REPLACE_KEYWORDS and isinstance(keyword.value, ast.Constant)
-        and keyword.value.value is False for keyword in call.keywords)
-
-
-def _call_name(call):
-    func = call.func
-    return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else None
-
-
-def _renames(call) -> bool:
-    """``os.replace``/``os.rename``, ``Path.rename``, or ``Path.replace(target)`` (not ``str``/``dataclasses``)."""
-    if _unsynced_replace(call):
-        return True
-    func = call.func
-    if not isinstance(func, ast.Attribute):
-        return False
-    if func.attr == 'rename':
-        return True
-    if func.attr != 'replace' or isinstance(func.value, ast.Constant):
-        return False
-    if isinstance(func.value, ast.Name) and func.value.id in {'os', 'dataclasses'}:
-        return func.value.id == 'os'
-    return len(call.args) == 1 and not call.keywords and not isinstance(call.args[0], ast.Constant)
-
-
-def _unsynced_renames():
-    found = {}
-    for folder in ('tools', 'build_files'):
-        for path in sorted((ROOT / folder).rglob('*.py')):
-            tree = ast.parse(path.read_text(encoding='utf-8'))
-            for function in ast.walk(tree):
-                if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    continue
-                nested = {id(node) for inner in ast.walk(function) if inner is not function
-                          and isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
-                          for node in ast.walk(inner)}
-                calls = [node for node in ast.walk(function) if isinstance(node, ast.Call) and id(node) not in nested]
-                if any(_renames(call) for call in calls) and not any(_syncs_directory(call) for call in calls):
-                    found[f'{path.relative_to(ROOT)}::{function.name}'] = [
-                        call.lineno for call in calls if _renames(call)]
-    return found
-
-
-def test_every_function_that_renames_files_into_place_syncs_or_is_classified():
-    assert sorted(set(_unsynced_renames()) - set(NOT_SYNCED_HERE)) == []
-
-
-def test_the_classified_functions_still_rename_without_a_sync():
-    """A classification whose function was changed or removed must be revisited."""
-    assert sorted(set(NOT_SYNCED_HERE) - set(_unsynced_renames())) == []
-
-
-def test_the_per_function_check_sees_a_rename_beside_a_durable_write(tmp_path):
-    """Review of 2b59f799b: a module-level check let one durable call hide another rename."""
-    module = ast.parse(
-        'import os\n'
-        'def durable(a, b):\n    sync_fd(1)\n    os.replace(a, b)\n    sync_directory(b.parent)\n'
-        'def not_durable(a, b):\n    os.replace(a, b)\n'
-        'def file_only(a, b):\n    sync_fd(1)\n    os.replace(a, b)\n'
-        'def file_path_only(a, b):\n    fsync_path(a)\n    os.replace(a, b)\n'
-        'def path_directory(a, b):\n    os.replace(a, b)\n    fsync_path(b.parent, directory=True)\n'
-        'def copy(c):\n    return dataclasses.replace(c, x=1)\n')
-    renaming = [function.name for function in module.body if isinstance(function, ast.FunctionDef)
-                and any(_renames(call) for call in ast.walk(function) if isinstance(call, ast.Call))
-                and not any(_syncs_directory(call) for call in ast.walk(function) if isinstance(call, ast.Call))]
-    # Review of 0cd0b3d26: a file sync beside a bare rename is not enough.
-    assert renaming == ['not_durable', 'file_only', 'file_path_only']
+# Every function that renames a file into place is catalogued, with whether it
+# syncs its directory and why it is not ``replace_file``, in the one rename
+# catalogue: tests/architecture/test_architecture.py ``RENAMES`` (check d).
 
 
 def test_the_opt_in_trace_records_each_sync(tmp_path, monkeypatch):
@@ -338,3 +215,114 @@ def test_durable_json_is_canonical_skips_identical_bytes_and_refuses_a_link(tmp_
     link.symlink_to(target)
     with pytest.raises(RuntimeError, match='Linked'):
         durability.durable_json(link, {})
+
+
+def test_replace_file_exact_permissions_and_a_cancelled_replacement(tmp_path, monkeypatch):
+    """``permissions`` ignores the umask (the MIHR writers keep the replaced file's bits); ``False`` cancels."""
+    target = tmp_path / 'page.html'
+    target.write_bytes(b'old')
+    umask = os.umask(0o022)
+    try:
+        assert durability.replace_file(target, b'new', durable=False, permissions=0o664)
+    finally:
+        os.umask(umask)
+    assert target.read_bytes() == b'new' and target.stat().st_mode & 0o777 == 0o664
+    made = _syncs(monkeypatch)
+    assert not durability.replace_file(target, b'newer', sync_parent=False, before_replace=lambda: False)
+    # The data was synced before the check; nothing was renamed and no temporary is left.
+    assert target.read_bytes() == b'new' and made == ['file'] and os.listdir(tmp_path) == ['page.html']
+
+
+_KILLED_WRITE = '''
+import os, signal, sys
+sys.path.insert(0, sys.argv[1])
+from common import durability
+durability.replace_file(sys.argv[2], lambda stream: (stream.write(b"partial"), os.kill(os.getpid(), signal.SIGKILL)),
+                        durable=False, mode=durability.OPEN_FILE_MODE)
+'''
+
+
+def _killed_write(target):
+    """A process killed during ``replace_file``: the target is untouched and its temporary left behind."""
+    import subprocess
+    before = set(os.listdir(target.parent))
+    result = subprocess.run([sys.executable, '-c', _KILLED_WRITE, str(ROOT / 'tools'), str(target)], check=False)
+    assert result.returncode == -9
+    orphans = sorted(set(os.listdir(target.parent)) - before)
+    assert len(orphans) == 1 and re.fullmatch(re.escape(target.name) + r'\.[0-9a-f]{16}', orphans[0])
+    return orphans[0]
+
+
+def test_the_next_write_removes_the_temporary_of_a_killed_writer(tmp_path):
+    """Review of ab537aa55 §1.4: a SIGKILL leaves a random-named temporary; the owner's next write removes it.
+
+    Only names of the owner's own pattern in that directory are removed. Negative
+    control: without ``remove_stale`` the orphan stays.
+    """
+    target = tmp_path / 'repeatable.po'
+    target.write_bytes(b'old')
+    keep = ['repeatable.po.backup', 'other.po.0123456789abcdef', 'repeatable.po.0123456789abcdeg']
+    for name in keep:
+        (tmp_path / name).write_bytes(b'x')
+    orphan = _killed_write(target)
+    assert target.read_bytes() == b'old'
+    durability.replace_file(target, b'v2', durable=False, mode=durability.OPEN_FILE_MODE)
+    assert (tmp_path / orphan).exists()                     # negative control: not removed without remove_stale
+    durability.replace_file(target, b'v3', durable=False, mode=durability.OPEN_FILE_MODE, remove_stale=True)
+    assert target.read_bytes() == b'v3' and sorted(os.listdir(tmp_path)) == sorted(keep + ['repeatable.po'])
+    with pytest.raises(ValueError):
+        durability.replace_file(target, b'v4', remove_stale=True)   # only _create_temporary names are known
+
+
+def test_the_single_writer_owners_remove_their_stale_temporaries(tmp_path):
+    """The REPEAT report (served build/<lang>/ output, one Sphinx build per outdir) opts in."""
+    import repeatable_builder  # build_files/extensions is on the path (tests/conftest.py)
+
+    report = tmp_path / 'repeatable.po'
+    orphan = _killed_write(report)
+    repeatable_builder._write_text_atomic('report', report)
+    assert report.read_text() == 'report' and not (tmp_path / orphan).exists()
+
+
+def test_an_owned_mihr_output_keeps_its_bits_and_a_concurrent_change_is_refused(tmp_path):
+    """``mihr_authoritative._write_owned`` through ``replace_file``: exact bits, no rename over a changed file."""
+    from translations import mihr_authoritative
+
+    output = tmp_path / 'doc.doctree'
+    output.write_bytes(b'old')
+    output.chmod(0o664)
+    before = durability.file_version(output)
+    after = mihr_authoritative._write_owned(output, before, lambda out: out.write(b'new'))
+    assert output.read_bytes() == b'new' and output.stat().st_mode & 0o777 == 0o664
+    assert after == durability.file_version(output) and os.listdir(tmp_path) == ['doc.doctree']
+
+    def write_while_another_writer_replaces(out):
+        out.write(b'mine')
+        (tmp_path / 'other').write_bytes(b'theirs')
+        os.replace(tmp_path / 'other', output)
+
+    with pytest.raises(RuntimeError, match='changed before publication'):
+        mihr_authoritative._write_owned(output, after, write_while_another_writer_replaces)
+    assert output.read_bytes() == b'theirs' and os.listdir(tmp_path) == ['doc.doctree']
+
+
+def test_an_early_fragment_page_is_not_published_over_a_changed_proof(tmp_path):
+    """``FragmentRender.publish_page``: ``_proof_unchanged`` decides, after the sync and before the rename."""
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from translations import mihr_fragment
+    from translations.mihr_keys import OutputKey
+
+    page = tmp_path / 'doc.html'
+    page.write_bytes(b'old')
+    page.chmod(0o644)
+    render = object.__new__(mihr_fragment.FragmentRender)
+    render.proof, render.published = SimpleNamespace(outputs={OutputKey.HTML: page}), None
+    with mock.patch.object(mihr_fragment, '_proof_unchanged', return_value=False):
+        assert render.publish_page(b'early') is False
+    assert page.read_bytes() == b'old' and render.published is None and os.listdir(tmp_path) == ['doc.html']
+    with mock.patch.object(mihr_fragment, '_proof_unchanged', return_value=True):
+        assert render.publish_page(b'early') is True
+    assert page.read_bytes() == b'early' and page.stat().st_mode & 0o777 == 0o644
+    assert render.published == (durability.file_version(page), hashlib.sha256(b'early').digest())

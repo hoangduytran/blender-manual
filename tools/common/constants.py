@@ -384,6 +384,10 @@ class RepeatableEnv(StrEnum):
     # build changes the records, and named in the header of the catalogue made
     # from them. A catalogue that does not name it is regenerated.
     REVISION = "repeatable_revision"
+    # When the revision was made (seconds since the epoch, a plain float): the
+    # catalogue's POT-Creation-Date, so a catalogue regenerated from the same
+    # records is byte-identical to the one first written for them.
+    REVISION_TIME = "repeatable_revision_time"
 
 
 # The Sphinx extension module (manual/conf.py ``extensions``; ``app.extensions`` key).

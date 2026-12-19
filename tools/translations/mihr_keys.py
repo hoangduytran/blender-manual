@@ -9,7 +9,6 @@ file written with these names is byte-for-byte the file written before.
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import NamedTuple
 
 from common.constants import MS_PER_SECOND
 
@@ -55,20 +54,6 @@ class TimingMetric(StrEnum):
     ELAPSED_MS = 'elapsed_ms'
     CPU_MS = 'cpu_ms'
     PEAK_RSS_OS_UNITS = 'peak_rss_os_units'
-
-
-class FileVersion(NamedTuple):
-    """Named view of a file version stamp (``common.durability.file_stamp``).
-
-    The stamp itself stays a list, because it is stored in JSON and compared
-    with stored lists; this view only names its positions.
-    """
-
-    device: int
-    inode: int
-    size: int
-    mtime_ns: int
-    ctime_ns: int
 
 
 class SearchIndexKey(StrEnum):

@@ -23,7 +23,7 @@ from resources.static_assets import (
 )
 from resources.resource_names import (
     DEFAULT_FIXTURE_LANGUAGES, IMAGES_DIR, JSON_INDENT, LOCK_FILENAME, MANUAL_IMAGES_DIR,
-    PREPARED_OVERRIDES_FILENAME, STATIC_DIR, DIRECT_COMMON_FILENAME, TEMPLATE_SUFFIXES, resource_key,
+    PREPARED_OVERRIDES_FILENAME, SESSION_LOCK, STATIC_DIR, DIRECT_COMMON_FILENAME, TEMPLATE_SUFFIXES, resource_key,
     shared_manifest_filename, split_languages,
 )
 from common.build_config import project_layout
@@ -39,7 +39,6 @@ STEMMER_SOURCE_DIR = 'non-minified-js'
 STEMMER_GLOB = '*-stemmer.js'
 REFRESHABLE_STATIC_SUFFIXES = frozenset({'.css', '.js'})
 SHARED_PUBLICATION_PREFIX = '.shared-publication-'
-SESSION_LOCK = '.stage6-session.lock'
 PUBLICATION_PREFIX = 'existing-'          # report 'publication': existing-images / existing-static
 # Top-level checkout trees a managed build root must never overlap.
 PROTECTED_TREES = (RST_SOURCE_DIR, LOCALE_DIR, 'build_files', 'tools', 'tests')
@@ -202,6 +201,21 @@ def managed_root(repo, requested=None):
 
 
 def marked_root(repo, build_root=None):
+    """The managed build root of *repo*, created with its marker when it does not exist yet.
+
+    Parameters:
+        repo: the checkout.
+        build_root: the requested root; ``None``: the default (:func:`managed_root`).
+
+    Returns:
+        The validated root.
+
+    Raises:
+        ValueError: from :func:`managed_root` (an unsafe, protected or unmarked root).
+
+    Side effects:
+        Creates the root directory and its ``MARKER`` file when the root is missing.
+    """
     root = managed_root(repo, build_root)
     if not root.exists():
         root.mkdir(parents=True); (root/MARKER).touch()  # nested only in test mode (managed_root)
@@ -210,22 +224,55 @@ def marked_root(repo, build_root=None):
 
 @contextlib.contextmanager
 def lock(path, *, shared=False, nonblocking=False):
-    """The managed build root's file lock (``root / LOCK_FILENAME``, the session lock): its descriptor.
+    """Hold a file lock of the managed build root (``root / LOCK_FILENAME`` or ``root / SESSION_LOCK``).
 
-    The one implementation: a symbolic link in place of the lock file is
-    refused (``O_NOFOLLOW``), a new file is private (``LOCK_FILE_MODE``).
-    *nonblocking* turns contention into ``RuntimeError``.
+    The one implementation of these locks: a symbolic link in place of the
+    lock file is refused (``O_NOFOLLOW``), a new file is private
+    (``LOCK_FILE_MODE``). The lock is released when the context exits.
+
+    Parameters:
+        path: the lock file.
+        shared: take a shared lock (readers) instead of an exclusive one.
+        nonblocking: fail at once instead of waiting for a holder.
+
+    Yields:
+        The lock file's descriptor.
+
+    Raises:
+        RuntimeError: *nonblocking* and another process holds the lock.
+        OSError: the lock file cannot be opened (for example a symbolic link, ``ELOOP``).
+
+    Side effects:
+        Creates the lock file when it does not exist.
     """
-    fd = os.open(path, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, LOCK_FILE_MODE)
-    with os.fdopen(fd,'a') as file:
-        try: fcntl.flock(file, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (fcntl.LOCK_NB if nonblocking else 0))
-        except BlockingIOError as exc: raise RuntimeError('Another integrated build/live session is active') from exc
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, LOCK_FILE_MODE)
+    mode = (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (fcntl.LOCK_NB if nonblocking else 0)
+    with os.fdopen(fd, 'a') as file:
+        try:
+            fcntl.flock(file, mode)
+        except BlockingIOError as exc:
+            raise RuntimeError('Another integrated build/live session is active') from exc
         yield file.fileno()
 
 
 @contextlib.contextmanager
 def session(repo, build_root=None):
-    """Hold the managed root's session lock (one integrated build or live session at a time): the root."""
+    """Hold the managed root's session lock: one integrated build or live session at a time.
+
+    Parameters:
+        repo: the checkout.
+        build_root: the requested root; ``None``: the default (:func:`managed_root`).
+
+    Yields:
+        The managed build root.
+
+    Raises:
+        ValueError: from :func:`marked_root` (an unsafe root).
+        RuntimeError: another session holds the lock (:func:`lock`, nonblocking).
+
+    Side effects:
+        Creates the root, its marker (:func:`marked_root`) and the lock file.
+    """
     root = marked_root(repo, build_root)
     with lock(root/SESSION_LOCK, nonblocking=True):
         yield root

@@ -7,9 +7,12 @@ provide the same import path that ``tests/README-warm-benchmark.md``
 documents for focused runs.
 """
 
+import gettext
 import os
 import sys
 from pathlib import Path
+
+import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
 _PATHS = [str(_ROOT / 'tools'), str(_ROOT / 'build_files' / 'extensions')]
@@ -25,3 +28,38 @@ os.environ['PYTHONPATH'] = os.pathsep.join(
 
 # Shared fixtures for the private MIHR repository tests (tests/mihr_fixture.py).
 pytest_plugins = ['mihr_fixture']
+
+
+def _reset_sphinx_translations(base: Path) -> None:
+    """Forget the translation state Sphinx and gettext keep for the whole process.
+
+    ``sphinx.locale.translators`` holds one translator per (namespace, catalogue)
+    and a later build in another language only adds a fallback to it, so an
+    in-process build in one test would change the built-in labels another test
+    sees on the same worker. ``gettext`` also caches parsed catalogues by path;
+    only those under the tests' temporary directory are dropped. Close to the
+    cleanup of ``sphinx.testing``; production renderers reset only the
+    project's own catalogues (``tools/translations/prewarmed_sphinx.py``).
+    Defence in depth: the regression test for the observed leak exercises the
+    reset in ``tests/repeatable/test_repeatable_sphinx_build._app``; this
+    fixture has no negative control of its own.
+
+    :param base: the session's temporary base directory.
+    """
+    try:
+        from sphinx import locale
+    except ImportError:
+        return
+    locale.translators.clear()
+    for key in tuple(gettext._translations):
+        if Path(key[1]).is_relative_to(base):
+            del gettext._translations[key]
+
+
+@pytest.fixture(autouse=True)
+def _isolated_sphinx_translations(tmp_path_factory):
+    """Run every test with no translation state left by an earlier test."""
+    base = tmp_path_factory.getbasetemp()
+    _reset_sphinx_translations(base)
+    yield
+    _reset_sphinx_translations(base)

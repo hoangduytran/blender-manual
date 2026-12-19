@@ -21,6 +21,7 @@ import pytest
 
 pytest.importorskip("sphinx.application")
 from sphinx.application import Sphinx  # noqa: E402
+from sphinx import locale  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _EXT_DIR = _REPO_ROOT / "build_files" / "extensions"
@@ -110,7 +111,15 @@ def _write_project(root: Path) -> None:
 
 
 def _app(root: Path, out_name: str, language: "str | None", fresh: bool = True, **overrides) -> Sphinx:
-    """Run an in-process HTML build; return the application."""
+    """Run an in-process HTML build; return the application.
+
+    Sphinx keeps its translators for the whole process: ``sphinx.locale.init``
+    only adds a later language as a fallback to the translator an earlier build
+    registered, so labels such as "Todo" would come from whichever language was
+    built first in this process. Each build here starts from no translators, as
+    a separate ``sphinx-build`` process would.
+    """
+    locale.translators.clear()
     if language:
         overrides["language"] = language
     app = Sphinx(
@@ -179,6 +188,33 @@ def test_a_missing_catalogue_is_written_again(project: Path):
     outdir = _build(project, "vi", "vi")
     expected = (outdir / "repeatable.po").read_bytes()
     (outdir / "repeatable.po").unlink()
+    _app(project, "vi", "vi", fresh=False)
+    assert (outdir / "repeatable.po").read_bytes() == expected
+
+
+def test_a_catalogue_written_again_later_has_the_same_bytes(project: Path, monkeypatch):
+    """Regenerating from the same records gives the same bytes, even minutes later.
+
+    ``POT-Creation-Date`` is the time of the REPEAT revision, not the time of
+    writing (intermittent failure of 2026-12-19: the regenerated catalogue
+    differed in the minute of its header).
+    """
+    from datetime import datetime, timedelta, timezone
+
+    import repeatable_extract
+
+    outdir = _build(project, "vi", "vi")
+    expected = (outdir / "repeatable.po").read_bytes()
+    (outdir / "repeatable.po").unlink()
+
+    def later_catalog(*args, creation_date=None, **kwargs):
+        """Babel's Catalog, three minutes later wherever the date is left to Babel."""
+        if creation_date is None:
+            creation_date = datetime.now(timezone.utc) + timedelta(minutes=3)
+        return real_catalog(*args, creation_date=creation_date, **kwargs)
+
+    real_catalog = repeatable_extract.Catalog
+    monkeypatch.setattr(repeatable_extract, "Catalog", later_catalog)
     _app(project, "vi", "vi", fresh=False)
     assert (outdir / "repeatable.po").read_bytes() == expected
 

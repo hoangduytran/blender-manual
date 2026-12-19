@@ -418,6 +418,15 @@ correspond to the current records.
   the token lives in the environment both lanes keep.
 - An environment from before tokens gets one. If nothing was read, the
   root document is asked for, so Sphinx saves the environment once.
+- With each token the environment keeps its time, `repeatable_revision_time`
+  (seconds since the epoch, a plain float; CP8 C2d, 2026-12-19). The
+  catalogue's `POT-Creation-Date` is that time in UTC, not the time of writing,
+  so a catalogue regenerated from the same records has the same bytes as the
+  one first written for them. Before this, Babel stamped the current minute and
+  a regeneration in a later minute differed (an intermittent test failure).
+  An environment with a token but no time (written before C2d) gets a new
+  revision once, so its catalogue is rewritten once with a fixed date and kept
+  after that. Babel and the find-replace reader read the header date as before.
 - The catalogue is written last and atomically through `common.po_catalog`.
   It is not flushed: a lost write leaves a catalogue without the current
   token, and the next build regenerates it (owner 00:54 §B).

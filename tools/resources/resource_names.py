@@ -17,6 +17,7 @@ MANUAL_IMAGES_DIR = 'images'          # manual/images and the historical locale/
 
 # Bookkeeping files of a prepared resource root and its language outputs.
 LOCK_FILENAME = '.lock'
+SESSION_LOCK = '.stage6-session.lock'                # one integrated build or live session per root
 DIRECT_COMMON_FILENAME = '.direct-common.json'       # English resources addressed in shared/
 PREPARED_OVERRIDES_FILENAME = '.prepared-overrides.json'
 MANIFEST_SUFFIX = '.json'

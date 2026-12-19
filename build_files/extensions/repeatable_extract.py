@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
+from datetime import datetime
 from difflib import SequenceMatcher
 from typing import Iterable, Iterator
 
@@ -703,11 +704,20 @@ def build_catalog(
     language: str,
     project: str,
     version: str,
+    creation_date: "datetime | None" = None,
 ) -> tuple[Catalog, list[CatalogConflict]]:
     """Build a Babel catalogue from the merged record snapshot.
 
     Groups every record by msgid (v1 uses no msgctxt), merging locations and
     node-tag comments and choosing a deterministic msgstr per msgid.
+
+    Args:
+        records_by_doc: the records, by document.
+        language: the catalogue's language (Sphinx spelling, e.g. ``zh-hans``).
+        project: the ``Project-Id-Version`` project name.
+        version: the ``Project-Id-Version`` version.
+        creation_date: the ``POT-Creation-Date``; ``None`` lets Babel stamp the
+            current time, so the bytes then depend on when the catalogue is built.
 
     Returns:
         The populated :class:`~babel.messages.catalog.Catalog` and the list of
@@ -728,6 +738,7 @@ def build_catalog(
         domain=REPEATABLE_PO_FORMAT.domain,
         project=project,
         version=version,
+        creation_date=creation_date,
         fuzzy=False,
     )
     conflicts: list[CatalogConflict] = []

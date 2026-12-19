@@ -4,11 +4,9 @@ from dataclasses import asdict, replace
 from enum import StrEnum
 import io
 import json
-import os
 from pathlib import Path
 import pickle
 import resource
-from tempfile import NamedTemporaryFile
 import threading
 import time
 import weakref
@@ -22,10 +20,10 @@ from sphinx.util.docutils import LoggingReporter
 from sphinx.util.i18n import format_date
 
 from common.constants import HTML_SUFFIX, ManualExtension, RepeatableEnv
-from common.durability import file_version, sync_directory, sync_fd
+from common.durability import FileVersion, file_version, replace_file, sync_directory
 from translations.compiler_receipt import safe_slug
 from translations.mihr_keys import (
-    MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, BaseKey, SearchIndexKey, FileVersion, InputKey, NativeBaseline, OutputKey,
+    MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, BaseKey, SearchIndexKey, InputKey, NativeBaseline, OutputKey,
     ProofKey, TimingMetric, elapsed_ms,
 )
 from translations.mihr_reconciliation import _inputs, _source_names, source_versions
@@ -304,24 +302,32 @@ def _index_data(app, doc, tree, stream):
 
 
 def _write_owned(path, before, write):
-    """Atomically replace an owned output whose old version is known."""
+    """Atomically replace an owned output whose old version is known.
+
+    Parameters:
+        path: the output (doctree, environment pickle or native search index).
+        before: its :func:`~common.durability.file_version` when the proof was made.
+        write: writes the new content to the open binary stream.
+
+    Returns:
+        The new file version.
+
+    Raises:
+        RuntimeError: the output changed while preparing (before writing) or
+            before publication (between the sync and the rename); it is left as it was.
+        OSError: from writing, syncing or renaming (the temporary is removed).
+
+    Side effects:
+        The data is synced and the file keeps its permission bits; the directory
+        is not synced here (``publish_authoritative`` syncs every output directory).
+    """
     if file_version(path) != before:
         raise RuntimeError(f'MIHR output changed while preparing {path}')
-    mode = path.stat().st_mode & PERMISSION_BITS
-    with NamedTemporaryFile(dir=path.parent, prefix='.' + path.name + '.', delete=False) as target:
-        stage = Path(target.name)
-        try:
-            stage.chmod(mode)
-            write(target)
-            target.flush()
-            sync_fd(target.fileno())
-            target.close()
-            if file_version(path) != before:
-                raise RuntimeError(f'MIHR output changed before publication: {path}')
-            os.replace(stage, path)
-            return file_version(path)
-        finally:
-            stage.unlink(missing_ok=True)
+    is_replaced = replace_file(path, write, sync_parent=False, permissions=path.stat().st_mode & PERMISSION_BITS,
+                               prefix='.' + path.name + '.', before_replace=lambda: file_version(path) == before)
+    if not is_replaced:
+        raise RuntimeError(f'MIHR output changed before publication: {path}')
+    return file_version(path)
 
 
 def pickle_doctree(tree, stream):

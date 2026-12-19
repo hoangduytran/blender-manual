@@ -23,9 +23,11 @@ translated build) is documented in
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import enum
 import sys
 from pathlib import Path
+import time
 import uuid
 
 from docutils import nodes
@@ -309,11 +311,15 @@ def on_env_updated(app, env):
     if was_removed_with_records:
         state.change |= RecordChange.REMOVED
     state.purged.clear()
-    has_revision = bool(getattr(env, RepeatableEnv.REVISION.value, None))
+    # An environment from before revision times has a token but no time: it
+    # gets a new revision once, so its catalogue is written with a fixed date.
+    has_revision = (bool(getattr(env, RepeatableEnv.REVISION.value, None))
+                    and getattr(env, RepeatableEnv.REVISION_TIME.value, None) is not None)
     needs_revision = bool(state.change) or not has_revision
     if not needs_revision:
         return None
     setattr(env, RepeatableEnv.REVISION.value, uuid.uuid4().hex)
+    setattr(env, RepeatableEnv.REVISION_TIME.value, time.time())
     return None if state.has_read else [app.config.root_doc]
 
 
@@ -385,13 +391,14 @@ def on_build_finished(app, exception) -> None:
         return
     po_path = _file_path(app, RepeatableFile.PO)
     revision = getattr(env, RepeatableEnv.REVISION.value, None)
+    revision_time = getattr(env, RepeatableEnv.REVISION_TIME.value, None)
     reason = po_rewrite_reason(po_path, revision, records_changed)
     is_catalogue_current = not reason & (PoRewrite.MISSING | PoRewrite.STALE)
     if is_catalogue_current:
         return
     logger.info("%s regenerating %s: %s (records: %s)", _LOG_PREFIX, po_path.name, reason, change)
     all_records = [record for records in store.values() for record in records]
-    _write_artifacts(app, group_records_by_doc(all_records), revision)
+    _write_artifacts(app, group_records_by_doc(all_records), revision, revision_time)
 
 
 def _remove_artifacts(app) -> None:
@@ -413,13 +420,24 @@ def _prune_absent_docs(store: dict, found_docs) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _write_artifacts(app, records_by_doc: dict, revision: "str | None" = None) -> None:
-    """Write the PO catalogue (naming *revision*) and the reading-hint QA report atomically."""
+def _write_artifacts(app, records_by_doc: dict, revision: "str | None" = None,
+                     revision_time: "float | None" = None) -> None:
+    """Write the PO catalogue and the reading-hint QA report atomically.
+
+    :param app: the Sphinx application of the translated HTML build.
+    :param records_by_doc: the stored records, grouped by document.
+    :param revision: the REPEAT revision the catalogue's header names, or ``None``.
+    :param revision_time: when that revision was made (seconds since the epoch),
+        written as ``POT-Creation-Date`` so that regenerating the catalogue from
+        the same records gives the same bytes; ``None`` stamps the current time.
+    """
     language = app.config.language
     po_path = _file_path(app, RepeatableFile.PO)
 
+    creation_date = (None if revision_time is None
+                     else datetime.fromtimestamp(revision_time, timezone.utc))
     catalog, conflicts = build_catalog(
-        records_by_doc, language, app.config.project, app.config.version
+        records_by_doc, language, app.config.project, app.config.version, creation_date
     )
     for conflict in conflicts:
         logger.warning(
@@ -484,9 +502,14 @@ def _report_hint_mismatches(app, records_by_doc: dict) -> None:
 
 
 def _write_text_atomic(text: str, path: Path) -> None:
-    """Write *text* to *path* through a uniquely named temporary sibling (not durable: a QA report)."""
+    """Write *text* to *path* through a uniquely named temporary sibling (not durable: a QA report).
+
+    The language's build is the report's only writer (one Sphinx build per
+    output directory: Sphinx cannot share an outdir), so a temporary that a
+    killed render left in the served output is removed at the next write.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    replace_file(path, text.encode(FILE_ENCODING), durable=False, mode=OPEN_FILE_MODE)
+    replace_file(path, text.encode(FILE_ENCODING), durable=False, mode=OPEN_FILE_MODE, remove_stale=True)
 
 
 # ---------------------------------------------------------------------------

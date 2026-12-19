@@ -38,10 +38,10 @@ from livehtml.serving import ServingOperation, render_settled, serving_call, ver
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import (
-    ROOT, MARKER, SESSION_LOCK, GeneratedStaticReport, PreparationReport, load_manifest, lock, managed_root,
+    ROOT, MARKER, GeneratedStaticReport, PreparationReport, load_manifest, lock, managed_root,
     marked_root, override_inventory, refresh_shared_images, refresh_shared_static, save_manifest, session,
 )
-from resources.resource_names import LOCK_FILENAME
+from resources.resource_names import LOCK_FILENAME, SESSION_LOCK
 from resources.images import inventory, signature
 from resources.generated_assets import language_codes
 from resources.static_assets import package_roots

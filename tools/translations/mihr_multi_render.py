@@ -20,7 +20,7 @@ from common.constants import (
     ENV_FLAG_ON, ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_POOL,
     mihr_document_limit,
 )
-from common.durability import file_version, previous_version, sync_directory, sync_fd
+from common.durability import FileVersion, file_version, previous_version, sync_directory, sync_fd
 from livehtml.serving import ServingOperation, serving_call
 from translations import environment_authority as authority
 from translations.compiler_keys import ChangeKey
@@ -31,7 +31,7 @@ from translations.mihr_authoritative import (
 )
 from translations.mihr_keys import (
     ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TIMING_DECIMALS, BaseKey,
-    FileVersion, InputKey, NativeBaseline, OutputKey, PinKey, SearchIndexKey, TimingMetric, elapsed_ms,
+    InputKey, NativeBaseline, OutputKey, PinKey, SearchIndexKey, TimingMetric, elapsed_ms,
 )
 from translations.mihr_multi_occurrences import prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, _versions

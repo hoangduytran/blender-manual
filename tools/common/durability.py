@@ -38,13 +38,14 @@ import fcntl
 import hashlib
 import os
 from pathlib import Path
+import re
 import secrets
 import stat
 import tempfile
 import time
 import traceback
 from enum import StrEnum
-from typing import IO
+from typing import IO, NamedTuple
 
 from common.constants import JSON_LINE_END
 from common.utils import canonical_json
@@ -61,7 +62,8 @@ _TRACE_FILE_MODE = 0o600
 # (``replace_file(mode=...)``); the default is the private 0o600 of ``mkstemp``.
 OPEN_FILE_MODE = 0o666
 _TEMPORARY_NAME_BYTES = 8
-_STAMP_SIZE = 2               # index of the size in a file stamp (``mihr_keys.FileVersion.size``)
+# The random part of a :func:`_create_temporary` name: two hex digits per byte.
+_TEMPORARY_SUFFIX = f'[0-9a-f]{{{2 * _TEMPORARY_NAME_BYTES}}}'
 
 
 class DurabilityPolicy(StrEnum):
@@ -161,24 +163,59 @@ def _sync_directory_fd(fd: int) -> None:
 
 def replace_file(path: str | os.PathLike[str], data: bytes | Callable[[IO[bytes]], object], *,
                  durable: bool = True, sync_parent: bool = True, mode: int | None = None,
-                 prefix: str | None = None) -> None:
+                 permissions: int | None = None, prefix: str | None = None,
+                 before_replace: Callable[[], bool] | None = None, remove_stale: bool = False) -> bool:
     """Replace *path* atomically: a uniquely named temporary sibling, then ``os.replace``.
 
-    The one atomic replacement of the project. *data* is the new content, or
-    a function that writes it to the open binary stream. With *durable* the
-    data is synced before the rename and, with *sync_parent*, the directory
-    after it (a caller that syncs its directories itself passes ``False``).
-    The temporary file is created with *mode* (``None``: ``mkstemp``'s
-    0o600) and named *prefix* plus a random suffix (default ``<name>.``); it
-    never survives a failure, whose exception propagates unchanged. The
-    directory must exist.
+    The one atomic file replacement of the project. Writers that keep their
+    own rename are recorded, each with its reason, in the one rename catalogue,
+    ``RENAMES`` of ``tests/architecture/test_architecture.py`` (a writer
+    by path such as ``dump_po`` or Sphinx, a publication inside a caller's
+    lock, a rename-only publication of staged files, a directory rename).
+
+    Parameters:
+        path: the file to replace. Its directory must exist.
+        data: the new content, or a function that writes it to the open binary stream.
+        durable: sync the data (:func:`sync_fd`) before the rename.
+        sync_parent: with *durable*, also sync the directory after the rename
+            (a caller that syncs its directories itself passes ``False``).
+        mode: create the temporary file with this mode, the umask applied, as
+            ``open()`` does (:data:`OPEN_FILE_MODE`); ``None``: ``mkstemp``'s private 0o600.
+        permissions: set exactly these permission bits on the temporary file
+            (``fchmod``, the umask not applied), for example those of the file it replaces.
+        prefix: the start of the temporary name, followed by a random suffix
+            (default ``<name>.``).
+        before_replace: called after the data is written (and synced) and
+            before the rename; ``False`` cancels the replacement.
+        remove_stale: after the rename, remove the temporaries an earlier
+            write of *path* left when its process was killed: names of this
+            call's own pattern (*prefix* and a :func:`_create_temporary`
+            suffix) in the same directory. Only for a target with a single
+            writer (another writer's temporary would be removed); needs *mode*.
+
+    Returns:
+        ``True`` when *path* was replaced, ``False`` when *before_replace* cancelled it.
+
+    Raises:
+        FileNotFoundError: the directory does not exist.
+        ValueError: *remove_stale* without *mode*.
+        Any exception of *data*, *before_replace*, the write, the syncs or the
+        rename propagates unchanged, after the temporary file is removed.
+
+    Side effects:
+        Creates and removes a temporary sibling; the temporary never survives a
+        failure that reaches Python (a killed process leaves it: *remove_stale*).
     """
+    if remove_stale and mode is None:
+        raise ValueError('remove_stale needs mode: only _create_temporary names are recognized')
     path = Path(path)
     prefix = path.name + '.' if prefix is None else prefix
     fd, name = (tempfile.mkstemp(prefix=prefix, dir=path.parent) if mode is None
                 else _create_temporary(path.parent, prefix, mode))
     try:
         with os.fdopen(fd, 'wb') as stream:
+            if permissions is not None:
+                os.fchmod(stream.fileno(), permissions)
             if callable(data):
                 data(stream)
             else:
@@ -186,6 +223,9 @@ def replace_file(path: str | os.PathLike[str], data: bytes | Callable[[IO[bytes]
             if durable:
                 stream.flush()
                 sync_fd(stream.fileno())
+        if before_replace is not None and not before_replace():
+            os.unlink(name)
+            return False
         os.replace(name, path)
         if durable and sync_parent:
             sync_directory(path.parent)
@@ -193,9 +233,30 @@ def replace_file(path: str | os.PathLike[str], data: bytes | Callable[[IO[bytes]
         with suppress(OSError):
             os.unlink(name)
         raise
+    if remove_stale:
+        _remove_stale_temporaries(path.parent, prefix)
+    return True
 
 
 def _create_temporary(directory: Path, prefix: str, mode: int) -> tuple[int, str]:
+    """Create and open (write-only) a new file *prefix* plus random hex in *directory*, with *mode*.
+
+    ``mkstemp`` always creates 0o600; this creates the file as ``open()``
+    does, so the umask decides its permissions. ``O_EXCL|O_NOFOLLOW``: an
+    existing name or a symbolic link is never opened; a taken name is retried.
+
+    Parameters:
+        directory: the existing directory of the target.
+        prefix: the start of the name; :data:`_TEMPORARY_SUFFIX` matches the rest.
+        mode: the creation mode, the umask applied.
+
+    Returns:
+        The open descriptor and the file's path.
+
+    Raises:
+        FileNotFoundError: *directory* does not exist.
+        OSError: the file cannot be created (for example a permission error).
+    """
     while True:
         name = os.path.join(directory, prefix + secrets.token_hex(_TEMPORARY_NAME_BYTES))
         try:
@@ -204,26 +265,62 @@ def _create_temporary(directory: Path, prefix: str, mode: int) -> tuple[int, str
             continue
 
 
+def _remove_stale_temporaries(directory: Path, prefix: str) -> None:
+    """Remove the files of *directory* named *prefix* plus a :func:`_create_temporary` suffix."""
+    stale = re.compile(re.escape(prefix) + _TEMPORARY_SUFFIX)
+    with os.scandir(directory) as entries:
+        for entry in entries:
+            if stale.fullmatch(entry.name) and entry.is_file(follow_symlinks=False):
+                with suppress(FileNotFoundError):
+                    os.unlink(entry.path)
+
+
 def durable_json(path: str | os.PathLike[str], value: object) -> None:
     """Durably replace *path* by the canonical JSON of *value* (one line); identical bytes are kept.
 
     Receipts, journals and other records whose content later runs trust.
-    A symbolic link in place of *path* is refused; the parent is created.
+
+    Parameters:
+        path: the record file.
+        value: a JSON-serializable value (``common.utils.canonical_json``).
+
+    Raises:
+        RuntimeError: *path* is a symbolic link.
+        OSError: from reading, creating the directory or :func:`replace_file`.
+
+    Side effects:
+        Creates the parent directory; writes, syncs and renames through
+        :func:`replace_file` unless the file already holds these bytes.
     """
     path = Path(path)
     data = canonical_json(value) + JSON_LINE_END.encode()
     if path.is_symlink():
         raise RuntimeError(f'Linked record refused: {path}')
-    if path.is_file() and path.read_bytes() == data:
+    is_unchanged = path.is_file() and path.read_bytes() == data
+    if is_unchanged:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     replace_file(path, data)
 
 
+class FileVersion(NamedTuple):
+    """Named view of a file stamp (:func:`file_stamp`).
+
+    A stored stamp stays a list, because it is stored in JSON and compared
+    with stored lists; this view only names its positions.
+    """
+
+    device: int
+    inode: int
+    size: int
+    mtime_ns: int
+    ctime_ns: int
+
+
 def file_stamp(info: os.stat_result) -> tuple[int, int, int, int, int]:
     """The identity of one version of a file: device, inode, size, modification and change times (ns).
 
-    The one stat stamp of the project (``mihr_keys.FileVersion`` names its
+    The one stat stamp of the project (:class:`FileVersion` names its
     fields). Callers that store it as JSON keep a list (``list(...)``): a
     stored list never equals a tuple.
     """
@@ -237,7 +334,18 @@ def _regular_stamp(info: os.stat_result) -> list[int]:
 
 
 def file_version(path: Path) -> list[int]:
-    """The stamp of the regular file *path* (as stored in proofs: a list); a link or another kind is refused."""
+    """The stamp of the regular file *path*, as stored in proofs (a list).
+
+    Parameters:
+        path: the file; it must be its own resolved path.
+
+    Returns:
+        :func:`file_stamp` of *path* as a list.
+
+    Raises:
+        FileNotFoundError: *path* does not exist.
+        RuntimeError: *path* is not a regular file, or it or a parent is a symbolic link.
+    """
     version = _regular_stamp(path.lstat())
     if path.resolve(strict=True) != path:
         raise RuntimeError(f'Linked render artifact: {path}')
@@ -245,7 +353,11 @@ def file_version(path: Path) -> list[int]:
 
 
 def previous_version(path: Path) -> list[int] | None:
-    """:func:`file_version`, or ``None`` when *path* does not exist."""
+    """:func:`file_version` of *path*, or ``None`` when it does not exist.
+
+    Raises:
+        RuntimeError: as :func:`file_version`, for a file that exists.
+    """
     try:
         return file_version(path)
     except FileNotFoundError:
@@ -253,14 +365,32 @@ def previous_version(path: Path) -> list[int] | None:
 
 
 def durable_version(path: Path, *, digest: bytes | None = None) -> list[int]:
-    """Sync a written output and confirm the path still names that file (and, with *digest*, those bytes)."""
+    """Sync a written file and confirm the path still names that file (and, with *digest*, those bytes).
+
+    Parameters:
+        path: a file a caller has just written.
+        digest: the expected SHA-256 of its bytes; ``None``: not checked (the file is then not read).
+
+    Returns:
+        The file's :func:`file_version`, unchanged across the sync.
+
+    Raises:
+        FileNotFoundError: *path* does not exist.
+        RuntimeError: *path* is a link or not a regular file, is empty, changed
+            before the sync (another file, or other bytes than *digest*) or during it.
+
+    Side effects:
+        Syncs the file's data (:func:`sync_fd`).
+    """
     version = file_version(path)
-    if not version[_STAMP_SIZE]:
+    if not FileVersion(*version).size:
         raise RuntimeError(f'Empty rendered artifact: {path}')
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     with os.fdopen(fd, 'rb') as stream:
         is_same_file = version == _regular_stamp(os.fstat(stream.fileno()))
-        if not is_same_file or (digest is not None and hashlib.sha256(stream.read()).digest() != digest):
+        # The bytes are read only for the same file and only when a digest is expected.
+        has_expected_bytes = is_same_file and (digest is None or hashlib.sha256(stream.read()).digest() == digest)
+        if not has_expected_bytes:
             raise RuntimeError(f'Render artifact changed before reconciliation: {path}')
         sync_fd(stream.fileno())
     if version != file_version(path):

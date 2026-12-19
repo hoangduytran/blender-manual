@@ -42,7 +42,7 @@ _BOUNDARIES = {
     'Receipt.before_cache': ('/tools/translations/compiler_receipt.py', 'compiler_cache_projection'),
     'Receipt.finish': ('/tools/translations/compiler_receipt.py', 'compiler_acknowledgement'),
     '_write_cache': ('/tools/translations/smart_mo_compile.py', 'compiler_cache_publication'),
-    'durable_json': ('/tools/translations/compiler_receipt.py', 'receipt_write'),
+    'durable_json': ('/tools/common/durability.py', 'receipt_write'),
     'Sphinx.__init__': ('/sphinx/application.py', 'sphinx_initialization'),
     'build_main': ('/sphinx/cmd/build.py', 'sphinx_cli'),
     'eval_config_file': ('/sphinx/config.py', 'sphinx_configuration'),

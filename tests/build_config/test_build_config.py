@@ -787,6 +787,16 @@ def test_json_round_trip_preserves_equality_and_fingerprints(project: Path, tmp_
     assert _all_projections(clone) == _all_projections(cfg)
 
 
+def test_to_json_leaves_a_concurrent_writers_temporary_alone(project: Path, tmp_path: Path) -> None:
+    """Review of C2c B2: invocations write the snapshot unlocked, so another writer's temporary must survive."""
+    cfg = MultiLanguageBuildConfig.from_inputs(project, languages=REQUESTED, build_root="build_test")
+    path = tmp_path / CONTRACT_SNAPSHOT_FILENAME
+    in_flight = tmp_path / f"{path.name}.0123456789abcdef"    # another invocation, between create and rename
+    in_flight.write_text("partial", encoding="utf-8")
+    cfg.to_json(path)
+    assert in_flight.read_text(encoding="utf-8") == "partial" and path.is_file()
+
+
 def test_from_json_rejects_a_bad_snapshot(tmp_path: Path) -> None:
     bad = tmp_path / CONTRACT_SNAPSHOT_FILENAME
     bad.write_text('{"not": "a snapshot"}', encoding="utf-8")

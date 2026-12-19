@@ -1235,6 +1235,10 @@ class MultiLanguageBuildConfig:
         target = Path(path) if path is not None else self.snapshot_path
         target.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(self.snapshot(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+        # No stale-temporary cleanup (``remove_stale``): every launcher invocation
+        # writes the snapshot without a lock, so another invocation's temporary
+        # may be in flight. A killed invocation leaves one temporary in the build
+        # root (not in served output); review of C2c B2.
         replace_file(target, text.encode(FILE_ENCODING), durable=False, mode=OPEN_FILE_MODE)
         return target
 
