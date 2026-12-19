@@ -1,0 +1,58 @@
+
+== vi: today=5097 new=4907  stats={'pilled': 4907, 'ambiguous': 1, 'rejected': 0} nested=0
+   category                                      today  kept  lost gained
+   body navigation reference                        93    81    12      0
+   chrome navigation                              3048  3048     0      0
+   chrome navigation (special page)                 98    98     0      0
+   non-record other (span)                           3     3     0      0
+   non-record short paragraph                      176     0   176      0
+   record node (msgstr empty: English text)          2     0     2      0
+   record node (translated)                       1677  1677     0      0
+   TOTAL                                          5097  4907   190      0
+   apply() at load, per page: n=53 median=2.6 ms p90=5.5 max=19.9
+  ## lost: body navigation reference
+      vi/addons/node_wrangler.html|15931|[Join in New Frame]|english
+      vi/addons/node_wrangler.html|23080|[Relative Paths]|english
+      vi/addons/rigify/bone_positioning.html|10196|[Bone Roll]|english
+      vi/addons/rigify/metarigs.html|10922|[cơ_bản.bản_sao_thô]|native
+      vi/addons/rigify/rig_types/skin.html|6238|[cơ bản.sao_chép_siêu]|native
+      vi/addons/rigify/rig_types/skin.html|12211|[cơ_bản.bản_sao_thô]|native
+  ## lost: non-record short paragraph
+      vi/addons/node_wrangler.html|5744|(Node Wrangler)|english
+      vi/addons/node_wrangler.html|8303|(Node Wrangler)|english
+      vi/addons/node_wrangler.html|8951|(Node Wrangler)|english
+      vi/addons/node_wrangler.html|9794|(Geometry Nodes)|english
+      vi/addons/node_wrangler.html|9849|(Node Wrangler)|english
+      vi/addons/node_wrangler.html|10601|(Compositor)|english
+  ## lost: record node (msgstr empty: English text)
+      vi/addons/rigify/rig_types/spines.html|4603|(Boolean)|english
+      vi/addons/rigify/rig_types/spines.html|6115|(Boolean)|english
+
+== fr: today=447 new=389  stats={'pilled': 389, 'ambiguous': 0, 'rejected': 4} nested=0
+   category                                      today  kept  lost gained
+   body navigation reference                         8     8     0      0
+   chrome navigation                               240   237     3      0
+   chrome navigation (special page)                  8     8     0      0
+   non-record short paragraph                       15     0    15      0
+   record node (msgstr empty: English text)         40     0    40      0
+   record node (translated)                        136   136     0      0
+   TOTAL                                           447   389    58      0
+   apply() at load, per page: n=53 median=0.8 ms p90=1.2 max=4.8
+  ## lost: chrome navigation
+      fr/addons/node_wrangler.html|20362|(Parent/Children)|english
+      fr/addons/scene_gltf2.html|57324|(default)|english
+      fr/getting_started/configuration/hardware.html|14372|(formerly Oculus)|english
+  ## lost: non-record short paragraph
+      fr/addons/rigify/basics.html|3272|(Quadrupède de base)|native
+      fr/addons/rigify/basics.html|3299|(Humain)|native
+      fr/addons/rigify/basics.html|3312|(Chat)|native
+      fr/addons/rigify/basics.html|3324|(Loup)|native
+      fr/addons/rigify/basics.html|3337|(Cheval)|native
+      fr/addons/rigify/basics.html|3352|(Requin)|native
+  ## lost: record node (msgstr empty: English text)
+      fr/addons/node_wrangler.html|17517|(Parent/Children)|english
+      fr/addons/rigify/rig_features.html|13589|(Stretch To Fit, Manual Squash & Stretch)|english
+      fr/addons/rigify/rig_features.html|13658|(Direct Tip Control)|english
+      fr/addons/rigify/rig_types/basic.html|3205|(Boolean)|english
+      fr/addons/rigify/rig_types/basic.html|3281|(Boolean)|english
+      fr/addons/rigify/rig_types/basic.html|7071|(Boolean)|english

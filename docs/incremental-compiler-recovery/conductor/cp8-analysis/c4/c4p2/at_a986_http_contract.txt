@@ -1,0 +1,59 @@
+______________ test_every_mirrored_value_matches_its_python_owner ______________
+    def test_every_mirrored_value_matches_its_python_owner() -> None:
+>       assert _mirror_problems(*_sources()) == []
+tests/repeatable/test_reading_hints_js_contract.py:133: AssertionError
+_ test_negative_control_a_drifted_mirror_is_reported[hints-const FRAGMENT_DIRECTIVE = ":~:";-const FRAGMENT_DIRECTIVE = ":~";] _
+    def test_negative_control_a_drifted_mirror_is_reported(script: str, old: str, new: str) -> None:
+tests/repeatable/test_reading_hints_js_contract.py:158: AssertionError
+_ test_negative_control_a_drifted_mirror_is_reported[hints-const FRAGMENT_DIRECTIVE = ":~:";-const FRAGMENT_DIRECTIVE = ":~:text=";] _
+    def test_negative_control_a_drifted_mirror_is_reported(script: str, old: str, new: str) -> None:
+tests/repeatable/test_reading_hints_js_contract.py:158: AssertionError
+_ test_negative_control_a_drifted_mirror_is_reported[hints-const FIND_QUERY = "find-query";-const FIND_QUERY = "find_query";] _
+    def test_negative_control_a_drifted_mirror_is_reported(script: str, old: str, new: str) -> None:
+tests/repeatable/test_reading_hints_js_contract.py:158: AssertionError
+tests/build_config/test_client_config.py:268: AssertionError
+E           AssertionError: assert (b'HTTP/1.0 200 OK' == b'HTTP/1.1 200 OK'
+tests/livehtml/test_revalidated_http11.py:185: AssertionError
+E           AssertionError: assert (b'HTTP/1.0 200 OK' == b'HTTP/1.1 200 OK'
+tests/livehtml/test_revalidated_http11.py:185: AssertionError
+E           AssertionError: assert (b'HTTP/1.0 200 OK' == b'HTTP/1.1 200 OK'
+tests/livehtml/test_revalidated_http11.py:185: AssertionError
+E           KeyError: 'connection'
+tests/livehtml/test_revalidated_http11.py:200: KeyError
+E           KeyError: 'connection'
+tests/livehtml/test_revalidated_http11.py:200: KeyError
+E           KeyError: 'connection'
+tests/livehtml/test_revalidated_http11.py:200: KeyError
+E           AssertionError: assert (b'HTTP/1.0 200 OK' == b'HTTP/1.1 200 OK'
+tests/livehtml/test_revalidated_http11.py:213: AssertionError
+E               AssertionError: assert b'HTTP/1.0 304 Not Modified' == b'HTTP/1.1 304 Not Modified'
+tests/livehtml/test_revalidated_http11.py:257: AssertionError
+E           KeyError: 'connection'
+tests/livehtml/test_revalidated_http11.py:279: KeyError
+tests/livehtml/test_revalidated_http11.py:305: AssertionError
+tests/livehtml/test_revalidated_http11.py:329: AssertionError
+tests/livehtml/test_revalidated_http11.py:329: AssertionError
+tests/livehtml/test_revalidated_http11.py:329: AssertionError
+FAILED tests/repeatable/test_reading_hints_js_contract.py::test_every_mirrored_value_matches_its_python_owner
+FAILED tests/repeatable/test_reading_hints_js_contract.py::test_negative_control_a_drifted_mirror_is_reported[hints-const FRAGMENT_DIRECTIVE = ":~:";-const FRAGMENT_DIRECTIVE = ":~";]
+FAILED tests/repeatable/test_reading_hints_js_contract.py::test_negative_control_a_drifted_mirror_is_reported[hints-const FRAGMENT_DIRECTIVE = ":~:";-const FRAGMENT_DIRECTIVE = ":~:text=";]
+FAILED tests/repeatable/test_reading_hints_js_contract.py::test_negative_control_a_drifted_mirror_is_reported[hints-const FIND_QUERY = "find-query";-const FIND_QUERY = "find_query";]
+FAILED tests/build_config/test_client_config.py::test_a_304_sends_no_body_on_the_wire
+FAILED tests/livehtml/test_revalidated_http11.py::test_a_revalidated_response_is_http11_framed_by_its_length_and_closed[/vi/reading_hints.json-{"schema":1,"language":"vi"}\n]
+FAILED tests/livehtml/test_revalidated_http11.py::test_a_revalidated_response_is_http11_framed_by_its_length_and_closed[/vi/_static/js/reading_hints.js-(() => {})();\n]
+FAILED tests/livehtml/test_revalidated_http11.py::test_a_revalidated_response_is_http11_framed_by_its_length_and_closed[/api/get_config-None]
+FAILED tests/livehtml/test_revalidated_http11.py::test_a_304_has_no_body_and_closes[/vi/reading_hints.json]
+FAILED tests/livehtml/test_revalidated_http11.py::test_a_304_has_no_body_and_closes[/vi/_static/js/reading_hints.js]
+FAILED tests/livehtml/test_revalidated_http11.py::test_a_304_has_no_body_and_closes[/api/get_config]
+FAILED tests/livehtml/test_revalidated_http11.py::test_a_keep_alive_client_gets_one_response_per_connection
+FAILED tests/livehtml/test_revalidated_http11.py::test_the_event_stream_stays_http10_and_open_beside_revalidated_requests
+FAILED tests/livehtml/test_revalidated_http11.py::test_an_http10_client_is_answered
+FAILED tests/livehtml/test_revalidated_http11.py::test_concurrent_clients_each_get_their_own_answer
+FAILED tests/livehtml/test_revalidated_http11.py::test_an_interrupted_connection_leaves_the_server_serving[half a request]
+FAILED tests/livehtml/test_revalidated_http11.py::test_an_interrupted_connection_leaves_the_server_serving[request, then gone]
+FAILED tests/livehtml/test_revalidated_http11.py::test_an_interrupted_connection_leaves_the_server_serving[gone mid-body]
+18 failed, 40 passed in 11.94s
+E           assert ([200] == [304]
+E             
+E             At index 0 diff: 200 != 304
+E             Use -v to get more diff)

@@ -1,0 +1,28 @@
+vi {('record node (translated)', 'non-record short paragraph'): 12, ('record node (translated)', 'body navigation reference'): 10, ('record node (translated)', 'non-record other (span)'): 3}
+    record node (translated) -> non-record short paragraph vi/addons/scene_gltf2.html|4146|[Meshes]|english
+    record node (translated) -> non-record short paragraph vi/addons/scene_gltf2.html|4322|[Textures]|english
+    record node (translated) -> non-record short paragraph vi/addons/scene_gltf2.html|4347|[Cameras]|english
+    record node (translated) -> non-record short paragraph vi/addons/scene_gltf2.html|5993|[Base Color]|english
+    record node (translated) -> non-record short paragraph vi/addons/scene_gltf2.html|6096|[Baked Ambient Occlusion]|english
+    record node (translated) -> non-record short paragraph vi/addons/scene_gltf2.html|6194|[Emissive]|english
+    record node (translated) -> body navigation reference vi/addons/vr_scene_inspection.html|3831|[Preferences]|english
+    record node (translated) -> body navigation reference vi/animation/markers.html|5312|[Convert to Pose Markers]|english
+    record node (translated) -> body navigation reference vi/animation/markers.html|7035|[Show Pose Markers]|english
+    record node (translated) -> body navigation reference vi/animation/markers.html|10230|[Selecting]|english
+    record node (translated) -> body navigation reference vi/editors/preferences/addons.html|4868|[Installing Legacy Add-ons]|english
+    record node (translated) -> body navigation reference vi/files/blend/open_save.html|7666|[Save As]|english
+    record node (translated) -> body navigation reference vi/files/blend/open_save.html|9806|[Relative Paths]|english
+    record node (translated) -> body navigation reference vi/files/blend/open_save.html|10462|[Save As]|english
+    record node (translated) -> non-record short paragraph vi/files/linked_libraries/library_overrides.html|18693|[Outliner]|english
+    record node (translated) -> non-record short paragraph vi/files/linked_libraries/library_overrides.html|19104|[Outliner]|english
+    record node (translated) -> non-record short paragraph vi/files/linked_libraries/library_overrides.html|20308|[Outliner]|english
+    record node (translated) -> non-record short paragraph vi/files/linked_libraries/library_overrides.html|21351|[Outliner]|english
+    record node (translated) -> non-record short paragraph vi/getting_started/configuration/hardware.html|3804|[Graphic Tablet]|english
+    record node (translated) -> non-record short paragraph vi/getting_started/configuration/hardware.html|3834|[Touchpad]|english
+    record node (translated) -> non-record other (span) vi/getting_started/configuration/hardware.html|7738|[Supported multi-touch gestures]|english
+    record node (translated) -> body navigation reference vi/modeling/geometry_nodes/output/viewer.html|6787|[Viewer Items]|english
+    record node (translated) -> body navigation reference vi/render/cameras.html|8743|[Viewport Display]|english
+    record node (translated) -> non-record other (span) vi/scene_layout/scene/properties.html|6344|[Imperial Length Units]|english
+    record node (translated) -> non-record other (span) vi/scene_layout/scene/properties.html|6587|[Metric Length Units]|english
+fr {('record node (translated)', 'body navigation reference'): 1}
+    record node (translated) -> body navigation reference fr/animation/markers.html|5749|(montrer les marqueurs Pose)|native

@@ -1,0 +1,14 @@
+asis decoded size 2132
+  first navigation                           server statuses [200] bytes on the wire 2380
+  second navigation, unchanged               server statuses [200] bytes on the wire 2380
+  second tab                                 server statuses [200] bytes on the wire 2380
+  DOM update apply(), unchanged              requests 0
+  changed resource                           server statuses [200] bytes on the wire 2297
+  after a server restart, unchanged          server statuses [200] bytes on the wire 2297
+fix decoded size 2132
+  first navigation                           server statuses [200] bytes on the wire 2399
+  second navigation, unchanged               server statuses [304] bytes on the wire 223
+  second tab                                 server statuses [304] bytes on the wire 223
+  DOM update apply(), unchanged              requests 0
+  changed resource                           server statuses [200] bytes on the wire 2316
+  after a server restart, unchanged          server statuses [304] bytes on the wire 223

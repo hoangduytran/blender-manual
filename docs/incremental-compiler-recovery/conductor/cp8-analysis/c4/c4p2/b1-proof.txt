@@ -1,0 +1,8 @@
+browser 143.0.7499.4
+none (control)                                                     whole match before= 2062 after= 2062 isolated part=None
+move the whole node into a span (no split; isolates nothing)       whole match before= 2062 after= 2062 isolated part=None
+Range.surroundContents (clones the substring)                      whole match before= 2062 after= 1094 isolated part=18
+splitText twice, move the middle node                              whole match before= 2062 after= 1094 isolated part=18
+keep the original as the middle: new head node + deleteData        whole match before= 2062 after=  968 isolated part=968
+Range.extractContents + insert                                     whole match before= 2062 after= 1094 isolated part=18
+Text.replaceData in place (no split; isolates nothing)             whole match before= 2062 after= 2062 isolated part=None

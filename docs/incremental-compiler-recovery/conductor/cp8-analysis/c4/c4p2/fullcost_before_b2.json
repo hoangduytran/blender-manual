@@ -1,0 +1,155 @@
+{
+ "hints_bytes": 2163120,
+ "cold": {
+  "server_statuses": {
+   "200": 30,
+   "304": 0
+  },
+  "wire_bytes_200": {
+   "n": 30,
+   "p50": 2163371,
+   "p90": 2163371,
+   "max": 2163371
+  },
+  "wire_bytes_304": {
+   "n": 0
+  },
+  "decoded_bytes": {
+   "n": 30,
+   "p50": 2163120,
+   "p90": 2163120,
+   "max": 2163120
+  },
+  "fetch_ms": {
+   "n": 30,
+   "p50": 2.6,
+   "p90": 5.2,
+   "max": 7.4
+  },
+  "parse": {
+   "n": 30,
+   "p50": 6.2,
+   "p90": 6.6,
+   "max": 6.9
+  },
+  "lookup": {
+   "n": 30,
+   "p50": 17.6,
+   "p90": 18.2,
+   "max": 20.4
+  },
+  "rescan": {
+   "n": 30,
+   "p50": 2.3,
+   "p90": 4.3,
+   "max": 4.5
+  },
+  "first_apply_less_rescan": {
+   "n": 30,
+   "p50": 7.5,
+   "p90": 24.7,
+   "max": 26
+  },
+  "apply": {
+   "n": 30,
+   "p50": 9.6,
+   "p90": 29.2,
+   "max": 30.3
+  },
+  "ready_ms": {
+   "n": 30,
+   "p50": 97.3,
+   "p90": 140.6,
+   "max": 189.5
+  },
+  "fetch_ms_200": {
+   "n": 30,
+   "p50": 2.6,
+   "p90": 5.2,
+   "max": 7.4
+  },
+  "fetch_ms_304": {
+   "n": 0
+  }
+ },
+ "navigation": {
+  "server_statuses": {
+   "200": 30,
+   "304": 0
+  },
+  "wire_bytes_200": {
+   "n": 30,
+   "p50": 2163371,
+   "p90": 2163371,
+   "max": 2163371
+  },
+  "wire_bytes_304": {
+   "n": 0
+  },
+  "decoded_bytes": {
+   "n": 30,
+   "p50": 2163120,
+   "p90": 2163120,
+   "max": 2163120
+  },
+  "fetch_ms": {
+   "n": 30,
+   "p50": 2.2,
+   "p90": 3.5,
+   "max": 7.4
+  },
+  "parse": {
+   "n": 30,
+   "p50": 5,
+   "p90": 5.2,
+   "max": 6.3
+  },
+  "lookup": {
+   "n": 30,
+   "p50": 14.7,
+   "p90": 16.4,
+   "max": 18.8
+  },
+  "rescan": {
+   "n": 30,
+   "p50": 2.2,
+   "p90": 4.5,
+   "max": 4.7
+  },
+  "first_apply_less_rescan": {
+   "n": 30,
+   "p50": 6.9,
+   "p90": 23,
+   "max": 24.4
+  },
+  "apply": {
+   "n": 30,
+   "p50": 9.1,
+   "p90": 27.5,
+   "max": 28.9
+  },
+  "ready_ms": {
+   "n": 30,
+   "p50": 79.1,
+   "p90": 104.3,
+   "max": 113.5
+  },
+  "fetch_ms_200": {
+   "n": 30,
+   "p50": 2.2,
+   "p90": 3.5,
+   "max": 7.4
+  },
+  "fetch_ms_304": {
+   "n": 0
+  }
+ },
+ "dom_update_apply_ms_per_paragraph": {
+  "n": 200,
+  "p50": 0.8,
+  "p90": 0.9,
+  "max": 1.4
+ },
+ "dom_update_hint_requests": 0,
+ "labels_note": "Keys relabelled after review-c4p2 fix verification (same measurements): 'scan' -> 'rescan' (second apply(): host query, shown text, grouping; no per-host verification), 'styling' -> 'first_apply_less_rescan' (per-host verification plus wrapping; an upper bound on styling)."
+}

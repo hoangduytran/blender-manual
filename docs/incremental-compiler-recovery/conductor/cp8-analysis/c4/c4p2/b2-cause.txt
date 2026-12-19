@@ -1,0 +1,8 @@
+as served: HTTP/1.0, weak ETag           (status, encodedDataLength) per navigation: [(200, 2380), (200, 2380), (200, 2380)]
+                                         conditional headers the server saw: [{'If-None-Match': False, 'If-Modified-Since': None}, {'If-None-Match': False, 'If-Modified-Since': None}, {'If-None-Match': False, 'If-Modified-Since': None}]
+HTTP/1.0, strong ETag                    (status, encodedDataLength) per navigation: [(200, 2378), (200, 2378), (200, 2378)]
+                                         conditional headers the server saw: [{'If-None-Match': False, 'If-Modified-Since': None}, {'If-None-Match': False, 'If-Modified-Since': None}, {'If-None-Match': False, 'If-Modified-Since': None}]
+HTTP/1.0, weak ETag + Last-Modified      (status, encodedDataLength) per navigation: [(200, 2426), (200, 2426), (200, 2426)]
+                                         conditional headers the server saw: [{'If-None-Match': False, 'If-Modified-Since': None}, {'If-None-Match': False, 'If-Modified-Since': 'Sat, 19 Dec 2026 10:00:00 GMT'}, {'If-None-Match': False, 'If-Modified-Since': 'Sat, 19 Dec 2026 10:00:00 GMT'}]
+HTTP/1.1, weak ETag                      (status, encodedDataLength) per navigation: [(200, 2380), (200, 204), (200, 204)]
+                                         conditional headers the server saw: [{'If-None-Match': False, 'If-Modified-Since': None}, {'If-None-Match': True, 'If-Modified-Since': None}, {'If-None-Match': True, 'If-Modified-Since': None}]

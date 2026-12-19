@@ -1,0 +1,9 @@
+mutation j (crossing group moved into one span; review-c4p2 work/mut2.py), final test file, Sat Dec 19 19:02:15 GMT 2026
+E           AssertionError: assert [True, True, ...[', ']'], ...] == [True, True, ...[', ']'], ...]
+E             
+E             At index 2 diff: '] Mới' != 'lay] Mới'
+E             Use -v to get more diff
+FAILED tests/repeatable/test_reading_hints_browser.py::test_a_hint_partly_inside_an_inline_element_wraps_its_text_in_place
+1 failed, 79 passed in 49.05s
+--- control: same worktree, mutation reverted
+1 passed, 79 deselected in 1.34s

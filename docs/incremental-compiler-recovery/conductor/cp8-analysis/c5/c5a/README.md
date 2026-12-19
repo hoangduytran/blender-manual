@@ -25,3 +25,14 @@ Verdict: accepted after fixes; the fix verification accepts fa0d9c025 with V1 as
 | Line accounting | measure/, STATUS.md | watcher −250 physical / −156 executable; executable statements 2,035 → 2,035 |
 
 Exact-commit suites for the reapplied commits will be recorded with the branch commits.
+
+## Branch commits (reapplied by cherry-pick onto 7f06f88f1)
+
+| Worktree commit | Branch commit | Exact-commit suite |
+|---|---|---|
+| 82e6f52ca | 1e17882db | 1e17882db-exact.txt: 1396 passed, 2 skipped |
+| fa0d9c025 | 4cd6dfeaf | 4cd6dfeaf-exact.txt: 1406 passed, 2 skipped |
+| 02dbe847b | 11f9f810f | 11f9f810f-exact.txt: 1406 passed, 2 skipped |
+| 3196222ad | b2f8ac636 | documentation only |
+
+The cherry-pick applied without conflicts. The worktree commits were never pushed.
