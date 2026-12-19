@@ -64,68 +64,84 @@ export (`repeatable.po`) is the translators' exchange format and stays.
 | PO export size | 225 KB |
 | Per-document JSON (records without `docname`), all documents | 333 KB raw, 2.4 ms; largest document 34 KB |
 
-Message text is a small part of a record (`source_path`, `html_page` and
-`section_id` dominate). Interning msgids in shared group records would save
-about 5 KB of 333 KB here, at the cost of a second record kind that every
-change must keep consistent. Git's own compression and delta packing
-already store repeated text cheaply (requirement 15). **Decision:**
-per-document records without separate message groups.
+The first design (6933a071) stored every record in each language's file.
+The independent review of 2026-12-19 found that it missed two requirements:
 
-## 4. Design
+- English was duplicated per language: each language repeated every
+  English message and location, 343 KB for vi and 285 KB for fr.
+- Identities were unstable: a record was identified by its line and its
+  traversal position, so inserting one paragraph renumbered every later
+  record.
 
-**Canonical form (requirement 3).** One JSON document per Sphinx document:
+§4 is the corrected design.
 
-```json
-{"doc":"interface/selecting","fields":["source_path","source_line","node_tagname","msgid","msgstr","html_page","section_id","ordinal","is_glossary"],"records":[[...],...],"schema":1}
-```
+## 4. Design (revised after the review)
 
+**Two files per document (requirements 3 and 5).**
+
+- **English occurrence file**, independent of the language:
+  ```json
+  {"doc":"interface/selecting","fields":["id","source_path","source_line","node_tagname","msgid","page","section_id","ordinal","is_glossary"],"records":[[...],...],"schema":1}
+  ```
+  `page` is `html_page` without its `/<lang>/` prefix.
+- **Translation file**, per language:
+  ```json
+  {"doc":"interface/selecting","language":"vi","msgstr":{"<id>":"<translation>",...},"schema":1}
+  ```
+
+**Stable occurrence ids (requirement 2).** An id is the first 16 hex digits
+of the SHA-1 of `[document, message identity, n]`:
+- the message identity is `common.semantic_identity.message_key`;
+- `n` counts the earlier occurrences of the same message in the document.
+
+This is the occurrence scheme of `mihr_markers.Occurrence` without the
+language. Inserting or moving a paragraph changes no other occurrence's id.
+Line numbers and traversal ordinals are data (the English file changes when
+they shift), but the translation files keep their bytes. A duplicate id in a
+document is refused.
+
+**English stored once (requirement 15).** Each language has its own ref and
+tree. The English file of a document has the same bytes in every language
+whose build extracted the same occurrences, so all the trees name **one Git
+blob**: Git's content addressing stores the English text once, with no
+second format and no shared ref that languages would have to take turns on.
+
+The Reduced Manual has 56 documents and 58 distinct English blobs over vi
+and fr. Two pages differ because Sphinx generates a title in the target
+language: `.. todo::` gives the message "Todo" in vi and "À faire" in fr.
+Those pages keep a blob per language, so nothing is lost and no language
+overwrites another.
+
+**Canonical bytes.**
 - UTF-8, `ensure_ascii=False`, sorted keys, compact separators.
-- Records in `_record_sort_key` order, the order `group_records_by_doc`
-  already uses.
-- The same records always give the same bytes, so an unchanged document
-  reuses its Git blob (requirement 6).
-- `docname` is the key, not repeated in each record.
-- The language is in the manifest, not in each file.
+- Records in `repeatable_extract.record_sort_key` order. This is now public
+  and shared, not duplicated.
+- Decoding refuses anything that does not re-encode to the same bytes:
+  - a wrong schema or wrong fields;
+  - a wrong type or a wrong order;
+  - a missing or extra translation;
+  - a translation file of another language.
 
-**Storage (requirements 4 and 7).** These live in the existing MIHR
-repository, in the language's namespace, on their own ref (`…/repeat`). A
-REPEAT commit has:
-- `manifest.json`, with the schema, the language, the compiler identity of
-  the rendered generation and the environment commit it accompanies, if
-  any;
-- `documents/<sha256 prefix>/<sha256>.json`, the same path scheme as the
-  environment's freshness records.
+**Storage (requirements 4 and 7).** `tools/translations/repeat_git.py`,
+in the existing MIHR repository, on ref `refs/repeat/<build>/<lang>`. The
+tree holds:
+- `manifest.json`, with the schema, build and language;
+- `english/<k[:2]>/<k>.json`;
+- `translations/<k[:2]>/<k>.json`;
 
-A commit is made at `build-finished` only for documents whose records
-changed, through `fast-import` without `deleteall`:
-- changed documents are written (`M`);
-- removed documents are deleted (`D`);
-- unchanged documents are not touched.
+where `k` is the sha256 of the document name, the environment's
+freshness-record path scheme.
 
-A save that changes no record makes no commit. Retention and compaction
-use the existing environment rules: one ref, compacted with the store.
+An update compares Git blob names computed in Python. It writes only the
+changed files (`fast-import`, `M`) and deletes the files of removed
+documents (`D`). An update that changes nothing makes no commit. The ref
+moves last, by compare-and-swap, after the pack directory is synced. The
+staging refs of a killed writer are removed by the next update.
 
-**Restart (requirement 7).** The records Sphinx uses stay in its
-environment (Sphinx's pickle remains authoritative). At startup the REPEAT
-head is verified against the environment's records once. A mismatch, such
-as a crash between the build and the REPEAT commit, writes the changed
-documents again; it never blocks serving. An interrupted commit leaves the
-previous head, because the ref is moved last.
-
-**PO export (requirement 9).** `repeatable.po` is generated from the
-canonical records with the existing `build_catalog` and `dump_po`. In
-LiveHTML it is generated when requested and at shutdown, not after every
-save. Conventional and Git-disabled builds keep writing it at
-`build-finished` as today (requirement 11).
-
-**QA report.** `repeatable_mismatch.txt` is unchanged.
-
-**Git disabled (requirement 11).** No JSON in Git. The records persist in
-the environment as today, and the PO export and QA report are written as
-today. The PKZ is not written once retired.
-
-**Markers (requirement 10).** REPEAT markers are not translations. Records
-are never written into a translator's PO.
+What a change touches:
+- an English edit touches the English file only, plus a translation file
+  where a message was added or removed;
+- a PO save touches only that language's translation files.
 
 ## 5. Steps and acceptance
 
@@ -154,18 +170,48 @@ Each step is committed and tested separately.
 
 ## 6. Progress
 
-- **Step 1 (codec):** `build_files/extensions/repeatable_json.py`, with
-  `tests/repeatable/test_repeatable_json.py` (11 tests). The tests cover:
-  - round-trip;
-  - canonical UTF-8 bytes;
-  - the package's record order;
+- **Step 1 (codec), revised:** `build_files/extensions/repeatable_json.py`,
+  with `tests/repeatable/test_repeatable_json.py` (18 tests). The tests
+  cover:
+  - round-trip to the same records;
+  - canonical UTF-8 bytes, and an English file with no language in it;
   - a PO export equal to the one from the records;
-  - refusal of a foreign record, a wrong schema, wrong fields, a wrong
-    type and a wrong order;
-  - a changed translation changing only its own document.
+  - languages sharing the English file;
+  - an inserted paragraph keeping every other translation entry;
+  - one id per occurrence of a repeated message;
+  - refusals: a record of another document, a page of another language,
+    and seven kinds of damage;
+  - the package's order.
+- **Equivalence on the Reduced Manual**, committed and repeatable:
+  `reviewer-pack/scripts/repeat-json-roundtrip.py`, with output in
+  `reviewer-pack/data/repeat-json-roundtrip/tests-t2.json`.
+  - vi and fr: 56 documents and 1,955 records each.
+  - The records decoded from JSON equal the package's records, and the PO
+    export built from them is byte-equal to the PO export from the package.
+  - English: 58 blobs, 321 KB, shared by both languages.
+  - Translation files: vi 121 KB and fr 63 KB.
+  - Before the revision, each language's files were 343 KB and 285 KB.
+  - Encoding takes 6 ms and decoding 11 ms per language.
+- **Step 2 (store):** `tools/translations/repeat_git.py`, with
+  `tests/translations/test_repeat_git.py` (13 tests). The tests cover:
+  - the first update and its manifest;
+  - no commit when nothing changed;
+  - one blob for the same English file in two languages;
+  - a language-specific English file overwriting no other language;
+  - a changed translation writing its translation file only;
+  - a changed English message writing its English file only;
+  - added and deleted documents;
+  - a document without its translation file, refused;
+  - a new process reading the same files;
+  - Git object names;
+  - a process killed before the ref moves (the head is kept, and the
+    staging ref is cleaned by the next update);
+  - another manifest, refused;
+  - invalid names, refused.
+- **Owner instruction (2026-12-19 03:21 UTC), via the coordinator:** once
+  JSON persistence is qualified, remove all code that manages the PKZ:
+  - its writer, reader and fingerprinting path;
+  - its cache-inventory and QA-artifact references;
+  - the format-specific tests.
 
-  Measured on the Reduced Manual's vi and fr packages (56 documents, 1,955
-  records each): decoding gives records equal to the package, and the
-  catalogue built from them equals the one built from the package. The vi
-  documents are 343 KB, encoded in 2.1 ms and decoded in 6.9 ms; the fr
-  documents are 285 KB, encoded in 1.9 ms and decoded in 6.7 ms.
+  Then list everything removed for the independent review.

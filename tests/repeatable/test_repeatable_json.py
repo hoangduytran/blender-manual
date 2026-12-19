@@ -4,42 +4,53 @@ from __future__ import annotations
 
 from dataclasses import replace
 import gzip
+import json
 import pickle
 
 import pytest
 
 from test_repeatable_sphinx_build import _build, project  # noqa: F401  (fixture)
 
-from repeatable_extract import build_catalog
-from repeatable_json import FIELDS, decode_document, encode_document
+from repeatable_extract import build_catalog, group_records_by_doc
+from repeatable_json import FIELDS, decode_document, encode_document, occurrence_ids
+from repeatable_record import RepeatableRecord
 from sphinx_intl.catalog import dump_po
 
 
-def _envelope(project):  # noqa: F811
+def _by_doc(project):  # noqa: F811
     outdir = _build(project, "vi", "vi")
     with gzip.open(outdir / "repeatable.pkl.gz", "rb") as fh:
-        return pickle.load(fh)
+        return pickle.load(fh)["records_by_doc"]
+
+
+def _dumps(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+
+
+def record(line, msgid, msgstr="", doc="page", language="vi", ordinal=None):
+    return RepeatableRecord(docname=doc, source_path=f"manual/{doc}.rst", source_line=line, node_tagname="title",
+                            msgid=msgid, msgstr=msgstr or msgid.upper(), html_page=f"/{language}/{doc}.html",
+                            section_id="s", ordinal=line if ordinal is None else ordinal, is_glossary=False)
 
 
 def test_every_document_round_trips_to_the_same_records(project):  # noqa: F811
-    by_doc = _envelope(project)["records_by_doc"]
+    by_doc = _by_doc(project)
     assert by_doc
     for docname, records in by_doc.items():
-        assert decode_document(encode_document(docname, records)) == (docname, records)
+        assert decode_document(*encode_document(docname, "vi", records), "vi") == (docname, records)
 
 
 def test_the_bytes_are_canonical_utf8(project):  # noqa: F811
-    by_doc = _envelope(project)["records_by_doc"]
-    for docname, records in by_doc.items():
-        data = encode_document(docname, records)
-        assert data == encode_document(docname, tuple(records))
-        assert b"\\u" not in data  # UTF-8 text, not ASCII escapes
-        assert data.endswith(b"\n") and b"docname" not in data
+    for docname, records in _by_doc(project).items():
+        english, translation = encode_document(docname, "vi", records)
+        assert (english, translation) == encode_document(docname, "vi", tuple(reversed(records)))
+        assert b"\\u" not in english + translation  # UTF-8 text, not ASCII escapes
+        assert b"/vi/" not in english  # the occurrence file is the same for every language
 
 
 def test_the_po_export_from_json_equals_the_export_from_the_records(project, tmp_path):  # noqa: F811
-    by_doc = _envelope(project)["records_by_doc"]
-    decoded = dict(decode_document(encode_document(doc, records)) for doc, records in by_doc.items())
+    by_doc = _by_doc(project)
+    decoded = {doc: decode_document(*encode_document(doc, "vi", records), "vi")[1] for doc, records in by_doc.items()}
 
     def exported(records_by_doc, name):
         catalog, conflicts = build_catalog(records_by_doc, "vi", "Project", "1.0")
@@ -51,46 +62,65 @@ def test_the_po_export_from_json_equals_the_export_from_the_records(project, tmp
     assert exported(decoded, "json.po") == exported(by_doc, "records.po")
 
 
-def test_the_order_is_that_of_the_package(project):  # noqa: F811
-    from repeatable_extract import group_records_by_doc
-
-    by_doc = _envelope(project)["records_by_doc"]
-    for docname, records in by_doc.items():
-        assert encode_document(docname, tuple(reversed(records))) == encode_document(docname, records)
-        assert group_records_by_doc(records)[docname] == records
-
-
-def test_a_record_of_another_document_is_refused(project):  # noqa: F811
-    docname, records = next(iter(_envelope(project)["records_by_doc"].items()))
-    with pytest.raises(ValueError, match="cannot be stored"):
-        encode_document(docname + "-other", records)
+def test_languages_share_the_english_occurrence_file():
+    vi = [record(3, "Mask", "Mặt nạ"), record(9, "Node", "Nút")]
+    fr = [replace(r, msgstr=r.msgid + " (fr)", html_page="/fr/page.html") for r in vi]
+    english_vi, translation_vi = encode_document("page", "vi", vi)
+    english_fr, translation_fr = encode_document("page", "fr", fr)
+    assert english_vi == english_fr and translation_vi != translation_fr
+    assert b"Mask" not in translation_vi  # the English text is stored once, in the occurrence file
 
 
-@pytest.mark.parametrize("damage", ["schema", "fields", "type", "order"])
-def test_anything_but_canonical_bytes_is_refused(project, damage):  # noqa: F811
-    by_doc = _envelope(project)["records_by_doc"]
-    docname, records = max(by_doc.items(), key=lambda item: len(item[1]))
-    assert len(records) > 1
-    import json
-    document = json.loads(encode_document(docname, records))
+def test_inserting_a_paragraph_keeps_every_other_translation_file_entry():
+    before = [record(3, "Mask"), record(9, "Node"), record(14, "Mask")]
+    after = [record(3, "Mask"), record(6, "New"), *(replace(r, source_line=r.source_line + 3,
+                                                           ordinal=r.ordinal + 1) for r in before[1:])]
+    old = json.loads(encode_document("page", "vi", before)[1])["msgstr"]
+    new = json.loads(encode_document("page", "vi", after)[1])["msgstr"]
+    assert set(new) - set(old) == {occurrence_ids("page", after)[1]}
+    assert {key: new[key] for key in old} == old
+
+
+def test_a_repeated_message_gets_one_id_per_occurrence():
+    records = [record(3, "Mask"), record(9, "Mask")]
+    first, second = occurrence_ids("page", records)
+    assert first != second
+    assert occurrence_ids("other", records)[0] != first
+
+
+def test_a_record_of_another_document_is_refused():
+    with pytest.raises(ValueError, match="another document"):
+        encode_document("other", "vi", [record(3, "Mask")])
+
+
+def test_a_page_of_another_language_is_refused():
+    with pytest.raises(ValueError, match="not under /fr/"):
+        encode_document("page", "fr", [record(3, "Mask")])
+
+
+@pytest.mark.parametrize("damage", ["schema", "fields", "type", "order", "missing", "extra", "language"])
+def test_anything_but_canonical_bytes_is_refused(damage):
+    english, translation = encode_document("page", "vi", [record(3, "Mask"), record(9, "Node")])
+    occurrences, translated = json.loads(english), json.loads(translation)
     if damage == "schema":
-        document["schema"] = 2
+        occurrences["schema"] = 2
     elif damage == "fields":
-        document["fields"] = list(reversed(FIELDS))
+        occurrences["fields"] = list(reversed(occurrences["fields"]))
     elif damage == "type":
-        document["records"][0][FIELDS.index("source_line")] = "1"
-    data = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode() + b"\n"
-    if damage == "order":
-        document["records"].reverse()
-        data = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+        occurrences["records"][0][1 + FIELDS.index("source_line")] = "3"
+    elif damage == "order":
+        occurrences["records"].reverse()
+    elif damage == "missing":
+        translated["msgstr"].pop(occurrences["records"][0][0])
+    elif damage == "extra":
+        translated["msgstr"]["0" * 16] = "x"
+    elif damage == "language":
+        translated["language"] = "fr"
     with pytest.raises(ValueError):
-        decode_document(data)
+        decode_document(_dumps(occurrences), _dumps(translated), "vi")
 
 
-def test_a_changed_translation_changes_only_its_document(project):  # noqa: F811
-    by_doc = _envelope(project)["records_by_doc"]
-    before = {doc: encode_document(doc, records) for doc, records in by_doc.items()}
-    docname, records = next(iter(by_doc.items()))
-    changed = (replace(records[0], msgstr=records[0].msgstr + " (sửa)"), *records[1:])
-    after = dict(before, **{docname: encode_document(docname, changed)})
-    assert [doc for doc in before if before[doc] != after[doc]] == [docname]
+def test_the_order_is_that_of_the_package(project):  # noqa: F811
+    for docname, records in _by_doc(project).items():
+        assert group_records_by_doc(records)[docname] == records
+        assert decode_document(*encode_document(docname, "vi", tuple(reversed(records))), "vi")[1] == records

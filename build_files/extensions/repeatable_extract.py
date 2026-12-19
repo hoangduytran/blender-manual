@@ -586,7 +586,7 @@ def extract_repeatable_records(
 # ---------------------------------------------------------------------------
 
 
-def _record_sort_key(record: RepeatableRecord) -> tuple:
+def record_sort_key(record: RepeatableRecord) -> tuple:
     """Deterministic ordering within a document."""
     return (record.source_line, record.node_tagname, record.ordinal, record.msgid)
 
@@ -599,7 +599,7 @@ def group_records_by_doc(
     for record in records:
         grouped.setdefault(record.docname, []).append(record)
     return {
-        docname: tuple(sorted(grouped[docname], key=_record_sort_key))
+        docname: tuple(sorted(grouped[docname], key=record_sort_key))
         for docname in sorted(grouped)
     }
 
