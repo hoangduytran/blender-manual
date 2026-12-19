@@ -5,7 +5,8 @@ everywhere.  All values must match the corresponding settings in
 ``manual/conf.py`` (which ConfigRecord reads at runtime).
 """
 
-from enum import Enum
+from dataclasses import dataclass
+from enum import Enum, StrEnum
 
 # ---------------------------------------------------------------------------
 # String processing
@@ -30,6 +31,61 @@ TEMP_SUFFIX: str = ".tmp"      # suffix for atomic-write temporary files
 
 SEARCH_INDEX_FILENAME: str = "searchindex.pkl.gz"
 HTML_BUILDER_NAME: str = "html"
+
+
+class ManualExtension(StrEnum):
+    """The Manual's own Sphinx extensions (``build_files/extensions``; ``app.extensions`` keys).
+
+    ``manual/conf.py`` lists them by ``.value``: Sphinx pickles its config.
+    """
+
+    NOT_FOUND = "404"
+    ICONS = "icons"
+    I18N_SHARDS = "i18n_shards"
+    PEERTUBE = "peertube"
+    REFERENCE = "reference"
+    SEARCH_INDEX_BUILDER = "search_index_builder"
+    NATIVE_INDEX_ENTRIES = "native_index_entries"   # set up by search_index_builder
+    REPEATABLE_BUILDER = "repeatable_builder"
+    SHARED_ASSETS = "shared_assets"
+    KBD_FIX = "kbd_fix"
+
+
+class SphinxEvent(StrEnum):
+    """Sphinx core events the extensions and tools connect to (``app.connect``)."""
+
+    BUILDER_INITED = "builder-inited"
+    ENV_GET_OUTDATED = "env-get-outdated"
+    ENV_BEFORE_READ_DOCS = "env-before-read-docs"
+    ENV_PURGE_DOC = "env-purge-doc"
+    SOURCE_READ = "source-read"
+    DOCTREE_READ = "doctree-read"
+    ENV_MERGE_INFO = "env-merge-info"
+    ENV_UPDATED = "env-updated"
+    ENV_CHECK_CONSISTENCY = "env-check-consistency"
+    DOCTREE_RESOLVED = "doctree-resolved"
+    HTML_PAGE_CONTEXT = "html-page-context"
+    BUILD_FINISHED = "build-finished"
+
+
+class RenderAppAttr(StrEnum):
+    """Attributes a managed translated render sets on the Sphinx application.
+
+    Shared by ``build_files/extensions/i18n_shards.py`` and the tools that
+    drive renders (``prewarmed_sphinx``, ``tracked_documents``). Used with
+    ``getattr``/``setattr``: pass ``.value``.
+    """
+
+    DOCUMENTS = "_translation_render_documents"      # documents this render publishes
+    LOCK = "_translation_render_lock"                # held render lock stack
+    MIHR_RECONCILIATION = "_mihr_reconciliation"     # pending MIHR reconciliation
+    MIHR_MULTI = "_mihr_multi"                       # multi-document MIHR proof
+    MIHR_FRAGMENT = "_mihr_fragment"                 # MIHR fragment render
+    ENVIRONMENT_SERIALIZATION = "_environment_serialization"  # (start, pickle stamp)
+
+
+# Value of an on/off environment variable that is on (``BF_...=1``).
+ENV_FLAG_ON: str = "1"
 DEFAULT_LANGUAGE: str = "en"
 
 # ---------------------------------------------------------------------------
@@ -121,7 +177,7 @@ MAX_MIHR_POOL: int = 12
 def mihr_document_limit() -> int:
     import os
 
-    return MAX_MIHR_DOCUMENTS_MARKERS if os.environ.get(ENV_MIHR_MARKERS) == '1' else MAX_MIHR_DOCUMENTS
+    return MAX_MIHR_DOCUMENTS_MARKERS if os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON else MAX_MIHR_DOCUMENTS
 ENV_JOBS: str = "BF_JOBS"
 ENV_VERBOSE: str = "BF_VERBOSE"
 ENV_SERVE_PORT: str = "BF_PORT"
@@ -270,41 +326,71 @@ ENCODING_ERROR_MODE: str = "replace"
 # one source of truth.
 # ---------------------------------------------------------------------------
 
-REPEATABLE_PO_FILENAME: str = "repeatable.po"
-REPEATABLE_PO_DOMAIN: str = "repeatable"          # Babel Catalog domain
-REPEATABLE_NODE_COMMENT_PREFIX: str = "repeatable-node: "  # PO auto comment
-PO_WIDTH_UNWRAPPED: int = 4096                     # dump_po width: no wrapping
-PO_LOCATION_UP_PREFIX: str = "../../"             # locale/<lang>/LC_MESSAGES → repo root
+class RepeatableFile(StrEnum):
+    """Files a translated build writes for REPEAT (registration defaults; conf.py may rename them).
 
-# The REPEAT revision (owner design 2026-12-19): a token on Sphinx's environment,
-# replaced whenever a build changes the records, and named in the header of the
-# repeatable.po made from them. A catalogue that does not name it is regenerated.
-REPEATABLE_REVISION_ATTR: str = "repeatable_revision"
-REPEATABLE_REVISION_COMMENT: str = "# REPEAT revision: "
+    The catalogue and the QA report are written, kept and removed together,
+    so code that handles one iterates over this enum.
+    """
 
-# Plain-text report of misaligned reading-hints (see HINT_NEAR_MISS_RATIO).
-REPEATABLE_MISMATCH_FILENAME: str = "repeatable_mismatch.txt"
+    PO = "repeatable.po"                    # derived catalogue (translator-facing export)
+    MISMATCH = "repeatable_mismatch.txt"    # misaligned reading-hints report (HINT_NEAR_MISS_RATIO)
 
-# Names of the conf.py config values that override the filename defaults above.
-CONF_REPEATABLE_PO_FILENAME: str = "repeatable_po_filename"
-CONF_REPEATABLE_MISMATCH_FILENAME: str = "repeatable_mismatch_filename"
 
-# conf.py switch: when False, the whole repeatable-record/reading-hints
-# extension is skipped (no extraction, no pill rewriting, no
-# repeatable.po write) on every build, translated or not. Defaults to
-# True (existing behaviour); set to False in conf.py -- or export
-# BF_CHECK_REPEATABLE=0 -- for build/timing tests where this QA feature's
-# per-build catalogue write (see build_catalog()) is not wanted.
-CONF_IS_CHECK_REPEATABLE: str = "is_check_repeatable"
+class RepeatableConf(StrEnum):
+    """Names of the conf.py values the extension registers.
 
-# conf.py switch for the reading-hint "pill" rendering only -- the nodes
-# wrapped into the doctree at doctree-resolved and the navigation/TOC title
-# rewriting at html-page-context. Independent of the extraction above: with
-# this False the inventory is still built and repeatable.po still
-# written, only the visible pills are left out. Currently defaults to False
-# because the pill component is being reimplemented; the QA data it depends on
-# is unaffected.
-CONF_IS_PILLING_REPEATABLE: str = "is_pilling_repeatable"
+    ``IS_CHECK``: whether a translated build writes the files above. It gates
+    only that write: records are always extracted on translated HTML builds,
+    so the environment and the MIHR commits never have gaps
+    (``BF_CHECK_REPEATABLE=0`` turns it off for timing runs).
+    ``IS_PILLING``: the reading-hint "pill" rendering only (doctree-resolved
+    nodes and navigation titles); independent of extraction and of the
+    files. Defaults to False while the pill component is reimplemented.
+    """
+
+    PO_FILENAME = "repeatable_po_filename"
+    MISMATCH_FILENAME = "repeatable_mismatch_filename"
+    IS_CHECK = "is_check_repeatable"
+    IS_PILLING = "is_pilling_repeatable"
+
+
+# The conf.py value that names each file.
+REPEATABLE_FILE_CONF: dict[RepeatableFile, RepeatableConf] = {
+    RepeatableFile.PO: RepeatableConf.PO_FILENAME,
+    RepeatableFile.MISMATCH: RepeatableConf.MISMATCH_FILENAME,
+}
+
+
+class RepeatableEnv(StrEnum):
+    """Attributes the extension keeps on Sphinx's environment (pickled with it)."""
+
+    RECORDS = "repeatable_records"     # {docname: tuple[RepeatableRecord, ...]}
+    # The REPEAT revision (owner design 2026-12-19): a token replaced whenever a
+    # build changes the records, and named in the header of the catalogue made
+    # from them. A catalogue that does not name it is regenerated.
+    REVISION = "repeatable_revision"
+
+
+# The Sphinx extension module (manual/conf.py ``extensions``; ``app.extensions`` key).
+REPEATABLE_EXTENSION: str = "repeatable_builder"   # == ManualExtension.REPEATABLE_BUILDER
+
+
+@dataclass(frozen=True)
+class RepeatablePoFormat:
+    """How the REPEAT catalogue is written."""
+
+    domain: str = "repeatable"                          # Babel Catalog domain
+    node_comment_prefix: str = "repeatable-node: "      # PO auto comment naming the node kind
+    location_up_prefix: str = "../../"                  # locale/<lang>/LC_MESSAGES → repo root
+    revision_comment: str = "# REPEAT revision: "       # header line naming RepeatableEnv.REVISION
+
+
+REPEATABLE_PO_FORMAT = RepeatablePoFormat()
+
+# Every complete-catalogue write (common.po_catalog): unwrapped, as
+# ``msgmerge --no-wrap``.
+PO_WIDTH_UNWRAPPED: int = 4096
 
 # A terminal bracket whose text is not an exact match for the source msgid is
 # still pilled "as written" when its similarity to the msgid is at least this

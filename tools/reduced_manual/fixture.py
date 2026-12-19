@@ -41,10 +41,36 @@ import shutil
 import subprocess
 import sys
 import time
+from enum import StrEnum
 from pathlib import Path
 
 from sphinx_intl.catalog import load_po
 
+ENCODING = "utf-8"
+RST_SUFFIX = ".rst"
+HASH_BLOCK_BYTES = 1 << 20
+SYNC_TEMP_SUFFIX = ".sync-tmp"
+SYNC_REMOVED_DIR = ".sync-removed"
+HOLDING_STAMP = "%Y%m%dT%H%M%S"
+UTC_STAMP = "%Y-%m-%dT%H:%M:%SZ"
+MANIFEST_SCHEMA = 1
+JSON_INDENT = 2
+MANUAL_DIR = "manual"
+LOCALE_DIR = "locale"
+TEST_MANUAL_DIR = Path("tests", "manual")
+TEST_LOCALE_DIR = Path("tests", "locale")
+CATALOGUE = Path("LC_MESSAGES", "blender_manual.po")
+CONF_PY = "conf.py"
+INDEX_RST = "index.rst"
+CONFIG_FILENAME = "config.py"
+SYNC_WRAPPER_FILENAME = "sync_from_production.py"
+DEFAULT_LANGUAGES = ["vi", "fr"]
+SELF_TOCTREE_ENTRY = "self"
+URL_PREFIXES = ("http://", "https://")
+GLOB_CHARACTERS = "*?["
+DOC_SEPARATOR = "/"
+# The generated root index.rst, counted with the selected and supporting documents.
+ROOT_INDEX_DOCUMENTS = 1
 MANIFEST = "fixture_manifest.json"
 MARKER = ".reduced-manual-owned"
 IMPLEMENTATION_FILES = ("Makefile", "pyproject.toml", "requirements.txt")
@@ -61,6 +87,82 @@ TEST_SOURCE_DIRS = {SOURCE_DIRS!r}
 TEST_BUILD_DIR = "{BUILD_DIR}"
 TEST_LOCALE_DIR = "tests/locale"
 '''
+
+
+class Command(StrEnum):
+    """Sub-commands of this tool."""
+
+    PREPARE = "prepare"
+    SYNC = "sync"
+    VERIFY = "verify"
+    STATUS = "status"
+    RESTORE_CATALOGUES = "restore-catalogues"
+
+
+class Selection(StrEnum):
+    """Keys of the selection record (stored in the manifest)."""
+
+    SELECTED = "selected"
+    DOCUMENTS = "documents"
+    SUPPORTING = "supporting"
+    INCLUDES = "includes"
+    IMAGES = "images"
+    PRUNED_TOCTREE_ENTRIES = "pruned_toctree_entries"
+
+
+class Manifest(StrEnum):
+    """Manifest keys read back by ``sync``, ``verify``, ``status`` and ``restore-catalogues``."""
+
+    PREPARED = "prepared"
+    SYNCED = "synced"
+    PRODUCTION = "production"
+    PRODUCTION_COMMIT = "production_commit"
+    COUNTS = "counts"
+    DOCUMENTS = "documents"
+    SOURCE_DIRS = "source_dirs"
+    SELECTION = "selection"
+    CATALOGUES = "catalogues"
+
+
+class CatalogueFact(StrEnum):
+    """Keys of :func:`catalogue_facts` and of each recorded catalogue."""
+
+    ENTRIES = "entries"
+    SHA256 = "sha256"
+    ORIGIN = "origin"
+
+
+class Restored(StrEnum):
+    """Per-language outcome of ``restore-catalogues``."""
+
+    UNCHANGED = "unchanged"
+    FROM_ORIGIN = "restored from origin"
+
+
+STATUS_KEYS = (Manifest.PREPARED, Manifest.SYNCED, Manifest.PRODUCTION, Manifest.PRODUCTION_COMMIT, Manifest.COUNTS)
+VERIFIED_PROJECT_FILES = (CONFIG_FILENAME, "Makefile", "tools/common/build_config.py", "tests/manual/conf.py")
+
+
+def _rst(doc: str) -> str:
+    return doc + RST_SUFFIX
+
+
+def _utc_now() -> str:
+    return time.strftime(UTC_STAMP, time.gmtime())
+
+
+def _selection_counts(selection) -> dict:
+    """Selected, supporting and total document counts, plus images."""
+    selected, supporting = len(selection[Selection.SELECTED]), len(selection[Selection.SUPPORTING])
+    return dict(selected=selected, supporting=supporting, total_rst=selected + supporting + ROOT_INDEX_DOCUMENTS,
+                images=len(selection[Selection.IMAGES]))
+
+
+def _selection_files(selection) -> list[str]:
+    """Source files of the selected and supporting documents."""
+    return [_rst(d) for d in selection[Selection.SELECTED] + selection[Selection.SUPPORTING]]
+
+
 SYNC_WRAPPER = '''#!/usr/bin/env python3
 """Bring changed implementation files over from the production checkout.
 
@@ -80,7 +182,7 @@ os.execv(sys.executable, [sys.executable, "-B", str(here / "tools" / "reduced_ma
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1 << 20), b""):
+        for block in iter(lambda: stream.read(HASH_BLOCK_BYTES), b""):
             digest.update(block)
     return digest.hexdigest()
 
@@ -94,11 +196,12 @@ def files_under(root: Path):
 
 
 def copy_if_changed(source: Path, target: Path) -> bool:
-    if target.is_file() and not target.is_symlink() and target.stat().st_size == source.stat().st_size \
-            and sha256(target) == sha256(source):
+    is_same_size_file = (target.is_file() and not target.is_symlink()
+                         and target.stat().st_size == source.stat().st_size)
+    if is_same_size_file and sha256(target) == sha256(source):
         return False
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + ".sync-tmp")
+    temporary = target.with_name(target.name + SYNC_TEMP_SUFFIX)
     shutil.copy2(source, temporary)
     os.replace(temporary, target)
     return True
@@ -108,8 +211,8 @@ def copy_if_changed(source: Path, target: Path) -> bool:
 
 def _labels(manual: Path) -> dict[str, str]:
     labels = {}
-    for path in manual.rglob("*.rst"):
-        for match in re.finditer(r"^\.\. _([^:]+):\s*$", path.read_text(encoding="utf-8", errors="replace"), re.M):
+    for path in manual.rglob("*" + RST_SUFFIX):
+        for match in re.finditer(r"^\.\. _([^:]+):\s*$", path.read_text(encoding=ENCODING, errors="replace"), re.M):
             labels[match.group(1).strip().lower()] = path.relative_to(manual).with_suffix("").as_posix()
     return labels
 
@@ -120,12 +223,12 @@ def _target(text: str) -> str:
 
 
 def _references(manual: Path, doc: str, labels: dict[str, str]):
-    text = (manual / f"{doc}.rst").read_text(encoding="utf-8", errors="replace")
+    text = (manual / _rst(doc)).read_text(encoding=ENCODING, errors="replace")
     base = Path(doc).parent
     documents, missing, images, includes = set(), set(), set(), set()
 
     def resolve(name: str, relative_to: Path) -> str:
-        return name[1:] if name.startswith("/") else os.path.normpath((relative_to / name).as_posix())
+        return name[1:] if name.startswith(DOC_SEPARATOR) else os.path.normpath((relative_to / name).as_posix())
 
     for match in re.finditer(r":doc:`([^`]+)`", text):
         documents.add(resolve(_target(match.group(1)), base))
@@ -150,11 +253,11 @@ def select(manual: Path, source_dirs=SOURCE_DIRS, documents=()) -> dict:
     scope (Sphinx reports them as unresolved in those supporting pages only).
     """
     labels = _labels(manual)
-    missing_documents = [doc for doc in documents if not (manual / f"{doc}.rst").is_file()]
+    missing_documents = [doc for doc in documents if not (manual / _rst(doc)).is_file()]
     if missing_documents:
         raise SystemExit(f"documents not in the Manual: {missing_documents}")
     selected = sorted({p.relative_to(manual).with_suffix("").as_posix()
-                       for d in source_dirs for p in (manual / d).rglob("*.rst")} | set(documents))
+                       for d in source_dirs for p in (manual / d).rglob("*" + RST_SUFFIX)} | set(documents))
     supporting, missing, images, includes = set(), set(), set(), set()
     for doc in selected:
         documents, unresolved, pictures, included = _references(manual, doc, labels)
@@ -165,14 +268,14 @@ def select(manual: Path, source_dirs=SOURCE_DIRS, documents=()) -> dict:
     supporting |= set(ROOT_DOCUMENTS)
     out_of_scope = set()
     for doc in sorted(supporting):
-        if not (manual / f"{doc}.rst").is_file():
+        if not (manual / _rst(doc)).is_file():
             missing.add(f"doc:{doc}")
             continue
         documents, _, pictures, included = _references(manual, doc, labels)
         images |= pictures
         includes |= included
         out_of_scope |= {d for d in documents if d not in selected and d not in supporting}
-    supporting = {d for d in supporting if (manual / f"{d}.rst").is_file()}
+    supporting = {d for d in supporting if (manual / _rst(d)).is_file()}
     return dict(selected=selected, documents=sorted(documents), supporting=sorted(supporting),
                 includes=sorted(includes),
                 images=sorted(i for i in images if (manual / i).is_file()),
@@ -218,11 +321,11 @@ def prune_toctrees(text: str, doc: str, scope: set[str]) -> tuple[str, list[str]
             if not stripped:
                 out.append(entry)
                 continue
-            target = re.sub(r".*<([^>]+)>\s*$", r"\1", stripped).removesuffix(".rst")
-            name = target[1:] if target.startswith("/") else os.path.normpath((base / target).as_posix())
-            if target.startswith(("http://", "https://")) or name == "self":
+            target = re.sub(r".*<([^>]+)>\s*$", r"\1", stripped).removesuffix(RST_SUFFIX)
+            name = target[1:] if target.startswith(DOC_SEPARATOR) else os.path.normpath((base / target).as_posix())
+            if target.startswith(URL_PREFIXES) or name == SELF_TOCTREE_ENTRY:
                 out.append(entry)
-            elif glob and any(ch in name for ch in "*?["):
+            elif glob and any(ch in name for ch in GLOB_CHARACTERS):
                 out.append(entry)
             elif name in scope:
                 out.append(entry)
@@ -234,13 +337,14 @@ def prune_toctrees(text: str, doc: str, scope: set[str]) -> tuple[str, list[str]
 def root_index(selection: dict) -> str:
     title = "Blender |BLENDER_VERSION_LABEL| Reference Manual"
     bar = "%" * (len(title) + 4)
-    roots = sorted({d for d in selection["selected"] if d.count("/") == 1 and d.endswith("/index")})
+    roots = sorted({d for d in selection[Selection.SELECTED] if d.count(DOC_SEPARATOR) == 1 and d.endswith("/index")})
     lines = [bar, f"  {title}", bar, "",
              "Reduced Manual for development testing (generated by tools/reduced_manual/fixture.py).", "",
              ".. toctree::", "   :maxdepth: 1", ""]
-    lines += [f"   {doc}.rst" for doc in roots]
+    lines += [f"   {_rst(doc)}" for doc in roots]
     lines += ["", ".. toctree::", "   :hidden:", ""]
-    lines += [f"   {doc}.rst" for doc in sorted(set(selection["supporting"]) | set(selection.get("documents", ())))]
+    hidden = set(selection[Selection.SUPPORTING]) | set(selection.get(Selection.DOCUMENTS, ()))
+    lines += [f"   {_rst(doc)}" for doc in sorted(hidden)]
     return "\n".join(lines) + "\n"
 
 
@@ -282,7 +386,7 @@ def _sync_implementation(production: Path, target: Path, dry_run=False) -> dict:
             if relative not in expected:
                 removed.append(relative.as_posix())
     if removed and not dry_run:
-        holding = target / ".sync-removed" / time.strftime("%Y%m%dT%H%M%S")
+        holding = target / SYNC_REMOVED_DIR / time.strftime(HOLDING_STAMP)
         for relative in removed:
             (holding / relative).parent.mkdir(parents=True, exist_ok=True)
             os.replace(target / relative, holding / relative)
@@ -302,47 +406,46 @@ def write_source_inventory(manual: Path, path: Path) -> bool:
     files = sorted(source.relative_to(manual).as_posix() for source in manual.rglob("*")
                    if source.suffix in INVENTORY_SUFFIXES and source.is_file())
     text = json.dumps(dict(schema=1, source="manual", files=files), indent=1) + "\n"
-    if path.is_file() and path.read_text(encoding="utf-8") == text:
+    if path.is_file() and path.read_text(encoding=ENCODING) == text:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8")
+    temporary.write_text(text, encoding=ENCODING)
     os.replace(temporary, path)
     return True
 
 
 def _sync_sources(production: Path, target: Path, selection: dict) -> list[str]:
-    manual, test_manual = production / "manual", target / "tests" / "manual"
+    manual, test_manual = production / MANUAL_DIR, target / TEST_MANUAL_DIR
     changed = []
-    names = ([f"{d}.rst" for d in selection["selected"] + selection["supporting"]]
-             + selection["includes"] + selection["images"] + ["conf.py"])
-    scope = set(selection["selected"]) | set(selection["supporting"])
+    names = (_selection_files(selection) + selection[Selection.INCLUDES] + selection[Selection.IMAGES] + [CONF_PY])
+    scope = set(selection[Selection.SELECTED]) | set(selection[Selection.SUPPORTING])
     pruned = {}
     for name in names:
-        if name.removesuffix(".rst") in selection["supporting"]:
-            text, removed = prune_toctrees((manual / name).read_text(encoding="utf-8"),
-                                           name.removesuffix(".rst"), scope)
+        doc = name.removesuffix(RST_SUFFIX)
+        if doc in selection[Selection.SUPPORTING]:
+            text, removed = prune_toctrees((manual / name).read_text(encoding=ENCODING), doc, scope)
             if removed:
                 pruned[name] = removed
                 target_file = test_manual / name
-                if not target_file.is_file() or target_file.read_text(encoding="utf-8") != text:
+                if not target_file.is_file() or target_file.read_text(encoding=ENCODING) != text:
                     target_file.parent.mkdir(parents=True, exist_ok=True)
-                    temporary = target_file.with_name(target_file.name + ".sync-tmp")
-                    temporary.write_text(text, encoding="utf-8")
+                    temporary = target_file.with_name(target_file.name + SYNC_TEMP_SUFFIX)
+                    temporary.write_text(text, encoding=ENCODING)
                     shutil.copystat(manual / name, temporary)
                     os.replace(temporary, target_file)
                     changed.append(name)
                 continue
         if copy_if_changed(manual / name, test_manual / name):
             changed.append(name)
-    selection["pruned_toctree_entries"] = pruned
+    selection[Selection.PRUNED_TOCTREE_ENTRIES.value] = pruned
     if write_source_inventory(manual, target / INVENTORY):
         changed.append(INVENTORY)
-    index = test_manual / "index.rst"
+    index = test_manual / INDEX_RST
     text = root_index(selection)
-    if not index.is_file() or index.read_text(encoding="utf-8") != text:
-        index.write_text(text, encoding="utf-8")
-        changed.append("index.rst")
+    if not index.is_file() or index.read_text(encoding=ENCODING) != text:
+        index.write_text(text, encoding=ENCODING)
+        changed.append(INDEX_RST)
     return changed
 
 
@@ -356,69 +459,66 @@ def prepare(args) -> dict:
     (target / MARKER).write_text("Reduced Manual test project prepared by tools/reduced_manual/fixture.py\n")
     started = time.monotonic()
     implementation = _sync_implementation(production, target)
-    selection = select(production / "manual", documents=tuple(args.add_document))
+    selection = select(production / MANUAL_DIR, documents=tuple(args.add_document))
     sources = _sync_sources(production, target, selection)
-    (target / "config.py").write_text(SETTINGS, encoding="utf-8")
-    (target / "sync_from_production.py").write_text(SYNC_WRAPPER, encoding="utf-8")
+    (target / CONFIG_FILENAME).write_text(SETTINGS, encoding=ENCODING)
+    (target / SYNC_WRAPPER_FILENAME).write_text(SYNC_WRAPPER, encoding=ENCODING)
     catalogues = {}
     origins = dict(item.split("=", 1) for item in args.catalogue)
     for code in args.languages:
-        origin = Path(origins.get(code, production / "locale" / code)).resolve()
-        destination = target / "tests" / "locale" / code
+        origin = Path(origins.get(code, production / LOCALE_DIR / code)).resolve()
+        destination = target / TEST_LOCALE_DIR / code
         if destination.exists():
             raise SystemExit(f"test catalogues already exist for {code}; use restore-catalogues")
         shutil.copytree(origin, destination, copy_function=shutil.copy2,
                         ignore=shutil.ignore_patterns(*SKIP_NAMES))
-        po = destination / "LC_MESSAGES" / "blender_manual.po"
-        source_facts = catalogue_facts(origin / "LC_MESSAGES" / "blender_manual.po")
+        po = destination / CATALOGUE
+        source_facts = catalogue_facts(origin / CATALOGUE)
         copy_facts = catalogue_facts(po)
         if source_facts != copy_facts:
             raise SystemExit(f"{code}: catalogue copy differs from its source")
         catalogues[code] = dict(origin=str(origin), **copy_facts)
     manifest = dict(
-        schema=1, prepared=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        schema=MANIFEST_SCHEMA, prepared=_utc_now(),
         production=str(production), production_commit=_commit(production), target=str(target),
         settings=SETTINGS, source_dirs=list(SOURCE_DIRS), documents=list(args.add_document), build_root=BUILD_DIR,
-        counts=dict(selected=len(selection["selected"]), supporting=len(selection["supporting"]),
-                    total_rst=len(selection["selected"]) + len(selection["supporting"]) + 1,
-                    images=len(selection["images"]), includes=len(selection["includes"])),
+        counts=dict(_selection_counts(selection), includes=len(selection[Selection.INCLUDES])),
         selection=selection, catalogues=catalogues,
-        generated=["config.py", "sync_from_production.py", "tests/manual/index.rst", INVENTORY, MANIFEST, MARKER],
+        generated=[CONFIG_FILENAME, SYNC_WRAPPER_FILENAME, (TEST_MANUAL_DIR / INDEX_RST).as_posix(), INVENTORY,
+                   MANIFEST, MARKER],
         implementation_files=len(implementation["changed"]),
         seconds=round(time.monotonic() - started, 2),
     )
     _write_manifest(target, manifest)
-    return dict(counts=manifest["counts"], catalogues=catalogues, seconds=manifest["seconds"],
+    return dict(counts=manifest[Manifest.COUNTS], catalogues=catalogues, seconds=manifest["seconds"],
                 source_files=len(sources))
 
 
 def _write_manifest(target: Path, manifest: dict):
     temporary = target / (MANIFEST + ".tmp")
-    temporary.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.write_text(json.dumps(manifest, indent=JSON_INDENT, sort_keys=True) + "\n", encoding=ENCODING)
     os.replace(temporary, target / MANIFEST)
 
 
 def _load(target: Path) -> dict:
     if not (target / MARKER).is_file():
         raise SystemExit(f"not a Reduced Manual prepared by this tool: {target}")
-    return json.loads((target / MANIFEST).read_text(encoding="utf-8"))
+    return json.loads((target / MANIFEST).read_text(encoding=ENCODING))
 
 
 def sync(args) -> dict:
     target = args.target.resolve()
     manifest = _load(target)
-    production = (args.production or Path(manifest["production"])).resolve()
+    production = (args.production or Path(manifest[Manifest.PRODUCTION])).resolve()
     implementation = _sync_implementation(production, target, dry_run=args.dry_run)
     if args.dry_run:
         return dict(dry_run=True, **implementation)
-    documents = tuple(sorted(set(manifest.get("documents", [])) | set(args.add_document)))
-    selection = select(production / "manual", tuple(manifest["source_dirs"]), documents)
+    documents = tuple(sorted(set(manifest.get(Manifest.DOCUMENTS, [])) | set(args.add_document)))
+    selection = select(production / MANUAL_DIR, tuple(manifest[Manifest.SOURCE_DIRS]), documents)
     sources = _sync_sources(production, target, selection)
     manifest.update(selection=selection, documents=list(documents), production_commit=_commit(production),
-                    synced=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-    manifest["counts"].update(selected=len(selection["selected"]), supporting=len(selection["supporting"]),
-                              total_rst=len(selection["selected"]) + len(selection["supporting"]) + 1,
-                              images=len(selection["images"]))
+                    synced=_utc_now())
+    manifest[Manifest.COUNTS].update(_selection_counts(selection))
     _write_manifest(target, manifest)
     return dict(implementation_changed=implementation["changed"], moved_aside=implementation["moved_aside"],
                 sources_changed=sources, catalogues="untouched")
@@ -428,36 +528,39 @@ def verify(args) -> dict:
     target = args.target.resolve()
     manifest = _load(target)
     problems, catalogues = [], {}
-    for code, recorded in manifest["catalogues"].items():
-        po = target / "tests" / "locale" / code / "LC_MESSAGES" / "blender_manual.po"
+    for code, recorded in manifest[Manifest.CATALOGUES].items():
+        po = target / TEST_LOCALE_DIR / code / CATALOGUE
         facts = catalogue_facts(po)
-        catalogues[code] = dict(complete=facts["entries"] == recorded["entries"],
-                                identical=facts["sha256"] == recorded["sha256"], **facts)
-        if facts["entries"] != recorded["entries"]:
-            problems.append(f"{code}: {facts['entries']} messages, expected {recorded['entries']}")
-    manual = target / "tests" / "manual"
-    selection = manifest["selection"]
-    for name in [f"{d}.rst" for d in selection["selected"] + selection["supporting"]] + selection["images"]:
+        entries, recorded_entries = facts[CatalogueFact.ENTRIES], recorded[CatalogueFact.ENTRIES]
+        is_complete = entries == recorded_entries
+        catalogues[code] = dict(complete=is_complete,
+                                identical=facts[CatalogueFact.SHA256] == recorded[CatalogueFact.SHA256], **facts)
+        if not is_complete:
+            problems.append(f"{code}: {entries} messages, expected {recorded_entries}")
+    manual = target / TEST_MANUAL_DIR
+    selection = manifest[Manifest.SELECTION]
+    for name in _selection_files(selection) + selection[Selection.IMAGES]:
         if not (manual / name).is_file():
             problems.append(f"missing {name}")
-    for name in ("config.py", "Makefile", "tools/common/build_config.py", "tests/manual/conf.py"):
+    for name in VERIFIED_PROJECT_FILES:
         if not (target / name).is_file():
             problems.append(f"missing {name}")
-    return dict(ok=not problems, problems=problems, catalogues=catalogues, counts=manifest["counts"])
+    return dict(ok=not problems, problems=problems, catalogues=catalogues, counts=manifest[Manifest.COUNTS])
 
 
 def restore_catalogues(args) -> dict:
     target = args.target.resolve()
     manifest = _load(target)
     restored = {}
-    for code, recorded in manifest["catalogues"].items():
-        origin = Path(recorded["origin"]) / "LC_MESSAGES" / "blender_manual.po"
-        po = target / "tests" / "locale" / code / "LC_MESSAGES" / "blender_manual.po"
-        if sha256(po) == recorded["sha256"]:
-            restored[code] = "unchanged"
-        elif sha256(origin) == recorded["sha256"]:
+    for code, recorded in manifest[Manifest.CATALOGUES].items():
+        origin = Path(recorded[CatalogueFact.ORIGIN]) / CATALOGUE
+        po = target / TEST_LOCALE_DIR / code / CATALOGUE
+        expected = recorded[CatalogueFact.SHA256]
+        if sha256(po) == expected:
+            restored[code] = Restored.UNCHANGED.value
+        elif sha256(origin) == expected:
             copy_if_changed(origin, po)
-            restored[code] = "restored from origin"
+            restored[code] = Restored.FROM_ORIGIN.value
         else:
             raise SystemExit(f"{code}: the origin catalogue changed since prepare; not restoring")
     return restored
@@ -466,27 +569,29 @@ def restore_catalogues(args) -> dict:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("prepare", "sync", "verify", "status", "restore-catalogues"):
-        command = commands.add_parser(name)
+    for name in Command:
+        command = commands.add_parser(name.value)
         command.add_argument("--target", type=Path, required=True)
-        if name in ("prepare", "sync"):
-            command.add_argument("--production", type=Path, required=name == "prepare")
-        if name == "prepare":
-            command.add_argument("--languages", nargs="+", default=["vi", "fr"])
+        is_source_command = name in (Command.PREPARE, Command.SYNC)
+        if is_source_command:
+            command.add_argument("--production", type=Path, required=name == Command.PREPARE)
+        if name == Command.PREPARE:
+            command.add_argument("--languages", nargs="+", default=list(DEFAULT_LANGUAGES))
             command.add_argument("--catalogue", action="append", default=[], metavar="CODE=LOCALE_DIR")
-        if name == "sync":
+        if name == Command.SYNC:
             command.add_argument("--dry-run", action="store_true")
-        if name in ("prepare", "sync"):
+        if is_source_command:
             command.add_argument("--add-document", action="append", default=[], metavar="DOC",
                                  help="add one Manual document (and its direct dependencies) to the selection")
     args = parser.parse_args(argv)
-    if args.command == "status":
+    if args.command == Command.STATUS:
         manifest = _load(args.target.resolve())
-        result = {key: manifest.get(key) for key in ("prepared", "synced", "production", "production_commit", "counts")}
+        result = {key.value: manifest.get(key) for key in STATUS_KEYS}
     else:
-        result = dict(prepare=prepare, sync=sync, verify=verify, **{"restore-catalogues": restore_catalogues})[
-            args.command](args)
-    print(json.dumps(result, indent=2, sort_keys=True))
+        handlers = {Command.PREPARE: prepare, Command.SYNC: sync, Command.VERIFY: verify,
+                    Command.RESTORE_CATALOGUES: restore_catalogues}
+        result = handlers[args.command](args)
+    print(json.dumps(result, indent=JSON_INDENT, sort_keys=True))
     return 0 if not isinstance(result, dict) or result.get("ok", True) else 1
 
 

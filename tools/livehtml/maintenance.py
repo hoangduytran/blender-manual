@@ -1,5 +1,14 @@
 """Bounded publication of deferred compiler and search work for LiveHTML."""
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import Future, ThreadPoolExecutor, wait
+from typing import NamedTuple
+
+
+class ActivePublication(NamedTuple):
+    """The one publication in flight: its language, the update it took, its future."""
+
+    language: str
+    update: object
+    future: Future
 
 
 class SearchMaintenance:
@@ -27,7 +36,8 @@ class SearchMaintenance:
                     errors.append(str(exc))
                     self.blocked.add(language)
             else:
-                if self.pending.get(language) is update:
+                is_still_pending = self.pending.get(language) is update
+                if is_still_pending:
                     if completed is False:
                         self.blocked.add(language)
                     else:
@@ -36,16 +46,18 @@ class SearchMaintenance:
             self.blocked.clear()
         if schedule and self.active is None:
             for language in self.languages:
-                if language in self.pending and language not in self.blocked:
+                is_publishable = language in self.pending and language not in self.blocked
+                if is_publishable:
                     update = self.pending[language]
-                    self.active = language, update, self.executor.submit(self.publish, language, update)
+                    future = self.executor.submit(self.publish, language, update)
+                    self.active = ActivePublication(language, update, future)
                     break
         return errors
 
     def barrier(self):
         """Drain work already in flight before source or resource topology changes."""
         if self.active is not None:
-            wait([self.active[2]])
+            wait([self.active.future])
         return self.step(schedule=False)
 
     def close(self):

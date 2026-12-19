@@ -12,21 +12,32 @@ import pickle
 import re
 from stat import S_ISREG
 
-from common.semantic_identity import message_key, message_value, semantic_digest
+from common.semantic_identity import FUZZY_FLAG, message_key, message_value, semantic_digest
 from common.durability import sync_fd
 from translations import compiler_receipt as receipts
 from translations import pending_invalidations as pending
+from translations.catalogue_capture import IdentityField
+from translations.compiler_keys import (
+    CACHE_VERSION, CacheKey, ChangeKey, PendingStateKey, ReceiptField, ReceiptStatus, RecoveryKey,
+)
+from translations.private_git import canonical_json
 
 
 FIELD = receipts.INCREMENTAL_RECOVERY
 VERSION = 1
 MAX_GENERATIONS = 16
 MAX_BYTES = 128 * 1024
-_HEX = re.compile(r'[0-9a-f]{64}')
-
-
-def _encode(value):
-    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(',', ':')).encode()
+SHA256_HEX_LENGTH = 64
+_HEX = re.compile(rf'[0-9a-f]{{{SHA256_HEX_LENGTH}}}')
+# Search fingerprint of a receipt whose projection is a recovery chain.
+FINGERPRINT_PREFIX = 'recovery:'
+# Baseline archive: ``<language>.recovery-baseline-<sha256>.pkl`` (plus a
+# temporary writer's ``.<8 characters>`` suffix while it is written).
+_BASELINE_INFIX = '.recovery-baseline-'
+_BASELINE_SUFFIX = '.pkl'
+_BASELINE_NAME = re.compile(rf'[0-9a-f]{{{SHA256_HEX_LENGTH}}}\.pkl(?:\.[a-z0-9_]{{8}})?')
+# A change value starting with NUL holds JSON (a plural's forms, or an escaped singular).
+_JSON_VALUE_PREFIX = '\0'
 
 
 def _hash(value):
@@ -40,14 +51,16 @@ def _root_identity(cfg):
 
 
 def _baseline_path(cfg, digest):
-    if not isinstance(digest, str) or not _HEX.fullmatch(digest):
+    is_digest = isinstance(digest, str) and _HEX.fullmatch(digest) is not None
+    if not is_digest:
         raise ValueError('Invalid compiler recovery baseline name')
-    return cfg.cache_dir / f'{cfg.language}.recovery-baseline-{digest}.pkl'
+    return cfg.cache_dir / f'{cfg.language}{_BASELINE_INFIX}{digest}{_BASELINE_SUFFIX}'
 
 
 def _regular_signature(path):
     st = path.lstat()
-    if not S_ISREG(st.st_mode) or path.resolve() != path:
+    is_unlinked_regular_file = S_ISREG(st.st_mode) and path.resolve() == path
+    if not is_unlinked_regular_file:
         raise ValueError('Compiler recovery requires an owned regular file')
     return receipts._file_signature(st)
 
@@ -83,56 +96,80 @@ def baseline(cfg, token, cache, seed, write):
             os.link(cfg.cache_path, target, follow_symlinks=False)
             receipts.fsync_directory(target.parent)
     file_signature = _regular_signature(target)
-    if (seed is None or file_signature[:2] != signature[:2]) and _hash(target.read_bytes()) != digest:
+    is_same_file = seed is not None and file_signature[:IdentityField.SIZE] == signature[:IdentityField.SIZE]
+    if not is_same_file and _hash(target.read_bytes()) != digest:
         raise ValueError('Compiler recovery baseline does not match its checksum')
-    return {'digest': digest, 'file': file_signature, 'generation': token[1], 'raw': token[2]}
+    return {RecoveryKey.DIGEST: digest, RecoveryKey.FILE: file_signature,
+            RecoveryKey.GENERATION: token.generation, RecoveryKey.RAW: token.fingerprint}
 
 
 def extend(cfg, token, previous, anchor, raw, edits, hashes, shards, generation):
     if previous is None:
-        body = {'version': VERSION, 'root': _root_identity(cfg), 'language': cfg.language,
-                'epoch': token[0], 'baseline': anchor, 'deltas': []}
+        body = {RecoveryKey.VERSION: VERSION, RecoveryKey.ROOT: _root_identity(cfg),
+                RecoveryKey.LANGUAGE: cfg.language, RecoveryKey.EPOCH: token.epoch,
+                RecoveryKey.BASELINE: anchor, RecoveryKey.DELTAS: []}
     else:
-        body = {key: value for key, value in previous.items() if key != 'checksum'}
-    frame = {'generation': generation, 'before': token[2], 'raw': raw, 'changes': edits,
-             'shards': {doc: [hashes[doc], _hash(content)] for doc, content in shards.items()}}
-    body['deltas'] = [*body['deltas'], frame]
-    encoded = _encode(body)
-    if len(encoded) > MAX_BYTES or len(body['deltas']) > MAX_GENERATIONS:
+        body = {key: value for key, value in previous.items() if key != RecoveryKey.CHECKSUM}
+    frame = {RecoveryKey.GENERATION: generation, RecoveryKey.BEFORE: token.fingerprint, RecoveryKey.RAW: raw,
+             RecoveryKey.CHANGES: edits,
+             RecoveryKey.SHARDS: {doc: [hashes[doc], _hash(content)] for doc, content in shards.items()}}
+    body[RecoveryKey.DELTAS] = [*body[RecoveryKey.DELTAS], frame]
+    encoded = canonical_json(body)
+    exceeds_bound = len(encoded) > MAX_BYTES or len(body[RecoveryKey.DELTAS]) > MAX_GENERATIONS
+    if exceeds_bound:
         return None
-    return {**body, 'checksum': _hash(encoded)}
+    return {**body, RecoveryKey.CHECKSUM: _hash(encoded)}
 
 
 def fingerprint(recovery):
-    return 'recovery:' + recovery['checksum']
+    return FINGERPRINT_PREFIX + recovery[RecoveryKey.CHECKSUM]
+
+
+def _is_recovery_receipt(receipt):
+    """Whether *receipt* is a completed generation whose projection is a recovery chain."""
+    return (receipt.get(ReceiptField.STATUS) == ReceiptStatus.COMPILED
+            and not receipt.get(receipts.CACHE_DEFERRED)
+            and receipt.get(receipts.RECOVERY_FORMAT) == VERSION)
+
+
+def _chain_matches(cfg, receipt, recovery, checksum, encoded, state):
+    """Whether the recovery chain is intact and ends at the receipt's accepted generation."""
+    deltas = recovery[RecoveryKey.DELTAS]
+    is_intact = len(encoded) <= MAX_BYTES and _hash(encoded) == checksum
+    if not is_intact:
+        return False  # before reading fields of a record that may be damaged
+    is_own_chain = (recovery[RecoveryKey.VERSION] == VERSION
+                    and recovery[RecoveryKey.ROOT] == _root_identity(cfg)
+                    and recovery[RecoveryKey.LANGUAGE] == cfg.language
+                    and recovery[RecoveryKey.EPOCH] == state[PendingStateKey.EPOCH])
+    if not (is_own_chain and 1 <= len(deltas) <= MAX_GENERATIONS):
+        return False
+    latest = deltas[-1]
+    return (latest[RecoveryKey.GENERATION] == state[PendingStateKey.COMPILED_GENERATION]
+            and latest[RecoveryKey.RAW] == state[PendingStateKey.COMPILED_FINGERPRINT]
+            and latest[RecoveryKey.RAW] == receipt[ReceiptField.INPUT_FINGERPRINT]
+            and receipt[receipts.SEARCH_FINGERPRINT] == FINGERPRINT_PREFIX + checksum)
 
 
 def _checked_chain(cfg, receipt):
-    if (receipt.get('status') != 'compiled' or receipt.get(receipts.CACHE_DEFERRED)
-            or receipt.get(receipts.RECOVERY_FORMAT) != VERSION):
+    if not _is_recovery_receipt(receipt):
         raise ValueError('No completed compiler recovery generation')
     recovery = dict(receipt[FIELD])
-    checksum = recovery.pop('checksum')
-    encoded = _encode(recovery)
-    deltas = recovery['deltas']
+    checksum = recovery.pop(RecoveryKey.CHECKSUM)
+    encoded = canonical_json(recovery)
+    deltas = recovery[RecoveryKey.DELTAS]
     state, damaged = pending.load(receipt)
-    if (damaged or len(encoded) > MAX_BYTES or _hash(encoded) != checksum
-            or recovery['version'] != VERSION or recovery['root'] != _root_identity(cfg)
-            or recovery['language'] != cfg.language or recovery['epoch'] != state['epoch']
-            or not 1 <= len(deltas) <= MAX_GENERATIONS
-            or deltas[-1]['generation'] != state['compiled_generation']
-            or deltas[-1]['raw'] != state['compiled_fingerprint']
-            or deltas[-1]['raw'] != receipt['input_fingerprint']
-            or receipt[receipts.SEARCH_FINGERPRINT] != 'recovery:' + checksum):
+    if damaged or not _chain_matches(cfg, receipt, recovery, checksum, encoded, state):
         raise ValueError('Compiler recovery receipt does not match the accepted generation')
-    anchor = recovery['baseline']
+    anchor = recovery[RecoveryKey.BASELINE]
     return anchor, verify_baseline(cfg, anchor), deltas
 
 
 def verify_baseline(cfg, anchor):
-    target = _baseline_path(cfg, anchor['digest'])
+    target = _baseline_path(cfg, anchor[RecoveryKey.DIGEST])
     # Creating/removing another hard link can change ctime without touching bytes.
-    if _regular_signature(target)[:4] != anchor['file'][:4]:
+    unchanged = IdentityField.CHANGED_NS
+    if _regular_signature(target)[:unchanged] != anchor[RecoveryKey.FILE][:unchanged]:
         raise ValueError('Compiler recovery baseline file changed')
     return target
 
@@ -142,90 +179,132 @@ def _entry_key(entry):
     return message_key(msgid, entry.msgctxt)
 
 
+def _decoded_value(value):
+    """A change value, with JSON decoded when it starts with :data:`_JSON_VALUE_PREFIX`; *value* otherwise."""
+    if value.startswith(_JSON_VALUE_PREFIX):
+        return json.loads(value[len(_JSON_VALUE_PREFIX):])
+    return value
+
+
+def _is_plural_translation(forms, form_count):
+    """Whether *forms* is a list of *form_count* strings with at least one translated."""
+    if not isinstance(forms, list) or len(forms) != form_count:
+        return False
+    return all(isinstance(form, str) for form in forms) and any(forms)
+
+
 def _entry_with_translation(entry, row):
-    if (message_value(entry.msgstr if entry.msgid_plural is None else entry.msgstr_plural) != row['before']
-            or [list(location) for location in entry.locations] != row['locations']
-            or 'fuzzy' in entry.flags):
+    is_singular = entry.msgid_plural is None
+    current_value = message_value(entry.msgstr if is_singular else entry.msgstr_plural)
+    current_locations = [list(location) for location in entry.locations]
+    matches_baseline = (current_value == row[ChangeKey.BEFORE]
+                        and current_locations == row[ChangeKey.LOCATIONS]
+                        and FUZZY_FLAG not in entry.flags)
+    if not matches_baseline:
         raise ValueError('Compiler recovery source record differs from its baseline')
-    value = row['after']
-    if entry.msgid_plural is None:
-        if value.startswith('\0'):
-            value = json.loads(value[1:])
+    value = row[ChangeKey.AFTER]
+    if is_singular:
+        value = _decoded_value(value)
         if not isinstance(value, str) or not value:
             raise ValueError('Invalid compiler recovery singular translation')
         return replace(entry, msgstr=value)
-    forms = json.loads(value[1:]) if value.startswith('\0') else None
-    if (not isinstance(forms, list) or len(forms) != len(entry.msgstr_plural)
-            or not all(isinstance(form, str) for form in forms) or not any(forms)):
+    forms = _decoded_value(value) if value.startswith(_JSON_VALUE_PREFIX) else None
+    if not _is_plural_translation(forms, len(entry.msgstr_plural)):
         raise ValueError('Invalid compiler recovery plural translation')
     return replace(entry, msgstr=forms[0], msgstr_plural=tuple(forms))
 
 
 def _apply(frame, cache, positions):
     entries = cache[receipts.SEARCH_ENTRIES]
+    old_map = cache[CacheKey.OLD_MAP]
     owners = set()
     seen = set()
-    for row in frame['changes']:
-        identity = row['identity']
-        documents = set(row['documents'])
+    for row in frame[RecoveryKey.CHANGES]:
+        identity = row[ChangeKey.IDENTITY]
+        documents = set(row[ChangeKey.DOCUMENTS])
         index = positions[identity]
-        if (identity in seen or not documents or set(cache['msgid_to_docs'][identity]) != documents
-                or cache['old_map'][identity] != row['before'] or row['before'] == row['after']):
+        before, after = row[ChangeKey.BEFORE], row[ChangeKey.AFTER]
+        is_new_identity = identity not in seen and bool(documents)
+        keeps_ownership = is_new_identity and set(cache[CacheKey.MSGID_TO_DOCS][identity]) == documents
+        is_accepted_change = keeps_ownership and old_map[identity] == before and before != after
+        if not is_accepted_change:
             raise ValueError('Compiler recovery identity or document ownership changed')
         seen.add(identity)
         owners.update(documents)
         entries[index] = _entry_with_translation(entries[index], row)
-        cache['old_map'][identity] = row['after']
-    if not seen or owners != frame['shards'].keys():
+        old_map[identity] = after
+    shard_proofs = frame[RecoveryKey.SHARDS]
+    if not seen or owners != shard_proofs.keys():
         raise ValueError('Compiler recovery shard scope differs from its changes')
-    for doc, (semantic_hash, digest) in frame['shards'].items():
-        if not receipts.safe_slug(doc) or not _HEX.fullmatch(digest):
+    for doc, (semantic_hash, digest) in shard_proofs.items():
+        is_valid_proof = receipts.safe_slug(doc) and _HEX.fullmatch(digest) is not None
+        if not is_valid_proof:
             raise ValueError('Invalid compiler recovery shard proof')
-        cache['doc_hashes'][doc] = semantic_hash
+        cache[CacheKey.DOC_HASHES][doc] = semantic_hash
 
 
 def verify_reference(cfg, receipt):
     """Check the bounded receipt and its archive metadata without loading the projection."""
-    if FIELD in receipt or receipts.RECOVERY_FORMAT in receipt:
+    has_recovery_state = FIELD in receipt or receipts.RECOVERY_FORMAT in receipt
+    if has_recovery_state:
         _checked_chain(cfg, receipt)
+
+
+def _follows(frame, generation, raw):
+    """Whether *frame* is the generation right after (*generation*, *raw*)."""
+    return (frame[RecoveryKey.GENERATION] == generation + 1 and frame[RecoveryKey.BEFORE] == raw
+            and _HEX.fullmatch(frame[RecoveryKey.RAW]) is not None)
+
+
+def _verify_shard_bytes(cfg, doc, digest):
+    """Require the MO shard of *doc* to hold the bytes with SHA-256 *digest*, stable while read."""
+    target = cfg.shard_lc_dir / (doc + receipts.MO_SUFFIX)
+    signature = _regular_signature(target)
+    matches_proof = _hash(target.read_bytes()) == digest and _regular_signature(target) == signature
+    if not matches_proof:
+        raise ValueError('Compiler recovery MO bytes differ from the accepted generation')
 
 
 def replay(cfg, receipt, *, canonical=False):
     """Read and verify the compact recovery data before admitting cache hits."""
     anchor, path, deltas = _checked_chain(cfg, receipt)
     payload = path.read_bytes()
-    if _hash(payload) != anchor['digest']:
+    if _hash(payload) != anchor[RecoveryKey.DIGEST]:
         raise ValueError('Compiler recovery baseline checksum mismatch')
     try:
         cache = pickle.loads(payload)
     except (ImportError, AttributeError, EOFError, pickle.UnpicklingError) as exc:
         raise ValueError('Incompatible compiler recovery projection encoding') from exc
-    if (cache['version'] != 4 or cache['raw_hash'] != anchor['raw']
-            or cache['layout_hash'] != receipt['layout_fingerprint']):
+    is_anchor_projection = (cache[CacheKey.VERSION] == CACHE_VERSION
+                            and cache[CacheKey.RAW_HASH] == anchor[RecoveryKey.RAW]
+                            and cache[CacheKey.LAYOUT_HASH] == receipt[ReceiptField.LAYOUT_FINGERPRINT])
+    if not is_anchor_projection:
         raise ValueError('Incompatible compiler recovery baseline')
     entries = cache[receipts.SEARCH_ENTRIES]
     positions = {_entry_key(entry): index for index, entry in enumerate(entries)}
-    generation, raw = anchor['generation'], anchor['raw']
+    generation, raw = anchor[RecoveryKey.GENERATION], anchor[RecoveryKey.RAW]
     latest = cache.get(receipts.RECOVERY_SHARDS, {})
     if not isinstance(latest, dict):
         raise ValueError('Invalid consolidated compiler recovery proofs')
     for frame in deltas:
-        if frame['generation'] != generation + 1 or frame['before'] != raw or not _HEX.fullmatch(frame['raw']):
+        if not _follows(frame, generation, raw):
             raise ValueError('Discontinuous compiler recovery generations')
         _apply(frame, cache, positions)
-        latest.update({doc: proof[1] for doc, proof in frame['shards'].items()})
-        generation, raw = frame['generation'], frame['raw']
+        latest.update({doc: mo_digest for doc, (_semantic_hash, mo_digest) in frame[RecoveryKey.SHARDS].items()})
+        generation, raw = frame[RecoveryKey.GENERATION], frame[RecoveryKey.RAW]
     for doc, digest in latest.items():
-        if not receipts.safe_slug(doc) or doc not in cache['doc_hashes'] or not _HEX.fullmatch(digest):
+        is_valid_proof = (receipts.safe_slug(doc) and doc in cache[CacheKey.DOC_HASHES]
+                          and _HEX.fullmatch(digest) is not None)
+        if not is_valid_proof:
             raise ValueError('Invalid consolidated compiler recovery shard proof')
-        target = cfg.shard_lc_dir / (doc + '.mo')
-        signature = _regular_signature(target)
-        if _hash(target.read_bytes()) != digest or _regular_signature(target) != signature:
-            raise ValueError('Compiler recovery MO bytes differ from the accepted generation')
-    signature = receipt['input_signature']
-    cache.update(raw_hash=raw, po_size=signature[2], po_mtime_ns=signature[3],
-                 semantic_hash=(semantic_digest(cache['old_map'].items(), metadata=cache['runtime_metadata'])
-                                if canonical else receipt['semantic_fingerprint']))
+        _verify_shard_bytes(cfg, doc, digest)
+    signature = receipt[ReceiptField.INPUT_SIGNATURE]
+    if canonical:
+        semantic_hash = semantic_digest(cache[CacheKey.OLD_MAP].items(), metadata=cache[CacheKey.RUNTIME_META])
+    else:
+        semantic_hash = receipt[ReceiptField.SEMANTIC_FINGERPRINT]
+    cache.update(raw_hash=raw, po_size=signature[IdentityField.SIZE],
+                 po_mtime_ns=signature[IdentityField.MODIFIED_NS], semantic_hash=semantic_hash)
     cache[receipts.RECOVERY_SHARDS] = latest
     cache[receipts.INPUT] = signature
     cache[receipts.SEARCH_FINGERPRINT] = receipt[receipts.SEARCH_FINGERPRINT]
@@ -238,13 +317,13 @@ REPLAY_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, Index
 
 def discard_superseded(cfg, active):
     """Reachable baselines survive until the latest receipt has been synced."""
-    keep = _baseline_path(cfg, active['baseline']['digest']) if active else None
+    keep = _baseline_path(cfg, active[RecoveryKey.BASELINE][RecoveryKey.DIGEST]) if active else None
     changed = False
-    prefix = f'{cfg.language}.recovery-baseline-'
-    name = re.compile(r'[0-9a-f]{64}\.pkl(?:\.[a-z0-9_]{8})?')
-    for path in cfg.cache_dir.glob(f'{prefix}*.pkl*'):
-        if (path != keep and name.fullmatch(path.name.removeprefix(prefix))
-                and not path.is_symlink() and path.is_file()):
+    prefix = f'{cfg.language}{_BASELINE_INFIX}'
+    for path in cfg.cache_dir.glob(f'{prefix}*{_BASELINE_SUFFIX}*'):
+        is_baseline_file = (_BASELINE_NAME.fullmatch(path.name.removeprefix(prefix)) is not None
+                            and not path.is_symlink() and path.is_file())
+        if path != keep and is_baseline_file:
             path.unlink()
             changed = True
     if changed:

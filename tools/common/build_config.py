@@ -40,6 +40,7 @@ import json
 import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +73,7 @@ from common.constants import (  # type: ignore[import-not-found]
     ENV_FORCE_REBUILD,
     ENV_JOBS,
     ENV_LANGUAGE,
+    ENV_FLAG_ON,
     ENV_LANGUAGES,
     ENV_LIVE,
     ENV_MIHR_PROFILE,
@@ -96,12 +98,13 @@ from common.constants import (  # type: ignore[import-not-found]
     LIVE_WATCH_DIRS,
     LOCALE_DIR,
     MO_SUFFIX,
+    TEMP_SUFFIX,
     OPENSEARCH_URL_TEMPLATE,
     OVERRIDE_SUBDIRS,
     PO_CATALOG_NAME,
     PO_SUFFIX,
-    REPEATABLE_MISMATCH_FILENAME,
-    REPEATABLE_PO_FILENAME,
+    RepeatableConf,
+    RepeatableFile,
     RST_SOURCE_DIR,
     SEARCH_INDEX_FILENAME,
     SHARED_ASSETS_DIRNAME,
@@ -136,6 +139,178 @@ SNAPSHOT_FILENAME = BUILD_CONFIG_SNAPSHOT_FILENAME
 
 
 # ---------------------------------------------------------------------------
+# Vocabulary: environment switches and the keys of the serialized records
+# ---------------------------------------------------------------------------
+
+class BuildSwitchEnv(StrEnum):
+    """Environment switches interpreted only by the resolvers of this module."""
+
+    MANAGED_BUILD = "BF_MANAGED_BUILD"
+    SHARED_STAGE6 = "BF_SHARED_STAGE6"
+    SHARED_STAGE5D = "BF_SHARED_STAGE5D"
+    LIVEHTML_FAST = "BF_LIVEHTML_FAST"
+    LIVEHTML_BACKGROUND_SEARCH = "BF_LIVEHTML_BACKGROUND_SEARCH"
+    STAGE7_SECTION_DIRTY = "BF_STAGE7_SECTION_DIRTY"
+    ENVIRONMENT_GIT = "BF_LIVEHTML_ENVIRONMENT_GIT"
+    ENVIRONMENT_GIT_AUTHORITATIVE = "BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE"
+    PATH_FOR_PRIVATE_GIT_LIVEHTML = "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML"
+
+
+class ConfigInput(StrEnum):
+    """Keyword names of :meth:`MultiLanguageBuildConfig.from_inputs`, also the
+    keys of a snapshot's ``inputs`` section."""
+
+    LANGUAGES = "languages"
+    AVAILABLE_LANGUAGES = "available_languages"
+    BUILD_ROOT = "build_root"
+    LIVE = "live"
+    NO_INTERSPHINX = "no_intersphinx"
+    PO_STATS = "po_stats"
+    SHARED_ASSETS = "shared_assets"
+    TRANSLATION = "translation"
+    SERVER = "server"
+    JOBS = "jobs"
+    BUILDER = "builder"
+    VERBOSE = "verbose"
+    DOMAIN = "domain"
+    ENVIRONMENT_GIT = "environment_git"
+    ENVIRONMENT_GIT_AUTHORITATIVE = "environment_git_authoritative"
+    PATH_FOR_PRIVATE_GIT_LIVEHTML = "path_for_private_git_livehtml"
+    TEST_MODE = "test_mode"
+
+
+class SnapshotKey(StrEnum):
+    """Top-level sections of a build configuration snapshot."""
+
+    SCHEMA = "schema"
+    PROJECT_ROOT = "project_root"
+    INPUTS = "inputs"
+    PROJECTIONS = "projections"
+    FINGERPRINTS = "fingerprints"
+    LANGUAGES = "languages"   # per-language section inside projections/fingerprints
+
+
+class ProjectionName(StrEnum):
+    """Labels of the projections (invocation-wide, then per language)."""
+
+    INVOCATION = "invocation"
+    POST_BUILD = "post_build"
+    RUNTIME = "runtime"
+    SPHINX_ENV = "sphinx_env"
+    SPHINX_HTML = "sphinx_html"
+    TRANSLATION = "translation"
+
+
+class InvocationField(StrEnum):
+    """Keys of :meth:`MultiLanguageBuildConfig.invocation_projection`."""
+
+    BUILD_ROOT = "build_root"
+    BUILDER = "builder"
+    DOMAIN = "domain"
+    LANGUAGES = "languages"
+    AVAILABLE_LANGUAGES = "available_languages"
+    LOCALE_ROOT = "locale_root"
+    SOURCE_DIR = "source_dir"
+
+
+class TranslationField(StrEnum):
+    """Keys of :meth:`MultiLanguageBuildConfig.translation_projection`."""
+
+    LANGUAGE = "language"
+    TRANSLATED = "translated"
+    DOMAIN = "domain"
+    PO_PATH = "po_path"
+    PO_STAT = "po_stat"
+    MTIME_NS = "mtime_ns"   # inside po_stat
+    SIZE = "size"           # inside po_stat
+    SHARD_LC_DIR = "shard_lc_dir"
+    CACHE_PATH = "cache_path"
+    SNAPSHOT_PATH = "snapshot_path"
+    FORCE_REBUILD = "force_rebuild"
+    NO_TOUCH_RST = "no_touch_rst"
+
+
+class PostBuildField(StrEnum):
+    """Keys of :meth:`MultiLanguageBuildConfig.post_build_projection` (REPEAT keys apart)."""
+
+    SEARCH_INDEX_FILENAME = "search_index_filename"
+    SHARED_ASSETS = "shared_assets"
+
+
+class SharedAssetsField(StrEnum):
+    """Keys of the ``shared_assets`` post-build section (the :class:`SharedAssetsConfig` fields)."""
+
+    ENABLED = "enabled"
+    SUBDIRS = "subdirs"
+    LINK_MODE = "link_mode"
+    COPY_NEW = "copy_new"
+    ROOT = "root"
+    OVERRIDE_ROOT = "override_root"
+
+
+class RuntimeField(StrEnum):
+    """Keys of :meth:`MultiLanguageBuildConfig.runtime_projection`."""
+
+    LIVE = "live"
+    ENVIRONMENT_GIT = "environment_git"
+    ENVIRONMENT_GIT_AUTHORITATIVE = "environment_git_authoritative"
+    JOBS = "jobs"
+    VERBOSE = "verbose"
+    NO_INTERSPHINX = "no_intersphinx"
+    SERVER = "server"
+    TRANSLATION_LOGGING = "translation_logging"
+    QUIET = "quiet"   # inside translation_logging, beside VERBOSE
+    EXTRA_WATCH_DIRS = "extra_watch_dirs"
+    IGNORE_PATTERNS = "ignore_patterns"
+
+
+class SphinxSetting(StrEnum):
+    """``conf.py`` names returned by :meth:`MultiLanguageBuildConfig.sphinx_values`
+    (and the sphinx_env/sphinx_html projection keys that carry them)."""
+
+    LANGUAGE = "language"
+    LOCALE_DIRS = "locale_dirs"
+    GETTEXT_COMPACT = "gettext_compact"
+    HTML_USE_OPENSEARCH = "html_use_opensearch"
+    SHARED_ASSETS_ENABLED = "shared_assets_enabled"
+    SHARED_ASSETS_SUBDIRS = "shared_assets_subdirs"
+    SHARED_ASSETS_LINK_MODE = "shared_assets_link_mode"
+    SHARED_ASSETS_COPY_NEW = "shared_assets_copy_new"
+    SHARED_ASSETS_ROOT = "shared_assets_root"
+    SHARED_ASSETS_OVERRIDE_ROOT = "shared_assets_override_root"
+    INTERSPHINX_CACHE_LIMIT = "intersphinx_cache_limit"
+
+
+class ProjectSetting(StrEnum):
+    """Names a project's ``config.py`` may assign (Reduced Manual test mode)."""
+
+    TEST_MODE = "TEST_MODE"
+    TEST_DATA_DIR = "TEST_DATA_DIR"
+    TEST_SOURCE_DIRS = "TEST_SOURCE_DIRS"
+    TEST_BUILD_DIR = "TEST_BUILD_DIR"
+    TEST_LOCALE_DIR = "TEST_LOCALE_DIR"
+    TEST_SOURCE_INVENTORY = "TEST_SOURCE_INVENTORY"
+
+
+class TranslationCacheSuffix(StrEnum):
+    """Per-language file suffixes inside ``<build_root>/.translation_cache``."""
+
+    CACHE = ".pkl"
+    LOCK = ".lock"
+    SNAPSHOT = ".snapshot"   # appended to ``<lang>.po``
+
+
+DEFAULT_SHARED_LINK_MODE = "auto"
+OUTPUT_INDEX_PAGE = "index.html"     # <output_dir>/index.html: a language's built entry page
+_ABSENT = "<absent>"                 # diff placeholder for a field present on one side only
+_FINGERPRINT_PREFIX_CHARS = 12       # invocation snapshot file name: fingerprint prefix length
+_LAYOUT_CACHE_SIZE = 32              # project layouts memoized per process (root, mode)
+_DESCRIBE_LABEL_WIDTH = 18           # describe(): left column width
+_DIFF_KEY_SEPARATOR = "."            # dotted field names and "<code>.<projection>" labels
+_SERVER_TUPLE_FIELD = "extra_serve_opts"   # the ServerConfig field stored as a JSON list
+
+
+# ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
 
@@ -144,20 +319,30 @@ _FALSE_WORDS = frozenset({"0", "false", "no", "off"})
 
 def mihr_profiling_enabled() -> bool:
     """Read the profiling switch without changing build or cache identities."""
-    return os.environ.get(ENV_MIHR_PROFILE) == "1"
+    return os.environ.get(ENV_MIHR_PROFILE) == ENV_FLAG_ON
+
+
+def _is_blank(raw: str | None) -> bool:
+    """True when an environment value is unset, empty or whitespace only."""
+    return raw is None or not raw.strip()
 
 
 def _flag(environ: Mapping[str, str], name: str, default: bool) -> bool:
     """Boolean from an environment variable; empty or unset means *default*."""
     raw = environ.get(name)
-    if raw is None or not raw.strip():
+    if _is_blank(raw):
         return default
+    return _is_true_word(raw)
+
+
+def _is_true_word(raw: str) -> bool:
+    """A non-blank switch value is true unless it is one of the false words."""
     return raw.strip().lower() not in _FALSE_WORDS
 
 
 def _text(environ: Mapping[str, str], name: str, default: str) -> str:
     raw = environ.get(name)
-    if raw is None or not raw.strip():
+    if _is_blank(raw):
         return default
     return raw.strip()
 
@@ -216,6 +401,14 @@ def _po_stat(po_path: Path | None) -> tuple[int, int] | None:
     return (st.st_mtime_ns, st.st_size)
 
 
+def _po_stat_projection(po_stat: tuple[int, int] | None) -> dict[str, int] | None:
+    """The ``(mtime_ns, size)`` pair as named fields; ``None`` stays ``None``."""
+    if po_stat is None:
+        return None
+    mtime_ns, size = po_stat
+    return {TranslationField.MTIME_NS: mtime_ns, TranslationField.SIZE: size}
+
+
 def _sorted(projection: dict[str, Any]) -> dict[str, Any]:
     """Projections are emitted with sorted keys (nested dicts included)."""
     return {
@@ -242,12 +435,12 @@ def _jsonable(value: Any) -> Any:
 # ---------------------------------------------------------------------------
 
 _SETTING_DEFAULTS = {
-    "TEST_MODE": TEST_MODE,
-    "TEST_DATA_DIR": TEST_DATA_DIR,
-    "TEST_SOURCE_DIRS": TEST_SOURCE_DIRS,
-    "TEST_BUILD_DIR": TEST_BUILD_DIR,
-    "TEST_LOCALE_DIR": TEST_LOCALE_DIR,
-    "TEST_SOURCE_INVENTORY": TEST_SOURCE_INVENTORY,
+    ProjectSetting.TEST_MODE: TEST_MODE,
+    ProjectSetting.TEST_DATA_DIR: TEST_DATA_DIR,
+    ProjectSetting.TEST_SOURCE_DIRS: TEST_SOURCE_DIRS,
+    ProjectSetting.TEST_BUILD_DIR: TEST_BUILD_DIR,
+    ProjectSetting.TEST_LOCALE_DIR: TEST_LOCALE_DIR,
+    ProjectSetting.TEST_SOURCE_INVENTORY: TEST_SOURCE_INVENTORY,
 }
 
 
@@ -284,11 +477,15 @@ def _project_settings(root: Path) -> dict[str, Any]:
         return settings
     tree = ast.parse(path.read_text(encoding=FILE_ENCODING), filename=str(path))
     for node in tree.body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            name = node.targets[0].id
-            if name in settings:
-                value = ast.literal_eval(node.value)
-                settings[name] = tuple(value) if name == "TEST_SOURCE_DIRS" else value
+        is_single_name_assignment = (
+            isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+        )
+        if not is_single_name_assignment:
+            continue
+        name = node.targets[0].id
+        if name in settings:
+            value = ast.literal_eval(node.value)
+            settings[name] = tuple(value) if name == ProjectSetting.TEST_SOURCE_DIRS else value
     return settings
 
 
@@ -314,8 +511,11 @@ def project_layout(
     root = Path(project_root).resolve()
     if test_mode is None:
         raw = (os.environ if environ is None else environ).get(ENV_TEST_MODE)
-        return _cached_layout(root, None if raw is None or not raw.strip() else _flag({"v": raw}, "v", False))
+        return _cached_layout(root, None if _is_blank(raw) else _is_true_word(raw))
     return _cached_layout(root, bool(test_mode))
+
+
+_TOOL_TREE_MARKER = Path("tools", "common", "build_config.py")   # identifies a project root
 
 
 def project_root_for(path: str | os.PathLike[str], default: str | os.PathLike[str] | None = None) -> Path:
@@ -326,31 +526,37 @@ def project_root_for(path: str | os.PathLike[str], default: str | os.PathLike[st
     """
     candidate = Path(path).resolve()
     for folder in (candidate, *candidate.parents):
-        if (folder / "tools" / "common" / "build_config.py").is_file():
+        if (folder / _TOOL_TREE_MARKER).is_file():
             return folder
     if default is not None:
         return Path(default).resolve()
     raise BuildConfigError(f"no project root (tools/common/build_config.py) above {path}")
 
 
-@functools.lru_cache(maxsize=32)
+@functools.lru_cache(maxsize=_LAYOUT_CACHE_SIZE)
 def _cached_layout(root: Path, test_mode: bool | None) -> ProjectLayout:
     """Resolved once per root and mode for the life of the process."""
     settings = _project_settings(root)
     if test_mode is None:
-        test_mode = bool(settings["TEST_MODE"])
+        test_mode = bool(settings[ProjectSetting.TEST_MODE])
     if not test_mode:
         return ProjectLayout(root, False, root / RST_SOURCE_DIR, root / LOCALE_DIR,
                              root / DEFAULT_BUILD_ROOT, ())
-    source = _inside(Path(settings["TEST_DATA_DIR"]), root)
-    locale = _inside(Path(settings["TEST_LOCALE_DIR"]), root)
-    build = _inside(Path(settings["TEST_BUILD_DIR"]), root)
+    source = _inside(Path(settings[ProjectSetting.TEST_DATA_DIR]), root)
+    locale = _inside(Path(settings[ProjectSetting.TEST_LOCALE_DIR]), root)
+    build = _inside(Path(settings[ProjectSetting.TEST_BUILD_DIR]), root)
     for writable in (build, locale):
         for production in (root / RST_SOURCE_DIR, root / LOCALE_DIR):
-            if writable == production or writable.is_relative_to(production) or production.is_relative_to(writable):
+            if _paths_overlap(writable, production):
                 raise BuildConfigError(f"test-mode path {writable} overlaps the production tree {production}")
-    inventory = _inside(Path(settings["TEST_SOURCE_INVENTORY"]), root)
-    return ProjectLayout(root, True, source, locale, build, tuple(settings["TEST_SOURCE_DIRS"]), inventory)
+    inventory = _inside(Path(settings[ProjectSetting.TEST_SOURCE_INVENTORY]), root)
+    return ProjectLayout(root, True, source, locale, build,
+                         tuple(settings[ProjectSetting.TEST_SOURCE_DIRS]), inventory)
+
+
+def _paths_overlap(first: Path, second: Path) -> bool:
+    """True when either path is the other or lies inside it."""
+    return first == second or first.is_relative_to(second) or second.is_relative_to(first)
 
 
 def detect_available_languages(locale_root: Path, domain: str = PO_CATALOG_NAME) -> tuple[str, ...]:
@@ -414,23 +620,27 @@ class ManagedBuildOptions:
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str]) -> "ManagedBuildOptions":
-        managed = environ.get("BF_MANAGED_BUILD") == "1"
-        live = managed or environ.get("BF_SHARED_STAGE6") == "1"
+        def is_on(switch: BuildSwitchEnv) -> bool:
+            return environ.get(switch) == ENV_FLAG_ON
+
+        managed = is_on(BuildSwitchEnv.MANAGED_BUILD)
+        live = managed or is_on(BuildSwitchEnv.SHARED_STAGE6)
         return cls(
             managed=managed,
             live=live,
-            one_shot=live or environ.get("BF_SHARED_STAGE5D") == "1",
-            fast=environ.get("BF_LIVEHTML_FAST") == "1",
-            background_search=environ.get("BF_LIVEHTML_BACKGROUND_SEARCH") == "1",
+            one_shot=live or is_on(BuildSwitchEnv.SHARED_STAGE5D),
+            fast=is_on(BuildSwitchEnv.LIVEHTML_FAST),
+            background_search=is_on(BuildSwitchEnv.LIVEHTML_BACKGROUND_SEARCH),
         )
 
 
 def dirty_search_sources(environ: Mapping[str, str]) -> list[str] | None:
-    value = environ.get("BF_STAGE7_SECTION_DIRTY")
+    value = environ.get(BuildSwitchEnv.STAGE7_SECTION_DIRTY)
     if value is None:
         return None
     dirty = json.loads(value)
-    if not isinstance(dirty, list) or not all(isinstance(path, str) for path in dirty):
+    is_path_list = isinstance(dirty, list) and all(isinstance(path, str) for path in dirty)
+    if not is_path_list:
         raise ValueError("Invalid dirty source list")
     return dirty
 
@@ -446,7 +656,7 @@ class SharedAssetsConfig:
 
     enabled: bool = True
     subdirs: tuple[str, ...] = OVERRIDE_SUBDIRS
-    link_mode: str = "auto"
+    link_mode: str = DEFAULT_SHARED_LINK_MODE
     copy_new: bool = True
     root: str = ""            # "" -> <build_root>/shared, derived by the extension
     override_root: str = ""   # "" -> locale/, derived by the extension
@@ -456,7 +666,7 @@ class SharedAssetsConfig:
         return cls(
             enabled=_flag(environ, ENV_SHARED_ASSETS, True),
             subdirs=_split_words(_text(environ, ENV_SHARED_SUBDIRS, ""), OVERRIDE_SUBDIRS),
-            link_mode=_text(environ, ENV_SHARED_LINK_MODE, "auto"),
+            link_mode=_text(environ, ENV_SHARED_LINK_MODE, DEFAULT_SHARED_LINK_MODE),
             copy_new=_flag(environ, ENV_SHARED_COPY_NEW, True),
             root=_text(environ, ENV_SHARED_ROOT, ""),
             override_root=_text(environ, ENV_SHARED_OVERRIDE_ROOT, ""),
@@ -550,17 +760,17 @@ class LanguageBuildConfig:
     @property
     def cache_path(self) -> Path:
         self._require_translated("cache_path")
-        return self.translation_cache_dir / f"{self.language}.pkl"
+        return self.translation_cache_dir / f"{self.language}{TranslationCacheSuffix.CACHE}"
 
     @property
     def lock_path(self) -> Path:
         self._require_translated("lock_path")
-        return self.translation_cache_dir / f"{self.language}.lock"
+        return self.translation_cache_dir / f"{self.language}{TranslationCacheSuffix.LOCK}"
 
     @property
     def snapshot_path(self) -> Path:
         self._require_translated("snapshot_path")
-        return self.translation_cache_dir / f"{self.language}{PO_SUFFIX}.snapshot"
+        return self.translation_cache_dir / f"{self.language}{PO_SUFFIX}{TranslationCacheSuffix.SNAPSHOT}"
 
     @property
     def shard_lc_dir(self) -> Path:
@@ -582,8 +792,8 @@ class LanguageBuildConfig:
 # The canonical record
 # ---------------------------------------------------------------------------
 
-_PROJECTION_ORDER = ("invocation", "post_build", "runtime")
-_LANGUAGE_PROJECTION_ORDER = ("sphinx_env", "sphinx_html", "translation")
+_PROJECTION_ORDER = (ProjectionName.INVOCATION, ProjectionName.POST_BUILD, ProjectionName.RUNTIME)
+_LANGUAGE_PROJECTION_ORDER = (ProjectionName.SPHINX_ENV, ProjectionName.SPHINX_HTML, ProjectionName.TRANSLATION)
 DEFAULT_PRIVATE_GIT_LIVEHTML = "../livehtml_git_repo"
 
 
@@ -731,23 +941,24 @@ class MultiLanguageBuildConfig:
             single = _text(environ, ENV_LANGUAGE, "")
             requested = (single,) if single else ()
         inputs: dict[str, Any] = {
-            "languages": requested or None,
-            "build_root": _text(environ, ENV_BUILD_ROOT, DEFAULT_BUILD_ROOT),
-            "live": _flag(environ, ENV_LIVE, False),
-            "no_intersphinx": _flag(environ, ENV_NO_INTERSPHINX, False),
+            ConfigInput.LANGUAGES: requested or None,
+            ConfigInput.BUILD_ROOT: _text(environ, ENV_BUILD_ROOT, DEFAULT_BUILD_ROOT),
+            ConfigInput.LIVE: _flag(environ, ENV_LIVE, False),
+            ConfigInput.NO_INTERSPHINX: _flag(environ, ENV_NO_INTERSPHINX, False),
             "check_repeatable": _flag(environ, ENV_CHECK_REPEATABLE, True),
             "pilling_repeatable": _flag(environ, ENV_PILLING_REPEATABLE, False),
-            "shared_assets": SharedAssetsConfig.from_environment(environ),
-            "translation": TranslationOptions.from_environment(environ),
-            "server": ServerConfig.from_environment(environ),
-            "jobs": _text(environ, ENV_JOBS, DEFAULT_SPHINX_JOBS),
-            "verbose": _flag(environ, ENV_VERBOSE, True),
-            "environment_git": _flag(environ, "BF_LIVEHTML_ENVIRONMENT_GIT", False),
-            "environment_git_authoritative": _flag(environ, "BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE", False),
-            "path_for_private_git_livehtml": _text(
-                environ, "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML", DEFAULT_PRIVATE_GIT_LIVEHTML),
+            ConfigInput.SHARED_ASSETS: SharedAssetsConfig.from_environment(environ),
+            ConfigInput.TRANSLATION: TranslationOptions.from_environment(environ),
+            ConfigInput.SERVER: ServerConfig.from_environment(environ),
+            ConfigInput.JOBS: _text(environ, ENV_JOBS, DEFAULT_SPHINX_JOBS),
+            ConfigInput.VERBOSE: _flag(environ, ENV_VERBOSE, True),
+            ConfigInput.ENVIRONMENT_GIT: _flag(environ, BuildSwitchEnv.ENVIRONMENT_GIT, False),
+            ConfigInput.ENVIRONMENT_GIT_AUTHORITATIVE: _flag(
+                environ, BuildSwitchEnv.ENVIRONMENT_GIT_AUTHORITATIVE, False),
+            ConfigInput.PATH_FOR_PRIVATE_GIT_LIVEHTML: _text(
+                environ, BuildSwitchEnv.PATH_FOR_PRIVATE_GIT_LIVEHTML, DEFAULT_PRIVATE_GIT_LIVEHTML),
         }
-        inputs["test_mode"] = project_layout(project_root, environ).test_mode
+        inputs[ConfigInput.TEST_MODE] = project_layout(project_root, environ).test_mode
         inputs.update(overrides)
         return cls.from_inputs(project_root, **inputs)
 
@@ -779,7 +990,7 @@ class MultiLanguageBuildConfig:
         overwrite each other's file while live rebuilders are still reading it
         (identical configurations share one file, which is harmless)."""
         stem, suffix = os.path.splitext(BUILD_CONFIG_SNAPSHOT_FILENAME)
-        return self.build_root / f"{stem}.{self.invocation_fingerprint()[:12]}{suffix}"
+        return self.build_root / f"{stem}.{self.invocation_fingerprint()[:_FINGERPRINT_PREFIX_CHARS]}{suffix}"
 
     @property
     def shared_assets_dir(self) -> Path:
@@ -805,30 +1016,30 @@ class MultiLanguageBuildConfig:
 
     def invocation_projection(self) -> dict[str, Any]:
         return _sorted({
-            "build_root": self._rel(self.build_root),
-            "builder": self.builder,
-            "domain": self.domain,
-            "languages": list(self.language_codes),
-            "available_languages": list(self.available_languages),
-            "locale_root": self._rel(self.locale_root),
-            "source_dir": self._rel(self.source_dir),
+            InvocationField.BUILD_ROOT: self._rel(self.build_root),
+            InvocationField.BUILDER: self.builder,
+            InvocationField.DOMAIN: self.domain,
+            InvocationField.LANGUAGES: list(self.language_codes),
+            InvocationField.AVAILABLE_LANGUAGES: list(self.available_languages),
+            InvocationField.LOCALE_ROOT: self._rel(self.locale_root),
+            InvocationField.SOURCE_DIR: self._rel(self.source_dir),
         })
 
     def sphinx_env_projection(self, code: str) -> dict[str, Any]:
         """Values that would make Sphinx re-read sources for this language."""
         record = self.for_language(code)
         return _sorted({
-            "language": record.language,
-            "locale_dirs": self._locale_dirs_for_sphinx(),
-            "gettext_compact": False,
+            SphinxSetting.LANGUAGE: record.language,
+            SphinxSetting.LOCALE_DIRS: self._locale_dirs_for_sphinx(),
+            SphinxSetting.GETTEXT_COMPACT: False,
         })
 
     def sphinx_html_projection(self, code: str) -> dict[str, Any]:
         """Values that would make Sphinx re-render pages for this language."""
         record = self.for_language(code)
         return _sorted({
-            "language": record.language,
-            "html_use_opensearch": OPENSEARCH_URL_TEMPLATE.format(lang=record.language),
+            SphinxSetting.LANGUAGE: record.language,
+            SphinxSetting.HTML_USE_OPENSEARCH: OPENSEARCH_URL_TEMPLATE.format(lang=record.language),
         })
 
     def translation_projection(self, code: str) -> dict[str, Any]:
@@ -836,36 +1047,33 @@ class MultiLanguageBuildConfig:
         file state (the PO's mtime/size) -- it is never given to Sphinx."""
         record = self.for_language(code)
         if not record.is_translated:
-            return _sorted({"language": record.language, "translated": False})
+            return _sorted({TranslationField.LANGUAGE: record.language, TranslationField.TRANSLATED: False})
         return _sorted({
-            "language": record.language,
-            "translated": True,
-            "domain": record.domain,
-            "po_path": self._rel(record.po_path),
-            "po_stat": (
-                None if record.po_stat is None
-                else {"mtime_ns": record.po_stat[0], "size": record.po_stat[1]}
-            ),
-            "shard_lc_dir": self._rel(record.shard_lc_dir),
-            "cache_path": self._rel(record.cache_path),
-            "snapshot_path": self._rel(record.snapshot_path),
-            "force_rebuild": self.translation.force_rebuild,
-            "no_touch_rst": self.translation.no_touch_rst,
+            TranslationField.LANGUAGE: record.language,
+            TranslationField.TRANSLATED: True,
+            TranslationField.DOMAIN: record.domain,
+            TranslationField.PO_PATH: self._rel(record.po_path),
+            TranslationField.PO_STAT: _po_stat_projection(record.po_stat),
+            TranslationField.SHARD_LC_DIR: self._rel(record.shard_lc_dir),
+            TranslationField.CACHE_PATH: self._rel(record.cache_path),
+            TranslationField.SNAPSHOT_PATH: self._rel(record.snapshot_path),
+            TranslationField.FORCE_REBUILD: self.translation.force_rebuild,
+            TranslationField.NO_TOUCH_RST: self.translation.no_touch_rst,
         })
 
     def post_build_projection(self) -> dict[str, Any]:
         return _sorted({
             "check_repeatable": self.check_repeatable,
-            "repeatable_po_filename": REPEATABLE_PO_FILENAME,
-            "repeatable_mismatch_filename": REPEATABLE_MISMATCH_FILENAME,
-            "search_index_filename": SEARCH_INDEX_FILENAME,
-            "shared_assets": {
-                "enabled": self.shared_assets.enabled,
-                "subdirs": list(self.shared_assets.subdirs),
-                "link_mode": self.shared_assets.link_mode,
-                "copy_new": self.shared_assets.copy_new,
-                "root": self.shared_assets.root,
-                "override_root": self.shared_assets.override_root,
+            RepeatableConf.PO_FILENAME.value: RepeatableFile.PO.value,
+            RepeatableConf.MISMATCH_FILENAME.value: RepeatableFile.MISMATCH.value,
+            PostBuildField.SEARCH_INDEX_FILENAME: SEARCH_INDEX_FILENAME,
+            PostBuildField.SHARED_ASSETS: {
+                SharedAssetsField.ENABLED: self.shared_assets.enabled,
+                SharedAssetsField.SUBDIRS: list(self.shared_assets.subdirs),
+                SharedAssetsField.LINK_MODE: self.shared_assets.link_mode,
+                SharedAssetsField.COPY_NEW: self.shared_assets.copy_new,
+                SharedAssetsField.ROOT: self.shared_assets.root,
+                SharedAssetsField.OVERRIDE_ROOT: self.shared_assets.override_root,
             },
         })
 
@@ -883,27 +1091,23 @@ class MultiLanguageBuildConfig:
         return tuple(dirs)
 
     def runtime_projection(self) -> dict[str, Any]:
+        uses_environment_git = self.live and self.environment_git
+        uses_authoritative_git = self.live and self.environment_git_authoritative
         return _sorted({
-            "live": self.live,
-            **({"environment_git": str(self.path_for_private_git_livehtml)} if self.live and self.environment_git else {}),
-            **({"environment_git_authoritative": True} if self.live and self.environment_git_authoritative else {}),
-            "jobs": self.jobs,
-            "verbose": self.verbose,
-            "no_intersphinx": self.no_intersphinx,
-            "server": {
-                "host": self.server.host,
-                "port": self.server.port,
-                "autobuild_base_port": self.server.autobuild_base_port,
-                "delay": self.server.delay,
-                "open_browser": self.server.open_browser,
-                "extra_serve_opts": list(self.server.extra_serve_opts),
+            RuntimeField.LIVE: self.live,
+            **({RuntimeField.ENVIRONMENT_GIT: str(self.path_for_private_git_livehtml)} if uses_environment_git else {}),
+            **({RuntimeField.ENVIRONMENT_GIT_AUTHORITATIVE: True} if uses_authoritative_git else {}),
+            RuntimeField.JOBS: self.jobs,
+            RuntimeField.VERBOSE: self.verbose,
+            RuntimeField.NO_INTERSPHINX: self.no_intersphinx,
+            # The ServerConfig fields, tuples as lists.
+            RuntimeField.SERVER: _jsonable(dataclasses.asdict(self.server)),
+            RuntimeField.TRANSLATION_LOGGING: {
+                RuntimeField.VERBOSE: self.translation.verbose,
+                RuntimeField.QUIET: self.translation.quiet,
             },
-            "translation_logging": {
-                "verbose": self.translation.verbose,
-                "quiet": self.translation.quiet,
-            },
-            "extra_watch_dirs": list(LIVE_WATCH_DIRS),
-            "ignore_patterns": [
+            RuntimeField.EXTRA_WATCH_DIRS: list(LIVE_WATCH_DIRS),
+            RuntimeField.IGNORE_PATTERNS: [
                 *AUTOBUILD_IGNORE_PATTERNS,
                 f"{self._rel(self.build_root)}/{I18N_SHARDS_DIRNAME}/*",
                 f"{self._rel(self.build_root)}/{TRANSLATION_CACHE_DIRNAME}/*",
@@ -942,23 +1146,23 @@ class MultiLanguageBuildConfig:
         env = self.sphinx_env_projection(code)
         html = self.sphinx_html_projection(code)
         post = self.post_build_projection()
-        shared = post["shared_assets"]
+        shared = post[PostBuildField.SHARED_ASSETS]
         return {
-            "language": env["language"],
-            "locale_dirs": list(env["locale_dirs"]),
-            "gettext_compact": env["gettext_compact"],
-            "html_use_opensearch": html["html_use_opensearch"],
-            "is_pilling_repeatable": self.pilling_repeatable,
-            "is_check_repeatable": post["check_repeatable"],
-            "repeatable_po_filename": post["repeatable_po_filename"],
-            "repeatable_mismatch_filename": post["repeatable_mismatch_filename"],
-            "shared_assets_enabled": shared["enabled"],
-            "shared_assets_subdirs": list(shared["subdirs"]),
-            "shared_assets_link_mode": shared["link_mode"],
-            "shared_assets_copy_new": shared["copy_new"],
-            "shared_assets_root": shared["root"],
-            "shared_assets_override_root": shared["override_root"],
-            "intersphinx_cache_limit": (
+            SphinxSetting.LANGUAGE: env[SphinxSetting.LANGUAGE],
+            SphinxSetting.LOCALE_DIRS: list(env[SphinxSetting.LOCALE_DIRS]),
+            SphinxSetting.GETTEXT_COMPACT: env[SphinxSetting.GETTEXT_COMPACT],
+            SphinxSetting.HTML_USE_OPENSEARCH: html[SphinxSetting.HTML_USE_OPENSEARCH],
+            RepeatableConf.IS_PILLING.value: self.pilling_repeatable,
+            RepeatableConf.IS_CHECK.value: post["check_repeatable"],
+            RepeatableConf.PO_FILENAME.value: post[RepeatableConf.PO_FILENAME],
+            RepeatableConf.MISMATCH_FILENAME.value: post[RepeatableConf.MISMATCH_FILENAME],
+            SphinxSetting.SHARED_ASSETS_ENABLED: shared[SharedAssetsField.ENABLED],
+            SphinxSetting.SHARED_ASSETS_SUBDIRS: list(shared[SharedAssetsField.SUBDIRS]),
+            SphinxSetting.SHARED_ASSETS_LINK_MODE: shared[SharedAssetsField.LINK_MODE],
+            SphinxSetting.SHARED_ASSETS_COPY_NEW: shared[SharedAssetsField.COPY_NEW],
+            SphinxSetting.SHARED_ASSETS_ROOT: shared[SharedAssetsField.ROOT],
+            SphinxSetting.SHARED_ASSETS_OVERRIDE_ROOT: shared[SharedAssetsField.OVERRIDE_ROOT],
+            SphinxSetting.INTERSPHINX_CACHE_LIMIT: (
                 INTERSPHINX_CACHE_LIMIT_OFFLINE
                 if self.no_intersphinx
                 else INTERSPHINX_CACHE_LIMIT_ONLINE
@@ -983,26 +1187,26 @@ class MultiLanguageBuildConfig:
     def _inputs(self) -> dict[str, Any]:
         """The constructor inputs, enough to rebuild an equal record."""
         return {
-            "languages": list(self.language_codes),
-            "available_languages": list(self.available_languages),
-            "build_root": self._rel(self.build_root),
-            "live": self.live,
-            "no_intersphinx": self.no_intersphinx,
+            ConfigInput.LANGUAGES: list(self.language_codes),
+            ConfigInput.AVAILABLE_LANGUAGES: list(self.available_languages),
+            ConfigInput.BUILD_ROOT: self._rel(self.build_root),
+            ConfigInput.LIVE: self.live,
+            ConfigInput.NO_INTERSPHINX: self.no_intersphinx,
             "check_repeatable": self.check_repeatable,
             "pilling_repeatable": self.pilling_repeatable,
-            "po_stats": {r.language: (list(r.po_stat) if r.po_stat else None) for r in self.languages},
-            "shared_assets": _jsonable(dataclasses.asdict(self.shared_assets)),
-            "translation": _jsonable(dataclasses.asdict(self.translation)),
-            "server": _jsonable(dataclasses.asdict(self.server)),
-            "jobs": self.jobs,
-            "builder": self.builder,
-            "verbose": self.verbose,
-            "domain": self.domain,
-            "environment_git": self.environment_git,
-            "environment_git_authoritative": self.environment_git_authoritative,
-            "path_for_private_git_livehtml": str(self.path_for_private_git_livehtml),
+            ConfigInput.PO_STATS: {r.language: (list(r.po_stat) if r.po_stat else None) for r in self.languages},
+            ConfigInput.SHARED_ASSETS: _jsonable(dataclasses.asdict(self.shared_assets)),
+            ConfigInput.TRANSLATION: _jsonable(dataclasses.asdict(self.translation)),
+            ConfigInput.SERVER: _jsonable(dataclasses.asdict(self.server)),
+            ConfigInput.JOBS: self.jobs,
+            ConfigInput.BUILDER: self.builder,
+            ConfigInput.VERBOSE: self.verbose,
+            ConfigInput.DOMAIN: self.domain,
+            ConfigInput.ENVIRONMENT_GIT: self.environment_git,
+            ConfigInput.ENVIRONMENT_GIT_AUTHORITATIVE: self.environment_git_authoritative,
+            ConfigInput.PATH_FOR_PRIVATE_GIT_LIVEHTML: str(self.path_for_private_git_livehtml),
             # Stored only in test mode, so production snapshots stay byte-identical.
-            **({"test_mode": True} if self.test_mode else {}),
+            **({ConfigInput.TEST_MODE: True} if self.test_mode else {}),
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -1011,37 +1215,37 @@ class MultiLanguageBuildConfig:
         for record in self.languages:
             code = record.language
             per_language[code] = {
-                "sphinx_env": self.sphinx_env_projection(code),
-                "sphinx_html": self.sphinx_html_projection(code),
-                "translation": self.translation_projection(code),
+                ProjectionName.SPHINX_ENV: self.sphinx_env_projection(code),
+                ProjectionName.SPHINX_HTML: self.sphinx_html_projection(code),
+                ProjectionName.TRANSLATION: self.translation_projection(code),
             }
             per_language_fp[code] = {
-                "sphinx_env": self.sphinx_env_fingerprint(code),
-                "sphinx_html": self.sphinx_html_fingerprint(code),
-                "translation": self.translation_fingerprint(code),
+                ProjectionName.SPHINX_ENV: self.sphinx_env_fingerprint(code),
+                ProjectionName.SPHINX_HTML: self.sphinx_html_fingerprint(code),
+                ProjectionName.TRANSLATION: self.translation_fingerprint(code),
             }
         return {
-            "schema": BUILD_CONFIG_SCHEMA_VERSION,
-            "project_root": self.project_root.as_posix(),
-            "inputs": self._inputs(),
-            "projections": {
-                "invocation": self.invocation_projection(),
-                "post_build": self.post_build_projection(),
-                "runtime": self.runtime_projection(),
-                "languages": per_language,
+            SnapshotKey.SCHEMA: BUILD_CONFIG_SCHEMA_VERSION,
+            SnapshotKey.PROJECT_ROOT: self.project_root.as_posix(),
+            SnapshotKey.INPUTS: self._inputs(),
+            SnapshotKey.PROJECTIONS: {
+                ProjectionName.INVOCATION: self.invocation_projection(),
+                ProjectionName.POST_BUILD: self.post_build_projection(),
+                ProjectionName.RUNTIME: self.runtime_projection(),
+                SnapshotKey.LANGUAGES: per_language,
             },
-            "fingerprints": {
-                "invocation": self.invocation_fingerprint(),
-                "post_build": self.post_build_fingerprint(),
-                "runtime": self.runtime_fingerprint(),
-                "languages": per_language_fp,
+            SnapshotKey.FINGERPRINTS: {
+                ProjectionName.INVOCATION: self.invocation_fingerprint(),
+                ProjectionName.POST_BUILD: self.post_build_fingerprint(),
+                ProjectionName.RUNTIME: self.runtime_fingerprint(),
+                SnapshotKey.LANGUAGES: per_language_fp,
             },
         }
 
     def to_json(self, path: str | os.PathLike[str] | None = None) -> Path:
         target = Path(path) if path is not None else self.snapshot_path
         target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_suffix(target.suffix + ".tmp")
+        tmp = target.with_suffix(target.suffix + TEMP_SUFFIX)
         tmp.write_text(
             json.dumps(self.snapshot(), indent=2, sort_keys=True, ensure_ascii=False) + "\n",
             encoding=FILE_ENCODING,
@@ -1055,21 +1259,24 @@ class MultiLanguageBuildConfig:
             data = json.loads(Path(path).read_text(encoding=FILE_ENCODING))
         except (OSError, ValueError) as exc:
             raise BuildConfigError(f"cannot read build config snapshot {path}: {exc}") from exc
-        if data.get("schema") != BUILD_CONFIG_SCHEMA_VERSION:
+        schema = data.get(SnapshotKey.SCHEMA)
+        if schema != BUILD_CONFIG_SCHEMA_VERSION:
             raise BuildConfigError(
-                f"build config snapshot {path} has schema {data.get('schema')!r}, "
+                f"build config snapshot {path} has schema {schema!r}, "
                 f"expected {BUILD_CONFIG_SCHEMA_VERSION}"
             )
-        inputs = dict(data["inputs"])
-        inputs.setdefault("test_mode", False)
-        available = inputs.pop("available_languages")
-        po_stats = {code: (tuple(v) if v else None) for code, v in inputs.pop("po_stats", {}).items()}
+        inputs = dict(data[SnapshotKey.INPUTS])
+        inputs.setdefault(ConfigInput.TEST_MODE, False)
+        available = inputs.pop(ConfigInput.AVAILABLE_LANGUAGES)
+        po_stats = {code: (tuple(v) if v else None) for code, v in inputs.pop(ConfigInput.PO_STATS, {}).items()}
+        shared_inputs = _tuplify(inputs.pop(ConfigInput.SHARED_ASSETS), SharedAssetsField.SUBDIRS)
+        server_inputs = _tuplify(inputs.pop(ConfigInput.SERVER), _SERVER_TUPLE_FIELD)
         return cls.from_inputs(
-            data["project_root"],
-            languages=inputs.pop("languages"),
-            shared_assets=SharedAssetsConfig(**_tuplify(inputs.pop("shared_assets"), "subdirs")),
-            translation=TranslationOptions(**inputs.pop("translation")),
-            server=ServerConfig(**_tuplify(inputs.pop("server"), "extra_serve_opts")),
+            data[SnapshotKey.PROJECT_ROOT],
+            languages=inputs.pop(ConfigInput.LANGUAGES),
+            shared_assets=SharedAssetsConfig(**shared_inputs),
+            translation=TranslationOptions(**inputs.pop(ConfigInput.TRANSLATION)),
+            server=ServerConfig(**server_inputs),
             _available_languages=available,
             _po_stats=po_stats or None,
             **inputs,
@@ -1091,18 +1298,19 @@ class MultiLanguageBuildConfig:
         ]
         for record in self.languages:
             head = f"Language {record.language}:"
+            indent = " " * _DESCRIBE_LABEL_WIDTH
             lines.append(
-                f"{head:<18}output {self._rel(record.output_dir)}   "
+                f"{head:<{_DESCRIBE_LABEL_WIDTH}}output {self._rel(record.output_dir)}   "
                 f"doctrees {self._rel(record.doctree_dir)}"
             )
             if record.is_translated:
-                lines.append(f"{'':<18}PO {self._rel(record.po_path)}")
+                lines.append(f"{indent}PO {self._rel(record.po_path)}")
                 lines.append(
-                    f"{'':<18}shards {self._rel(record.shard_lc_dir)}   "
+                    f"{indent}shards {self._rel(record.shard_lc_dir)}   "
                     f"cache {self._rel(record.cache_path)}"
                 )
             else:
-                lines.append(f"{'':<18}translations: none")
+                lines.append(f"{indent}translations: none")
         return "\n".join(lines)
 
 
@@ -1144,7 +1352,7 @@ def _flat(projection: Mapping[str, Any]) -> dict[str, Any]:
         value = projection[key]
         if isinstance(value, Mapping):
             for sub_key, sub_value in _flat(value).items():
-                flat[f"{key}.{sub_key}"] = sub_value
+                flat[f"{key}{_DIFF_KEY_SEPARATOR}{sub_key}"] = sub_value
         else:
             flat[key] = value
     return flat
@@ -1154,28 +1362,33 @@ def _diff_projection(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str
     flat_old, flat_new = _flat(old), _flat(new)
     changed: dict[str, tuple[Any, Any]] = {}
     for key in sorted(set(flat_old) | set(flat_new)):
-        before, after = flat_old.get(key, "<absent>"), flat_new.get(key, "<absent>")
+        before, after = flat_old.get(key, _ABSENT), flat_new.get(key, _ABSENT)
         if before != after:
             changed[key] = (before, after)
     return changed
 
 
+def _language_label(code: str, projection: ProjectionName) -> str:
+    """``"<code>.<projection>"``: the label of one language's projection in a diff."""
+    return f"{code}{_DIFF_KEY_SEPARATOR}{projection}"
+
+
 def diff_snapshots(old: Mapping[str, Any], new: Mapping[str, Any]) -> ConfigDiff:
     """Compare two ``snapshot()`` dicts projection by projection."""
     changed: dict[str, dict[str, tuple[Any, Any]]] = {}
-    old_p, new_p = old.get("projections", {}), new.get("projections", {})
+    old_p, new_p = old.get(SnapshotKey.PROJECTIONS, {}), new.get(SnapshotKey.PROJECTIONS, {})
     for name in _PROJECTION_ORDER:
         delta = _diff_projection(old_p.get(name, {}), new_p.get(name, {}))
         if delta:
             changed[name] = delta
-    old_langs, new_langs = old_p.get("languages", {}), new_p.get("languages", {})
+    old_langs, new_langs = old_p.get(SnapshotKey.LANGUAGES, {}), new_p.get(SnapshotKey.LANGUAGES, {})
     for code in new_langs:
         if code not in old_langs:
             continue
         for name in _LANGUAGE_PROJECTION_ORDER:
             delta = _diff_projection(old_langs[code].get(name, {}), new_langs[code].get(name, {}))
             if delta:
-                changed[f"{code}.{name}"] = delta
+                changed[_language_label(code, name)] = delta
     return ConfigDiff(
         changed=changed,
         added_languages=tuple(c for c in new_langs if c not in old_langs),
@@ -1195,16 +1408,16 @@ def format_diff(diff: ConfigDiff, languages: Sequence[str] = ()) -> str:
         lines.extend(f"    {field_name}: {before!r} -> {after!r}" for field_name, (before, after) in delta.items())
         return lines
 
-    lines = block("INVOCATION", "invocation")
+    lines = block("INVOCATION", ProjectionName.INVOCATION)
     seen_codes = list(languages) or list(diff.languages) or sorted(
-        {key.split(".", 1)[0] for key in diff.changed if "." in key}
+        {key.split(_DIFF_KEY_SEPARATOR, 1)[0] for key in diff.changed if _DIFF_KEY_SEPARATOR in key}
     )
     for code in seen_codes:
-        lines.extend(block(f"{code} ENV", f"{code}.sphinx_env"))
-        lines.extend(block(f"{code} HTML", f"{code}.sphinx_html"))
-        lines.extend(block(f"{code} TRANSLATION", f"{code}.translation"))
-    lines.extend(block("POST-BUILD", "post_build"))
-    lines.extend(block("RUNTIME", "runtime"))
+        lines.extend(block(f"{code} ENV", _language_label(code, ProjectionName.SPHINX_ENV)))
+        lines.extend(block(f"{code} HTML", _language_label(code, ProjectionName.SPHINX_HTML)))
+        lines.extend(block(f"{code} TRANSLATION", _language_label(code, ProjectionName.TRANSLATION)))
+    lines.extend(block("POST-BUILD", ProjectionName.POST_BUILD))
+    lines.extend(block("RUNTIME", ProjectionName.RUNTIME))
     if diff.added_languages:
         lines.append(f"languages added: {', '.join(diff.added_languages)}")
     if diff.removed_languages:

@@ -191,7 +191,9 @@ def test_a_reread_with_the_same_records_keeps_the_catalogue(project: Path):
     (project / "index.rst").write_text(text.replace("left untranslated", "left alone"), encoding="utf-8")
     app = _app(project, "vi", "vi", fresh=False)
     assert "index" in app.env.all_docs and _identity(outdir / "repeatable.po") == before
-    assert not getattr(app, "_repeatable_records_changed", False)
+    import repeatable_builder
+
+    assert not repeatable_builder._state(app).change
 
 
 def test_a_line_only_change_rewrites_the_catalogue(project: Path):

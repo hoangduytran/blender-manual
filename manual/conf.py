@@ -47,6 +47,7 @@ sys.path.insert(0, os.path.join(_ROOT, "tools"))
 # A bare `sphinx-build` with no launcher still works: the same resolver falls
 # back to the environment, so there is one interpretation of the inputs.
 from common.build_config import sphinx_config_for_this_process  # noqa: E402
+from common.constants import ManualExtension, RepeatableConf  # noqa: E402
 
 _build_config, _language_config, _sv = sphinx_config_for_this_process(
     os.environ, _ROOT
@@ -95,32 +96,33 @@ release = blender_version
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named "sphinx.ext.*") or your custom
 # ones.
+# The Manual's own extensions by name (``.value``: Sphinx pickles its config).
 extensions = [
-    "404",
-    "icons",
-    "i18n_shards",
-    "peertube",
-    "reference",
+    ManualExtension.NOT_FOUND.value,
+    ManualExtension.ICONS.value,
+    ManualExtension.I18N_SHARDS.value,
+    ManualExtension.PEERTUBE.value,
+    ManualExtension.REFERENCE.value,
     # Builds build/en/searchindex.pkl.gz from the doctree so the search overlay
     # works on the English (source) build, which has no .po file. No-op for
     # translated builds (they index from their PO via the watcher).
-    "search_index_builder",
+    ManualExtension.SEARCH_INDEX_BUILDER.value,
     # Translated-language counterpart of search_index_builder: extracts
     # allowlisted translated nodes as RepeatableRecord values, writes
     # build/<lang>/repeatable.po, and renders the terminal English
     # reading-hint as an .i18n-en-hint pill. No-op for the English/source build.
-    "repeatable_builder",
+    ManualExtension.REPEATABLE_BUILDER.value,
     # Centralises _static/_images under build/shared and references them per
     # language via symlink, so the ~250 MB image set is copied once instead of
     # per language. A language may override an asset by dropping a file under
     # locale/<lang>/_images or locale/<lang>/_static. See shared_assets.py.
-    "shared_assets",
+    ManualExtension.SHARED_ASSETS.value,
     # Fixes Sphinx's over-eager :kbd: splitting for translated text. Sphinx
     # splits on spaces, '-', '+', '^', which breaks Vietnamese key names like
     # 'Dấu Cộng (+) Bàn Số (NumpadPlus)' into per-word blocks. This extension
     # re-merges and re-splits at doctree-resolved using a smarter algorithm
     # that only breaks on top-level separators (not inside parentheses).
-    "kbd_fix",
+    ManualExtension.KBD_FIX.value,
     "sphinx.ext.mathjax",
     "sphinx.ext.todo",
 ]
@@ -257,11 +259,11 @@ sphinx_intl_command = "sphinx-intl"
 # Repeatable-record extension output filenames (build_files/extensions/
 # repeatable_builder.py).  The extension registers these as config values so
 # they are overridable here in one place.  Written to build/<lang>/.
-repeatable_po_filename = "repeatable.po"
+repeatable_po_filename = _sv[RepeatableConf.PO_FILENAME.value]
 # Plain-text report of misaligned reading-hints: bracketed hints close to, but
 # not exactly matching, their English source.  They are pilled "as written" and
 # listed here (with build warnings) so the translator can fix the source.
-repeatable_mismatch_filename = "repeatable_mismatch.txt"
+repeatable_mismatch_filename = _sv[RepeatableConf.MISMATCH_FILENAME.value]
 
 
 # -- Options for HTML output -------------------------------------------------
@@ -359,8 +361,8 @@ figure_language_filename = "{root}{ext}"
 #
 # The browser controls visual presentation. Sphinx accepts the historical
 # setting for compatibility with existing build configurations.
-is_check_repeatable = _sv["is_check_repeatable"]
-is_pilling_repeatable = _sv["is_pilling_repeatable"]
+is_check_repeatable = _sv[RepeatableConf.IS_CHECK.value]
+is_pilling_repeatable = _sv[RepeatableConf.IS_PILLING.value]
 
 # shared_assets extension: centralise _static/_images under <build root>/shared
 # and reference them per language via symlink (the ~250 MB image set is copied

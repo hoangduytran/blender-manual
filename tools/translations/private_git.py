@@ -21,8 +21,13 @@ import typing
 from common.durability import sync_directory, sync_fd
 
 
-ZERO = '0' * 40
-OID = re.compile(r'[0-9a-f]{40}')
+# Hex digits of a Git (SHA-1) object name.
+OID_LENGTH = 40
+ZERO = '0' * OID_LENGTH
+OID = re.compile(rf'[0-9a-f]{{{OID_LENGTH}}}')
+MS_PER_SECOND = 1000
+# Separators of compact JSON (no spaces).
+COMPACT_JSON_SEPARATORS = (',', ':')
 # Lock waits at least this long are logged (lock contention evidence).
 LOCK_WAIT_REPORT_MS = 10
 # Hex digits of the keys naming a checkout's or a build root's place.
@@ -38,7 +43,7 @@ OTHERS_WRITE_BITS = 0o022
 
 def canonical_json(value: object) -> bytes:
     """Deterministic JSON bytes (sorted keys, ASCII) for hashing and manifests."""
-    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(',', ':')).encode()
+    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=COMPACT_JSON_SEPARATORS).encode()
 
 
 def file_identity(folder: Path) -> list:
@@ -59,6 +64,13 @@ def fsync_path(path: Path | int | typing.IO, *, directory: bool = False) -> None
         os.close(fd)
 
 
+def _is_owned_and_protected(info: os.stat_result, *, is_expected_kind: bool, forbidden_bits: int) -> bool:
+    """Whether a file of the expected kind is owned by this user and has none of *forbidden_bits*."""
+    is_owned_by_user = info.st_uid == os.geteuid()
+    has_forbidden_bits = bool(info.st_mode & forbidden_bits)
+    return is_expected_kind and is_owned_by_user and not has_forbidden_bits
+
+
 def owned_directory(path: Path, *, create: bool = False, private: bool = False) -> None:
     """Require (or create) a real directory owned by this user, not writable by others."""
     if create:
@@ -68,14 +80,17 @@ def owned_directory(path: Path, *, create: bool = False, private: bool = False) 
             pass
     info = path.lstat()
     forbidden = PRIVATE_BITS if private else OTHERS_WRITE_BITS
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & forbidden:
+    if not _is_owned_and_protected(info, is_expected_kind=stat.S_ISDIR(info.st_mode), forbidden_bits=forbidden):
         raise ValueError(f'Expected an owned, protected directory: {path}')
 
 
 def create_owned_parents(path: Path) -> None:
     """Create the missing folders above *path*, each owned and synced into its parent."""
     missing = []
-    while not path.exists() and not path.is_symlink():
+    def is_missing(candidate: Path) -> bool:
+        return not candidate.exists() and not candidate.is_symlink()
+
+    while is_missing(path):
         missing.append(path)
         path = path.parent
     for folder in reversed(missing):
@@ -87,7 +102,7 @@ def timed_flock(handle: int | typing.IO, mode: int, label: str) -> float:
     """``flock`` *handle*; log the wait when it reaches :data:`LOCK_WAIT_REPORT_MS`."""
     started = time.perf_counter()
     fcntl.flock(handle, mode)
-    waited = (time.perf_counter() - started) * 1000
+    waited = (time.perf_counter() - started) * MS_PER_SECOND
     if waited >= LOCK_WAIT_REPORT_MS:
         kind = 'exclusive' if mode & fcntl.LOCK_EX else 'shared'
         print(f'MIHR repository lock wait {label} {kind} {waited:.1f} ms', flush=True)
@@ -109,7 +124,9 @@ def owned_lock(path: Path, mode: int, label: str | None = None) -> Iterator[None
     fd = os.open(path, os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, PRIVATE_FILE_MODE)
     with os.fdopen(fd, 'rb') as handle:
         info = os.fstat(handle.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & PRIVATE_BITS:
+        is_private_regular_file = _is_owned_and_protected(info, is_expected_kind=stat.S_ISREG(info.st_mode),
+                                                          forbidden_bits=PRIVATE_BITS)
+        if not is_private_regular_file:
             raise ValueError(f'Unsafe MIHR lock file: {path}')
         timed_flock(handle, mode, label or Path(path).name)
         yield

@@ -14,16 +14,70 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
-from resources.images import atomic_copy, inventory, signature
-from resources.generated_assets import language_codes, GENERATED
-from resources.static_assets import collect, package_roots, validate_names, real_dir, reconcile, link_tree
+from enum import StrEnum
+from resources.images import atomic_copy, inventory, is_unsafe_file_entry, signature
+from resources.generated_assets import language_codes, GENERATED, is_marked_dir
+from resources.static_assets import (
+    THEME_STATIC_SOURCE, collect, package_roots, validate_names, real_dir, reconcile, link_tree,
+)
 from resources.legacy_preparation import sync_shared, load_manifest, save_manifest, image_links
+from resources.resource_names import (
+    DEFAULT_FIXTURE_LANGUAGES, IMAGES_DIR, JSON_INDENT, LOCK_FILE_MODE, LOCK_FILENAME, MANUAL_IMAGES_DIR,
+    PREPARED_OVERRIDES_FILENAME, STATIC_DIR, DIRECT_COMMON_FILENAME, TEMPLATE_SUFFIXES, resource_key,
+    shared_manifest_filename, split_languages,
+)
 from common.build_config import project_layout
+from common.constants import DEFAULT_LANGUAGE, LOCALE_DIR, RST_SOURCE_DIR, SHARED_ASSETS_DIRNAME
 
 ROOT = 'build-resource-preview-independent'
 MARKER = '.resource-only-v1'
 ACTUAL_MANIFEST = '.actual-static.json'
 ACTUAL_GENERATED = GENERATED | {'pygments_dark.css', '_stemmer.js'}
+STEMMER_SOURCE_DIR = 'non-minified-js'
+STEMMER_GLOB = '*-stemmer.js'
+REFRESHABLE_STATIC_SUFFIXES = frozenset({'.css', '.js'})
+SHARED_PUBLICATION_PREFIX = '.shared-publication-'
+PUBLICATION_PREFIX = 'existing-'          # report 'publication': existing-images / existing-static
+# Top-level checkout trees a managed build root must never overlap.
+PROTECTED_TREES = (RST_SOURCE_DIR, LOCALE_DIR, 'build_files', 'tools', 'tests')
+TESTS_TREE = 'tests'
+SIGNATURE_FIELDS = 5                      # images.signature(): dev, ino, size, mtime_ns, ctime_ns
+SIGNATURE_IDENTITY_FIELDS = 2             # dev, ino: the same file, possibly edited
+
+
+class ActualManifestKey(StrEnum):
+    """Keys of a language's ``.actual-static.json`` generated-asset record."""
+
+    NAMES = 'names'
+    KEY = 'key'
+    FILES = 'files'
+    REFERENCE = 'reference'
+
+
+class GeneratedStaticReport(StrEnum):
+    """Keys of one language's generated-asset result inside ``generated_static``."""
+
+    INITIALIZATIONS = 'initializations'
+    GENERATED_WRITES = 'generated_writes'
+    FILES = 'files'
+    PHYSICAL_PATHS_SKIPPED = 'physical_paths_skipped'
+    REFERENCE = 'reference'
+    WORKER = 'worker'
+
+
+class PreparationReport(StrEnum):
+    """Report keys that callers of :func:`prepare` and the shared refreshers read."""
+
+    PRODUCER = 'producer'
+    LANGUAGES = 'languages'
+    SPHINX_BUILD_CALLS = 'sphinx_build_calls'
+    SHARED = 'shared'
+    PER_LANGUAGE = 'per_language'
+    RELOAD_LANGUAGES = 'reload_languages'
+    PUBLICATION = 'publication'
+    GENERATED_STATIC = 'generated_static'
+    SPHINX_INVOCATIONS = 'sphinx_invocations'
+    SECONDS = 'seconds'
 
 
 @cache
@@ -33,7 +87,7 @@ def native_stemmers():
     if spec is None or spec.origin is None:
         return ()
     search_dir = Path(spec.origin).parent
-    return tuple(sorted((search_dir / 'non-minified-js').glob('*-stemmer.js')))
+    return tuple(sorted((search_dir / STEMMER_SOURCE_DIR).glob(STEMMER_GLOB)))
 
 
 def generated_names():
@@ -57,30 +111,34 @@ def managed_root(repo, requested=None):
         steps = root.relative_to(repo).parts
     except ValueError:
         steps = ()
-    protected = {repo/'manual', repo/'locale', repo/'build_files', repo/'tools', repo/'tests',
-                 layout.source_dir, layout.locale_root}
+    tests = repo / TESTS_TREE
+    protected = {*(repo / tree for tree in PROTECTED_TREES), layout.source_dir, layout.locale_root}
+    # Test mode nests its root under tests/, so tests/ itself is not protected there.
+    guarded = [q for q in protected if not (layout.test_mode and q == tests)]
     chain = [repo.joinpath(*steps[:i]) for i in range(1, len(steps) + 1)]
-    if (not steps or '..' in steps or (len(steps) > 1 and not layout.test_mode)
-            or any(part.startswith('.') for part in steps) or any(p.is_symlink() for p in chain)
-            or any(root == q or q.is_relative_to(root) or root.is_relative_to(q)
-                   for q in protected if not (layout.test_mode and q == repo/'tests'))
-            or (layout.test_mode and root == repo/'tests')):
+    is_nesting_allowed = len(steps) <= 1 or layout.test_mode
+    has_safe_steps = (bool(steps) and '..' not in steps and is_nesting_allowed
+                      and not any(part.startswith('.') for part in steps)
+                      and not any(p.is_symlink() for p in chain))
+    overlaps_protected = any(root == q or q.is_relative_to(root) or root.is_relative_to(q) for q in guarded)
+    is_tests_tree = layout.test_mode and root == tests
+    if not has_safe_steps or overlaps_protected or is_tests_tree:
         raise ValueError(f'Invalid managed build root: {root}')
-    marker = root / MARKER
-    if root.exists() and (not root.is_dir() or not marker.is_file() or marker.is_symlink()):
+    if root.exists() and not is_marked_dir(root, MARKER):
         raise ValueError(f'Refusing unmarked managed build root: {root}')
     return root
 
 
 def owned_generated(out):
     record = load_manifest(out/ACTUAL_MANIFEST)
-    names = record.get('names', [])
+    names = record.get(ActualManifestKey.NAMES, [])
     allowed = generated_names()
-    if not isinstance(names, list) or not all(isinstance(n, str) and n in allowed for n in names):
+    is_owned_name_list = isinstance(names, list) and all(isinstance(n, str) and n in allowed for n in names)
+    if not is_owned_name_list:
         raise ValueError(f'Invalid generated ownership: {out}')
     for name in names:
-        p = out/'_static'/name
-        if p.is_symlink() or (p.exists() and not p.is_file()):
+        p = out/STATIC_DIR/name
+        if is_unsafe_file_entry(p):
             raise ValueError(f'Unsafe generated asset: {p}')
     return set(names)
 
@@ -88,7 +146,7 @@ def owned_generated(out):
 def override_inventory(repo, code, kind):
     """Support both historical locale image directory spellings, never merge collisions."""
     sources = {}
-    for name in (('_images','images') if kind=='_images' else (kind,)):
+    for name in ((IMAGES_DIR, MANUAL_IMAGES_DIR) if kind == IMAGES_DIR else (kind,)):
         src = project_layout(repo).locale_root/code/name
         if any(p.is_symlink() for p in (src,src.parent,src.parent.parent)):
             raise ValueError(f'Linked override root: {src}')
@@ -104,36 +162,38 @@ def _verify_shared_files(directory, sources, manifest):
         raise ValueError(f'English shared resource inventory is missing or out of date: {directory}')
     for name, source in sources.items():
         path = directory / name
-        if (not path.is_file() or path.resolve() != path
-                or [signature(source), signature(path)] != manifest[name]):
+        is_current_copy = (path.is_file() and path.resolve() == path
+                           and [signature(source), signature(path)] == manifest[name])
+        if not is_current_copy:
             raise ValueError(f'English shared resource is missing or out of date: {path}')
     return dict(files=len(manifest), copied=0, reused=len(manifest), removed=0)
 
 
 def refresh_shared_images(repo, root, codes, paths):
     """Publish a content-only edit to an existing shared image."""
-    return _refresh_shared(repo, root, codes, paths, project_layout(repo).source_dir/'images', '_images')
+    return _refresh_shared(repo, root, codes, paths, project_layout(repo).source_dir/MANUAL_IMAGES_DIR, IMAGES_DIR)
 
 
 def refresh_shared_static(repo, root, codes, paths):
     """Publish existing shared CSS or JavaScript without reconciling resource trees."""
-    if any(path.suffix.lower() not in {'.css', '.js'} for path in paths):
+    if any(path.suffix.lower() not in REFRESHABLE_STATIC_SUFFIXES for path in paths):
         return None
-    return _refresh_shared(repo, root, codes, paths, repo/'build_files'/'theme', '_static')
+    return _refresh_shared(repo, root, codes, paths, repo.joinpath(*THEME_STATIC_SOURCE), STATIC_DIR)
 
 
 def _refresh_shared(repo, root, codes, paths, source_root, kind):
     # A changed inode or a stale destination takes the full reconciliation path.
     root = managed_root(repo, root)
-    shared = root / 'shared' / kind
-    if not paths or any(not source.is_relative_to(source_root) for source in paths):
+    shared = root / SHARED_ASSETS_DIRNAME / kind
+    are_sources_under_root = all(source.is_relative_to(source_root) for source in paths)
+    if not paths or not are_sources_under_root:
         return None
-    with os.fdopen(os.open(root / '.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'a') as lock:
+    with os.fdopen(os.open(root / LOCK_FILENAME, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, LOCK_FILE_MODE), 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         managed_root(repo, root)
         if shared.resolve() != shared or not shared.is_dir():
             return None
-        manifest = root / ('.'+kind[1:]+'.json')
+        manifest = root / shared_manifest_filename(kind)
         try:
             old = load_manifest(manifest)
             if not isinstance(old, dict):
@@ -141,28 +201,30 @@ def _refresh_shared(repo, root, codes, paths, source_root, kind):
             updates = {}
             seen = set()
             for source in sorted(paths):
-                name = source.name if kind == '_images' else source.relative_to(source_root).as_posix()
-                if name in seen or source.resolve() != source or not source.is_file():
+                name = source.name if kind == IMAGES_DIR else source.relative_to(source_root).as_posix()
+                is_real_new_source = name not in seen and source.resolve() == source and source.is_file()
+                if not is_real_new_source:
                     return None
                 seen.add(name)
                 destination = shared / name
                 record = old.get(name)
-                if (not isinstance(record, list) or len(record) != 2
-                        or not all(isinstance(sig, list) and len(sig) == 5
-                                   and all(type(value) is int for value in sig) for sig in record)
-                        or destination.resolve() != destination or not destination.is_file()):
+                is_real_destination = destination.resolve() == destination and destination.is_file()
+                if not _is_signature_pair(record) or not is_real_destination:
                     return None
+                recorded_source, published = record
                 source_signature = signature(source)
-                if source_signature[:2] != record[0][:2] or signature(destination) != record[1]:
+                is_same_source_file = (source_signature[:SIGNATURE_IDENTITY_FIELDS]
+                                       == recorded_source[:SIGNATURE_IDENTITY_FIELDS])
+                if not is_same_source_file or signature(destination) != published:
                     return None
-                if source_signature != record[0]:
+                if source_signature != recorded_source:
                     updates[name] = source, destination, source_signature
             reload_languages = []
             for code in codes:
                 out = root / code
                 if out.is_symlink():
                     return None
-                overrides = load_manifest(out / '.prepared-overrides.json')[kind]
+                overrides = load_manifest(out / PREPARED_OVERRIDES_FILENAME)[kind]
                 if not isinstance(overrides, dict):
                     return None
                 if updates.keys() - overrides.keys():
@@ -173,7 +235,7 @@ def _refresh_shared(repo, root, codes, paths, source_root, kind):
         if updates:
             # An interrupted copy may leave scratch data, but never an unowned
             # file in the published tree. The stale receipt forces reconciliation.
-            with TemporaryDirectory(dir=root, prefix='.shared-publication-') as scratch:
+            with TemporaryDirectory(dir=root, prefix=SHARED_PUBLICATION_PREFIX) as scratch:
                 for name, (source, destination, source_signature) in updates.items():
                     atomic_copy(source, destination, scratch=Path(scratch))
                     if signature(source) != source_signature:
@@ -181,12 +243,21 @@ def _refresh_shared(repo, root, codes, paths, source_root, kind):
                     new[name] = [source_signature, signature(destination)]
             save_manifest(manifest, old, new)
     return {
-        'producer': 'en', 'languages': list(codes), 'sphinx_build_calls': 0,
-        'shared': {kind: {'files': len(old), 'copied': len(updates),
-                          'reused': len(old) - len(updates), 'removed': 0}},
-        'per_language': {}, 'reload_languages': reload_languages,
-        'publication': 'existing-' + kind[1:],
+        PreparationReport.PRODUCER: DEFAULT_LANGUAGE, PreparationReport.LANGUAGES: list(codes),
+        PreparationReport.SPHINX_BUILD_CALLS: 0,
+        PreparationReport.SHARED: {kind: {'files': len(old), 'copied': len(updates),
+                                          'reused': len(old) - len(updates), 'removed': 0}},
+        PreparationReport.PER_LANGUAGE: {}, PreparationReport.RELOAD_LANGUAGES: reload_languages,
+        PreparationReport.PUBLICATION: PUBLICATION_PREFIX + kind.removeprefix('_'),
     }
+
+
+def _is_signature_pair(record):
+    """A manifest entry: ``[source signature, published signature]``, each five integers."""
+    if not isinstance(record, list) or len(record) != 2:
+        return False
+    return all(isinstance(sig, list) and len(sig) == SIGNATURE_FIELDS
+               and all(type(value) is int for value in sig) for sig in record)
 
 
 def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=False,
@@ -196,54 +267,61 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
     root = managed_root(repo, build_root)
     codes = language_codes(languages)
     marker = root / MARKER
-    if root.is_symlink() or (root.exists() and (not root.is_dir() or not marker.is_file() or marker.is_symlink())):
+    if root.is_symlink() or (root.exists() and not is_marked_dir(root, MARKER)):
         raise ValueError(f'Refusing unmarked or linked resource root: {root}')
     if shared_readonly and not marker.is_file():
         raise ValueError('Prepare the shared resources before rendering a translated language')
     source_dir = project_layout(repo).source_dir
-    for source in (source_dir, source_dir/'images', repo/'build_files', repo/'build_files/theme'):
+    theme = repo.joinpath(*THEME_STATIC_SOURCE)
+    for source in (source_dir, source_dir/MANUAL_IMAGES_DIR, theme.parent, theme):
         if source.is_symlink():
             raise ValueError(f'Linked project source root: {source}')
-    images = inventory(project_layout(repo).source_dir/'images', flatten=True)
+    images = inventory(project_layout(repo).source_dir/MANUAL_IMAGES_DIR, flatten=True)
     if not images:
         raise ValueError('No source images')
-    static = collect([*(package_roots() if roots is None else roots), repo/'build_files/theme'])
+    static = collect([*(package_roots() if roots is None else roots), theme])
     generated = {name.casefold() for name in generated_names()}
-    if any(n.split('/')[0].casefold() in generated for n in static):
+
+    def is_generated_name(name):
+        return name.split('/')[0].casefold() in generated
+
+    if any(is_generated_name(n) for n in static):
         raise ValueError('Physical static source conflicts with generated ownership')
-    sources = {'_images':images, '_static':static}
+    sources = {IMAGES_DIR: images, STATIC_DIR: static}
     overrides = {}
     # Validate ALL inventories before publishing; do not follow locale-root links.
     for code in codes:
         overrides[code] = {}
         for kind, common in sources.items():
             own = override_inventory(repo,code,kind)
-            if kind=='_images' and any('/' in n for n in own):
+            if kind == IMAGES_DIR and any('/' in n for n in own):
                 raise ValueError('Nested image override requires explicit mapping')
-            if kind=='_static' and any(n.split('/')[0].casefold() in generated or n.endswith(('.jinja','_t')) for n in own):
+            has_generated_override = any(is_generated_name(n) or n.endswith(TEMPLATE_SUFFIXES) for n in own)
+            if kind == STATIC_DIR and has_generated_override:
                 raise ValueError('Generated/template override is not supported')
             validate_names({**common, **own})
             overrides[code][kind] = own
     if not root.exists():
         root.mkdir(); marker.touch()
-    fd = os.open(root/'.lock', os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
+    fd = os.open(root/LOCK_FILENAME, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, LOCK_FILE_MODE)
     with os.fdopen(fd,'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if root.is_symlink() or not marker.is_file() or marker.is_symlink():
+        if root.is_symlink() or not is_marked_dir(root, MARKER):
             raise ValueError('Resource marker changed')
         layout = root / STABLE_LAYOUT
-        if layout.is_symlink() or (layout.exists() and not layout.is_file()):
+        if is_unsafe_file_entry(layout):
             raise ValueError('Invalid image layout marker')
         if stable_layout and not layout.exists():
             layout.touch()
-        report = dict(languages=codes, producer='en', shared={}, per_language={},
+        report = dict(languages=codes, producer=DEFAULT_LANGUAGE, shared={}, per_language={},
                       manual_rst_read=0, manual_html_written=0, sphinx_invocations=0,
                       generated_static='deferred; actual-config generation not enabled')
+        shared_root = root/SHARED_ASSETS_DIRNAME
         if not shared_readonly:
-            real_dir(root/'shared')
+            real_dir(shared_root)
         # English alone updates both canonical trees. Foreign consumers start afterwards.
         for kind, common in sources.items():
-            manifest = root/('.'+kind[1:]+'.json')
+            manifest = root/shared_manifest_filename(kind)
             try:
                 old = load_manifest(manifest)
             except (json.JSONDecodeError, UnicodeError):
@@ -255,11 +333,11 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
                     raise ValueError(f'Invalid shared resource manifest: {manifest}')
                 old = {}
             if shared_readonly:
-                stats = _verify_shared_files(root/'shared'/kind, common, old)
+                stats = _verify_shared_files(shared_root/kind, common, old)
             else:
-                new, stats = sync_shared(root/'shared'/kind, common, old)
+                new, stats = sync_shared(shared_root/kind, common, old)
                 save_manifest(manifest,old,new)
-            report['shared'][kind] = stats
+            report[PreparationReport.SHARED][kind] = stats
         for code in (codes[1:] if shared_readonly else codes):
             out = root/code
             real_dir(out)
@@ -269,14 +347,14 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
             for kind, common in sources.items():
                 own = overrides[code][kind]
                 dst = out/kind
-                shared = root/'shared'/kind
-                if code=='en':
+                shared = shared_root/kind
+                if code == DEFAULT_LANGUAGE:
                     # Common resources are addressed directly. Explicit EN overrides
                     # remain local links to the source, never links to shared.
                     real_dir(dst)
-                    links += reconcile(dst, link_tree(shared, {}, own), preserve=owned if kind=='_static' else ())
-                    direct.extend(kind+'/'+n for n in common if n not in own)
-                elif kind=='_images':
+                    links += reconcile(dst, link_tree(shared, {}, own), preserve=owned if kind == STATIC_DIR else ())
+                    direct.extend(resource_key(kind, n) for n in common if n not in own)
+                elif kind == IMAGES_DIR:
                     # Stage 6 chooses persistent per-file links once, so adding
                     # the first override does not replace thousands of links.
                     if layout.is_file():
@@ -299,32 +377,34 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
                     else:
                         tree=link_tree(shared,common,own)
                     links += reconcile(dst, tree, preserve=owned)
-            override_record = out / '.prepared-overrides.json'
+            override_record = out / PREPARED_OVERRIDES_FILENAME
             save_manifest(override_record, load_manifest(override_record), {
                 kind: {name: str(path) for name, path in overrides[code][kind].items()}
                 for kind in sources
             })
-            path = out/'.direct-common.json'
+            path = out/DIRECT_COMMON_FILENAME
             previous = load_manifest(path)
             save_manifest(path,previous,sorted(direct))
-            report['per_language'][code] = dict(links_changed=links, shared_copies=0,
+            report[PreparationReport.PER_LANGUAGE][code] = dict(links_changed=links, shared_copies=0,
                 direct_common=len(direct), overrides=sum(map(len,overrides[code].values())))
             if after_language is not None:
-                if not isinstance(report['generated_static'], dict):
-                    report['generated_static'] = {}
-                report['generated_static'][code] = after_language(repo, root, code, static)
-                report['sphinx_invocations'] += report['generated_static'][code]['initializations']
-        report['seconds'] = round(perf_counter()-started,3)
+                generated_static = report[PreparationReport.GENERATED_STATIC]
+                if not isinstance(generated_static, dict):
+                    generated_static = report[PreparationReport.GENERATED_STATIC] = {}
+                generated_static[code] = after_language(repo, root, code, static)
+                report[PreparationReport.SPHINX_INVOCATIONS] += generated_static[code][
+                    GeneratedStaticReport.INITIALIZATIONS]
+        report[PreparationReport.SECONDS] = round(perf_counter()-started,3)
         return report
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--languages',default='en,vi')
+    parser.add_argument('--languages',default=DEFAULT_FIXTURE_LANGUAGES)
     args=parser.parse_args()
     repo=Path(__file__).resolve().parents[2]
     from livehtml.watcher import session
     with session(repo):
-        print(json.dumps(prepare(repo,args.languages.replace(',',' ').split()),indent=2))
+        print(json.dumps(prepare(repo,split_languages(args.languages)),indent=JSON_INDENT))
 
 if __name__=='__main__': main()

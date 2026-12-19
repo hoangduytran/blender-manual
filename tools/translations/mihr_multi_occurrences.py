@@ -7,7 +7,7 @@ import os
 from docutils import nodes
 from sphinx.util.nodes import extract_messages
 
-from common.constants import ENV_MIHR_MARKERS
+from common.constants import ENV_FLAG_ON, ENV_MIHR_MARKERS
 from translations.mihr_fragment import FragmentUpdate
 from translations.mihr_parse import occurrence_copy, parsed_once
 from translations.mihr_paragraph_group import (
@@ -17,8 +17,15 @@ from translations.mihr_paragraph_group import (
 )
 
 
+# Source files whose paragraphs a translation may change in place.
+_PARAGRAPH_SOURCE_SUFFIXES = ('.rst', '.frag', '.inc', '.txt')
+_TRANSLATED = 'translated'
+# A stored occurrence row: [source, line, before_text, start, end].
+_OCCURRENCE_ROW_FIELDS = 5
+
+
 def _markers():
-    return os.environ.get(ENV_MIHR_MARKERS) == '1'
+    return os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON
 
 
 def _eligible(node, source):
@@ -39,7 +46,7 @@ def _occurrences(tree, source_root, sources, identities=None):
             rejected.add(identity)
             continue
         relative = source.relative_to(source_root).as_posix()
-        if (relative not in sources or not relative.endswith(('.rst', '.frag', '.inc', '.txt'))
+        if (relative not in sources or not relative.endswith(_PARAGRAPH_SOURCE_SUFFIXES)
                 or not _eligible(node, source)):
             rejected.add(identity)
             continue
@@ -52,7 +59,7 @@ def capture_occurrences(tree, source_root, sources):
     return {identity: [[source, line] for source, line, _ in rows]
             for identity, rows in _occurrences(tree, source_root, sources).items()
             if all(source_message(node) == identity or _markers() and has_inline(node)
-                   and node.get('translated') is not True
+                   and node.get(_TRANSLATED) is not True
                    and node.rawsource.replace('\n', ' ').strip() == identity for _, _, node in rows)}
 
 
@@ -86,7 +93,7 @@ def native_occurrences(builder, tree, source_root, sources, captured, body, page
     occurrences = _occurrences(tree, source_root, sources, captured)
     eligible = {identity for identity, rows in occurrences.items()
                 if [[source, line] for source, line, _ in rows] == captured[identity]
-                and all(node.get('translated') is True and is_message(node.astext())
+                and all(node.get(_TRANSLATED) is True and is_message(node.astext())
                         for _, _, node in rows)}
     by_node = {id(node): (source, line) for identity in eligible
                for source, line, node in occurrences[identity]}
@@ -161,7 +168,7 @@ def marker_occurrences(builder, doc, source_root, sources, captured, body, page,
     for identity, found in occurrences.items():
         rows = [(source, line, node, read[id(node)]) for source, line, node in found]
         if ([[source, line] for source, line, _, _ in rows] != captured[identity]
-                or not all(node.get('translated') is True and is_message(text) for _, _, node, text in rows)):
+                or not all(node.get(_TRANSLATED) is True and is_message(text) for _, _, node, text in rows)):
             continue
         tokens[identity] = [(source, line, text,
                              transaction.mark(node, Occurrence(language, doc, identity, ordinal)))
@@ -230,7 +237,7 @@ def bind_published(builder, doc, source_root, sources, page, prefer=()):
     tree = builder.env.get_doctree(doc)
     captured = {identity: [[source, line] for source, line, _ in rows]
                 for identity, rows in _occurrences(tree, source_root, sources).items()
-                if all(node.get('translated') is True for _, _, node in rows)}
+                if all(node.get(_TRANSLATED) is True for _, _, node in rows)}
     return marker_occurrences(builder, doc, source_root, sources, captured, None, page, prefer)
 
 
@@ -244,7 +251,7 @@ def _valid_table(table, sources):
         count += len(rows)
         if count > MAX_PARAGRAPHS:
             return False
-        if not all(isinstance(row, list) and len(row) == 5 and isinstance(row[0], str)
+        if not all(isinstance(row, list) and len(row) == _OCCURRENCE_ROW_FIELDS and isinstance(row[0], str)
                    and row[0] in sources and type(row[1]) is int and is_message(row[2])
                    and type(row[3]) is int and type(row[4]) is int for row in rows):
             return False
@@ -364,7 +371,7 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
             before_text = expected[0][2] if expected and isinstance(expected[0], list) else None
             if (patch is None or before_text is None
                     or any([source, line, before_text] != row[:3] or node.astext() != before_text
-                           or node.get('translated') is not True
+                           or node.get(_TRANSLATED) is not True
                            for (source, line, node), row in zip(occurrences, expected, strict=True))):
                 return None
             patches[identity] = patch

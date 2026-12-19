@@ -10,6 +10,8 @@ live in ``repeatable_builder``.
 
 from __future__ import annotations
 
+from enum import StrEnum
+
 import re
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
@@ -31,10 +33,8 @@ from common.constants import (  # type: ignore[import-not-found]
     HINT_BRACKET_PAIRS,
     HINT_NEAR_MISS_RATIO,
     HintSide,
-    PO_LOCATION_UP_PREFIX,
-    REPEATABLE_NODE_COMMENT_PREFIX,
     REPEATABLE_NODE_TAGNAMES,
-    REPEATABLE_PO_DOMAIN,
+    REPEATABLE_PO_FORMAT,
     RepeatableTag,
     SENTENCE_TERMINATOR,
     SOURCE_LINE_UNKNOWN,
@@ -42,6 +42,19 @@ from common.constants import (  # type: ignore[import-not-found]
 
 # docutils marks a translated node with node['translated'] == True.
 TRANSLATED_FLAG = "translated"
+
+_NOT_FOUND = -1            # str.find / rfind: no match
+# A bracket shorter than this (normalised) is too short to stand for part of a msgid.
+_MIN_FRAGMENT_CHARS = 4
+
+
+class _ToctreeKey(StrEnum):
+    """Attributes Sphinx keeps on an ``addnodes.toctree`` node."""
+
+    RAW_CAPTION = "rawcaption"
+    CAPTION = "caption"
+    RAW_ENTRIES = "rawentries"
+    ENTRIES = "entries"
 
 # Babel Catalog.add() uses None for "no message context".
 NO_MSGCTXT = None
@@ -218,7 +231,8 @@ def _is_inside_outer_group(text: str, start: int, end: int) -> bool:
     for open_char, close_char in HINT_BRACKET_PAIRS:
         outer_open = text.rfind(open_char, 0, start)
         outer_close = text.find(close_char, end)
-        if outer_open != -1 and outer_close != -1:
+        is_enclosed = outer_open != _NOT_FOUND and outer_close != _NOT_FOUND
+        if is_enclosed:
             return True
     return False
 
@@ -240,7 +254,8 @@ def _iter_hint_groups(text: str) -> Iterator[_HintGroup]:
             is_enclosed = _is_inside_outer_group(text, open_index, close_index + 1)
             lead = text[:open_index]
             has_valid_parts = bool(bracket.strip()) and bool(lead.strip())
-            if not is_nested and not is_enclosed and has_valid_parts:
+            is_terminal_group = not is_nested and not is_enclosed and has_valid_parts
+            if is_terminal_group:
                 groups.append(
                     _HintGroup(
                         lead=lead,
@@ -281,7 +296,7 @@ def _msgid_fragment(part: str, msgid: str) -> "str | None":
     as ``[User Preferences]`` before another inline node.
     """
     part_norm = normalized(part)
-    if len(part_norm) < 4:
+    if len(part_norm) < _MIN_FRAGMENT_CHARS:
         return None
     msgid_norm = normalized(msgid)
     words = part_norm.split()
@@ -328,7 +343,8 @@ def _exact_group_hint(group: _HintGroup, msgid: str) -> "TerminalHint | None":
             source=msgid,
         )
     source_fragment = _msgid_fragment(group.bracket, msgid)
-    if source_fragment is not None and matches_msgid(group.bracket, source_fragment):
+    is_fragment_match = source_fragment is not None and matches_msgid(group.bracket, source_fragment)
+    if is_fragment_match:
         return TerminalHint(
             lead=group.lead,
             bracket=group.bracket,
@@ -349,7 +365,8 @@ def _near_miss_group_hint(
     lead_ratio = (
         0.0 if _contains_delimiter(group.lead) else similarity(group.lead, msgid)
     )
-    if bracket_ratio >= lead_ratio and bracket_ratio >= near_miss_ratio:
+    is_bracket_near_miss = bracket_ratio >= lead_ratio and bracket_ratio >= near_miss_ratio
+    if is_bracket_near_miss:
         return TerminalHint(
             lead=group.lead,
             bracket=group.bracket,
@@ -358,7 +375,8 @@ def _near_miss_group_hint(
             source=msgid,
             exact=False,
         )
-    if lead_ratio > bracket_ratio and lead_ratio >= near_miss_ratio:
+    is_lead_near_miss = lead_ratio > bracket_ratio and lead_ratio >= near_miss_ratio
+    if is_lead_near_miss:
         return TerminalHint(
             lead=group.lead,
             bracket=group.bracket,
@@ -441,7 +459,8 @@ def classify_hint_mismatch(
     exactly those hints that were pilled "as written" despite not matching.
     """
     hint = classify_terminal_hint(text, msgid, near_miss_ratio)
-    if hint is None or hint.exact:
+    is_misaligned = hint is not None and not hint.exact
+    if not is_misaligned:
         return None
     observed = hint.bracket if hint.side == HintSide.ENGLISH_BRACKET else hint.lead
     observed = observed.strip()
@@ -515,7 +534,8 @@ _GENERATED_TITLES = ((todo_node, "Todo"),)
 def _generated_label(node: nodes.Element) -> str | None:
     """The English label of a title Sphinx generated in the target language, or ``None``."""
     parent = node.parent
-    if isinstance(node, nodes.title) and parent is not None and parent.index(node) == 0:
+    is_first_title = isinstance(node, nodes.title) and parent is not None and parent.index(node) == 0
+    if is_first_title:
         for kind, label in _GENERATED_TITLES:
             if isinstance(parent, kind):
                 return label
@@ -565,10 +585,11 @@ def _toctree_drafts(
 def _toctree_caption_draft(
     toctree: addnodes.toctree, context: ExtractionContext
 ) -> Iterator[RepeatableRecord]:
-    source = toctree.get("rawcaption")
-    if not (source and source.strip()) or is_sentence_like(source):
+    source = toctree.get(_ToctreeKey.RAW_CAPTION)
+    is_label = bool(source and source.strip()) and not is_sentence_like(source)
+    if not is_label:
         return
-    translated = toctree.get("caption") or EMPTY_STRING
+    translated = toctree.get(_ToctreeKey.CAPTION) or EMPTY_STRING
     msgstr = (
         translated if normalized(translated) != normalized(source) else EMPTY_STRING
     )
@@ -578,13 +599,14 @@ def _toctree_caption_draft(
 def _toctree_entry_drafts(
     toctree: addnodes.toctree, context: ExtractionContext
 ) -> Iterator[RepeatableRecord]:
-    raw_entries = toctree.get("rawentries") or []
+    raw_entries = toctree.get(_ToctreeKey.RAW_ENTRIES) or []
     # Sphinx preserves raw titles only for explicitly titled entries.
-    titles = [title for title, _target in toctree.get("entries", []) if title]
+    titles = [title for title, _target in toctree.get(_ToctreeKey.ENTRIES, []) if title]
     if len(raw_entries) != len(titles):
         return
     for raw_title, translated_title in zip(raw_entries, titles, strict=True):
-        if not (raw_title and raw_title.strip()) or is_sentence_like(raw_title):
+        is_label = bool(raw_title and raw_title.strip()) and not is_sentence_like(raw_title)
+        if not is_label:
             continue
         is_translated = bool(translated_title) and normalized(
             translated_title
@@ -641,7 +663,7 @@ def group_records_by_doc(
 
 def _po_location(record: RepeatableRecord) -> tuple[str, int]:
     """PO location tuple ``("../../manual/<docname>.rst", line)``."""
-    return (PO_LOCATION_UP_PREFIX + record.source_path, record.source_line)
+    return (REPEATABLE_PO_FORMAT.location_up_prefix + record.source_path, record.source_line)
 
 
 def _resolve_msgstr(records: list[RepeatableRecord]) -> tuple[str, list[str]]:
@@ -659,7 +681,7 @@ def _resolve_msgstr(records: list[RepeatableRecord]) -> tuple[str, list[str]]:
 def _node_comments(records: list[RepeatableRecord]) -> list[str]:
     """Sorted, de-duplicated ``repeatable-node: <tag>`` automatic comments."""
     tags = sorted({r.node_tagname for r in records})
-    return [REPEATABLE_NODE_COMMENT_PREFIX + tag for tag in tags]
+    return [REPEATABLE_PO_FORMAT.node_comment_prefix + tag for tag in tags]
 
 
 def _merged_locations(records: list[RepeatableRecord]) -> list[tuple[str, int]]:
@@ -702,7 +724,7 @@ def build_catalog(
     # derived from it elsewhere) is left untouched.
     catalog = Catalog(
         locale=language.replace("-", "_"),
-        domain=REPEATABLE_PO_DOMAIN,
+        domain=REPEATABLE_PO_FORMAT.domain,
         project=project,
         version=version,
         fuzzy=False,

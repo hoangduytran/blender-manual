@@ -14,6 +14,11 @@ import json
 
 _PREFIX = "\x00"
 _ENCODER = json.JSONEncoder(ensure_ascii=True, separators=(",", ":"))
+FUZZY_FLAG = "fuzzy"           # gettext flag of an entry that is not yet a translation
+_DIGEST_BYTES = 32             # semantic_digest: BLAKE2b digest size
+_FRAME_LENGTH_BYTES = 8        # semantic_digest: big-endian length prefix of each row
+_FRAME_BYTE_ORDER = "big"
+_FRAME_ENCODING = "ascii"      # the encoder escapes everything else
 
 
 def _encode(value) -> str:
@@ -38,7 +43,8 @@ def message_value(value) -> str:
 
 
 def effective_translation(message) -> bool:
-    if not message.id or "fuzzy" in (message.flags or ()):
+    is_fuzzy = FUZZY_FLAG in (message.flags or ())
+    if not message.id or is_fuzzy:
         return False
     value = message.string
     if isinstance(value, (tuple, list)):
@@ -54,10 +60,10 @@ def runtime_metadata(catalog) -> str:
 
 def semantic_digest(rows, *, metadata=None) -> str:
     """Deterministic framed hash; embedded delimiters cannot alias another row."""
-    h = hashlib.blake2b(digest_size=32)
+    h = hashlib.blake2b(digest_size=_DIGEST_BYTES)
     for row in [metadata, *sorted(rows)]:
-        payload = _encode(row).encode("ascii")
-        h.update(len(payload).to_bytes(8, "big"))
+        payload = _encode(row).encode(_FRAME_ENCODING)
+        h.update(len(payload).to_bytes(_FRAME_LENGTH_BYTES, _FRAME_BYTE_ORDER))
         h.update(payload)
     return h.hexdigest()
 

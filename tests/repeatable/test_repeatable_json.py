@@ -160,3 +160,14 @@ def test_the_order_is_that_of_the_grouped_records(project):  # noqa: F811
     for docname, records in _by_doc(project).items():
         assert group_records_by_doc(records)[docname] == records
         assert decode_document(*encode_document(docname, "vi", tuple(reversed(records))), "vi")[1] == records
+
+
+def test_stored_fields_are_pinned_to_the_schema_version():
+    """FIELDS is derived from RepeatableRecord: a new record field changes the
+    stored files, so it must come with a REPEAT_JSON_SCHEMA_VERSION bump and
+    this list (review of the CP8 style cleanup)."""
+    from repeatable_json import REPEAT_JSON_SCHEMA_VERSION
+
+    assert REPEAT_JSON_SCHEMA_VERSION == 1
+    assert FIELDS == ("source_path", "source_line", "node_tagname", "msgid", "page",
+                      "section_id", "is_glossary")

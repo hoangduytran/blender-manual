@@ -6,8 +6,6 @@ Used by index_builder.py to resolve which section a PO location line falls in.
 from __future__ import annotations
 
 import bisect
-import re
-import unicodedata
 from pathlib import Path
 
 from .searchable_record import SectionRange
@@ -15,13 +13,10 @@ from common.constants import (  # type: ignore[import-not-found]
     EMPTY_STRING,
     ENCODING_ERROR_MODE,
     FILE_ENCODING,
-    HYPHEN,
     PATH_SEP_POSIX,
     PATH_SEP_WINDOWS,
-    RST_ANCHOR_NONWORD_RE,
     RST_SUFFIX,
     RST_UNDERLINE_CHARS,
-    UnicodeNormForm,
 )
 
 _UNDERLINE_CHARS = RST_UNDERLINE_CHARS

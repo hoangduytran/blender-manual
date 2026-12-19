@@ -24,6 +24,7 @@ Sphinx discard every environment (``CONFIG_EXTENSIONS_CHANGED``).
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Any
 
 
@@ -42,15 +43,34 @@ class _Parsed:
 # Checked against Sphinx 9.1. The extension relies on these private names;
 # if a later Sphinx lacks one, the build stops instead of changing silently.
 SPHINX_TESTED = (9, 1)
+_MINOR_VERSION_PARTS = len(SPHINX_TESTED)   # major.minor compared
+_RELEASE_VERSION_PARTS = 3                  # major.minor.micro reported
 _BUILDER_NAMES = ('load_indexer', 'dump_search_index')
 _INDEXER_NAMES = ('_index_entries', '_mapping', '_title_mapping', 'formats', 'load')
+_EXTENSION = 'native_index_entries'
+_UPSTREAM_ISSUE = '#14877'
+_BUILDER_INITED = 'builder-inited'
+# Set on the installed load_indexer: a prewarmed renderer emits builder-inited again.
+_KEEPS_ATTR = 'keeps_index_entries'
+
+
+class FrozenKey(StrEnum):
+    """Keys of Sphinx's frozen search index (``IndexBuilder.freeze``) read here."""
+
+    DOCNAMES = 'docnames'
+    INDEX_ENTRIES = 'indexentries'
+
+
+# The third element of a frozen index-entry reference: ``main_entry == 'main'``.
+_MAIN_ENTRY = 'main'
+_NOT_MAIN_ENTRY = ''
 
 
 def _require(owner, names) -> None:
     missing = [name for name in names if not hasattr(owner, name)]
     if missing:
         import sphinx
-        raise RuntimeError(f'native_index_entries was checked against Sphinx {SPHINX_TESTED}, '
+        raise RuntimeError(f'{_EXTENSION} was checked against Sphinx {SPHINX_TESTED}, '
                            f'and Sphinx {sphinx.__version__} lacks {missing}')
 
 
@@ -63,9 +83,12 @@ def check_version(version=None) -> None:
     if version is None:
         import sphinx
         version = sphinx.version_info
-    if tuple(version[:2]) != SPHINX_TESTED:
-        raise RuntimeError(f'native_index_entries is verified for Sphinx {SPHINX_TESTED[0]}.{SPHINX_TESTED[1]}.x '
-                           f'only, not {".".join(map(str, version[:3]))}: review it against upstream #14877')
+    is_tested_version = tuple(version[:_MINOR_VERSION_PARTS]) == SPHINX_TESTED
+    if not is_tested_version:
+        tested = ".".join(map(str, SPHINX_TESTED))
+        found = ".".join(map(str, version[:_RELEASE_VERSION_PARTS]))
+        raise RuntimeError(f'{_EXTENSION} is verified for Sphinx {tested}.x '
+                           f'only, not {found}: review it against upstream {_UPSTREAM_ISSUE}')
 
 
 def restore(indexer, frozen, keep) -> int:
@@ -78,15 +101,16 @@ def restore(indexer, frozen, keep) -> int:
     whose memory may hold an older version (review of f257bbf32). Pages
     Sphinx writes again are left to ``feed``.
     """
-    if not isinstance(frozen, dict) or not isinstance(frozen.get('indexentries'), dict):
+    has_index_entries = isinstance(frozen, dict) and isinstance(frozen.get(FrozenKey.INDEX_ENTRIES), dict)
+    if not has_index_entries:
         return 0
-    names = frozen['docnames']
+    names = frozen[FrozenKey.DOCNAMES]
     found: dict[str, set[tuple[str, str, str]]] = {}
-    for entry, references in frozen['indexentries'].items():
+    for entry, references in frozen[FrozenKey.INDEX_ENTRIES].items():
         for position, target, main in references:
             doc = names[position]
             if doc in keep:
-                found.setdefault(doc, set()).add((entry, target, 'main' if main else ''))
+                found.setdefault(doc, set()).add((entry, target, _MAIN_ENTRY if main else _NOT_MAIN_ENTRY))
     for doc in keep:
         if doc in found:
             indexer._index_entries[doc] = sorted(found[doc])
@@ -119,7 +143,7 @@ def _install(app) -> None:
     if not isinstance(builder, StandaloneHTMLBuilder):
         return
     # A prewarmed renderer emits builder-inited again for each render.
-    if getattr(builder.load_indexer, 'keeps_index_entries', False):
+    if getattr(builder.load_indexer, _KEEPS_ATTR, False):
         return
     check_version()
     _require(builder, _BUILDER_NAMES)
@@ -154,11 +178,11 @@ def _install(app) -> None:
             before_dump(builder.indexer)
         dump_search_index()
 
-    load_with_index_entries.keeps_index_entries = True
+    setattr(load_with_index_entries, _KEEPS_ATTR, True)
     builder.load_indexer = load_with_index_entries
     builder.dump_search_index = dump_as_clean_build
 
 
 def setup(app):
-    app.connect('builder-inited', _install)
+    app.connect(_BUILDER_INITED, _install)
     return {'version': '1.0', 'parallel_read_safe': True, 'parallel_write_safe': True}

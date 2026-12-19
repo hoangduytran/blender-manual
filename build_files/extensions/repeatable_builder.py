@@ -22,6 +22,7 @@ translated build) is documented in
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import enum
 import os
 import sys
@@ -52,33 +53,36 @@ from repeatable_extract import (  # noqa: E402
     group_records_by_doc,
 )
 from reading_hint_metadata import (  # noqa: E402
+    NodeKey,
+    ReadingHintAttr,
+    ReadingHintSide,
     install_navigation,
     mark_document,
     mark_navigation,
     navigation_hints,
+    reset_navigation_cache,
 )
 
 from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
-    CONF_IS_CHECK_REPEATABLE,
-    CONF_IS_PILLING_REPEATABLE,
-    CONF_REPEATABLE_MISMATCH_FILENAME,
-    CONF_REPEATABLE_PO_FILENAME,
     FILE_ENCODING,
+    HINT_CLOSE_BRACKET,
+    HINT_OPEN_BRACKET,
     HTML_SUFFIX,
-    REPEATABLE_MISMATCH_FILENAME,
-    REPEATABLE_PO_FILENAME,
-    REPEATABLE_REVISION_ATTR,
-    REPEATABLE_REVISION_COMMENT,
+    REPEATABLE_EXTENSION,
+    REPEATABLE_FILE_CONF,
+    REPEATABLE_PO_FORMAT,
     TEMP_SUFFIX,
+    RepeatableConf,
+    RepeatableEnv,
+    RepeatableFile,
+    SphinxEvent,
 )
 
 from common.po_catalog import write_po_atomic  # type: ignore[import-not-found]  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-# Attribute under which per-document records hang off the Sphinx env (so they
-# are pickled with environment.pickle across incremental rebuilds).
-_ENV_ATTR = "repeatable_records"
+_LOG_PREFIX = f"[{REPEATABLE_EXTENSION}]"
 
 # Rebuild scope for this extension's config values. Everything it registers is
 # post-build behaviour: the artifact filenames only name the files written at
@@ -89,57 +93,85 @@ _ENV_ATTR = "repeatable_records"
 # catalogue is simply rewritten (``on_build_finished``).
 _CONFIG_REBUILD_SCOPE = ""
 
-# Set on the application when this build changed the records: a document
-# re-read or merged from a worker with records that differ from the ones it
-# had, a document removed while it had records, or one pruned. Only then is
-# the derived catalogue rewritten. A re-read that yields the same records
-# (an edit with no REPEAT effect) leaves the catalogue alone.
-_CHANGED_ATTR = "_repeatable_records_changed"
 
-# The REPEAT revision: a token kept in Sphinx's environment, the authoritative
-# record store (pickled by Sphinx, carried by every MIHR environment commit and
-# restored with it on recovery or rollback). It is replaced whenever a build
-# changes the records, before Sphinx pickles the environment
-# (``env-updated``). The derived ``repeatable.po`` names the revision it was
-# made from in its header, so a catalogue that does not name the current
-# revision -- the build that changed the records stopped before exporting, the
-# file was deleted or damaged, or the environment was rolled back -- is
-# regenerated from the records, and only then. No local flag, timestamp or
-# the file's existence decides it.
-_REVISION_ATTR = REPEATABLE_REVISION_ATTR
-_REVISION_COMMENT = REPEATABLE_REVISION_COMMENT
-
-# Records a purged document had, kept on the application for this build
-# until the document is read again (or merged from a worker) and compared.
-_PURGED_ATTR = "_repeatable_purged_records"
+# After Sphinx's own doctree-read handlers (default 500 is later): records are
+# extracted from the translated doctree before other extensions annotate it.
+_DOCTREE_READ_PRIORITY = 350
 
 
-def _mark_changed(app) -> None:
-    setattr(app, _CHANGED_ATTR, True)
+class RecordChange(enum.Flag):
+    """How this build changed the records (logged with the catalogue rewrite)."""
+
+    NONE = 0
+    READ = enum.auto()      # a document read again with records that differ from the ones it had
+    MERGED = enum.auto()    # the same, merged from a parallel-read worker
+    REMOVED = enum.auto()   # a document with records purged and not read again
+    PRUNED = enum.auto()    # records of a document no longer in the project
 
 
-def _purged(app) -> dict:
-    purged = getattr(app, _PURGED_ATTR, None)
-    if purged is None:
-        purged = {}
-        setattr(app, _PURGED_ATTR, purged)
-    return purged
+@dataclass
+class _BuildState:
+    """What this build did to the records; kept on the application for one build.
+
+    The REPEAT revision (``RepeatableEnv.REVISION``) lives in Sphinx's
+    environment, the authoritative record store (pickled by Sphinx, carried by
+    every MIHR environment commit and restored with it on recovery or
+    rollback). It is replaced whenever a build changes the records, before
+    Sphinx pickles the environment (``env-updated``). The derived catalogue
+    names the revision it was made from, so a catalogue that does not name
+    the current one -- the build that changed the records stopped before
+    exporting, the file was deleted or damaged, or the environment was rolled
+    back -- is regenerated from the records, and only then. No local flag,
+    timestamp or the file's existence decides it.
+    """
+
+    change: RecordChange = RecordChange.NONE
+    # Records a purged document had, until it is read again (or merged) and compared.
+    purged: dict = field(default_factory=dict)
+    # Whether a document was read or merged, so Sphinx pickles the environment.
+    has_read: bool = False
 
 
-# Set when this build read (or merged) at least one document, so Sphinx
-# pickles the environment.
-_READ_ATTR = "_repeatable_read_any"
+_STATE_ATTR = "_repeatable_build_state"
 
 
-def _settle(app, docname: str, records) -> None:
-    """Mark the build changed when *docname*'s new records differ from those it had."""
-    setattr(app, _READ_ATTR, True)
-    if tuple(_purged(app).pop(docname, ())) != tuple(records):
-        _mark_changed(app)
+def _state(app) -> _BuildState:
+    state = getattr(app, _STATE_ATTR, None)
+    if state is None:
+        state = _BuildState()
+        setattr(app, _STATE_ATTR, state)
+    return state
+
+
+def _settle(app, docname: str, records, change: RecordChange) -> None:
+    """Record *change* when *docname*'s new records differ from those it had."""
+    state = _state(app)
+    state.has_read = True
+    previous = tuple(state.purged.pop(docname, ()))
+    records_differ = previous != tuple(records)
+    if records_differ:
+        state.change |= change
+
+
+def _file_path(app, file: RepeatableFile) -> Path:
+    """Where this build writes *file* (its name comes from conf.py)."""
+    return Path(app.outdir) / getattr(app.config, REPEATABLE_FILE_CONF[file].value)
+
+
+def _writes_files(app) -> bool:
+    """Whether this build writes the REPEAT files (``is_check_repeatable``).
+
+    Registered with rebuild scope "" on purpose: toggling it must leave
+    ``targets for 0 source files`` intact. Records are extracted regardless.
+    """
+    return bool(getattr(app.config, RepeatableConf.IS_CHECK.value))
 
 
 # ---------------------------------------------------------------------------
 # Legacy pickle names for caches created by the former pill renderer.
+_LEGACY_MSGID_KEY = "msgid"
+
+
 class i18n_en_hint(nodes.inline):
     pass
 
@@ -149,17 +181,18 @@ class i18n_native_hint(nodes.inline):
 
 
 def visit_legacy_hint(translator, node):
+    is_native = isinstance(node, i18n_native_hint)
     translator.body.append(translator.starttag(node, "span", "", **{
-        "data-reading-hint": f"[{node.astext()}]",
-        "data-reading-hint-offset": "0",
-        "data-reading-hint-side": "native" if isinstance(node, i18n_native_hint) else "english",
-        "data-reading-hint-source": node.get("msgid", ""),
+        ReadingHintAttr.HINT: f"{HINT_OPEN_BRACKET}{node.astext()}{HINT_CLOSE_BRACKET}",
+        ReadingHintAttr.OFFSET: "0",
+        ReadingHintAttr.SIDE: ReadingHintSide.NATIVE if is_native else ReadingHintSide.ENGLISH,
+        ReadingHintAttr.SOURCE: node.get(_LEGACY_MSGID_KEY, ""),
     }))
-    translator.body.append("[")
+    translator.body.append(HINT_OPEN_BRACKET)
 
 
 def depart_legacy_hint(translator, node):
-    translator.body.append("]</span>")
+    translator.body.append(f"{HINT_CLOSE_BRACKET}</span>")
 
 
 def _is_translated_html_build(app) -> bool:
@@ -184,10 +217,10 @@ def _build_context(app, docname: str) -> ExtractionContext:
 
 def _records_store(env) -> dict:
     """Return (creating if needed) the per-document record store on *env*."""
-    store = getattr(env, _ENV_ATTR, None)
+    store = getattr(env, RepeatableEnv.RECORDS.value, None)
     if store is None:
         store = {}
-        setattr(env, _ENV_ATTR, store)
+        setattr(env, RepeatableEnv.RECORDS.value, store)
     return store
 
 
@@ -211,8 +244,8 @@ def on_doctree_read(app, doctree) -> None:
     context = _build_context(app, docname)
     records = extract_repeatable_records(doctree, context)
     _records_store(env)[docname] = records
-    _settle(app, docname, records)
-    app._navigation_reading_hints = None
+    _settle(app, docname, records, RecordChange.READ)
+    reset_navigation_cache(app)
     mark_document(doctree)
 
 
@@ -222,27 +255,28 @@ def on_env_purge_doc(app, env, docname) -> None:
     The records are kept for this build so the re-read can be compared with
     them; a document that is not read again was removed (``build-finished``).
     """
-    store = getattr(env, _ENV_ATTR, None)
-    if store is not None and docname in store:
-        _purged(app)[docname] = store.pop(docname)
-    app._navigation_reading_hints = None
+    store = getattr(env, RepeatableEnv.RECORDS.value, None)
+    has_records = store is not None and docname in store
+    if has_records:
+        _state(app).purged[docname] = store.pop(docname)
+    reset_navigation_cache(app)
 
 
 def on_env_merge_info(app, env, docnames, other) -> None:
     """Fold per-worker records back into the main env under ``-j auto``."""
     destination = _records_store(env)
-    source = getattr(other, _ENV_ATTR, None) or {}
+    source = getattr(other, RepeatableEnv.RECORDS.value, None) or {}
     for docname in docnames:
         if docname in source:
             destination[docname] = source[docname]
-            _settle(app, docname, source[docname])
-    app._navigation_reading_hints = None
+            _settle(app, docname, source[docname], RecordChange.MERGED)
+    reset_navigation_cache(app)
 
 
 def on_doctree_resolved(app, doctree, docname):
     if not _is_translated_html_build(app):
         return
-    if not doctree.get("manual_reading_hint_metadata"):
+    if not doctree.get(NodeKey.DOCUMENT_MARKED):
         mark_document(doctree)
     sources = navigation_hints(app)
     mark_navigation(doctree, sources)
@@ -262,18 +296,22 @@ def on_env_updated(app, env):
     """
     if not _is_translated_html_build(app):
         return None
-    store = getattr(env, _ENV_ATTR, None)
+    store = getattr(env, RepeatableEnv.RECORDS.value, None)
     if store is None:
         return None
+    state = _state(app)
     if _prune_absent_docs(store, env.found_docs):
-        _mark_changed(app)
-    if any(_purged(app).values()):  # purged with records and not read again: removed
-        _mark_changed(app)
-    _purged(app).clear()
-    if not (getattr(app, _CHANGED_ATTR, False) or not getattr(env, _REVISION_ATTR, None)):
+        state.change |= RecordChange.PRUNED
+    was_removed_with_records = any(state.purged.values())  # purged and not read again
+    if was_removed_with_records:
+        state.change |= RecordChange.REMOVED
+    state.purged.clear()
+    has_revision = bool(getattr(env, RepeatableEnv.REVISION.value, None))
+    needs_revision = bool(state.change) or not has_revision
+    if not needs_revision:
         return None
-    setattr(env, _REVISION_ATTR, uuid.uuid4().hex)
-    return None if getattr(app, _READ_ATTR, False) else [app.config.root_doc]
+    setattr(env, RepeatableEnv.REVISION.value, uuid.uuid4().hex)
+    return None if state.has_read else [app.config.root_doc]
 
 
 class PoRewrite(enum.Flag):
@@ -290,17 +328,23 @@ def po_rewrite_reason(po_path: Path, revision: "str | None", records_changed: bo
     reason = PoRewrite.RECORDS_CHANGED if records_changed else PoRewrite.NONE
     if not po_path.is_file():
         return reason | PoRewrite.MISSING
-    if not revision or exported_revision(po_path) != revision:
+    names_revision = bool(revision) and exported_revision(po_path) == revision
+    if not names_revision:
         reason |= PoRewrite.STALE
     return reason
+
+
+_PO_COMMENT = "#"
+_REVISION_COMMENT = REPEATABLE_PO_FORMAT.revision_comment
 
 
 def exported_revision(po_path: Path) -> "str | None":
     """The REPEAT revision *po_path*'s header names, or None (missing, unreadable, or none named)."""
     try:
-        with open(po_path, encoding="utf-8") as stream:
+        with open(po_path, encoding=FILE_ENCODING) as stream:
             for line in stream:
-                if not line.startswith("#"):
+                is_header_comment = line.startswith(_PO_COMMENT)
+                if not is_header_comment:
                     return None
                 if line.startswith(_REVISION_COMMENT):
                     return line[len(_REVISION_COMMENT):].strip() or None
@@ -320,36 +364,37 @@ def on_build_finished(app, exception) -> None:
     The translator's catalogues are never read or rewritten to find this out.
 
     A build that changed the records and failed, or that does not write the
-    inventory (``is_check_repeatable`` off), removes the catalogue instead:
-    one left behind would describe records the environment no longer holds,
-    and its absence makes the next writing build produce it again.
+    files (``is_check_repeatable`` off), removes them instead: files left
+    behind would describe records the environment no longer holds.
     """
     if not _is_translated_html_build(app):
         return
     env = app.env
-    store = getattr(env, _ENV_ATTR, None)
+    store = getattr(env, RepeatableEnv.RECORDS.value, None)
     if store is None:
         return
-    changed = getattr(app, _CHANGED_ATTR, False)
-    po_path = Path(app.outdir) / app.config.repeatable_po_filename
-    if exception is not None or not app.config.is_check_repeatable:
-        if changed:
+    change = _state(app).change
+    records_changed = bool(change)
+    build_failed = exception is not None
+    if build_failed or not _writes_files(app):
+        if records_changed:
             _remove_artifacts(app)
         return
-    revision = getattr(env, _REVISION_ATTR, None)
-    reason = po_rewrite_reason(po_path, revision, changed)
-    if not reason & (PoRewrite.MISSING | PoRewrite.STALE):
-        return  # the catalogue names the current revision
-    logger.info("[repeatable_builder] regenerating %s: %s", po_path.name, reason)
+    po_path = _file_path(app, RepeatableFile.PO)
+    revision = getattr(env, RepeatableEnv.REVISION.value, None)
+    reason = po_rewrite_reason(po_path, revision, records_changed)
+    is_catalogue_current = not reason & (PoRewrite.MISSING | PoRewrite.STALE)
+    if is_catalogue_current:
+        return
+    logger.info("%s regenerating %s: %s (records: %s)", _LOG_PREFIX, po_path.name, reason, change)
     all_records = [record for records in store.values() for record in records]
     _write_artifacts(app, group_records_by_doc(all_records), revision)
 
 
 def _remove_artifacts(app) -> None:
     """Remove the catalogue and the QA report, which describe records this build changed."""
-    outdir = Path(app.outdir)
-    for name in (app.config.repeatable_po_filename, app.config.repeatable_mismatch_filename):
-        (outdir / name).unlink(missing_ok=True)
+    for file in RepeatableFile:
+        _file_path(app, file).unlink(missing_ok=True)
 
 
 def _prune_absent_docs(store: dict, found_docs) -> bool:
@@ -368,15 +413,16 @@ def _prune_absent_docs(store: dict, found_docs) -> bool:
 def _write_artifacts(app, records_by_doc: dict, revision: "str | None" = None) -> None:
     """Write the PO catalogue (naming *revision*) and the reading-hint QA report atomically."""
     language = app.config.language
-    po_path = Path(app.outdir) / app.config.repeatable_po_filename
+    po_path = _file_path(app, RepeatableFile.PO)
 
     catalog, conflicts = build_catalog(
         records_by_doc, language, app.config.project, app.config.version
     )
     for conflict in conflicts:
         logger.warning(
-            "[repeatable_builder] msgid %r has conflicting translations %r; "
+            "%s msgid %r has conflicting translations %r; "
             "kept the first",
+            _LOG_PREFIX,
             conflict.msgid,
             conflict.values,
         )
@@ -391,7 +437,8 @@ def _write_artifacts(app, records_by_doc: dict, revision: "str | None" = None) -
 
     total_records = sum(len(records) for records in records_by_doc.values())
     logger.info(
-        "[repeatable_builder] wrote %d records across %d docs → %s",
+        "%s wrote %d records across %d docs → %s",
+        _LOG_PREFIX,
         total_records,
         len(records_by_doc),
         po_path.name,
@@ -407,7 +454,7 @@ def _report_hint_mismatches(app, records_by_doc: dict) -> None:
     written to the report file so the translator has a worklist. When there are
     none, any stale report is removed so its absence means "all clean".
     """
-    report_path = Path(app.outdir) / app.config.repeatable_mismatch_filename
+    report_path = _file_path(app, RepeatableFile.MISMATCH)
     pairs = collect_hint_mismatches(records_by_doc)
     if not pairs:
         report_path.unlink(missing_ok=True)
@@ -415,8 +462,9 @@ def _report_hint_mismatches(app, records_by_doc: dict) -> None:
 
     for record, mismatch in pairs:
         logger.warning(
-            "[repeatable_builder] reading-hint mismatch: wrote %r but the English "
+            "%s reading-hint mismatch: wrote %r but the English "
             "source is %r; pilled as-written — please fix the bracket",
+            _LOG_PREFIX,
             mismatch.observed,
             mismatch.msgid,
             location=(record.docname, record.source_line),
@@ -425,7 +473,8 @@ def _report_hint_mismatches(app, records_by_doc: dict) -> None:
     report = format_mismatch_report(pairs, app.config.language)
     _write_text_atomic(report, report_path)
     logger.info(
-        "[repeatable_builder] %d misaligned reading-hint(s) → %s",
+        "%s %d misaligned reading-hint(s) → %s",
+        _LOG_PREFIX,
         len(pairs),
         report_path.name,
     )
@@ -450,35 +499,20 @@ def _write_text_atomic(text: str, path: Path) -> None:
 
 def setup(app):
     """Register config values, the pill node, and the lifecycle handlers."""
-    app.add_config_value(
-        CONF_IS_CHECK_REPEATABLE,
-        True,
-        _CONFIG_REBUILD_SCOPE,
-        [bool],
-    )
+    app.add_config_value(RepeatableConf.IS_CHECK.value, True, _CONFIG_REBUILD_SCOPE, [bool])
     # Retain the old configuration key for callers. Presentation is client-side.
-    app.add_config_value(CONF_IS_PILLING_REPEATABLE, False, "", [bool])
-    app.add_config_value(
-        CONF_REPEATABLE_PO_FILENAME,
-        REPEATABLE_PO_FILENAME,
-        _CONFIG_REBUILD_SCOPE,
-        [str],
-    )
-    app.add_config_value(
-        CONF_REPEATABLE_MISMATCH_FILENAME,
-        REPEATABLE_MISMATCH_FILENAME,
-        _CONFIG_REBUILD_SCOPE,
-        [str],
-    )
+    app.add_config_value(RepeatableConf.IS_PILLING.value, False, "", [bool])
+    for file, conf in REPEATABLE_FILE_CONF.items():
+        app.add_config_value(conf.value, file.value, _CONFIG_REBUILD_SCOPE, [str])
     app.add_node(i18n_en_hint, html=(visit_legacy_hint, depart_legacy_hint))
     app.add_node(i18n_native_hint, html=(visit_legacy_hint, depart_legacy_hint))
-    app.connect("builder-inited", on_builder_inited)
-    app.connect("doctree-read", on_doctree_read, priority=350)
-    app.connect("env-purge-doc", on_env_purge_doc)
-    app.connect("env-merge-info", on_env_merge_info)
-    app.connect("doctree-resolved", on_doctree_resolved)
-    app.connect("env-updated", on_env_updated)
-    app.connect("build-finished", on_build_finished)
+    app.connect(SphinxEvent.BUILDER_INITED, on_builder_inited)
+    app.connect(SphinxEvent.DOCTREE_READ, on_doctree_read, priority=_DOCTREE_READ_PRIORITY)
+    app.connect(SphinxEvent.ENV_PURGE_DOC, on_env_purge_doc)
+    app.connect(SphinxEvent.ENV_MERGE_INFO, on_env_merge_info)
+    app.connect(SphinxEvent.DOCTREE_RESOLVED, on_doctree_resolved)
+    app.connect(SphinxEvent.ENV_UPDATED, on_env_updated)
+    app.connect(SphinxEvent.BUILD_FINISHED, on_build_finished)
     return {
         "version": "1.2",
         "env_version": 5,  # Refresh cached records: a generated title records the text the page shows.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from enum import StrEnum
 from functools import wraps
 from time import perf_counter
 from typing import Any, ParamSpec, TypeVar
@@ -10,14 +11,24 @@ from typing import Any, ParamSpec, TypeVar
 P = ParamSpec("P")
 R = TypeVar("R")
 
+MS_PER_SECOND = 1000.0
+SECONDS_PER_MINUTE = 60.0
+
+
+class LogMethod(StrEnum):
+    """Logger method names :func:`timing` calls."""
+
+    INFO = "info"
+    WARNING = "warning"
+
 
 def format_duration(seconds: float) -> str:
     """Format elapsed seconds for compact human-facing logs."""
     if seconds < 1.0:
-        return f"{seconds * 1000.0:.1f}ms"
-    if seconds < 60.0:
+        return f"{seconds * MS_PER_SECOND:.1f}ms"
+    if seconds < SECONDS_PER_MINUTE:
         return f"{seconds:.3f}s"
-    minutes, remaining = divmod(seconds, 60.0)
+    minutes, remaining = divmod(seconds, SECONDS_PER_MINUTE)
     return f"{int(minutes)}m{remaining:05.2f}s"
 
 
@@ -37,7 +48,7 @@ def timing(
     label: str | None = None,
     *,
     logger: object | None = None,
-    level: str = "info",
+    level: str = LogMethod.INFO,
     log_start: bool = True,
     result_formatter: Callable[[Any], str] | None = None,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
@@ -60,7 +71,7 @@ def timing(
                 result = func(*args, **kwargs)
             except Exception:
                 elapsed = format_duration(perf_counter() - started_at)
-                _log(logger, "warning", "@timing failed: %s elapsed=%s", timing_label, elapsed)
+                _log(logger, LogMethod.WARNING, "@timing failed: %s elapsed=%s", timing_label, elapsed)
                 raise
             elapsed = format_duration(perf_counter() - started_at)
             details = ""

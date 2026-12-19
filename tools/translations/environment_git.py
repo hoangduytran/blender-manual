@@ -1,6 +1,7 @@
 """Opt-in mirror of the environment fields changed by authoritative MIHR."""
 
 from contextlib import contextmanager
+from enum import StrEnum
 import fcntl
 from hashlib import sha1, sha256
 import json
@@ -15,9 +16,14 @@ from threading import RLock
 import time
 import uuid
 
+from common.constants import RepeatableEnv
 from common.durability import sync_fd
 from translations.git_commands import run_git
-from translations.mihr_repository import MihrRepository, build_key, valid_language
+from translations.mihr_keys import MASTER_DOCTREE_CACHE, MS_PER_SECOND, TIMING_DECIMALS, PinKey
+from translations.mihr_repository import (
+    ALTERNATES, FILE_MODE, FILE_PROTOCOL_ENV, TEMPORARY_PACKS, MaintenanceMetric, MihrRepository, build_key,
+    valid_language,
+)
 from translations.private_git import (
     OID, ZERO, canonical_json, file_identity, fsync_path, owned_directory, owned_lock,
 )
@@ -44,24 +50,95 @@ SMALL_PACK_BYTES = 1 << 20
 # Startup pack count above which the multi-pack lookup table is refreshed.
 MAINTAIN_PACKS = 128
 _NATIVE_IMPORT_LOCK = RLock()
+# Files and folders of an environment commit's tree.
+MANIFEST_FILE = 'manifest.json'
+BASELINE_FILE = 'baseline.pickle'
+DOCUMENTS_FOLDER = 'documents/'
+REPEAT_FOLDER = 'repeat/'
+_JSON_SUFFIX = '.json'
+# Leading hex digits of a record key used as its fan-out folder.
+_FANOUT_DIGITS = 2
+# A version-2 pack index: magic and version (8 bytes), then 256 four-byte fan-out counts.
+_PACK_INDEX_MAGIC = b'\xfftOc'
+_PACK_INDEX_PREAMBLE = 8
+_FANOUT_ENTRIES = 256
+_FANOUT_ENTRY_BYTES = 4
+# ``git ls-tree`` entries an environment tree may hold: regular-file blobs.
+_BLOB = 'blob'
+_LS_TREE_FIELDS = 3
+# ``git show-ref --exists`` status for a ref that does not exist.
+_REF_ABSENT = 2
+_ENVIRONMENT_FOLDERS = ('objects', 'objects/pack', 'refs', 'refs/heads')
+_ENVIRONMENT_FILES = ('HEAD', 'config')
+
+
+class WorkMetric(StrEnum):
+    """Names of the measurements in :attr:`EnvironmentGit.work`.
+
+    Logged as JSON (``... work {...}``) and parsed by bench scripts and
+    evidence, so the values must keep their spelling.
+    """
+
+    LOCK_WAIT_MS = 'lock_wait_ms'
+    READ_MS = 'read_ms'
+    UNPICKLE_MS = 'unpickle_ms'
+    RECORDS_MS = 'records_ms'
+    REPEAT_MS = 'repeat_ms'
+    REPEAT_ENCODED = 'repeat_encoded'
+    REPEAT_REUSED = 'repeat_reused'
+    LOGICAL_BYTES = 'logical_bytes'
+    RECORDS = 'records'
+    FAST_IMPORT_MS = 'fast_import_ms'
+    FSYNC_MS = 'fsync_ms'
+    NEW_OBJECTS = 'new_objects'
+    PACK_BYTES = 'pack_bytes'
+    INDEX_BYTES = 'index_bytes'
+    REFS_MS = 'refs_ms'
+
+
+class RetentionMetric(StrEnum):
+    """Names in the report of :meth:`EnvironmentGit.retain` (with ``MaintenanceMetric``)."""
+
+    PINS_BEFORE = 'pins_before'
+    PINS_DROPPED = 'pins_dropped'
+    DAMAGED_COPIES = 'damaged_copies'
+
+
+class ManifestKey(StrEnum):
+    """Fields of an environment commit's ``manifest.json`` (its identity first)."""
+
+    SCHEMA = 'schema'
+    CHECKOUT = 'checkout'
+    BUILD = 'build'
+    LANGUAGE = 'language'
+    GENERATION = 'generation'
+    NATIVE_SIGNATURE = 'native_signature'
+    BASELINE_SHA256 = 'baseline_sha256'
+    COMPILER = 'compiler'
+    SERVING = 'serving'
 
 
 def _ms(started: float) -> float:
-    return round((time.perf_counter() - started) * 1000, 1)
+    return round((time.perf_counter() - started) * MS_PER_SECOND, TIMING_DECIMALS)
 
 
 def _pack_objects(index: Path) -> int:
     """Object count of a version-2 pack index (the last fan-out entry)."""
     with index.open('rb') as stream:
-        header = stream.read(8 + 256 * 4)
-    if header[:4] != b'\xfftOc':
+        header = stream.read(_PACK_INDEX_PREAMBLE + _FANOUT_ENTRIES * _FANOUT_ENTRY_BYTES)
+    if header[:len(_PACK_INDEX_MAGIC)] != _PACK_INDEX_MAGIC:
         raise ValueError(f'Unexpected pack index format: {index.name}')
-    return int.from_bytes(header[-4:], 'big')
+    return int.from_bytes(header[-_FANOUT_ENTRY_BYTES:], 'big')
+
+
+def _hashed_name(doc) -> str:
+    """``<fan-out>/<sha256>.json``: the file name of a document's record under its folder."""
+    key = sha256(doc.encode()).hexdigest()
+    return f'{key[:_FANOUT_DIGITS]}/{key}{_JSON_SUFFIX}'
 
 
 def _record_path(doc):
-    key = sha256(doc.encode()).hexdigest()
-    return f'documents/{key[:2]}/{key}.json'
+    return DOCUMENTS_FOLDER + _hashed_name(doc)
 
 
 # REPEAT records as JSON in each environment commit (REPEAT-JSON.md §4): the
@@ -69,14 +146,13 @@ def _record_path(doc):
 # document with records, keyed like the freshness records. In the commit,
 # they belong to exactly the generation, pins, retention and recovery of the
 # environment beside them.
-REPEAT_MANIFEST = 'repeat/manifest.json'
-REPEAT_ENGLISH = 'repeat/english/'
-REPEAT_TRANSLATIONS = 'repeat/translations/'
+REPEAT_MANIFEST = REPEAT_FOLDER + MANIFEST_FILE
+REPEAT_ENGLISH = REPEAT_FOLDER + 'english/'
+REPEAT_TRANSLATIONS = REPEAT_FOLDER + 'translations/'
 
 
 def _repeat_key(doc):
-    key = sha256(doc.encode()).hexdigest()
-    return f'{key[:2]}/{key}.json'
+    return _hashed_name(doc)
 
 
 def _blob_name(data: bytes) -> str:
@@ -86,7 +162,8 @@ def _blob_name(data: bytes) -> str:
 
 def _stamp(path):
     info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or path.resolve(strict=True) != path:
+    is_regular_file = stat.S_ISREG(info.st_mode)
+    if not is_regular_file or path.resolve(strict=True) != path:
         raise ValueError(f'Linked or non-regular environment file: {path}')
     return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
 
@@ -137,10 +214,12 @@ class EnvironmentGit:
         self.store = MihrRepository(parent, checkout)
         self.parent = self.store.parent
         build_root = Path(build_root).resolve(strict=True)
-        if self.parent.is_relative_to(build_root) or build_root.is_relative_to(self.parent):
+        overlaps_build_root = self.parent.is_relative_to(build_root) or build_root.is_relative_to(self.parent)
+        if overlaps_build_root:
             raise ValueError('The private Git parent must be separate from the build root')
-        self.identity = dict(schema=SCHEMA, checkout=file_identity(self.store.checkout),
-                             build=file_identity(build_root), language=language)
+        self.identity = {ManifestKey.SCHEMA.value: SCHEMA,
+                         ManifestKey.CHECKOUT.value: file_identity(self.store.checkout),
+                         ManifestKey.BUILD.value: file_identity(build_root), ManifestKey.LANGUAGE.value: language}
         self.checkout_dir = self.store.home
         build_name = build_key(build_root)
         self.build_dir = self.checkout_dir / (build_root.name + '-' + build_name)
@@ -163,7 +242,7 @@ class EnvironmentGit:
         with self.store.locked(exclusive=exclusive or repair):
             owned_directory(self.build_dir, create=True, private=True)
             with owned_lock(self.lock_file, fcntl.LOCK_EX):
-                self.work['lock_wait_ms'] = _ms(waiting)
+                self.work[WorkMetric.LOCK_WAIT_MS] = _ms(waiting)
                 try:
                     self._check_layout()
                 except (OSError, ValueError, RuntimeError):
@@ -173,19 +252,23 @@ class EnvironmentGit:
                     self.store.salvage(readable=False)
                     self._check_layout()
                 else:
-                    if repair and self._git('fsck', '--full', '--no-dangling', check=False).returncode:
+                    if repair and self._fsck_failed():
                         self.store.salvage()
                         self._check_layout()
                 self._migrate_legacy()
                 yield
 
+    def _fsck_failed(self) -> bool:
+        """Whether ``git fsck`` finds the repository damaged."""
+        return bool(self._git('fsck', '--full', '--no-dangling', check=False).returncode)
+
     def _check_layout(self):
         owned_directory(self.repo, private=True)
-        for folder in ('objects', 'objects/pack', 'refs', 'refs/heads'):
+        for folder in _ENVIRONMENT_FOLDERS:
             owned_directory(self.repo / folder)
-        for file in ('HEAD', 'config'):
+        for file in _ENVIRONMENT_FILES:
             _stamp(self.repo / file)
-        if os.path.lexists(self.repo / 'objects' / 'info' / 'alternates'):
+        if os.path.lexists(self.repo / ALTERNATES):
             raise ValueError('Object alternates are invalid for a private environment repository')
 
     def _migrate_legacy(self):
@@ -204,7 +287,8 @@ class EnvironmentGit:
         once no supported installation has a per-language store and the owner
         approves (MIHR-REPOSITORY.md section 9.1).
         """
-        if not self.legacy.is_dir() or self.legacy.is_symlink():
+        has_legacy_store = self.legacy.is_dir() and not self.legacy.is_symlink()
+        if not has_legacy_store:
             return
         expected = self._migrated_names(self._refs(self.legacy, LEGACY_HEAD, LEGACY_PIN))
         current = self._refs(self.repo, self.head_ref, self.ref_prefix)
@@ -220,7 +304,7 @@ class EnvironmentGit:
         if refspecs:
             self._git('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-auto-gc',
                       str(self.legacy), *refspecs, config=('protocol.file.allow=always',),
-                      env={'GIT_ALLOW_PROTOCOL': 'file'})
+                      env=dict(FILE_PROTOCOL_ENV))
             self._sync_refs(pins=True)
         if self._refs(self.repo, self.head_ref, self.ref_prefix) != expected:
             raise RuntimeError(f'Migrating {self.legacy} did not reproduce its refs; the old store is kept')
@@ -280,7 +364,7 @@ class EnvironmentGit:
             for name, commit in self._refs(self.repo, self.head_ref, self.ref_prefix).items():
                 self._git('update-ref', aside + name.removeprefix('refs/'), commit, ZERO)
                 self._git('update-ref', '-d', name, commit)
-            if self._git('show-ref', '--exists', self.head_ref, check=False).returncode != 2:
+            if self._ref_status(self.head_ref) != _REF_ABSENT:
                 raise RuntimeError(f'{self.head_ref} could not be moved aside')
         except RuntimeError:
             self.store.salvage()
@@ -292,11 +376,14 @@ class EnvironmentGit:
         result = self._git('show-ref', '--verify', '--hash', self.head_ref, check=False)
         if result.returncode:
             # An absent ref is possible only in a newly initialized store.
-            exists = self._git('show-ref', '--exists', self.head_ref, check=False).returncode
-            if exists == 2:
+            if self._ref_status(self.head_ref) == _REF_ABSENT:
                 return ZERO
             raise RuntimeError(f'Cannot read the private environment ref: {result.stderr.decode().strip()}')
         return self._oid(result.stdout.decode().strip())
+
+    def _ref_status(self, ref: str) -> int:
+        """The status of ``git show-ref --exists`` for *ref* (:data:`_REF_ABSENT` when it does not exist)."""
+        return self._git('show-ref', '--exists', ref, check=False).returncode
 
     @staticmethod
     def _oid(value):
@@ -315,7 +402,8 @@ class EnvironmentGit:
             if end < 0:
                 raise ValueError(f'Incomplete Git blob header for {path}')
             line = output[offset:end].split()
-            if len(line) != 3 or line[1] != b'blob':
+            is_blob_header = len(line) == _LS_TREE_FIELDS and line[1] == _BLOB.encode()
+            if not is_blob_header:
                 raise ValueError(f'Missing environment record: {path}')
             begin, size = end + 1, int(line[2])
             offset = begin + size + 1
@@ -324,14 +412,18 @@ class EnvironmentGit:
             yield output[begin:offset - 1]
 
     def _verify_manifest(self, document):
-        if not isinstance(document, dict) or any(document.get(key) != value for key, value in self.identity.items()):
+        is_this_store = (isinstance(document, dict)
+                         and all(document.get(key) == value for key, value in self.identity.items()))
+        if not is_this_store:
             raise ValueError('Incompatible private environment repository identity')
-        if type(document.get('generation')) is not int or not isinstance(document.get('native_signature'), list):
+        has_generation = type(document.get(ManifestKey.GENERATION)) is int
+        has_native_signature = isinstance(document.get(ManifestKey.NATIVE_SIGNATURE), list)
+        if not (has_generation and has_native_signature):
             raise ValueError('Invalid private environment manifest')
         return document
 
     def _manifest(self, revision):
-        return self._verify_manifest(json.loads(next(self._blobs(revision, ['manifest.json']))))
+        return self._verify_manifest(json.loads(next(self._blobs(revision, [MANIFEST_FILE]))))
 
     def _load_native(self, contents):
         # The watcher does not execute conf.py. Native Sphinx pickles can
@@ -346,7 +438,11 @@ class EnvironmentGit:
     @property
     def _extensions(self) -> str:
         """The checkout's Sphinx extensions (the record classes and the REPEAT codec)."""
-        return str(Path(self.identity['checkout'][0]) / 'build_files' / 'extensions')
+        return str(Path(self.identity[ManifestKey.CHECKOUT][0]) / 'build_files' / 'extensions')
+
+    def _has_commit(self, revision) -> bool:
+        """Whether the repository holds *revision* as a commit."""
+        return not self._git('cat-file', '-e', f'{revision}^{{commit}}', check=False).returncode
 
     def _publish(self, revision, parent):
         self._git('update-ref', '--no-deref', self.head_ref, revision, parent)
@@ -355,7 +451,7 @@ class EnvironmentGit:
     def _commit(self, parent, manifest, records, *, replace=False, expected_head=None, retain=False, reused=(),
                 removed=()):
         staging_ref = f'{self.ref_prefix}staging-{uuid.uuid4().hex}'
-        title = f"Environment generation {manifest['generation']}".encode()
+        title = f"Environment generation {manifest[ManifestKey.GENERATION]}".encode()
         body = [
             f'commit {staging_ref}\nmark :1\ncommitter Manual LiveHTML <livehtml@localhost> '
             f'{int(time.time())} +0000\n'.encode(), f'data {len(title)}\n'.encode(), title + b'\n',
@@ -365,14 +461,14 @@ class EnvironmentGit:
         if replace:
             body.append(b'deleteall\n')
         body.extend(f'D {path}\n'.encode() for path in removed)
-        for path, contents in [('manifest.json', canonical_json(manifest)), *records]:
+        for path, contents in [(MANIFEST_FILE, canonical_json(manifest)), *records]:
             body.extend([f'M 100644 inline {path}\ndata {len(contents)}\n'.encode(), contents, b'\n'])
         # Files kept from the parent tree under ``deleteall``, by blob name.
         body.extend(f'M 100644 {self._oid(oid)} {path}\n'.encode() for path, oid in reused)
         body.extend([b'\nget-mark :1\n', b'done\n'])
 
         stream = b''.join(body)
-        self.work.update(logical_bytes=len(stream), records=len(records) + 1)
+        self.work.update({WorkMetric.LOGICAL_BYTES: len(stream), WorkMetric.RECORDS: len(records) + 1})
         with tempfile.TemporaryDirectory(prefix='.environment-pack-', dir=self.build_dir) as tmp:
             edges = Path(tmp) / 'edges'
             try:
@@ -380,13 +476,12 @@ class EnvironmentGit:
                 result = self._git('fast-import', '--quiet', '--done', '--depth=0',
                                    f'--export-pack-edges={edges}', data=stream)
                 # Hashing, object construction, compression and the pack write.
-                self.work['fast_import_ms'] = _ms(started)
+                self.work[WorkMetric.FAST_IMPORT_MS] = _ms(started)
                 revision = self._oid(result.stdout.decode().strip())
                 pack_names = PACK.findall(edges.read_bytes())
                 # No pack: every object already existed (an identical commit made in the
                 # same second, such as a re-anchor after its history was set aside).
-                if not pack_names and self._git('cat-file', '-e', f'{revision}^{{commit}}',
-                                                check=False).returncode:
+                if not pack_names and not self._has_commit(revision):
                     raise RuntimeError('Git did not report the pack containing the environment commit')
                 packs = self.repo / 'objects' / 'pack'
                 payload_bytes = objects = pack_bytes = 0
@@ -401,15 +496,16 @@ class EnvironmentGit:
                     pack_bytes += pack.stat().st_size
                     objects += _pack_objects(index)
                 fsync_path(packs, directory=True)
-                self.work.update(fsync_ms=_ms(started), new_objects=objects, pack_bytes=pack_bytes,
-                                 index_bytes=payload_bytes - pack_bytes)
+                self.work.update({WorkMetric.FSYNC_MS: _ms(started), WorkMetric.NEW_OBJECTS: objects,
+                                  WorkMetric.PACK_BYTES: pack_bytes,
+                                  WorkMetric.INDEX_BYTES: payload_bytes - pack_bytes})
                 started = time.perf_counter()
                 self._publish(revision, parent if expected_head is None else expected_head)
                 if retain:
                     ref = self.ref_prefix + PIN + revision
                     self._git('update-ref', '--no-deref', ref, revision, ZERO)
                     fsync_path(self.repo / ref.rsplit('/', 1)[0], directory=True)
-                self.work['refs_ms'] = _ms(started)
+                self.work[WorkMetric.REFS_MS] = _ms(started)
             finally:
                 # A process exit may leave a staging ref. No reader uses it.
                 self._git('update-ref', '-d', staging_ref, check=False)
@@ -428,27 +524,30 @@ class EnvironmentGit:
                 self._set_aside_history()
                 parent, prior = ZERO, None
             stamp = _stamp(native_path)
-            if prior and prior['native_signature'] == stamp:
-                self._git('cat-file', '-e', f'{parent}:baseline.pickle')
+            is_current_baseline = bool(prior) and prior[ManifestKey.NATIVE_SIGNATURE] == stamp
+            if is_current_baseline:
+                self._git('cat-file', '-e', f'{parent}:{BASELINE_FILE}')
                 return parent, 0
             started = time.perf_counter()
             native = native_path.read_bytes()
             if _stamp(native_path) != stamp:
                 raise RuntimeError('Native environment changed during bootstrap')
-            self.work['read_ms'] = _ms(started)
+            self.work[WorkMetric.READ_MS] = _ms(started)
             started = time.perf_counter()
             env = self._load_native(native)
-            self.work['unpickle_ms'] = _ms(started)
+            self.work[WorkMetric.UNPICKLE_MS] = _ms(started)
             started = time.perf_counter()
             digest = sha256(native).hexdigest()
             records = [(_record_path(doc), canonical_json([doc, timestamp])) for doc, timestamp in env.all_docs.items()]
-            self.work['records_ms'] = _ms(started)
+            self.work[WorkMetric.RECORDS_MS] = _ms(started)
             started = time.perf_counter()
             repeat, reused = self._repeat_files(env, parent if prior else None)
-            self.work['repeat_ms'] = _ms(started)
-            manifest = dict(self.identity, generation=prior['generation'] + 1 if prior else 0,
-                            native_signature=stamp, baseline_sha256=digest, compiler=None, serving=None)
-            return self._commit(parent, manifest, [('baseline.pickle', native), *records, *repeat], replace=True,
+            self.work[WorkMetric.REPEAT_MS] = _ms(started)
+            manifest = {**self.identity,
+                        ManifestKey.GENERATION.value: prior[ManifestKey.GENERATION] + 1 if prior else 0,
+                        ManifestKey.NATIVE_SIGNATURE.value: stamp, ManifestKey.BASELINE_SHA256.value: digest,
+                        ManifestKey.COMPILER.value: None, ManifestKey.SERVING.value: None}
+            return self._commit(parent, manifest, [(BASELINE_FILE, native), *records, *repeat], replace=True,
                                 reused=reused)
 
     def _tree(self, revision, *prefixes):
@@ -459,7 +558,8 @@ class EnvironmentGit:
             if line:
                 meta, path = line.decode().split('\t', 1)
                 mode, kind, name = meta.split()
-                if mode != '100644' or kind != 'blob' or not OID.fullmatch(name):
+                is_file_blob = mode == FILE_MODE and kind == _BLOB
+                if not is_file_blob or not OID.fullmatch(name):
                     raise ValueError(f'Unexpected environment tree entry: {path}')
                 entries[path] = name
         return entries
@@ -471,30 +571,33 @@ class EnvironmentGit:
         freshness record and REPEAT files the parent already holds keeps
         their blobs. English (no records) writes none.
         """
-        store = getattr(env, 'repeatable_records', None)
+        store = getattr(env, RepeatableEnv.RECORDS.value, None)
         if not store:
             return [], []
         with _NATIVE_IMPORT_LOCK:
             sys.path.insert(0, self._extensions)
             try:
-                from repeatable_json import SCHEMA, encode_document
+                from repeatable_json import REPEAT_JSON_SCHEMA_VERSION, encode_document
             finally:
                 sys.path.remove(self._extensions)
-        manifest = canonical_json(dict(schema=SCHEMA))
-        stored = self._tree(parent, 'documents/', 'repeat/') if parent else {}
+        manifest = canonical_json(dict(schema=REPEAT_JSON_SCHEMA_VERSION))
+        stored = self._tree(parent, DOCUMENTS_FOLDER, REPEAT_FOLDER) if parent else {}
         current = stored.get(REPEAT_MANIFEST) == _blob_name(manifest)
         written, reused = [(REPEAT_MANIFEST, manifest)], []
         for doc in sorted(store):
-            if not store[doc] or doc not in env.all_docs:
+            has_read_records = bool(store[doc]) and doc in env.all_docs
+            if not has_read_records:
                 continue
             key = _repeat_key(doc)
             paths = (REPEAT_ENGLISH + key, REPEAT_TRANSLATIONS + key)
             fresh = stored.get(_record_path(doc)) == _blob_name(canonical_json([doc, env.all_docs[doc]]))
-            if current and fresh and all(path in stored for path in paths):
+            is_stored = all(path in stored for path in paths)
+            if current and fresh and is_stored:
                 reused.extend((path, stored[path]) for path in paths)
             else:
                 written.extend(zip(paths, encode_document(doc, self.language, store[doc])))
-        self.work.update(repeat_encoded=(len(written) - 1) // 2, repeat_reused=len(reused) // 2)
+        self.work.update({WorkMetric.REPEAT_ENCODED: _document_count(written, manifest=True),
+                          WorkMetric.REPEAT_REUSED: _document_count(reused)})
         return written, reused
 
     def _repeat_changed(self, parent, repeat):
@@ -512,12 +615,12 @@ class EnvironmentGit:
         with _NATIVE_IMPORT_LOCK:
             sys.path.insert(0, self._extensions)
             try:
-                from repeatable_json import SCHEMA, encode_document
+                from repeatable_json import REPEAT_JSON_SCHEMA_VERSION, encode_document
             finally:
                 sys.path.remove(self._extensions)
-        manifest = canonical_json(dict(schema=SCHEMA))
+        manifest = canonical_json(dict(schema=REPEAT_JSON_SCHEMA_VERSION))
         written, removed = [(REPEAT_MANIFEST, manifest)], []
-        stored = self._tree(parent, 'repeat/')
+        stored = self._tree(parent, REPEAT_FOLDER)
         if stored.get(REPEAT_MANIFEST) not in (None, _blob_name(manifest)):
             raise ValueError('The REPEAT schema of the parent environment commit differs')
         for doc, records in sorted(repeat.items()):
@@ -526,18 +629,18 @@ class EnvironmentGit:
                 written.extend(zip(paths, encode_document(doc, self.language, records)))
             else:
                 removed.extend(path for path in paths if path in stored)
-        self.work.update(repeat_encoded=(len(written) - 1) // 2)
+        self.work[WorkMetric.REPEAT_ENCODED] = _document_count(written, manifest=True)
         return written, removed
 
     def repeat_records(self, revision: str) -> dict:
         """``{document: records}`` of the REPEAT JSON of environment commit *revision*."""
         with self._locked():
             self._manifest(revision)
-            entries = self._tree(revision, 'repeat/')
+            entries = self._tree(revision, REPEAT_FOLDER)
             english = sorted(path for path in entries if path.startswith(REPEAT_ENGLISH))
-            if sorted(path.removeprefix(REPEAT_TRANSLATIONS) for path in entries
-                      if path.startswith(REPEAT_TRANSLATIONS)) != [path.removeprefix(REPEAT_ENGLISH)
-                                                                   for path in english]:
+            translated_keys = sorted(path.removeprefix(REPEAT_TRANSLATIONS) for path in entries
+                                     if path.startswith(REPEAT_TRANSLATIONS))
+            if translated_keys != [path.removeprefix(REPEAT_ENGLISH) for path in english]:
                 raise ValueError('A REPEAT document lacks its English or translation file')
             paths = [*english, *(REPEAT_TRANSLATIONS + path.removeprefix(REPEAT_ENGLISH) for path in english)]
             contents = dict(zip(paths, self._blobs(revision, paths))) if paths else {}
@@ -568,10 +671,11 @@ class EnvironmentGit:
             if parent == ZERO:
                 raise ValueError('The private Git baseline is missing')
             prior = self._manifest(parent)
-            if prior['native_signature'] != before:
+            if prior[ManifestKey.NATIVE_SIGNATURE] != before:
                 raise ValueError('Native environment changed outside the private Git history')
-            manifest = dict(prior, generation=prior['generation'] + 1, native_signature=after,
-                            compiler=compiler, serving=serving)
+            manifest = {**prior, ManifestKey.GENERATION.value: prior[ManifestKey.GENERATION] + 1,
+                        ManifestKey.NATIVE_SIGNATURE.value: after, ManifestKey.COMPILER.value: compiler,
+                        ManifestKey.SERVING.value: serving}
             written, removed = self._repeat_changed(parent, repeat)
             return self._commit(parent, manifest, [*self._changed_records(parent, changed), *written],
                                 removed=removed)
@@ -583,7 +687,8 @@ class EnvironmentGit:
         records = []
         for (doc, timestamp), path, record in zip(changed.items(), paths, self._blobs(parent, paths), strict=True):
             recorded, previous = json.loads(record)
-            if recorded != doc or type(timestamp) is not int or previous >= timestamp:
+            is_newer_record = recorded == doc and type(timestamp) is int and previous < timestamp
+            if not is_newer_record:
                 raise ValueError(f'Invalid environment freshness for {doc}')
             records.append((path, canonical_json([doc, timestamp])))
         return records
@@ -596,17 +701,20 @@ class EnvironmentGit:
         """
         with self._locked():
             head = self._head()
-            parent = pin['revision'] if pin is not None else head
+            parent = pin[PinKey.REVISION] if pin is not None else head
             if parent == ZERO:
                 raise ValueError('The private Git baseline is missing')
             prior = self._manifest(parent)
             if pin is not None:
-                if prior['compiler'] != pin['compiler']:
+                if prior[ManifestKey.COMPILER] != pin[PinKey.COMPILER]:
                     raise ValueError('The environment commit differs from the receipt pin')
-            elif native_signature is None or prior['native_signature'] != native_signature:
-                raise ValueError('The Git baseline does not match the native environment')
-            manifest = dict(prior, generation=prior['generation'] + 1, native_signature=[],
-                            compiler=compiler, serving=serving)
+            else:
+                matches_native = native_signature is not None and prior[ManifestKey.NATIVE_SIGNATURE] == native_signature
+                if not matches_native:
+                    raise ValueError('The Git baseline does not match the native environment')
+            manifest = {**prior, ManifestKey.GENERATION.value: prior[ManifestKey.GENERATION] + 1,
+                        ManifestKey.NATIVE_SIGNATURE.value: [], ManifestKey.COMPILER.value: compiler,
+                        ManifestKey.SERVING.value: serving}
             written, removed = self._repeat_changed(parent, repeat)
             return self._commit(parent, manifest, [*self._changed_records(parent, changed), *written],
                                 expected_head=head, retain=True, removed=removed)
@@ -614,13 +722,14 @@ class EnvironmentGit:
     def verify_authoritative(self, pin: dict, freshness: dict | None = None) -> None:
         """Verify the exact retained commit and, for a new proof, its changed records."""
         with self._locked():
-            revision = self._oid(pin['revision'])
+            revision = self._oid(pin[PinKey.REVISION])
             if self._git('show-ref', '--verify', '--hash', self.ref_prefix + PIN + revision).stdout.strip() != revision.encode():
                 raise ValueError('The receipt commit is no longer retained')
             records = {_record_path(doc): [doc, stamp] for doc, stamp in (freshness or {}).items()}
-            manifest, *values = map(json.loads, self._blobs(revision, ['manifest.json', *records]))
+            manifest, *values = map(json.loads, self._blobs(revision, [MANIFEST_FILE, *records]))
             self._verify_manifest(manifest)
-            if manifest['compiler'] != pin['compiler'] or values != list(records.values()):
+            matches_proof = manifest[ManifestKey.COMPILER] == pin[PinKey.COMPILER] and values == list(records.values())
+            if not matches_proof:
                 raise ValueError('The environment commit does not match the render proof')
 
     def retain_revision(self, revision: str) -> list:
@@ -628,41 +737,42 @@ class EnvironmentGit:
         with self._locked():
             revision = self._oid(revision)
             manifest = self._manifest(revision)
-            if not manifest['native_signature']:
+            if not manifest[ManifestKey.NATIVE_SIGNATURE]:
                 raise ValueError('Only a native baseline commit can be a completed environment')
             ref = self.ref_prefix + PIN + revision
             if self._git('show-ref', '--verify', '--hash', ref, check=False).stdout.strip() != revision.encode():
                 self._git('update-ref', '--no-deref', ref, revision, ZERO)
                 fsync_path(self.repo / ref.rsplit('/', 1)[0], directory=True)
-            return manifest['native_signature']
+            return manifest[ManifestKey.NATIVE_SIGNATURE]
 
     def verify_completed(self, pin: dict) -> None:
         """Verify a completed pin: the retained native baseline commit it names."""
         with self._locked():
-            revision = self._oid(pin['revision'])
+            revision = self._oid(pin[PinKey.REVISION])
             if self._git('show-ref', '--verify', '--hash', self.ref_prefix + PIN + revision,
                          check=False).stdout.strip() != revision.encode():
                 raise ValueError('The completed environment commit is no longer retained')
             manifest = self._manifest(revision)
             self._verify_manifest(manifest)
-            if manifest['native_signature'] != pin['native_signature']:
+            if manifest[ManifestKey.NATIVE_SIGNATURE] != pin[PinKey.NATIVE_SIGNATURE]:
                 raise ValueError('The completed environment commit does not match its pin')
 
     def recover(self, revision: str) -> object:
         """Read one explicitly selected committed state after restart or rollback."""
         manifest = self._manifest(revision)
-        baseline = next(self._blobs(revision, ['baseline.pickle']))
-        if sha256(baseline).hexdigest() != manifest['baseline_sha256']:
+        baseline = next(self._blobs(revision, [BASELINE_FILE]))
+        if sha256(baseline).hexdigest() != manifest[ManifestKey.BASELINE_SHA256]:
             raise ValueError('Native environment baseline checksum mismatch')
         env = self._load_native(baseline)
         paths = [_record_path(doc) for doc in env.all_docs]
         for doc, raw in zip(env.all_docs, self._blobs(revision, paths), strict=True):
             name, timestamp = json.loads(raw)
-            if name != doc or type(timestamp) is not int:
+            is_record_of_doc = name == doc and type(timestamp) is int
+            if not is_record_of_doc:
                 raise ValueError(f'Incompatible timestamp for {doc}')
             env.all_docs[doc] = timestamp
-        if manifest['compiler'] is not None:
-            env.__dict__.pop('master_doctree', None)
+        if manifest[ManifestKey.COMPILER] is not None:
+            env.__dict__.pop(MASTER_DOCTREE_CACHE, None)
         return env
 
     def materialize(self, revision: str, target: str | os.PathLike) -> None:
@@ -686,8 +796,11 @@ class EnvironmentGit:
             missing = {self._oid(revision) for revision in protected} - set(pins.values()) - {self._head()}
             if missing:
                 raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
-            return (len(pins) > keep or len(self.store.pack_files()) >= minimum_packs
-                    or any(path.is_file() for path in self.store.packs.glob('tmp_*')))
+            if len(pins) > keep:
+                return True
+            if len(self.store.pack_files()) >= minimum_packs:
+                return True
+            return any(path.is_file() for path in self.store.packs.glob(TEMPORARY_PACKS))
 
     def _retire_pins(self, protected, keep):
         """Delete all but the newest *keep* pin refs and the *protected* ones; the number deleted."""
@@ -696,7 +809,7 @@ class EnvironmentGit:
             missing = protected - set(pins.values()) - {self._head()}
             if missing:
                 raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
-            ordered = sorted(pins.items(), key=lambda item: self._manifest(item[1])['generation'], reverse=True)
+            ordered = sorted(pins.items(), key=lambda item: self._manifest(item[1])[ManifestKey.GENERATION], reverse=True)
             kept = {name for name, _ in ordered[:keep]} | {name for name, revision in pins.items()
                                                           if revision in protected}
             dropped = [(name, revision) for name, revision in pins.items() if name not in kept]
@@ -736,7 +849,8 @@ class EnvironmentGit:
         collected = self.store.collect_unreachable()
         self._verify_retained(protected)
         damaged = sorted(self.checkout_dir.glob(f'.{self.repo.name}.damaged-*'))
-        return dict(pins_before=pins, pins_dropped=dropped, damaged_copies=len(damaged), **collected)
+        return {RetentionMetric.PINS_BEFORE.value: pins, RetentionMetric.PINS_DROPPED.value: dropped,
+                RetentionMetric.DAMAGED_COPIES.value: len(damaged), **collected}
 
     def compact(self, *, minimum_packs: int = COMPACT_PACKS) -> dict | None:
         """Bound the pack count during a session without retiring history.
@@ -753,11 +867,16 @@ class EnvironmentGit:
         if merged is None:
             return None
         self._verify_retained(())
-        return dict(merged, temporary_files_removed=removed, ms=round((time.perf_counter() - started) * 1000, 1))
+        return {**merged, MaintenanceMetric.TEMPORARY_FILES_REMOVED.value: removed, MaintenanceMetric.MS.value: _ms(started)}
 
     def maintain(self, *, minimum_packs: int = MAINTAIN_PACKS) -> bool:
         """Refresh the pack lookup table at startup without retiring history."""
         return self.store.refresh_pack_index(minimum_packs=minimum_packs)
+
+
+def _document_count(files: list, *, manifest: bool = False) -> int:
+    """Documents in a list of REPEAT files: an English and a translation file each, after the manifest."""
+    return (len(files) - int(manifest)) // len((REPEAT_ENGLISH, REPEAT_TRANSLATIONS))
 
 
 def native_signature(path: str | os.PathLike) -> list:

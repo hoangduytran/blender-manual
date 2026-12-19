@@ -23,6 +23,11 @@ if TYPE_CHECKING:
 EXCLUDED_SOURCE_FOLDERS = ('images', '__pycache__')
 BINARY_SUFFIXES = ('png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'mp4', 'webm', 'ogg', 'blend', 'pyc', 'zip')
 CAPTURE_WORKERS = 4
+# Abbreviated commit name in log lines.
+SHORT_COMMIT_LENGTH = 12
+MS_PER_SECOND = 1000
+# Position of the published commit in ``MihrRepository.state`` (observed, published).
+STATE_PUBLISHED = 1
 
 
 def source_paths(config: 'MultiLanguageBuildConfig') -> list[str]:
@@ -170,15 +175,16 @@ class LiveSnapshots:
             commit, created = self.repository.commit_snapshot(code, staged.index, blobs)
             if not is_exact:
                 reason = 'render failed' if visible is None else 'inputs changed during render'
-                self.log(f'MIHR repository observed {code} {commit[:12]} created={created}; '
+                self.log(f'MIHR repository observed {code} {commit[:SHORT_COMMIT_LENGTH]} created={created}; '
                          f'not published ({reason})', flush=True)
                 return
-            if self.repository.state(code, self.build)[1] != commit:
+            is_already_published = self.repository.state(code, self.build)[STATE_PUBLISHED] == commit
+            if not is_already_published:
                 self.repository.publish(code, commit, build=self.build)
             done = time.perf_counter()
-            self.log(f'MIHR durable acknowledgement {code} {commit[:12]} created={created} '
-                     f'visible_to_durable_ms={(done - visible) * 1000:.1f} '
-                     f'capture_to_durable_ms={(done - staged.started) * 1000:.1f}', flush=True)
+            self.log(f'MIHR durable acknowledgement {code} {commit[:SHORT_COMMIT_LENGTH]} created={created} '
+                     f'visible_to_durable_ms={(done - visible) * MS_PER_SECOND:.1f} '
+                     f'capture_to_durable_ms={(done - staged.started) * MS_PER_SECOND:.1f}', flush=True)
             self._compact(SESSION_COMPACT_LOOSE)
         except Exception as exc:  # noqa: BLE001 - logged; the change stays pending
             self.log(f'MIHR repository could not record {code}: {exc}', flush=True)

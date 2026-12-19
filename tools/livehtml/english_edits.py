@@ -8,9 +8,12 @@ answer maps onto the watcher's render status. A ``None`` status means
 
 from __future__ import annotations
 
-from common.constants import ENV_MIHR_ENGLISH
+from common.constants import ENV_FLAG_ON, ENV_MIHR_ENGLISH, RST_SUFFIX
 
-RST_SUFFIX = '.rst'
+# Status of a render or publication that succeeded.
+SUCCESS_STATUS = 0
+# A receipt pin's kind field (translations.environment_authority).
+PIN_KIND_FIELD = 'kind'
 # After an English edit the language's environment Git baseline is older
 # than its environment: safe (the edited pages are read again after a
 # restart) but slower. It is refreshed this long after the last edit, when
@@ -46,7 +49,8 @@ def shutdown_baselines(due: dict, *, clean: bool) -> list[str]:
 
 def enabled(environ, *, mihr: bool, fast: bool) -> bool:
     """The English adapter runs only under managed MIHR with warm renderers, and is off by default."""
-    return mihr and fast and environ.get(ENV_MIHR_ENGLISH) == '1'
+    is_switched_on = environ.get(ENV_MIHR_ENGLISH) == ENV_FLAG_ON
+    return mihr and fast and is_switched_on
 
 
 def start(config, launcher, code: str):
@@ -63,7 +67,7 @@ def start(config, launcher, code: str):
 
     try:
         environment = launcher.commands.child_environment(config, code)
-        environment[TARGETED_RESOURCES] = '1'
+        environment[TARGETED_RESOURCES] = ENV_FLAG_ON
         # The edit's render ticket is written without a document proof or a
         # serving connection: the watcher holds and commits the served view.
         for name in (MIHR_DURABLE_RENDER, ENV_MIHR_FRAGMENT, ENV_SERVING_SOCKET):
@@ -80,7 +84,7 @@ def publish(renderer, sources, *, hold=None, before_ack=None):
     *hold* keeps the served view until the native commit, so the page and
     Find become visible together.
     """
-    if len(sources) != 1 or not sources[0].endswith(RST_SUFFIX):
+    if not _is_single_rst_edit(sources):
         print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
         return None
     if hold is not None:
@@ -94,7 +98,12 @@ def publish(renderer, sources, *, hold=None, before_ack=None):
         return None
     if before_ack is not None:
         before_ack()
-    return 0
+    return SUCCESS_STATUS
+
+
+def _is_single_rst_edit(sources) -> bool:
+    """The English adapter takes exactly one edited RST source per batch."""
+    return len(sources) == 1 and sources[0].endswith(RST_SUFFIX)
 
 
 def needs_preparation(shard_config) -> bool:
@@ -115,7 +124,7 @@ def needs_preparation(shard_config) -> bool:
         pin = authority.read_pin(shard_config)
     except (KeyError, ValueError):
         return True
-    return pin is None or pin.get('kind') == authority.PIN_PARTIAL
+    return pin is None or pin.get(PIN_KIND_FIELD) == authority.PIN_PARTIAL
 
 
 def publish_translation(renderer, sources, render, shard_config, *, hold=None):
@@ -128,7 +137,7 @@ def publish_translation(renderer, sources, render, shard_config, *, hold=None):
     follows the language's Find update (``publish_search``), so the page and
     Find become visible together.
     """
-    if len(sources) != 1 or not sources[0].endswith(RST_SUFFIX):
+    if not _is_single_rst_edit(sources):
         print(f'MIHR English edit not attempted: {len(sources)} source event(s)', flush=True)
         return None
     if needs_preparation(shard_config):
@@ -142,4 +151,4 @@ def publish_translation(renderer, sources, render, shard_config, *, hold=None):
     except Exception as exc:
         print(f'STAGE6 English renderer fallback for {renderer.code}: {exc}', flush=True)
         return None
-    return 0 if status == 0 else None
+    return SUCCESS_STATUS if status == SUCCESS_STATUS else None

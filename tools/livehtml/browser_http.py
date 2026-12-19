@@ -5,7 +5,18 @@ import json
 import select
 import socket
 from threading import BoundedSemaphore
+from http import HTTPStatus
 from time import monotonic
+
+from livehtml.http_names import (
+    ACCEL_BUFFERING_OFF,
+    COMPACT_JSON_SEPARATORS,
+    CacheDirective,
+    ContentType,
+    DomPayloadKey,
+    HttpHeader,
+    SseEvent,
+)
 
 EVENTS_PATH = "/__manual_dom_events"
 FRAGMENT_PATH = "/__manual_dom_fragment"
@@ -13,6 +24,20 @@ SCRIPT_PATH = "/__manual_dom.js"
 WORKER_PATH = "/__manual_dom_worker.js"
 MAX_SUBSCRIBERS = 32
 HEARTBEAT_SECONDS = 12
+# Language token of a stream that multiplexes every language's generation.
+ALL_LANGUAGES = "*"
+# Seconds a subscriber socket may block on one send.
+SEND_TIMEOUT_SECONDS = 3
+# Seconds one wait for a newer generation may last before the heartbeat check.
+GENERATION_WAIT_SECONDS = 1
+# select() timeout that polls without blocking.
+POLL_NOW = 0
+# Bytes peeked to tell a closed subscriber from an idle one.
+PEEK_BYTES = 1
+# Stream preambles: browser reconnect delay (ms), sent when refusing or accepting.
+REFUSED_STREAM_PREAMBLE = b"retry: 2000\n\n"
+CONNECTED_STREAM_PREAMBLE = b"retry: 1000\n: connected\n\n"
+HEARTBEAT_COMMENT = b": heartbeat\n\n"
 
 
 class DomStreams:
@@ -22,21 +47,22 @@ class DomStreams:
         self.pool = ThreadPoolExecutor(max_workers=MAX_SUBSCRIBERS, thread_name_prefix="manual-dom-sse")
 
     def attach(self, handler, language, previous):
-        if not self.slots.acquire(blocking=False):
-            handler.send_response(200)
-            handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            handler.send_header("Cache-Control", "no-store")
+        has_free_slot = self.slots.acquire(blocking=False)
+        if not has_free_slot:
+            handler.send_response(HTTPStatus.OK)
+            handler.send_header(HttpHeader.CONTENT_TYPE, ContentType.EVENT_STREAM)
+            handler.send_header(HttpHeader.CACHE_CONTROL, CacheDirective.NO_STORE)
             handler.end_headers()
-            handler.wfile.write(b"retry: 2000\n\n")
+            handler.wfile.write(REFUSED_STREAM_PREAMBLE)
             return False
         duplicate = None
         try:
             duplicate = handler.connection.dup()
-            duplicate.settimeout(3)
-            handler.send_response(200)
-            handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            handler.send_header("Cache-Control", "no-cache, no-store")
-            handler.send_header("X-Accel-Buffering", "no")
+            duplicate.settimeout(SEND_TIMEOUT_SECONDS)
+            handler.send_response(HTTPStatus.OK)
+            handler.send_header(HttpHeader.CONTENT_TYPE, ContentType.EVENT_STREAM)
+            handler.send_header(HttpHeader.CACHE_CONTROL, CacheDirective.NO_CACHE_NO_STORE)
+            handler.send_header(HttpHeader.ACCEL_BUFFERING, ACCEL_BUFFERING_OFF)
             handler.end_headers()
             self.pool.submit(self._stream, duplicate, language, previous)
         except BaseException:
@@ -49,33 +75,31 @@ class DomStreams:
     def _stream(self, connection, language, previous):
         try:
             with connection:
-                connection.sendall(b"retry: 1000\n: connected\n\n")
+                connection.sendall(CONNECTED_STREAM_PREAMBLE)
                 heartbeat = monotonic()
-                multiplexed = language == "*"
+                multiplexed = language == ALL_LANGUAGES
                 if multiplexed:
                     previous = {}
                 while True:
-                    ready, _, _ = select.select([connection], [], [], 0)
-                    if ready and not connection.recv(1, socket.MSG_PEEK):
+                    if _subscriber_closed(connection):
                         return
                     if multiplexed:
-                        current = self.state.wait_dom_generations(previous, 1)
+                        current = self.state.wait_dom_generations(previous, GENERATION_WAIT_SECONDS)
                     else:
-                        current = self.state.wait_dom_generation(language, previous, 1)
+                        current = self.state.wait_dom_generation(language, previous, GENERATION_WAIT_SECONDS)
                     if current is None:
                         return
-                    if current != previous:
+                    has_new_generation = current != previous
+                    if has_new_generation:
                         if multiplexed:
-                            data = json.dumps({"generations": current}, separators=(",", ":"))
-                            message = f"event: generations\ndata: {data}\n\n"
+                            message = _generations_message(current)
                         else:
-                            data = json.dumps({"generation": current}, separators=(",", ":"))
-                            message = f"id: {current}\nevent: generation\ndata: {data}\n\n"
+                            message = _generation_message(current)
                         connection.sendall(message.encode())
                         previous = current
                         heartbeat = monotonic()
                     elif monotonic() - heartbeat >= HEARTBEAT_SECONDS:
-                        connection.sendall(b": heartbeat\n\n")
+                        connection.sendall(HEARTBEAT_COMMENT)
                         heartbeat = monotonic()
         except OSError:
             pass
@@ -85,3 +109,19 @@ class DomStreams:
     def close(self):
         self.state.stop_dom_streams()
         self.pool.shutdown(wait=True)
+
+
+def _subscriber_closed(connection):
+    """True when the browser closed its end (readable with no pending byte)."""
+    ready, _, _ = select.select([connection], [], [], POLL_NOW)
+    return bool(ready) and not connection.recv(PEEK_BYTES, socket.MSG_PEEK)
+
+
+def _generations_message(generations):
+    data = json.dumps({DomPayloadKey.GENERATIONS: generations}, separators=COMPACT_JSON_SEPARATORS)
+    return f"event: {SseEvent.GENERATIONS}\ndata: {data}\n\n"
+
+
+def _generation_message(generation):
+    data = json.dumps({DomPayloadKey.GENERATION: generation}, separators=COMPACT_JSON_SEPARATORS)
+    return f"id: {generation}\nevent: {SseEvent.GENERATION}\ndata: {data}\n\n"

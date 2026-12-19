@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 import sys
 
+from translations.compiler_keys import PendingStateKey
 from translations.environment_git import EnvironmentGit
+from translations.mihr_keys import CompilerKey, PinKey
 from translations.private_git import fsync_path
 
 
@@ -25,19 +27,36 @@ PIN_COMPLETE, PIN_PARTIAL = 'complete', 'partial'
 # pages again because their sources are newer than the base's read times.
 PIN_EDIT = 'edit'
 GUARD_FILE = '.mihr-environment-git'
+# The contents of the guard file.
+_GUARD_SCHEMA = {'schema': 1}
 NATIVE_SEED = 'BF_MIHR_GIT_NATIVE_SEED'
+_NATIVE_ENVIRONMENT = 'environment.pickle'
+# The fields that name a pin's commit for one compiler generation.
+_PIN_IDENTITY = (PinKey.PARENT, PinKey.REVISION, PinKey.COMPILER)
+
+
+def _identity(epoch, generation, fingerprint) -> dict:
+    """A compiler generation identity, as pins and environment commits record it."""
+    return {CompilerKey.EPOCH.value: epoch, CompilerKey.GENERATION.value: generation,
+            CompilerKey.FINGERPRINT.value: fingerprint}
+
+
+def _names_commit(pin) -> bool:
+    """Whether *pin* names a parent repository and a revision as strings."""
+    return isinstance(pin.get(PinKey.REVISION), str) and isinstance(pin.get(PinKey.PARENT), str)
 
 
 def compiler_identity(ticket):
-    return dict(epoch=ticket.epoch, generation=ticket.generation, fingerprint=ticket.fingerprint)
+    return _identity(ticket.epoch, ticket.generation, ticket.fingerprint)
 
 
 def make_pin(store, revision, ticket):
-    return dict(parent=str(store.parent), revision=revision, compiler=compiler_identity(ticket))
+    return {PinKey.PARENT.value: str(store.parent), PinKey.REVISION.value: revision,
+            PinKey.COMPILER.value: compiler_identity(ticket)}
 
 
 def store_for_pin(cfg, pin):
-    return EnvironmentGit(Path(pin['parent']), cfg.build.project_root, cfg.build.build_root, cfg.language)
+    return EnvironmentGit(Path(pin[PinKey.PARENT]), cfg.build.project_root, cfg.build.build_root, cfg.language)
 
 
 def receipt_pin(receipt):
@@ -47,52 +66,68 @@ def receipt_pin(receipt):
 
     pin = receipt[RECEIPT_PIN]
     rendered = receipt[FIELD]
-    if not isinstance(pin, dict) or not isinstance(pin.get('revision'), str) or not isinstance(pin.get('parent'), str):
+    if not isinstance(pin, dict) or not _names_commit(pin):
         raise ValueError('Invalid environment pin')
     # A pin without a kind predates partial pins: it is a complete one.
-    kind = pin.get('kind', PIN_COMPLETE)
+    kind = pin.get(PinKey.KIND, PIN_COMPLETE)
     if kind == PIN_COMPLETE:
-        valid = pin.get('compiler') == rendered_identity(rendered)
+        valid = pin.get(PinKey.COMPILER) == rendered_identity(rendered)
     elif kind == PIN_PARTIAL:
-        # The eligible part of the compiled generation (per-document
-        # fallback); valid only while exactly its refused documents are
-        # pending, and only for the source versions it was rendered from
-        # (checked by prepare_native, which can read the sources).
-        valid = (pin.get('compiler') == dict(epoch=rendered['epoch'], generation=rendered['compiled_generation'],
-                                             fingerprint=rendered['compiled_fingerprint'])
-                 and bool(rendered['pending']) and pin.get('pending') == sorted(rendered['pending'])
-                 and isinstance(pin.get('sources'), dict))
+        valid = _partial_pin_valid(pin, rendered)
     elif kind == PIN_EDIT:
-        identity = rendered_identity(rendered)
-        base = pin.get('base')
-        # As a complete pin, it stays valid while a later catalogue
-        # generation is pending (review of e485d97a): native Sphinx renders
-        # that generation from it.
-        valid = (pin.get('compiler') == identity
-                 and isinstance(pin.get('sources'), dict) and bool(pin['sources'])
-                 and isinstance(base, dict) and base.get('kind') == PIN_COMPLETE
-                 and base.get('compiler') == identity
-                 and isinstance(base.get('revision'), str) and isinstance(base.get('parent'), str))
+        valid = _edit_pin_valid(pin, rendered)
         if valid:
-            EnvironmentGit._oid(base['revision'])
+            EnvironmentGit._oid(pin[PinKey.BASE][PinKey.REVISION])
     else:
         valid = False
     if not valid:
         raise ValueError(f'The {kind} environment pin does not identify the acknowledged generation')
-    EnvironmentGit._oid(pin['revision'])
+    EnvironmentGit._oid(pin[PinKey.REVISION])
     return pin
+
+
+def _partial_pin_valid(pin, rendered) -> bool:
+    """A partial pin: the eligible part of the compiled generation (per-document fallback).
+
+    Valid only while exactly its refused documents are pending, and only for
+    the source versions it was rendered from (checked by prepare_native,
+    which can read the sources).
+    """
+    compiled = _identity(rendered[PendingStateKey.EPOCH], rendered[PendingStateKey.COMPILED_GENERATION],
+                         rendered[PendingStateKey.COMPILED_FINGERPRINT])
+    if pin.get(PinKey.COMPILER) != compiled:
+        return False
+    pending = rendered[PendingStateKey.PENDING]
+    names_pending = bool(pending) and pin.get(PinKey.PENDING) == sorted(pending)
+    return names_pending and isinstance(pin.get(PinKey.SOURCES), dict)
+
+
+def _edit_pin_valid(pin, rendered) -> bool:
+    """An edit pin: as a complete pin, it stays valid while a later catalogue generation is pending.
+
+    (Review of e485d97a: native Sphinx renders that generation from it.)
+    """
+    identity = rendered_identity(rendered)
+    base = pin.get(PinKey.BASE)
+    if pin.get(PinKey.COMPILER) != identity:
+        return False
+    has_sources = isinstance(pin.get(PinKey.SOURCES), dict) and bool(pin[PinKey.SOURCES])
+    if not has_sources or not isinstance(base, dict):
+        return False
+    is_complete_base = base.get(PinKey.KIND) == PIN_COMPLETE and base.get(PinKey.COMPILER) == identity
+    return is_complete_base and _names_commit(base)
 
 
 def same_pin(first, second):
     """Whether two pins name the same commit for the same compiler generation (kind and scope aside)."""
     if first is None or second is None:
         return first is second
-    return all(first.get(key) == second.get(key) for key in ('parent', 'revision', 'compiler'))
+    return all(first.get(key) == second.get(key) for key in _PIN_IDENTITY)
 
 
 def rendered_identity(rendered):
-    return dict(epoch=rendered['epoch'], generation=rendered['rendered_generation'],
-                fingerprint=rendered['rendered_fingerprint'])
+    return _identity(rendered[PendingStateKey.EPOCH], rendered[PendingStateKey.RENDERED_GENERATION],
+                     rendered[PendingStateKey.RENDERED_FINGERPRINT])
 
 
 def completed_pin(receipt):
@@ -100,12 +135,13 @@ def completed_pin(receipt):
     from translations.pending_invalidations import FIELD
 
     pin = (receipt or {}).get(RECEIPT_COMPLETED)
-    if (not isinstance(pin, dict) or pin.get('kind') != PIN_COMPLETE
-            or pin.get('compiler') != rendered_identity(receipt[FIELD])
-            or not isinstance(pin.get('revision'), str) or not isinstance(pin.get('parent'), str)
-            or not isinstance(pin.get('native_signature'), list)):
+    is_complete_pin = isinstance(pin, dict) and pin.get(PinKey.KIND) == PIN_COMPLETE
+    if not is_complete_pin or pin.get(PinKey.COMPILER) != rendered_identity(receipt[FIELD]):
         return None
-    EnvironmentGit._oid(pin['revision'])
+    has_native_signature = isinstance(pin.get(PinKey.NATIVE_SIGNATURE), list)
+    if not _names_commit(pin) or not has_native_signature:
+        return None
+    EnvironmentGit._oid(pin[PinKey.REVISION])
     return pin
 
 
@@ -122,11 +158,12 @@ def record_completed(cfg, store, revision):
 
     with render_lock(cfg):
         receipt, corrupt = read_previous(receipt_path(cfg), cfg.language)
-        if corrupt or not receipt or receipt[FIELD]['pending'] or RECEIPT_PIN in receipt:
+        if corrupt or not receipt or receipt[FIELD][PendingStateKey.PENDING] or RECEIPT_PIN in receipt:
             return None
         signature = store.retain_revision(revision)
-        pin = dict(kind=PIN_COMPLETE, parent=str(store.parent), revision=revision,
-                   compiler=rendered_identity(receipt[FIELD]), native_signature=signature)
+        pin = {PinKey.KIND.value: PIN_COMPLETE, PinKey.PARENT.value: str(store.parent),
+               PinKey.REVISION.value: revision, PinKey.COMPILER.value: rendered_identity(receipt[FIELD]),
+               PinKey.NATIVE_SIGNATURE.value: signature}
         if receipt.get(RECEIPT_COMPLETED) != pin:
             receipt[RECEIPT_COMPLETED] = pin
             durable_json(receipt_path(cfg), receipt)
@@ -147,9 +184,9 @@ def protected_revisions(cfg):
         except (KeyError, ValueError):
             continue
         if pin is not None:
-            revisions.add(pin['revision'])
-            if pin.get('kind') == PIN_EDIT:
-                revisions.add(pin['base']['revision'])
+            revisions.add(pin[PinKey.REVISION])
+            if pin.get(PinKey.KIND) == PIN_EDIT:
+                revisions.add(pin[PinKey.BASE][PinKey.REVISION])
     return revisions
 
 
@@ -203,7 +240,7 @@ def mark(folder):
 
     marker = folder / GUARD_FILE
     if not guarded(folder):
-        durable_json(marker, {'schema': 1})
+        durable_json(marker, _GUARD_SCHEMA)
     elif marker.is_symlink() or not marker.is_file():
         raise ValueError('Invalid Git environment guard')
 
@@ -219,22 +256,22 @@ def prepare_native(cfg):
     from translations.mihr_reconciliation import _version
     from translations.pending_invalidations import render_lock
 
-    path = cfg.doctree_dir / 'environment.pickle'
+    path = cfg.doctree_dir / _NATIVE_ENVIRONMENT
     with render_lock(cfg):
         mark(cfg.doctree_dir)
         try:
             pin = read_pin(cfg)
             if pin is None:
                 raise ValueError('No valid receipt-pinned Git environment')
-            if pin.get('kind') == PIN_EDIT:
+            if pin.get(PinKey.KIND) == PIN_EDIT:
                 _materialize_edit(cfg, pin, path)
                 return json.dumps(_version(path))
-            if pin.get('kind') == PIN_PARTIAL:
+            if pin.get(PinKey.KIND) == PIN_PARTIAL:
                 _verify_sources(cfg, pin)
             store = store_for_pin(cfg, pin)
             store.verify_authoritative(pin)
-            store.materialize(pin['revision'], path)
-            print(f'MIHR Git environment {pin.get("kind", PIN_COMPLETE)} pin materialized for {cfg.language}',
+            store.materialize(pin[PinKey.REVISION], path)
+            print(f'MIHR Git environment {pin.get(PinKey.KIND, PIN_COMPLETE)} pin materialized for {cfg.language}',
                   flush=True)
             return json.dumps(_version(path))
         except Exception as exc:
@@ -248,7 +285,7 @@ def prepare_native(cfg):
                 store = store_for_pin(cfg, completed)
                 store.verify_completed(completed)
                 reopened = _reopen_since_completed(cfg)
-                store.materialize(completed['revision'], path)
+                store.materialize(completed[PinKey.REVISION], path)
                 print(f'MIHR Git environment completed pin materialized for {cfg.language} ({reason}); '
                       f'documents rendered again: {sorted(reopened)}', flush=True)
                 return json.dumps(_version(path))
@@ -262,7 +299,7 @@ def prepare_native(cfg):
 def verify_base(cfg, base):
     """Verify an edit pin's base: a complete receipt pin, or a completed (native baseline) pin."""
     store = store_for_pin(cfg, base)
-    if 'native_signature' in base:
+    if PinKey.NATIVE_SIGNATURE in base:
         store.verify_completed(base)
     else:
         store.verify_authoritative(base)
@@ -275,15 +312,16 @@ def _materialize_edit(cfg, pin, path):
         _verify_sources(cfg, pin)
         store = store_for_pin(cfg, pin)
         store.verify_authoritative(pin)
-        store.materialize(pin['revision'], path)
+        store.materialize(pin[PinKey.REVISION], path)
         print(f'MIHR Git environment edit pin materialized for {cfg.language}', flush=True)
     except Exception as exc:
         # The base predates the edit: native Sphinx reads the edited pages
         # again, since their sources are newer than its read times.
-        store = verify_base(cfg, pin['base'])
-        store.materialize(pin['base']['revision'], path)
+        base = pin[PinKey.BASE]
+        store = verify_base(cfg, base)
+        store.materialize(base[PinKey.REVISION], path)
         print(f'MIHR Git environment edit pin base materialized for {cfg.language} ({exc}); '
-              f'pages read again: {sorted(pin["sources"])}', flush=True)
+              f'pages read again: {sorted(pin[PinKey.SOURCES])}', flush=True)
 
 
 def _reopen_since_completed(cfg):
@@ -304,9 +342,10 @@ def _reopen_since_completed(cfg):
     pin = receipt.get(RECEIPT_PIN)
     if pin is None:
         return set()
-    if not isinstance(pin, dict) or pin.get('kind', PIN_COMPLETE) != PIN_PARTIAL or not isinstance(pin.get('sources'), dict):
+    is_partial_pin = isinstance(pin, dict) and pin.get(PinKey.KIND, PIN_COMPLETE) == PIN_PARTIAL
+    if not is_partial_pin or not isinstance(pin.get(PinKey.SOURCES), dict):
         raise ValueError('The documents acknowledged after the completed environment are unknown')
-    return reopen_locked(cfg, pin['sources'])
+    return reopen_locked(cfg, pin[PinKey.SOURCES])
 
 
 def _read_completed(cfg):
@@ -320,9 +359,9 @@ def _verify_sources(cfg, pin):
     """A partial or edit pin is valid only for the source versions its pages were rendered from."""
     from translations.mihr_reconciliation import source_versions
 
-    for doc, versions in pin['sources'].items():
+    for doc, versions in pin[PinKey.SOURCES].items():
         if versions and source_versions(cfg.srcdir, versions) != versions:
-            raise ValueError(f'The sources of {doc} changed after the {pin.get("kind")} environment pin')
+            raise ValueError(f'The sources of {doc} changed after the {pin.get(PinKey.KIND)} environment pin')
 
 
 def guard_sphinx(app, _config):
@@ -353,9 +392,9 @@ def retire_native_guard(cfg):
 
     with render_lock(cfg):
         receipt, corrupt = read_previous(receipt_path(cfg), cfg.language)
-        if corrupt or not receipt or RECEIPT_PIN in receipt or receipt[FIELD]['pending']:
+        if corrupt or not receipt or RECEIPT_PIN in receipt or receipt[FIELD][PendingStateKey.PENDING]:
             return False
-        _durable_version(cfg.doctree_dir / 'environment.pickle')
+        _durable_version(cfg.doctree_dir / _NATIVE_ENVIRONMENT)
         (cfg.doctree_dir / GUARD_FILE).unlink(missing_ok=True)
         fsync_path(cfg.doctree_dir, directory=True)
         return True

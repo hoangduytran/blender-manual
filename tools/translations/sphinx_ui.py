@@ -1,6 +1,7 @@
 """Prepare Sphinx interface translations inside the managed output root."""
 from __future__ import annotations
 
+from enum import StrEnum
 from hashlib import sha256
 from io import BytesIO
 import os
@@ -11,10 +12,33 @@ import tempfile
 from babel.messages.mofile import write_mo
 from sphinx_intl.catalog import load_po
 
-from common.constants import I18N_SHARDS_DIRNAME, LOCALE_DIR
+from common.constants import I18N_SHARDS_DIRNAME, LC_MESSAGES, LOCALE_DIR
 from common.durability import sync_directory, sync_fd
 from resources.prepared_tree import managed_root
 from common.build_config import project_layout, project_root_for
+
+
+class SharedStageTag(StrEnum):
+    """Sphinx tags of the managed builds whose interface catalogue this module prepares."""
+
+    STAGE5D = "shared_stage5d"
+    STAGE5_NATIVE = "shared_stage5_native"
+
+
+# Sphinx's own interface catalogue, source and compiled.
+SPHINX_UI_PO = "sphinx.po"
+SPHINX_UI_MO = "sphinx.mo"
+# Folder of the build root holding the compiled interface catalogues.
+SPHINX_UI_DIRNAME = ".sphinx-ui"
+# Scratch folder of a native static-resource worker, and its marker file.
+STATIC_SCRATCH_PREFIX = ".actual-static-"
+STATIC_WORKER_MARKER = ".actual-static-worker-v1"
+LANGUAGE_CODE = re.compile(r"[a-zA-Z0-9_-]+")
+# Attribute marking Sphinx's ``_init_i18n`` as already replaced by :func:`install`.
+MANAGED_UI_ATTRIBUTE = "_blender_managed_ui"
+# Separators of a language code and of a Babel locale (``pt-BR`` → ``pt_BR``).
+LANGUAGE_SEPARATOR = "-"
+LOCALE_SEPARATOR = "_"
 
 
 def _source_version(source):
@@ -22,17 +46,25 @@ def _source_version(source):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+def _source_changed_ns(source_version):
+    """The later of the modification and change times of a :func:`_source_version`."""
+    _device, _inode, _size, modified_ns, changed_ns = source_version
+    return max(modified_ns, changed_ns)
+
+
 def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
     source_version = _source_version(source)
-    if target.is_symlink() or (target.exists() and not target.is_file()):
+    is_unsafe_target = target.is_symlink() or (target.exists() and not target.is_file())
+    if is_unsafe_target:
         raise ValueError(f"Unsafe Sphinx interface catalog: {target}")
     if target.parent.resolve() != target.parent:
         raise ValueError(f"Linked Sphinx interface catalog directory: {target.parent}")
     previous = target.read_bytes() if target.is_file() else None
-    if previous is not None and target.stat().st_mtime_ns >= max(source_version[-2:]):
+    is_current = previous is not None and target.stat().st_mtime_ns >= _source_changed_ns(source_version)
+    if is_current:
         return sha256(previous).hexdigest()
 
-    catalog = load_po(str(source), locale=language.replace("-", "_"))
+    catalog = load_po(str(source), locale=language.replace(LANGUAGE_SEPARATOR, LOCALE_SEPARATOR))
     output = BytesIO()
     write_mo(output, catalog, use_fuzzy=fuzzy)
     payload = output.getvalue()
@@ -58,28 +90,31 @@ def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
 
 def _initialize(app, original):
     code = app.config.language
-    if not code or not (
-        app.tags.has("shared_stage5d") or app.tags.has("shared_stage5_native")
-    ):
+    is_native_static_worker = app.tags.has(SharedStageTag.STAGE5_NATIVE)
+    is_managed_build = app.tags.has(SharedStageTag.STAGE5D) or is_native_static_worker
+    if not code or not is_managed_build:
         return original(app)
 
     srcdir = Path(app.srcdir)
     repo = project_root_for(srcdir, srcdir.parent)
     source_root = project_layout(repo).locale_root
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", code):
+    if not LANGUAGE_CODE.fullmatch(code):
         raise ValueError(f"Invalid Sphinx language: {code}")
-    source = source_root / code / "LC_MESSAGES" / "sphinx.po"
+    source = source_root / code / LC_MESSAGES / SPHINX_UI_PO
 
     out = Path(app.outdir)
     root = out.parent
-    if app.tags.has("shared_stage5_native"):
-        marker = root / ".actual-static-worker-v1"
-        if (root.parent != repo or not root.name.startswith(".actual-static-")
-                or not marker.is_file() or marker.is_symlink()):
+    if is_native_static_worker:
+        marker = root / STATIC_WORKER_MARKER
+        is_worker_scratch = root.parent == repo and root.name.startswith(STATIC_SCRATCH_PREFIX)
+        has_worker_marker = marker.is_file() and not marker.is_symlink()
+        if not (is_worker_scratch and has_worker_marker):
             raise ValueError(f"Invalid Sphinx resource scratch directory: {root}")
     else:
         managed_root(repo, root)
-    if out.name != code or out.resolve() != out or root.resolve() != root:
+    is_language_output = out.name == code
+    is_unlinked_output = out.resolve() == out and root.resolve() == root
+    if not (is_language_output and is_unlinked_output):
         raise ValueError(f"Invalid Sphinx interface output: {out}")
 
     locale_dirs = app.config.locale_dirs
@@ -88,8 +123,8 @@ def _initialize(app, original):
     excluded = {root / I18N_SHARDS_DIRNAME / LOCALE_DIR}
     interface_dirs = []
     if source.is_file():
-        ui_root = root / ".sphinx-ui"
-        target = ui_root / code / "LC_MESSAGES" / "sphinx.mo"
+        ui_root = root / SPHINX_UI_DIRNAME
+        target = ui_root / code / LC_MESSAGES / SPHINX_UI_MO
         app.managed_ui_fingerprint = _prepare(
             source, target, code, app.config.gettext_allow_fuzzy_translations
         )
@@ -111,11 +146,11 @@ def install():
     from sphinx.application import Sphinx
 
     original = Sphinx._init_i18n
-    if getattr(original, "_blender_managed_ui", False):
+    if getattr(original, MANAGED_UI_ATTRIBUTE, False):
         return
 
     def initialize(app):
         return _initialize(app, original)
 
-    initialize._blender_managed_ui = True
+    setattr(initialize, MANAGED_UI_ATTRIBUTE, True)
     Sphinx._init_i18n = initialize

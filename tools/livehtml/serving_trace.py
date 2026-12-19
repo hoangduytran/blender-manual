@@ -26,10 +26,49 @@ import json
 import os
 import threading
 import time
+from enum import StrEnum
 from itertools import count
 
 
 ENV_SERVING_TRACE = 'BF_LIVEHTML_SERVING_TRACE'
+# Seconds between background flushes of buffered events.
+FLUSH_INTERVAL_SECONDS = .2
+TRACE_JSON_SEPARATORS = (',', ':')
+TRACE_LINE_END = '\n'
+
+
+class TraceEvent(StrEnum):
+    """Values of the ``e`` field: the phase an event records."""
+
+    ADMIT = 'admit'
+    SELECT = 'select'
+    COMPUTED = 'computed'
+    COMPLETE = 'complete'
+    PUBLISH = 'publish'
+
+
+class RequestKind(StrEnum):
+    """Values of the ``kind`` field of an admitted request."""
+
+    HTML = 'html'
+    FIND = 'find'
+
+
+class TraceField(StrEnum):
+    """Field names of one trace line, read by the serving benchmarks."""
+
+    TIME = 't'
+    PROCESS = 'p'
+    EVENT = 'e'
+    ID = 'id'
+    KIND = 'kind'
+    LANGUAGE = 'lang'
+    PATH = 'path'
+    CLIENT = 'client'
+    GENERATION = 'gen'
+    STATUS = 'status'
+    FROM = 'from'
+    TO = 'to'
 
 
 class _Tracer:
@@ -43,8 +82,8 @@ class _Tracer:
         self.writer = None
 
     def emit(self, **event):
-        event['t'] = time.monotonic_ns()
-        event['p'] = os.getpid()
+        event[TraceField.TIME] = time.monotonic_ns()
+        event[TraceField.PROCESS] = os.getpid()
         with self.lock:
             self.events.append(event)
             if self.writer is None:
@@ -57,10 +96,11 @@ class _Tracer:
             events, self.events = self.events, []
         if events:
             with open(self.path, 'a', encoding='utf-8') as stream:
-                stream.write(''.join(json.dumps(event, separators=(',', ':')) + '\n' for event in events))
+                stream.write(''.join(json.dumps(event, separators=TRACE_JSON_SEPARATORS) + TRACE_LINE_END
+                                     for event in events))
 
     def _drain(self):
-        while not self.stop.wait(.2):
+        while not self.stop.wait(FLUSH_INTERVAL_SECONDS):
             self.flush()
 
 
@@ -71,13 +111,19 @@ def enabled():
     return _TRACER is not None
 
 
+def _is_traced(request):
+    """Tracing is on and *request* was admitted by it."""
+    return _TRACER is not None and request is not None
+
+
 def admit(kind, language, path, client=None):
     """Start a traced request on this thread; return its id or None."""
     if _TRACER is None:
         return None
     request = next(_TRACER.ids)
     _TRACER.local.request = request
-    _TRACER.emit(e='admit', id=request, kind=kind, lang=language, path=path, client=client)
+    _TRACER.emit(**{TraceField.EVENT: TraceEvent.ADMIT, TraceField.ID: request, TraceField.KIND: kind,
+                    TraceField.LANGUAGE: language, TraceField.PATH: path, TraceField.CLIENT: client})
     return request
 
 
@@ -87,12 +133,13 @@ def select(language, generation):
         return
     request = getattr(_TRACER.local, 'request', None)
     if request is not None:
-        _TRACER.emit(e='select', id=request, lang=language, gen=generation)
+        _TRACER.emit(**{TraceField.EVENT: TraceEvent.SELECT, TraceField.ID: request,
+                        TraceField.LANGUAGE: language, TraceField.GENERATION: generation})
 
 
 def mark(request, phase, **fields):
-    if _TRACER is not None and request is not None:
-        _TRACER.emit(e=phase, id=request, **fields)
+    if _is_traced(request):
+        _TRACER.emit(**{TraceField.EVENT: phase, TraceField.ID: request}, **fields)
 
 
 def mark_current(phase, **fields):
@@ -102,12 +149,14 @@ def mark_current(phase, **fields):
 
 
 def complete(request, status):
-    if _TRACER is not None and request is not None:
-        _TRACER.emit(e='complete', id=request, status=status)
+    if _is_traced(request):
+        _TRACER.emit(**{TraceField.EVENT: TraceEvent.COMPLETE, TraceField.ID: request,
+                        TraceField.STATUS: status})
         _TRACER.local.request = None
 
 
 def publish(language, previous, current):
     """Record a visible-view switch (call inside the serving lock)."""
     if _TRACER is not None:
-        _TRACER.emit(e='publish', lang=language, **{'from': previous, 'to': current})
+        _TRACER.emit(**{TraceField.EVENT: TraceEvent.PUBLISH, TraceField.LANGUAGE: language,
+                        TraceField.FROM: previous, TraceField.TO: current})

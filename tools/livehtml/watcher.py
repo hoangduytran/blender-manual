@@ -21,15 +21,18 @@ from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
+from enum import StrEnum
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
 from common.build_config import ManagedBuildOptions, project_layout
 from common.constants import (
+    DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX, RST_SUFFIX,
+    SEARCH_INDEX_FILENAME,
     ENV_ENVIRONMENT_GIT_COMPACT,
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
 )
 from livehtml import english_edits
-from livehtml.serving import render_settled, serving_call, verified_search_seed
+from livehtml.serving import ServingOperation, render_settled, serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from livehtml.source_snapshots import LiveSnapshots
 from resources.prepared_tree import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
@@ -38,17 +41,149 @@ from resources.generated_assets import language_codes
 from resources.static_assets import package_roots
 from resources.legacy_preparation import load_manifest, save_manifest
 from resources.sphinx_static_assets import prepare_actual
-from livehtml.sphinx_documents import REFS
+from livehtml.sphinx_documents import (
+    GEOMETRY, IMAGE_SUFFIXES, OWNER_SEPARATOR, REFS, GeometryField, GeometryKind,
+)
+from translations.compiler_receipt import SOURCE_SUFFIXES
 from livehtml.reload_response import RELOAD
 from livehtml.source_inventory import SourceInventory
 
-LIVE = {'livehtml','liveall','stop'}
+class LiveCommand(StrEnum):
+    """Launcher commands served by this coordinator."""
+
+    LIVEHTML = 'livehtml'
+    LIVEALL = 'liveall'
+    STOP = 'stop'
+
+
+LIVE = set(LiveCommand)
 CONTROL = '.stage6-control'
 STABLE = '.stable-image-links-v1'
-GEOMETRY = '.stage6-image-geometry.json'
-IMAGES = {'.png','.jpg','.jpeg','.gif','.svg','.svgz','.webp','.avif','.bmp','.tif','.tiff','.ico'}
+IMAGES = IMAGE_SUFFIXES
 # Idle gap after which warm renderers discarded by a batch are primed again.
 PRIME_GAP_SECONDS = 0.25
+# Name of the stop request inside the control directory.
+STOP_REQUEST = 'stop'
+SESSION_LOCK = '.stage6-session.lock'
+RENDER_LOCK = '.lock'
+LOCK_FILE_MODE = 0o600
+HIDDEN_PREFIX = '.'
+PYCACHE_DIRECTORY = '__pycache__'
+PARENT_DIRECTORY = '..'
+DIRECTORY_SUFFIX = '/'
+# Sphinx's own message catalogue below a language's LC_MESSAGES directory.
+SPHINX_CATALOGUE = 'sphinx.po'
+SHARED_IMAGES = 'shared/_images'
+# Image directories of one language (both accepted alias names).
+LOCALE_IMAGE_DIRECTORIES = ('_images', 'images')
+DOCTREE_SUFFIX = '.doctree'
+# Template sources end with '_t' (Sphinx's static template convention).
+TEMPLATE_NAME_SUFFIX = '_t'
+# Repository directories holding the build's own configuration and code.
+BUILD_FILES_DIRECTORY = 'build_files'
+TOOLS_DIRECTORY = 'tools'
+CONFIGURATION_DIRECTORIES = frozenset({TOOLS_DIRECTORY, BUILD_FILES_DIRECTORY})
+# Static-root suffixes that change the theme configuration; Python and
+# HTML templates also change every document.
+STATIC_CONFIGURATION_SUFFIXES = frozenset({'.py', '.html', '.xml', '.jinja'})
+CONFIG_ROOT_SUFFIXES = frozenset({'.py', '.html', '.xml', '.jinja', '.js', '.mo'})
+DOCUMENT_CONFIGURATION_SUFFIXES = frozenset({'.py', '.html'})
+SOURCE_CONFIGURATION_SUFFIXES = frozenset({'.py', '.jinja', '.html', '.xml', '.rst', '.txt', '.inc'})
+# Sphinx's private static staging directories (never watched).
+ACTUAL_STATIC_PREFIX = '.actual-static-'
+# A geometry for a removed image (no file behind the name).
+MISSING_IMAGE = ('missing',)
+# SVG root attributes that affect rendered dimensions.
+SVG_GEOMETRY_ATTRIBUTES = ('width', 'height', 'viewBox', 'preserveAspectRatio')
+SVGZ_SUFFIX = '.svgz'
+SVG_SUFFIXES = frozenset({'.svg', SVGZ_SUFFIX})
+EXIF_ORIENTATION_TAG = 274
+# Positions in a cached raster geometry (kind, size, ...).
+GEOMETRY_KIND = 0
+GEOMETRY_SIZE = 1
+# Native watcher timing (milliseconds for watchfiles, seconds otherwise).
+WATCH_DEBOUNCE_MS = 300
+WATCH_STEP_MS = 50
+FAST_WATCH_STEP_MS = 25
+WATCH_RUST_TIMEOUT_MS = 1000
+WATCHER_START_TIMEOUT_SECONDS = 10
+WATCHER_JOIN_TIMEOUT_SECONDS = 3
+WATCHER_STOP_TIMEOUT_SECONDS = 5
+# Coordinator idle-loop waits (seconds).
+MAINTENANCE_POLL_SECONDS = 0.05
+IDLE_POLL_SECONDS = 1
+SERVING_READY_TIMEOUT_SECONDS = 45
+SERVING_READY_RETRY_SECONDS = 0.01
+# Startup renders attempted before a language must be settled.
+STARTUP_SETTLE_ATTEMPTS = 2
+MS_PER_SECOND = 1000
+# Stylesheet checksums are passed to renders through the environment.
+MAX_CHECKSUM_PAYLOAD = 32_768
+COMPACT_JSON_SEPARATORS = (',', ':')
+SUCCESS_STATUS = 0
+ENV_FLAG_OFF = '0'
+ENV_BACKGROUND_SEARCH = 'BF_LIVEHTML_BACKGROUND_SEARCH'
+SERVING_SOCKET_PREFIX = 'manual-view-'
+SERVING_SOCKET_PARENT = '/tmp'
+SERVING_SOCKET_NAME = 'control'
+# Resource preparation is produced by the English build, never by Sphinx.
+RESOURCE_PRODUCER = DEFAULT_LANGUAGE
+EXISTING_STATIC_PUBLICATION = 'existing-static'
+# Server options that could stop unrelated listeners.
+DESTRUCTIVE_SERVER_OPTIONS = frozenset({'--kill', '--restart', '--resume', '--reload'})
+RENDER_TAGS = ('shared_stage5d', 'shared_stage6')
+SHARED_ASSETS_OFF = ('-D', 'shared_assets_enabled=0')
+SINGLE_JOB = '1'
+FAILED_BATCH_MESSAGE = 'STAGE6 failed batch; retained for next source event: '
+
+
+class BatchCounter(StrEnum):
+    """Keys of ``Coordinator.counters`` (printed as JSON at shutdown)."""
+
+    BATCHES = 'batches'
+    RESOURCE_CALLS = 'resource_calls'
+    DOCUMENT_CALLS = 'document_calls'
+    FAILED_BATCHES = 'failed_batches'
+
+
+class ResourceReport(StrEnum):
+    """Keys of the resource-preparation receipt (resources.sphinx_static_assets)."""
+
+    PRODUCER = 'producer'
+    SPHINX_BUILD_CALLS = 'sphinx_build_calls'
+    LANGUAGES = 'languages'
+    PUBLICATION = 'publication'
+    PER_LANGUAGE = 'per_language'
+    LINKS_CHANGED = 'links_changed'
+    RELOAD_LANGUAGES = 'reload_languages'
+    SHARED = 'shared'
+    COPIED = 'copied'
+    REMOVED = 'removed'
+    GENERATED_STATIC = 'generated_static'
+    GENERATED_WRITES = 'generated_writes'
+
+
+class ServeOption(StrEnum):
+    """Command-line options of the serve_docs child."""
+
+    EXTERNAL_WATCH = '--stage6-external-watch'
+    SERVING_SOCKET = '--serving-socket'
+    SERVING_OWNER = '--serving-owner'
+
+
+def _is_hidden_part(part):
+    return part.startswith(HIDDEN_PREFIX) or part == PYCACHE_DIRECTORY
+
+
+def _is_template(path):
+    return path.name.endswith(TEMPLATE_NAME_SUFFIX)
+
+
+def _is_valid_resource_report(report, languages):
+    """The English producer prepared exactly *languages* without running Sphinx."""
+    return (report[ResourceReport.PRODUCER] == RESOURCE_PRODUCER
+            and report[ResourceReport.SPHINX_BUILD_CALLS] == 0
+            and report[ResourceReport.LANGUAGES] == languages)
 
 
 def below(path, parent):
@@ -65,7 +200,7 @@ def marked_root(repo, build_root=None):
 
 @contextlib.contextmanager
 def lock(path, *, shared=False, nonblocking=False):
-    fd = os.open(path, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
+    fd = os.open(path, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, LOCK_FILE_MODE)
     with os.fdopen(fd,'a') as file:
         try: fcntl.flock(file, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (fcntl.LOCK_NB if nonblocking else 0))
         except BlockingIOError as exc: raise RuntimeError('Another integrated build/live session is active') from exc
@@ -75,7 +210,7 @@ def lock(path, *, shared=False, nonblocking=False):
 @contextlib.contextmanager
 def _locked_session(repo, build_root):
     root = marked_root(repo, build_root)
-    with lock(root/'.stage6-session.lock', nonblocking=True) as descriptor:
+    with lock(root/SESSION_LOCK, nonblocking=True) as descriptor:
         yield root, descriptor
 
 
@@ -101,42 +236,43 @@ class Routing:
         layout = project_layout(repo)
         self.source, self.locale = layout.source_dir, layout.locale_root
         self.image_roots = {self.source/'images':None}
-        self.static_roots = [repo/'build_files/theme', *roots]
+        self.static_roots = [repo/BUILD_FILES_DIRECTORY/'theme', *roots]
         self.config_roots = [p.parent for p in roots]
         spec = importlib.util.find_spec('sphinx')
         if spec and spec.origin: self.config_roots.append(Path(spec.origin).resolve().parent/'locale')
         for c in codes:
-            self.image_roots.update({self.locale/c/'images':c, self.locale/c/'_images':c})
+            self.image_roots.update({self.locale/c/directory: c for directory in LOCALE_IMAGE_DIRECTORIES})
             self.static_roots.append(self.locale/c/'_static')
         self.build_root = repo / ROOT if build_root is None else build_root
         self.control = self.build_root / CONTROL
-        candidates = {p for p in (self.source,self.locale,repo/'build_files',repo/'tools',self.control,*self.config_roots,*roots) if p.is_dir()}
+        candidates = {p for p in (self.source,self.locale,repo/BUILD_FILES_DIRECTORY,repo/TOOLS_DIRECTORY,self.control,*self.config_roots,*roots) if p.is_dir()}
         self.watch_roots = sorted(p for p in candidates if not any(q!=p and below(p,q) is not None for q in candidates))
 
     def route(self, paths, *, modifications=()):
         b = Batch()
         for p in paths:
             p = Path(p)
-            if p == self.control/'stop':
+            if p == self.control/STOP_REQUEST:
                 if p.exists(): b.stop = True
                 continue
-            if any(x.startswith('.') or x=='__pycache__' for x in p.parts):
+            if any(_is_hidden_part(x) for x in p.parts):
                 # Absolute paths may include a hidden ancestor; source relative
                 # names are checked separately by the OS filter.
                 rel=below(p,self.repo)
-                if rel is not None and any(x.startswith('.') or x=='__pycache__' for x in rel.parts): continue
-            if any(below(p,r) is not None or (not p.suffix and below(r,p) is not None) for r in self.image_roots):
+                is_hidden_in_repository = rel is not None and any(_is_hidden_part(x) for x in rel.parts)
+                if is_hidden_in_repository: continue
+            if self._touches_any(p, self.image_roots):
                 b.resources.add(p); continue
-            if any(below(p,r) is not None or (not p.suffix and below(r,p) is not None) for r in self.static_roots):
+            if self._touches_any(p, self.static_roots):
                 b.resources.add(p)
-                if p.suffix in {'.py','.html','.xml','.jinja'} or p.name.endswith('_t'):
+                if p.suffix in STATIC_CONFIGURATION_SUFFIXES or _is_template(p):
                     b.configuration=True
-                    if p.suffix in {'.py','.html'}: b.documents.update(self.codes)
+                    if p.suffix in DOCUMENT_CONFIGURATION_SUFFIXES: b.documents.update(self.codes)
                 continue
             if any(below(p,r) is not None for r in self.config_roots):
-                if p.suffix in {'.py','.html','.xml','.jinja','.js','.mo'} or p.name.endswith('_t'):
+                if p.suffix in CONFIG_ROOT_SUFFIXES or _is_template(p):
                     b.configuration=True; b.resources.add(p)
-                    if p.suffix in {'.py','.html'}: b.documents.update(self.codes)
+                    if p.suffix in DOCUMENT_CONFIGURATION_SUFFIXES: b.documents.update(self.codes)
                 continue
             rel = below(p,self.repo)
             if rel is None: continue
@@ -145,44 +281,55 @@ class Routing:
             # (manual/ and locale/, or the Reduced Manual's test roots).
             source = below(p, self.source)
             locale = below(p, self.locale)
-            if locale is not None and len(locale.parts)>=2 and locale.parts[0] in self.codes and p.suffix=='.po':
-                if locale.parts[1:] == ('LC_MESSAGES', 'sphinx.po'):
+            is_language_catalogue = (locale is not None and len(locale.parts) >= 2
+                                     and locale.parts[0] in self.codes and p.suffix == PO_SUFFIX)
+            if is_language_catalogue:
+                if locale.parts[1:] == (LC_MESSAGES, SPHINX_CATALOGUE):
                     b.resources.add(p)
                     b.documents.add(locale.parts[0])
                 else:
                     b.po.add(locale.parts[0])
                 continue
-            if source is not None and source.parts and p.suffix in {'.rst','.txt','.inc','.frag'}:
+            is_in_source = source is not None and bool(source.parts)
+            if is_in_source and p.suffix in SOURCE_SUFFIXES:
                 b.sources.add(source.as_posix()); continue
-            if p in {self.source, self.locale} or parts in {('build_files',), ('tools',)}:
+            is_top_directory = p in {self.source, self.locale} or parts in {(BUILD_FILES_DIRECTORY,), (TOOLS_DIRECTORY,)}
+            if is_top_directory:
                 b.configuration = True
                 b.resources.add(p)
                 b.documents.update(self.codes)
                 continue
-            if source is not None and source.parts and p not in modifications and (
-                p.is_dir() or (not p.suffix and not p.exists())
-            ):
-                b.sources.add(source.as_posix() + '/')
+            looks_like_directory = p.is_dir() or (not p.suffix and not p.exists())
+            if is_in_source and p not in modifications and looks_like_directory:
+                b.sources.add(source.as_posix() + DIRECTORY_SUFFIX)
                 continue
-            if ((source is not None and source.parts) or (parts and parts[0] in {'tools','build_files'})) \
-                    and p.suffix in {'.py','.jinja','.html','.xml','.rst','.txt','.inc'}:
+            is_in_configuration_tree = bool(parts) and parts[0] in CONFIGURATION_DIRECTORIES
+            is_configuration_file = ((is_in_source or is_in_configuration_tree)
+                                     and p.suffix in SOURCE_CONFIGURATION_SUFFIXES)
+            if is_configuration_file:
                 b.configuration=True; b.resources.add(p); b.documents.update(self.codes)
                 continue
-            if source is not None and source.parts:
+            if is_in_source:
                 # Includes and literalincludes can reference arbitrary suffixes.
                 b.sources.add(source.as_posix())
         return b
+
+    @staticmethod
+    def _touches_any(path, roots):
+        """*path* lies below one of *roots*, or is a suffix-less ancestor of one."""
+        return any(below(path, root) is not None or (not path.suffix and below(root, path) is not None)
+                   for root in roots)
 
 
 def image_size(path):
     """Dimension-affecting metadata; unknown formats conservatively invalidate."""
     if not path.is_file(): return ('missing',)
     try:
-        if path.suffix.lower() in {'.svg','.svgz'}:
+        if path.suffix.lower() in SVG_SUFFIXES:
             import gzip
-            with (gzip.open(path,'rb') if path.suffix.lower()=='.svgz' else path.open('rb')) as f:
+            with (gzip.open(path,'rb') if path.suffix.lower()==SVGZ_SUFFIX else path.open('rb')) as f:
                 root = next(ET.iterparse(f,events=('start',)))[1]
-            return ('svg', *(root.attrib.get(k) for k in ('width','height','viewBox','preserveAspectRatio')))
+            return (GeometryKind.SVG.value, *(root.attrib.get(k) for k in SVG_GEOMETRY_ATTRIBUTES))
         from PIL import Image
         with Image.open(path) as im:
             dpi = im.info.get('dpi')
@@ -190,7 +337,7 @@ def image_size(path):
                 dpi = tuple(map(float, dpi))
                 if not all(map(isfinite, dpi)):
                     return None
-            return ('raster', im.size, dpi, im.getexif().get(274))
+            return (GeometryKind.RASTER.value, im.size, dpi, im.getexif().get(EXIF_ORIENTATION_TAG))
     except (OSError, ValueError, TypeError, ZeroDivisionError, SyntaxError, StopIteration, ImportError, ET.ParseError):
         return None
 
@@ -200,23 +347,25 @@ def freeze(value):
 
 
 def geometry_paths(repo, root, codes):
-    result={(None,n):root/'shared/_images'/n for n in load_manifest(root/'.images.json')}
+    result={(None,n):root/SHARED_IMAGES/n for n in load_manifest(root/'.images.json')}
     for code in codes:
         result.update({(code,n):p for n,p in override_inventory(repo,code,'_images').items()})
     return result
 
 
 def geometry_key(owner,name):
-    return (owner or '')+'/'+name
+    return (owner or '')+OWNER_SEPARATOR+name
 
 
 def decode_geometry(record):
-    return {(owner or None,n):freeze(v['geometry']) for k,v in record.items() for owner,n in [k.split('/',1)]}
+    return {(owner or None,n):freeze(v[GeometryField.GEOMETRY])
+            for k,v in record.items() for owner,n in [k.split(OWNER_SEPARATOR,1)]}
 
 
 def _render_size(path, geometry):
-    if geometry and geometry[0] == 'raster':
-        return geometry[1]
+    is_raster = bool(geometry) and geometry[GEOMETRY_KIND] == GeometryKind.RASTER
+    if is_raster:
+        return geometry[GEOMETRY_SIZE]
     from sphinx.util.images import get_image_size
     return get_image_size(path)
 
@@ -226,32 +375,44 @@ def _read_geometry(root):
         records = load_manifest(root / GEOMETRY)
     except (json.JSONDecodeError, UnicodeError):
         return {}
-    if not isinstance(records, dict) or any(
-        '/' not in key or not isinstance(value, dict) or 'geometry' not in value
-        or (value['geometry'] is not None and not isinstance(value['geometry'], list))
-        for key, value in records.items()
-    ):
+    is_valid_manifest = isinstance(records, dict) and all(
+        _is_geometry_record(key, value) for key, value in records.items())
+    if not is_valid_manifest:
         return {}
     return records
+
+
+def _is_geometry_record(key, value):
+    """An owner-qualified key with a record whose geometry is None or a list."""
+    if OWNER_SEPARATOR not in key or not isinstance(value, dict) or GeometryField.GEOMETRY not in value:
+        return False
+    geometry = value[GeometryField.GEOMETRY]
+    return geometry is None or isinstance(geometry, list)
 
 
 def geometry_snapshot(repo, root, codes):
     old = _read_geometry(root)
     new = {key: value for key, value in old.items()
-           if (owner := key.split('/', 1)[0]) and owner not in codes}
+           if _is_other_owner(key, codes)}
     for (owner,name),path in geometry_paths(repo,root,codes).items():
         key=geometry_key(owner,name); sig=signature(path)
         previous = old.get(key, {})
-        if previous.get('signature') == sig:
-            geometry = previous['geometry']
-            if 'render_size' in previous:
+        if previous.get(GeometryField.SIGNATURE) == sig:
+            geometry = previous[GeometryField.GEOMETRY]
+            if GeometryField.RENDER_SIZE in previous:
                 new[key] = previous
                 continue
         else:
             geometry = image_size(path)
-        new[key] = {'signature': sig, 'geometry': geometry,
-                    'render_size': _render_size(path, geometry)}
+        new[key] = {GeometryField.SIGNATURE: sig, GeometryField.GEOMETRY: geometry,
+                    GeometryField.RENDER_SIZE: _render_size(path, geometry)}
     return old, new
+
+
+def _is_other_owner(key, codes):
+    """A language override record of a language outside *codes*."""
+    owner = key.split(OWNER_SEPARATOR, 1)[0]
+    return bool(owner) and owner not in codes
 
 
 def image_state(repo, root, codes, *, persist=False):
@@ -264,9 +425,9 @@ def image_state(repo, root, codes, *, persist=False):
 def startup_geometry(repo, root, codes):
     old, new = geometry_snapshot(repo, root, codes)
     previous, current = decode_geometry(old), decode_geometry(new)
-    changes = {key: current.get(key, ('missing',)) for key in previous.keys() | current.keys()
-               if previous.get(key, ('missing',)) != current.get(key, ('missing',))}
-    removed = {key for key, value in changes.items() if value == ('missing',)}
+    changes = {key: current.get(key, MISSING_IMAGE) for key in previous.keys() | current.keys()
+               if previous.get(key, MISSING_IMAGE) != current.get(key, MISSING_IMAGE)}
+    removed = {key for key, value in changes.items() if value == MISSING_IMAGE}
     docs = affected_documents(root, codes, changes, removed, previous)
     return current, docs, (old, json.loads(json.dumps(new)))
 
@@ -280,20 +441,21 @@ def save_geometry_changes(root,router,paths,images):
     for p in paths:
         for src,code in router.image_roots.items():
             if below(p,src) is None and (p.suffix or below(src,p) is None): continue
-            if p.is_dir() or p.suffix.lower() not in IMAGES:
+            is_image_file = not p.is_dir() and p.suffix.lower() in IMAGES
+            if not is_image_file:
                 wanted.update((c,n) for c,n in images if c==code)
             else: wanted.add((code,p.name))
     if not wanted: return
     for owner,name in wanted:
         key=geometry_key(owner,name)
-        if owner is None: path=root/'shared/_images'/name
-        else: path=next((router.locale/owner/k/name for k in ('_images','images') if (router.locale/owner/k/name).is_file()),None)
+        if owner is None: path=root/SHARED_IMAGES/name
+        else: path=next((router.locale/owner/k/name for k in LOCALE_IMAGE_DIRECTORIES if (router.locale/owner/k/name).is_file()),None)
         if path is None or not path.is_file(): new.pop(key,None)
         else:
             geom=images.get((owner,name))
             # Unknown metadata is not treated as equivalent.
-            new[key]={'signature':signature(path),'geometry':geom,
-                      'render_size': _render_size(path, geom)}
+            new[key]={GeometryField.SIGNATURE:signature(path),GeometryField.GEOMETRY:geom,
+                      GeometryField.RENDER_SIZE: _render_size(path, geom)}
     save_manifest(root/GEOMETRY,old,json.loads(json.dumps(new)))
 
 
@@ -301,9 +463,10 @@ def image_delta(router, paths, previous, *, published_images=None):
     """Read changed image headers only; expand directory events conservatively."""
     changes={}; removed=set()
     for src,code in router.image_roots.items():
-        relevant=[p for p in paths if below(p,src) is not None or (not p.suffix and below(src,p) is not None)]
+        relevant=[p for p in paths if Routing._touches_any(p, (src,))]
         if not relevant: continue
-        if any(p.is_dir() or p.suffix.lower() not in IMAGES for p in relevant):
+        needs_inventory = any(p.is_dir() or p.suffix.lower() not in IMAGES for p in relevant)
+        if needs_inventory:
             current=inventory(src,flatten=code is None)
             names=set(current)|{n for c,n in previous if c==code}
         else:
@@ -311,22 +474,23 @@ def image_delta(router, paths, previous, *, published_images=None):
         for n in names:
             if code is not None:
                 # Respect both accepted alias directories on removal/rename.
-                candidates=[router.locale/code/k/n for k in ('_images','images')]
+                candidates=[router.locale/code/k/n for k in LOCALE_IMAGE_DIRECTORIES]
                 p=next((p for p in candidates if p.is_file()),None)
             elif published_images is not None:
                 p = published_images / n
             else: p=current.get(n)
-            before=previous.get((code,n),('missing',)); after=image_size(p) if p is not None else ('missing',)
-            if before!=after or after is None:
+            before=previous.get((code,n),MISSING_IMAGE); after=image_size(p) if p is not None else MISSING_IMAGE
+            is_changed = before != after or after is None
+            if is_changed:
                 changes[(code,n)]=after
-            if after==('missing',): removed.add((code,n))
+            if after==MISSING_IMAGE: removed.add((code,n))
     return changes,removed
 
 
 def affected_documents(root, codes, changes, removed, previous=None):
     previous = previous or {}
     current = {**previous, **changes}
-    missing = ('missing',)
+    missing = MISSING_IMAGE
     def effective(state, code, name):
         own = state.get((code,name), missing)
         return state.get((None,name),missing) if own == missing else own
@@ -338,7 +502,8 @@ def affected_documents(root, codes, changes, removed, previous=None):
             if new==missing:
                 if refs.get(name): print(f'STAGE6 unresolved image {code}/{name}: {refs[name]}',flush=True)
                 continue
-            if old!=new or new is None:
+            is_changed = old != new or new is None
+            if is_changed:
                 result[code].update(refs.get(name,()))
     return result
 
@@ -347,7 +512,7 @@ class EventStream:
     """Coalesce native watcher events while a build owns the coordinator."""
     MAX_PENDING_PATHS = 32_768
 
-    def __init__(self, router, *, debounce=300, step=50):
+    def __init__(self, router, *, debounce=WATCH_DEBOUNCE_MS, step=WATCH_STEP_MS):
         self.router = router
         self.debounce = debounce
         self.step = step
@@ -382,13 +547,15 @@ class EventStream:
 
             def accept(change, path):
                 p = Path(path)
-                return p == self.router.control/'stop' or (
-                    filt(change, path) and not any(x.startswith('.actual-static-') for x in p.parts)
-                )
+                is_stop_request = p == self.router.control/STOP_REQUEST
+                if is_stop_request:
+                    return True
+                is_static_staging = any(x.startswith(ACTUAL_STATIC_PREFIX) for x in p.parts)
+                return filt(change, path) and not is_static_staging
 
             for events in watch(*self.router.watch_roots, watch_filter=accept,
                                 debounce=self.debounce, step=self.step, stop_event=self.stop,
-                                rust_timeout=1000, yield_on_timeout=True, force_polling=False,
+                                rust_timeout=WATCH_RUST_TIMEOUT_MS, yield_on_timeout=True, force_polling=False,
                                 raise_interrupt=False):
                 self.ready.set()
                 if events:
@@ -404,15 +571,15 @@ class EventStream:
 
     def __enter__(self):
         self.thread.start()
-        if not self.ready.wait(10):
+        if not self.ready.wait(WATCHER_START_TIMEOUT_SECONDS):
             self.stop.set()
-            self.thread.join(3)
+            self.thread.join(WATCHER_JOIN_TIMEOUT_SECONDS)
             raise RuntimeError('Native watcher startup timed out')
         return self
 
     def __exit__(self, *args):
         self.stop.set()
-        self.thread.join(5)
+        self.thread.join(WATCHER_STOP_TIMEOUT_SECONDS)
         if self.thread.is_alive():
             raise RuntimeError('Watcher failed to stop')
 
@@ -469,19 +636,27 @@ class Coordinator:
         self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
         self.pending_sources = {c: set() for c in router.codes}
         self.pending_geometry = set()
-        self.counters=dict(batches=0,resource_calls=0,document_calls=0,failed_batches=0)
+        self.counters=dict.fromkeys(BatchCounter, 0)
 
     def poll_maintenance(self, *, retry=False):
         if self.maintenance is None:
             return
         for error in self.maintenance.step(retry=retry):
-            self.counters['failed_batches'] += 1
-            print(f'STAGE6 failed batch; retained for next source event: {error}', flush=True)
-        if (self.batch_open and not self.pending_search and not self.pending
-                and not self.pending_full and not self.pending_po and not self.pending_geometry
-                and not any(self.pending_documents.values()) and not any(self.pending_sources.values())):
+            self._report_failed_batch(error)
+        has_pending_work = bool(self.pending_search or self.pending or self.pending_geometry
+                                or self._has_pending_renders())
+        if self.batch_open and not has_pending_work:
             self.batch_open = False
             print('STAGE6 batch complete', flush=True)
+
+    def _report_failed_batch(self, error):
+        self.counters[BatchCounter.FAILED_BATCHES] += 1
+        print(f'{FAILED_BATCH_MESSAGE}{error}', flush=True)
+
+    def _has_pending_renders(self):
+        """A language still owes a full, catalogue, document or source render."""
+        return bool(self.pending_full or self.pending_po
+                    or any(self.pending_documents.values()) or any(self.pending_sources.values()))
 
     def close(self):
         if self.maintenance is None:
@@ -489,8 +664,7 @@ class Coordinator:
         try:
             while self.maintenance.active is not None:
                 for error in self.maintenance.barrier():
-                    self.counters['failed_batches'] += 1
-                    print(f'STAGE6 failed batch; retained for next source event: {error}', flush=True)
+                    self._report_failed_batch(error)
                 self.poll_maintenance()
         finally:
             self.maintenance.close()
@@ -513,8 +687,7 @@ class Coordinator:
         self.source_updates.clear()
 
     def process(self, paths, *, modifications=()):
-        retrying = bool(self.pending or self.pending_full or self.pending_po
-                        or any(self.pending_sources.values()) or any(self.pending_documents.values()))
+        retrying = bool(self.pending) or self._has_pending_renders()
         typed = isinstance(paths, dict)
         if typed:
             from watchfiles import Change
@@ -526,7 +699,8 @@ class Coordinator:
         b=self.router.route(self.pending, modifications=modifications)
         if b.stop: return False
         exact_sources = False
-        if typed and self.source_inventory is not None and b.sources:
+        can_classify_sources = typed and self.source_inventory is not None and bool(b.sources)
+        if can_classify_sources:
             try:
                 structural = {name for name in b.sources if self.router.source / name not in modifications}
                 b.sources, updates = self.source_inventory.classify(b.sources, self.source_updates, structural)
@@ -538,37 +712,38 @@ class Coordinator:
             else:
                 self.source_updates.update(updates)
                 exact_sources = True
-        if self.track_documents and any(
-            name.endswith('/') or (self.router.source/name).is_symlink() for name in b.sources
-        ):
+        has_untracked_dependencies = any(
+            name.endswith(DIRECTORY_SUFFIX) or (self.router.source/name).is_symlink() for name in b.sources)
+        if self.track_documents and has_untracked_dependencies:
             # A moved tree or linked source may have unwatched dependencies.
             # Restart verification establishes a new trusted inventory.
             self.track_documents = False
-        if not (b.resources or b.documents or b.sources or b.po or b.configuration or self.pending_full
-                or any(self.pending_documents.values()) or any(self.pending_sources.values())
-                or self.pending_po or self.pending_geometry or self.pending_search or self.pending_resource_reload):
+        has_batch_work = bool(b.resources or b.documents or b.sources or b.po or b.configuration)
+        has_retained_work = bool(self._has_pending_renders() or self.pending_geometry
+                                 or self.pending_search or self.pending_resource_reload)
+        if not (has_batch_work or has_retained_work):
             self.pending.clear()
             self.pending_events.clear()
             self.commit_sources()
             return True
-        self.counters['batches']+=1
+        self.counters[BatchCounter.BATCHES]+=1
         if not self.batch_open:
             self.batch_open = True
             print('STAGE6 batch started', flush=True)
         snapshot_handles = {}
         try:
-            if b.resources or b.documents or b.sources or b.configuration:
+            changes_render_inputs = bool(b.resources or b.documents or b.configuration)
+            if changes_render_inputs or b.sources:
                 if self.maintenance is not None:
                     for error in self.maintenance.barrier():
-                        self.counters['failed_batches'] += 1
-                        print(f'STAGE6 failed batch; retained for next source event: {error}', flush=True)
+                        self._report_failed_batch(error)
                 if self.invalidate_warm is not None:
                     # One edited page keeps the warm English renderer: it
                     # checks its own captured source, dependencies and inputs.
-                    self.invalidate_warm(one_source=not (b.resources or b.documents or b.configuration)
-                                         and len(b.sources) == 1)
+                    is_one_source_edit = not changes_render_inputs and len(b.sources) == 1
+                    self.invalidate_warm(one_source=is_one_source_edit)
             if b.resources:
-                self.counters['resource_calls']+=1
+                self.counters[BatchCounter.RESOURCE_CALLS]+=1
                 scoped_resources = not retrying and not b.configuration and b.resources.issubset(modifications)
                 new_resource_versions = {}
                 if self.browser_endpoint is not None and self.reload is None:
@@ -576,13 +751,13 @@ class Coordinator:
                     # and a later verification or document publication fails.
                     prior_resource_versions = self.pending_resource_reload.copy()
                     new_resource_versions = serving_call(
-                        self.browser_endpoint, 'resource_versions', languages=sorted(self.router.codes))
+                        self.browser_endpoint, ServingOperation.RESOURCE_VERSIONS, languages=sorted(self.router.codes))
                     locale = self.router.locale
                     relatives = [below(path, locale) for path in b.resources]
                     possible = new_resource_versions.keys()
-                    if scoped_resources and all(
-                        path is not None and path.parts and path.parts[0] in possible for path in relatives
-                    ):
+                    are_language_resources = all(
+                        path is not None and path.parts and path.parts[0] in possible for path in relatives)
+                    if scoped_resources and are_language_resources:
                         possible = {path.parts[0] for path in relatives}
                     self.pending_resource_reload.update(
                         (code, new_resource_versions[code]) for code in possible)
@@ -599,34 +774,40 @@ class Coordinator:
                     # Compare the bytes actually published. A later source edit
                     # belongs to the next native event.
                     delta, removed = image_delta(self.router, b.resources, self.images,
-                                                 published_images=self.root/'shared'/'_images')
-                if report['producer']!='en' or report['sphinx_build_calls']!=0 or report['languages']!=list(self.router.codes):
+                                                 published_images=self.root/SHARED_IMAGES)
+                if not _is_valid_resource_report(report, list(self.router.codes)):
                     raise RuntimeError('Invalid resource preparation receipt')
                 print('STAGE6 resources '+json.dumps(report,sort_keys=True),flush=True)
-                if self.refresh_checksums is not None and any(p.suffix.lower() not in IMAGES for p in b.resources):
+                has_non_image_resource = any(p.suffix.lower() not in IMAGES for p in b.resources)
+                if self.refresh_checksums is not None and has_non_image_resource:
                     self.refresh_checksums()
                 if delta:
                     documents = affected_documents(self.root, self.router.codes, delta, removed, self.images)
                     for code, changed in documents.items():
                         self.pending_documents[code].update(changed)
                     self.images.update(delta)
-                if report.get('publication') != 'existing-static':
+                if report.get(ResourceReport.PUBLICATION) != EXISTING_STATIC_PUBLICATION:
                     self.pending_geometry.update(b.resources)
                 # Override removal restores the shared resource; retain missing state.
                 if self.reload is not None:
                     self.reload()
                 else:
-                    codes = {code for code, info in report['per_language'].items() if info['links_changed']}
-                    if 'reload_languages' in report:
-                        codes.update(report['reload_languages'])
-                    elif any(info['copied'] or info['removed'] for info in report['shared'].values()):
+                    codes = {code for code, info in report[ResourceReport.PER_LANGUAGE].items()
+                             if info[ResourceReport.LINKS_CHANGED]}
+                    has_shared_writes = any(info[ResourceReport.COPIED] or info[ResourceReport.REMOVED]
+                                            for info in report[ResourceReport.SHARED].values())
+                    if ResourceReport.RELOAD_LANGUAGES in report:
+                        codes.update(report[ResourceReport.RELOAD_LANGUAGES])
+                    elif has_shared_writes:
                         codes.update(self.router.codes)
-                    generated = report.get('generated_static')
+                    generated = report.get(ResourceReport.GENERATED_STATIC)
                     if isinstance(generated, dict):
-                        codes.update(code for code, info in generated.items() if info['generated_writes'])
+                        codes.update(code for code, info in generated.items() if info[ResourceReport.GENERATED_WRITES])
                     for path in b.resources:
                         relative = below(path, self.router.locale)
-                        if relative is not None and relative.parts and relative.parts[0] in self.router.codes:
+                        is_language_path = (relative is not None and bool(relative.parts)
+                                            and relative.parts[0] in self.router.codes)
+                        if is_language_path:
                             codes.add(relative.parts[0])
                     for code in sorted(codes):
                         marker = self.root/code/RELOAD
@@ -645,23 +826,26 @@ class Coordinator:
                 self.pending_sources[c].update(b.sources)
             self.pending.clear()
             self.pending_events.clear()
-            scoped_source = (not retrying and not (b.resources or b.configuration or b.documents)
-                             and (exact_sources and bool(b.sources) or (
-                                 not b.po and len(b.sources) == 1
-                                 and all(name.endswith('.rst') and self.router.source/name in modifications
-                                         for name in b.sources)
-                             )))
+            is_one_modified_page = (not b.po and len(b.sources) == 1
+                                    and all(name.endswith(RST_SUFFIX) and self.router.source/name in modifications
+                                            for name in b.sources))
+            has_known_sources = (exact_sources and bool(b.sources)) or is_one_modified_page
+            scoped_source = not retrying and not changes_render_inputs and has_known_sources
 
-            scope_po = not (retrying or b.resources or b.configuration or b.documents or b.sources)
+            scope_po = not (retrying or changes_render_inputs or b.sources)
             plans = []
             for c in self.router.codes:
                 sources = sorted(self.pending_sources[c])
-                if c not in self.pending_full and c not in self.pending_po and not self.pending_documents[c] and not sources: continue
-                self.counters['document_calls']+=1
+                has_language_work = (c in self.pending_full or c in self.pending_po
+                                     or bool(self.pending_documents[c]) or bool(sources))
+                if not has_language_work: continue
+                self.counters[BatchCounter.DOCUMENT_CALLS]+=1
                 doc_changes = sorted(self.pending_documents[c])
-                files = None if sources or c in self.pending_full or (c in self.pending_po and doc_changes) else doc_changes
+                needs_discovery = (bool(sources) or c in self.pending_full
+                                   or (c in self.pending_po and bool(doc_changes)))
+                files = None if needs_discovery else doc_changes
                 if files is None:
-                    sources = sorted(set(sources) | {f"{doc}.rst" for doc in doc_changes})
+                    sources = sorted(set(sources) | {f"{doc}{RST_SUFFIX}" for doc in doc_changes})
                 plans.append((c, files, sources, doc_changes))
             if self.snapshots is not None:
                 # Record what each language renders from while it renders.
@@ -671,7 +855,8 @@ class Coordinator:
             def run(c, files, sources, doc_changes):
                 self.verify_sources(sources)
                 build = self.build
-                if self.source_inventory is not None and any(name in self.source_updates for name in sources):
+                has_classified_sources = any(name in self.source_updates for name in sources)
+                if self.source_inventory is not None and has_classified_sources:
                     build = partial(build, before_ack=partial(self.verify_sources, sources))
                 if self.track_documents:
                     tracked = ((scoped_source and not doc_changes and set(sources) == b.sources)
@@ -683,22 +868,24 @@ class Coordinator:
                 return update
 
             def finish(c, sources, update):
-                if self.publish_search is not None and update is not None:
+                has_search_update = self.publish_search is not None and update is not None
+                if has_search_update:
                     previous = self.pending_search.get(c)
                     versions = {name: self.source_updates[name] for name in sources if name in self.source_updates}
                     paths = update.source_events
                     if previous is not None:
                         old_paths = previous.source_events
-                        paths = (tuple(sorted(set(old_paths) | set(paths)))
-                                 if old_paths is not None and paths is not None else None)
+                        are_both_known = old_paths is not None and paths is not None
+                        paths = tuple(sorted(set(old_paths) | set(paths))) if are_both_known else None
                         versions = {**(previous.source_versions or {}), **versions}
                     self.pending_search[c] = SearchUpdate(paths, update.cache, update.resident, versions or None)
                 self.pending_full.discard(c); self.pending_po.discard(c); self.pending_documents[c].clear()
                 self.pending_sources[c].clear()
                 rendered.append(c)
 
-            parallel = (os.environ.get(ENV_PARALLEL_LANGUAGES) == '1' and scope_po and len(plans) > 1
-                        and all(files == [] and not sources for _, files, sources, _ in plans))
+            is_parallel_enabled = os.environ.get(ENV_PARALLEL_LANGUAGES) == ENV_FLAG_ON
+            are_catalogue_only = all(files == [] and not sources for _, files, sources, _ in plans)
+            parallel = is_parallel_enabled and scope_po and len(plans) > 1 and are_catalogue_only
             if parallel:
                 # CP-4 (opt-in): a catalogue-only batch renders its languages at
                 # the same time (each in its own renderer process). Results are
@@ -734,7 +921,8 @@ class Coordinator:
                 if code not in self.pending_search:
                     continue
                 try:
-                    if self.publish_search(code, self.pending_search[code]) is False:
+                    is_superseded = self.publish_search(code, self.pending_search[code]) is False
+                    if is_superseded:
                         self.pending_po.add(code)
                         raise RuntimeError(f'Newer input superseded search publication for {code}')
                 except Exception as exc:
@@ -744,7 +932,7 @@ class Coordinator:
             if search_failures:
                 raise RuntimeError(' | '.join(search_failures))
             if self.pending_resource_reload:
-                serving_call(self.browser_endpoint, 'resource_commit', languages=sorted(self.pending_resource_reload),
+                serving_call(self.browser_endpoint, ServingOperation.RESOURCE_COMMIT, languages=sorted(self.pending_resource_reload),
                              baseline=self.pending_resource_reload)
                 self.pending_resource_reload.clear()
             self.batch_open = False
@@ -759,11 +947,11 @@ class Coordinator:
                     print(f'STAGE6 after-batch upkeep failed: {exc}', flush=True)
             return True
         except Exception as exc:
-            self.counters['failed_batches']+=1
+            self.counters[BatchCounter.FAILED_BATCHES]+=1
             if self.snapshots is not None and snapshot_handles:
                 self.snapshots.abandon(snapshot_handles)
-            print(f'STAGE6 failed batch; retained for next source event: {exc}',flush=True)
-            if os.environ.get(ENV_MIHR_SYNC_FIND) == '1':
+            print(f'{FAILED_BATCH_MESSAGE}{exc}',flush=True)
+            if os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON:
                 import traceback
 
                 traceback.print_exc()
@@ -773,16 +961,18 @@ class Coordinator:
 def request_stop(repo, build_root=None):
     root=managed_root(repo, build_root)
     if not root.exists(): return 0
-    if root.is_symlink() or not (root/MARKER).is_file(): raise ValueError('Unmarked live root')
+    is_marked_root = not root.is_symlink() and (root/MARKER).is_file()
+    if not is_marked_root: raise ValueError('Unmarked live root')
     try:
         with session(repo, root):
             print('No Stage 6 live session running'); return 0
     except RuntimeError:
         control=root/CONTROL
-        if not control.is_dir() or control.is_symlink(): raise RuntimeError('Active session is not a Stage 6 watcher')
+        is_control_directory = control.is_dir() and not control.is_symlink()
+        if not is_control_directory: raise RuntimeError('Active session is not a Stage 6 watcher')
         # No kill-by-port or PID reuse; the active owner observes this event.
-        if (control/'stop').is_symlink(): raise ValueError('Linked stop request')
-        (control/'stop').touch()
+        if (control/STOP_REQUEST).is_symlink(): raise ValueError('Linked stop request')
+        (control/STOP_REQUEST).touch()
         print('Stage 6 stop requested; active build will finish before shutdown',flush=True)
         return 0
 
@@ -844,7 +1034,7 @@ class LanguageRenders:
         captured source, dependencies, catalogue and inputs. Any other batch
         closes them all.
         """
-        kept = {'en'} if one_source and english else set()
+        kept = {DEFAULT_LANGUAGE} if one_source and english else set()
         return ([code for code in renderers if code not in kept],
                 [] if one_source else list(edit_renderers))
 
@@ -860,8 +1050,12 @@ class LanguageRenders:
             compiler.invalidate()
         self.compilers.clear()
         if self.fast:
-            self.needs_prime.update(code for code in self.codes if self.config.for_language(code).is_translated
-                               or self.english and code == 'en' and code not in self.renderers)
+            self.needs_prime.update(code for code in self.codes if self._needs_prime(code))
+
+    def _needs_prime(self, code):
+        """A translation always has warm workers; English only with the English adapter."""
+        is_cold_english = self.english and code == DEFAULT_LANGUAGE and code not in self.renderers
+        return self.config.for_language(code).is_translated or is_cold_english
 
     def prime(self, code):
         from resources.managed_sphinx_hook import TARGETED_RESOURCES
@@ -871,24 +1065,31 @@ class LanguageRenders:
         from translations.smart_mo_compile import ShardRunConfig
 
         self.needs_prime.discard(code)
-        if self.english and code not in self.edit_renderers and self.config.for_language(code).is_translated and (
-                renderer := english_edits.start(self.config, self.launcher, code)):
-            self.edit_renderers[code] = renderer
-        if not self.config.for_language(code).is_translated:
-            if self.english and code not in self.renderers and (renderer := english_edits.start(self.config, self.launcher, code)):
-                self.renderers[code] = renderer
+        is_translated = self.config.for_language(code).is_translated
+        needs_edit_renderer = self.english and code not in self.edit_renderers and is_translated
+        if needs_edit_renderer:
+            renderer = english_edits.start(self.config, self.launcher, code)
+            if renderer:
+                self.edit_renderers[code] = renderer
+        if not is_translated:
+            needs_english_renderer = self.english and code not in self.renderers
+            if needs_english_renderer:
+                renderer = english_edits.start(self.config, self.launcher, code)
+                if renderer:
+                    self.renderers[code] = renderer
             return
         if code not in self.compilers:
             try:
                 compiler = IncrementalCompiler(ShardRunConfig.from_build_config(self.config, code))
-                if compiler.prime() is not False:
+                is_primed = compiler.prime() is not False
+                if is_primed:
                     self.compilers[code] = compiler
             except Exception as exc:
                 print(f'STAGE6 warm compiler unavailable for {code}: {exc}', flush=True)
         if code in self.compilers and code not in self.renderers:
             try:
                 env = self.launcher.commands.child_environment(self.config, code)
-                env.update({TARGETED_RESOURCES: '1', PRIORITIZE_TRANSLATED_PAGE: '1'})
+                env.update({TARGETED_RESOURCES: ENV_FLAG_ON, PRIORITIZE_TRANSLATED_PAGE: ENV_FLAG_ON})
                 env.pop(ENV_SERVING_SOCKET, None)
                 if self.endpoint:
                     env[ENV_SERVING_SOCKET] = self.endpoint
@@ -914,31 +1115,33 @@ class LanguageRenders:
         if self.endpoint and not self.startup_search:
             env[ENV_SERVING_SOCKET] = self.endpoint
         if startup or (sources and self.launcher.commands.ENV_SOURCE_EVENTS not in env):
-            env[ENV_RECONCILE_SHARD_SOURCES] = '1'
+            env[ENV_RECONCILE_SHARD_SOURCES] = ENV_FLAG_ON
         env.pop(ENV_TRACKED_DOCUMENTS, None)
         env.pop(TRACKED_ASSET_CHECKSUMS, None)
         env.pop(MIHR_DURABLE_RENDER, None)
         tracked_sources = tracked and bool(sources) and self.launcher.commands.ENV_SOURCE_EVENTS in env
         if tracked_sources:
-            env[ENV_TRACKED_DOCUMENTS] = '1'
+            env[ENV_TRACKED_DOCUMENTS] = ENV_FLAG_ON
         filenames=[]
         for name in docs or []:
             p=Path(name)
-            if p.is_absolute() or '..' in p.parts: raise ValueError('Unsafe document name')
-            target=self.config.source_dir/(name+'.rst')
+            is_unsafe_name = p.is_absolute() or PARENT_DIRECTORY in p.parts
+            if is_unsafe_name: raise ValueError('Unsafe document name')
+            target=self.config.source_dir/(name+RST_SUFFIX)
             if target.is_file(): filenames.append(str(target))
         if docs is not None and not filenames and not po_only: return
         # Same lock as Stage 5C manager, held across the Sphinx child.
         # External editors can still change direct override sources; the
         # Stage 5D fingerprint guard detects that race and the next batch
         # retries. No resource publication happens during rendering.
-        with lock(self.root/'.lock',shared=True):
+        with lock(self.root/RENDER_LOCK,shared=True):
             if self.fast and po_only:
                 try:
                     signature = tuple(input_signature(record.po_path))
                 except FileNotFoundError:
                     signature = None
-                if signature is not None and signature == self.completed_po_inputs.get(code):
+                is_duplicate_notification = signature is not None and signature == self.completed_po_inputs.get(code)
+                if is_duplicate_notification:
                     print(f'STAGE6 ignored duplicate PO notification {code}', flush=True)
                     return None
             source_only = not record.is_translated
@@ -947,14 +1150,11 @@ class LanguageRenders:
                 if self.endpoint and po_only and not self.startup_search:
                     previous, _ = read_previous(receipt_path(shard_config), code)
                     previous_search = (previous or {}).get(SEARCH_FINGERPRINT)
-                includes = self.read_includes(self.config.for_language('en').doctree_dir)
-                source_only = bool(sources) and not po and all(
-                    (self.config.source_dir / name).is_file() for name in sources
-                ) and all(
-                    (record.doctree_dir / (name[:-4] + '.doctree')).is_file()
-                    and (shard_config.shard_lc_dir / (name[:-4] + '.mo')).is_file()
-                    for name in sources if name.endswith('.rst')
-                ) and self.compiled_includes.get(code) == includes
+                includes = self.read_includes(self.config.for_language(DEFAULT_LANGUAGE).doctree_dir)
+                source_only = (bool(sources) and not po
+                               and all((self.config.source_dir / name).is_file() for name in sources)
+                               and self._are_pages_compiled(record, shard_config, sources)
+                               and self.compiled_includes.get(code) == includes)
                 if source_only:
                     try:
                         ticket(shard_config, require_persisted_cache=self.fast)
@@ -975,51 +1175,59 @@ class LanguageRenders:
                             compiler.invalidate()
                         if self.fast:
                             self.needs_prime.add(code)
-                        if self.run_child(self.launcher.commands.smart_mo_argv(self.config,code),env,check=False):
+                        mo_status = self.run_child(self.launcher.commands.smart_mo_argv(self.config,code),env,check=False)
+                        if mo_status:
                             raise RuntimeError(f'MO compilation failed: {code}')
                 self.compiled_includes[code] = includes
-            inspect_ticket = po_only or (self.mihr and record.is_translated and record.po_path.is_file())
+            has_catalogue = record.is_translated and record.po_path.is_file()
+            inspect_ticket = po_only or (self.mihr and has_catalogue)
             pending = ticket(shard_config).documents if inspect_ticket else ()
             if not po_only or pending:
                 if tracked and deferred is not None and pending:
-                    env[ENV_TRACKED_DOCUMENTS] = '1'
+                    env[ENV_TRACKED_DOCUMENTS] = ENV_FLAG_ON
                 if tracked_sources and code in self.asset_checksums:
                     env[TRACKED_ASSET_CHECKSUMS] = self.asset_checksums[code]
-                if po_only or (sources and self.launcher.commands.ENV_SOURCE_EVENTS in env):
+                has_event_sources = bool(sources) and self.launcher.commands.ENV_SOURCE_EVENTS in env
+                if po_only or has_event_sources:
                     from resources.managed_sphinx_hook import TARGETED_RESOURCES
-                    env[TARGETED_RESOURCES] = '1'
+                    env[TARGETED_RESOURCES] = ENV_FLAG_ON
                 jobs = None
                 if ENV_TRACKED_DOCUMENTS in env:
-                    jobs = '1'
-                supported_count = len(pending) == 1 or (self.multidoc and 1 < len(pending) <= mihr_document_limit())
+                    jobs = SINGLE_JOB
+                is_multidocument = self.multidoc and 1 < len(pending) <= mihr_document_limit()
+                supported_count = len(pending) == 1 or is_multidocument
                 if supported_count:
                     from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE
-                    env[PRIORITIZE_TRANSLATED_PAGE] = '1'
+                    env[PRIORITIZE_TRANSLATED_PAGE] = ENV_FLAG_ON
                     # A parallel one-document read serializes the whole Sphinx
                     # environment between the worker and its parent.
-                    jobs = '1'
+                    jobs = SINGLE_JOB
                 argv=self.launcher.commands.sphinx_build_argv(self.config,code,quiet=self.quiet,
-                    filenames=filenames,tags=('shared_stage5d','shared_stage6'),jobs=jobs)
-                argv = [*argv, '-D', 'shared_assets_enabled=0']
+                    filenames=filenames,tags=RENDER_TAGS,jobs=jobs)
+                argv = [*argv, *SHARED_ASSETS_OFF]
                 status = None
                 edit_published = False
                 # A cold retry may rediscover sources, but it must prove
                 # every requested page before clearing this ticket.
-                verify_document_state = self.mihr and not sources and supported_count and all(
-                    (self.config.source_dir / (doc + '.rst')).is_file()
-                    and (shard_config.shard_lc_dir / (doc + '.mo')).is_file() for doc in pending
+                are_pending_pages_compiled = all(
+                    (self.config.source_dir / (doc + RST_SUFFIX)).is_file()
+                    and (shard_config.shard_lc_dir / (doc + MO_SUFFIX)).is_file() for doc in pending
                 )
+                verify_document_state = (self.mihr and not sources and supported_count
+                                         and are_pending_pages_compiled)
                 prewarmed = deferred is not None and code in self.renderers and (
                     len(pending) == 1 or verify_document_state
                 )
                 if verify_document_state:
-                    env[MIHR_DURABLE_RENDER] = '1'
+                    env[MIHR_DURABLE_RENDER] = ENV_FLAG_ON
                 require_complete = deferred is not None or verify_document_state or bool(sources and pending)
-                if self.endpoint and not self.startup_search and prewarmed:
+                serves_generations = bool(self.endpoint) and not self.startup_search
+                if serves_generations and prewarmed:
                     try:
-                        if not verify_document_state or not deferred.changes:
+                        has_verified_delta = verify_document_state and bool(deferred.changes)
+                        if not has_verified_delta:
                             raise ValueError('No verified incremental serving delta')
-                        serving_call(self.endpoint, 'prepare', language=code,
+                        serving_call(self.endpoint, ServingOperation.PREPARE, language=code,
                                      key=deferred.token[:3], changes=deferred.changes)
                     except (OSError, RuntimeError, ValueError) as exc:
                         print(f'STAGE6 resident Find requires native recovery: {exc}', flush=True)
@@ -1030,35 +1238,37 @@ class LanguageRenders:
                                         require_complete=True, prewarmed=True)
                     except Exception as exc:
                         print(f'STAGE6 prewarmed renderer fallback for {code}: {exc}', flush=True)
-                    if status == 0:
-                        if self.endpoint and not self.startup_search:
-                            serving_call(self.endpoint, 'settle', language=code, key=deferred.token[:3])
+                    if status == SUCCESS_STATUS:
+                        if serves_generations:
+                            serving_call(self.endpoint, ServingOperation.SETTLE, language=code, key=deferred.token[:3])
                             paired = True
                         print(f'STAGE6 prewarmed render accepted {code}', flush=True)
-                if status is None and self.english and not record.is_translated:
+                awaits_english_edit = status is None and self.english
+                is_source_only_edit = source_only and not pending
+                can_edit_translation = is_source_only_edit and code in self.edit_renderers
+                if awaits_english_edit and not record.is_translated:
                     if code in self.renderers:
-                        hold = (partial(serving_call, self.endpoint, 'native_begin', language=code)
-                                if self.endpoint and not self.startup_search else None)
+                        hold = (partial(serving_call, self.endpoint, ServingOperation.NATIVE_BEGIN, language=code)
+                                if serves_generations else None)
                         status = english_edits.publish(self.renderers[code], sources, hold=hold, before_ack=before_ack)
-                        edit_published = status == 0
+                        edit_published = status == SUCCESS_STATUS
                     else:
                         print('MIHR English edit not attempted: no warm English renderer', flush=True)
-                elif status is None and self.english and record.is_translated and not (
-                        source_only and not pending and code in self.edit_renderers):
+                elif awaits_english_edit and record.is_translated and not can_edit_translation:
                     print(f'MIHR English edit not attempted for {code}: '
-                          f'{"no warm renderer" if source_only and not pending else "not a source-only batch"}',
+                          f'{"no warm renderer" if is_source_only_edit else "not a source-only batch"}',
                           flush=True)
-                elif status is None and self.english and source_only and not pending and code in self.edit_renderers:
-                    hold = (partial(serving_call, self.endpoint, 'native_begin', language=code)
-                            if self.endpoint and not self.startup_search else None)
+                elif awaits_english_edit and can_edit_translation:
+                    hold = (partial(serving_call, self.endpoint, ServingOperation.NATIVE_BEGIN, language=code)
+                            if serves_generations else None)
                     status = english_edits.publish_translation(
                         self.edit_renderers[code], sources,
                         partial(render, self.config, code, argv, env, require_complete=True, prewarmed=True),
                         shard_config, hold=hold)
-                    edit_published = status == 0
-                if status != 0:
-                    if self.endpoint and not self.startup_search:
-                        serving_call(self.endpoint, 'native_begin', language=code)
+                    edit_published = status == SUCCESS_STATUS
+                if status != SUCCESS_STATUS:
+                    if serves_generations:
+                        serving_call(self.endpoint, ServingOperation.NATIVE_BEGIN, language=code)
                     self.discard_renderer(code)
                     if self.fast and (record.is_translated or self.english):
                         self.needs_prime.add(code)
@@ -1081,32 +1291,47 @@ class LanguageRenders:
                         status = render(self.config, code, argv, env, self.run_child,
                                         require_complete=require_complete, filenames=filenames)
                 if status: raise RuntimeError(f'Sphinx {code} exited {status}')
-                if self.config.environment_git and not self.startup_search and not paired:
+                needs_environment_baseline = self.config.environment_git and not self.startup_search and not paired
+                if needs_environment_baseline:
                     if edit_published:
                         self.baseline_due[code] = time.monotonic() + english_edits.BASELINE_DELAY_SECONDS
                     elif code not in self.renderers:
                         self.baseline_due.pop(code, None)
                         self.bootstrap_environment_git(code)
                 print(f'STAGE6 render acknowledged {code}', flush=True)
-                if self.endpoint and not self.startup_search and not record.is_translated:
-                    serving_call(self.endpoint, 'native_commit', language=code)
+                if serves_generations and not record.is_translated:
+                    serving_call(self.endpoint, ServingOperation.NATIVE_COMMIT, language=code)
             elif self.endpoint and not self.startup_search:
                 # A formatting-only PO rewrite has no visible generation.
                 # If Find semantics changed without an MO mutation, pair
                 # the native Find refresh with the unchanged page set.
                 after, _ = read_previous(receipt_path(shard_config), code)
-                if previous_search and previous_search == (after or {}).get(SEARCH_FINGERPRINT):
+                is_find_unchanged = bool(previous_search) and previous_search == (after or {}).get(SEARCH_FINGERPRINT)
+                if is_find_unchanged:
                     return None
-                serving_call(self.endpoint, 'native_begin', language=code)
+                serving_call(self.endpoint, ServingOperation.NATIVE_BEGIN, language=code)
             if deferred is not None:
                 # Only suppress identical notifications after rendering
                 # succeeded and the generation is ready for maintenance.
                 self.completed_po_inputs[code] = deferred.input_signature
-            index = record.output_dir / 'searchindex.pkl.gz'
-            if record.is_translated and record.po_path.is_file() and (
-                    po or sources or startup or not index.is_file() or self.endpoint and not self.startup_search):
+            index = record.output_dir / SEARCH_INDEX_FILENAME
+            needs_find_update = (po or bool(sources) or startup or not index.is_file()
+                                 or (bool(self.endpoint) and not self.startup_search))
+            # Checked again after the render, as before: a PO created or removed
+            # during the render decides the Find update.
+            has_catalogue_now = record.is_translated and record.po_path.is_file()
+            if has_catalogue_now and needs_find_update:
                 return SearchUpdate(None if startup else tuple(sources), deferred, paired)
         return None
+
+    @staticmethod
+    def _are_pages_compiled(record, shard_config, sources):
+        """Every RST source has its doctree and its compiled catalogue shard."""
+        return all(
+            (record.doctree_dir / (name.removesuffix(RST_SUFFIX) + DOCTREE_SUFFIX)).is_file()
+            and (shard_config.shard_lc_dir / (name.removesuffix(RST_SUFFIX) + MO_SUFFIX)).is_file()
+            for name in sources if name.endswith(RST_SUFFIX)
+        )
 
     def publish_search(self, code, update):
         from translations.compiler_receipt import input_signature
@@ -1122,12 +1347,15 @@ class LanguageRenders:
         sources = update.source_events
         env = self.launcher.commands.child_environment(self.config, code, source_events=sources or ())
         argv = [*self.launcher.commands.index_builder_argv(self.config, code), "--compiled"]
-        if sources is None or (sources and self.launcher.commands.ENV_SOURCE_EVENTS not in env):
+        lacks_source_events = bool(sources) and self.launcher.commands.ENV_SOURCE_EVENTS not in env
+        if sources is None or lacks_source_events:
             argv.append("--reconcile-headings")
         if self.fast and not self.startup_search and self.endpoint is None:
-            env['BF_LIVEHTML_BACKGROUND_SEARCH'] = '1'
-        if self.run_child(argv, env, check=False):
-            if self.fast and input_signature(po_path) != signature:
+            env[ENV_BACKGROUND_SEARCH] = ENV_FLAG_ON
+        index_status = self.run_child(argv, env, check=False)
+        if index_status:
+            is_superseded = self.fast and input_signature(po_path) != signature
+            if is_superseded:
                 return False
             raise RuntimeError(f'Search index failed: {code}')
         if self.endpoint and not self.startup_search:
@@ -1135,35 +1363,36 @@ class LanguageRenders:
                 raise RuntimeError('Native Find output does not match its compiler receipt')
             if update.source_versions:
                 SourceInventory(self.config.source_dir, {}).verify(update.source_versions)
-            serving_call(self.endpoint, 'native_commit', language=code)
+            serving_call(self.endpoint, ServingOperation.NATIVE_COMMIT, language=code)
         return True
 
 def run_live(args,config,launcher):
     repo=launcher.PROJECT_ROOT.resolve()
-    if args.command=='stop': return request_stop(repo, config.build_root)
-    codes=language_codes([launcher.single_language(args,config)] if args.command=='livehtml' else config.language_codes)
-    if config.builder!='html': raise ValueError('Managed resources require the HTML builder')
+    if args.command==LiveCommand.STOP: return request_stop(repo, config.build_root)
+    codes=language_codes([launcher.single_language(args,config)] if args.command==LiveCommand.LIVEHTML else config.language_codes)
+    if config.builder!=HTML_BUILDER_NAME: raise ValueError('Managed resources require the HTML builder')
     if not config.translation.no_touch_rst:
         raise ValueError('Stage 6 requires no_touch_rst (i18n shard invalidation), to avoid translation feedback events')
     # Do not accept extra server flags that could kill unrelated listeners.
-    if any(x in {'--kill','--restart','--resume','--reload'} for x in config.server.extra_serve_opts):
+    if any(x in DESTRUCTIVE_SERVER_OPTIONS for x in config.server.extra_serve_opts):
         raise ValueError('Destructive server options not allowed in live coordinator')
     options = ManagedBuildOptions.from_environment(os.environ)
     if config.environment_git and not options.managed:
         raise ValueError('Private environment Git requires managed LiveHTML')
-    mihr = options.managed and os.environ.get(ENV_LIVEHTML_MIHR) == '1'
+    mihr = options.managed and os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON
     fast = options.managed and (mihr or options.fast)
     multidoc = mihr and multidoc_enabled()
     english = english_edits.enabled(os.environ, mihr=mihr, fast=fast)
     if config.environment_git_authoritative and not multidoc:
         raise ValueError('Authoritative environment Git requires managed multi-document MIHR')
-    synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
-    dom = os.environ.get(ENV_MIHR_DOM) == '1'
+    synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
+    dom = os.environ.get(ENV_MIHR_DOM) == ENV_FLAG_ON
     if dom and not synchronized:
         raise ValueError('Live DOM updates require synchronized Find')
     if synchronized and not multidoc:
         raise ValueError('Synchronized Find requires managed multi-document authoritative MIHR')
-    if os.environ.get(ENV_INCREMENTAL_RECOVERY) == '1' and not synchronized:
+    has_incremental_recovery = os.environ.get(ENV_INCREMENTAL_RECOVERY) == ENV_FLAG_ON
+    if has_incremental_recovery and not synchronized:
         raise ValueError('Incremental compiler recovery requires synchronized Find')
     with _locked_session(repo, config.build_root) as (root, descriptor), contextlib.ExitStack() as serving_stack:
         # Let active writers and HTTP readers drain before another session or
@@ -1172,12 +1401,13 @@ def run_live(args,config,launcher):
         run_child = partial(launcher.run, pass_fds=descriptors) if synchronized else launcher.run
         endpoint = None
         if synchronized:
-            socket_dir = serving_stack.enter_context(TemporaryDirectory(prefix='manual-view-', dir='/tmp'))
-            endpoint = str(Path(socket_dir) / 'control')
+            socket_dir = serving_stack.enter_context(
+                TemporaryDirectory(prefix=SERVING_SOCKET_PREFIX, dir=SERVING_SOCKET_PARENT))
+            endpoint = str(Path(socket_dir) / SERVING_SOCKET_NAME)
         control=root/CONTROL
         if control.is_symlink(): raise ValueError('Linked control directory')
         control.mkdir(exist_ok=True)
-        stop=control/'stop'; stop.unlink(missing_ok=True)
+        stop=control/STOP_REQUEST; stop.unlink(missing_ok=True)
         stable=root/STABLE
         if stable.is_symlink(): raise ValueError('Linked stable layout marker')
         if not stable.exists(): stable.touch()
@@ -1267,7 +1497,7 @@ def run_live(args,config,launcher):
                 completed = (record_completed(shard, store, revision)
                              if shard is not None and config.environment_git_authoritative else None)
                 action = 'prepared' if size else 'reused'
-                elapsed = (time.monotonic() - started) * 1000
+                elapsed = (time.monotonic() - started) * MS_PER_SECOND
                 print(f'LiveHTML environment Git {action} {code} {revision} ({size} bytes, {elapsed:.1f} ms'
                       f'{", completed pin" if completed else ""}) work {json.dumps(work, sort_keys=True)}',
                       flush=True)
@@ -1281,14 +1511,15 @@ def run_live(args,config,launcher):
         def refresh_checksums():
             from resources.managed_sphinx_hook import published_stylesheet_checksums
 
-            with lock(root/'.lock', shared=True):
+            with lock(root/RENDER_LOCK, shared=True):
                 for code in codes:
                     try:
                         values = published_stylesheet_checksums(config.for_language(code).output_dir)
-                        payload = json.dumps(values, separators=(',', ':'))
+                        payload = json.dumps(values, separators=COMPACT_JSON_SEPARATORS)
                     except (OSError, ValueError, TypeError):
                         payload = ''
-                    if payload and len(payload) < 32_768:
+                    fits_environment = bool(payload) and len(payload) < MAX_CHECKSUM_PAYLOAD
+                    if fits_environment:
                         asset_checksums[code] = payload
                     else:
                         asset_checksums.pop(code, None)
@@ -1313,7 +1544,7 @@ def run_live(args,config,launcher):
             # Watch before initial work to avoid missing edits during startup.
             # Opted-in builds poll the native batch more frequently. The
             # normal debounce limit still applies to a burst of notifications.
-            with EventStream(routing, step=25 if fast else 50) as events:
+            with EventStream(routing, step=FAST_WATCH_STEP_MS if fast else WATCH_STEP_MS) as events:
                 import incremental_build.warm_start as warm
                 if config.environment_git:
                     # One private MIHR repository per installation: capture
@@ -1330,19 +1561,20 @@ def run_live(args,config,launcher):
                 launcher.announce(config,write=True)
                 if verified:
                     current = decode_geometry(_read_geometry(root))
-                    includes = read_includes(config.for_language('en').doctree_dir)
+                    includes = read_includes(config.for_language(DEFAULT_LANGUAGE).doctree_dir)
                     compiled_includes.update(dict.fromkeys(codes, includes))
                     print('STAGE6 startup verified; build stages skipped', flush=True)
                 else:
                     report=prepare()
-                    if report['producer']!='en' or report['languages']!=codes or report['sphinx_build_calls']!=0: raise RuntimeError('Invalid startup resource receipt')
+                    if not _is_valid_resource_report(report, codes): raise RuntimeError('Invalid startup resource receipt')
                     print('STAGE6 startup resources '+json.dumps(report,sort_keys=True),flush=True)
                     current, docs, geometry = startup_geometry(repo, root, codes)
                     search_updates = {}
                     for code in codes:
                         update = build(code, sorted(docs[code]) or None, po=False)
-                        if (update is None and endpoint and config.for_language(code).is_translated
-                                and not verified_search_seed(config, code)):
+                        has_stale_find = (update is None and endpoint and config.for_language(code).is_translated
+                                          and not verified_search_seed(config, code))
+                        if has_stale_find:
                             # Targeted startup rendering can leave a stale disk Find index.
                             update = SearchUpdate(None)
                         if update is not None:
@@ -1351,7 +1583,9 @@ def run_live(args,config,launcher):
                         publish_search(code, update)
                     save_manifest(root / GEOMETRY, *geometry)
                     final_links = set()
-                    if source is not None and warm.inputs(config, codes, roots, source_links=final_links) == source:
+                    is_source_stable = (source is not None
+                                        and warm.inputs(config, codes, roots, source_links=final_links) == source)
+                    if is_source_stable:
                         warm.store(config, codes, source)
                         verified = warm.matches(config, codes, source)
                         source_links = final_links
@@ -1362,7 +1596,7 @@ def run_live(args,config,launcher):
                 settled = (lambda code: verified_search_seed(config, code)) if endpoint else (
                     lambda code: render_settled(config, code))
                 for code in codes:
-                    for _ in range(2):
+                    for _ in range(STARTUP_SETTLE_ATTEMPTS):
                         if settled(code):
                             break
                         verified = False
@@ -1384,36 +1618,41 @@ def run_live(args,config,launcher):
                         if config.for_language(code).is_translated:
                             prime(code)
                     print('STAGE6 opted-in fast translation path ready', flush=True)
-                inventory = SourceInventory(config.source_dir, source_signatures) if verified and not source_links else None
+                is_trusted_inventory = verified and not source_links
+                inventory = SourceInventory(config.source_dir, source_signatures) if is_trusted_inventory else None
+                compacts_environment_git = (config.environment_git
+                                            and os.environ.get(ENV_ENVIRONMENT_GIT_COMPACT, ENV_FLAG_ON) != ENV_FLAG_OFF)
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
                                           source_inventory=inventory,
                                           browser_endpoint=endpoint if dom else None,
                                           publish_search=publish_search, background_search=fast and not synchronized,
                                           invalidate_warm=invalidate_warm if fast else None,
-                                          track_documents=options.managed and verified and not source_links,
-                                          refresh_checksums=refresh_checksums if fast and verified and not source_links else None,
-                                          after_batch=compact_environment_git_in_background if config.environment_git
-                                          and os.environ.get(ENV_ENVIRONMENT_GIT_COMPACT, '1') != '0' else None,
+                                          track_documents=options.managed and is_trusted_inventory,
+                                          refresh_checksums=refresh_checksums if fast and is_trusted_inventory else None,
+                                          after_batch=compact_environment_git_in_background if compacts_environment_git
+                                          else None,
                                           snapshots=snapshots)
                 # Existing HTTP implementation, without its competing PO watcher.
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
-                argv = [*argv, '--stage6-external-watch']
+                argv = [*argv, ServeOption.EXTERNAL_WATCH.value]
                 if endpoint:
                     if not all(verified_search_seed(config, code) for code in codes):
                         raise RuntimeError('Managed outputs changed while preparing the serving baseline')
-                    argv.extend(('--serving-socket', endpoint, '--serving-owner', str(os.getpid())))
+                    argv.extend((ServeOption.SERVING_SOCKET.value, endpoint,
+                                 ServeOption.SERVING_OWNER.value, str(os.getpid())))
                 server = (launcher.spawn(argv, dict(os.environ), pass_fds=descriptors) if endpoint
                           else launcher.spawn(argv, dict(os.environ)))
                 if endpoint:
-                    deadline = time.monotonic() + 45
+                    deadline = time.monotonic() + SERVING_READY_TIMEOUT_SECONDS
                     while True:
-                        if server.poll() is not None or time.monotonic() > deadline:
+                        has_given_up = server.poll() is not None or time.monotonic() > deadline
+                        if has_given_up:
                             raise RuntimeError('HTTP resident Find did not initialize')
                         try:
-                            if serving_call(endpoint, 'ready'):
+                            if serving_call(endpoint, ServingOperation.READY):
                                 break
                         except (FileNotFoundError, ConnectionRefusedError):
-                            time.sleep(0.01)
+                            time.sleep(SERVING_READY_RETRY_SECONDS)
                 while True:
                     if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
                     active = coordinator.maintenance is not None and coordinator.maintenance.active is not None
@@ -1421,17 +1660,19 @@ def run_live(args,config,launcher):
                     # whole idle second: saves a second apart must find it warm
                     # (english-run31). It starts in the background and captures
                     # its sources before the next save (ENGLISH-RST §6h-2d).
-                    try: batch=events.get(timeout=0.05 if active else PRIME_GAP_SECONDS if needs_prime else 1)
+                    wait = (MAINTENANCE_POLL_SECONDS if active
+                            else PRIME_GAP_SECONDS if needs_prime else IDLE_POLL_SECONDS)
+                    try: batch=events.get(timeout=wait)
                     except queue.Empty:
                         coordinator.poll_maintenance()
-                        if (needs_prime and not coordinator.pending_search and not coordinator.pending_po
-                                and not any(coordinator.pending_sources.values())):
+                        has_waiting_work = bool(coordinator.pending_search or coordinator.pending_po
+                                                or any(coordinator.pending_sources.values()))
+                        if needs_prime and not has_waiting_work:
                             for code in sorted(needs_prime):
                                 prime(code)
                         for code in english_edits.due_baselines(
                                 baseline_due, time.monotonic(),
-                                idle=not (active or coordinator.pending_search or coordinator.pending_po
-                                          or any(coordinator.pending_sources.values()))):
+                                idle=not (active or has_waiting_work)):
                             bootstrap_environment_git(code)
                         continue  # process-health check, no filesystem I/O
                     except RuntimeError:

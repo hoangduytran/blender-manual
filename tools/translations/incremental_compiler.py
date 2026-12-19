@@ -11,7 +11,7 @@ import pickle
 import tempfile
 
 from common.constants import (
-    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, mihr_document_limit,
+    ENV_FLAG_ON, ENV_INCREMENTAL_RECOVERY, ENV_MIHR_MULTIDOC, ENV_MIHR_SYNC_FIND, mihr_document_limit,
 )
 from common.semantic_identity import message_key, semantic_digest
 from common.durability import sync_directory, sync_fd
@@ -23,7 +23,22 @@ from translations import compiler_recovery as recovery
 from translations import fragment_owners
 from translations import pending_invalidations as pending
 from translations import smart_mo_compile as compiler
+from translations.catalogue_capture import IdentityField
+from translations.compiler_keys import (
+    CacheKey, ChangeKey, CompilationMode, GenerationToken, PendingStateKey, ReceiptField, ReceiptStatus,
+    RecoveryKey,
+)
 from translations.po_delta import CatalogueState, Unsupported
+
+
+# Cache fields that must equal the receipt's record of the same generation.
+_CACHE_RECEIPT_FIELDS = (
+    (CacheKey.RAW_HASH, ReceiptField.INPUT_FINGERPRINT),
+    (CacheKey.SEMANTIC_HASH, ReceiptField.SEMANTIC_FINGERPRINT),
+    (CacheKey.LAYOUT_HASH, ReceiptField.LAYOUT_FINGERPRINT),
+    (receipts.INPUT, ReceiptField.INPUT_SIGNATURE),
+    (receipts.SEARCH_FINGERPRINT, receipts.SEARCH_FINGERPRINT),
+)
 
 
 def _read_source(path):
@@ -39,14 +54,16 @@ def _read_source(path):
 
 def _generation(cfg):
     previous, corrupt = receipts.read_previous(receipts.receipt_path(cfg), cfg.language)
-    if corrupt or not previous or previous['status'] != 'compiled':
+    is_compiled = not corrupt and bool(previous) and previous[ReceiptField.STATUS] == ReceiptStatus.COMPILED
+    if not is_compiled:
         return None, None
     state, damaged = pending.load(previous)
-    signature = previous.get('input_signature')
-    if damaged or not isinstance(signature, list) or len(signature) != 5:
+    signature = previous.get(ReceiptField.INPUT_SIGNATURE)
+    is_file_identity = isinstance(signature, list) and len(signature) == len(IdentityField)
+    if damaged or not is_file_identity:
         return None, None
-    token = (state['epoch'], state['compiled_generation'], state['compiled_fingerprint'],
-             tuple(signature))
+    token = GenerationToken(state[PendingStateKey.EPOCH], state[PendingStateKey.COMPILED_GENERATION],
+                            state[PendingStateKey.COMPILED_FINGERPRINT], tuple(signature))
     return previous, token
 
 
@@ -56,7 +73,30 @@ def _owned_path(path: Path, root: Path):
 
 def _managed_paths(root: Path, *paths: Path):
     marker = root / MARKER
-    return marker.is_file() and not marker.is_symlink() and all(_owned_path(path, root) for path in paths)
+    has_marker = marker.is_file() and not marker.is_symlink()
+    return has_marker and all(_owned_path(path, root) for path in paths)
+
+
+def _cache_matches_receipt(cache, receipt, cfg):
+    """Whether *cache* is a complete projection of the generation *receipt* records."""
+    if cache is None or compiler._partial_cache_inputs(cache) is None:
+        return False
+    if any(cache.get(field) != receipt.get(receipt_field) for field, receipt_field in _CACHE_RECEIPT_FIELDS):
+        return False
+    return cache.get(fragment_owners.FILENAME, False) == cfg.published_includes
+
+
+def _cache_matches_catalogue(cache, messages, entries, cfg):
+    """Whether *cache* holds exactly the catalogue's translations, search entries and shards."""
+    current_map = {key: compiler._msgstr_of(msg) for key, msg in messages.items()}
+    if cache[CacheKey.OLD_MAP] != current_map or cache[receipts.SEARCH_ENTRIES] != entries:
+        return False
+    return set(cache[CacheKey.DOC_HASHES]) == compiler._existing_shard_slugs(cfg.shard_lc_dir)
+
+
+def _is_current_input(cfg, token):
+    """Whether the catalogue still has the file identity recorded in *token*."""
+    return tuple(receipts.input_signature(cfg.po_path)) == token.input_signature
 
 
 @contextmanager
@@ -77,7 +117,7 @@ def _staged_file(path, body):
 class DeferredCache:
     cfg: compiler.ShardRunConfig
     root: Path
-    token: tuple
+    token: GenerationToken
     source: bytes | None
     payload: dict | None
     changes: tuple[dict, ...] = ()
@@ -89,11 +129,11 @@ class DeferredCache:
 
     @property
     def generation(self):
-        return self.token[1]
+        return self.token.generation
 
     @property
     def input_signature(self):
-        return self.token[3]
+        return self.token.input_signature
 
     def persist(self):
         """Install the full projections only while this generation still owns the receipt."""
@@ -104,8 +144,8 @@ class DeferredCache:
                     return False
                 try:
                     recovery.verify_reference(self.cfg, current)
-                    return (current[recovery.FIELD]['checksum'] == self.checksum
-                            and tuple(receipts.input_signature(self.cfg.po_path)) == self.token[3])
+                    is_this_record = current[recovery.FIELD][RecoveryKey.CHECKSUM] == self.checksum
+                    return is_this_record and _is_current_input(self.cfg, self.token)
                 except recovery.REPLAY_ERRORS:
                     return False
         # With private Git the repository holds the catalogue; only the derived cache is written.
@@ -114,8 +154,9 @@ class DeferredCache:
         if not _managed_paths(self.root, self.cfg.lock_path, self.cfg.snapshot_path, self.cfg.cache_path):
             raise ValueError('Unsafe managed compiler cache path')
         payload = self.payload.copy()
-        payload['semantic_hash'] = semantic_digest(payload['old_map'].items(),
-                                                   metadata=payload['runtime_metadata'])
+        # Plain-string keys (`.value`): the payload is pickled.
+        payload[CacheKey.SEMANTIC_HASH.value] = semantic_digest(payload[CacheKey.OLD_MAP].items(),
+                                                                metadata=payload[CacheKey.RUNTIME_META])
         payload[receipts.SEARCH_FINGERPRINT] = receipts.search_fingerprint(payload[receipts.SEARCH_ENTRIES])
         body = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
         with ExitStack() as stack:
@@ -123,7 +164,8 @@ class DeferredCache:
                       for path, data in zip(paths, (self.source, body) if copy else (body,))]
             stack.enter_context(pending.render_lock(self.cfg))
             current, token = _generation(self.cfg)
-            if token != self.token or tuple(receipts.input_signature(self.cfg.po_path)) != self.token[3]:
+            owns_receipt = token == self.token and _is_current_input(self.cfg, self.token)
+            if not owns_receipt:
                 return False
             if not current.get(receipts.CACHE_DEFERRED):
                 return True
@@ -134,9 +176,9 @@ class DeferredCache:
             if not copy:
                 compiler.retire_po_snapshot(self.cfg)
             receipts.fsync_directory(self.cfg.cache_dir)
-            if tuple(receipts.input_signature(self.cfg.po_path)) != self.token[3]:
+            if not _is_current_input(self.cfg, self.token):
                 return False
-            current['semantic_fingerprint'] = payload['semantic_hash']
+            current[ReceiptField.SEMANTIC_FINGERPRINT.value] = payload[CacheKey.SEMANTIC_HASH]
             current[receipts.SEARCH_FINGERPRINT] = payload[receipts.SEARCH_FINGERPRINT]
             del current[receipts.CACHE_DEFERRED]
             receipts.durable_json(receipts.receipt_path(self.cfg), current)
@@ -160,8 +202,8 @@ class IncrementalCompiler:
         """Read a completed conventional generation and seed the in-memory state."""
         self.invalidate()
         cfg = replace(self.cfg)
-        if (not cfg.is_translated or not cfg.no_touch_rst or cfg.force_rebuild
-                or not _managed_paths(self.root, cfg.cache_path, cfg.lock_path, cfg.shard_lc_dir)):
+        is_incremental_build = cfg.is_translated and cfg.no_touch_rst and not cfg.force_rebuild
+        if not is_incremental_build or not _managed_paths(self.root, cfg.cache_path, cfg.lock_path, cfg.shard_lc_dir):
             return False
         try:
             with pending.render_lock(cfg):
@@ -172,35 +214,32 @@ class IncrementalCompiler:
                 if not token or previous.get(receipts.CACHE_DEFERRED):
                     return False
                 saved_recovery = previous.get(recovery.FIELD)
-                if saved_recovery is not None or receipts.RECOVERY_FORMAT in previous:
+                has_recovery_state = saved_recovery is not None or receipts.RECOVERY_FORMAT in previous
+                if has_recovery_state:
                     if not self._recovery_enabled():
                         return False
                     cache = recovery.replay(cfg, previous)
                 else:
                     cache = compiler._read_cache(cfg.cache_path)
-                if (cache is None or compiler._partial_cache_inputs(cache) is None
-                        or any(cache.get(field) != previous.get(receipt_field) for field, receipt_field in (
-                            ('raw_hash', 'input_fingerprint'), ('semantic_hash', 'semantic_fingerprint'),
-                            ('layout_hash', 'layout_fingerprint'), (receipts.INPUT, 'input_signature'),
-                            (receipts.SEARCH_FINGERPRINT, receipts.SEARCH_FINGERPRINT),
-                        )) or cache.get(fragment_owners.FILENAME, False) != cfg.published_includes):
+                if not _cache_matches_receipt(cache, previous, cfg):
                     return False
                 data, signature = _read_source(cfg.po_path)
-                if tuple(signature) != token[3] or sha256(data).hexdigest() != token[2]:
+                is_token_source = (tuple(signature) == token.input_signature
+                                   and sha256(data).hexdigest() == token.fingerprint)
+                if not is_token_source:
                     return False
                 state = CatalogueState.load(data)
                 messages = compiler._index_messages_by_id(state.catalog)
                 entries = entries_from_catalog(state.catalog)
-                if (cache['old_map'] != {key: compiler._msgstr_of(msg) for key, msg in messages.items()}
-                        or cache[receipts.SEARCH_ENTRIES] != entries
-                        or set(cache['doc_hashes']) != compiler._existing_shard_slugs(cfg.shard_lc_dir)):
+                if not _cache_matches_catalogue(cache, messages, entries, cfg):
                     return False
                 positions = {}
                 for index, entry in enumerate(entries):
                     ids = entry.msgid if entry.msgid_plural is None else (entry.msgid, entry.msgid_plural)
                     positions[message_key(ids, entry.msgctxt)] = index
                 self.state, self.cache, self.token = state, cache, token
-                if self._recovery_enabled() and not saved_recovery:
+                needs_recovery_seed = self._recovery_enabled() and not saved_recovery
+                if needs_recovery_seed:
                     self.recovery_seed = recovery.seed_data(cfg)
                 self.recovery = saved_recovery
                 self.messages, self.search_positions = messages, positions
@@ -210,7 +249,8 @@ class IncrementalCompiler:
 
     @staticmethod
     def _recovery_enabled():
-        return os.environ.get(ENV_INCREMENTAL_RECOVERY) == '1' and os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
+        is_recovery_on = os.environ.get(ENV_INCREMENTAL_RECOVERY) == ENV_FLAG_ON
+        return is_recovery_on and os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
 
     def compile(self):
         """Return a deferred cache job, or request conventional compilation."""
@@ -231,7 +271,9 @@ class IncrementalCompiler:
 
     def _compile_locked(self, cfg):
         _, token = _generation(cfg)
-        if token != self.token or self.cache.get(fragment_owners.FILENAME) != cfg.published_includes:
+        is_retained_generation = (token == self.token
+                                  and self.cache.get(fragment_owners.FILENAME) == cfg.published_includes)
+        if not is_retained_generation:
             return None
         try:
             source, signature = _read_source(cfg.po_path)
@@ -240,7 +282,7 @@ class IncrementalCompiler:
             return None
         if delta is None:
             return None
-        multidoc = os.environ.get(ENV_MIHR_MULTIDOC) == '1'
+        multidoc = os.environ.get(ENV_MIHR_MULTIDOC) == ENV_FLAG_ON
         ownership = compiler._build_msgid_to_docs(tuple(change.before for change in delta.changes), cfg)
         edits, by_document, changed_messages, values = [], {}, {}, {}
         for change in delta.changes:
@@ -249,9 +291,10 @@ class IncrementalCompiler:
             identity = compiler._msgid_of(change.before)
             old_value = compiler._msgstr_of(change.before)
             new_value = compiler._msgstr_of(change.after)
-            docs = self.cache['msgid_to_docs'].get(identity)
-            if (not docs or self.cache['old_map'].get(identity) != old_value
-                    or ownership.get(identity) != docs):
+            docs = self.cache[CacheKey.MSGID_TO_DOCS].get(identity)
+            matches_baseline = (bool(docs) and self.cache[CacheKey.OLD_MAP].get(identity) == old_value
+                                and ownership.get(identity) == docs)
+            if not matches_baseline:
                 return None
             if old_value == new_value:
                 # CP-3 M4: the record's bytes changed but not its value (for
@@ -260,25 +303,26 @@ class IncrementalCompiler:
                 continue
             for slug in docs:
                 by_document.setdefault(slug, set()).add(identity)
-            edit = {'identity': identity, 'before': old_value, 'after': new_value}
+            edit = {ChangeKey.IDENTITY: identity, ChangeKey.BEFORE: old_value, ChangeKey.AFTER: new_value}
             if multidoc:
-                edit['documents'] = sorted(docs)
+                edit[ChangeKey.DOCUMENTS] = sorted(docs)
             edits.append(edit)
             changed_messages[identity] = change.after
             values[identity] = new_value
         if not edits:
             return None                          # value-identical bytes only: conventional no-op check
-        if (multidoc and len(by_document) > mihr_document_limit()
-                or not multidoc and len(edits) > 1 and len(by_document) != 1):
+        if multidoc:
+            fits_scope = len(by_document) <= mihr_document_limit()
+        else:
+            fits_scope = len(edits) <= 1 or len(by_document) == 1
+        if not fits_scope:
             return None
         shard_bytes, doc_hashes = {}, {}
         updated_messages = ChainMap(changed_messages, self.messages)
         for slug, changed_ids in sorted(by_document.items()):
             target = compiler._shard_target_path(cfg, slug)
-            ids = self.cache['doc_to_msgids'].get(slug, ())
-            if (not receipts.safe_slug(slug) or not changed_ids.issubset(ids)
-                    or not _owned_path(target, self.root) or not target.is_file()
-                    or not compiler._rst_path_for_slug(cfg, slug).is_file()):
+            ids = self.cache[CacheKey.DOC_TO_MSGIDS].get(slug, ())
+            if not self._is_patchable_shard(cfg, slug, changed_ids, ids, target):
                 return None
             original = compiler._build_doc_shard(self.state.catalog, ids, self.messages)
             if target.read_bytes() != compiler._serialize_catalog_to_bytes(original):
@@ -288,20 +332,21 @@ class IncrementalCompiler:
             doc_hashes[slug] = compiler._hash_sub_catalog(updated)
 
         entries = list(entries_from_catalog(changed_messages.values()))
-        synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == '1'
+        synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
         if synchronized and multidoc:
             for edit, entry in zip(edits, entries, strict=True):
-                edit['locations'] = entry.locations
+                edit[ChangeKey.LOCATIONS] = entry.locations
         raw_hash = sha256(source).hexdigest()
         with receipts.transaction(cfg, self.cache, warm=True) as receipt:
             if receipt.interrupted or receipt.signature != signature:
                 return None
             compact = self._recovery_enabled() and multidoc
-            record = self._recovery_record(cfg, token, receipt.state['sequence'] + 1, raw_hash,
+            next_sequence = receipt.state[PendingStateKey.SEQUENCE] + 1
+            record = self._recovery_record(cfg, token, next_sequence, raw_hash,
                                            edits, doc_hashes, shard_bytes) if compact else None
             if compact and record is None:
                 return None
-            receipt.prepare(by_document, 'incremental', raw_hash)
+            receipt.prepare(by_document, CompilationMode.INCREMENTAL, raw_hash)
             # Each MO file is synced as it is written; each directory once,
             # after all of them and before the receipt acknowledges them.
             # Every target's directory, not only the rewritten ones: a retry
@@ -313,22 +358,32 @@ class IncrementalCompiler:
                 sync_directory(parent)
             payload = self._updated_projection(signature, raw_hash, values, doc_hashes, edits, entries, record)
             completed = receipt.finish(payload, scoped_changes=edits, recovery=record)
-            if record and (not self.recovery or record['baseline'] != self.recovery['baseline']):
+            started_new_baseline = bool(record) and (
+                not self.recovery or record[RecoveryKey.BASELINE] != self.recovery[RecoveryKey.BASELINE])
+            if started_new_baseline:
                 recovery.discard_superseded(cfg, record)
         state = completed[pending.FIELD]
-        token = (state['epoch'], state['compiled_generation'], raw_hash, tuple(signature))
+        token = GenerationToken(state[PendingStateKey.EPOCH], state[PendingStateKey.COMPILED_GENERATION],
+                                raw_hash, tuple(signature))
         self.state.accept(delta)
         self.messages.update(changed_messages)
         self.cache, self.token, self.recovery = payload, token, record
         return DeferredCache(cfg, self.root, token, None if compact else source,
-                             None if compact else payload, tuple(edits), record['checksum'] if record else None)
+                             None if compact else payload, tuple(edits),
+                             record[RecoveryKey.CHECKSUM] if record else None)
+
+    def _is_patchable_shard(self, cfg, slug, changed_ids, ids, target):
+        """Whether the document's MO shard can be rewritten in place for *changed_ids*."""
+        is_owned_message_set = receipts.safe_slug(slug) and changed_ids.issubset(ids)
+        is_owned_shard = _owned_path(target, self.root) and target.is_file()
+        return is_owned_message_set and is_owned_shard and compiler._rst_path_for_slug(cfg, slug).is_file()
 
     def _recovery_record(self, cfg, token, generation, raw_hash, edits, hashes, shard_bytes):
         shards = {target.relative_to(cfg.shard_lc_dir).with_suffix('').as_posix(): body
                   for target, body in shard_bytes.items()}
         prior = self.recovery
         if prior:
-            recovery.verify_baseline(cfg, prior['baseline'])
+            recovery.verify_baseline(cfg, prior[RecoveryKey.BASELINE])
             record = recovery.extend(cfg, token, prior, None, raw_hash, edits, hashes, shards, generation)
             if record is not None:
                 return record
@@ -344,18 +399,23 @@ class IncrementalCompiler:
     def _updated_projection(self, signature, raw_hash, values, hashes, edits, entries, recovery_record):
         # Legacy deferred jobs own their projections. Compact jobs use only their
         # generation token after commit, so its in-memory projection stays private.
+        # The projection is pickled: keys written here are plain strings (`.value`).
         cache = self.cache
         if recovery_record is None:
-            cache = {**cache, 'old_map': cache['old_map'].copy(), 'doc_hashes': cache['doc_hashes'].copy(),
+            cache = {**cache, CacheKey.OLD_MAP.value: cache[CacheKey.OLD_MAP].copy(),
+                     CacheKey.DOC_HASHES.value: cache[CacheKey.DOC_HASHES].copy(),
                      receipts.SEARCH_ENTRIES: cache[receipts.SEARCH_ENTRIES].copy()}
         for edit, entry in zip(edits, entries, strict=True):
-            cache[receipts.SEARCH_ENTRIES][self.search_positions[edit['identity']]] = entry
-        cache['old_map'].update(values)
-        cache['doc_hashes'].update(hashes)
+            cache[receipts.SEARCH_ENTRIES][self.search_positions[edit[ChangeKey.IDENTITY]]] = entry
+        cache[CacheKey.OLD_MAP].update(values)
+        cache[CacheKey.DOC_HASHES].update(hashes)
         fingerprint = None
         if recovery_record is not None:
-            proof = recovery_record['deltas'][-1]['shards']
-            cache.setdefault(receipts.RECOVERY_SHARDS, {}).update({doc: shard[1] for doc, shard in proof.items()})
+            proof = recovery_record[RecoveryKey.DELTAS][-1][RecoveryKey.SHARDS]
+            mo_digests = {doc: mo_digest for doc, (_semantic_hash, mo_digest) in proof.items()}
+            cache.setdefault(receipts.RECOVERY_SHARDS, {}).update(mo_digests)
             fingerprint = recovery.fingerprint(recovery_record)
-        return {**cache, 'raw_hash': raw_hash, 'semantic_hash': fingerprint, 'po_size': signature[2],
-                'po_mtime_ns': signature[3], receipts.INPUT: signature, receipts.SEARCH_FINGERPRINT: fingerprint}
+        return {**cache, CacheKey.RAW_HASH.value: raw_hash, CacheKey.SEMANTIC_HASH.value: fingerprint,
+                CacheKey.PO_SIZE.value: signature[IdentityField.SIZE],
+                CacheKey.PO_MTIME_NS.value: signature[IdentityField.MODIFIED_NS],
+                receipts.INPUT: signature, receipts.SEARCH_FINGERPRINT: fingerprint}

@@ -29,19 +29,26 @@ _TOOLS_DIR = os.path.dirname(CURRENT_DIR)
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
+from common.constants import FILE_ENCODING, LC_MESSAGES, LOCALE_DIR  # noqa: E402
 from common.po_catalog import load_po, serialized, write_po_atomic  # noqa: E402
 
-PO_DIR = os.path.normpath(os.path.join(CURRENT_DIR, "..", "..", "locale"))
+PO_DIR = os.path.normpath(os.path.join(CURRENT_DIR, os.pardir, os.pardir, LOCALE_DIR))
 
 # The find/replace table lives next to this script, not in the caller's CWD.
 TABLE_FILE = os.path.join(CURRENT_DIR, "po_shortcuts_tables.json")
 
 ROLE = 'kbd'  # Change to any other role if needed
 
+# Leading character of a hidden file or directory, which is skipped.
+HIDDEN_PREFIX = "."
+PO_SUFFIX = ".po"
+# Command line: the script name and one language code.
+EXPECTED_ARGC = 2
+USAGE_EXIT_STATUS = 2
 
-# Path segment separating the locale subtree from the per-file report name;
-# report paths are sliced immediately after it (see main()).
-LC_MESSAGES = "LC_MESSAGES"
+# LC_MESSAGES (common.constants) is the path segment separating the locale
+# subtree from the per-file report name; report paths are sliced immediately
+# after it (see main()).
 
 # Logging goes through Sphinx's logging wrapper — no ad-hoc logging, no print().
 import logging  # noqa: E402
@@ -67,10 +74,11 @@ def po_files(path: str):
     """
     for dirpath, dirnames, filenames in os.walk(path):
         # Prune hidden directories in-place so os.walk does not descend them.
-        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        dirnames[:] = [d for d in dirnames if not d.startswith(HIDDEN_PREFIX)]
         for filename in filenames:
-            is_hidden = filename.startswith(".")
-            is_po = os.path.splitext(filename)[1].lower() == ".po"
+            is_hidden = filename.startswith(HIDDEN_PREFIX)
+            _stem, suffix = os.path.splitext(filename)
+            is_po = suffix.lower() == PO_SUFFIX
             if is_po and not is_hidden:
                 yield os.path.join(dirpath, filename)
 
@@ -93,15 +101,16 @@ def read_json(lang: str):
         through unchanged.
         """
         retval = obj
-        is_top_level = isinstance(obj[0][1], list)
+        _first_key, first_value = obj[0]
+        is_top_level = isinstance(first_value, list)
         if is_top_level:
             retval = None  # language table not found so far
-            for tpl in obj:
-                if tpl[0] == lang:  # table found?
-                    retval = tpl[1]
+            for table_lang, table in obj:
+                if table_lang == lang:  # table found?
+                    retval = table
                     break
             if retval:  # table was found?
-                test_set = set(entry[0] for entry in retval)
+                test_set = set(find for find, _replace in retval)
                 has_duplicates = len(test_set) < len(retval)
                 if has_duplicates:
                     raise ValueError("table contains duplicate entries")
@@ -110,7 +119,7 @@ def read_json(lang: str):
         return retval
 
     try:
-        with open(TABLE_FILE, "r", encoding="utf-8") as json_file:
+        with open(TABLE_FILE, "r", encoding=FILE_ENCODING) as json_file:
             table = json.load(json_file, object_pairs_hook=parse_json)
     except (IOError, OSError) as err:
         debug_log("%s: cannot read data file: %s", TABLE_FILE, err)
@@ -231,10 +240,10 @@ if __name__ == "__main__":
     # Sphinx loggers propagate to the root logger; configure a console handler so
     # this standalone script's output is visible.
     logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-    if len(sys.argv) != 2:
+    if len(sys.argv) != EXPECTED_ARGC:
         debug_log(
             "Usage: %s <LANGUAGE>   (example: %s es)",
             os.path.basename(__file__), os.path.basename(__file__),
         )
-        sys.exit(2)
+        sys.exit(USAGE_EXIT_STATUS)
     main(sys.argv[1])

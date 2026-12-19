@@ -1,15 +1,14 @@
 """Safe launcher adapter for Stage 4A; never publishes production assets."""
 from pathlib import Path
-import subprocess
 
+from resources.images import current_branch
 from resources.legacy_preparation import BRANCH, ROOT_NAME, prepare
 
 
 def run_preview(config, repo, *, prepare_fn=prepare, branch_reader=None):
     repo = Path(repo).resolve()
     if branch_reader is None:
-        branch_reader = lambda: subprocess.check_output(
-            ['git', '-C', str(repo), 'branch', '--show-current'], text=True).strip()
+        branch_reader = lambda: current_branch(repo)
     if branch_reader() != BRANCH:
         raise ValueError(f'Expected branch {BRANCH}')
     # The launcher resolves the languages once. The unified manager independently

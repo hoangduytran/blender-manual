@@ -8,11 +8,19 @@ import re
 from babel.messages.catalog import Catalog, Message
 from babel.messages.pofile import PoFileParser, read_po
 
-_MAX_RECORD_BYTES = 256 * 1024
+BYTES_PER_KIB = 1024
+_MAX_RECORD_BYTES = 256 * BYTES_PER_KIB
 # CP-3 M4: the per-document MIHR bound (mihr_paragraph_group.MAX_PARAGRAPHS), so a
 # "Page" operation is limited by what one page can bind, not by a smaller batch cap.
 MAX_CHANGES = 256
 _SEPARATOR = b'\n\n'
+_LF = b'\n'
+_CR = b'\r'
+# The only catalogue encoding this recognizer accepts, and its spellings
+# after lowering and replacing underscores with hyphens.
+UTF8_CHARSET = 'utf-8'
+_UTF8_CHARSET_NAMES = frozenset({'utf8', UTF8_CHARSET})
+_EMPTY_MSGID = re.compile(rb'(?m)^msgid ""$')
 _TRANSLATION = re.compile(rb'(?m)^msgstr(?:\[[0-9]+\])? ')
 _QUOTED = rb'"(?:[^"\\\r\n]|\\[^\r\n])*"[ \t]*'
 _VALUE = re.compile(rb'msgstr(?:\[([0-9]{1,3})\])? +' + _QUOTED)
@@ -56,15 +64,24 @@ def _matched_prefix(old: bytes, new: bytes, old_start: int, new_start: int) -> i
     return known
 
 
+def _is_within_bound(begin: int, diff: int, end: int) -> bool:
+    """Whether a record spans *diff* and stays within the parse bound from *begin*."""
+    return begin <= diff <= end <= begin + _MAX_RECORD_BYTES
+
+
 def _forms(translation: bytes):
     forms = []
     for line in translation.splitlines():
         value = _VALUE.fullmatch(line)
         if value:
             forms.append(None if value[1] is None else int(value[1]))
-        elif not forms or not _CONTINUATION.fullmatch(line):
+            continue
+        is_continuation = bool(forms) and _CONTINUATION.fullmatch(line) is not None
+        if not is_continuation:
             raise Unsupported('noncanonical or malformed translation block')
-    if forms != [None] and forms != list(range(len(forms))):
+    is_single_form = forms == [None]
+    is_plural_sequence = forms == list(range(len(forms)))
+    if not (is_single_form or is_plural_sequence):
         raise Unsupported('noncanonical plural slot sequence')
     if not forms:
         raise Unsupported('missing translation block')
@@ -95,12 +112,16 @@ class CatalogueState:
     def load(cls, source: bytes):
         """Pay the complete strict parsing cost at initialization only."""
         end = source.find(_SEPARATOR)
-        if end < 0 or end > _MAX_RECORD_BYTES or b'\r' in source[:end]:
+        has_bounded_header = 0 <= end <= _MAX_RECORD_BYTES
+        has_lf_header = has_bounded_header and _CR not in source[:end]
+        if not has_lf_header:
             raise Unsupported('needs an explicit UTF-8 header and LF records')
-        catalog = CatalogueWithDuplicates(charset='utf-8')
+        catalog = CatalogueWithDuplicates(charset=UTF8_CHARSET)
         PoFileParser(catalog, abort_invalid=True).parse(BytesIO(source))
-        if (catalog.charset.lower().replace('_', '-') not in ('utf8', 'utf-8')
-                or catalog.headers != 1 or not re.search(rb'(?m)^msgid ""$', source[:end])):
+        is_utf8 = catalog.charset.lower().replace('_', '-') in _UTF8_CHARSET_NAMES
+        has_one_header = catalog.headers == 1
+        has_empty_msgid_header = _EMPTY_MSGID.search(source[:end]) is not None
+        if not (is_utf8 and has_one_header and has_empty_msgid_header):
             raise Unsupported('unsupported gettext header')
         return cls(source, source[:end], catalog)
 
@@ -130,13 +151,15 @@ class CatalogueState:
             new_begin = new_start + (old_begin - old_start)
             old_end = old.find(_SEPARATOR, old_begin, old_begin + _MAX_RECORD_BYTES + len(_SEPARATOR))
             new_end = current.find(_SEPARATOR, new_begin, new_begin + _MAX_RECORD_BYTES + len(_SEPARATOR))
-            if (old_end < 0) != (new_end < 0):
+            old_has_separator, new_has_separator = old_end >= 0, new_end >= 0
+            if old_has_separator != new_has_separator:
                 raise Unsupported('record separator changed')
-            separator = 0 if old_end < 0 else len(_SEPARATOR)
-            if not separator:
+            separator = len(_SEPARATOR) if old_has_separator else 0
+            if not old_has_separator:
                 old_end, new_end = len(old), len(current)
-            if (not old_begin <= old_diff <= old_end <= old_begin + _MAX_RECORD_BYTES
-                    or not new_begin <= new_diff <= new_end <= new_begin + _MAX_RECORD_BYTES):
+            is_within_bound = (_is_within_bound(old_begin, old_diff, old_end)
+                               and _is_within_bound(new_begin, new_diff, new_end))
+            if not is_within_bound:
                 raise Unsupported('changed PO record exceeds the parse bound')
 
             change = self._inspect_record(old[old_begin:old_end], current[new_begin:new_end])
@@ -148,23 +171,26 @@ class CatalogueState:
         return Delta(old, current, tuple(changes))
 
     def _inspect_record(self, before, after) -> Change:
-        if any(_SEPARATOR in value or b'\r' in value for value in (before, after)):
+        has_uncertain_boundary = any(_SEPARATOR in value or _CR in value for value in (before, after))
+        if has_uncertain_boundary:
             raise Unsupported('uncertain record boundaries')
-        if before.count(b'\n') != after.count(b'\n'):
+        if before.count(_LF) != after.count(_LF):
             raise Unsupported('record rewrapping needs full line-number reconciliation')
         start = _TRANSLATION.search(before)
-        if start is None or before[:start.start()] != after[:start.start()]:
+        offset = -1 if start is None else start.start()
+        kept_record_head = start is not None and before[:offset] == after[:offset]
+        if not kept_record_head:
             raise Unsupported('identity, references, comments or flags changed')
-        offset = start.start()
         if _forms(before[offset:]) != _forms(after[offset:]):
             raise Unsupported('plural slot layout changed')
         previous = self._parse_record(before)
         candidate = self._parse_record(after)
         key = self.catalog._key_for(previous.id, previous.context)
         accepted = self.catalog._messages.get(key)
-        if (key in self.catalog.duplicates or accepted is None
-                or _signature(previous) != _signature(accepted)
-                or (previous.id, previous.context) != (candidate.id, candidate.context)):
+        is_unique_record = key not in self.catalog.duplicates and accepted is not None
+        matches_accepted = is_unique_record and _signature(previous) == _signature(accepted)
+        keeps_identity = (previous.id, previous.context) == (candidate.id, candidate.context)
+        if not (matches_accepted and keeps_identity):
             raise Unsupported('record does not uniquely match the authoritative catalogue')
         candidate.lineno = accepted.lineno
         return Change(key, accepted, candidate)
@@ -176,15 +202,17 @@ class CatalogueState:
         except (ValueError, UnicodeError, IndexError) as exc:
             raise Unsupported('Babel rejected the local record') from exc
         messages = [message for message in catalog if message.id]
-        if len(messages) != 1 or catalog.obsolete:
+        is_single_active_record = len(messages) == 1 and not catalog.obsolete
+        if not is_single_active_record:
             raise Unsupported('not exactly one active gettext record')
         return messages[0]
 
     def accept(self, delta: Delta):
         """Advance the trusted generation after the caller commits its work."""
-        if self.source is not delta.baseline or any(
+        is_stale = self.source is not delta.baseline or any(
             self.catalog._messages.get(change.key) is not change.before for change in delta.changes
-        ):
+        )
+        if is_stale:
             raise Unsupported('stale candidate after a newer accepted generation')
         for change in delta.changes:
             self.catalog._messages[change.key] = change.after

@@ -59,6 +59,18 @@ except ImportError:
     _RST_SOURCE_DIR = "manual"
     _SEARCH_INDEX_FILENAME = "searchindex.pkl.gz"
 
+# Changed RST files named in a log line before the list is cut short.
+_LOGGED_RST_FILES = 3
+# msgstr of a message absent from the previous catalogue (never a real value).
+_MISSING_MSGSTR = "__MISSING__"
+
+
+def _rst_preview(changed_rst) -> str:
+    """The first few changed RST files, with an ellipsis when there are more."""
+    shown = ", ".join(sorted(changed_rst)[:_LOGGED_RST_FILES])
+    return shown + ("…" if len(changed_rst) > _LOGGED_RST_FILES else "")
+
+
 try:
     if __package__:
         from .po_parser import read_po_file as _read_po_file
@@ -111,7 +123,7 @@ def _find_changed_rst_paths(old: _Snapshot, new: _Snapshot) -> set[str]:
         return set()
     changed: set[str] = set()
     for msgid, (new_msgstr, rst_paths) in new.items():
-        old_msgstr, _ = old.get(msgid, ("__MISSING__", []))
+        old_msgstr, _ = old.get(msgid, (_MISSING_MSGSTR, []))
         if new_msgstr != old_msgstr:
             changed.update(rst_paths)
     for msgid, (_, rst_paths) in old.items():
@@ -386,7 +398,7 @@ class MultiPOWatcher(threading.Thread):
             debug_log(
                 "[MultiPOWatcher] %s/%s — %d RST file(s) changed: %s",
                 lang, _PO_FILENAME, len(changed_rst),
-                ", ".join(sorted(changed_rst)[:3]) + ("…" if len(changed_rst) > 3 else ""),
+                _rst_preview(changed_rst),
             )
         else:
             debug_log(
@@ -557,7 +569,7 @@ class POWatcher(threading.Thread):
             debug_log(
                 "[POWatcher] %s — %d RST file(s): %s",
                 self.po_path.name, len(changed_rst),
-                ", ".join(sorted(changed_rst)[:3]) + ("…" if len(changed_rst) > 3 else ""),
+                _rst_preview(changed_rst),
             )
         else:
             debug_log("[POWatcher] %s changed (full rebuild)", self.po_path.name)

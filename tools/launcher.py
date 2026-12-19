@@ -37,6 +37,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Sequence
+from enum import StrEnum
 from pathlib import Path
 
 _TOOLS = Path(__file__).resolve().parent
@@ -44,22 +45,43 @@ if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
 from common import build_commands as commands  # noqa: E402
+from common.build_commands import ServeAction, ToolOption  # noqa: E402
 from common.build_config import (  # noqa: E402
+    OUTPUT_INDEX_PAGE,
     BuildConfigError,
+    ConfigInput,
     ManagedBuildOptions,
     MultiLanguageBuildConfig,
     ServerConfig,
     diff_snapshots,
     format_diff,
 )
-from common.constants import FILE_ENCODING  # noqa: E402
+from common.constants import DEFAULT_BUILD_ROOT, ENV_BUILD_ROOT, FILE_ENCODING  # noqa: E402
+from common.launcher_command import PREPARING_COMMANDS, LauncherCommand, LauncherExit  # noqa: E402
 from translations.render_acknowledgement import RENDER_PROOF_ENV, run_sphinx  # noqa: E402
 
 PROJECT_ROOT = _TOOLS.parent
 
-SINGLE_LANGUAGE_COMMANDS = frozenset({"html", "livehtml", "resources"})
-LIVE_COMMANDS = frozenset({"livehtml", "liveall"})
-NO_SNAPSHOT_COMMANDS = frozenset({"stop"})
+SINGLE_LANGUAGE_COMMANDS = frozenset({LauncherCommand.HTML, LauncherCommand.LIVEHTML, LauncherCommand.RESOURCES})
+LIVE_COMMANDS = frozenset({LauncherCommand.LIVEHTML, LauncherCommand.LIVEALL})
+NO_SNAPSHOT_COMMANDS = frozenset({LauncherCommand.STOP})
+
+_DESCRIPTION_PARAGRAPH = 1          # the module docstring paragraph used as --help text
+_LONG_OPTION_PREFIX = "--"
+_OPTION_VALUE_SEPARATOR = "="
+_SIGNAL_PROBE = 0                   # os.killpg signal 0: does the group still exist?
+_GROUP_EXIT_WAIT_SECONDS = 0.5      # per signal, before escalating
+_GROUP_EXIT_POLL_SECONDS = 0.02
+_CHILD_TERMINATE_GRACE_SECONDS = 5
+_MIN_CHILD_WAIT_SECONDS = 0.1
+_REBUILDER_STOP_GRACE_SECONDS = 1   # between pkill TERM and KILL
+
+
+class PkillSignal(StrEnum):
+    """Signal names passed to ``pkill -<name>``."""
+
+    TERM = "TERM"
+    KILL = "KILL"
 
 
 # ---------------------------------------------------------------------------
@@ -67,11 +89,10 @@ NO_SNAPSHOT_COMMANDS = frozenset({"stop"})
 # ---------------------------------------------------------------------------
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
-    ap = argparse.ArgumentParser(prog="launcher", description=__doc__.split("\n\n")[1])
+    ap = argparse.ArgumentParser(prog="launcher", description=__doc__.split("\n\n")[_DESCRIPTION_PARAGRAPH])
     ap.add_argument(
         "command",
-        choices=["html", "build", "livehtml", "liveall", "serve", "restart-server", "stop",
-                 "search-index", "ensure", "snapshot", "resources-preview", "resources"],
+        choices=[command.value for command in LauncherCommand],
     )
     ap.add_argument("--lang", help="single language for html/livehtml (default: en)")
     ap.add_argument("--langs", help="space/comma separated languages (default: all with a PO)")
@@ -90,31 +111,30 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
 def resolve(args: argparse.Namespace) -> MultiLanguageBuildConfig:
     """Environment first, explicit command-line options on top."""
     environ = dict(os.environ)
-    overrides: dict[str, object] = {"live": args.command in LIVE_COMMANDS}
+    overrides: dict[str, object] = {ConfigInput.LIVE: args.command in LIVE_COMMANDS}
+    is_single_language_request = bool(args.lang) and args.command in SINGLE_LANGUAGE_COMMANDS
     if args.langs:
-        overrides["languages"] = args.langs.replace(",", " ").split()
-    elif args.lang and args.command in SINGLE_LANGUAGE_COMMANDS:
-        overrides["languages"] = [args.lang]
+        overrides[ConfigInput.LANGUAGES] = args.langs.replace(",", " ").split()
+    elif is_single_language_request:
+        overrides[ConfigInput.LANGUAGES] = [args.lang]
     if args.build_root:
-        overrides["build_root"] = args.build_root
+        overrides[ConfigInput.BUILD_ROOT] = args.build_root
     if args.local:
-        overrides["no_intersphinx"] = True
+        overrides[ConfigInput.NO_INTERSPHINX] = True
     if args.online:
-        overrides["no_intersphinx"] = False
+        overrides[ConfigInput.NO_INTERSPHINX] = False
     if args.jobs:
-        overrides["jobs"] = args.jobs
+        overrides[ConfigInput.JOBS] = args.jobs
 
     server = ServerConfig.from_environment(environ)
-    changes: dict[str, object] = {}
-    if args.port is not None:
-        changes["port"] = args.port
-    if args.no_open:
-        changes["open_browser"] = False
-    if args.serve_opts.strip():
-        changes["extra_serve_opts"] = tuple(shlex.split(args.serve_opts))
-    if changes:
-        server = dataclasses.replace(server, **changes)
-    overrides["server"] = server
+    has_serve_opts = bool(args.serve_opts.strip())
+    server = dataclasses.replace(
+        server,
+        port=server.port if args.port is None else args.port,
+        open_browser=False if args.no_open else server.open_browser,
+        extra_serve_opts=tuple(shlex.split(args.serve_opts)) if has_serve_opts else server.extra_serve_opts,
+    )
+    overrides[ConfigInput.SERVER] = server
     return MultiLanguageBuildConfig.from_environment(environ, PROJECT_ROOT, **overrides)
 
 
@@ -173,14 +193,14 @@ def _run_render_process(argv: Sequence[str], env: dict[str, str], *, pass_fds=()
                         os.killpg(process.pid, sig)
                     except (ProcessLookupError, PermissionError):
                         break
-                    deadline = time.monotonic() + 0.5
+                    deadline = time.monotonic() + _GROUP_EXIT_WAIT_SECONDS
                     while time.monotonic() < deadline:
                         process.poll()
                         try:
-                            os.killpg(process.pid, 0)
+                            os.killpg(process.pid, _SIGNAL_PROBE)
                         except (ProcessLookupError, PermissionError):
                             break
-                        time.sleep(0.02)
+                        time.sleep(_GROUP_EXIT_POLL_SECONDS)
                     else:
                         continue
                     break
@@ -206,10 +226,10 @@ def terminate_all(children: Sequence[subprocess.Popen]) -> None:
     for child in children:
         if child.poll() is None:
             child.terminate()
-    deadline = time.time() + 5
+    deadline = time.time() + _CHILD_TERMINATE_GRACE_SECONDS
     for child in children:
         try:
-            child.wait(timeout=max(0.1, deadline - time.time()))
+            child.wait(timeout=max(_MIN_CHILD_WAIT_SECONDS, deadline - time.time()))
         except subprocess.TimeoutExpired:
             child.kill()
 
@@ -236,7 +256,7 @@ def build_language(config: MultiLanguageBuildConfig, code: str, *, quiet: bool =
 
 def cmd_html(config: MultiLanguageBuildConfig, code: str, quiet: bool) -> None:
     build_language(config, code, quiet=quiet)
-    print("To view, open:", config.for_language(code).output_dir / "index.html")
+    print("To view, open:", config.for_language(code).output_dir / OUTPUT_INDEX_PAGE)
 
 
 def cmd_search_index(config: MultiLanguageBuildConfig, *, compiled: bool = False) -> None:
@@ -250,7 +270,7 @@ def cmd_search_index(config: MultiLanguageBuildConfig, *, compiled: bool = False
         print(f"  [search-index] Building search index: {record.language} …")
         argv = commands.index_builder_argv(config, record.language)
         if compiled:
-            argv += ["--compiled", "--reconcile-headings"]
+            argv += [ToolOption.COMPILED, ToolOption.RECONCILE_HEADINGS]
         run(argv,
             commands.child_environment(config, record.language))
 
@@ -262,12 +282,12 @@ def cmd_build(config: MultiLanguageBuildConfig, quiet: bool) -> None:
     cmd_search_index(config)
     print("\nDone. Serve with: make serve")
     for record in config.languages:
-        print("  open", record.output_dir / "index.html")
+        print("  open", record.output_dir / OUTPUT_INDEX_PAGE)
 
 
 def cmd_ensure(config: MultiLanguageBuildConfig, quiet: bool) -> None:
     for record in config.languages:
-        if (record.output_dir / "index.html").is_file():
+        if (record.output_dir / OUTPUT_INDEX_PAGE).is_file():
             continue
         print(f"\n=== Initial build for missing language: {record.language} ===")
         build_language(config, record.language, quiet=quiet)
@@ -275,9 +295,9 @@ def cmd_ensure(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 
 def stop_listeners(config: MultiLanguageBuildConfig) -> None:
     env = dict(os.environ)
-    run(commands.serve_argv(config, action="kill", quiet=True), env, check=False)
+    run(commands.serve_argv(config, action=ServeAction.KILL, quiet=True), env, check=False)
     for code in config.language_codes:
-        run(commands.serve_argv(config, action="kill", quiet=True,
+        run(commands.serve_argv(config, action=ServeAction.KILL, quiet=True,
                                 port=commands.autobuild_port(config, code)),
             env, check=False)
 
@@ -296,10 +316,10 @@ def cmd_stop(config: MultiLanguageBuildConfig) -> None:
         f"[s]phinx-build .*{config.build_root}/",
     )
     for pattern in patterns:
-        pkill(pattern, "TERM")
-    time.sleep(1)
+        pkill(pattern, PkillSignal.TERM)
+    time.sleep(_REBUILDER_STOP_GRACE_SECONDS)
     for pattern in patterns:
-        pkill(pattern, "KILL")
+        pkill(pattern, PkillSignal.KILL)
     print("Stopped.")
 
 
@@ -332,7 +352,7 @@ def cmd_liveall(config: MultiLanguageBuildConfig, quiet: bool) -> None:
               f"http://{config.server.host}:{config.server.port} ...")
         print("Live-reload is on: edited pages refresh automatically once a rebuild finishes.")
         print("Press Ctrl-C to stop.")
-        run(commands.serve_argv(config, action="restart", no_search_html_rebuild=True),
+        run(commands.serve_argv(config, action=ServeAction.RESTART, no_search_html_rebuild=True),
             dict(os.environ), check=False)
     except KeyboardInterrupt:
         pass
@@ -350,15 +370,24 @@ def cmd_serve(config: MultiLanguageBuildConfig, quiet: bool) -> None:
 # Entry point
 # ---------------------------------------------------------------------------
 
+def _overrides_managed_root(extra_serve_opts: Sequence[str]) -> bool:
+    """True when an extra serve option names the build directory or snapshot itself."""
+    protected = (ToolOption.BUILD_DIR, ToolOption.BUILD_CONFIG)
+    option_names = [opt.split(_OPTION_VALUE_SEPARATOR, 1)[0]
+                    for opt in extra_serve_opts if opt.startswith(_LONG_OPTION_PREFIX)]
+    return any(option.startswith(name) for name in option_names for option in protected)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
     from resources.managed_command import select, run_managed
     from livehtml.watcher import LIVE, select_live, run_live, session
     try:
         managed_options = ManagedBuildOptions.from_environment(os.environ)
-        if managed_options.one_shot or args.command == "resources":
-            requested = args.build_root or os.environ.get("BUILDDIR")
-            if not managed_options.managed and requested in ("build", str(PROJECT_ROOT / "build")):
+        if managed_options.one_shot or args.command == LauncherCommand.RESOURCES:
+            requested = args.build_root or os.environ.get(ENV_BUILD_ROOT)
+            is_default_root = requested in (DEFAULT_BUILD_ROOT, str(PROJECT_ROOT / DEFAULT_BUILD_ROOT))
+            if not managed_options.managed and is_default_root:
                 requested = None
             args.build_root = requested
         managed_live = managed_options.live and args.command in LIVE
@@ -367,82 +396,80 @@ def main(argv: Sequence[str] | None = None) -> int:
             select_live(args, PROJECT_ROOT)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"managed build: {exc}", file=sys.stderr)
-        return 2
+        return LauncherExit.USAGE
     try:
         config = resolve(args)
     except BuildConfigError as exc:
         print(f"launcher: {exc}", file=sys.stderr)
-        return 2
+        return LauncherExit.USAGE
 
     if not (managed_one_shot or managed_live):
         from resources.prepared_tree import MARKER
         marker = config.build_root / MARKER
         if marker.exists() or marker.is_symlink():
             print("launcher: managed build root requires BF_MANAGED_BUILD=1", file=sys.stderr)
-            return 2
+            return LauncherExit.USAGE
 
     if managed_live:
         try:
             return run_live(args, config, sys.modules[__name__])
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"managed live: {exc}", file=sys.stderr)
-            return 1
+            return LauncherExit.FAILED
 
-    if args.command == "restart-server":
-        if managed_one_shot and any(protected.startswith(opt.split("=", 1)[0])
-                           for opt in config.server.extra_serve_opts if opt.startswith("--")
-                           for protected in ("--build-dir", "--build-config")):
+    if args.command == LauncherCommand.RESTART_SERVER:
+        if managed_one_shot and _overrides_managed_root(config.server.extra_serve_opts):
             print("launcher: select the managed restart root with --build-root", file=sys.stderr)
-            return 2
+            return LauncherExit.USAGE
         return run([
-            sys.executable, str(PROJECT_ROOT / "tools/serve_docs.py"),
-            "--reload", "--build-dir", str(config.build_root),
-            "--port", str(config.server.port),
+            sys.executable, str(PROJECT_ROOT / commands.SERVE_DOCS_SCRIPT),
+            ToolOption.RELOAD, ToolOption.BUILD_DIR, str(config.build_root),
+            ToolOption.PORT, str(config.server.port),
             *config.server.extra_serve_opts,
         ], dict(os.environ), check=False)
 
     if managed_one_shot:
         try:
-            if args.command in {"resources", "html", "build", "ensure", "serve"}:
+            if args.command in PREPARING_COMMANDS:
                 with session(PROJECT_ROOT.resolve(), config.build_root):
                     return run_managed(args, config, sys.modules[__name__])
             return run_managed(args, config, sys.modules[__name__])
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"managed build: {exc}", file=sys.stderr)
-            return 1
+            return LauncherExit.FAILED
 
-    if args.command == "resources-preview":
+    if args.command == LauncherCommand.RESOURCES_PREVIEW:
         from resources.legacy_command import run_preview
         try:
             print(json.dumps(run_preview(config, PROJECT_ROOT), indent=2))
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"resources-preview: {exc}", file=sys.stderr)
-            return 1
-        return 0
+            return LauncherExit.FAILED
+        return LauncherExit.OK
 
     # `stop` needs the snapshot too (serve_docs --kill is driven by it) but has
     # nothing to announce.
     announce(config, write=True, verbose=args.command not in NO_SNAPSHOT_COMMANDS)
 
-    if args.command == "snapshot":
-        return 0
-    if args.command == "html":
+    if args.command == LauncherCommand.SNAPSHOT:
+        return LauncherExit.OK
+    if args.command == LauncherCommand.HTML:
         cmd_html(config, single_language(args, config), args.quiet)
-    elif args.command == "build":
+    elif args.command == LauncherCommand.BUILD:
         cmd_build(config, args.quiet)
-    elif args.command == "ensure":
+    elif args.command == LauncherCommand.ENSURE:
         cmd_ensure(config, args.quiet)
-    elif args.command == "search-index":
+    elif args.command == LauncherCommand.SEARCH_INDEX:
         cmd_search_index(config)
-    elif args.command == "livehtml":
+    elif args.command == LauncherCommand.LIVEHTML:
         cmd_livehtml(config, single_language(args, config))
-    elif args.command == "liveall":
+    elif args.command == LauncherCommand.LIVEALL:
         cmd_liveall(config, args.quiet)
-    elif args.command == "serve":
+    elif args.command == LauncherCommand.SERVE:
         cmd_serve(config, args.quiet)
-    elif args.command == "stop":
+    elif args.command == LauncherCommand.STOP:
         cmd_stop(config)
-    return 0
+    return LauncherExit.OK
 
 
 if __name__ == "__main__":
@@ -450,4 +477,4 @@ if __name__ == "__main__":
         sys.exit(main())
     except BuildConfigError as exc:
         print(f"launcher: {exc}", file=sys.stderr)
-        sys.exit(2)
+        sys.exit(LauncherExit.USAGE)

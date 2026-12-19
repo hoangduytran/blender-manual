@@ -7,6 +7,12 @@ from stat import S_ISREG
 from unicodedata import normalize
 
 from common.build_commands import ENV_SOURCE_EVENTS, ENV_TRACKED_DOCUMENTS
+from common.constants import ENV_FLAG_ON, RST_SUFFIX, RenderAppAttr
+
+VERIFIED_SPHINX_VERSION = (9, 1, 0)
+_NO_SOURCE_EVENTS = '[]'
+BUILDINFO_FILENAME = '.buildinfo'
+DOCTREE_SUFFIX = '.doctree'
 
 
 def _reconcile(reason):
@@ -20,7 +26,7 @@ def _source_delta(app, sources):
 
     env = app.env
     project = env.project
-    if project.source_suffix != ('.rst',):
+    if project.source_suffix != (RST_SUFFIX,):
         raise ValueError('source suffixes require native discovery')
     exclude = compile_matchers([*app.config.exclude_patterns, *app.config.templates_path,
                                 *app.builder.get_asset_paths(), *EXCLUDE_PATHS])
@@ -76,8 +82,16 @@ def _apply_delta(project, added, removed):
     project._docname_to_path = docname_to_path
 
 
+def _has_readable_source_and_outputs(env, builder, doc):
+    """The document's source is a readable regular file and its doctree and page exist."""
+    path = env.doc2path(doc)
+    is_readable_source = S_ISREG(path.lstat().st_mode) and os.access(path, os.R_OK)
+    return (is_readable_source and (env.doctreedir / f'{doc}{DOCTREE_SUFFIX}').is_file()
+            and builder.get_output_path(doc).is_file())
+
+
 def install(app):
-    if os.environ.get(ENV_TRACKED_DOCUMENTS) != '1':
+    if os.environ.get(ENV_TRACKED_DOCUMENTS) != ENV_FLAG_ON:
         return False
 
     from sphinx import version_info
@@ -87,35 +101,35 @@ def install(app):
     from incremental_build.warm_start import DEPENDENCIES
 
     builder, env = app.builder, app.env
-    if (version_info[:3] != (9, 1, 0) or type(builder) is not StandaloneHTMLBuilder
-            or env.config_status != CONFIG_OK or app.fresh_env_used
-            or not env.found_docs or env.found_docs != env.all_docs.keys()
-            or env.reread_always or app.config.gettext_auto_build):
+    is_verified_builder = (version_info[:3] == VERIFIED_SPHINX_VERSION
+                           and type(builder) is StandaloneHTMLBuilder)
+    is_fresh_environment = (env.config_status == CONFIG_OK and not app.fresh_env_used
+                            and bool(env.found_docs) and env.found_docs == env.all_docs.keys()
+                            and not env.reread_always and not app.config.gettext_auto_build)
+    if not (is_verified_builder and is_fresh_environment):
         return _reconcile('environment freshness is unproven')
 
     try:
         dependencies = json.loads((Path(builder.outdir) / DEPENDENCIES).read_bytes())
         if dependencies != []:
             return _reconcile('external dependencies require native checks')
-        if builder.build_info != BuildInfo.load(builder.outdir / '.buildinfo'):
+        if builder.build_info != BuildInfo.load(builder.outdir / BUILDINFO_FILENAME):
             return _reconcile('HTML configuration has changed')
-        sources = json.loads(os.environ.get(ENV_SOURCE_EVENTS, '[]'))
+        sources = json.loads(os.environ.get(ENV_SOURCE_EVENTS, _NO_SOURCE_EVENTS))
         if not isinstance(sources, list):
             return _reconcile('source notifications are ambiguous')
         added, changed, removed = _source_delta(app, sources) if sources else ({}, set(), set())
     except (OSError, ValueError, TypeError, IndexError) as exc:
         return _reconcile(str(exc))
 
-    pending = set(getattr(app, '_translation_render_documents', ()))
+    pending = set(getattr(app, RenderAppAttr.DOCUMENTS.value, ()))
     documents = changed | (pending - removed - added.keys())
-    if not (documents or sources) or not documents <= env.found_docs:
+    has_work = bool(documents or sources)
+    if not has_work or not documents <= env.found_docs:
         return _reconcile('pending documents do not match the previous inventory')
     try:
         for doc in documents:
-            path = env.doc2path(doc)
-            if (not S_ISREG(path.lstat().st_mode) or not os.access(path, os.R_OK)
-                    or not (env.doctreedir / f'{doc}.doctree').is_file()
-                    or not builder.get_output_path(doc).is_file()):
+            if not _has_readable_source_and_outputs(env, builder, doc):
                 return _reconcile('a document source or output is missing or linked')
     except OSError:
         return _reconcile('document metadata could not be read')

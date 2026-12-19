@@ -2,15 +2,31 @@
 import json
 import os
 import stat
+from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
 from common.build_commands import ENV_SOURCE_EVENTS
+from common.constants import DOCTREES_DIRNAME, FILE_ENCODING
 from common.durability import sync_directory
 from translations.compiler_receipt import durable_json, fsync_directory
 
 
 JOURNAL = ".pending-document-removals.json"
 ADDITIONS_JOURNAL = ".pending-document-additions.json"
+DOCTREE_SUFFIX = ".doctree"
+SOURCES_DIR = "_sources"
+# Characters a Sphinx document name never contains.
+_FORBIDDEN_NAME_CHARACTERS = ("\\", "\x00")
+_I18N_SHARDS_MODULE = "i18n_shards"
+
+
+class LifecycleAppAttr(StrEnum):
+    """Application attributes this module sets and reads back (``getattr`` takes ``.value``)."""
+
+    ADDITIONS = "_managed_document_additions"
+    OWNERS = "_managed_document_owners"
+    REMOVALS = "_managed_document_removals"
+    LIFECYCLE_HTML = "_managed_lifecycle_html"
 
 
 def _read_journal(app, name, default):
@@ -18,7 +34,7 @@ def _read_journal(app, name, default):
     if path.is_symlink() or path.parent.resolve() != path.parent:
         raise ValueError(f"Unsafe document removal journal: {path}")
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding=FILE_ENCODING))
     except FileNotFoundError:
         return default
 
@@ -38,9 +54,10 @@ def read(app):
 
 def safe_parts(name):
     path = PurePosixPath(name)
-    if (not path.parts or path.is_absolute() or path.as_posix() != name
-            or any(part.startswith(".") for part in path.parts)
-            or "\\" in name or "\x00" in name):
+    is_plain_relative = bool(path.parts) and not path.is_absolute() and path.as_posix() == name
+    has_hidden_part = any(part.startswith(".") for part in path.parts)
+    has_forbidden_character = any(character in name for character in _FORBIDDEN_NAME_CHARACTERS)
+    if not is_plain_relative or has_hidden_part or has_forbidden_character:
         raise ValueError(f"Unsafe Sphinx document path: {name!r}")
     return path.parts
 
@@ -88,7 +105,7 @@ def collect(app, env, added, changed, removed):
         app._managed_document_additions = {
             path: _previous_version(path)
             for doc in active_additions
-            for path in (app.builder.get_output_path(doc), doctrees / (doc + ".doctree"))
+            for path in (app.builder.get_output_path(doc), doctrees / (doc + DOCTREE_SUFFIX))
         }
     previous = read(app)
     # Sphinx forgets documents that it excludes as well as documents whose
@@ -111,7 +128,9 @@ def collect(app, env, added, changed, removed):
     app._managed_document_removals = pending
     reread = {parent for doc, parents in pending.items() if doc not in env.found_docs
               for parent in parents if parent in env.found_docs}
-    if pending and not (added or changed or reread or (removed and env.glob_toctrees & env.found_docs)):
+    affects_glob_toctree = bool(removed and env.glob_toctrees & env.found_docs)
+    has_other_reads = bool(added or changed or reread or affects_glob_toctree)
+    if pending and not has_other_reads:
         # Sphinx saves its environment only after a read. An orphan deletion
         # must persist even when nothing else depends on that document.
         reread.add(app.config.root_doc)
@@ -124,7 +143,7 @@ def _require_lifecycle_html(app):
     try:
         from i18n_shards import _record_page_writes
     except ModuleNotFoundError as exc:
-        if exc.name != "i18n_shards":
+        if exc.name != _I18N_SHARDS_MODULE:
             raise
         from build_files.extensions.i18n_shards import _record_page_writes
 
@@ -150,7 +169,7 @@ def finish(app, exception):
     if exception is not None:
         return
     _verify_lifecycle(app)
-    pending = getattr(app, "_managed_document_removals", {})
+    pending = getattr(app, LifecycleAppAttr.REMOVALS.value, {})
     if not pending:
         return
     from resources.managed_sphinx_hook import scope
@@ -158,22 +177,24 @@ def finish(app, exception):
 
     out = scope(app)
     doctrees = Path(app.doctreedir)
-    if doctrees != out.parent / ".doctrees" / out.name or doctrees.resolve() != doctrees:
+    is_managed_doctrees = doctrees == out.parent / DOCTREES_DIRNAME / out.name and doctrees.resolve() == doctrees
+    if not is_managed_doctrees:
         raise ValueError(f"Unsafe managed doctree directory: {doctrees}")
     retired = set()
     for doc in sorted(pending.keys() - app.env.found_docs):
         source = source_path(app, app.env, doc)
         if source.is_file() or source.is_symlink():
             raise RuntimeError(f"Document changed during removal; retry the build: {doc}")
-        if doc not in StandardDomain._virtual_doc_names and doc not in app.config.html_additional_pages:
+        is_generated_page = doc in StandardDomain._virtual_doc_names or doc in app.config.html_additional_pages
+        if not is_generated_page:
             unlink_artifact(out, doc + app.builder.out_suffix)
-        unlink_artifact(doctrees, doc + ".doctree")
+        unlink_artifact(doctrees, doc + DOCTREE_SUFFIX)
         # The managed Manual currently disables source copying.
         if app.builder.copysource:
             suffix = source.suffix
             if suffix != app.config.html_sourcelink_suffix:
                 suffix += app.config.html_sourcelink_suffix
-            unlink_artifact(out, "_sources/" + doc + suffix)
+            unlink_artifact(out, SOURCES_DIR + "/" + doc + suffix)
         retired.add(doc)
     if retired:
         owners = app._managed_document_owners
@@ -184,8 +205,8 @@ def finish(app, exception):
 
 def _verify_lifecycle(app):
     """Verify and sync newly owned outputs before reporting native completion."""
-    added = getattr(app, "_managed_document_additions", {})
-    removed = getattr(app, "_managed_document_removals", {})
+    added = getattr(app, LifecycleAppAttr.ADDITIONS.value, {})
+    removed = getattr(app, LifecycleAppAttr.REMOVALS.value, {})
     if not (added or removed):
         return
     from sphinx.application import ENV_PICKLE_FILENAME
@@ -197,7 +218,7 @@ def _verify_lifecycle(app):
         if _durable_version(path) == previous:
             raise RuntimeError(f"Native Sphinx did not publish new document state: {path}")
     parents = {environment.parent, *(path.parent for path in added)}
-    for doc in getattr(app, "_managed_lifecycle_html", ()) or ():
+    for doc in getattr(app, LifecycleAppAttr.LIFECYCLE_HTML.value, ()) or ():
         path = app.builder.get_output_path(doc)
         if path not in added:
             _durable_version(path)

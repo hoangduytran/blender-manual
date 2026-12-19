@@ -46,10 +46,17 @@ pickle and the fingerprint (§6).
 | LiveHTML, search, serving (`tools/`) | No | No reader of `repeatable.pkl.gz` in `tools/` or `build_files/` |
 | Conductor tools | Lists the file | `tests/conductor/cache_inventory.py` (inventory row only) |
 | Tests | Yes | `tests/repeatable/test_repeatable_sphinx_build.py`, `test_repeatable_builder.py` (format tests) |
-| find-replace (`/Dev/programming/find-replace`) | No | No reference to `repeatable.pkl.gz`, `repeatable.po` or `records_by_doc` in `src/`, `scripts/`, `config/` or its YAML. Its `repeat_well-formed.pkl.gz` is its own cache, already retired (CFG-2d). `scripts/sphinx_repeat_entries_ext.py` is a separate gettext extension writing its own PO |
+| find-replace (`/Dev/programming/find-replace`) | No | No reference to `repeatable.pkl.gz` or `records_by_doc`. Its `repeat_well-formed.pkl.gz` is its own cache, already retired (CFG-2d). `scripts/sphinx_repeat_entries_ext.py` is a separate gettext extension writing its own PO |
+| find-replace REPEAT workflow (`scripts/repeat_untranslated_tool.py`) | Reads the **PO export** | Re-checked 2026-12-19 (owner CP7 §1): it reads `output_files/repeat_0000.po`, a copy of this project's `repeatable.po` (same `#. repeatable-node: <tag>` comments, `../../manual/...` locations, Babel header; 12,338 messages, 2026-09-03). It loads it with Babel and keys each entry on `(msgid, msgctxt)`. The PO export is therefore a demonstrated external consumer and keeps its format; the PKZ is not |
 | Plan document `tests/20260622_141959_…plan.md` | Shows a manual `pickle.load` one-liner | Documentation, not a consumer |
 
-**Conclusion:** no existing consumer requires PKZ. The legacy export can be
+**Conclusion:** no existing consumer requires PKZ. The PO export has one
+demonstrated external consumer (find-replace's REPEAT workflow), so its
+format is a compatibility contract: one entry per message, the
+`repeatable-node:` auto comment, `../../`-relative locations, unwrapped,
+written through `dump_po`. The `# REPEAT revision:` translator comment added
+in step 5 sits in the header comment, which Babel keeps as the catalogue's
+header comment and the find-replace reader ignores. The legacy export can be
 retired once the JSON and the derived PO are verified equivalent. The PO
 export (`repeatable.po`) is the translators' exchange format and stays.
 

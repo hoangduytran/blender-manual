@@ -49,9 +49,13 @@ class LoadedIndex:
 _cache: dict[str, LoadedIndex] = {}
 _lock = threading.Lock()
 
+# Worker batches: the CPU count less two (left for the server and watcher).
+FALLBACK_CPU_COUNT = 2
+RESERVED_CPUS = 2
+
 
 def _n_workers() -> int:
-    return max(1, (os.cpu_count() or 2) - 2)
+    return max(1, (os.cpu_count() or FALLBACK_CPU_COUNT) - RESERVED_CPUS)
 
 
 def _make_batches(

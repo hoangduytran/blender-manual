@@ -26,23 +26,56 @@ Git blob.
 
 from __future__ import annotations
 
+import dataclasses
+from enum import StrEnum
 from hashlib import sha1
 import json
+import typing
 
 from repeatable_extract import record_sort_key
 from repeatable_record import RepeatableRecord  # type: ignore[import-not-found]
 
 from common.semantic_identity import message_key  # type: ignore[import-not-found]
 
-SCHEMA = 1
-# English occurrence fields after the id; ``page`` is ``html_page`` without its language.
-FIELDS = ("source_path", "source_line", "node_tagname", "msgid", "page", "section_id", "is_glossary")
-_TYPES = dict(source_path=str, source_line=int, node_tagname=str, msgid=str, page=str, section_id=str,
-              is_glossary=bool)
+REPEAT_JSON_SCHEMA_VERSION = 1
+OCCURRENCE_ID_HEX_LENGTH = 16   # hex digits of the SHA-1 kept as an occurrence id
+_JSON_ENCODING = "utf-8"
+_COMPACT_SEPARATORS = (",", ":")
+
+
+class JsonKey(StrEnum):
+    """Top-level keys of the two files."""
+
+    DOC = "doc"
+    FIELDS = "fields"
+    RECORDS = "records"
+    SCHEMA = "schema"
+    LANGUAGE = "language"
+    MSGSTR = "msgstr"
+    ORDINAL = "ordinal"
+
+
+ID_FIELD = "id"
+PAGE_FIELD = "page"   # ``html_page`` without its language
+
+# Record fields that depend on the language: kept in the translation file
+# (msgstr, ordinal), implied by the file's place (docname), or stored without
+# the language (html_page, as ``page``).
+_DOCNAME = "docname"
+_HTML_PAGE = "html_page"
+_LANGUAGE_FIELDS = frozenset({_DOCNAME, JsonKey.MSGSTR.value, JsonKey.ORDINAL.value})
+_RECORD_TYPES = typing.get_type_hints(RepeatableRecord)
+
+# English occurrence fields after the id, in RepeatableRecord's order, so a new
+# record field cannot be skipped by the codec.
+FIELDS = tuple(PAGE_FIELD if field.name == _HTML_PAGE else field.name
+               for field in dataclasses.fields(RepeatableRecord) if field.name not in _LANGUAGE_FIELDS)
+_TYPES = {name: _RECORD_TYPES[_HTML_PAGE if name == PAGE_FIELD else name] for name in FIELDS}
 
 
 def _dumps(value) -> bytes:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8") + b"\n"
+    return json.dumps(value, ensure_ascii=False, sort_keys=True,
+                      separators=_COMPACT_SEPARATORS).encode(_JSON_ENCODING) + b"\n"
 
 
 def _source_order(record: RepeatableRecord) -> tuple:
@@ -67,11 +100,13 @@ def occurrence_ids(docname: str, records) -> list[str]:
     seen: dict[str, int] = {}
     for index, record in sorted(enumerate(records), key=lambda item: _source_order(item[1])):
         key = message_key(record.msgid)
-        payload = json.dumps([docname, key, seen.get(key, 0)], ensure_ascii=True, separators=(",", ":"))
+        payload = json.dumps([docname, key, seen.get(key, 0)], ensure_ascii=True, separators=_COMPACT_SEPARATORS)
         seen[key] = seen.get(key, 0) + 1
-        ids[index] = sha1(payload.encode()).hexdigest()[:16]
+        ids[index] = sha1(payload.encode()).hexdigest()[:OCCURRENCE_ID_HEX_LENGTH]
     result = [ids[index] for index in range(len(records))]
-    if len(set(result)) != len(result) or len({record.ordinal for record in records}) != len(records):
+    has_shared_id = len(set(result)) != len(result)
+    has_shared_ordinal = len({record.ordinal for record in records}) != len(records)
+    if has_shared_id or has_shared_ordinal:
         raise ValueError(f"Two REPEAT occurrences of {docname} share an id or an ordinal")
     return result
 
@@ -85,16 +120,20 @@ def _page(record: RepeatableRecord, language: str) -> str:
 
 def encode_document(docname: str, language: str, records) -> tuple[bytes, bytes]:
     """``(English occurrence bytes, translation bytes)`` of *docname*'s records in *language*."""
-    if any(record.docname != docname for record in records):
+    has_other_document = any(record.docname != docname for record in records)
+    if has_other_document:
         raise ValueError(f"A record of another document cannot be stored under {docname}")
     records = sorted(records, key=_source_order)
     ids = occurrence_ids(docname, records)
-    rows = [[ident, *(getattr(record, name) if name != "page" else _page(record, language) for name in FIELDS)]
+    rows = [[ident, *(_page(record, language) if name == PAGE_FIELD else getattr(record, name) for name in FIELDS)]
             for ident, record in zip(ids, records)]
-    english = dict(doc=docname, fields=["id", *FIELDS], records=rows, schema=SCHEMA)
+    english = {JsonKey.DOC: docname, JsonKey.FIELDS: [ID_FIELD, *FIELDS], JsonKey.RECORDS: rows,
+               JsonKey.SCHEMA: REPEAT_JSON_SCHEMA_VERSION}
     # The translation and the traversal ordinal depend on the language.
-    translation = dict(doc=docname, language=language, msgstr=dict(zip(ids, (r.msgstr for r in records))),
-                       ordinal=dict(zip(ids, (r.ordinal for r in records))), schema=SCHEMA)
+    translation = {JsonKey.DOC: docname, JsonKey.LANGUAGE: language,
+                   JsonKey.MSGSTR: dict(zip(ids, (r.msgstr for r in records))),
+                   JsonKey.ORDINAL: dict(zip(ids, (r.ordinal for r in records))),
+                   JsonKey.SCHEMA: REPEAT_JSON_SCHEMA_VERSION}
     return _dumps(english), _dumps(translation)
 
 
@@ -103,33 +142,44 @@ def decode_document(english: bytes, translation: bytes, language: str) -> tuple[
 
     Refuses anything that does not encode back to the same bytes.
     """
-    occurrences = json.loads(english.decode("utf-8"))
-    translated = json.loads(translation.decode("utf-8"))
-    if (not isinstance(occurrences, dict) or occurrences.get("schema") != SCHEMA
-            or occurrences.get("fields") != ["id", *FIELDS] or not isinstance(occurrences.get("doc"), str)
-            or not isinstance(occurrences.get("records"), list)):
+    occurrences = json.loads(english.decode(_JSON_ENCODING))
+    translated = json.loads(translation.decode(_JSON_ENCODING))
+    is_occurrence_file = (isinstance(occurrences, dict)
+                          and occurrences.get(JsonKey.SCHEMA) == REPEAT_JSON_SCHEMA_VERSION
+                          and occurrences.get(JsonKey.FIELDS) == [ID_FIELD, *FIELDS]
+                          and isinstance(occurrences.get(JsonKey.DOC), str)
+                          and isinstance(occurrences.get(JsonKey.RECORDS), list))
+    if not is_occurrence_file:
         raise ValueError("Not a REPEAT occurrence file of this schema")
-    docname = occurrences["doc"]
-    if (not isinstance(translated, dict) or translated.get("schema") != SCHEMA or translated.get("doc") != docname
-            or translated.get("language") != language or not isinstance(translated.get("msgstr"), dict)
-            or not isinstance(translated.get("ordinal"), dict)):
+    docname = occurrences[JsonKey.DOC]
+    is_translation_file = (isinstance(translated, dict)
+                           and translated.get(JsonKey.SCHEMA) == REPEAT_JSON_SCHEMA_VERSION
+                           and translated.get(JsonKey.DOC) == docname
+                           and translated.get(JsonKey.LANGUAGE) == language
+                           and isinstance(translated.get(JsonKey.MSGSTR), dict)
+                           and isinstance(translated.get(JsonKey.ORDINAL), dict))
+    if not is_translation_file:
         raise ValueError(f"Not a {language} REPEAT translation file of {docname}")
-    msgstr, ordinal = translated["msgstr"], translated["ordinal"]
+    msgstr, ordinal = translated[JsonKey.MSGSTR], translated[JsonKey.ORDINAL]
     records = []
-    for row in occurrences["records"]:
-        if not isinstance(row, list) or len(row) != len(FIELDS) + 1:
+    for row in occurrences[JsonKey.RECORDS]:
+        is_row = isinstance(row, list) and len(row) == len(FIELDS) + 1
+        if not is_row:
             raise ValueError(f"Invalid REPEAT occurrence in {docname}")
         ident, values = row[0], dict(zip(FIELDS, row[1:]))
-        if any(type(values[name]) is not kind for name, kind in _TYPES.items()):
+        has_invalid_field = any(type(values[name]) is not kind for name, kind in _TYPES.items())
+        if has_invalid_field:
             raise ValueError(f"Invalid field in a REPEAT occurrence of {docname}")
-        if not isinstance(msgstr.get(ident), str) or type(ordinal.get(ident)) is not int:
+        is_translated = isinstance(msgstr.get(ident), str) and type(ordinal.get(ident)) is int
+        if not is_translated:
             raise ValueError(f"No {language} translation of a REPEAT occurrence of {docname}")
-        page = values.pop("page")
+        page = values.pop(PAGE_FIELD)
         records.append(RepeatableRecord(docname=docname, msgstr=msgstr[ident], ordinal=ordinal[ident],
                                         html_page=f"/{language}/{page}", **values))
     records.sort(key=record_sort_key)
     records = tuple(records)
-    if len(msgstr) != len(records) or len(ordinal) != len(records) or \
-            encode_document(docname, language, records) != (english, translation):
+    has_extra_translations = len(msgstr) != len(records) or len(ordinal) != len(records)
+    is_canonical = not has_extra_translations and encode_document(docname, language, records) == (english, translation)
+    if not is_canonical:
         raise ValueError(f"The REPEAT files of {docname} are not canonical")
     return docname, records

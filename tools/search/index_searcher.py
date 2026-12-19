@@ -33,7 +33,19 @@ from common.constants import (  # type: ignore[import-not-found]
     HIT_SCORE_EXACT,
     HIT_SCORE_MSGSTR_BONUS,
     SNIPPET_CONTEXT_CHARS,
+    UnicodeNormForm,
 )
+
+ANCHOR_MARK = "#"
+TEXT_FRAGMENT_DIRECTIVE = ":~:text="
+ELLIPSIS = "…"
+MARK_OPEN = "<mark>"
+MARK_CLOSE = "</mark>"
+# Besides letters and digits, the character that continues a word.
+WORD_CONNECTOR = "_"
+# Pool workers: the CPU count less two (left for the server and watcher).
+FALLBACK_CPU_COUNT = 2
+RESERVED_CPUS = 2
 
 
 # ---------------------------------------------------------------------------
@@ -43,8 +55,13 @@ from common.constants import (  # type: ignore[import-not-found]
 def make_fragment_url(html_page: str, section_key: str, highlight_text: str) -> str:
     """Build a Text Fragment URL for browser-native text highlighting."""
     encoded = quote(highlight_text[:FRAGMENT_URL_MAX_HIGHLIGHT_CHARS], safe=EMPTY_STRING)
-    anchor = f"#{section_key}" if section_key and not section_key.startswith("#") else section_key
-    return f"{html_page}{anchor}:~:text={encoded}"
+    return f"{html_page}{_anchored(section_key)}{TEXT_FRAGMENT_DIRECTIVE}{encoded}"
+
+
+def _anchored(section_key: str) -> str:
+    """*section_key* as a URL fragment: '#' added unless empty or present."""
+    needs_mark = bool(section_key) and not section_key.startswith(ANCHOR_MARK)
+    return ANCHOR_MARK + section_key if needs_mark else section_key
 
 
 def make_snippet(
@@ -56,10 +73,10 @@ def make_snippet(
     """Return a ~240-char context snippet with the match in ``<mark>`` tags."""
     lo = max(0, match_start - context)
     hi = min(len(text), match_end + context)
-    prefix = "…" if lo > 0 else ""
-    suffix = "…" if hi < len(text) else ""
+    prefix = ELLIPSIS if lo > 0 else ""
+    suffix = ELLIPSIS if hi < len(text) else ""
     before = _html_escape(text[lo:match_start])
-    marked = f"<mark>{_html_escape(text[match_start:match_end])}</mark>"
+    marked = f"{MARK_OPEN}{_html_escape(text[match_start:match_end])}{MARK_CLOSE}"
     after = _html_escape(text[match_end:hi])
     return prefix + before + marked + after + suffix
 
@@ -124,15 +141,15 @@ def _at_word_boundary(text: str, start: int, end: int) -> bool:
     word characters — "khiển" is a word, and matching "iển" inside it would
     be rejected.
     """
-    if start > 0:
-        prev = text[start - 1]
-        if prev.isalnum() or prev == "_":
-            return False
-    if end < len(text):
-        nxt = text[end]
-        if nxt.isalnum() or nxt == "_":
-            return False
+    if start > 0 and _is_word_character(text[start - 1]):
+        return False
+    if end < len(text) and _is_word_character(text[end]):
+        return False
     return True
+
+
+def _is_word_character(char: str) -> bool:
+    return char.isalnum() or char == WORD_CONNECTOR
 
 
 # ---------------------------------------------------------------------------
@@ -158,7 +175,7 @@ def search_batch(args: tuple) -> list[SearchHit]:
     batch, query, regex, case_sensitive, whole_word, field, limit = args
     # Catalogue text is NFC. A query typed or pasted in decomposed form
     # (for example from macOS file names) must still match it.
-    query = unicodedata.normalize("NFC", query)
+    query = unicodedata.normalize(UnicodeNormForm.NFC, query)
 
     flags = 0 if case_sensitive else re.IGNORECASE
     pattern = query if regex else re.escape(query)
@@ -174,7 +191,8 @@ def search_batch(args: tuple) -> list[SearchHit]:
         match_obj, match_field, matched_text = result
 
         # Whole-word post-filter: reject if prev/next char is alphanumeric.
-        if whole_word and not _at_word_boundary(matched_text, match_obj.start(), match_obj.end()):
+        is_inside_word = whole_word and not _at_word_boundary(matched_text, match_obj.start(), match_obj.end())
+        if is_inside_word:
             continue
 
         # Use only the matched span for the Text Fragment so the browser can
@@ -183,7 +201,8 @@ def search_batch(args: tuple) -> list[SearchHit]:
         # Score: exact phrase match (span == query) ranks highest; translation
         # field (msgstr) ranks above source field (msgid) for the target language.
         exact = match_span.strip().lower() == query.strip().lower()
-        score = (HIT_SCORE_EXACT if exact else HIT_SCORE_BASE) + (HIT_SCORE_MSGSTR_BONUS if match_field == FIELD_MSGSTR else 0.0)
+        is_translation_match = match_field == FIELD_MSGSTR
+        score = (HIT_SCORE_EXACT if exact else HIT_SCORE_BASE) + (HIT_SCORE_MSGSTR_BONUS if is_translation_match else 0.0)
 
         for page, key in zip(rec.html_pages, rec.section_keys):
             fragment = make_fragment_url(page, key, match_span)
@@ -192,7 +211,7 @@ def search_batch(args: tuple) -> list[SearchHit]:
                 msgid=rec.msgid,
                 msgstr=rec.msgstr,
                 html_page=page,
-                section_key=f"#{key}" if key and not key.startswith("#") else key,
+                section_key=_anchored(key),
                 fragment_url=fragment,
                 snippet=snip,
                 match_field=match_field,
@@ -225,11 +244,11 @@ def _folded_offsets(text: str) -> list[int]:
     ``text`` after replacing đ/Đ. Every kept character therefore comes from
     exactly one original character, in order.
     """
-    from .index_builder import _PRECOMPOSED
+    from .index_builder import _PRECOMPOSED, ASCII_LIMIT
     offsets: list[int] = []
     for index, char in enumerate(text.translate(_PRECOMPOSED)):
-        for part in unicodedata.normalize("NFD", char):
-            if ord(part) < 128:
+        for part in unicodedata.normalize(UnicodeNormForm.NFD, char):
+            if ord(part) < ASCII_LIMIT:
                 offsets.append(index)
     return offsets
 
@@ -237,7 +256,8 @@ def _folded_offsets(text: str) -> list[int]:
 def _original_span(original: str, folded: str, match):
     """Translate a match on folded text to the original text, or None."""
     offsets = _folded_offsets(original)
-    if len(offsets) != len(folded) or match.end() <= match.start():
+    is_mappable = len(offsets) == len(folded) and match.end() > match.start()
+    if not is_mappable:
         return None
     return _Span(offsets[match.start()], offsets[match.end() - 1] + 1)
 
@@ -290,7 +310,7 @@ def get_pool() -> multiprocessing.Pool:
     if _pool is None:
         with _pool_lock:
             if _pool is None:
-                n = max(1, (os.cpu_count() or 2) - 2)
+                n = max(1, (os.cpu_count() or FALLBACK_CPU_COUNT) - RESERVED_CPUS)
                 _pool = multiprocessing.Pool(n)
     return _pool
 

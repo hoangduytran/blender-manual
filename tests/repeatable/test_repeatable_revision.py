@@ -37,14 +37,13 @@ for _p in (_EXT_DIR, _TOOLS_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from common.constants import (  # noqa: E402
-    REPEATABLE_PO_FILENAME,
-    REPEATABLE_REVISION_ATTR,
-    REPEATABLE_REVISION_COMMENT,
-)
+from common.constants import REPEATABLE_PO_FORMAT, RepeatableEnv, RepeatableFile  # noqa: E402
 from repeatable_extract import build_catalog, group_records_by_doc  # noqa: E402
 from sphinx_intl.catalog import load_po  # noqa: E402
 
+REPEATABLE_PO_FILENAME = RepeatableFile.PO.value
+REPEATABLE_REVISION_ATTR = RepeatableEnv.REVISION.value
+REPEATABLE_REVISION_COMMENT = REPEATABLE_PO_FORMAT.revision_comment
 LANGUAGE = "vi"
 PROJECT = "Repeatable Test"
 VERSION = "1.0"

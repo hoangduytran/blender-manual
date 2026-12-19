@@ -2,8 +2,8 @@
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field
-from enum import Enum
+from dataclasses import asdict, dataclass, field, replace
+from enum import Enum, StrEnum
 from hashlib import sha256
 import json
 import os
@@ -15,22 +15,30 @@ from typing import TYPE_CHECKING
 
 from sphinx.search import js_index
 
-from common.constants import ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_POOL, mihr_document_limit
+from common.constants import (
+    ENV_FLAG_ON, ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_POOL,
+    mihr_document_limit,
+)
 from common.durability import sync_fd
 from livehtml.serving import serving_call
 from translations import environment_authority as authority
+from translations.compiler_keys import ChangeKey
 from translations.compiler_receipt import fsync_directory
 from translations.mihr_authoritative import (
-    gains_reading_hint,
-    NATIVE_INDEX, _baseline_current, _index_terms, pickle_doctree, _replace_leaves, repeat_unchanged,
+    gains_reading_hint, has_repeat_extension,
+    _baseline_current, _index_terms, pickle_doctree, _replace_leaves, repeat_unchanged,
     verified_repeat,
+)
+from translations.mihr_keys import (
+    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, MS_PER_SECOND, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TIMING_DECIMALS, BaseKey,
+    FileVersion, InputKey, NativeBaseline, OutputKey, PinKey, SearchIndexKey, TimingMetric, elapsed_ms,
 )
 from translations.mihr_multi_occurrences import prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, _versions
 from translations.mihr_profile import RenderProfile
 from translations.mihr_paragraph_group import is_message
 from translations.po_delta import MAX_CHANGES
-from translations.mihr_reconciliation import _previous_version, _version
+from translations.mihr_reconciliation import _MO_SUFFIX, _previous_version, _version
 from translations.pending_invalidations import RenderTicket
 
 if TYPE_CHECKING:  # annotations only: importing Sphinx's application here would be circular at runtime
@@ -50,7 +58,40 @@ class Reconciliation(Enum):
     DECLINED = 'declined'    # nothing published; native Sphinx renders the whole generation
     PUBLISHED = 'published'  # every page published
     PARTIAL = 'partial'      # only the eligible pages; native Sphinx renders the refused ones
+
+
 PARTITION_FILE = 'partition.json'
+
+
+class _StagedFile(StrEnum):
+    """Names of the staged files inside a generation's staging directory."""
+
+    PAGE = 'page'
+    TREE = 'tree'
+    INDEX = 'index'
+    ENVIRONMENT = 'environment'
+
+
+class _ServingCall(StrEnum):
+    """Requests to the serving process (``livehtml.serving``)."""
+
+    COMMIT = 'commit'
+    NATIVE_BEGIN = 'native_begin'
+
+
+class _EnvironmentStage(StrEnum):
+    """Fields of the record :func:`_stage_environment` returns."""
+
+    PIN = 'pin'
+    BYTES = 'bytes'
+    GIT_CPU_MS = 'git_cpu_ms'
+    MS = 'ms'
+
+
+# Find locations name sources from the repository root; MIHR occurrences from the source directory.
+_FIND_SOURCE_PREFIX = 'manual/'
+# The serving commit field that carries browser patches.
+_PATCHES = 'patches'
 
 
 def partition_possible(endpoint: str | None, single_early_page: bool) -> bool:
@@ -65,7 +106,7 @@ def partition_possible(endpoint: str | None, single_early_page: bool) -> bool:
     that pin for the refused pages, as for any native render. When it is not possible, the first refusal declines the generation
     before any further page is bound or prepared (no wasted work).
     """
-    return bool(endpoint and not single_early_page and os.environ.get(ENV_MIHR_PARTITION) == '1')
+    return bool(endpoint and not single_early_page and os.environ.get(ENV_MIHR_PARTITION) == ENV_FLAG_ON)
 
 
 def write_partition(directory: Path, ticket: RenderTicket) -> None:
@@ -76,7 +117,7 @@ def write_partition(directory: Path, ticket: RenderTicket) -> None:
 def read_partition(directory: Path) -> RenderTicket:
     """The eligible part of the ticket that MIHR published before native Sphinx renders the rest."""
     fields = json.loads((directory / PARTITION_FILE).read_text(encoding='utf-8'))
-    return RenderTicket(**{**fields, 'documents': tuple(fields['documents'])})
+    return RenderTicket(**{**fields, ChangeKey.DOCUMENTS.value: tuple(fields[ChangeKey.DOCUMENTS])})
 
 
 def report_partition(ticket: RenderTicket, eligible: list[str], refused: dict[str, str]) -> None:
@@ -85,19 +126,30 @@ def report_partition(ticket: RenderTicket, eligible: list[str], refused: dict[st
           f'eligible={json.dumps(eligible)} refused={json.dumps(refused, sort_keys=True)}', flush=True)
 
 
+_MESSAGE_FIELDS = (ChangeKey.IDENTITY, ChangeKey.BEFORE, ChangeKey.AFTER)
+
+
+def _has_valid_owners(owners, routes) -> bool:
+    """Whether a change names a non-empty list of distinct routed documents."""
+    is_document_list = isinstance(owners, list) and bool(owners)
+    return (is_document_list and all(isinstance(doc, str) and doc in routes for doc in owners)
+            and len(owners) == len(set(owners)))
+
+
 def _changes(proof):
-    rows = proof.inputs['changes']
-    if not isinstance(rows, list) or not 0 < len(rows) <= MAX_CHANGES:
+    rows = proof.inputs[InputKey.CHANGES]
+    has_bounded_rows = isinstance(rows, list) and 0 < len(rows) <= MAX_CHANGES
+    if not has_bounded_rows:
         return None
     grouped, unique = defaultdict(dict), set()
     for row in rows:
-        if not isinstance(row, dict) or not all(is_message(row.get(k)) for k in ('identity', 'before', 'after')):
+        is_message_row = isinstance(row, dict) and all(is_message(row.get(key)) for key in _MESSAGE_FIELDS)
+        if not is_message_row:
             return None
-        identity, before, after = row['identity'], row['before'], row['after']
-        owners = row.get('documents')
-        if (identity in unique or before == after or not isinstance(owners, list) or not owners
-                or not all(isinstance(doc, str) and doc in proof.routes for doc in owners)
-                or len(owners) != len(set(owners))):
+        identity, before, after = row[ChangeKey.IDENTITY], row[ChangeKey.BEFORE], row[ChangeKey.AFTER]
+        owners = row.get(ChangeKey.DOCUMENTS)
+        is_repeated_or_unchanged = identity in unique or before == after
+        if is_repeated_or_unchanged or not _has_valid_owners(owners, proof.routes):
             return None
         unique.add(identity)
         for doc in owners:
@@ -117,12 +169,12 @@ class NativeIndexUpdate:
             return
         with path.open(encoding='utf-8') as stream:
             self.frozen = js_index.load(stream)
-        self.positions = {doc: i for i, doc in enumerate(self.frozen['docnames']) if doc in documents}
+        self.positions = {doc: i for i, doc in enumerate(self.frozen[SearchIndexKey.DOCNAMES]) if doc in documents}
         if self.positions.keys() != documents:
             raise RuntimeError('An affected page is missing from the native index')
         affected = set(self.positions.values())
         self.titles = defaultdict(set)
-        for term, posting in self.frozen['titleterms'].items():
+        for term, posting in self.frozen[SearchIndexKey.TITLE_TERMS].items():
             for position in self._positions(posting) & affected:
                 self.titles[position].add(term)
 
@@ -131,6 +183,13 @@ class NativeIndexUpdate:
         dropped = {self.positions.pop(doc) for doc in documents if doc in self.positions}
         for positions in self.desired.values():
             positions -= dropped
+
+    @staticmethod
+    def _touches(posting, affected) -> bool:
+        """Whether a posting (one position or a list of them) names an affected document."""
+        if isinstance(posting, list):
+            return not affected.isdisjoint(posting)
+        return posting in affected
 
     @staticmethod
     def _positions(posting):
@@ -150,15 +209,12 @@ class NativeIndexUpdate:
         if self.frozen is None:
             return False
         affected = set(self.positions.values())
-        mapping = self.frozen['terms']
+        mapping = self.frozen[SearchIndexKey.TERMS]
         for term, posting in mapping.items():
             desired = self.desired.pop(term, set())
             # Most terms belong to unrelated documents. Leave their postings
             # untouched, including their original scalar/list representation.
-            if isinstance(posting, list):
-                if not desired and affected.isdisjoint(posting):
-                    continue
-            elif not desired and posting not in affected:
+            if not desired and not self._touches(posting, affected):
                 continue
             old = self._positions(posting)
             new = old - affected | desired
@@ -173,7 +229,7 @@ class NativeIndexUpdate:
             self.changed = True
         if self.changed:
             with path.open('x', encoding='utf-8') as stream:
-                os.fchmod(stream.fileno(), destination.stat().st_mode & 0o777)
+                os.fchmod(stream.fileno(), destination.stat().st_mode & PERMISSION_BITS)
                 js_index.dump(self.frozen, stream)
                 _sync(stream)
         return self.changed
@@ -186,14 +242,15 @@ def _sync(stream):
 
 def _write_stage(path, destination, writer, profile):
     with path.open('xb') as stream:
-        os.fchmod(stream.fileno(), destination.stat().st_mode & 0o777)
+        os.fchmod(stream.fileno(), destination.stat().st_mode & PERMISSION_BITS)
         writer(stream)
         with profile.span('sync_staged_file', kind=path.name, bytes=stream.tell() if profile.enabled else 0):
             _sync(stream)
 
 
 def _publish(stage, target, before):
-    if _version(target) != before or stage.stat().st_dev != before[0]:
+    is_same_destination = _version(target) == before
+    if not is_same_destination or stage.stat().st_dev != FileVersion(*before).device:
         raise RuntimeError(f'Unexpected destination revision for {target}')
     os.replace(stage, target)
     return _version(target)
@@ -201,13 +258,13 @@ def _publish(stage, target, before):
 
 def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, synchronized, browser):
     paths = proof.routes[doc]
-    update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths['html'],
-                              proof.cfg.shard_lc_dir / (doc + '.mo'), baseline['paragraphs'], changes,
+    update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths[OutputKey.HTML],
+                              proof.cfg.shard_lc_dir / (doc + _MO_SUFFIX), baseline[BaseKey.PARAGRAPHS], changes,
                               browser=browser, profile=profile)
     with profile.span('replace_doctree_leaves', doc=doc):
         if update is None or not _replace_leaves(app, update, app.env.doc2path(doc), doc):
             raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
-    if 'repeatable_builder' in app.extensions:
+    if has_repeat_extension(app):
         # The project's doctree-read annotation (reading hints) runs once per
         # read; a live translation must not be one it would now annotate.
         # It is asked on a copy of each updated node (its decision depends
@@ -220,7 +277,7 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
         if not repeat_unchanged(app, doc, update.doctree):
             raise RuntimeError(f'Native REPEAT output has changed for {doc}')
     with profile.span('stage_html', doc=doc):
-        _write_stage(stage / 'page', paths['html'], lambda stream: stream.write(update.body), profile)
+        _write_stage(stage / _StagedFile.PAGE, paths[OutputKey.HTML], lambda stream: stream.write(update.body), profile)
     tree = update.doctree
     if index is not None:
         _stage_native_tree(app, doc, paths, stage, index, tree, profile)
@@ -231,7 +288,8 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
 
 def _stage_native_tree(app, doc, paths, stage, index, tree, profile):
     with profile.span('stage_doctree', doc=doc):
-        _write_stage(stage / 'tree', paths['doctree'], lambda stream: pickle_doctree(tree, stream), profile)
+        _write_stage(stage / _StagedFile.TREE, paths[OutputKey.DOCTREE], lambda stream: pickle_doctree(tree, stream),
+                     profile)
     with profile.span('calculate_native_index_terms', doc=doc):
         index.add(app, doc, tree)
     app.env._pickled_doctree_cache.pop(doc, None)
@@ -256,13 +314,36 @@ class _Prepared:
 def _declined(app, proof, changes, parent_pin, authoritative, environment_git, environment_seed) -> bool:
     """Whether the generation as a whole is outside MIHR (it then renders natively, with no work done)."""
     baseline = proof.base
-    if authoritative and (environment_git is None or not authority.same_pin(parent_pin, environment_seed)):
+    if authoritative:
+        has_seeded_git = environment_git is not None and authority.same_pin(parent_pin, environment_seed)
+        if not has_seeded_git:
+            return True
+    if changes is None or proof.native_only:
         return True
-    return bool(changes is None or proof.native_only or not isinstance(baseline, dict)
-                or baseline.get('version') != MULTI_VERSION
-                or (parent_pin is None and proof.before_env != baseline.get('environment'))
-                or not authority.same_pin(parent_pin, baseline.get('environment_pin'))
-                or app.config.root_doc in proof.routes or not _baseline_current(app, baseline.get('direct')))
+    is_multi_base = isinstance(baseline, dict) and baseline.get(BaseKey.VERSION) == MULTI_VERSION
+    if not is_multi_base:
+        return True
+    has_moved_environment = parent_pin is None and proof.before_env != baseline.get(BaseKey.ENVIRONMENT)
+    if has_moved_environment or not authority.same_pin(parent_pin, baseline.get(BaseKey.ENVIRONMENT_PIN)):
+        return True
+    renders_root = app.config.root_doc in proof.routes
+    return renders_root or not _baseline_current(app, baseline.get(BaseKey.DIRECT))
+
+
+def _binds_changes(candidate, changes: dict) -> bool:
+    """Whether a pool entry holds an occurrence table with every changed message of its page."""
+    if not isinstance(candidate, dict):
+        return False
+    table = candidate.get(BaseKey.PARAGRAPHS)
+    return isinstance(table, dict) and changes.keys() <= table.keys()
+
+
+def _matches_baseline(saved, sources, outputs) -> bool:
+    """Whether a pool entry was bound to the page's current sources and outputs."""
+    if not isinstance(saved, dict):
+        return False
+    is_current = saved.get(BaseKey.SOURCES) == sources and saved.get(BaseKey.OUTPUTS) == outputs
+    return is_current and isinstance(saved.get(BaseKey.PARAGRAPHS), dict)
 
 
 def classify_documents(app: 'Sphinx', proof: 'MultiDocumentProof', changes: dict, profile: RenderProfile, *,
@@ -276,20 +357,23 @@ def classify_documents(app: 'Sphinx', proof: 'MultiDocumentProof', changes: dict
     the other documents are still evaluated; without it the first refusal
     declines the generation.
     """
-    candidates = proof.base.get('documents')
-    direct = proof.base['direct']
-    if (not isinstance(candidates, dict) or len(candidates) > mihr_document_limit()
-            or proof.routes.keys() & direct['dependent_html'].keys()):
+    candidates = proof.base.get(BaseKey.DOCUMENTS)
+    direct = NativeBaseline.from_dict(proof.base[BaseKey.DIRECT])
+    has_candidate_pool = isinstance(candidates, dict)
+    if not has_candidate_pool:
         return None
-    unbound = [doc for doc in proof.routes if doc not in candidates
-               or not isinstance(candidates[doc], dict) or not isinstance(candidates[doc].get('paragraphs'), dict)
-               or not changes[doc].keys() <= candidates[doc]['paragraphs'].keys()]
+    exceeds_document_limit = len(candidates) > mihr_document_limit()
+    routes_overlap_dependents = bool(proof.routes.keys() & direct.dependent_html.keys())
+    if exceeds_document_limit or routes_overlap_dependents:
+        return None
+    unbound = [doc for doc in proof.routes if not _binds_changes(candidates.get(doc), changes[doc])]
     refused = {}
     if unbound:
         # CP-4: a page outside the pool of the last native render, or whose
         # table no longer holds a changed message, is bound on demand (marker
         # path only), from Sphinx's render of its current state.
-        if os.environ.get(ENV_MIHR_MARKERS) != '1' or proof.native_only:
+        binds_on_demand = os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON and not proof.native_only
+        if not binds_on_demand:
             return None
         from translations.mihr_multi_occurrences import bind_published
 
@@ -297,18 +381,18 @@ def classify_documents(app: 'Sphinx', proof: 'MultiDocumentProof', changes: dict
         for doc in unbound:
             with profile.span('bind_published', doc=doc):
                 table = bind_published(app.builder, doc, proof.cfg.srcdir, proof.sources[doc],
-                                       proof.routes[doc]['html'].read_bytes(), prefer=changes[doc].keys())
+                                       proof.routes[doc][OutputKey.HTML].read_bytes(), prefer=changes[doc].keys())
             if not table:
                 if not partition:
                     return None
                 refused[doc] = REFUSED_UNBOUND
                 continue
-            candidates[doc] = {'sources': proof.sources[doc], 'outputs': proof.before[doc], 'paragraphs': table}
+            candidates[doc] = {BaseKey.SOURCES.value: proof.sources[doc], BaseKey.OUTPUTS.value: proof.before[doc],
+                               BaseKey.PARAGRAPHS.value: table}
     for doc in proof.routes:
-        saved = candidates.get(doc)
-        if doc not in refused and (
-                not isinstance(saved, dict) or saved.get('sources') != proof.sources[doc]
-                or saved.get('outputs') != proof.before[doc] or not isinstance(saved.get('paragraphs'), dict)):
+        if doc in refused:
+            continue
+        if not _matches_baseline(candidates.get(doc), proof.sources[doc], proof.before[doc]):
             if not partition:
                 return None
             refused[doc] = REFUSED_STALE_BASELINE
@@ -317,8 +401,8 @@ def classify_documents(app: 'Sphinx', proof: 'MultiDocumentProof', changes: dict
 
 def _staging_directory(proof, stage) -> Path:
     staged = Path(stage)
-    if (staged.parent != proof.cfg.doctree_dir or not staged.name.startswith('.prewarmed-environment-')
-            or not staged.is_dir() or staged.resolve(strict=True) != staged):
+    is_named_stage = staged.parent == proof.cfg.doctree_dir and staged.name.startswith(ENVIRONMENT_STAGE_PREFIX)
+    if not is_named_stage or not staged.is_dir() or staged.resolve(strict=True) != staged:
         raise RuntimeError('Invalid multi-document environment staging directory')
     return staged
 
@@ -329,9 +413,10 @@ def _one_device(proof, staged, authoritative) -> bool:
     destinations = [stamp for files in proof.before.values() for stamp in files.values()]
     if not authoritative:
         destinations.append(proof.before_env)
-    if proof.base['direct']['index'] is not None:
-        destinations.append(proof.base['direct']['index'])
-    return all(stamp is not None and stamp[0] == device for stamp in destinations)
+    index = NativeBaseline.from_dict(proof.base[BaseKey.DIRECT]).index
+    if index is not None:
+        destinations.append(index)
+    return all(stamp is not None and FileVersion(*stamp).device == device for stamp in destinations)
 
 
 def _prepare_documents(app, proof, candidates, changes, refused, staged, index, profile, *,
@@ -368,20 +453,24 @@ def _prepare_documents(app, proof, candidates, changes, refused, staged, index, 
         if deferred_tree is not None:
             prepared.deferred = (doc, target_stage, deferred_tree)
         prepared.updated += count
-        prepared.retained[doc] = {'sources': proof.sources[doc], 'paragraphs': table}
+        prepared.retained[doc] = {BaseKey.SOURCES.value: proof.sources[doc], BaseKey.PARAGRAPHS.value: table}
     return prepared
 
 
 def _refuse_find_scope(proof, prepared: _Prepared) -> None:
     """Refuse the documents of a changed message whose Find locations differ from MIHR's occurrences."""
-    for row in proof.inputs['changes']:
-        if prepared.refused.keys() & set(row['documents']):
+    for row in proof.inputs[InputKey.CHANGES]:
+        documents = row[ChangeKey.DOCUMENTS]
+        has_refused_owner = bool(prepared.refused.keys() & set(documents))
+        if has_refused_owner:
             continue
-        actual = Counter((source, line) for doc in row['documents']
-                         for source, line, *_ in prepared.retained[doc]['paragraphs'][row['identity']])
-        expected = Counter((source.removeprefix('manual/'), line) for source, line in row.get('locations', ()))
+        identity = row[ChangeKey.IDENTITY]
+        actual = Counter((source, line) for doc in documents
+                         for source, line, *_ in prepared.retained[doc][BaseKey.PARAGRAPHS][identity])
+        expected = Counter((source.removeprefix(_FIND_SOURCE_PREFIX), line)
+                           for source, line in row.get(ChangeKey.LOCATIONS, ()))
         if actual != expected:
-            prepared.refused.update(dict.fromkeys(row['documents'], REFUSED_FIND_SCOPE))
+            prepared.refused.update(dict.fromkeys(documents, REFUSED_FIND_SCOPE))
 
 
 def _decline_refused(prepared: _Prepared) -> 'Reconciliation':
@@ -400,6 +489,18 @@ def _decline_refused(prepared: _Prepared) -> 'Reconciliation':
     return Reconciliation.DECLINED
 
 
+def _targets_unchanged(app, proof, direct, documents, environment) -> bool:
+    """Whether the baseline, the documents' files and the environment are the expected versions.
+
+    Checked in turn: a later check may raise when an earlier one already failed.
+    """
+    if not _baseline_current(app, direct):
+        return False
+    if _versions(proof.routes) != documents:
+        return False
+    return _previous_version(proof.environment) == environment
+
+
 def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser: bool, started: float,
                         profile: RenderProfile) -> object:
     """Give the serving process the staged pages; it prepared Find from the same compiler delta.
@@ -407,11 +508,10 @@ def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser:
     Both become visible before the shared durable environment is written.
     Returns the serving revision recorded with the environment.
     """
-    direct = proof.base['direct']
+    direct = proof.base[BaseKey.DIRECT]
     with profile.span('validate_before_serving'):
         proof.check_inputs(app)
-        if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
-                or _previous_version(proof.environment) != proof.before_env):
+        if not _targets_unchanged(app, proof, direct, proof.before, proof.before_env):
             raise RuntimeError('A target changed before synchronized publication')
     ticket = proof.ticket
     print(f'MIHR synchronized HTML staged {ticket.language} compiler generation '
@@ -421,13 +521,14 @@ def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser:
     if browser:
         from livehtml.fragments import MAX_PROOF_BYTES
 
-        if len(json.dumps(prepared.patches, ensure_ascii=True)) <= MAX_PROOF_BYTES:
-            browser_fields['patches'] = prepared.patches
+        fits_proof = len(json.dumps(prepared.patches, ensure_ascii=True)) <= MAX_PROOF_BYTES
+        if fits_proof:
+            browser_fields[_PATCHES] = prepared.patches
     with profile.span('publish_serving_generation'):
         return serving_call(
-            endpoint, 'commit', language=ticket.language,
+            endpoint, _ServingCall.COMMIT, language=ticket.language,
             key=[ticket.epoch, ticket.generation, ticket.fingerprint],
-            files={doc: str(path / 'page') for doc, path in prepared.pending.items()},
+            files={doc: str(path / _StagedFile.PAGE) for doc, path in prepared.pending.items()},
             digests=prepared.digests, **browser_fields)
 
 
@@ -452,7 +553,7 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
     if _declined(app, proof, changes, parent_pin, authoritative, environment_git, environment_seed):
         return Reconciliation.DECLINED
     endpoint = os.environ.get(ENV_SERVING_SOCKET)
-    browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == '1')
+    browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == ENV_FLAG_ON)
     single_early_page = bool(endpoint and len(proof.routes) == 1)
     partition = partition_possible(endpoint, single_early_page)
     plan = _plan(app, proof, changes, stage, authoritative, profile, partition=partition)
@@ -461,15 +562,16 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
     candidates, refused, read_time, staged = plan
     index_path = Path(app.outdir) / NATIVE_INDEX
     with profile.span('load_native_index'):
-        index = None if single_early_page else NativeIndexUpdate(index_path, proof.base['direct']['index'],
-                                                                 proof.routes.keys())
+        baseline_index = NativeBaseline.from_dict(proof.base[BaseKey.DIRECT]).index
+        index = None if single_early_page else NativeIndexUpdate(index_path, baseline_index, proof.routes.keys())
     prepared = _prepare_documents(app, proof, candidates, changes, refused, staged, index, profile,
                                   synchronized=bool(endpoint), browser=browser, partition=partition)
     if endpoint:
         _refuse_find_scope(proof, prepared)
     refused = prepared.refused
     partial = bool(refused)
-    if partial and (not partition or all(doc in refused for doc in proof.routes)):
+    refused_everything = all(doc in refused for doc in proof.routes)
+    if partial and (not partition or refused_everything):
         # Only a Find-scope refusal can remain here without partition; with
         # it, nothing is left for MIHR when every page is refused.
         report_partition(proof.ticket, [doc for doc in proof.routes if doc not in refused], refused)
@@ -483,7 +585,7 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
     del index
     freshness = dict.fromkeys(proof.routes, read_time)
     app.env.all_docs.update(freshness)
-    app.env.__dict__.pop('master_doctree', None)
+    app.env.__dict__.pop(MASTER_DOCTREE_CACHE, None)
     environment_stage = _stage_environment(app, proof, staged, profile, freshness, environment_git=environment_git,
                                            authoritative=authoritative, parent_pin=parent_pin,
                                            serving_revision=serving_revision)
@@ -513,13 +615,14 @@ def _stage_index(app, proof, prepared: _Prepared, index: 'NativeIndexUpdate | No
     """
     if prepared.deferred is not None:
         with profile.span('load_native_index'):
-            index = NativeIndexUpdate(index_path, proof.base['direct']['index'], proof.routes.keys())
+            baseline_index = NativeBaseline.from_dict(proof.base[BaseKey.DIRECT]).index
+            index = NativeIndexUpdate(index_path, baseline_index, proof.routes.keys())
         doc, target_stage, deferred_tree = prepared.deferred
         prepared.deferred = None
         _stage_native_tree(app, doc, proof.routes[doc], target_stage, index, deferred_tree, profile)
         del deferred_tree
     with profile.span('stage_native_index'):
-        indexed = index.stage(staged / 'index', index_path)
+        indexed = index.stage(staged / _StagedFile.INDEX, index_path)
     return indexed, index.frozen is not None
 
 
@@ -533,9 +636,11 @@ def _plan(app, proof, changes: dict, stage: Path, authoritative: bool, profile: 
     classified = classify_documents(app, proof, changes, profile, partition=partition)
     if classified is None:
         return None
-    read_time = time.time_ns() // 1_000
-    if any(version is None or version[3] // 1_000 > read_time
-           for doc in proof.routes for version in (*proof.sources[doc].values(), proof.inputs['mo'][doc])):
+    read_time = time.time_ns() // NS_PER_US
+    inputs = ((*proof.sources[doc].values(), proof.inputs[InputKey.MO][doc]) for doc in proof.routes)
+    has_missing_or_newer_input = any(version is None or FileVersion(*version).mtime_ns // NS_PER_US > read_time
+                                     for versions in inputs for version in versions)
+    if has_missing_or_newer_input:
         return None
     staged = _staging_directory(proof, stage)
     if not _one_device(proof, staged, authoritative):
@@ -553,7 +658,7 @@ def _begin_partition(proof, prepared: _Prepared, index: 'NativeIndexUpdate', end
     """
     eligible = [doc for doc in proof.routes if doc not in prepared.refused]
     report_partition(proof.ticket, eligible, prepared.refused)
-    serving_call(endpoint, 'native_begin', language=proof.ticket.language)
+    serving_call(endpoint, _ServingCall.NATIVE_BEGIN, language=proof.ticket.language)
     index.exclude(prepared.refused)
     prepared.pending = {doc: prepared.pending[doc] for doc in eligible}
     return proof.restrict(eligible)
@@ -563,16 +668,18 @@ def _publish_generation(app, proof, prepared: _Prepared, staged: Path, index_pat
                         environment_stage: dict, freshness: dict, *, environment_git: object,
                         serving_revision: object) -> None:
     """Publish the staged files, then record the new baseline with the compiler receipt."""
-    pin = environment_stage['pin']
+    pin = environment_stage[_EnvironmentStage.PIN]
     after, environment, direct = _publish_files(app, proof, prepared, staged, index_path, indexed, pin)
-    base = {'version': MULTI_VERSION, 'environment': environment,
-            'documents': _bounded_pool(prepared.retained, proof.routes), 'direct': direct}
+    base = {BaseKey.VERSION: MULTI_VERSION, BaseKey.ENVIRONMENT: environment,
+            BaseKey.DOCUMENTS: _bounded_pool(prepared.retained, proof.routes), BaseKey.DIRECT: direct}
     if pin is not None:
-        base['environment_pin'] = pin
-        print(f'LiveHTML environment Git committed {proof.ticket.language} {pin["revision"]} '
-              f'({environment_stage["bytes"]} bytes, {environment_stage["ms"]:.1f} ms) '
+        base[BaseKey.ENVIRONMENT_PIN] = pin
+        print(f'LiveHTML environment Git committed {proof.ticket.language} {pin[PinKey.REVISION]} '
+              f'({environment_stage[_EnvironmentStage.BYTES]} bytes, {environment_stage[_EnvironmentStage.MS]:.1f} ms) '
               f'work {json.dumps(environment_git.work, sort_keys=True)}', flush=True)
-    proof.write(after, environment, direct['dependent_html'], base=base, artifacts=direct, pin=pin, freshness=freshness)
+    baseline = NativeBaseline.from_dict(direct)
+    proof.write(after, environment, baseline.dependent_html, base=base, artifacts=baseline.artifacts(), pin=pin,
+                freshness=freshness)
     if environment_git is not None and pin is None:
         _mirror_environment(environment_git, proof, environment, freshness, serving_revision,
                             verified_repeat(app, freshness))
@@ -595,12 +702,13 @@ def _stage_environment(app, proof, staged: Path, profile: RenderProfile, freshne
             parent_pin, proof.before_env, freshness, compiler=authority.compiler_identity(proof.ticket),
             serving=serving_revision, repeat=verified_repeat(app, freshness))
         finished = resource.getrusage(resource.RUSAGE_CHILDREN)
-        git_cpu_ms = (finished.ru_utime - children.ru_utime + finished.ru_stime - children.ru_stime) * 1000
+        git_cpu_ms = (finished.ru_utime - children.ru_utime + finished.ru_stime - children.ru_stime) * MS_PER_SECOND
         pin = authority.make_pin(environment_git, revision, proof.ticket)
     else:
-        _write_stage(staged / 'environment', proof.environment,
+        _write_stage(staged / _StagedFile.ENVIRONMENT, proof.environment,
                      lambda stream: pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL), profile)
-    return dict(pin=pin, bytes=size, git_cpu_ms=git_cpu_ms, ms=(time.perf_counter() - started) * 1000)
+    return {_EnvironmentStage.PIN: pin, _EnvironmentStage.BYTES: size, _EnvironmentStage.GIT_CPU_MS: git_cpu_ms,
+            _EnvironmentStage.MS: (time.perf_counter() - started) * MS_PER_SECOND}
 
 
 def _publish_files(app, proof, prepared: _Prepared, staged: Path, index_path: Path, indexed: bool,
@@ -612,10 +720,9 @@ def _publish_files(app, proof, prepared: _Prepared, staged: Path, index_path: Pa
     Returns the published versions of the pages, the environment and the
     shared artifacts.
     """
-    direct = proof.base['direct']
+    direct = proof.base[BaseKey.DIRECT]
     proof.check_inputs(app)
-    if (not _baseline_current(app, direct) or _versions(proof.routes) != proof.before
-            or _previous_version(proof.environment) != proof.before_env):
+    if not _targets_unchanged(app, proof, direct, proof.before, proof.before_env):
         raise RuntimeError('A target changed before multi-document publication')
     if pin is not None:
         # A native invocation must never load the old environment after the
@@ -625,20 +732,25 @@ def _publish_files(app, proof, prepared: _Prepared, staged: Path, index_path: Pa
     # receipt remains pending until all document and shared files verify.
     after = {}
     for doc, paths in proof.routes.items():
-        after[doc] = {'html': _publish(prepared.pending[doc] / 'page', paths['html'], proof.before[doc]['html']),
-                      'doctree': _publish(prepared.pending[doc] / 'tree', paths['doctree'],
-                                          proof.before[doc]['doctree'])}
-        prepared.retained[doc]['outputs'] = after[doc]
+        pending, before = prepared.pending[doc], proof.before[doc]
+        after[doc] = {
+            OutputKey.HTML.value: _publish(pending / _StagedFile.PAGE, paths[OutputKey.HTML], before[OutputKey.HTML]),
+            OutputKey.DOCTREE.value: _publish(pending / _StagedFile.TREE, paths[OutputKey.DOCTREE],
+                                              before[OutputKey.DOCTREE]),
+        }
+        prepared.retained[doc][BaseKey.OUTPUTS.value] = after[doc]
     if indexed:
-        direct = {**direct, 'index': _publish(staged / 'index', index_path, direct['index'])}
-    environment = None if pin is not None else _publish(staged / 'environment', proof.environment, proof.before_env)
+        baseline = NativeBaseline.from_dict(direct)
+        published_index = _publish(staged / _StagedFile.INDEX, index_path, baseline.index)
+        direct = replace(baseline, index=published_index).to_dict()
+    environment = (None if pin is not None
+                   else _publish(staged / _StagedFile.ENVIRONMENT, proof.environment, proof.before_env))
     for parent in {proof.environment.parent, index_path.parent} | {
         path.parent for files in proof.routes.values() for path in files.values()
     }:
         fsync_directory(parent)
     proof.check_inputs(app)
-    if (not _baseline_current(app, direct) or _versions(proof.routes) != after
-            or _previous_version(proof.environment) != environment):
+    if not _targets_unchanged(app, proof, direct, after, environment):
         raise RuntimeError('Files changed before multi-document verification')
     return after, environment, direct
 
@@ -660,7 +772,7 @@ def _mirror_environment(environment_git, proof, environment, freshness: dict, se
     try:
         revision, size = environment_git.update(
             proof.before_env, environment, freshness,
-            compiler={'epoch': ticket.epoch, 'generation': ticket.generation, 'fingerprint': ticket.fingerprint},
+            compiler=authority.compiler_identity(ticket),
             serving=serving_revision, repeat=repeat)
         print(f'LiveHTML environment Git mirrored {ticket.language} {revision} ({size} bytes)', flush=True)
     except Exception as exc:  # the mirror never blocks publication; the failure is reported
@@ -669,18 +781,20 @@ def _mirror_environment(environment_git, proof, environment, freshness: dict, se
 
 def _report_timings(proof, prepared: _Prepared, environment_stage: dict, index_loaded: bool, indexed: bool,
                     started: float, cpu: float) -> None:
-    pin = environment_stage['pin']
+    pin = environment_stage[_EnvironmentStage.PIN]
     usage = resource.getrusage(resource.RUSAGE_SELF)
     print('MIHR multi-document timings ' + json.dumps({
-        'document_count': len(proof.routes), 'fragment_count': prepared.updated,
-        'node_update_count': prepared.updated,
-        'html_publication_count': len(proof.routes), 'doctree_write_count': len(proof.routes),
-        'environment_serialization_count': int(pin is None), 'environment_git_count': int(pin is not None),
-        'environment_git_bytes': environment_stage['bytes'],
-        'environment_git_cpu_ms': round(environment_stage['git_cpu_ms'], 1),
-        'native_index_load_count': int(index_loaded),
-        'native_index_update_count': int(indexed), 'environment_ms': round(environment_stage['ms'], 1),
-        'elapsed_ms': round((time.perf_counter() - started) * 1000, 1),
-        'cpu_ms': round((time.process_time() - cpu) * 1000, 1),
-        'peak_rss_os_units': usage.ru_maxrss,
+        TimingMetric.DOCUMENT_COUNT: len(proof.routes), TimingMetric.FRAGMENT_COUNT: prepared.updated,
+        TimingMetric.NODE_UPDATE_COUNT: prepared.updated,
+        TimingMetric.HTML_PUBLICATION_COUNT: len(proof.routes), TimingMetric.DOCTREE_WRITE_COUNT: len(proof.routes),
+        TimingMetric.ENVIRONMENT_SERIALIZATION_COUNT: int(pin is None),
+        TimingMetric.ENVIRONMENT_GIT_COUNT: int(pin is not None),
+        TimingMetric.ENVIRONMENT_GIT_BYTES: environment_stage[_EnvironmentStage.BYTES],
+        TimingMetric.ENVIRONMENT_GIT_CPU_MS: round(environment_stage[_EnvironmentStage.GIT_CPU_MS], TIMING_DECIMALS),
+        TimingMetric.NATIVE_INDEX_LOAD_COUNT: int(index_loaded),
+        TimingMetric.NATIVE_INDEX_UPDATE_COUNT: int(indexed),
+        TimingMetric.ENVIRONMENT_MS: round(environment_stage[_EnvironmentStage.MS], TIMING_DECIMALS),
+        TimingMetric.ELAPSED_MS: elapsed_ms(time.perf_counter() - started),
+        TimingMetric.CPU_MS: elapsed_ms(time.process_time() - cpu),
+        TimingMetric.PEAK_RSS_OS_UNITS: usage.ru_maxrss,
     }), flush=True)

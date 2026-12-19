@@ -20,14 +20,24 @@ GIT_TIMEOUT_SECONDS = 120
 # automatic maintenance (the repository has one maintenance owner).
 GIT_CONFIG = ('core.fsync=all', 'core.fsyncMethod=fsync', 'core.logAllRefUpdates=false',
               'core.hooksPath=' + os.devnull, 'gc.auto=0', 'maintenance.auto=false')
+# Prefix of the environment variables Git reads; the user's own are removed.
+GIT_ENV_PREFIX = 'GIT_'
+# Values of Git's boolean environment variables.
+GIT_ENV_ON = '1'
+GIT_ENV_OFF = '0'
+GIT_EXECUTABLE = 'git'
+# Git's global option that sets one configuration value for a command.
+GIT_CONFIG_OPTION = '-c'
+# Leading character of a command-line option (never a subcommand).
+OPTION_PREFIX = '-'
 
 
 def sanitized_git_env() -> dict[str, str]:
     """The process environment without any ``GIT_*`` setting of the user, and no global config."""
-    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    env = {key: value for key, value in os.environ.items() if not key.startswith(GIT_ENV_PREFIX)}
     # Receipt revisions identify the stored objects, even if replace refs exist.
-    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
-               GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1')
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM=GIT_ENV_ON, GIT_TERMINAL_PROMPT=GIT_ENV_OFF,
+               GIT_ALLOW_PROTOCOL='', GIT_NO_LAZY_FETCH=GIT_ENV_ON, GIT_NO_REPLACE_OBJECTS=GIT_ENV_ON)
     return env
 
 
@@ -39,13 +49,15 @@ def run_git(git_dir: Path, args: Sequence[str], *, work_tree: Path | None = None
     *args* starts with the subcommand (``args[0]``), which a failure message
     names. A failed command raises when *check* is true.
     """
-    if not args or args[0].startswith('-'):
+    starts_with_subcommand = bool(args) and not args[0].startswith(OPTION_PREFIX)
+    if not starts_with_subcommand:
         raise ValueError(f'A Git command starts with its subcommand: {args!r}')
-    settings = [item for setting in (*GIT_CONFIG, *config) for item in ('-c', setting)]
+    settings = [item for setting in (*GIT_CONFIG, *config) for item in (GIT_CONFIG_OPTION, setting)]
     tree = ('--work-tree', str(work_tree)) if work_tree is not None else ()
-    command = ('git', '--git-dir', str(git_dir), *tree, *settings, *args)
+    command = (GIT_EXECUTABLE, '--git-dir', str(git_dir), *tree, *settings, *args)
     result = subprocess.run(command, input=data, capture_output=True, env={**sanitized_git_env(), **(env or {})},
                             timeout=GIT_TIMEOUT_SECONDS, cwd=cwd, check=False)
-    if check and result.returncode:
+    has_failed = result.returncode != 0
+    if check and has_failed:
         raise RuntimeError(f'Git {args[0]} failed: {result.stderr.decode(errors="replace").strip()}')
     return result

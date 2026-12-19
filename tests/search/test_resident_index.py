@@ -71,6 +71,7 @@ def test_resident_views_keep_old_occurrences_and_share_unchanged_chunks(monkeypa
     {"after": "Cũ"},
     {"documents": ["unknown"]},
     {"documents": []},
+    {"identity": ["unhashable"]},  # review of the CP8 style cleanup: refused, not a TypeError
 ])
 def test_invalid_delta_does_not_change_baseline(changed):
     original = record("Original", "Cũ")

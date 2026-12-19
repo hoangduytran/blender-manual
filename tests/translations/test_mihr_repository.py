@@ -135,6 +135,9 @@ def test_compaction_packs_every_language(setup):
     assert repo.compact(minimum_loose=10_000) is None
     result = repo.compact(minimum_loose=1)
     assert result['loose_after'] == 0
+    # Logged as an f-string by LiveHTML: plain keys, as in the recorded evidence (review of the CP8 style cleanup).
+    assert all(type(key) is str for key in result)
+    assert repr(result).startswith("{'loose_before': ")
     for code in ('vi', 'fr'):
         observed, _ = repo.state(code, BUILD)
         assert repo.blob(observed, catalogue(code)).endswith(f'{code} 2"\n'.encode())

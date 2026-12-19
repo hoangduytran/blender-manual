@@ -8,29 +8,40 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-from pathlib import Path
-import subprocess
-import sys
 from time import perf_counter
 
+from common.build_commands import SphinxOption, option_value
+from common.build_config import SphinxSetting, project_layout
+from common.constants import DEFAULT_LANGUAGE, FILE_ENCODING, HTML_BUILDER_NAME, HTML_SUFFIX, SHARED_ASSETS_DIRNAME
+from common.launcher_command import LauncherCommand
 from resources.direct_urls import URLs, direct_url
-from resources.generated_assets import language_codes, validate_language
-from resources.images import BRANCH, atomic_copy, atomic_json, set_link
-from resources.static_assets import collect, package_roots
+from resources.generated_assets import is_marked_dir, language_codes, validate_language
+from resources.images import (
+    BRANCH, atomic_copy, atomic_json, current_branch, is_unsafe_file_entry, repository_of_tools, set_link,
+)
+from resources.resource_names import (
+    DIRECT_COMMON_FILENAME, DIRECT_EXPECTED_FILENAME, DIRECT_FIXTURE_FILENAME, DOCUMENTATION_OPTIONS_JS,
+    IMAGES_DIR, JSON_INDENT, RESOURCE_KINDS, STATIC_DIR, resource_key, split_languages,
+)
+from resources.static_assets import THEME_STATIC_SOURCE, collect, package_roots
 from resources.sphinx_guard import digest
-from resources.legacy_sphinx_hook import RECEIPT
-from common.build_config import project_layout
+from resources.legacy_sphinx_hook import RECEIPT, GuardCount
 
 ROOTS = ('build-resource-stage5-native', 'build-resource-stage5-managed')
 MARKER = '.stage5-manual-v1'
+STAGE5_REPORT_FILENAME = 'stage5-report.json'
+DEFAULT_ACCEPTANCE_LANGUAGES = 'vi,en'
+NATIVE_TAG = 'shared_stage5_native'
+GUARDED_TAG = 'shared_stage5'
+# The legacy shared-assets extension stays off in both builds.
+_LEGACY_SHARING_OFF = option_value(SphinxSetting.SHARED_ASSETS_ENABLED, 0)
 
 
 def marked_root(repo, name):
     if name not in ROOTS:
         raise ValueError('Not a Stage 5 build root')
     root = repo / name
-    if root.is_symlink() or (root.exists() and (not root.is_dir() or not (root/MARKER).is_file() or (root/MARKER).is_symlink())):
+    if root.is_symlink() or (root.exists() and not is_marked_dir(root, MARKER)):
         raise ValueError(f'Refusing unmarked or linked root: {root}')
     if not root.exists():
         root.mkdir(); (root/MARKER).touch()
@@ -50,7 +61,7 @@ def inventory(root):
 
 
 def put(src, dst):
-    if dst.is_symlink() or (dst.exists() and not dst.is_file()):
+    if is_unsafe_file_entry(dst):
         raise ValueError(f'Unsafe real destination: {dst}')
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.is_file() and digest(src) == digest(dst):
@@ -68,22 +79,24 @@ def prepare_language(native, managed, code, physical, *, overrides=None):
     """
     if overrides:
         raise ValueError('Stage 5A comparison requires no locale asset overrides')
-    src = native/code; out = managed/code; shared = managed/'shared'
-    for d in (out, shared, out/'_static', out/'_images'):
+    src = native/code; out = managed/code; shared = managed/SHARED_ASSETS_DIRNAME
+    is_producer = code == DEFAULT_LANGUAGE
+    for d in (out, shared, out/STATIC_DIR, out/IMAGES_DIR):
         if d.is_symlink():
             raise ValueError(f'Unexpected directory link: {d}')
         d.mkdir(parents=True, exist_ok=True)
     common = set(); expected = {}; counts = dict(shared_copies=0, local_copies=0, links_changed=0)
-    for kind in ('_images','_static'):
+    for kind in RESOURCE_KINDS:
         for name, source in sorted(inventory(src/kind).items()):
-            rel = kind+'/'+name; canonical = shared/rel; target = out/rel
+            rel = resource_key(kind, name); canonical = shared/rel; target = out/rel
             checksum = digest(source); expected[rel] = checksum
-            shareable = kind == '_images' or name in physical
-            if shareable and code == 'en':
+            shareable = kind == IMAGES_DIR or name in physical
+            if shareable and is_producer:
                 counts['shared_copies'] += put(source, canonical)
-            if shareable and canonical.is_file() and digest(canonical) == checksum:
+            is_identical_shared = shareable and canonical.is_file() and digest(canonical) == checksum
+            if is_identical_shared:
                 common.add(rel)
-                if code != 'en':
+                if not is_producer:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     if target.exists() and not target.is_symlink():
                         raise ValueError(f'Refusing to replace real file with link: {target}')
@@ -95,10 +108,10 @@ def prepare_language(native, managed, code, physical, *, overrides=None):
                     raise ValueError(f'Asset ownership changed; use a fresh Stage 5 root: {target}')
                 counts['local_copies'] += put(source, target)
     # The existing Stage 4D extension reads these exact manifests.
-    (out/'.direct-fixture').touch()
-    atomic_json(out/'.direct-common.json', sorted(common))
-    atomic_json(out/'.direct-expected.json', expected)
-    validate_language(out/'_static/documentation_options.js', code)
+    (out/DIRECT_FIXTURE_FILENAME).touch()
+    atomic_json(out/DIRECT_COMMON_FILENAME, sorted(common))
+    atomic_json(out/DIRECT_EXPECTED_FILENAME, expected)
+    validate_language(out/STATIC_DIR/DOCUMENTATION_OPTIONS_JS, code)
     return counts, common, expected
 
 
@@ -109,18 +122,19 @@ def snapshot(root):
 
 def verify(native, managed, code, common, expected):
     src = native/code; out = managed/code
+    is_producer = code == DEFAULT_LANGUAGE
     for rel, checksum in expected.items():
-        target = managed/'shared'/rel if code=='en' and rel in common else out/rel
+        target = managed/SHARED_ASSETS_DIRNAME/rel if is_producer and rel in common else out/rel
         if not target.is_file() or digest(target)!=checksum:
             raise RuntimeError(f'Asset changed or missing: {target}')
     pages = urls = 0
-    for page in src.rglob('*.html'):
+    for page in src.rglob('*' + HTML_SUFFIX):
         rel = page.relative_to(src).as_posix(); actual = out/rel
         if not actual.is_file():
             raise RuntimeError(f'Missing guarded page: {actual}')
-        a=URLs(); a.feed(actual.read_text(encoding='utf-8'))
-        b=URLs(); b.feed(page.read_text(encoding='utf-8'))
-        wanted=[direct_url(x,rel,common) if code=='en' else x for x in b.paths]
+        a=URLs(); a.feed(actual.read_text(encoding=FILE_ENCODING))
+        b=URLs(); b.feed(page.read_text(encoding=FILE_ENCODING))
+        wanted=[direct_url(x,rel,common) if is_producer else x for x in b.paths]
         if sorted(a.paths)!=sorted(wanted):
             raise RuntimeError(f'URL mismatch {code}/{rel}: {a.paths!r} != {wanted!r}')
         for url in a.paths:
@@ -129,9 +143,10 @@ def verify(native, managed, code, common, expected):
         pages+=1; urls+=len(a.paths)
     if not pages:
         raise RuntimeError('No actual HTML pages verified')
-    if code=='en' and any(p.is_symlink() for kind in ('_images','_static') for p in (out/kind).rglob('*')):
+    has_resource_link = any(p.is_symlink() for kind in RESOURCE_KINDS for p in (out/kind).rglob('*'))
+    if is_producer and has_resource_link:
         raise RuntimeError('English resource symlink found')
-    validate_language(out/'_static/documentation_options.js', code)
+    validate_language(out/STATIC_DIR/DOCUMENTATION_OPTIONS_JS, code)
     return dict(pages=pages, urls=urls)
 
 
@@ -143,12 +158,12 @@ def ordered_build(codes, build):
 def run(repo, languages):
     import launcher
     from common import build_commands as commands
-    codes=language_codes(languages.replace(',', ' ').split() if isinstance(languages,str) else languages)
-    branch=subprocess.check_output(['git','-C',str(repo),'branch','--show-current'],text=True).strip()
+    codes=language_codes(split_languages(languages) if isinstance(languages,str) else languages)
+    branch=current_branch(repo)
     if branch != BRANCH:
         raise ValueError(f'Expected {BRANCH}, found {branch}')
     for code in codes:
-        for kind in ('_images','_static'):
+        for kind in RESOURCE_KINDS:
             if any(p.is_file() or p.is_symlink() for p in (project_layout(repo).locale_root/code/kind).rglob('*')):
                 raise ValueError(f'Override present: {code}/{kind}; Stage 5A baseline comparison cannot use it yet')
     native,managed=(marked_root(repo,n) for n in ROOTS)
@@ -157,11 +172,11 @@ def run(repo, languages):
     for root in (native,managed):
         if any(p.name != MARKER for p in root.iterdir()):
             raise ValueError(f'Nonempty Stage 5 root: {root}; archive it before another full comparison')
-    physical=collect([*package_roots(),repo/'build_files/theme'])
+    physical=collect([*package_roots(),repo.joinpath(*THEME_STATIC_SOURCE)])
     def configuration(root):
-        args=launcher._parse(['build','--langs',','.join(codes),'--build-root',str(root)])
+        args=launcher._parse([LauncherCommand.BUILD.value,'--langs',','.join(codes),'--build-root',str(root)])
         config=launcher.resolve(args)
-        if config.build_root.resolve()!=root or config.builder!='html':
+        if config.build_root.resolve()!=root or config.builder!=HTML_BUILDER_NAME:
             raise ValueError('Unexpected build root or non-html builder')
         launcher.announce(config,write=True)
         return config
@@ -170,39 +185,39 @@ def run(repo, languages):
         env=commands.child_environment(config,code)
         if config.for_language(code).is_translated:
             launcher.run(commands.smart_mo_argv(config,code),env)
-        argv=commands.sphinx_build_argv(config,code,tags=('shared_stage5',) if guarded else ('shared_stage5_native',))
-        argv.extend(['-D','shared_assets_enabled=0'])
+        argv=commands.sphinx_build_argv(config,code,tags=(GUARDED_TAG,) if guarded else (NATIVE_TAG,))
+        argv.extend([SphinxOption.DEFINE,_LEGACY_SHARING_OFF])
         launcher.run(argv,env)
-    report={'producer':'en','languages':codes,'results':{}}
+    report={'producer':DEFAULT_LANGUAGE,'languages':codes,'results':{}}
     start=perf_counter(); shared_before=None
     def compare(code):
         nonlocal shared_before
         print(f'=== Stage 5 actual Manual: {code} ===',flush=True)
         build(ncfg,code,False)
         counts,common,expected=prepare_language(native,managed,code,physical)
-        current=snapshot(managed/'shared')
+        current=snapshot(managed/SHARED_ASSETS_DIRNAME)
         if shared_before is not None and current!=shared_before:
             raise RuntimeError('Foreign preparation changed canonical resources')
         shared_before=current
         build(mcfg,code,True)
-        if snapshot(managed/'shared')!=shared_before:
+        if snapshot(managed/SHARED_ASSETS_DIRNAME)!=shared_before:
             raise RuntimeError('Guarded build changed canonical resources')
-        receipt = json.loads((managed/code/RECEIPT).read_text(encoding='utf-8'))
-        if not all(receipt.get(k,0)>0 for k in ('image_guard_calls','static_guard_calls')):
+        receipt = json.loads((managed/code/RECEIPT).read_text(encoding=FILE_ENCODING))
+        if not all(receipt.get(k,0)>0 for k in GuardCount):
             raise RuntimeError(f'Guard receipt missing or invalid: {code}')
         counts.update(receipt)
         counts.update(verify(native,managed,code,common,expected))
         report['results'][code]=counts
     ordered_build(codes,compare)
     report['seconds']=round(perf_counter()-start,3)
-    atomic_json(managed/'stage5-report.json',report)
+    atomic_json(managed/STAGE5_REPORT_FILENAME,report)
     return report
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--languages',default='vi,en')
+    parser.add_argument('--languages',default=DEFAULT_ACCEPTANCE_LANGUAGES)
     args=parser.parse_args()
-    print(json.dumps(run(Path(__file__).resolve().parents[2],args.languages),indent=2))
+    print(json.dumps(run(repository_of_tools(),args.languages),indent=JSON_INDENT))
 
 if __name__=='__main__': main()

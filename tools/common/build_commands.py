@@ -19,9 +19,14 @@ import json
 import shutil
 import sys
 from collections.abc import Mapping, Sequence
+from enum import StrEnum
 from pathlib import Path
 
-from common.build_config import MultiLanguageBuildConfig  # type: ignore[import-not-found]
+from common.build_config import (  # type: ignore[import-not-found]
+    MultiLanguageBuildConfig,
+    RuntimeField,
+    SphinxSetting,
+)
 from common.constants import (  # type: ignore[import-not-found]
     ENV_BUILD_CONFIG,
     ENV_LANGUAGE,
@@ -38,12 +43,78 @@ ENV_SOURCE_EVENTS = "BF_SPHINX_SOURCE_EVENTS"
 ENV_TRACKED_DOCUMENTS = "BF_SPHINX_TRACKED_DOCUMENTS"
 ENV_RECONCILE_SHARD_SOURCES = "BF_RECONCILE_SHARD_SOURCES"
 
+# A larger source-event list is not passed: a bulk switch falls back to Sphinx discovery.
+SOURCE_EVENTS_PAYLOAD_LIMIT = 32_768
+VENV_DIRNAME = ".venv"
+_VENV_POSIX_BIN = "bin"
+_VENV_WINDOWS_BIN = "Scripts"
+_WINDOWS_EXECUTABLE_SUFFIX = ".exe"
+
+
+class SphinxOption(StrEnum):
+    """``sphinx-build`` / ``sphinx-autobuild`` command-line options used here."""
+
+    BUILDER = "-b"
+    JOBS = "-j"
+    DEFINE = "-D"
+    DOCTREES = "-d"
+    QUIET = "-q"
+    VERBOSE = "-v"
+    TAG = "-t"
+
+
+class AutobuildOption(StrEnum):
+    """``sphinx-autobuild``'s own options."""
+
+    PRE_BUILD = "--pre-build"
+    WATCH = "--watch"
+    IGNORE = "--ignore"
+    HOST = "--host"
+    PORT = "--port"
+    DELAY = "--delay"
+    OPEN_BROWSER = "--open-browser"
+
+
+class ToolOption(StrEnum):
+    """Options of this project's own scripts (smart_mo_compile, index_builder, serve_docs)."""
+
+    BUILD_CONFIG = "--build-config"
+    LANGUAGE = "--language"
+    VERBOSE = "--verbose"
+    QUIET = "--quiet"
+    PO = "--po"
+    RST = "--rst"
+    BUILD = "--build"
+    LANG = "--lang"
+    INDEX_FILENAME = "--index-filename"
+    COMPILED = "--compiled"
+    RECONCILE_HEADINGS = "--reconcile-headings"
+    PORT = "--port"
+    OPEN = "--open"
+    NO_SEARCH_HTML_REBUILD = "--no-search-html-rebuild"
+    RELOAD = "--reload"
+    BUILD_DIR = "--build-dir"
+
+
+class ServeAction(StrEnum):
+    """What ``serve_docs.py`` is asked to do (the option ``--<action>``; serving has none)."""
+
+    SERVE = ""
+    RESTART = "restart"
+    KILL = "kill"
+
+
+def option_value(option: str, value: object) -> str:
+    """``<option>=<value>`` as one argument."""
+    return f"{option}={value}"
+
 
 def find_executable(name: str, project_root: Path) -> str:
     """``<project_root>/.venv/bin/<name>`` if present, else *name* on PATH."""
+    venv = project_root / VENV_DIRNAME
     for candidate in (
-        project_root / ".venv" / "bin" / name,
-        project_root / ".venv" / "Scripts" / f"{name}.exe",
+        venv / _VENV_POSIX_BIN / name,
+        venv / _VENV_WINDOWS_BIN / f"{name}{_WINDOWS_EXECUTABLE_SUFFIX}",
     ):
         if candidate.exists():
             return str(candidate)
@@ -59,7 +130,7 @@ def child_environment(config: MultiLanguageBuildConfig, code: str,
     env.pop(ENV_TRACKED_DOCUMENTS, None)
     if source_events:
         payload = json.dumps(sorted(set(source_events)))
-        if len(payload) < 32_768:  # A bulk switch falls back to Sphinx discovery.
+        if len(payload) < SOURCE_EVENTS_PAYLOAD_LIMIT:
             env[ENV_SOURCE_EVENTS] = payload
     return env
 
@@ -73,13 +144,13 @@ def smart_mo_argv(config: MultiLanguageBuildConfig, code: str) -> list[str]:
     argv = [
         sys.executable,
         str(config.project_root / SMART_MO_SCRIPT),
-        f"--build-config={config.invocation_snapshot_path}",
-        f"--language={code}",
+        option_value(ToolOption.BUILD_CONFIG, config.invocation_snapshot_path),
+        option_value(ToolOption.LANGUAGE, code),
     ]
     if config.translation.verbose:
-        argv.append("--verbose")
+        argv.append(ToolOption.VERBOSE)
     if config.translation.quiet:
-        argv.append("--quiet")
+        argv.append(ToolOption.QUIET)
     return argv
 
 
@@ -90,9 +161,9 @@ def smart_mo_argv(config: MultiLanguageBuildConfig, code: str) -> list[str]:
 def _sphinx_common_tail(config: MultiLanguageBuildConfig, code: str, jobs: str | None = None) -> list[str]:
     record = config.for_language(code)
     return [
-        "-j", config.jobs if jobs is None else jobs,
-        "-D", f"language={record.language}",
-        "-d", str(record.doctree_dir),
+        SphinxOption.JOBS, config.jobs if jobs is None else jobs,
+        SphinxOption.DEFINE, option_value(SphinxSetting.LANGUAGE, record.language),
+        SphinxOption.DOCTREES, str(record.doctree_dir),
     ]
 
 
@@ -109,17 +180,17 @@ def sphinx_build_argv(
     record = config.for_language(code)
     argv = [
         find_executable(SPHINX_BUILD, config.project_root),
-        "-b", config.builder,
+        SphinxOption.BUILDER, config.builder,
         str(config.source_dir),
         str(record.output_dir),
         *_sphinx_common_tail(config, code, jobs),
     ]
     if quiet:
-        argv.append("-q")
+        argv.append(SphinxOption.QUIET)
     elif config.verbose:
-        argv.append("-v")
+        argv.append(SphinxOption.VERBOSE)
     for tag in tags:
-        argv += ["-t", tag]
+        argv += [SphinxOption.TAG, tag]
     argv.extend(filenames)
     return argv
 
@@ -136,28 +207,28 @@ def autobuild_argv(
     runtime = config.runtime_projection()
     argv = [
         find_executable(SPHINX_AUTOBUILD, config.project_root),
-        "--pre-build", shlex.join(smart_mo_argv(config, code)),
+        AutobuildOption.PRE_BUILD, shlex.join(smart_mo_argv(config, code)),
     ]
     for watch in config.watch_dirs(code):
-        argv += ["--watch", str(watch)]
-    for extra in runtime["extra_watch_dirs"]:
-        argv += ["--watch", str(config.project_root / extra)]
-    for pattern in runtime["ignore_patterns"]:
-        argv += ["--ignore", pattern]
+        argv += [AutobuildOption.WATCH, str(watch)]
+    for extra in runtime[RuntimeField.EXTRA_WATCH_DIRS]:
+        argv += [AutobuildOption.WATCH, str(config.project_root / extra)]
+    for pattern in runtime[RuntimeField.IGNORE_PATTERNS]:
+        argv += [AutobuildOption.IGNORE, pattern]
     argv += [
-        "--host", config.server.host,
-        "--port", str(port),
-        "--delay", str(config.server.delay),
+        AutobuildOption.HOST, config.server.host,
+        AutobuildOption.PORT, str(port),
+        AutobuildOption.DELAY, str(config.server.delay),
     ]
     if open_browser:
-        argv.append("--open-browser")
+        argv.append(AutobuildOption.OPEN_BROWSER)
     argv += [
         str(config.source_dir),
         str(record.output_dir),
         *_sphinx_common_tail(config, code),
     ]
     if config.verbose:
-        argv.append("-v")
+        argv.append(SphinxOption.VERBOSE)
     return argv
 
 
@@ -179,18 +250,18 @@ def index_builder_argv(config: MultiLanguageBuildConfig, code: str) -> list[str]
     return [
         sys.executable,
         str(config.project_root / INDEX_BUILDER_SCRIPT),
-        "--po", str(record.po_path),
-        "--rst", str(config.source_dir),
-        "--build", str(record.output_dir),
-        "--lang", record.language,
-        f"--index-filename={SEARCH_INDEX_FILENAME}",
+        ToolOption.PO, str(record.po_path),
+        ToolOption.RST, str(config.source_dir),
+        ToolOption.BUILD, str(record.output_dir),
+        ToolOption.LANG, record.language,
+        option_value(ToolOption.INDEX_FILENAME, SEARCH_INDEX_FILENAME),
     ]
 
 
 def serve_argv(
     config: MultiLanguageBuildConfig,
     *,
-    action: str = "",
+    action: str = ServeAction.SERVE,
     open_browser: bool | None = None,
     no_search_html_rebuild: bool = False,
     port: int | None = None,
@@ -201,19 +272,19 @@ def serve_argv(
     argv = [
         sys.executable,
         str(config.project_root / SERVE_DOCS_SCRIPT),
-        f"--build-config={config.invocation_snapshot_path}",
+        option_value(ToolOption.BUILD_CONFIG, config.invocation_snapshot_path),
     ]
     if port is not None:
-        argv += ["--port", str(port)]
+        argv += [ToolOption.PORT, str(port)]
     if action:
         argv.append(f"--{action}")
-    if open_browser if open_browser is not None else config.server.open_browser:
-        if action != "kill":
-            argv.append("--open")
+    wants_browser = open_browser if open_browser is not None else config.server.open_browser
+    if wants_browser and action != ServeAction.KILL:
+        argv.append(ToolOption.OPEN)
     if no_search_html_rebuild:
-        argv.append("--no-search-html-rebuild")
+        argv.append(ToolOption.NO_SEARCH_HTML_REBUILD)
     if quiet:
-        argv.append("--quiet")
+        argv.append(ToolOption.QUIET)
     argv.extend(config.server.extra_serve_opts)
     return argv
 

@@ -6,13 +6,40 @@ import os
 from pathlib import Path
 import sys
 
+from enum import StrEnum
+
 from resources.legacy_preparation import load_manifest, save_manifest
-from common.build_config import project_layout
+from resources.resource_names import IMAGES_DIR, STATIC_DIR, shared_manifest_filename
+from common.build_config import OUTPUT_INDEX_PAGE, project_layout
+from common.constants import I18N_SHARDS_DIRNAME, SHARED_ASSETS_DIRNAME, TRANSLATION_CACHE_DIRNAME
 
 RECEIPT = '.warm-start-v1.json'
 DEPENDENCIES = '.external-dependencies-v1.json'
 PACKAGES = ('Sphinx', 'docutils', 'Furo', 'Pillow', 'Babel', 'Pygments',
             'sphinx-copybutton', 'sphinx-intl')
+ENVIRONMENT_PICKLE = 'environment.pickle'
+SKIPPED_DIRECTORIES = frozenset({'__pycache__', '.git'})
+BYTECODE_SUFFIX = '.pyc'
+# Build-root records owned by other components (search.heading_cache, livehtml.sphinx_documents).
+SEARCH_SECTIONS_FILENAME = '.stage7-search-sections.json'
+IMAGE_GEOMETRY_FILENAME = '.stage6-image-geometry.json'
+ROOT_RECORDS = (shared_manifest_filename(IMAGES_DIR), shared_manifest_filename(STATIC_DIR),
+                SEARCH_SECTIONS_FILENAME, IMAGE_GEOMETRY_FILENAME)
+FILE_SIGNATURE_FIELDS = 5    # _stat(): dev, ino, size, mtime_ns, ctime_ns (links carry a different shape)
+
+
+class FingerprintRecord(StrEnum):
+    """Leading labels of fingerprint rows: hashed, so the spelling is part of the receipt."""
+
+    BUILD = 'build'
+    PYTHON = 'python'
+
+
+class ReceiptKey(StrEnum):
+    """Keys of the warm-start receipt."""
+
+    INPUTS = 'inputs'
+    OUTPUTS = 'outputs'
 
 
 def _stat(path):
@@ -26,9 +53,9 @@ def _tree(base, *, source_links=None):
     for directory, dirs, files in os.walk(base, followlinks=False):
         stat = Path(directory).stat()
         yield directory, (stat.st_dev, stat.st_ino)
-        dirs[:] = sorted(d for d in dirs if d not in {'__pycache__', '.git'})
+        dirs[:] = sorted(d for d in dirs if d not in SKIPPED_DIRECTORIES)
         for name in sorted(files + [d for d in dirs if (Path(directory) / d).is_symlink()]):
-            if name.endswith('.pyc'):
+            if name.endswith(BYTECODE_SUFFIX):
                 continue
             path = Path(directory) / name
             if path.is_symlink() and path.is_dir():
@@ -63,21 +90,23 @@ def record_dependencies(app, out):
             external.add(str(dependency))
             continue
         relative = dependency.relative_to(source)
-        if (any(part.startswith('.') or part == '__pycache__' for part in relative.parts)
-                or not accepted(Change.modified, str(dependency))):
+        is_hidden_or_cache = any(part.startswith('.') or part == '__pycache__' for part in relative.parts)
+        if is_hidden_or_cache or not accepted(Change.modified, str(dependency)):
             external.add(str(dependency))
     target = out / DEPENDENCIES
     save_manifest(target, load_manifest(target), sorted(external))
 
 
 def inputs(config, codes, package_roots, *, source_links=None, source_signatures=None):
-    if not config.no_intersphinx or config.translation.force_rebuild or not config.translation.no_touch_rst:
+    can_warm_start = (config.no_intersphinx and not config.translation.force_rebuild
+                      and config.translation.no_touch_rst)
+    if not can_warm_start:
         return None
     repo = config.project_root
     try:
-        records = [('build', [(code, config.sphinx_values(code), config.translation_projection(code))
-                              for code in codes]),
-                   ('python', sys.executable, sys.version)]
+        records = [(FingerprintRecord.BUILD, [(code, config.sphinx_values(code), config.translation_projection(code))
+                                              for code in codes]),
+                   (FingerprintRecord.PYTHON, sys.executable, sys.version)]
         for package in PACKAGES:
             try:
                 records.append((package, metadata.version(package)))
@@ -90,7 +119,7 @@ def inputs(config, codes, package_roots, *, source_links=None, source_signatures
                 if base == config.source_dir and source_signatures is not None:
                     for name, version in tree:
                         records.append((name, version))
-                        if len(version) == 5:
+                        if len(version) == FILE_SIGNATURE_FIELDS:
                             source_signatures[Path(name).relative_to(base).as_posix()] = version
                 else:
                     records.extend(tree)
@@ -111,18 +140,17 @@ def outputs(config, codes):
     root = config.build_root
     try:
         records = []
-        folders = [root/'shared', root/'.translation_cache', root/'.i18n_shards']
+        folders = [root/SHARED_ASSETS_DIRNAME, root/TRANSLATION_CACHE_DIRNAME, root/I18N_SHARDS_DIRNAME]
         for code in codes:
             record = config.for_language(code)
-            if not all(p.is_file() for p in (record.output_dir/'index.html',
-                                              record.output_dir/DEPENDENCIES,
-                                              record.doctree_dir/'environment.pickle')):
+            completed = (record.output_dir/OUTPUT_INDEX_PAGE, record.output_dir/DEPENDENCIES,
+                         record.doctree_dir/ENVIRONMENT_PICKLE)
+            if not all(p.is_file() for p in completed):
                 return None
             folders.extend((record.output_dir, record.doctree_dir))
         for directory in folders:
             records.extend(_tree(directory))
-        for name in ('.images.json', '.static.json', '.stage7-search-sections.json',
-                     '.stage6-image-geometry.json'):
+        for name in ROOT_RECORDS:
             path = root / name
             if path.exists():
                 records.append((name, _stat(path)))
@@ -138,7 +166,7 @@ def matches(config, codes, source):
     if output is None:
         return False
     try:
-        return load_manifest(config.build_root / RECEIPT) == {'inputs': source, 'outputs': output}
+        return load_manifest(config.build_root / RECEIPT) == {ReceiptKey.INPUTS: source, ReceiptKey.OUTPUTS: output}
     except (OSError, ValueError):
         return False
 
@@ -159,4 +187,4 @@ def store(config, codes, source):
                 return
     output = outputs(config, codes)
     if output is not None:
-        save_manifest(config.build_root / RECEIPT, {}, {'inputs': source, 'outputs': output})
+        save_manifest(config.build_root / RECEIPT, {}, {ReceiptKey.INPUTS: source, ReceiptKey.OUTPUTS: output})

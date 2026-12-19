@@ -60,6 +60,9 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     DEFAULT_LANGUAGE,
     HTML_SUFFIX,
     SEARCH_INDEX_FILENAME,
+    SOURCE_LINE_UNKNOWN,
+    ManualExtension,
+    SphinxEvent,
 )
 from search.index_builder import _strip_tones, write_index  # type: ignore[import]  # noqa: E402
 from search.searchable_record import SearchableRecord  # type: ignore[import]  # noqa: E402
@@ -68,9 +71,11 @@ from search.searchable_record import SearchableRecord  # type: ignore[import]  #
 # this extension so the translated-language repeatable_builder reuses the exact
 # same logic. Re-exported here so existing callers/tests keep using
 # search_index_builder.nearest_section_id unchanged.
-from _doctree_extract import make_rel_source, nearest_section_id  # noqa: E402,F401
+from _doctree_extract import is_html_builder, make_rel_source, nearest_section_id  # noqa: E402,F401
 
 logger = logging.getLogger(__name__)
+
+_LOG_PREFIX = f"[{ManualExtension.SEARCH_INDEX_BUILDER.value}]"
 
 # Attribute name under which per-document occurrence lists hang off ``env``.
 _ENV_ATTR = "search_index_records"
@@ -122,7 +127,7 @@ def extract_occurrences(
         is_blank_message = not (text and text.strip())
         if is_blank_message:
             continue
-        line = node.line if node.line is not None else -1
+        line = node.line if node.line is not None else SOURCE_LINE_UNKNOWN
         rst_rel = rel_source(node.source, docname)
         anchor = nearest_section_id(node)
         msgctxt = ""  # extract_messages yields no context; reserved if ever added
@@ -249,7 +254,8 @@ def document_records(app, docname: str, doctree):
     For a publication outside a build (the English MIHR edit). None when this
     build writes no index (not the source language, or nothing recorded).
     """
-    if not _is_source_language(app) or getattr(app.builder, "format", "") != "html":
+    writes_index = _is_source_language(app) and is_html_builder(app)
+    if not writes_index:
         return None
     store = getattr(app.env, _ENV_ATTR, None)
     if not store:
@@ -264,11 +270,8 @@ def document_records(app, docname: str, doctree):
 
 def on_build_finished(app, exception) -> None:
     """Write the aggregated index once the build completes (source lang only)."""
-    if exception is not None:
-        return
-    if getattr(app.builder, "format", "") != "html":
-        return
-    if not _is_source_language(app):
+    writes_index = exception is None and is_html_builder(app) and _is_source_language(app)
+    if not writes_index:
         return
     store = getattr(app.env, _ENV_ATTR, None)
     if not store:
@@ -278,7 +281,7 @@ def on_build_finished(app, exception) -> None:
     out_path = Path(app.outdir) / SEARCH_INDEX_FILENAME
     write_index(records, out_path)
     logger.info(
-        "[search_index_builder] wrote %d records → %s", len(records), out_path
+        "%s wrote %d records → %s", _LOG_PREFIX, len(records), out_path
     )
 
 
@@ -286,11 +289,11 @@ def setup(app):
     # Native searchindex.js keeps every page's index entries on incremental
     # builds (a Sphinx 9.1 defect, see native_index_entries). Set up from here
     # so the configured extensions list, and with it every environment, stays.
-    app.setup_extension("native_index_entries")
-    app.connect("doctree-read", on_doctree_read)
-    app.connect("env-purge-doc", on_env_purge_doc)
-    app.connect("env-merge-info", on_env_merge_info)
-    app.connect("build-finished", on_build_finished)
+    app.setup_extension(ManualExtension.NATIVE_INDEX_ENTRIES.value)
+    app.connect(SphinxEvent.DOCTREE_READ, on_doctree_read)
+    app.connect(SphinxEvent.ENV_PURGE_DOC, on_env_purge_doc)
+    app.connect(SphinxEvent.ENV_MERGE_INFO, on_env_merge_info)
+    app.connect(SphinxEvent.BUILD_FINISHED, on_build_finished)
     return {
         "version": "1.0",
         "env_version": 1,

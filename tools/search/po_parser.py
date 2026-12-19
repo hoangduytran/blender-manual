@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sphinx_intl.catalog import dump_po, load_po  # noqa: F401  (dump_po re-exported)
+from sphinx_intl.catalog import load_po
 from common.constants import DOT_SLASH, EMPTY_STRING  # type: ignore[import-not-found]
 
 
@@ -27,6 +27,14 @@ class POEntry:
     msgctxt: str | None = None
     msgid_plural: str | None = None
     msgstr_plural: tuple[str, ...] = ()
+
+
+# Babel's plural message ids are (singular, plural).
+PLURAL_ID_INDEX = 1
+
+
+def _has_plural_id(message_id) -> bool:
+    return isinstance(message_id, (list, tuple)) and len(message_id) > PLURAL_ID_INDEX
 
 
 def read_po_file(po_path: Path) -> list[POEntry]:
@@ -69,7 +77,7 @@ def entries_from_catalog(catalog) -> list[POEntry]:
             locations=locations,
             flags=sorted(msg.flags),
             msgctxt=msg.context,
-            msgid_plural=str(mid[1]) if isinstance(mid, (list, tuple)) and len(mid) > 1 else None,
+            msgid_plural=str(mid[PLURAL_ID_INDEX]) if _has_plural_id(mid) else None,
             msgstr_plural=tuple(str(v or '') for v in ms) if isinstance(ms, (list, tuple)) else (),
         ))
 

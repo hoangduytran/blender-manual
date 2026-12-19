@@ -242,57 +242,31 @@ bytes or the newly assembled payload, rather than an in-place partial pickle.
 from __future__ import annotations
 
 import argparse   # CLI argument parsing (--language, --srcdir, etc.).
-import enum        # CacheKey and the other small enums below.
 import fcntl      # POSIX advisory file lock (LOCK_EX) -- serialises concurrent runs.
 import hashlib    # blake2b for the semantic hash; sha256 for the raw-bytes tier.
 import io         # BytesIO for in-memory shard composition (byte-compare before write).
 import json
 import os         # os.utime (mtime stamping), os.replace (atomic rename), os.fdopen.
 import pickle     # tiered-cache file format (mtime + hashes + old_map).
-import re         # slug / path regexes.
 from functools import cached_property
 import sys        # sys.stderr / sys.exit / __name__ entry point.
 import tempfile   # mkstemp / NamedTemporaryFile for atomic writes to .mo, .hash, .cache.
 import time       # tier-4 wall-time logging.
 import dataclasses  # dataclasses.replace() on the frozen build config
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath  # PurePosixPath for shard slug normalisation.
 
 # Cache schema version. v3 adds `layout_hash`, because `#:` locations are
 # runtime-significant in shard mode: they decide which document owns a msgid.
 # v2 caches are still accepted and upgraded lazily; rejecting them would force
 # a full Sphinx environment reread on the next live build.
-_CACHE_VERSION = 4
-_CACHE_COMPAT_VERSIONS = {_CACHE_VERSION}
+# (The version itself is compiler_keys.CACHE_VERSION, shared with the receipt.)
 _LEGACY_CACHE_VERSIONS = {2, 3}
-
-# Special slug for msgids with no resolvable `#:` location -- their shard is
-# loaded by Sphinx but referenced by no doc, so its mtime invalidates nothing.
-_ORPHAN_SLUG = "__orphan__"
-
-
-class CacheKey(str, enum.Enum):
-    """Field names of the per-language tier-cache pickle (`<cache_dir>/<lang>.pkl`).
-
-    A str-enum so members double as the dict keys themselves: `cache[CacheKey.VERSION]`
-    and `cache.get(CacheKey.VERSION)` need no `.value`, and because
-    `CacheKey.VERSION == "version"` (with an identical hash), a pickle written
-    with plain-string keys by an older build still validates and reads back
-    here unchanged. Grouping the keys also keeps the read, validate, refresh,
-    and write paths spelling every field the same way.
-    """
-
-    VERSION = "version"            # schema version int; gated by _CACHE_COMPAT_VERSIONS
-    PO_MTIME_NS = "po_mtime_ns"    # tier 1: PO st_mtime_ns
-    PO_SIZE = "po_size"            # tier 1: PO st_size
-    RAW_HASH = "raw_hash"          # tier 2: sha256 of raw PO bytes
-    SEMANTIC_HASH = "semantic_hash"  # tier 3: blake2b of effective msgid/msgstr pairs
-    LAYOUT_HASH = "layout_hash"    # tier 3: blake2b of msgid -> document routing (v3+)
-    OLD_MAP = "old_map"            # effective translation baseline for the next diff
-    MSGID_TO_DOCS = "msgid_to_docs"  # index: msgid -> document slugs
-    DOC_TO_MSGIDS = "doc_to_msgids"  # index: document slug -> msgids
-    DOC_HASHES = "doc_hashes"      # per-document emitted shard hashes
-    RUNTIME_META = "runtime_metadata"  # gettext charset, locale and plural rule
+# First schema versions that carry each optional cache field.
+_LAYOUT_HASH_SINCE = 3
+_RUNTIME_META_SINCE = 4
+# Read size for streaming a file through SHA-256.
+_HASH_CHUNK_BYTES = 8192
 
 
 # tools/ on sys.path so the canonical build configuration is importable when
@@ -306,6 +280,21 @@ from common.semantic_identity import (  # noqa: E402
 )
 from translations import compiler_receipt as _receipt  # noqa: E402
 from translations import fragment_owners  # noqa: E402
+# CacheKey moved to compiler_keys (shared with the receipt); it stays importable
+# from here for callers and for pickles written by older builds that name it here.
+from translations.compiler_keys import (  # noqa: E402
+    CACHE_VERSION, CacheKey, CompilationMode, MutationKind, PendingStateKey,
+)
+
+_CACHE_COMPAT_VERSIONS = {CACHE_VERSION}
+# Msgids with no resolvable `#:` location go to the `_receipt.ORPHAN` shard: it is
+# loaded by Sphinx but referenced by no doc, so its mtime invalidates nothing.
+
+# The watcher's source events when it passed none (a JSON list), and the
+# suffix of an event that names a whole folder of sources.
+_NO_SOURCE_EVENTS = "[]"
+_FOLDER_EVENT_SUFFIX = "/"
+from common.constants import ENV_FLAG_ON, RST_SUFFIX  # noqa: E402
 from common.durability import sync_fd  # noqa: E402
 from common.po_catalog import write_po_atomic  # noqa: E402
 from common.build_config import (  # noqa: E402
@@ -557,7 +546,7 @@ def _resolve_location(
             relative = r.relative_to(srcdir).as_posix()
         except ValueError:
             return None
-        if r.is_file() or relative in (config_record.published_includes or {}) and not r.exists():
+        if r.is_file() or _is_missing_owned_include(r, relative, config_record):
             return r
         return None
 
@@ -595,16 +584,22 @@ def _resolve_location(
             continue
         if cand_r.is_file():
             return cand_r
-        if missing_owner is None and relative in (config_record.published_includes or {}) and not cand_r.exists():
+        if missing_owner is None and _is_missing_owned_include(cand_r, relative, config_record):
             missing_owner = cand_r
     return missing_owner
 
 
+def _is_missing_owned_include(path: Path, relative: str, config_record: ShardRunConfig) -> bool:
+    """Whether *path* is a published include, recorded with owners, whose source is gone."""
+    is_published_include = relative in (config_record.published_includes or {})
+    return is_published_include and not path.exists()
+
+
 def _document_paths(path: Path, config_record: ShardRunConfig) -> set[Path]:
-    if path.suffix == ".rst":
+    if path.suffix == RST_SUFFIX:
         return {path}
     relative = path.relative_to(config_record.srcdir).as_posix()
-    return {config_record.srcdir / (doc + ".rst")
+    return {config_record.srcdir / (doc + RST_SUFFIX)
             for doc in config_record.included_sources.get(relative, ())}
 
 
@@ -627,7 +622,8 @@ def _msgid_to_locations(
         msgid = _msgid_of(message)
         paths: set[Path] = set()
         receipt = _receipt.active()
-        if receipt is not None and _is_effective_translation(message) and not message.locations:
+        records_unresolved = receipt is not None and _is_effective_translation(message)
+        if records_unresolved and not message.locations:
             receipt.unresolved(msgid, "")
         for filename, _lineno in message.locations or ():        # `_lineno` not needed; mtime touch is per-file.
             if filename not in resolved_by_filename:
@@ -638,7 +634,7 @@ def _msgid_to_locations(
             documents = resolved_by_filename[filename]
             if documents:
                 paths.update(documents)
-            elif receipt is not None and _is_effective_translation(message):
+            elif records_unresolved:
                 receipt.unresolved(msgid, filename)
         if paths:
             out[msgid] = paths
@@ -854,7 +850,7 @@ def _atomic_write_bytes(path: Path, data: bytes, *, durable: bool = False, sync_
 # Cache file lives at <po>.cache and contains a single pickled dict.
 # ---------------------------------------------------------------------------
 
-def _sha256_file(path: Path, chunk_size: int = 8192) -> str:
+def _sha256_file(path: Path, chunk_size: int = _HASH_CHUNK_BYTES) -> str:
     """sha256 over the raw bytes of `path`, streaming in `chunk_size` chunks.
 
     Used by tier 2 as a fast (~50 ms on the 15 MB Vietnamese PO) "did the
@@ -891,7 +887,10 @@ def _read_cache(cache_path: Path, *, allow_legacy: bool = False) -> dict | None:
     if not isinstance(data, dict):
         return None
     version = data.get(CacheKey.VERSION)
-    if not isinstance(version, int) or (version not in _CACHE_COMPAT_VERSIONS and not (allow_legacy and version in _LEGACY_CACHE_VERSIONS)):
+    if not isinstance(version, int):
+        return None
+    is_accepted_legacy = allow_legacy and version in _LEGACY_CACHE_VERSIONS
+    if version not in _CACHE_COMPAT_VERSIONS and not is_accepted_legacy:
         # Schema mismatch (older or future version) -- treat as no cache.
         return None
     required = [
@@ -904,15 +903,18 @@ def _read_cache(cache_path: Path, *, allow_legacy: bool = False) -> dict | None:
         CacheKey.DOC_TO_MSGIDS,
         CacheKey.DOC_HASHES,
     ]
-    if version >= 3:
+    has_layout_hash = version >= _LAYOUT_HASH_SINCE
+    has_runtime_meta = version >= _RUNTIME_META_SINCE
+    if has_layout_hash:
         required.append(CacheKey.LAYOUT_HASH)
-    if version >= 4:
+    if has_runtime_meta:
         required.append(CacheKey.RUNTIME_META)
     if not all(k in data for k in required):
         return None
-    if any(not isinstance(data[key], dict) for key in (CacheKey.OLD_MAP, CacheKey.MSGID_TO_DOCS, CacheKey.DOC_TO_MSGIDS, CacheKey.DOC_HASHES)):
+    mapping_keys = (CacheKey.OLD_MAP, CacheKey.MSGID_TO_DOCS, CacheKey.DOC_TO_MSGIDS, CacheKey.DOC_HASHES)
+    if any(not isinstance(data[key], dict) for key in mapping_keys):
         return None
-    if version >= 4 and not isinstance(data[CacheKey.RUNTIME_META], str):
+    if has_runtime_meta and not isinstance(data[CacheKey.RUNTIME_META], str):
         return None
     return data
 
@@ -1113,7 +1115,7 @@ def _add_orphan_shard(
     sub = _new_sub_catalog(catalog)
     for mid in sorted(orphan_ids):
         _copy_message_into(sub, msg_by_id[mid])
-    shards[_ORPHAN_SLUG] = sub
+    shards[_receipt.ORPHAN] = sub
     return len(orphan_ids)
 
 
@@ -1182,7 +1184,7 @@ def _write_shard_if_changed(target: Path, new_bytes: bytes, *, durable: bool = F
         _atomic_write_bytes(target, new_bytes, durable=True, sync_parent=sync_parent)
     else:
         _atomic_write_bytes(target, new_bytes)
-    _receipt.record_mutation("modified" if existed else "created", slug)
+    _receipt.record_mutation(MutationKind.MODIFIED if existed else MutationKind.CREATED, slug)
     return True
 
 
@@ -1207,7 +1209,7 @@ def _unlink_stale_shards(
                 raise ValueError(f"Unsafe shard directory: {lc_dir}")
             recorded_slug = _receipt.before_mutation(path)
             if unlink_artifact(lc_dir, f"{slug}.mo"):
-                _receipt.record_mutation("removed", recorded_slug)
+                _receipt.record_mutation(MutationKind.REMOVED, recorded_slug)
                 deleted += 1
         except OSError as exc:
             if _receipt.active() is not None:
@@ -1271,7 +1273,7 @@ def _unlink_quiet(path: Path) -> bool:
     try:
         slug = _receipt.before_mutation(path)
         path.unlink()
-        _receipt.record_mutation("removed", slug)
+        _receipt.record_mutation(MutationKind.REMOVED, slug)
         return True
     except OSError as exc:
         if _receipt.active() is not None and slug is not None:
@@ -1409,7 +1411,7 @@ def _rst_path_for_slug(config_record: ShardRunConfig, slug: str) -> Path:
     """Return the RST path for a Sphinx doc slug."""
     return (
         config_record.srcdir
-        / (slug + ".rst")
+        / (slug + RST_SUFFIX)
     )
 
 
@@ -1536,7 +1538,7 @@ def _changed_doc_slugs_from_hashes(
         if old_doc_hashes.get(slug) != shard_hash
     }
     changed.update(slug for slug in old_doc_hashes if slug not in current_doc_hashes)
-    changed.discard(_ORPHAN_SLUG)
+    changed.discard(_receipt.ORPHAN)
     return changed
 
 
@@ -1620,7 +1622,7 @@ def _write_or_delete_orphan_shard(
     or skips it using the same byte-identity rule as document shards. See
     :class:`ShardWriteResult` for the returned fields.
     """
-    target = _shard_target_path(config_record, _ORPHAN_SLUG)
+    target = _shard_target_path(config_record, _receipt.ORPHAN)
     if not orphan_ids:
         if _unlink_quiet(target):
             return ShardWriteResult(deleted=1)
@@ -1769,8 +1771,8 @@ def _shard_tier3_hit(
 def _refresh_cache_stats(cache: dict, mtime_ns: int, size: int) -> dict:
     """Return a copy of `cache` with refreshed tier-1 (mtime+size) fields."""
     out = dict(cache)
-    out[CacheKey.PO_MTIME_NS] = mtime_ns
-    out[CacheKey.PO_SIZE] = size
+    out[CacheKey.PO_MTIME_NS.value] = mtime_ns
+    out[CacheKey.PO_SIZE.value] = size
     return out
 
 
@@ -1788,18 +1790,19 @@ def _build_shard_cache_payload(
     records the resulting shard state. Callers collect fresh PO stat fields
     after writing the snapshot so tier 1 represents the completed run.
     """
+    # Plain-string keys (`.value`): the payload is pickled.
     return {
-        CacheKey.VERSION: _CACHE_VERSION,
-        CacheKey.PO_MTIME_NS: po_mtime_ns,
-        CacheKey.PO_SIZE: po_size,
-        CacheKey.RAW_HASH: raw_hash,
-        CacheKey.SEMANTIC_HASH: semantic_hash,
-        CacheKey.LAYOUT_HASH: layout_hash,
-        CacheKey.OLD_MAP: new_map,
-        CacheKey.MSGID_TO_DOCS: msgid_to_docs,
-        CacheKey.DOC_TO_MSGIDS: doc_to_msgids,
-        CacheKey.DOC_HASHES: doc_hashes,
-        CacheKey.RUNTIME_META: runtime_metadata_value,
+        CacheKey.VERSION.value: CACHE_VERSION,
+        CacheKey.PO_MTIME_NS.value: po_mtime_ns,
+        CacheKey.PO_SIZE.value: po_size,
+        CacheKey.RAW_HASH.value: raw_hash,
+        CacheKey.SEMANTIC_HASH.value: semantic_hash,
+        CacheKey.LAYOUT_HASH.value: layout_hash,
+        CacheKey.OLD_MAP.value: new_map,
+        CacheKey.MSGID_TO_DOCS.value: msgid_to_docs,
+        CacheKey.DOC_TO_MSGIDS.value: doc_to_msgids,
+        CacheKey.DOC_HASHES.value: doc_hashes,
+        CacheKey.RUNTIME_META.value: runtime_metadata_value,
     }
 
 
@@ -1882,8 +1885,8 @@ def _shard_tier4_partial_run(
         new_doc_to_msgids=new_doc_to_msgids,
     )
 
-    _receipt.prepare(affected_docs | ({_ORPHAN_SLUG} if orphan_changed else set()),
-                     "partial", raw_hash)
+    _receipt.prepare(affected_docs | ({_receipt.ORPHAN} if orphan_changed else set()),
+                     CompilationMode.PARTIAL, raw_hash)
     touched = 0
     if not config_record.no_touch_rst:
         touched = _touch_rsts_for_doc_slugs(
@@ -1923,9 +1926,9 @@ def _shard_tier4_partial_run(
         skipped += result.skipped
         deleted += result.deleted
         if result.semantic_hash is None:
-            new_doc_hashes.pop(_ORPHAN_SLUG, None)
+            new_doc_hashes.pop(_receipt.ORPHAN, None)
         else:
-            new_doc_hashes[_ORPHAN_SLUG] = result.semantic_hash
+            new_doc_hashes[_receipt.ORPHAN] = result.semantic_hash
 
     _delete_stale_global_mo(config_record.legacy_mo_path)
     _publish_po_snapshot(config_record, catalog, source_bytes)
@@ -1976,12 +1979,15 @@ def _shard_tier4_run(
     """
     start = time.monotonic()
 
-    if (not source_layout_changed and not config_record.force_rebuild and _shard_tier4_partial_run(
+    may_patch_shards = not source_layout_changed and not config_record.force_rebuild
+    if may_patch_shards:
+        patched = _shard_tier4_partial_run(
             config_record, catalog=catalog, cache=cache, msgid_to_docs=msgid_to_docs,
             msg_by_id=msg_by_id,
             current_map=current_map, raw_hash=raw_hash,
-            semantic_hash=semantic_hash, layout_hash=layout_hash, source_bytes=source_bytes)):
-        return 0
+            semantic_hash=semantic_hash, layout_hash=layout_hash, source_bytes=source_bytes)
+        if patched:
+            return 0
 
     shards, msgid_to_docs, doc_to_msgids, orphan_count = _catalog_to_shards(
         catalog, config_record, msgid_to_docs, msg_by_id,
@@ -1992,12 +1998,14 @@ def _shard_tier4_run(
     if existing_slugs is None:
         existing_slugs = _existing_shard_slugs(config_record.shard_lc_dir)
     retained = frozenset()
-    if source_layout_changed and not config_record.force_rebuild and not _receipt.force_reconcile():
+    may_keep_unchanged_shards = (source_layout_changed and not config_record.force_rebuild
+                                 and not _receipt.force_reconcile())
+    if may_keep_unchanged_shards:
         old_hashes = cache[CacheKey.DOC_HASHES]
         retained = frozenset(slug for slug in existing_slugs if slug in doc_hashes
                              and old_hashes.get(slug) == doc_hashes[slug])
     planned = (set(shards) | existing_slugs) - retained
-    _receipt.prepare(planned, "full", raw_hash)
+    _receipt.prepare(planned, CompilationMode.FULL, raw_hash)
 
     if not config_record.no_touch_rst:
         # Sphinx only discovers catalog dependencies from .po files, while our
@@ -2065,7 +2073,8 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
 
     previous, _ = _receipt.read_previous(_receipt.receipt_path(config_record), config_record.language)
     saved_recovery = (previous or {}).get(recovery.FIELD)
-    if saved_recovery is None and _receipt.RECOVERY_FORMAT not in (previous or {}):
+    has_recovery_format = _receipt.RECOVERY_FORMAT in (previous or {})
+    if saved_recovery is None and not has_recovery_format:
         cache = _read_cache(config_record.cache_path, allow_legacy=True)
     else:
         try:
@@ -2075,10 +2084,9 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
             print(f'smart_mo_compile: compiler recovery rejected: {exc}')
     # Reject malformed historical maps as a semantic baseline even when the
     # outer cache schema appears valid.
-    if cache is not None and cache.get(CacheKey.VERSION) == _CACHE_VERSION:
-        if _partial_cache_inputs(cache) is None:
-            cache = None
-    baseline = cache if cache is not None and cache.get(CacheKey.VERSION) == _CACHE_VERSION else None
+    if _is_current_cache(cache) and _partial_cache_inputs(cache) is None:
+        cache = None
+    baseline = cache if _is_current_cache(cache) else None
     with _receipt.transaction(config_record, baseline) as receipt:
         # A missing individual shard must not take the unchanged-PO fast path.
         # Inventory once per compiler invocation, never on watcher idle ticks.
@@ -2095,38 +2103,56 @@ def _shard_locked_body(config_record: ShardRunConfig) -> int:
             mismatch = expected ^ receipt.existing_slugs
             if mismatch:
                 receipt.interrupted = True
-                receipt.recovery.update(mismatch - {_ORPHAN_SLUG})
+                receipt.recovery.update(mismatch - {_receipt.ORPHAN})
                 print(f"smart_mo_compile: reconciling {len(mismatch)} missing/stale shard(s)")
         status = _shard_locked_body_impl(config_record, cache)
         if status == 0:
             keep_recovery = baseline is not None and (receipt.committed is None or receipt.reused_recovery)
             kept = saved_recovery if keep_recovery else None
             receipt.finish(receipt.committed if receipt.committed is not None else baseline, recovery=kept)
-            if kept is None and (saved_recovery or _receipt.RECOVERY_FORMAT in (previous or {})):
+            had_recovery = bool(saved_recovery) or has_recovery_format
+            if kept is None and had_recovery:
                 recovery.discard_superseded(config_record, None)
         return status
 
 
+def _is_current_cache(cache: dict | None) -> bool:
+    """Whether *cache* exists and has the current schema version."""
+    return cache is not None and cache.get(CacheKey.VERSION) == CACHE_VERSION
+
+
+def _source_events() -> object:
+    """The watcher's source events (JSON from the environment); an empty list when none."""
+    from common.build_commands import ENV_SOURCE_EVENTS
+
+    return json.loads(os.environ.get(ENV_SOURCE_EVENTS, _NO_SOURCE_EVENTS))
+
+
 def _tracked_shard_inventory(cfg, receipt, expected):
     """Reuse the compiled layout only for an exact, trusted watcher batch."""
-    from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_SOURCE_EVENTS, ENV_TRACKED_DOCUMENTS
+    from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
 
-    if (os.environ.get(ENV_TRACKED_DOCUMENTS) != "1" or os.environ.get(ENV_RECONCILE_SHARD_SOURCES) == "1"
-            or not cfg.no_touch_rst or cfg.force_rebuild or receipt.interrupted or not receipt.previous_compilation):
+    is_tracked_batch = os.environ.get(ENV_TRACKED_DOCUMENTS) == ENV_FLAG_ON
+    reconciles_all_sources = os.environ.get(ENV_RECONCILE_SHARD_SOURCES) == ENV_FLAG_ON
+    is_trusted_compilation = (cfg.no_touch_rst and not cfg.force_rebuild
+                              and not receipt.interrupted and receipt.previous_compilation)
+    if not (is_tracked_batch and is_trusted_compilation) or reconciles_all_sources:
         return None
-    events = json.loads(os.environ.get(ENV_SOURCE_EVENTS, "[]"))
-    if not isinstance(events, list) or not events or not all(isinstance(name, str) for name in events):
+    events = _source_events()
+    is_event_list = isinstance(events, list) and bool(events) and all(isinstance(name, str) for name in events)
+    if not is_event_list:
         return None
-    sources = expected - {_ORPHAN_SLUG}
-    affected = set(receipt.state['pending'])
+    sources = expected - {_receipt.ORPHAN}
+    affected = set(receipt.state[PendingStateKey.PENDING])
     for name in events:
         if not _receipt.safe_slug(name):
             return None
         relative = Path(name)
-        if relative.suffix != ".rst":
+        if relative.suffix != RST_SUFFIX:
             continue
         path = cfg.srcdir / relative
-        if path.resolve() != path or path.is_dir():
+        is_linked_or_folder = path.resolve() != path or path.is_dir()
+        if is_linked_or_folder:
             return None
         slug = relative.with_suffix("").as_posix()
         affected.add(slug)
@@ -2136,22 +2162,24 @@ def _tracked_shard_inventory(cfg, receipt, expected):
             sources.discard(slug)
     for slug in affected:
         shard = _shard_target_path(cfg, slug)
-        if shard.is_symlink() or shard.is_file() != (slug in expected):
+        matches_layout = not shard.is_symlink() and shard.is_file() == (slug in expected)
+        if not matches_layout:
             return None
     return sources, expected
 
 
 def _source_layout_changed(config_record, cache):
     """Check the source names owned by the compiler before accepting a PO hit."""
-    from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_SOURCE_EVENTS
+    from common.build_commands import ENV_RECONCILE_SHARD_SOURCES
 
     if cache is None or not config_record.no_touch_rst:
         return False
-    full = os.environ.get(ENV_RECONCILE_SHARD_SOURCES) == "1"
-    events = json.loads(os.environ.get(ENV_SOURCE_EVENTS, "[]"))
-    if not full and not events:
+    full = os.environ.get(ENV_RECONCILE_SHARD_SOURCES) == ENV_FLAG_ON
+    events = _source_events()
+    has_source_changes = full or bool(events)
+    if not has_source_changes:
         return False
-    known = set(cache[CacheKey.DOC_HASHES]) - {_ORPHAN_SLUG}
+    known = set(cache[CacheKey.DOC_HASHES]) - {_receipt.ORPHAN}
     receipt = _receipt.active()
     if receipt is not None and receipt.source_slugs is not None:
         return known != receipt.source_slugs
@@ -2159,15 +2187,17 @@ def _source_layout_changed(config_record, cache):
         return known != _collect_rst_slugs(config_record)
     for event in events:
         relative = Path(event)
-        if not relative.parts or relative.is_absolute() or ".." in relative.parts:
+        is_relative_inside = bool(relative.parts) and not relative.is_absolute() and os.pardir not in relative.parts
+        if not is_relative_inside:
             raise ValueError(f"Unsafe compiler source event: {event}")
         path = config_record.srcdir / relative
-        if event.endswith("/"):
-            present = {_doc_slug(rst, config_record.srcdir) for rst in path.rglob("*.rst")}
+        if event.endswith(_FOLDER_EVENT_SUFFIX):
+            present = {_doc_slug(rst, config_record.srcdir) for rst in path.rglob(f"*{RST_SUFFIX}")}
             if present != {doc for doc in known if doc.startswith(event)}:
                 return True
-        elif relative.suffix == ".rst":
-            if (relative.with_suffix("").as_posix() in known) != path.is_file():
+        elif relative.suffix == RST_SUFFIX:
+            is_known_document = relative.with_suffix("").as_posix() in known
+            if is_known_document != path.is_file():
                 return True
     return False
 
@@ -2187,7 +2217,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
     po_stat = config_record.po_path.stat()
     po_mtime_ns = po_stat.st_mtime_ns
     po_size = po_stat.st_size
-    migrating_identity = cache is not None and cache.get(CacheKey.VERSION) != _CACHE_VERSION
+    migrating_identity = cache is not None and cache.get(CacheKey.VERSION) != CACHE_VERSION
     if migrating_identity:
         # Legacy maps omitted msgctxt. Never trust any tier or partial index.
         # Reconcile shard bytes without deleting the Sphinx environment.
@@ -2196,7 +2226,9 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
             print("smart_mo_compile: semantic identity migration; reconciling all shards")
     first_shard_run = cache is None
     receipt = _receipt.active()
-    if first_shard_run and not migrating_identity and not (receipt and receipt.previous_compilation):
+    has_previous_compilation = bool(receipt and receipt.previous_compilation)
+    should_purge_legacy_state = first_shard_run and not migrating_identity and not has_previous_compilation
+    if should_purge_legacy_state:
         _purge_stale_environment_pickle(
             config_record.doctree_dir, quiet=config_record.quiet,
         )
@@ -2205,20 +2237,18 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         )
 
     source_layout_changed = _source_layout_changed(config_record, cache)
-    if (not source_layout_changed and not config_record.force_rebuild
-            and _shard_tier1_hit(
-                config_record, cache, po_mtime_ns, po_size,
-            )):
+    may_use_cache_tiers = not source_layout_changed and not config_record.force_rebuild
+    if may_use_cache_tiers and _shard_tier1_hit(config_record, cache, po_mtime_ns, po_size):
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)")
         return 0
 
     replacing_recovery = receipt is not None and receipt.replacing_recovery
-    source_bytes = config_record.po_path.read_bytes() if config_record.no_touch_rst or replacing_recovery else None
+    needs_source_bytes = config_record.no_touch_rst or replacing_recovery
+    source_bytes = config_record.po_path.read_bytes() if needs_source_bytes else None
     raw_hash = (hashlib.sha256(source_bytes).hexdigest() if source_bytes is not None
                 else _sha256_file(config_record.po_path))
-    if (not source_layout_changed and not config_record.force_rebuild
-            and _shard_tier2_hit(config_record, cache, raw_hash)):
+    if may_use_cache_tiers and _shard_tier2_hit(config_record, cache, raw_hash):
         assert cache is not None  # narrowed by _shard_tier2_hit
         refreshed = _refresh_cache_stats(cache, po_mtime_ns, po_size)
         if replacing_recovery:
@@ -2247,14 +2277,11 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         layout_hash = _hash_shard_layout(current_map, msgid_to_docs)
     finally:
         if receipt is not None: receipt.end_references()
-    if (not source_layout_changed and not config_record.force_rebuild
-            and _shard_tier3_hit(
-                config_record, cache, semantic_hash, layout_hash,
-            )):
+    if may_use_cache_tiers and _shard_tier3_hit(config_record, cache, semantic_hash, layout_hash):
         assert cache is not None  # narrowed by _shard_tier3_hit
         refreshed = _refresh_cache_stats(cache, po_mtime_ns, po_size)
-        refreshed[CacheKey.RAW_HASH] = raw_hash
-        refreshed[CacheKey.LAYOUT_HASH] = layout_hash
+        refreshed[CacheKey.RAW_HASH.value] = raw_hash
+        refreshed[CacheKey.LAYOUT_HASH.value] = layout_hash
         if replacing_recovery:
             _publish_po_snapshot(config_record, catalog, source_bytes)
         _write_cache(config_record.cache_path, refreshed)

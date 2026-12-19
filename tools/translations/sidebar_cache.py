@@ -2,6 +2,7 @@
 
 from collections import OrderedDict
 from dataclasses import dataclass
+from enum import IntEnum, StrEnum
 from importlib.metadata import version
 
 from docutils import nodes
@@ -11,14 +12,45 @@ from sphinx.util.nodes import clean_astext
 from sphinx.util.osutil import relative_uri
 
 
+_COLLAPSE_OPTION = 'collapse'
 _FURO_OPTIONS = {
-    'collapse': False,
+    _COLLAPSE_OPTION: False,
     'titles_only': True,
     'maxdepth': -1,
     'includehidden': True,
 }
-_FURO_TREE_OPTIONS = {key: value for key, value in _FURO_OPTIONS.items() if key != 'collapse'}
+_FURO_TREE_OPTIONS = {key: value for key, value in _FURO_OPTIONS.items() if key != _COLLAPSE_OPTION}
 _EMPTY_LIST = (list, ())
+# The only Sphinx and Furo releases whose sidebar inputs this cache captures.
+_PINNED_SPHINX_VERSION = (9, 1, 0)
+_SPHINX_RELEASE_PARTS = len(_PINNED_SPHINX_VERSION)
+_FURO_THEME = 'furo'
+_PINNED_FURO_VERSION = '2025.12.19'
+DEFAULT_LIMIT = 16
+# Module and class name of the Manual's icon node (``build_files/extensions/icons.py``).
+_ICON_NODE_TYPE = ('icons', 'bl_icon')
+# Builder attribute set by ``reading_hint_metadata`` (its ``_INSTALLED_ATTR``) once installed.
+_READING_HINTS_INSTALLED_ATTR = '_reading_hint_metadata_installed'
+# Cached property of the environment holding the root document's doctree.
+_MASTER_DOCTREE_ATTR = 'master_doctree'
+_IMAGES_DIRNAME = '_images'
+_TOCDEPTH_METADATA = 'tocdepth'
+# Toctree entry target naming the document that holds the toctree.
+_SELF_TARGET = 'self'
+
+
+class _ToctreeKey(StrEnum):
+    """Attributes of a Sphinx ``toctree`` node read here."""
+
+    PARENT = 'parent'
+    ENTRIES = 'entries'
+
+
+class _SavedNode(IntEnum):
+    """Positions in a captured node tuple (:func:`_node`)."""
+
+    KIND = 0
+    TEXT = 1
 _NAVIGATION_NODES = frozenset((
     nodes.bullet_list, nodes.list_item, nodes.reference, nodes.title, nodes.inline,
     nodes.literal, nodes.abbreviation, nodes.title_reference, nodes.emphasis,
@@ -42,14 +74,20 @@ def _value(value):
     raise _UnsupportedNavigation(kind)
 
 
+def _is_empty_list(value):
+    return type(value) is list and not value
+
+
 def _node(node):
     kind = type(node)
     if kind is nodes.Text:
         return kind, str(node)
     # The Manual icon visitor reads the captured classes and emits a fixed span.
-    if kind not in _NAVIGATION_NODES and (kind.__module__, kind.__name__) != ('icons', 'bl_icon'):
+    is_icon_node = (kind.__module__, kind.__name__) == _ICON_NODE_TYPE
+    is_supported = kind in _NAVIGATION_NODES or is_icon_node
+    if not is_supported:
         raise _UnsupportedNavigation(kind)
-    return (kind, node.rawsource, tuple((key, _EMPTY_LIST if type(value) is list and not value else _value(value))
+    return (kind, node.rawsource, tuple((key, _EMPTY_LIST if _is_empty_list(value) else _value(value))
                                        for key, value in node.attributes.items()),
             tuple(map(_node, node.children)))
 
@@ -69,19 +107,20 @@ def _value_matches(value, saved):
 
 
 def _node_matches(node, saved):
-    if type(node) is not saved[0]:
+    if type(node) is not saved[_SavedNode.KIND]:
         return False
     if type(node) is nodes.Text:
-        return node == saved[1]
+        return node == saved[_SavedNode.TEXT]
     _, source, attributes, children = saved
-    if (node.rawsource != source or len(node.attributes) != len(attributes)
-            or len(node.children) != len(children)):
+    has_same_shape = (node.rawsource == source and len(node.attributes) == len(attributes)
+                      and len(node.children) == len(children))
+    if not has_same_shape:
         return False
     for (name, value), (old_name, expected) in zip(node.attributes.items(), attributes):
         if name != old_name:
             return False
         if expected is _EMPTY_LIST:
-            if type(value) is not list or value:
+            if not _is_empty_list(value):
                 return False
         elif not _value_matches(value, expected):
             return False
@@ -91,10 +130,12 @@ def _node_matches(node, saved):
 def _settings(builder):
     env = builder.env
     config = builder.config
-    if env.numbered_toctrees or env.toc_secnumbers or env.toc_fignumbers or config.numfig:
+    has_numbered_navigation = bool(env.numbered_toctrees or env.toc_secnumbers or env.toc_fignumbers
+                                   or config.numfig)
+    if has_numbered_navigation:
         raise _UnsupportedNavigation('numbered navigation')
     hints = None
-    if getattr(builder, '_reading_hint_metadata_installed', False):
+    if getattr(builder, _READING_HINTS_INSTALLED_ATTR, False):
         from reading_hint_metadata import navigation_hints
         hints = navigation_hints(builder._app)
     return (
@@ -117,7 +158,12 @@ def _roots(env):
 
 
 def _tocdepth(env, doc):
-    return env.metadata.get(doc, {}).get('tocdepth', 0)
+    return env.metadata.get(doc, {}).get(_TOCDEPTH_METADATA, 0)
+
+
+def _has_untitled_self_entry(tree):
+    """Whether a toctree lists its own document without a title (Sphinx then reads that title)."""
+    return any(not title and target == _SELF_TARGET for title, target in tree[_ToctreeKey.ENTRIES])
 
 
 @dataclass(frozen=True)
@@ -134,37 +180,41 @@ class _NavigationState:
         env = builder.env
         roots = _roots(env)
         directives = [*roots, *(node for toc in env.tocs.values() for node in toc.findall(addnodes.toctree))]
-        self_titles = {tree['parent']: clean_astext(env.titles[tree['parent']])
-                       for tree in directives if any(not title and target == 'self'
-                                                     for title, target in tree['entries'])}
+        self_titles = {tree[_ToctreeKey.PARENT]: clean_astext(env.titles[tree[_ToctreeKey.PARENT]])
+                       for tree in directives if _has_untitled_self_entry(tree)}
         return cls(settings, tuple(map(_node, roots)), self_titles,
                    {doc: (_value(_tocdepth(env, doc)), _node(toc)) for doc, toc in env.tocs.items()})
 
     def matches(self, builder):
         """Check the current navigation without rebuilding the retained tree."""
         env = builder.env
-        if _settings(builder) != self.settings or env.tocs.keys() != self.page_tocs.keys():
+        has_same_settings = _settings(builder) == self.settings
+        has_same_pages = env.tocs.keys() == self.page_tocs.keys()
+        if not (has_same_settings and has_same_pages):
             return False
         roots = _roots(env)
-        return (len(roots) == len(self.roots)
-                and all(_node_matches(root, saved) for root, saved in zip(roots, self.roots))
-                and all(clean_astext(env.titles[doc]) == title for doc, title in self.self_titles.items())
-                and all(_value_matches(_tocdepth(env, doc), depth) and _node_matches(env.tocs[doc], toc)
-                        for doc, (depth, toc) in self.page_tocs.items()))
+        if len(roots) != len(self.roots):
+            return False
+        if not all(_node_matches(root, saved) for root, saved in zip(roots, self.roots)):
+            return False
+        if not all(clean_astext(env.titles[doc]) == title for doc, title in self.self_titles.items()):
+            return False
+        return all(_value_matches(_tocdepth(env, doc), depth) and _node_matches(env.tocs[doc], toc)
+                   for doc, (depth, toc) in self.page_tocs.items())
 
 
 class SidebarCache:
     """Retain a bounded set of page-relative fragments in one render worker."""
 
-    def __init__(self, app, limit=16):
+    def __init__(self, app, limit=DEFAULT_LIMIT):
         self.app = app
         self.limit = limit
         self.entries = OrderedDict()
         self.snapshot = None
-        self.enabled = (version_info[:3] == (9, 1, 0)
+        self.enabled = (version_info[:_SPHINX_RELEASE_PARTS] == _PINNED_SPHINX_VERSION
                         and type(app.builder) is StandaloneHTMLBuilder
-                        and app.config.html_theme == 'furo'
-                        and version('furo') == '2025.12.19')
+                        and app.config.html_theme == _FURO_THEME
+                        and version(_FURO_THEME) == _PINNED_FURO_VERSION)
         self.hits = 0
 
     def _matches(self):
@@ -175,12 +225,13 @@ class SidebarCache:
 
     def warm(self, docnames):
         """Prime requested pages after the parent has loaded a completed environment."""
-        if not self.enabled or not docnames:
+        has_pages_to_warm = self.enabled and bool(docnames)
+        if not has_pages_to_warm:
             return
         builder = self.app.builder
         env = builder.env
         root = builder.config.root_doc
-        env.__dict__.pop('master_doctree', None)
+        env.__dict__.pop(_MASTER_DOCTREE_ATTR, None)
         env._pickled_doctree_cache.pop(root, None)
         relations = env.toctree_includes
         current, image_path = builder.current_docname, builder.imgpath
@@ -205,7 +256,7 @@ class SidebarCache:
                     self.entries.move_to_end(doc)
                     continue
                 builder.current_docname = doc
-                builder.imgpath = relative_uri(builder.get_target_uri(doc), '_images')
+                builder.imgpath = relative_uri(builder.get_target_uri(doc), _IMAGES_DIRNAME)
                 try:
                     fragment = builder._get_local_toctree(doc, **_FURO_OPTIONS)
                 except (OSError, KeyError, ValueError):
@@ -220,7 +271,7 @@ class SidebarCache:
         finally:
             env.toctree_includes = relations
             # Let native reading and any root replacement run before resolving its TOC.
-            env.__dict__.pop('master_doctree', None)
+            env.__dict__.pop(_MASTER_DOCTREE_ATTR, None)
             env._pickled_doctree_cache.pop(root, None)
             builder.current_docname, builder.imgpath = current, image_path
             self.app._warncount = warnings
@@ -235,8 +286,9 @@ class SidebarCache:
 
         def get_toctree(docname, collapse=True, **options):
             nonlocal equivalent
-            if (docname in self.entries and collapse is False
-                    and options == _FURO_TREE_OPTIONS):
+            is_cached_furo_request = (docname in self.entries and collapse is False
+                                      and options == _FURO_TREE_OPTIONS)
+            if is_cached_furo_request:
                 if equivalent is None:
                     equivalent = self._matches()
                 if equivalent:

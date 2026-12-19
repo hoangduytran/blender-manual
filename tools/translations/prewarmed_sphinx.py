@@ -4,6 +4,7 @@ from __future__ import annotations
 import builtins
 from contextlib import contextmanager
 from dataclasses import dataclass
+from enum import StrEnum
 import gc
 import io
 import json
@@ -24,15 +25,92 @@ if __name__ == '__main__':
 
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
-from common.constants import ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_MARKERS
+from common.constants import (
+    DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_AUTHORITATIVE, ENV_MIHR_MARKERS,
+    RenderAppAttr, SphinxEvent,
+)
 from common.durability import sync_directory, sync_fd
+from translations.mihr_keys import (
+    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NS_PER_US, PERMISSION_BITS, EnglishStage, PinKey, ProofKey,
+)
 from translations.mihr_profile import RenderProfile
 from translations.render_acknowledgement import (
-    MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV,
+    MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, TICKET_FILENAME,
 )
 
 # How long the watcher waits for a renderer's answer before rendering natively.
 RENDERER_TIMEOUT_SECONDS = 45.0
+# The only Sphinx release the warm renderers are qualified for.
+QUALIFIED_SPHINX = (9, 1, 0)
+_SUPPORTED_PLATFORMS = frozenset({'darwin', 'linux'})
+# Build tags and configuration overrides every warm render uses, as the conventional command does.
+_RENDER_TAGS = ('shared_stage5d', 'shared_stage6')
+_SHARED_ASSETS_SETTING = 'shared_assets_enabled'
+_SHARED_ASSETS_OFF = '0'
+_HTML_BUILDER = 'html'
+_SINGLE_JOB = '1'
+# One response line, newline included, is at most this long.
+_MAX_RESPONSE_BYTES = 8193
+# The interpreter line of a console script is read up to this length.
+_MAX_SHEBANG_BYTES = 2048
+_SHEBANG = b'#!'
+# How often a waiting worker checks its coordinator, and how long a stopped renderer has to exit.
+_OWNER_POLL_SECONDS = .025
+_STOP_GRACE_SECONDS = .5
+_STOP_POLL_SECONDS = .01
+_FINAL_WAIT_SECONDS = 2
+_FAILED = 1
+_PUBLICATION_SIGNAL = b'1'
+_NEW_PAGE_MODE = 0o644
+_ENGLISH_FLAG = '--english'
+_LOCK_FILE = '.lock'
+# Folders of the configuration inputs that are never inputs themselves.
+_IGNORED_FOLDERS = frozenset({'.git', '__pycache__'})
+_BYTECODE_SUFFIX = '.pyc'
+# Sphinx's UI translators: only the managed ones of the general namespace are dropped.
+_GENERAL_NAMESPACE = 'general'
+_SPHINX_CATALOG = 'sphinx'
+# Set by ``tracked_documents`` when its hooks are installed on the application.
+_TRACKED_DOCUMENTS_INSTALLED = '_tracked_documents_installed'
+
+
+class _Message(StrEnum):
+    """Fields of the JSON lines a coordinator and its worker exchange."""
+
+    READY = 'ready'
+    STATUS = 'status'
+    CAPTURED = 'captured'
+    DOC = 'doc'
+    STAGE = 'stage'
+    PROOF = 'proof'
+
+
+def _ready_message(**fields) -> dict:
+    return {_Message.READY: True, **fields}
+
+
+def _conf_overrides(code: str) -> dict:
+    """The configuration a warm render of *code* overrides, as the conventional command does."""
+    return {'language': code, _SHARED_ASSETS_SETTING: _SHARED_ASSETS_OFF}
+
+
+def _resource_inputs(root, record) -> tuple:
+    """The prepared resource manifests a warm render depends on."""
+    return (root/'.images.json', root/'.static.json', record.output_dir/'.prepared-overrides.json',
+            record.output_dir/'.actual-static.json', record.output_dir/'.direct-common.json')
+
+
+def _is_qualified_sphinx(version_info) -> bool:
+    return tuple(version_info[:len(QUALIFIED_SPHINX)]) == QUALIFIED_SPHINX
+
+
+def _install_reading_hints(app) -> None:
+    """Install the reading-hint navigation when the REPEAT extension is loaded."""
+    from translations.mihr_authoritative import has_repeat_extension
+
+    if has_repeat_extension(app):
+        from reading_hint_metadata import install_navigation
+        install_navigation(app)
 
 
 def _signature(path):
@@ -56,14 +134,15 @@ def _configuration_inputs(config, code):
                  repo/'build_files/theme', config.source_dir/'_templates', repo/'tools'):
         yield root
         for directory, dirs, files in os.walk(root):
-            dirs[:] = [name for name in dirs if name not in {'.git', '__pycache__'}]
-            for name in dirs + [name for name in files if not name.endswith('.pyc')]:
+            dirs[:] = [name for name in dirs if name not in _IGNORED_FOLDERS]
+            for name in dirs + [name for name in files if not name.endswith(_BYTECODE_SUFFIX)]:
                 yield Path(directory) / name
 
 
 def _receive(stream):
-    message = stream.readline(8193)
-    if not message or not message.endswith(b'\n'):
+    message = stream.readline(_MAX_RESPONSE_BYTES)
+    is_complete_line = bool(message) and message.endswith(b'\n')
+    if not is_complete_line:
         raise RuntimeError('Prewarmed Sphinx worker returned an incomplete response')
     return json.loads(message)
 
@@ -77,18 +156,34 @@ def _wait_with_owner(connection, pid):
         child, status = os.waitpid(pid, os.WNOHANG)
         if child:
             return os.waitstatus_to_exitcode(status)
-        if select.select([connection], [], [], .025)[0]:
+        if select.select([connection], [], [], _OWNER_POLL_SECONDS)[0]:
             # Requests are sequential. Readability during a build means either
             # owner exit or a protocol violation. Stop the renderer and any
             # descendants before their build can outlive its coordinator.
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
             os.killpg(os.getpgrp(), signal.SIGTERM)
-            deadline = time.monotonic() + .5
+            deadline = time.monotonic() + _STOP_GRACE_SECONDS
             while time.monotonic() < deadline:
                 if os.waitpid(pid, os.WNOHANG)[0]:
-                    return 1
-                time.sleep(.01)
+                    return _FAILED
+                time.sleep(_STOP_POLL_SECONDS)
             os.killpg(os.getpgrp(), signal.SIGKILL)
+
+
+def _is_local_managed_build(config) -> bool:
+    """Whether this is a managed build on a supported platform that never touches the sources."""
+    is_supported_platform = sys.platform in _SUPPORTED_PLATFORMS
+    keeps_sources = config.translation.no_touch_rst and not config.translation.force_rebuild
+    return bool(is_supported_platform and config.no_intersphinx and keeps_sources)
+
+
+def _uses_this_python(executable_path) -> bool:
+    """Whether a console script's interpreter line names this process's Python."""
+    with open(executable_path, 'rb') as executable:
+        first = executable.readline(_MAX_SHEBANG_BYTES).rstrip()
+    if not first.startswith(_SHEBANG):
+        return False
+    return Path(os.fsdecode(first[len(_SHEBANG):])).resolve() == Path(sys.executable).resolve()
 
 
 class PrewarmedRenderer:
@@ -97,18 +192,13 @@ class PrewarmedRenderer:
     def __init__(self, config, code, env, *, pass_fds=()):
         from resources.managed_sphinx_hook import TARGETED_RESOURCES
 
-        self.argv = [*build_commands.sphinx_build_argv(
-            config, code, tags=('shared_stage5d', 'shared_stage6'), jobs='1'),
-            '-D', 'shared_assets_enabled=0']
-        if (sys.platform not in {'darwin', 'linux'} or not config.no_intersphinx
-                or not config.translation.no_touch_rst or config.translation.force_rebuild
-                or not config.for_language(code).is_translated):
+        self.argv = [*build_commands.sphinx_build_argv(config, code, tags=_RENDER_TAGS, jobs=_SINGLE_JOB),
+                     '-D', f'{_SHARED_ASSETS_SETTING}={_SHARED_ASSETS_OFF}']
+        if not (_is_local_managed_build(config) and config.for_language(code).is_translated):
             raise RuntimeError('Prewarmed Sphinx requires a local managed translation build')
         # Use the same interpreter as the normal project command. A console
         # script through another environment always uses the conventional runner.
-        with open(self.argv[0], 'rb') as executable:
-            first = executable.readline(2048).rstrip()
-        if not first.startswith(b'#!') or Path(os.fsdecode(first[2:])).resolve() != Path(sys.executable).resolve():
+        if not _uses_this_python(self.argv[0]):
             raise RuntimeError('The Sphinx executable uses a different Python')
 
         base_env = dict(env)
@@ -116,7 +206,7 @@ class PrewarmedRenderer:
         base_env.pop(MIHR_DURABLE_RENDER, None)
         base_env.pop(PRIORITIZE_TRANSLATED_PAGE, None)
         base_env.pop(build_commands.ENV_SOURCE_EVENTS, None)
-        base_env[TARGETED_RESOURCES] = '1'
+        base_env[TARGETED_RESOURCES] = ENV_FLAG_ON
         self.environment = base_env
         self.doctree_dir = config.for_language(code).doctree_dir
         self.closed = False
@@ -138,26 +228,27 @@ class PrewarmedRenderer:
         from resources.managed_sphinx_hook import TARGETED_RESOURCES
 
         accepted = {**self.environment, RENDER_PROOF_ENV: env.get(RENDER_PROOF_ENV),
-                    PRIORITIZE_TRANSLATED_PAGE: '1', TARGETED_RESOURCES: '1'}
-        tracked = env.get(build_commands.ENV_TRACKED_DOCUMENTS) == '1'
-        reconcile = env.get(MIHR_DURABLE_RENDER) == '1'
+                    PRIORITIZE_TRANSLATED_PAGE: ENV_FLAG_ON, TARGETED_RESOURCES: ENV_FLAG_ON}
+        tracked = env.get(build_commands.ENV_TRACKED_DOCUMENTS) == ENV_FLAG_ON
+        reconcile = env.get(MIHR_DURABLE_RENDER) == ENV_FLAG_ON
         if reconcile:
-            accepted[MIHR_DURABLE_RENDER] = '1'
+            accepted[MIHR_DURABLE_RENDER] = ENV_FLAG_ON
         if tracked:
-            accepted[build_commands.ENV_TRACKED_DOCUMENTS] = '1'
-        if not env.get(RENDER_PROOF_ENV) or self.argv != list(argv) or accepted != env:
+            accepted[build_commands.ENV_TRACKED_DOCUMENTS] = ENV_FLAG_ON
+        is_same_command = self.argv == list(argv) and accepted == env
+        if not env.get(RENDER_PROOF_ENV) or not is_same_command:
             raise RuntimeError('Prewarmed Sphinx does not match the requested command/environment')
         if not self.ready:
-            if _receive(self.stream) != {'ready': True}:
+            if _receive(self.stream) != _ready_message():
                 raise RuntimeError('Prewarmed Sphinx failed to start')
             self.ready = True
         print('+ Prewarmed Sphinx', *argv[1:], flush=True)
         profile = RenderProfile(env[RENDER_PROOF_ENV])
-        with TemporaryDirectory(prefix='.prewarmed-environment-', dir=self.doctree_dir) as stage:
+        with TemporaryDirectory(prefix=ENVIRONMENT_STAGE_PREFIX, dir=self.doctree_dir) as stage:
             try:
                 with profile.span('coordinator_worker_request'):
                     _send(self.socket, [env[RENDER_PROOF_ENV], stage, tracked, reconcile])
-                    status = _receive(self.stream)['status']
+                    status = _receive(self.stream)[_Message.STATUS]
             except BaseException:
                 self.close()
                 raise
@@ -183,7 +274,7 @@ class PrewarmedRenderer:
                     raise
                 break
             try:
-                self.process.wait(timeout=.5)
+                self.process.wait(timeout=_STOP_GRACE_SECONDS)
             except subprocess.TimeoutExpired:
                 continue
             # The worker can exit before a child in its group.
@@ -197,7 +288,7 @@ class PrewarmedRenderer:
                 if self.process.poll() is None:
                     raise
                 break
-        self.process.wait(timeout=2)
+        self.process.wait(timeout=_FINAL_WAIT_SECONDS)
 
 
 @contextmanager
@@ -207,8 +298,9 @@ def _environment_snapshot(app, stage):
     from sphinx.application import ENV_PICKLE_FILENAME
 
     target = Path(app.doctreedir) / ENV_PICKLE_FILENAME
-    if (stage.parent != target.parent or not stage.name.startswith('.prewarmed-environment-')
-            or stage.is_symlink() or not stage.is_dir()):
+    is_named_stage = stage.parent == target.parent and stage.name.startswith(ENVIRONMENT_STAGE_PREFIX)
+    is_real_directory = not stage.is_symlink() and stage.is_dir()
+    if not (is_named_stage and is_real_directory):
         raise RuntimeError('Invalid prewarmed environment staging directory')
     original = _signature(target)
     staged = stage / ENV_PICKLE_FILENAME
@@ -220,7 +312,8 @@ def _environment_snapshot(app, stage):
     prepared = False
 
     def open_native(path, *args, **kwargs):
-        if path == target and args == ('wb',) and not kwargs:
+        is_environment_write = path == target and args == ('wb',) and not kwargs
+        if is_environment_write:
             return handle
         return open_file(path, *args, **kwargs)
 
@@ -235,7 +328,7 @@ def _environment_snapshot(app, stage):
         if publication is not None:
             fd, publication = publication, None
             try:
-                os.write(fd, b'1')
+                os.write(fd, _PUBLICATION_SIGNAL)
             finally:
                 os.close(fd)
 
@@ -247,7 +340,8 @@ def _environment_snapshot(app, stage):
             nonlocal serializer, publication, prepared
             if stream is not handle:
                 return pickle_module.dump(value, stream, *args, **kwargs)
-            if prepared or value is not app.env:
+            is_first_environment_write = not prepared and value is app.env
+            if not is_first_environment_write:
                 raise RuntimeError('Unexpected Sphinx environment write')
             prepared = True
             if threading.active_count() != 1:
@@ -262,9 +356,9 @@ def _environment_snapshot(app, stage):
                 raise
             if serializer == 0:
                 os.close(release)
-                status = 1
+                status = _FAILED
                 try:
-                    if os.read(gate, 1) == b'1':
+                    if os.read(gate, len(_PUBLICATION_SIGNAL)) == _PUBLICATION_SIGNAL:
                         serialize(value, *args, **kwargs)
                         status = 0
                 except BaseException:
@@ -312,10 +406,12 @@ def _atomic_target_page(builder, document, proof, published, fragment=None):
     write = builder.handle_page
 
     def handle_page(pagename, addctx, templatename='page.html', *, outfilename=None, event_arg=None):
-        if pagename != document or event_arg is None or outfilename is not None:
+        is_target_write = pagename == document and event_arg is not None and outfilename is None
+        if not is_target_write:
             return write(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
         target = builder.get_output_path(pagename)
-        if target.resolve() != target or not target.is_relative_to(Path(builder.outdir)):
+        is_owned_destination = target.resolve() == target and target.is_relative_to(Path(builder.outdir))
+        if not is_owned_destination:
             raise RuntimeError('Unexpected translated HTML destination')
         target.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=target.parent, prefix='.'+target.name+'.', delete=False) as stream:
@@ -325,10 +421,11 @@ def _atomic_target_page(builder, document, proof, published, fragment=None):
             # The native proof hook compared the rendered bytes against this file.
             if not (proof/'0').is_file():
                 raise RuntimeError('Sphinx did not finish writing the translated page')
-            if fragment is not None and fragment.reuse_page(target):
+            reuses_fragment = fragment is not None and fragment.reuse_page(target)
+            if reuses_fragment:
                 print('MIHR native page matches published fragment', flush=True)
             else:
-                staged.chmod(target.stat().st_mode & 0o777 if target.exists() else 0o644)
+                staged.chmod(target.stat().st_mode & PERMISSION_BITS if target.exists() else _NEW_PAGE_MODE)
                 with staged.open('rb') as stream:
                     sync_fd(stream.fileno())
                 os.replace(staged, target)
@@ -349,35 +446,37 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
     from sphinx import locale
 
     proof = Path(proof_name)
-    if not proof.is_absolute() or proof.is_symlink() or not proof.is_dir():
+    is_real_directory = proof.is_absolute() and not proof.is_symlink() and proof.is_dir()
+    if not is_real_directory:
         raise RuntimeError('Invalid prewarmed renderer proof directory')
     channel.close()
     os.environ[RENDER_PROOF_ENV] = str(proof)
-    os.environ[PRIORITIZE_TRANSLATED_PAGE] = '1'
-    os.environ[PREWARMED_RENDER] = '1'
+    os.environ[PRIORITIZE_TRANSLATED_PAGE] = ENV_FLAG_ON
+    os.environ[PREWARMED_RENDER] = ENV_FLAG_ON
     if reconcile:
-        os.environ[MIHR_DURABLE_RENDER] = '1'
+        os.environ[MIHR_DURABLE_RENDER] = ENV_FLAG_ON
     if tracked:
-        os.environ[build_commands.ENV_TRACKED_DOCUMENTS] = '1'
+        os.environ[build_commands.ENV_TRACKED_DOCUMENTS] = ENV_FLAG_ON
     # Keep the startup's UI translator. A worker parent never parses a
     # translation domain, and the child drops any cached managed MO paths.
     for key in tuple(gettext._translations):
         if Path(key[1]).is_relative_to(cfg.shard_root):
             del gettext._translations[key]
     for namespace, catalog in tuple(locale.translators):
-        if namespace == 'general' and catalog != 'sphinx':
+        is_managed_translator = namespace == _GENERAL_NAMESPACE and catalog != _SPHINX_CATALOG
+        if is_managed_translator:
             del locale.translators[namespace, catalog]
     try:
         with profile.span('builder_inited'):
-            app.events.emit('builder-inited')
-        multi = getattr(app, '_mihr_multi', None)
+            app.events.emit(SphinxEvent.BUILDER_INITED)
+        multi = getattr(app, RenderAppAttr.MIHR_MULTI.value, None)
         if multi is not None:
             from translations.mihr_multi_render import Reconciliation, reconcile_generation
             from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
 
             try:
                 published = Reconciliation.DECLINED
-                if getattr(app, '_tracked_documents_installed', False):
+                if getattr(app, _TRACKED_DOCUMENTS_INSTALLED, False):
                     published = reconcile_generation(app, multi, proof, stage, environment_git=environment_git,
                                                      authoritative=cfg.build.environment_git_authoritative,
                                                      environment_seed=environment_seed, profile=profile)
@@ -395,17 +494,18 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
                 print(f'MIHR multi-document reconciliation requires native recovery: {exc}', flush=True)
             # This fork may contain speculative doctree and index state. A
             # fresh native process repairs the entire pending generation.
-            return 1
+            return _FAILED
         if cfg.build.environment_git_authoritative or os.environ.get(ENV_SERVING_SOCKET):
             # Native fallback must protect the previous serving view first.
-            return 1
-        if len(app._translation_render_documents) != 1:
+            return _FAILED
+        if len(getattr(app, RenderAppAttr.DOCUMENTS.value)) != 1:
             raise RuntimeError('Prewarmed Sphinx requires one pending translated document')
         if sidebar is not None:
             sidebar.install()
-        fragment = getattr(app, '_mihr_fragment', None)
-        if fragment is not None and getattr(app, '_tracked_documents_installed', False):
-            if os.environ.get(ENV_MIHR_AUTHORITATIVE) == '1':
+        fragment = getattr(app, RenderAppAttr.MIHR_FRAGMENT.value, None)
+        has_tracked_fragment = fragment is not None and getattr(app, _TRACKED_DOCUMENTS_INSTALLED, False)
+        if has_tracked_fragment:
+            if os.environ.get(ENV_MIHR_AUTHORITATIVE) == ENV_FLAG_ON:
                 from translations.mihr_authoritative import reconcile_fragment
 
                 try:
@@ -415,7 +515,7 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
                         return 0
                 except Exception as exc:
                     print(f'MIHR authoritative reconciliation requires native recovery: {exc}', flush=True)
-                    return 1
+                    return _FAILED
             try:
                 if fragment.publish():
                     print(f'MIHR fragment published {cfg.language} generation {fragment.proof.ticket.generation}',
@@ -423,16 +523,18 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
             except Exception as exc:
                 print(f'MIHR using native page: {exc}', flush=True)
         with _environment_snapshot(app, Path(stage)) as published:
-            _atomic_target_page(app.builder, app._translation_render_documents[0], proof, published, fragment)
+            _atomic_target_page(app.builder, getattr(app, RenderAppAttr.DOCUMENTS.value)[0], proof, published,
+                                fragment)
             app.build()
             if app.statuscode:
                 raise RuntimeError(f'Prewarmed Sphinx failed with status {app.statuscode}')
         if reconcile:
-            app._mihr_reconciliation.finish(app)
+            getattr(app, RenderAppAttr.MIHR_RECONCILIATION.value).finish(app)
         return 0
     finally:
-        if (lock := getattr(app, '_translation_render_lock', None)) is not None:
-            lock.close()
+        render_lock = getattr(app, RenderAppAttr.LOCK.value, None)
+        if render_lock is not None:
+            render_lock.close()
 
 
 def _work(code, channel):
@@ -447,7 +549,7 @@ def _work(code, channel):
     from translations.mihr_reconciliation import _PROOF_FILE
     from translations.smart_mo_compile import ShardRunConfig
 
-    if sphinx.version_info[:3] != (9, 1, 0):
+    if not _is_qualified_sphinx(sphinx.version_info):
         raise RuntimeError('Prewarmed Sphinx is qualified only for Sphinx 9.1.0')
     config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
     root = managed_root(config.project_root, config.build_root)
@@ -465,8 +567,7 @@ def _work(code, channel):
     environment_seed = authority.read_pin(cfg) if config.environment_git_authoritative else None
     config_paths = tuple(_configuration_inputs(config, code))
     versions = tuple(map(_signature, config_paths))
-    resources = (root/'.images.json', root/'.static.json', record.output_dir/'.prepared-overrides.json',
-                 record.output_dir/'.actual-static.json', record.output_dir/'.direct-common.json')
+    resources = _resource_inputs(root, record)
     resource_versions = tuple(map(_signature, resources))
 
     class PreinitializedSphinx(Sphinx):
@@ -475,7 +576,7 @@ def _work(code, channel):
                 return super()._init_env(freshenv)
             store = authority.store_for_pin(cfg, environment_seed)
             store.verify_authoritative(environment_seed)
-            recovered = store.recover(environment_seed['revision'])
+            recovered = store.recover(environment_seed[PinKey.REVISION])
             recovered.setup(self)
             self._fresh_env_used = False
             return recovered
@@ -486,16 +587,15 @@ def _work(code, channel):
     with patch_docutils(config.source_dir), docutils_namespace(), channel.makefile('rb') as stream:
         stamp = _signature(environment)
         app = PreinitializedSphinx(config.source_dir, config.source_dir, record.output_dir,
-                                  record.doctree_dir, 'html', parallel=1,
-                                  confoverrides={'language': code, 'shared_assets_enabled': '0'},
-                                  tags=('shared_stage5d', 'shared_stage6'))
-        if ((stamp is None and environment_seed is None) or _signature(environment) != stamp or app.fresh_env_used
-                or app.env.config_status != CONFIG_OK or threading.active_count() != 1):
+                                  record.doctree_dir, _HTML_BUILDER, parallel=1,
+                                  confoverrides=_conf_overrides(code), tags=_RENDER_TAGS)
+        has_environment = stamp is not None or environment_seed is not None
+        is_current_environment = (_signature(environment) == stamp and not app.fresh_env_used
+                                  and app.env.config_status == CONFIG_OK)
+        if not (has_environment and is_current_environment and threading.active_count() == 1):
             raise RuntimeError('Prewarmed Sphinx requires a current environment and a single thread')
-        if 'repeatable_builder' in app.extensions:
-            from reading_hint_metadata import install_navigation
-            install_navigation(app)
-        with lock(root/'.lock', shared=True):
+        _install_reading_hints(app)
+        with lock(root/_LOCK_FILE, shared=True):
             warm_resources(app)
         sidebar = None
         # Synchronized MIHR either publishes its verified fragments or hands
@@ -509,15 +609,15 @@ def _work(code, channel):
                     raise
             else:
                 sidebar = SidebarCache(app)
-        if os.environ.get(ENV_MIHR_MARKERS) == '1':
+        if os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON:
             from translations.mihr_marker_render import warm
             warm(app)
-        _send(channel, {'ready': True})
+        _send(channel, _ready_message())
 
         for request in stream:
-            if (_signature(environment) != stamp or tuple(map(_signature, config_paths)) != versions
-                    or tuple(map(_signature, resources)) != resource_versions
-                    or threading.active_count() != 1):
+            inputs_unchanged = (_signature(environment) == stamp and tuple(map(_signature, config_paths)) == versions
+                                and tuple(map(_signature, resources)) == resource_versions)
+            if not inputs_unchanged or threading.active_count() != 1:
                 raise RuntimeError('The prewarmed Sphinx inputs changed')
             proof, stage, tracked, reconcile = json.loads(request)
             profile = RenderProfile(proof)
@@ -527,7 +627,7 @@ def _work(code, channel):
             profile.point('fork_requested')
             pid = os.fork()
             if pid == 0:
-                status = 1
+                status = _FAILED
                 try:
                     profile.point('child_started')
                     with profile.garbage_collection():
@@ -537,7 +637,7 @@ def _work(code, channel):
                                 gc.freeze()
                         stream.close()
                         # Keep the renderer's asset lock if the coordinator exits.
-                        with lock(root/'.lock', shared=True):
+                        with lock(root/_LOCK_FILE, shared=True):
                             status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile,
                                             environment_git, environment_seed, profile)
                 except BaseException:
@@ -552,11 +652,11 @@ def _work(code, channel):
             documents = ()
             evidence = {}
             if not status and sidebar is not None:
-                ticket = json.loads((Path(proof) / 'ticket.json').read_bytes())
-                documents = ticket['documents']
+                ticket = json.loads((Path(proof) / TICKET_FILENAME).read_bytes())
+                documents = ticket[_TICKET_DOCUMENTS]
             if not status and config.environment_git_authoritative and reconcile:
                 evidence = json.loads((Path(proof) / _PROOF_FILE).read_bytes())
-            _send(channel, {'status': status})
+            _send(channel, {_Message.STATUS: status})
             profile.point('worker_replied')
             if status:
                 return
@@ -565,16 +665,18 @@ def _work(code, channel):
             with profile.garbage_collection():
                 with profile.span('worker_refresh_environment'):
                     stamp = _signature(environment)
-                    environment_seed = evidence.get('environment_pin')
+                    environment_seed = evidence.get(ProofKey.ENVIRONMENT_PIN)
                     if environment_seed is not None:
-                        for doc, fresh in evidence['environment_freshness'].items():
+                        for doc, fresh in evidence[ProofKey.ENVIRONMENT_FRESHNESS].items():
                             app.env.all_docs[doc] = fresh
                             app.env._pickled_doctree_cache.pop(doc, None)
                             app.env._write_doc_doctree_cache.pop(doc, None)
-                        app.env.__dict__.pop('master_doctree', None)
+                        app.env.__dict__.pop(MASTER_DOCTREE_CACHE, None)
                     else:
                         updated = app._load_existing_env(environment)
-                        if app.fresh_env_used or updated.config_status != CONFIG_OK or stamp != _signature(environment):
+                        is_refreshed = (not app.fresh_env_used and updated.config_status == CONFIG_OK
+                                        and stamp == _signature(environment))
+                        if not is_refreshed:
                             raise RuntimeError('Could not refresh the prewarmed Sphinx environment')
                         app.env = app.builder.env = updated
                         app._post_init_env()
@@ -594,7 +696,13 @@ ENGLISH_REFUSED = 3
 ENGLISH_STAGE_PREFIX = '.english-edit-'
 # What ``mihr_english.publish_edit`` stages, and ``write_index``'s temporary
 # file: a leftover stage holds nothing else.
-_STAGED_NAMES = frozenset({'tree', 'page', 'index', 'find', 'environment', 'pin'})
+_STAGED_NAMES = frozenset(EnglishStage)
+# ``write_index``'s temporary Find file in a stage.
+_TEMPORARY_FIND_PREFIX = '.find.'
+# The pin file of a stage under authoritative environment Git.
+_STAGED_PIN = EnglishStage.PIN
+_TICKET_DOCUMENTS = 'documents'
+_PID_SEPARATOR = '-'
 
 
 def english_stage_prefix() -> str:
@@ -604,7 +712,7 @@ def english_stage_prefix() -> str:
 
 def _stage_owner_alive(name: str) -> bool:
     """Whether the process named in a stage's name still exists; True when it cannot be told."""
-    owner = name[len(ENGLISH_STAGE_PREFIX):].split('-', 1)[0]
+    owner = name[len(ENGLISH_STAGE_PREFIX):].split(_PID_SEPARATOR, 1)[0]
     if not owner.isdigit():
         return True
     try:
@@ -614,6 +722,13 @@ def _stage_owner_alive(name: str) -> bool:
     except PermissionError:
         return True
     return True
+
+
+def _is_staged_file(entry: Path) -> bool:
+    """Whether a stage entry is a regular file with a name an English edit stages."""
+    is_regular_file = not entry.is_symlink() and entry.is_file()
+    has_staged_name = entry.name in _STAGED_NAMES or entry.name.startswith(_TEMPORARY_FIND_PREFIX)
+    return is_regular_file and has_staged_name
 
 
 def discard_stale_stages(directory: Path) -> list[Path]:
@@ -630,11 +745,11 @@ def discard_stale_stages(directory: Path) -> list[Path]:
 
     removed = []
     for path in sorted(Path(directory).glob(ENGLISH_STAGE_PREFIX + '*')):
-        if path.is_symlink() or not path.is_dir() or _stage_owner_alive(path.name):
+        is_real_directory = not path.is_symlink() and path.is_dir()
+        if not is_real_directory or _stage_owner_alive(path.name):
             continue
         entries = list(path.iterdir())
-        if all(not entry.is_symlink() and entry.is_file()
-               and (entry.name in _STAGED_NAMES or entry.name.startswith('.find.')) for entry in entries):
+        if all(_is_staged_file(entry) for entry in entries):
             shutil.rmtree(path)
             removed.append(path)
     if removed:
@@ -660,10 +775,9 @@ class EnglishRenderer:
     native English render discard this renderer; the next one captures again.
     """
 
-    def __init__(self, config, env, code='en'):
-        if (sys.platform not in {'darwin', 'linux'} or not config.no_intersphinx
-                or not config.translation.no_touch_rst or config.translation.force_rebuild
-                or config.for_language('en').is_translated):
+    def __init__(self, config, env, code=DEFAULT_LANGUAGE):
+        is_english_source = not config.for_language(DEFAULT_LANGUAGE).is_translated
+        if not (_is_local_managed_build(config) and is_english_source):
             raise RuntimeError('The English renderer requires a local managed build')
         self.code = code
         self.doctree_dir = config.for_language(code).doctree_dir
@@ -673,7 +787,7 @@ class EnglishRenderer:
         caller, worker = socket.socketpair()
         with caller, worker:
             self.process = subprocess.Popen(
-                [sys.executable, '-B', str(Path(__file__).resolve()), '--english', str(worker.fileno()), code],
+                [sys.executable, '-B', str(Path(__file__).resolve()), _ENGLISH_FLAG, str(worker.fileno()), code],
                 cwd=config.project_root, env=dict(env), pass_fds=(worker.fileno(),), start_new_session=True,
             )
             self.socket = caller.dup()
@@ -688,14 +802,14 @@ class EnglishRenderer:
         """
         if not self.ready:
             reply = _receive(self.stream)
-            if not reply.get('ready'):
+            if not reply.get(_Message.READY):
                 raise RuntimeError('The English renderer failed to start')
             self.ready = True
-            print(f"MIHR English renderer {self.code} captured {reply['captured']} pages", flush=True)
+            print(f"MIHR English renderer {self.code} captured {reply[_Message.CAPTURED]} pages", flush=True)
         with TemporaryDirectory(prefix=english_stage_prefix(), dir=self.doctree_dir) as stage:
             try:
-                _send(self.socket, {'doc': doc, 'stage': stage, 'proof': proof})
-                return _receive(self.stream)['status']
+                _send(self.socket, {_Message.DOC: doc, _Message.STAGE: stage, _Message.PROOF: proof})
+                return _receive(self.stream)[_Message.STATUS]
             except BaseException:
                 self.close()
                 raise
@@ -719,7 +833,8 @@ def _english_captures(app):
     source_dir = Path(app.srcdir)
     for doc in sorted(app.env.found_docs):
         path = Path(app.env.doc2path(doc))
-        if not path.is_relative_to(source_dir) or doc not in app.env.all_docs:
+        is_read_source = path.is_relative_to(source_dir) and doc in app.env.all_docs
+        if not is_read_source:
             continue
         try:
             capture = catalogue_capture.read(path)
@@ -732,11 +847,18 @@ def _english_captures(app):
         # left to native Sphinx (the clock floor, review of 2b59f799b).
         # ``publish_edit`` later compares without the floor, as Sphinx does.
         read_us = app.env.all_docs[doc]
-        if not capture.racy() and _last_modified_time(path) <= read_us and (
-                not capture.ambiguous_at(read_us * 1_000, change_time=False)) and (
-                catalogue_capture.signature(path) == capture.signature):
+        if _capture_is_current(capture, path, read_us, _last_modified_time, catalogue_capture.signature):
             captures[doc] = capture
     return captures
+
+
+def _capture_is_current(capture, path, read_us, last_modified_time, signature) -> bool:
+    """Whether a stable capture is the source Sphinx read (checked in turn; each check reads the file)."""
+    if capture.racy() or last_modified_time(path) > read_us:
+        return False
+    if capture.ambiguous_at(read_us * NS_PER_US, change_time=False):
+        return False
+    return signature(path) == capture.signature
 
 
 @dataclass
@@ -749,21 +871,20 @@ class _EnglishInputs:
     versions: tuple
 
     @classmethod
-    def of(cls, config, root, record, code='en'):
+    def of(cls, config, root, record, code=DEFAULT_LANGUAGE):
         from sphinx.application import ENV_PICKLE_FILENAME
 
         environment = record.doctree_dir / ENV_PICKLE_FILENAME
-        paths = (*_configuration_inputs(config, code),
-                 root/'.images.json', root/'.static.json', record.output_dir/'.prepared-overrides.json',
-                 record.output_dir/'.actual-static.json', record.output_dir/'.direct-common.json')
+        paths = (*_configuration_inputs(config, code), *_resource_inputs(root, record))
         return cls(environment, _signature(environment), paths, tuple(map(_signature, paths)))
 
     def current(self) -> bool:
-        return (_signature(self.environment) == self.stamp
-                and tuple(map(_signature, self.paths)) == self.versions and threading.active_count() == 1)
+        is_same_environment = _signature(self.environment) == self.stamp
+        are_same_inputs = tuple(map(_signature, self.paths)) == self.versions
+        return is_same_environment and are_same_inputs and threading.active_count() == 1
 
 
-def _start_english(config, root, record, inputs, code='en', cfg=None, seed=None):
+def _start_english(config, root, record, inputs, code=DEFAULT_LANGUAGE, cfg=None, seed=None):
     """The warm English application, checked against *inputs*.
 
     With *seed* (a receipt pin under authoritative environment Git) the
@@ -782,7 +903,7 @@ def _start_english(config, root, record, inputs, code='en', cfg=None, seed=None)
                 return super()._init_env(freshenv)
             store = authority.store_for_pin(cfg, seed)
             store.verify_authoritative(seed)
-            recovered = store.recover(seed['revision'])
+            recovered = store.recover(seed[PinKey.REVISION])
             recovered.setup(self)
             self._fresh_env_used = False
             return recovered
@@ -791,16 +912,15 @@ def _start_english(config, root, record, inputs, code='en', cfg=None, seed=None)
             self.builder.init()
 
     app = PreinitializedSphinx(config.source_dir, config.source_dir, record.output_dir,
-                              record.doctree_dir, 'html', parallel=1,
-                              confoverrides={'language': code, 'shared_assets_enabled': '0'},
-                              tags=('shared_stage5d', 'shared_stage6'))
-    if ((inputs.stamp is None and seed is None) or not inputs.current() or app.fresh_env_used
-            or app.env.config_status != CONFIG_OK):
+                              record.doctree_dir, _HTML_BUILDER, parallel=1,
+                              confoverrides=_conf_overrides(code), tags=_RENDER_TAGS)
+    has_environment = inputs.stamp is not None or seed is not None
+    if not has_environment or not inputs.current():
         raise RuntimeError('The English renderer requires a current environment and a single thread')
-    if 'repeatable_builder' in app.extensions:
-        from reading_hint_metadata import install_navigation
-        install_navigation(app)
-    with lock(root/'.lock', shared=True):
+    if app.fresh_env_used or app.env.config_status != CONFIG_OK:
+        raise RuntimeError('The English renderer requires a current environment and a single thread')
+    _install_reading_hints(app)
+    with lock(root/_LOCK_FILE, shared=True):
         warm_resources(app)
     return app
 
@@ -817,21 +937,22 @@ def _publish_english_in_fork(channel, app, root, doc, old, new, stage, environme
     pid = os.fork()
     if pid:
         return _wait_with_owner(channel, pid)
-    status = 1
+    status = _FAILED
     try:
         if proof is not None:
             # A translated render: ``builder-inited`` writes the render ticket
             # into the proof directory under the language's render lock, as
             # in each translated render's fork (``_child``).
             os.environ[RENDER_PROOF_ENV] = proof
-            os.environ[PREWARMED_RENDER] = '1'
-        if proof is None and app.config.language != 'en':
+            os.environ[PREWARMED_RENDER] = ENV_FLAG_ON
+        is_translated = app.config.language != DEFAULT_LANGUAGE
+        if proof is None and is_translated:
             raise Refused('A translated edit needs its render ticket')
-        with lock(root/'.lock', shared=True):
+        with lock(root/_LOCK_FILE, shared=True):
             # As each translated render's fork does (``_child``): the managed
             # hooks install their per-build state here.
-            app.events.emit('builder-inited')
-            if proof is not None and app._translation_render_documents:
+            app.events.emit(SphinxEvent.BUILDER_INITED)
+            if proof is not None and getattr(app, RenderAppAttr.DOCUMENTS.value):
                 # A catalogue generation is pending: native Sphinx renders it.
                 raise Refused('A translation generation is pending')
             if cfg is None:
@@ -864,21 +985,21 @@ def _publish_pinned(app, cfg, seed, proof, doc, old, new, stage, environment):
     from translations.mihr_english import EnvironmentEdit, publish_edit
     from translations.pending_invalidations import RenderTicket
 
-    if getattr(app, '_translation_render_lock', None) is None:
+    if getattr(app, RenderAppAttr.LOCK.value, None) is None:
         raise RuntimeError('An edit pin needs the render lock of its ticket')
-    fields = json.loads((Path(proof) / 'ticket.json').read_text(encoding='utf-8'))
-    fields['documents'] = tuple(fields['documents'])
+    fields = json.loads((Path(proof) / TICKET_FILENAME).read_text(encoding='utf-8'))
+    fields[_TICKET_DOCUMENTS] = tuple(fields[_TICKET_DOCUMENTS])
     return publish_edit(app, doc, old, new, stage, environment, EnvironmentEdit(cfg, seed, RenderTicket(**fields)))
 
 
-def _work_english(channel, code='en'):
+def _work_english(channel, code=DEFAULT_LANGUAGE):
     import sphinx
     from sphinx.util.docutils import docutils_namespace, patch_docutils
     from resources.prepared_tree import managed_root
     from translations import catalogue_capture
     from translations.mihr_english import record_publication
 
-    if sphinx.version_info[:3] != (9, 1, 0):
+    if not _is_qualified_sphinx(sphinx.version_info):
         raise RuntimeError('The English renderer is qualified only for Sphinx 9.1.0')
     config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
     root = managed_root(config.project_root, config.build_root)
@@ -890,7 +1011,7 @@ def _work_english(channel, code='en'):
 
         cfg = ShardRunConfig.from_build_config(config, code)
         seed = authority.read_pin(cfg)
-        if seed is not None and seed.get('kind') == authority.PIN_PARTIAL:
+        if seed is not None and seed.get(PinKey.KIND) == authority.PIN_PARTIAL:
             raise RuntimeError('A partial environment pin leaves pages pending')
         if seed is None and authority.guarded(record.doctree_dir):
             raise RuntimeError('The native environment awaits recovery')
@@ -901,13 +1022,13 @@ def _work_english(channel, code='en'):
         captures = _english_captures(app)
         if not inputs.current():
             raise RuntimeError('The English environment changed while its sources were captured')
-        _send(channel, {'ready': True, 'captured': len(captures)})
+        _send(channel, _ready_message(**{_Message.CAPTURED: len(captures)}))
 
         for request in stream:
             if not inputs.current():
                 raise RuntimeError('The English renderer inputs changed')
             request = json.loads(request)
-            doc = request['doc']
+            doc = request[_Message.DOC]
             old = captures.get(doc)
             try:
                 if old is None or doc not in app.env.found_docs:
@@ -915,14 +1036,15 @@ def _work_english(channel, code='en'):
                 new = catalogue_capture.read(Path(app.env.doc2path(doc)))
             except (OSError, RuntimeError) as exc:
                 print(f'MIHR English edit refused for {code} {doc}: {exc}', flush=True)
-                _send(channel, {'status': ENGLISH_REFUSED})
+                _send(channel, {_Message.STATUS: ENGLISH_REFUSED})
                 return
-            status = _publish_english_in_fork(channel, app, root, doc, old, new, Path(request['stage']),
-                                              inputs.environment, request.get('proof'), cfg, seed)
+            stage = Path(request[_Message.STAGE])
+            status = _publish_english_in_fork(channel, app, root, doc, old, new, stage,
+                                              inputs.environment, request.get(_Message.PROOF), cfg, seed)
             if not status and cfg is not None:
                 # The next edit is committed from the pin this one recorded.
-                seed = json.loads((Path(request['stage']) / 'pin').read_text(encoding='utf-8'))
-            _send(channel, {'status': status})
+                seed = json.loads((stage / _STAGED_PIN).read_text(encoding='utf-8'))
+            _send(channel, {_Message.STATUS: status})
             if status:
                 return  # the watcher renders natively and starts a new renderer
             # The fork replaced the doctree, the page, the indexes and the
@@ -933,8 +1055,10 @@ def _work_english(channel, code='en'):
             inputs.stamp = _signature(inputs.environment)
 
 if __name__ == '__main__':
-    with socket.socket(fileno=int(sys.argv[2])) as connection:
-        if sys.argv[1] == '--english':
+    # Arguments: ``<language> <socket fd>`` or ``--english <socket fd> <language>``.
+    mode_or_language, socket_fd = sys.argv[1:3]
+    with socket.socket(fileno=int(socket_fd)) as connection:
+        if mode_or_language == _ENGLISH_FLAG:
             _work_english(connection, sys.argv[3])
         else:
-            _work(sys.argv[1], connection)
+            _work(mode_or_language, connection)

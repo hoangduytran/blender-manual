@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from enum import StrEnum
 import json
 from hashlib import sha256
 from html import escape
@@ -17,16 +18,74 @@ from socketserver import StreamRequestHandler
 from tempfile import TemporaryDirectory
 from threading import Condition, RLock, Thread
 from time import monotonic_ns, perf_counter, time
+from typing import NamedTuple
 from uuid import uuid4
 
-from common.constants import ENV_SERVING_SOCKET, SEARCH_INDEX_FILENAME
+from common.constants import HTML_SUFFIX, SEARCH_INDEX_FILENAME
 from livehtml import serving_trace
 from livehtml.fragments import FragmentHistory, verified_patches
+from livehtml.http_names import COMPACT_JSON_SEPARATORS, DomPayloadKey, HttpHeader
+from resources.prepared_tree import MARKER as RESOURCE_ONLY_MARKER
+from search.search_keys import DeltaField, SearchAckField
+from translations.mihr_keys import ENVIRONMENT_STAGE_PREFIX
 
 
-PROTOCOL_LIMIT = 2 * 1024 * 1024
-PAGE_LIMIT = 64 * 1024 * 1024
-GENERATION_HEADER = "X-Manual-Generation"
+BYTES_PER_MIB = 1024 * 1024
+MS_PER_SECOND = 1000
+PROTOCOL_LIMIT = 2 * BYTES_PER_MIB
+PAGE_LIMIT = 64 * BYTES_PER_MIB
+GENERATION_HEADER = HttpHeader.MANUAL_GENERATION
+# Seconds one control request may block on the private serving socket.
+CONTROL_TIMEOUT_SECONDS = 45
+# Seconds between shutdown checks of the control listener.
+CONTROL_POLL_SECONDS = 0.05
+# Permission bits for group and others: a private path has none of them.
+GROUP_OTHER_PERMISSIONS = 0o077
+PROTOCOL_LINE_END = b"\n"
+PAGE_GLOB = "*" + HTML_SUFFIX
+PARENT_DIRECTORY = ".."
+# Native backups and their owner lock (cleanup of abandoned sessions).
+NATIVE_SNAPSHOT_PREFIX = ".find-native-"
+NATIVE_SNAPSHOT_OWNER = ".serving-owner"
+# Private staged pages written by the prewarmed renderer.
+DOCTREES_DIRECTORY = ".doctrees"
+STAGED_PAGE_NAME = "page"
+DARWIN_PLATFORM = "darwin"
+# HTTP status of a DOM fragment reply.
+FRAGMENT_OK = 200
+FRAGMENT_CONFLICT = 409
+
+
+class ServingOperation(StrEnum):
+    """Operations of the private watch-session control socket."""
+
+    READY = "ready"
+    PREPARE = "prepare"
+    COMMIT = "commit"
+    SETTLE = "settle"
+    NATIVE_BEGIN = "native_begin"
+    NATIVE_COMMIT = "native_commit"
+    RESOURCE_VERSIONS = "resource_versions"
+    RESOURCE_COMMIT = "resource_commit"
+
+
+class ControlField(StrEnum):
+    """JSON keys of control requests and replies."""
+
+    OPERATION = "operation"
+    RESULT = "result"
+    ERROR = "error"
+    DIGESTS = "digests"
+
+
+class PreparedPublication(NamedTuple):
+    """Find prepared for one compiler generation, awaiting its pages."""
+
+    key: tuple
+    revision: str
+    index: object
+    expected: set
+    anchors: dict
 
 
 class ExpiredGeneration(ValueError):
@@ -35,18 +94,19 @@ class ExpiredGeneration(ValueError):
 
 def serving_call(endpoint, operation, **fields):
     """Send a bounded control request over the private watch-session socket."""
-    request = json.dumps({"operation": operation, **fields}, separators=(",", ":")).encode() + b"\n"
+    request = json.dumps({ControlField.OPERATION: operation, **fields},
+                         separators=COMPACT_JSON_SEPARATORS).encode() + PROTOCOL_LINE_END
     if len(request) > PROTOCOL_LIMIT:
         raise ValueError("Serving generation request is too large")
     with socket.socket(socket.AF_UNIX) as connection:
-        connection.settimeout(45)
+        connection.settimeout(CONTROL_TIMEOUT_SECONDS)
         connection.connect(endpoint)
         connection.sendall(request)
         with connection.makefile("rb") as stream:
             reply = json.loads(stream.readline(PROTOCOL_LIMIT + 1))
-    if "error" in reply:
-        raise RuntimeError(reply["error"])
-    return reply.get("result")
+    if ControlField.ERROR in reply:
+        raise RuntimeError(reply[ControlField.ERROR])
+    return reply.get(ControlField.RESULT)
 
 
 @dataclass(frozen=True)
@@ -61,7 +121,7 @@ class PublishedView:
 class LanguageView:
     output: Path
     visible: PublishedView
-    prepared: tuple | None = None
+    prepared: PreparedPublication | None = None
     fallback: NativeSnapshot | None = None
     tokens: dict = field(default_factory=dict)
     fragments: FragmentHistory | None = None
@@ -73,7 +133,7 @@ def _resident_index(output, language):
     from search.resident_index import ResidentIndex
 
     path = output / SEARCH_INDEX_FILENAME
-    if not path.is_file() or path.resolve() != path:
+    if not _is_real_file(path):
         raise ValueError(f"No verified Find baseline for {language}")
     invalidate_cache(language)
     try:
@@ -85,7 +145,9 @@ def _resident_index(output, language):
 def _page_name(output, path):
     path = Path(path)
     relative = path.relative_to(output)
-    if ".." in relative.parts or relative.suffix != ".html":
+    is_inside_language = PARENT_DIRECTORY not in relative.parts
+    is_page = relative.suffix == HTML_SUFFIX
+    if not (is_inside_language and is_page):
         raise ValueError("Expected a page inside the managed language")
     return relative.as_posix()
 
@@ -95,11 +157,21 @@ def _document_name(document):
 
     if not safe_slug(document):
         raise ValueError("Invalid serving document")
-    return document + ".html"
+    return document + HTML_SUFFIX
+
+
+def _is_real_file(path):
+    """A regular file reached without any symbolic link on its path."""
+    return path.is_file() and path.resolve() == path
+
+
+def _is_private_to_user(info):
+    """Owned by this user, with no group or other permission bits."""
+    return info.st_uid == os.getuid() and not info.st_mode & GROUP_OTHER_PERMISSIONS
 
 
 def _page_copy():
-    if sys.platform != "darwin":
+    if sys.platform != DARWIN_PLATFORM:
         return shutil.copy2
 
     # APFS can retain old file contents across native in-place writes without
@@ -113,7 +185,8 @@ def _page_copy():
     clonefile.restype = c_int
 
     def clone_or_copy(source, destination):
-        if clonefile(os.fsencode(source), os.fsencode(destination), 0) != 0:
+        is_cloned = clonefile(os.fsencode(source), os.fsencode(destination), 0) == 0
+        if not is_cloned:
             shutil.copy2(source, destination)
 
     return clone_or_copy
@@ -125,9 +198,9 @@ class NativeSnapshot:
     def __init__(self, root):
         import fcntl
 
-        self.directory = TemporaryDirectory(prefix=".find-native-", dir=root)
+        self.directory = TemporaryDirectory(prefix=NATIVE_SNAPSHOT_PREFIX, dir=root)
         self.name = self.directory.name
-        self.owner = open(Path(self.name) / ".serving-owner", "xb")
+        self.owner = open(Path(self.name) / NATIVE_SNAPSHOT_OWNER, "xb")
         fcntl.flock(self.owner, fcntl.LOCK_EX)
 
     def cleanup(self):
@@ -137,19 +210,39 @@ class NativeSnapshot:
             self.owner.close()
 
 
+def _advances_generation(key, visible_key):
+    """Same compiler session as the visible view, with a newer generation."""
+    return key[0] == visible_key[0] and key[1] > visible_key[1]
+
+
+def _is_staged_page(path, staging):
+    """A private page staged by the prewarmed renderer for this language."""
+    if not path.is_relative_to(staging) or path.resolve() != path:
+        return False
+    is_prewarmed_stage = path.relative_to(staging).parts[0].startswith(ENVIRONMENT_STAGE_PREFIX)
+    return is_prewarmed_stage and path.name == STAGED_PAGE_NAME
+
+
+def _anchor_marker(anchor):
+    """The bytes an HTML page contains when it defines *anchor*."""
+    return f'id="{escape(anchor, quote=True)}"'.encode()
+
+
 def _cleanup_abandoned_snapshots(root):
     import fcntl
 
-    marker = root / ".resource-only-v1"
-    if not marker.is_file() or marker.is_symlink():
+    marker = root / RESOURCE_ONLY_MARKER
+    is_managed_root = marker.is_file() and not marker.is_symlink()
+    if not is_managed_root:
         return
-    for directory in root.glob(".find-native-*"):
-        if directory.is_symlink() or not directory.is_dir():
+    for directory in root.glob(NATIVE_SNAPSHOT_PREFIX + "*"):
+        is_real_directory = directory.is_dir() and not directory.is_symlink()
+        if not is_real_directory:
             continue
         info = directory.stat()
-        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        if not _is_private_to_user(info):
             continue
-        owner = directory / ".serving-owner"
+        owner = directory / NATIVE_SNAPSHOT_OWNER
         try:
             fd = os.open(owner, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except OSError:
@@ -162,7 +255,8 @@ def _cleanup_abandoned_snapshots(root):
             except BlockingIOError:
                 continue
             current = directory.lstat()
-            if (current.st_dev, current.st_ino) == (info.st_dev, info.st_ino):
+            is_same_directory = (current.st_dev, current.st_ino) == (info.st_dev, info.st_ino)
+            if is_same_directory:
                 shutil.rmtree(directory)
 
 
@@ -181,7 +275,8 @@ class ServingState:
         self.languages = {}
         for code, value in outputs.items():
             output = Path(value)
-            if output.resolve() != output or not output.is_relative_to(self.root):
+            is_managed_output = output.resolve() == output and output.is_relative_to(self.root)
+            if not is_managed_output:
                 raise ValueError("Invalid managed language output")
             self.languages[code] = LanguageView(
                 output, self._view(_resident_index(output, code)),
@@ -194,7 +289,8 @@ class ServingState:
 
     @staticmethod
     def _check(view, requested):
-        if requested and view.revision != requested:
+        is_expired = bool(requested) and view.revision != requested
+        if is_expired:
             raise ExpiredGeneration("The Find results have expired")
 
     def search_view(self, language, requested=None):
@@ -277,11 +373,11 @@ class ServingState:
             name = _page_name(state.output, path)
             current = state.visible.revision
             if requested != current:
-                return 409, {"generation": current}
+                return FRAGMENT_CONFLICT, {DomPayloadKey.GENERATION: current}
             data = state.fragments.patches(previous, current, name)
             if data is None:
-                return 409, {"generation": current, "reload": True}
-            return 200, {"from": previous, "to": current, **data}
+                return FRAGMENT_CONFLICT, {DomPayloadKey.GENERATION: current, DomPayloadKey.RELOAD: True}
+            return FRAGMENT_OK, {DomPayloadKey.FROM: previous, DomPayloadKey.TO: current, **data}
 
     def resource_versions(self, languages):
         with self.lock:
@@ -292,9 +388,11 @@ class ServingState:
             for language in languages:
                 state = self.languages[language]
                 reset_published = baseline is not None and state.incompatible_revision != baseline[language]
-                if state.fragments is None or reset_published:
+                has_browser_journal = state.fragments is not None
+                if not has_browser_journal or reset_published:
                     continue
-                if state.fallback is not None or state.prepared is not None:
+                has_unfinished_publication = state.fallback is not None or state.prepared is not None
+                if has_unfinished_publication:
                     raise ValueError("Wait for the pending HTML and Find publication before resetting resources")
                 view = state.visible
                 self._publish_view(state, self._view(view.index, view.key, view.pages))
@@ -303,30 +401,32 @@ class ServingState:
         state = self.languages[language]
         key = tuple(key)
         view = self.search_view(language)
-        if state.fallback is not None or view.pages:
+        has_incomplete_update = state.fallback is not None or bool(view.pages)
+        if has_incomplete_update:
             raise ValueError("An incomplete serving update requires native recovery")
-        if view.key and (key[0] != view.key[0] or key[1] <= view.key[1]):
+        if view.key and not _advances_generation(key, view.key):
             raise ValueError("Stale serving generation")
-        expected = {_document_name(doc) for change in changes for doc in change["documents"]}
+        expected = {_document_name(doc) for change in changes for doc in change[DeltaField.DOCUMENTS]}
         started = perf_counter()
         index = view.index.updated(changes)
         anchors = {_document_name(doc): values for doc, values in index.changed_anchors(changes).items()}
         with self.lock:
             if state.visible is not view:
                 raise ValueError("Find baseline changed during preparation")
-            state.prepared = key, view.revision, index, expected, anchors
+            state.prepared = PreparedPublication(key, view.revision, index, expected, anchors)
         print(f"MIHR synchronized Find prepared {language} compiler generation {key[1]} "
-              f"at {monotonic_ns()} ({(perf_counter() - started) * 1000:.3f} ms)", flush=True)
+              f"at {monotonic_ns()} ({(perf_counter() - started) * MS_PER_SECOND:.3f} ms)", flush=True)
 
     def commit(self, language, key, files, digests=None, patches=None):
         state = self.languages[language]
         key = tuple(key)
         with self.lock:
             prepared = state.prepared
-            if (prepared is None or prepared[:2] != (key, state.visible.revision)
-                    or state.fallback is not None):
+            is_current_preparation = (prepared is not None
+                                      and (prepared.key, prepared.revision) == (key, state.visible.revision))
+            if not is_current_preparation or state.fallback is not None:
                 raise ValueError("Stale HTML and Find preparation")
-        if {_document_name(doc) for doc in files} != prepared[3]:
+        if {_document_name(doc) for doc in files} != prepared.expected:
             raise ValueError("The staged page set differs from Find ownership")
         pages = {}
         browser = {} if self.dom else None
@@ -334,34 +434,35 @@ class ServingState:
         for document, file in files.items():
             name = _document_name(document)
             path = Path(file)
-            staging = self.root / ".doctrees" / language
-            if (not path.is_relative_to(staging) or path.resolve() != path
-                    or not path.relative_to(staging).parts[0].startswith(".prewarmed-environment-")
-                    or path.name != "page"):
+            staging = self.root / DOCTREES_DIRECTORY / language
+            if not _is_staged_page(path, staging):
                 raise ValueError("Invalid private staged page")
             with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
                 info = os.fstat(stream.fileno())
-                if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= remaining:
+                fits_remaining_budget = 0 < info.st_size <= remaining
+                if not (stat.S_ISREG(info.st_mode) and fits_remaining_budget):
                     raise ValueError("Invalid or oversized staged page set")
                 body = stream.read(info.st_size + 1)
                 if len(body) != info.st_size:
                     raise ValueError("Staged page changed during publication")
-            if digests is not None and sha256(body).hexdigest() != digests.get(document):
+            differs_from_proof = digests is not None and sha256(body).hexdigest() != digests.get(document)
+            if differs_from_proof:
                 raise ValueError("Staged HTML differs from the renderer proof")
             remaining -= len(body)
-            for anchor in prepared[4].get(name, ()):
-                if anchor and f'id="{escape(anchor, quote=True)}"'.encode() not in body:
+            for anchor in prepared.anchors.get(name, ()):
+                if anchor and _anchor_marker(anchor) not in body:
                     raise ValueError(f"Missing Find anchor in the staged page: {name}#{anchor}")
             pages[name] = body
             if browser is not None:
                 browser[name] = verified_patches((patches or {}).get(document), body)
         with self.lock:
-            if state.prepared is not prepared or state.visible.revision != prepared[1]:
+            is_superseded = state.prepared is not prepared or state.visible.revision != prepared.revision
+            if is_superseded:
                 raise ValueError("Serving generation was superseded")
             token = time()
             state.tokens.update(dict.fromkeys(pages, token))
             # This assignment is the only visibility point for both views.
-            self._publish_view(state, self._view(prepared[2], key, pages), browser)
+            self._publish_view(state, self._view(prepared.index, key, pages), browser)
             published_at = monotonic_ns()
             state.prepared = None
             revision = state.visible.revision
@@ -396,8 +497,9 @@ class ServingState:
         try:
             directory = Path(snapshot.name)
             snapshot_page = _page_copy()
-            for path in state.output.rglob("*.html"):
-                if path.is_symlink() or not path.is_file():
+            for path in state.output.rglob(PAGE_GLOB):
+                is_real_page = path.is_file() and not path.is_symlink()
+                if not is_real_page:
                     continue
                 dest = directory / path.relative_to(state.output)
                 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -410,7 +512,7 @@ class ServingState:
             snapshot.cleanup()
             raise
         print(f"MIHR synchronized native snapshot {language}: {page_count} pages "
-              f"in {(perf_counter() - started) * 1000:.1f} ms", flush=True)
+              f"in {(perf_counter() - started) * MS_PER_SECOND:.1f} ms", flush=True)
 
     @staticmethod
     def _same_page_version(prior, live):
@@ -418,8 +520,9 @@ class ServingState:
             original, current = prior.stat(), live.stat()
         except (FileNotFoundError, NotADirectoryError):
             return False
-        return (stat.S_ISREG(current.st_mode)
-                and (original.st_mtime_ns, original.st_size) == (current.st_mtime_ns, current.st_size))
+        is_regular_file = stat.S_ISREG(current.st_mode)
+        has_same_version = (original.st_mtime_ns, original.st_size) == (current.st_mtime_ns, current.st_size)
+        return is_regular_file and has_same_version
 
     @staticmethod
     def _verify_native_routes(state, index, backup):
@@ -429,11 +532,13 @@ class ServingState:
             live = state.output / name
             prior = backup / name
             previous_anchors = prior_routes.get(doc, frozenset())
-            exists = live.is_file() and live.resolve() == live
+            exists = _is_real_file(live)
             if not exists:
                 # A pre-existing pseudo page may come from an old Find
                 # baseline. Refuse newly missing or retired routes.
-                if doc not in prior_routes or name in state.visible.pages or prior.is_file():
+                is_old_pseudo_page = (doc in prior_routes and name not in state.visible.pages
+                                      and not prior.is_file())
+                if not is_old_pseudo_page:
                     raise ValueError(f"Native Find points to an unavailable page: {name}")
                 continue
             unchanged = (name not in state.visible.pages
@@ -442,13 +547,13 @@ class ServingState:
                 continue
             body = live.read_bytes()
             for anchor in anchors:
-                marker = f'id="{escape(anchor, quote=True)}"'.encode()
+                marker = _anchor_marker(anchor)
                 if marker in body:
                     continue
                 if anchor not in previous_anchors:
                     raise ValueError(f"New native Find anchor is unavailable: {name}#{anchor}")
                 old_body = state.visible.pages.get(name)
-                if old_body is None and prior.is_file() and prior.resolve() == prior:
+                if old_body is None and _is_real_file(prior):
                     old_body = prior.read_bytes()
                 if old_body is None or marker in old_body:
                     raise ValueError(f"Native Find anchor was retired: {name}#{anchor}")
@@ -461,7 +566,7 @@ class ServingState:
         fallback = state.fallback
         backup = Path(fallback.name)
         self._verify_native_routes(state, index, backup)
-        retired = [path.relative_to(backup).as_posix() for path in backup.rglob("*.html")
+        retired = [path.relative_to(backup).as_posix() for path in backup.rglob(PAGE_GLOB)
                    if not (state.output / path.relative_to(backup)).is_file()]
         # A direct render can expose its reload token before the file's
         # eventual mtime. Preserve that token on unrelated native edits.
@@ -487,30 +592,33 @@ class ServingState:
 
 class _Control(StreamRequestHandler):
     def handle(self):
-        self.connection.settimeout(45)
+        self.connection.settimeout(CONTROL_TIMEOUT_SECONDS)
         try:
             line = self.rfile.readline(PROTOCOL_LIMIT + 1)
-            if not line.endswith(b"\n") or len(line) > PROTOCOL_LIMIT:
+            is_complete_line = line.endswith(PROTOCOL_LINE_END) and len(line) <= PROTOCOL_LIMIT
+            if not is_complete_line:
                 raise ValueError("Invalid serving request size")
             request = json.loads(line)
-            operation = request.pop("operation")
-            if operation == "commit" and request.get("digests") is None:
+            operation = request.pop(ControlField.OPERATION)
+            is_unproved_commit = (operation == ServingOperation.COMMIT
+                                  and request.get(ControlField.DIGESTS) is None)
+            if is_unproved_commit:
                 raise ValueError("A serving commit requires renderer page digests")
             state = self.server.state
             commands = {
-                "ready": lambda: True,
-                "prepare": state.prepare,
-                "commit": state.commit,
-                "settle": state.settle,
-                "native_begin": state.native_begin,
-                "native_commit": state.native_commit,
-                "resource_versions": state.resource_versions,
-                "resource_commit": state.resource_commit,
+                ServingOperation.READY: lambda: True,
+                ServingOperation.PREPARE: state.prepare,
+                ServingOperation.COMMIT: state.commit,
+                ServingOperation.SETTLE: state.settle,
+                ServingOperation.NATIVE_BEGIN: state.native_begin,
+                ServingOperation.NATIVE_COMMIT: state.native_commit,
+                ServingOperation.RESOURCE_VERSIONS: state.resource_versions,
+                ServingOperation.RESOURCE_COMMIT: state.resource_commit,
             }
-            reply = {"result": commands[operation](**request)}
+            reply = {ControlField.RESULT: commands[operation](**request)}
         except (KeyError, TypeError, ValueError, OSError, RuntimeError) as exc:
-            reply = {"error": str(exc)}
-        self.wfile.write(json.dumps(reply).encode() + b"\n")
+            reply = {ControlField.ERROR: str(exc)}
+        self.wfile.write(json.dumps(reply).encode() + PROTOCOL_LINE_END)
 
 
 @contextmanager
@@ -519,11 +627,11 @@ def serving_control(endpoint, state):
     from socketserver import UnixStreamServer
 
     path = Path(endpoint)
-    if path.parent.stat().st_mode & 0o077:
+    if path.parent.stat().st_mode & GROUP_OTHER_PERMISSIONS:
         raise ValueError("Expected a private serving socket directory")
     with UnixStreamServer(endpoint, _Control) as listener:
         listener.state = state
-        worker = Thread(target=listener.serve_forever, kwargs={"poll_interval": 0.05},
+        worker = Thread(target=listener.serve_forever, kwargs={"poll_interval": CONTROL_POLL_SECONDS},
                         name="manual-serving-control", daemon=True)
         worker.start()
         try:
@@ -568,10 +676,12 @@ def verified_search_seed(config, language):
     record = config.for_language(language)
     target = record.output_dir / SEARCH_INDEX_FILENAME
     if not record.is_translated:
-        return target.is_file() and target.resolve() == target
+        return _is_real_file(target)
     cfg = ShardRunConfig.from_build_config(config, language)
     state, corrupt = read_previous(receipt_path(cfg), language)
-    if corrupt or state is None or state.get(CACHE_DEFERRED) or state.get(FIELD, {}).get('pending'):
+    has_unfinished_compilation = (corrupt or state is None or state.get(CACHE_DEFERRED)
+                                  or state.get(FIELD, {}).get('pending'))
+    if has_unfinished_compilation:
         return False
     acknowledgement = state.get(SEARCH_ACK)
     try:
@@ -579,7 +689,7 @@ def verified_search_seed(config, language):
         return (state['status'] == 'compiled'
                 and state.get('input_signature') == input_signature(cfg.po_path)
                 and isinstance(acknowledgement, dict)
-                and acknowledgement.get('fingerprint') == state.get(SEARCH_FINGERPRINT)
-                and acknowledgement.get('output_signature') == input_signature(target))
+                and acknowledgement.get(SearchAckField.FINGERPRINT) == state.get(SEARCH_FINGERPRINT)
+                and acknowledgement.get(SearchAckField.OUTPUT_SIGNATURE) == input_signature(target))
     except REPLAY_ERRORS:
         return False

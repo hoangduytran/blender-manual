@@ -18,6 +18,7 @@ own read.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import IntEnum, StrEnum
 import os
 from pathlib import Path
 import stat
@@ -42,6 +43,29 @@ STABLE_READ_ATTEMPTS = 3
 COARSE_TICK_NS = 2_000_000_000
 CLOCK_TICK_FLOOR_NS = 20_000_000
 SECOND_NS = 1_000_000_000
+# Each trailing zero digit of a stored time coarsens its resolution tenfold.
+DECIMAL_BASE = 10
+
+
+class IdentityField(IntEnum):
+    """Position of each value in a file identity tuple (:func:`signature`).
+
+    The identity stays a plain tuple: captures are pickled across processes
+    and checkouts, so it must not reference a class of this module.
+    """
+
+    DEVICE = 0
+    INODE = 1
+    SIZE = 2
+    MODIFIED_NS = 3
+    CHANGED_NS = 4
+
+
+class CaptureCount(StrEnum):
+    """Keys of :func:`counts`: reads from disk and reuses of a capture."""
+
+    READS = 'reads'
+    REUSED = 'reused'
 
 
 def timestamp_tick(time_ns: int) -> int:
@@ -49,8 +73,8 @@ def timestamp_tick(time_ns: int) -> int:
     if time_ns % SECOND_NS == 0:
         return COARSE_TICK_NS
     tick = 1
-    while time_ns % (tick * 10) == 0:
-        tick *= 10
+    while time_ns % (tick * DECIMAL_BASE) == 0:
+        tick *= DECIMAL_BASE
     return tick
 
 
@@ -79,7 +103,8 @@ class Capture:
         either (and which, after a MIHR publication, compares the capture's
         own time with itself).
         """
-        stamps = self.signature[3:5] if change_time else self.signature[3:4]
+        last_stamp = IdentityField.CHANGED_NS if change_time else IdentityField.MODIFIED_NS
+        stamps = self.signature[IdentityField.MODIFIED_NS:last_stamp + 1]
         floor = CLOCK_TICK_FLOOR_NS if clock_floor else 1
         return any(read_ns - stamp < max(timestamp_tick(stamp), floor) for stamp in stamps)
 
@@ -87,7 +112,7 @@ class Capture:
 _LOCK = Lock()
 _LATEST: dict[str, Capture] = {}
 # Reads from disk and reuses, for measurement (``counts``).
-_COUNTS = {'reads': 0, 'reused': 0}
+_COUNTS = {CaptureCount.READS: 0, CaptureCount.REUSED: 0}
 
 
 def _identity(info: os.stat_result) -> tuple[int, ...]:
@@ -118,11 +143,13 @@ def read(path: Path) -> Capture:
             opened = _identity(os.fstat(stream.fileno()))
             data = stream.read()
             held = _identity(os.fstat(stream.fileno()))
-        if opened == before == held == signature(path) and len(data) == before[2]:
+        kept_identity = opened == before == held == signature(path)
+        read_whole_file = len(data) == before[IdentityField.SIZE]
+        if kept_identity and read_whole_file:
             capture = Capture(data, before, time.time_ns())
             with _LOCK:
                 _LATEST[_key(path)] = capture
-                _COUNTS['reads'] += 1
+                _COUNTS[CaptureCount.READS] += 1
             return capture
     raise RuntimeError(f'Catalogue kept changing while it was read: {path}')
 
@@ -131,13 +158,14 @@ def shared(path: Path) -> Capture:
     """The latest capture of *path* if the file is still the one it was read from, else a new read."""
     with _LOCK:
         capture = _LATEST.get(_key(path))
-    if capture is not None and not capture.racy() and signature(path) == capture.signature:
+    is_reusable = capture is not None and not capture.racy() and signature(path) == capture.signature
+    if is_reusable:
         with _LOCK:
-            _COUNTS['reused'] += 1
+            _COUNTS[CaptureCount.REUSED] += 1
         return capture
     return read(path)
 
 
 def counts() -> dict[str, int]:
     with _LOCK:
-        return dict(_COUNTS)
+        return {key.value: count for key, count in _COUNTS.items()}

@@ -38,6 +38,7 @@ def debug_log(message: str, *args: object, **_kw: object) -> None:
 # after adding tools/ to sys.path.
 if __package__:
     from .po_parser import POEntry, read_po_file
+    from .search_keys import CHECKED_OWNERSHIP_VERSION, UNCHECKED_OWNERSHIP_VERSION, SearchAckField
     from .searchable_record import SearchableRecord
     from .section_map import SectionMap, build_section_map, resolve_section_key
 else:
@@ -45,6 +46,9 @@ else:
     if str(_TOOLS) not in sys.path:
         sys.path.insert(0, str(_TOOLS))
     from search.po_parser import POEntry, read_po_file  # type: ignore[import]
+    from search.search_keys import (  # type: ignore[import]
+        CHECKED_OWNERSHIP_VERSION, UNCHECKED_OWNERSHIP_VERSION, SearchAckField,
+    )
     from search.searchable_record import SearchableRecord  # type: ignore[import]
     from search.section_map import SectionMap, build_section_map, resolve_section_key  # type: ignore[import]
 
@@ -57,6 +61,18 @@ from common.constants import (  # type: ignore[import-not-found]
     SEARCH_INDEX_FILENAME,
     UnicodeNormForm,
 )
+
+# Code points from here on are not ASCII (dropped after tone stripping).
+ASCII_LIMIT = 128
+GZIP_COMPRESS_LEVEL = 6
+# A fixed gzip header time keeps identical records byte-identical.
+GZIP_FIXED_MTIME = 0
+PATH_SEPARATOR = "/"
+# Source events that can change section headings: RST files and directories.
+HEADING_EVENT_SUFFIXES = (RST_SUFFIX, PATH_SEPARATOR)
+NO_SOURCE_EVENTS = "[]"
+EXIT_FAILURE = 1
+UNCHANGED_INDEX_MESSAGE = "SEARCH unchanged; index not written"
 
 
 # ---------------------------------------------------------------------------
@@ -82,7 +98,7 @@ def _strip_tones(text: str) -> str:
     """
     return EMPTY_STRING.join(
         c for c in unicodedata.normalize(UnicodeNormForm.NFD, text.translate(_PRECOMPOSED))
-        if ord(c) < 128
+        if ord(c) < ASCII_LIMIT
     )
 
 
@@ -115,6 +131,13 @@ def rst_to_html_page(
 # Build pipeline
 # ---------------------------------------------------------------------------
 
+def _is_owned_location(path, section_map, rst_prefix, rst_suffix):
+    """A non-RST location, or an RST source present in the section map."""
+    if not path.endswith(rst_suffix):
+        return True
+    return rst_prefix + path.removeprefix(rst_prefix) in section_map
+
+
 def build_records(
     entries: list[POEntry],
     section_map: SectionMap,
@@ -134,9 +157,9 @@ def build_records(
         locations = entry.locations
         if check_source_ownership:
             locations = [(path, line) for path, line in locations
-                         if not path.endswith(rst_suffix)
-                         or rst_prefix + path.removeprefix(rst_prefix) in section_map]
-            if entry.locations and not locations:
+                         if _is_owned_location(path, section_map, rst_prefix, rst_suffix)]
+            has_lost_every_location = bool(entry.locations) and not locations
+            if has_lost_every_location:
                 continue
 
         for rst_rel_path, line_no in locations:
@@ -217,7 +240,8 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
         with stream:
             # mtime=0: the same records give the same bytes (no header timestamp), so a
             # rewritten index can be compared with a clean build byte for byte.
-            with gzip.GzipFile(filename="", fileobj=stream, mode="wb", compresslevel=6, mtime=0) as fh:
+            with gzip.GzipFile(filename="", fileobj=stream, mode="wb", compresslevel=GZIP_COMPRESS_LEVEL,
+                               mtime=GZIP_FIXED_MTIME) as fh:
                 pickle.dump(records, fh, protocol=pickle.HIGHEST_PROTOCOL)
             stream.flush()
             sync_fd(stream.fileno())
@@ -247,7 +271,7 @@ def build_index(
     publish=None,
 ) -> list[SearchableRecord]:
     """Full pipeline: parse PO → scan RST → build records → write pickle."""
-    rst_prefix = rst_root.name + "/"
+    rst_prefix = rst_root.name + PATH_SEPARATOR
 
     if entries is None:
         debug_log("Reading PO: %s", po_path)
@@ -284,20 +308,22 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
     cfg = ShardRunConfig.from_build_config(config, language)
     expected = cfg.record.output_dir / SEARCH_INDEX_FILENAME
     out_path = out_path.absolute()
-    if out_path != expected or out_path.resolve() != out_path or out_path.is_symlink():
+    is_expected_destination = out_path == expected and out_path.resolve() == out_path and not out_path.is_symlink()
+    if not is_expected_destination:
         raise ValueError("Search index destination does not match the build configuration")
     marker = config.build_root / MARKER
     managed = marker.exists() or marker.is_symlink()
     options = ManagedBuildOptions.from_environment(os.environ)
     if managed or options.one_shot:
         managed_root(config.project_root, config.build_root)
-    ownership_version = 1 if managed else 0
+    ownership_version = CHECKED_OWNERSHIP_VERSION if managed else UNCHECKED_OWNERSHIP_VERSION
     path = receipt.receipt_path(cfg)
     concurrent = managed and source_events == [] and options.background_search
 
     def current_state():
         state, corrupt = receipt.read_previous(path, language)
-        if corrupt or not state or state["status"] != "compiled":
+        is_compiled = not corrupt and bool(state) and state["status"] == "compiled"
+        if not is_compiled:
             raise RuntimeError("Search requires a completed compiler receipt")
         if state.get(receipt.CACHE_DEFERRED):
             raise RuntimeError('Search requires the current compiler projection')
@@ -309,19 +335,22 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
     def prepare(state, signature, fingerprint):
         acknowledgement = state.get(receipt.SEARCH_ACK)
         accepted = (isinstance(acknowledgement, dict)
-                    and acknowledgement.get("fingerprint") == fingerprint
-                    and acknowledgement.get("source_ownership_version", 0) == ownership_version
+                    and acknowledgement.get(SearchAckField.FINGERPRINT) == fingerprint
+                    and acknowledgement.get(SearchAckField.SOURCE_OWNERSHIP_VERSION,
+                                            UNCHECKED_OWNERSHIP_VERSION) == ownership_version
                     and out_path.is_file()
-                    and acknowledgement.get("output_signature") == receipt.input_signature(out_path))
-        if accepted and source_events == []:
-            print("SEARCH unchanged; index not written", flush=True)
+                    and acknowledgement.get(SearchAckField.OUTPUT_SIGNATURE) == receipt.input_signature(out_path))
+        has_no_source_events = source_events == []
+        if accepted and has_no_source_events:
+            print(UNCHANGED_INDEX_MESSAGE, flush=True)
             return None
 
         def check_input():
             if receipt.input_signature(cfg.po_path) != signature:
                 raise RuntimeError("PO changed during search preparation; recompile before retrying")
 
-        dirty = None if source_events is None else [name for name in source_events if name.endswith((".rst", "/"))]
+        dirty = (None if source_events is None
+                 else [name for name in source_events if name.endswith(HEADING_EVENT_SUFFIXES)])
         sections, check_source_ownership = build_live_sections(config, out_path, dirty=dirty)
         section_fingerprint = semantic_digest(
             (name, [(section.start_line, section.end_line, section.anchor, section.title)
@@ -329,11 +358,13 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             for name, ranges in sections.items() if ranges or check_source_ownership
         )
         check_input()
-        if accepted and acknowledgement.get("section_fingerprint") == section_fingerprint:
-            print("SEARCH unchanged; index not written", flush=True)
+        has_same_sections = accepted and acknowledgement.get(SearchAckField.SECTION_FINGERPRINT) == section_fingerprint
+        if has_same_sections:
+            print(UNCHANGED_INDEX_MESSAGE, flush=True)
             return None
 
-        if receipt.RECOVERY_FORMAT in state or recovery.FIELD in state:
+        needs_recovery_replay = receipt.RECOVERY_FORMAT in state or recovery.FIELD in state
+        if needs_recovery_replay:
             try:
                 cache = recovery.replay(cfg, state)
             except recovery.REPLAY_ERRORS as exc:
@@ -341,9 +372,10 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         else:
             cache = _read_cache(cfg.cache_path)
         entries = None if cache is None else cache.get(receipt.SEARCH_ENTRIES)
-        if (cache is None or cache.get(receipt.INPUT) != signature
-                or cache.get("raw_hash") != state["input_fingerprint"]
-                or not isinstance(entries, list) or not all(isinstance(entry, POEntry) for entry in entries)):
+        is_current_projection = (cache is not None and cache.get(receipt.INPUT) == signature
+                                 and cache.get("raw_hash") == state["input_fingerprint"])
+        are_parsed_entries = isinstance(entries, list) and all(isinstance(entry, POEntry) for entry in entries)
+        if not (is_current_projection and are_parsed_entries):
             entries = read_po_file(cfg.po_path)
             print("SEARCH inputs parsed from PO (compiler projection unavailable)", flush=True)
         else:
@@ -359,18 +391,19 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         def acknowledge(latest):
             check_input()
             latest[receipt.SEARCH_ACK] = {
-                "fingerprint": fingerprint,
-                "section_fingerprint": section_fingerprint,
-                "source_ownership_version": ownership_version,
-                "output_signature": receipt.input_signature(out_path),
+                SearchAckField.FINGERPRINT: fingerprint,
+                SearchAckField.SECTION_FINGERPRINT: section_fingerprint,
+                SearchAckField.SOURCE_OWNERSHIP_VERSION: ownership_version,
+                SearchAckField.OUTPUT_SIGNATURE: receipt.input_signature(out_path),
             }
             receipt.durable_json(path, latest)
 
         def guarded_publish(temporary):
             with render_lock(cfg):
                 latest, observed, current_fingerprint = current_state()
-                if (observed != signature or current_fingerprint != fingerprint
-                        or latest['input_fingerprint'] != state['input_fingerprint']):
+                is_same_generation = (observed == signature and current_fingerprint == fingerprint
+                                      and latest['input_fingerprint'] == state['input_fingerprint'])
+                if not is_same_generation:
                     raise RuntimeError('Compiler generation changed during search preparation')
                 os.replace(temporary, out_path)
                 # The rename is durable before the receipt acknowledges it:
@@ -428,10 +461,10 @@ def _main() -> None:
 
     if not po_path.is_file():
         debug_log("PO file not found: %s", po_path)
-        sys.exit(1)
+        sys.exit(EXIT_FAILURE)
     if not rst_root.is_dir():
         debug_log("RST root not found: %s", rst_root)
-        sys.exit(1)
+        sys.exit(EXIT_FAILURE)
 
     if args.compiled:
         import json
@@ -440,10 +473,10 @@ def _main() -> None:
         from common.build_config import MultiLanguageBuildConfig
         from common.constants import ENV_BUILD_CONFIG
         config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
-        source_events = None if args.reconcile_headings else json.loads(os.environ.get(ENV_SOURCE_EVENTS, "[]"))
-        if source_events is not None and not (
-            isinstance(source_events, list) and all(isinstance(name, str) for name in source_events)
-        ):
+        source_events = (None if args.reconcile_headings
+                         else json.loads(os.environ.get(ENV_SOURCE_EVENTS, NO_SOURCE_EVENTS)))
+        is_name_list = isinstance(source_events, list) and all(isinstance(name, str) for name in source_events)
+        if source_events is not None and not is_name_list:
             raise ValueError("Invalid search source event list")
         build_compiled_index(config, args.lang, out_path, source_events=source_events)
         return

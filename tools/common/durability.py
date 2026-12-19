@@ -36,23 +36,36 @@ import fcntl
 import os
 import time
 import traceback
+from enum import StrEnum
 
 ENV_DURABILITY = 'BF_DURABILITY'
 # Opt-in diagnostics: a file to which every sync appends one line
 # ("<ns> <pid> <policy> <ms> <call site>"), to count syncs per save and find
 # where they come from (review of 8cf1ce807).
 ENV_DURABILITY_TRACE = 'BF_DURABILITY_TRACE'
-STANDARD = 'standard'
-STRICT = 'strict'
-POLICIES = (STANDARD, STRICT)
+NS_PER_MS = 1_000_000
+_CALL_SITE_DEPTH = 3          # callers named in one trace line
+_TRACE_FILE_MODE = 0o600
+
+
+class DurabilityPolicy(StrEnum):
+    """Values of ``BF_DURABILITY`` (see the module docstring)."""
+
+    STANDARD = 'standard'
+    STRICT = 'strict'
+
+
+POLICIES = tuple(member.value for member in DurabilityPolicy)
 # Errors with which a file system or file type declines F_FULLFSYNC; the
 # call then falls back to fsync, as Git does.
 _DECLINED = {errno.EINVAL, errno.ENOTSUP, errno.ENOTTY}
+# Errors with which a file system declines to sync a directory; it is skipped.
+_DIRECTORY_SYNC_UNSUPPORTED = (errno.EINVAL, errno.ENOTSUP)
 
 
 def policy() -> str:
     """The selected policy; an unknown value is an error, never a silent default."""
-    value = os.environ.get(ENV_DURABILITY, STANDARD) or STANDARD
+    value = os.environ.get(ENV_DURABILITY, DurabilityPolicy.STANDARD.value) or DurabilityPolicy.STANDARD.value
     if value not in POLICIES:
         raise ValueError(f'{ENV_DURABILITY} must be one of {POLICIES}, not {value!r}')
     return value
@@ -64,11 +77,12 @@ def sync_fd(fd: int) -> None:
     started = time.perf_counter_ns() if trace else 0
     _sync(fd, policy())
     if trace:
-        _trace(trace, f'{time.time_ns()} {os.getpid()} {policy()} {(time.perf_counter_ns() - started) / 1e6:.3f} '
+        elapsed_ms = (time.perf_counter_ns() - started) / NS_PER_MS
+        _trace(trace, f'{time.time_ns()} {os.getpid()} {policy()} {elapsed_ms:.3f} '
                       f'{_call_site()}\n')
 
 
-def _call_site(depth: int = 3) -> str:
+def _call_site(depth: int = _CALL_SITE_DEPTH) -> str:
     """The nearest callers outside this module, as ``file:line`` joined by ``<`` (diagnostics only)."""
     frames = [frame for frame in traceback.extract_stack()[:-1] if frame.filename != __file__]
     return '<'.join(f'{os.path.basename(frame.filename)}:{frame.lineno}' for frame in reversed(frames[-depth:]))
@@ -82,7 +96,7 @@ def _trace(path: str, line: str) -> None:
     then not counted, and the sync itself has already happened.
     """
     try:
-        handle = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        handle = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, _TRACE_FILE_MODE)
     except Exception:  # noqa: BLE001 - an audit hook may raise any exception type
         return
     try:
@@ -92,7 +106,8 @@ def _trace(path: str, line: str) -> None:
 
 
 def _sync(fd: int, selected: str) -> None:
-    if selected == STRICT and hasattr(fcntl, 'F_FULLFSYNC'):
+    can_full_sync = selected == DurabilityPolicy.STRICT and hasattr(fcntl, 'F_FULLFSYNC')
+    if can_full_sync:
         try:
             fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
             return
@@ -124,5 +139,5 @@ def _sync_directory_fd(fd: int) -> None:
     try:
         sync_fd(fd)
     except OSError as exc:
-        if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
+        if exc.errno not in _DIRECTORY_SYNC_UNSUPPORTED:
             raise

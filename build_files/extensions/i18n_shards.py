@@ -17,6 +17,18 @@ from pathlib import Path
 
 from sphinx.util import logging
 
+from common.constants import (  # type: ignore[import-not-found]
+    DEFAULT_LANGUAGE,
+    ENV_FLAG_ON,
+    HTML_BUILDER_NAME,
+    LC_MESSAGES,
+    MO_SUFFIX,
+    RenderAppAttr,
+    SphinxEvent,
+)
+
+_MICROSECONDS_PER_SECOND = 1_000_000
+
 try:
     from sphinx.util.i18n import docname_to_domain
 except ImportError:
@@ -31,10 +43,32 @@ try:
     from sphinx.util.osutil import _last_modified_time
 except ImportError:
     def _last_modified_time(source):
-        return int(os.path.getmtime(source) * 1_000_000)
+        return int(os.path.getmtime(source) * _MICROSECONDS_PER_SECOND)
 
 
 logger = logging.getLogger(__name__)
+
+_MILLISECONDS_PER_SECOND = 1_000
+_RETIRED_SUFFIX = ".retired"        # render-proof marker: a published document no longer exists
+_ENCODE_ERRORS = "xmlcharrefreplace"
+_CONTEXT_ENCODING = "encoding"      # html-page-context keys
+_CONTEXT_BODY = "body"
+_INPUT_SIGNATURE = "input_signature"
+# Priorities: finish the render after every other build-finished listener; time
+# Sphinx's environment pickle from the last env-updated listener to the first
+# consistency check.
+_FINISH_PRIORITY = 999
+_LAST_PRIORITY = 10000
+_FIRST_PRIORITY = 0
+
+
+def _env_flag(name: str) -> bool:
+    return os.environ.get(name) == ENV_FLAG_ON
+
+
+def _is_translated(app) -> bool:
+    language = app.config.language
+    return bool(language) and language != DEFAULT_LANGUAGE
 
 
 def _locale_roots(app):
@@ -53,17 +87,16 @@ def _mo_paths_for_doc(app, docname):
         return
     domain = docname_to_domain(docname, app.config.gettext_compact)
     for locale_root in _locale_roots(app):
-        yield locale_root / language / "LC_MESSAGES" / (domain + ".mo")
+        yield locale_root / language / LC_MESSAGES / (domain + MO_SUFFIX)
 
 
 def _env_get_outdated(app, env, added, changed, removed):
     """Return docs whose generated shard `.mo` is newer than the doctree."""
-    if not getattr(app.builder, "use_message_catalog", True):
-        return []
-    if not app.config.language or app.config.language == "en":
+    uses_catalogs = getattr(app.builder, "use_message_catalog", True)
+    if not uses_catalogs or not _is_translated(app):
         return []
 
-    pending = getattr(app, "_translation_render_documents", None)
+    pending = getattr(app, RenderAppAttr.DOCUMENTS.value, None)
     if pending is not None:
         return sorted((set(pending) & env.found_docs) - set(removed))
 
@@ -76,7 +109,8 @@ def _env_get_outdated(app, env, added, changed, removed):
         for mo_path in _mo_paths_for_doc(app, docname):
             if not mo_path.is_file():
                 continue
-            if _last_modified_time(mo_path) > last_read:
+            is_newer_than_read = _last_modified_time(mo_path) > last_read
+            if is_newer_than_read:
                 outdated.append(docname)
                 break
 
@@ -109,9 +143,11 @@ def _source_event_outdated(app, env, added, changed, removed):
     included_docs = docs.copy()
     docs.update(doc for doc, included in env.included.items() if included & included_docs)
     for doc, dependencies in env.dependencies.items():
-        if doc in found and doc not in already and any(
-            os.path.normpath(srcdir / dependency) in paths for dependency in dependencies
-        ):
+        is_pending = doc in found and doc not in already
+        if not is_pending:
+            continue
+        has_changed_dependency = any(os.path.normpath(srcdir / dependency) in paths for dependency in dependencies)
+        if has_changed_dependency:
             docs.add(doc)
     return sorted((docs & found) - already)
 
@@ -131,8 +167,9 @@ def _record_page_writes(builder, directory, documents, reconciliation=None, frag
     positions = {doc: index for index, doc in enumerate(documents)}
 
     def handle_page(pagename, addctx, templatename="page.html", *, outfilename=None, event_arg=None):
-        selected = reconciliation is not None and pagename in reconciliation.selected_pages
-        if (pagename not in positions and not selected) or event_arg is None:
+        is_selected = reconciliation is not None and pagename in reconciliation.selected_pages
+        is_tracked = pagename in positions or is_selected
+        if not is_tracked or event_arg is None:
             return original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
 
         path = Path(outfilename) if outfilename else builder.get_output_path(pagename)
@@ -143,7 +180,7 @@ def _record_page_writes(builder, directory, documents, reconciliation=None, frag
         def capture(template, context):
             nonlocal expected
             html = render(template, context)
-            expected = html.encode(context["encoding"], errors="xmlcharrefreplace")
+            expected = html.encode(context[_CONTEXT_ENCODING], errors=_ENCODE_ERRORS)
             return html
 
         builder.templates.render = capture
@@ -151,18 +188,20 @@ def _record_page_writes(builder, directory, documents, reconciliation=None, frag
             original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
         finally:
             builder.templates.render = render
-        if expected is not None and _output_version(path) != before and path.read_bytes() == expected:
+        is_written = expected is not None and _output_version(path) != before
+        wrote_rendered_html = is_written and path.read_bytes() == expected
+        if wrote_rendered_html:
             if reconciliation is not None:
                 reconciliation.record_html(pagename, builder.get_output_path(pagename), expected)
             if pagename in positions:
                 if fragment is not None:
                     try:
-                        fragment.confirm_native_paragraph(event_arg, addctx.get('body'), expected)
+                        fragment.confirm_native_paragraph(event_arg, addctx.get(_CONTEXT_BODY), expected)
                     except Exception as exc:
                         logger.info('MIHR native paragraph proof unavailable: %s', exc)
                 if multi is not None:
                     try:
-                        multi.confirm(builder, pagename, event_arg, addctx.get('body'), expected)
+                        multi.confirm(builder, pagename, event_arg, addctx.get(_CONTEXT_BODY), expected)
                     except Exception as exc:
                         logger.info('MIHR native occurrence proof unavailable for %s: %s', pagename, exc)
                 if directory is not None:
@@ -180,7 +219,8 @@ def _write_translation_first(builder, document, reconciliation=None):
     def write_documents(documents):
         if reconciliation is not None:
             reconciliation.record_selection(documents)
-        if document in documents and len(documents) > 1:
+        precedes_others = document in documents and len(documents) > 1
+        if precedes_others:
             write({document})
             write(documents - {document})
         else:
@@ -202,66 +242,71 @@ def _start_render(app):
     if not (directory := os.environ.get(RENDER_PROOF_ENV)):
         return
     config = MultiLanguageBuildConfig.from_json(os.environ[ENV_BUILD_CONFIG])
-    code = app.config.language
-    if app.builder.name != "html" or not code or code == "en":
+    is_translated_html = app.builder.name == HTML_BUILDER_NAME and _is_translated(app)
+    if not is_translated_html:
         raise RuntimeError("Render acknowledgement requires a translated HTML builder")
-    cfg = ShardRunConfig.from_build_config(config, code)
+    cfg = ShardRunConfig.from_build_config(config, app.config.language)
     with ExitStack() as stack:
         stack.enter_context(render_lock(cfg))
         receipt, ticket = render_snapshot_locked(cfg)
-        if os.environ.get(PREWARMED_RENDER) == '1':
+        if _env_flag(PREWARMED_RENDER):
             from translations.compiler_receipt import input_signature
 
-            if receipt.get('input_signature') != input_signature(cfg.po_path):
+            is_po_compiled = receipt.get(_INPUT_SIGNATURE) == input_signature(cfg.po_path)
+            if not is_po_compiled:
                 raise RuntimeError('The compiled translation generation no longer matches the PO')
         directory = Path(directory)
         write_ticket(directory, ticket)
-        app._translation_render_documents = ticket.documents
+        setattr(app, RenderAppAttr.DOCUMENTS.value, ticket.documents)
         reconciliation = fragment = multi = None
-        if os.environ.get(MIHR_DURABLE_RENDER) == '1':
+        if _env_flag(MIHR_DURABLE_RENDER):
             if multidoc_enabled():
                 from translations.mihr_multi_proof import MultiDocumentProof
 
                 multi = reconciliation = MultiDocumentProof(app, cfg, directory, ticket, (receipt, ticket))
-                app._mihr_multi = multi
+                setattr(app, RenderAppAttr.MIHR_MULTI.value, multi)
             else:
                 from translations.mihr_reconciliation import ReconciliationProof
 
                 reconciliation = ReconciliationProof(app, cfg, directory, ticket)
-                if os.environ.get(ENV_MIHR_FRAGMENT) == '1':
+                if _env_flag(ENV_MIHR_FRAGMENT):
                     from translations.mihr_fragment import FragmentRender
 
                     fragment = FragmentRender(app, reconciliation)
-                    app._mihr_fragment = fragment
-            app._mihr_reconciliation = reconciliation
+                    setattr(app, RenderAppAttr.MIHR_FRAGMENT.value, fragment)
+            setattr(app, RenderAppAttr.MIHR_RECONCILIATION.value, reconciliation)
         if ticket.documents:
             _record_page_writes(app.builder, directory, ticket.documents, reconciliation, fragment, multi=multi)
         if multi is not None:
             _write_translation_first(app.builder, None, reconciliation)
-        elif len(ticket.documents) == 1 and (
-                reconciliation is not None or os.environ.get(PRIORITIZE_TRANSLATED_PAGE) == '1'):
-            _write_translation_first(app.builder, ticket.documents[0], reconciliation)
-        app._translation_render_lock = stack.pop_all()
+        else:
+            is_single_document = len(ticket.documents) == 1
+            puts_page_first = reconciliation is not None or _env_flag(PRIORITIZE_TRANSLATED_PAGE)
+            if is_single_document and puts_page_first:
+                _write_translation_first(app.builder, ticket.documents[0], reconciliation)
+        setattr(app, RenderAppAttr.LOCK.value, stack.pop_all())
 
 
 def _finish_render(app, exception):
     from translations.render_acknowledgement import PREWARMED_RENDER
 
-    prewarmed = os.environ.get(PREWARMED_RENDER) == '1'
-    stack = getattr(app, "_translation_render_lock", None)
+    prewarmed = _env_flag(PREWARMED_RENDER)
+    stack = getattr(app, RenderAppAttr.LOCK.value, None)
     try:
-        if exception is None and app.builder.name == "html":
+        is_finished_html = exception is None and app.builder.name == HTML_BUILDER_NAME
+        if is_finished_html:
             from translations.fragment_owners import publish
             from translations.render_acknowledgement import RENDER_PROOF_ENV
 
             publish(app)
             directory = os.environ.get(RENDER_PROOF_ENV)
-            documents = getattr(app, "_translation_render_documents", ())
+            documents = getattr(app, RenderAppAttr.DOCUMENTS.value, ())
             if directory:
                 for index, doc in enumerate(documents):
-                    if doc not in app.env.found_docs and not app.builder.get_output_path(doc).exists():
-                        (Path(directory) / f"{index}.retired").touch()
-            reconciliation = getattr(app, '_mihr_reconciliation', None)
+                    is_retired = doc not in app.env.found_docs and not app.builder.get_output_path(doc).exists()
+                    if is_retired:
+                        (Path(directory) / f"{index}{_RETIRED_SUFFIX}").touch()
+            reconciliation = getattr(app, RenderAppAttr.MIHR_RECONCILIATION.value, None)
             if reconciliation is not None and not prewarmed:
                 try:
                     reconciliation.finish(app)
@@ -271,7 +316,8 @@ def _finish_render(app, exception):
                     # the missing proof as a failed acknowledgement instead.
                     logger.info('MIHR document state proof unavailable: %s', exc)
     finally:
-        if stack is not None and not prewarmed:
+        owns_lock = stack is not None and not prewarmed
+        if owns_lock:
             stack.close()
 
 
@@ -288,7 +334,7 @@ def _environment_stamp(app):
 def _serialization_started(app, env):
     import time
 
-    app._environment_serialization = (time.perf_counter(), _environment_stamp(app))
+    setattr(app, RenderAppAttr.ENVIRONMENT_SERIALIZATION.value, (time.perf_counter(), _environment_stamp(app)))
 
 
 def _serialization_finished(app, env):
@@ -299,11 +345,12 @@ def _serialization_finished(app, env):
     """
     import time
 
-    started = getattr(app, '_environment_serialization', None)
+    started = getattr(app, RenderAppAttr.ENVIRONMENT_SERIALIZATION.value, None)
     after = _environment_stamp(app)
-    if started is None or after is None or after == started[1]:
+    wrote_pickle = started is not None and after is not None and after != started[1]
+    if not wrote_pickle:
         return
-    elapsed = (time.perf_counter() - started[0]) * 1000
+    elapsed = (time.perf_counter() - started[0]) * _MILLISECONDS_PER_SECOND
     logger.info('Environment serialization %s: %.1f ms, %d bytes', app.config.language, elapsed, after[1])
 
 
@@ -311,14 +358,14 @@ def setup(app):
     from translations.mihr_fragment import CaptureFragmentSource
 
     app.add_transform(CaptureFragmentSource)
-    app.connect("builder-inited", _start_render)
-    app.connect("env-get-outdated", _env_get_outdated)
-    app.connect("env-get-outdated", _source_event_outdated)
-    app.connect("build-finished", _finish_render, priority=999)
+    app.connect(SphinxEvent.BUILDER_INITED, _start_render)
+    app.connect(SphinxEvent.ENV_GET_OUTDATED, _env_get_outdated)
+    app.connect(SphinxEvent.ENV_GET_OUTDATED, _source_event_outdated)
+    app.connect(SphinxEvent.BUILD_FINISHED, _finish_render, priority=_FINISH_PRIORITY)
     # Last env-updated listener to first consistency check: Sphinx pickles
     # the environment in between (owner 17:19 UTC measurement).
-    app.connect("env-updated", _serialization_started, priority=10000)
-    app.connect("env-check-consistency", _serialization_finished, priority=0)
+    app.connect(SphinxEvent.ENV_UPDATED, _serialization_started, priority=_LAST_PRIORITY)
+    app.connect(SphinxEvent.ENV_CHECK_CONSISTENCY, _serialization_finished, priority=_FIRST_PRIORITY)
     return {
         "version": "1.0",
         "parallel_read_safe": True,

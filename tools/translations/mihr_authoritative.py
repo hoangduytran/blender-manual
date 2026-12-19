@@ -1,6 +1,7 @@
 """Reconcile one qualified translation paragraph without a native page build."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from enum import StrEnum
 import io
 import json
 import os
@@ -20,97 +21,176 @@ from translations.mihr_parse import translated_paragraph, translating
 from sphinx.util.docutils import LoggingReporter
 from sphinx.util.i18n import format_date
 
+from common.constants import ManualExtension, RepeatableEnv
 from common.durability import sync_fd
 from translations.compiler_receipt import fsync_directory, safe_slug
+from translations.mihr_keys import (
+    MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, BaseKey, SearchIndexKey, FileVersion, InputKey, NativeBaseline, OutputKey,
+    ProofKey, TimingMetric, elapsed_ms,
+)
 from translations.mihr_reconciliation import _inputs, _source_names, source_versions, _version
 
 
-NATIVE_INDEX = 'searchindex.js'
-_DOCUMENT_EXTENSION = 'shared_stage6_document_preview'
-# Only the extensions used by the qualified managed Manual, plus native fixtures.
-_EXTENSIONS = {
-    '404', 'icons', 'i18n_shards', 'peertube', 'reference', 'search_index_builder',
-    'repeatable_builder', 'shared_assets', 'kbd_fix', 'sphinx.ext.mathjax',
-    'sphinx.ext.todo', 'sphinx.ext.intersphinx', 'sphinx_copybutton',
-    # Sphinx retains these registration names for compatibility with existing environments.
-    'shared_manual_guard_preview', 'shared_stage5d_guard_preview', _DOCUMENT_EXTENSION,
-    # Set up by search_index_builder in the Manual; named directly by fixtures
-    # whose native oracle must be the clean-build index.
-    'native_index_entries',
-}
+class _PreviewExtension(StrEnum):
+    """Shared-asset preview extensions; Sphinx retains these registration names for existing environments."""
+
+    MANUAL_GUARD = 'shared_manual_guard_preview'
+    STAGE5D_GUARD = 'shared_stage5d_guard_preview'
+    DOCUMENT = 'shared_stage6_document_preview'
+
+
+class _SphinxExtension(StrEnum):
+    """The Sphinx and third-party extensions the qualified Manual uses."""
+
+    MATHJAX = 'sphinx.ext.mathjax'
+    TODO = 'sphinx.ext.todo'
+    INTERSPHINX = 'sphinx.ext.intersphinx'
+    COPYBUTTON = 'sphinx_copybutton'
+
+
+# Only the extensions used by the qualified managed Manual, plus native fixtures
+# (``native_index_entries`` is set up by search_index_builder in the Manual and
+# named directly by fixtures whose native oracle must be the clean-build index).
+_EXTENSIONS = frozenset({*ManualExtension, *_SphinxExtension, *_PreviewExtension})
 _MANAGED_LISTENERS = {
     'resources.legacy_sphinx_hook', 'resources.managed_sphinx_hook', 'resources.urls',
     'livehtml.sphinx_documents', 'incremental_build.document_removals',
 }
-_VERSION = 1
+# Top-level modules whose event listeners are native Sphinx or a supported theme.
+_NATIVE_LISTENER_PACKAGES = frozenset({'sphinx', 'sphinxcontrib', 'furo', 'alabaster'})
+_SUPPORTED_THEMES = frozenset({'furo', 'basic'})
+# The events whose listeners must all be native or managed for a direct render.
+_CHECKED_EVENTS = ('source-read', 'include-read', 'doctree-read', 'env-purge-doc', 'env-updated',
+                   'env-get-updated', 'doctree-resolved', 'html-page-context', 'build-finished')
+# The only last-updated format whose rendering a page can be bound to.
+_STABLE_DATE_FORMAT = '%Y-%m-%d'
+_LAST_UPDATED = 'last_updated'
+# Page metadata that keeps a page's body out of the search index.
+_NO_SEARCH_METADATA = frozenset({'no-search', 'nosearch'})
+# The term maps an ``IndexBuilder`` aliases from the environment.
+_INDEXER_MAPS = ('_titles', '_filenames', '_mapping', '_title_mapping', '_all_titles', '_index_entries')
+_HTML_SUFFIX = '.html'
 
 
 def _footer(app):
     fmt = app.config.html_last_updated_fmt
     if fmt is None:
         return None
-    if fmt != '%Y-%m-%d':
+    if fmt != _STABLE_DATE_FORMAT:
         raise ValueError('MIHR document freshness requires a stable native date format')
     return format_date(fmt, language=app.config.language, local_time=not app.config.html_last_updated_use_utc)
 
 
-def _supported(app):
-    if (not set(app.config.extensions) <= _EXTENSIONS or app.config.html_theme not in {'furo', 'basic'}
-            or app.env.reread_always or app.builder.searchindex_filename != NATIVE_INDEX):
-        return False
-    native_modules = {'sphinx', 'sphinxcontrib', 'furo', 'alabaster'}
-    native_modules.update(extension.partition('.')[0] for extension in _EXTENSIONS)
-    if _DOCUMENT_EXTENSION in app.config.extensions:
-        from incremental_build.document_removals import ADDITIONS_JOURNAL, _read_journal, read
+def _has_pending_document_changes(app) -> bool:
+    """Whether the document-removal extension still has a removal or an addition to publish."""
+    from incremental_build.document_removals import ADDITIONS_JOURNAL, _read_journal, read
 
-        if read(app) or _read_journal(app, ADDITIONS_JOURNAL, []) != []:
-            return False
-    events = ('source-read', 'include-read', 'doctree-read', 'env-purge-doc', 'env-updated',
-              'env-get-updated', 'doctree-resolved', 'html-page-context', 'build-finished')
-    for event in events:
+    has_removals = bool(read(app))
+    has_additions = _read_journal(app, ADDITIONS_JOURNAL, []) != []
+    return has_removals or has_additions
+
+
+def _listeners_are_native_or_managed(app) -> bool:
+    """Whether every listener of the checked events is native Sphinx, a supported extension or managed."""
+    native_packages = _NATIVE_LISTENER_PACKAGES | {extension.partition('.')[0] for extension in _EXTENSIONS}
+    for event in _CHECKED_EVENTS:
         for listener in app.events.listeners.get(event, ()):
             module = getattr(listener.handler, '__module__', '') or ''
-            if module not in _MANAGED_LISTENERS and module.partition('.')[0] not in native_modules:
+            is_managed = module in _MANAGED_LISTENERS
+            is_native = module.partition('.')[0] in native_packages
+            if not (is_managed or is_native):
                 return False
     return True
 
 
+def _supported(app):
+    # In order, as each check is only defined when the previous ones hold
+    # (a non-HTML builder has no ``searchindex_filename``).
+    has_only_known_extensions = set(app.config.extensions) <= _EXTENSIONS
+    if not has_only_known_extensions:
+        return False
+    uses_supported_theme = app.config.html_theme in _SUPPORTED_THEMES
+    rereads_always = bool(app.env.reread_always)
+    if not uses_supported_theme or rereads_always:
+        return False
+    uses_native_index = app.builder.searchindex_filename == NATIVE_INDEX
+    if not uses_native_index:
+        return False
+    has_document_extension = _PreviewExtension.DOCUMENT in app.config.extensions
+    if has_document_extension and _has_pending_document_changes(app):
+        return False
+    return _listeners_are_native_or_managed(app)
+
+
+def has_repeat_extension(app) -> bool:
+    """Whether the REPEAT extension is loaded (it then extracts records on translated HTML builds)."""
+    return ManualExtension.REPEATABLE_BUILDER in app.extensions
+
+
+def repeat_qa_enabled(app) -> bool:
+    """Whether the REPEAT extension is loaded and writes its QA catalogue (``is_check_repeatable``)."""
+    return has_repeat_extension(app) and bool(app.config.is_check_repeatable)
+
+
 def qa_artifacts(app):
     """The REPEAT catalogue a native render wrote, which a MIHR baseline is bound to."""
-    if 'repeatable_builder' in app.extensions and app.config.is_check_repeatable:
+    if repeat_qa_enabled(app):
         return (app.config.repeatable_po_filename,)
     return ()
 
 
+def _qa_versions(app, out: Path) -> dict:
+    return {name: _version(out / name) for name in qa_artifacts(app)}
+
+
+def _index_version(app, out: Path):
+    return _version(out / NATIVE_INDEX) if app.builder.search else None
+
+
 def native_baseline(app, dependent_html):
-    """Bind direct reconciliation to the files verified by a native render."""
+    """Bind direct reconciliation to the files verified by a native render (its JSON form)."""
     out = Path(app.outdir)
     try:
         if not _supported(app):
             return None
         footer = _footer(app)
-        if footer != app.builder.globalcontext.get('last_updated'):
+        if footer != app.builder.globalcontext.get(_LAST_UPDATED):
             return None
-        artifacts = {name: _version(out / name) for name in qa_artifacts(app)}
-        index = _version(out / NATIVE_INDEX) if app.builder.search else None
-        return {'version': _VERSION, 'footer': footer, 'dependent_html': dependent_html,
-                'index': index, 'qa': artifacts}
+        baseline = NativeBaseline(footer=footer, dependent_html=dependent_html,
+                                  index=_index_version(app, out), qa=_qa_versions(app, out))
+        return baseline.to_dict()
     except (OSError, RuntimeError, ValueError):
         return None
 
 
-def _baseline_current(app, baseline):
-    if not isinstance(baseline, dict) or baseline.get('version') != _VERSION:
+def _read_baseline(stored) -> NativeBaseline | None:
+    """The stored native baseline, or ``None`` when *stored* is not a current one."""
+    try:
+        return NativeBaseline.from_dict(stored)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _baseline_current(app, stored):
+    baseline = _read_baseline(stored)
+    if baseline is None:
         return False
     out = Path(app.outdir)
+    dependents = baseline.dependent_html
+    has_valid_dependents = isinstance(dependents, dict) and all(safe_slug(doc) for doc in dependents)
+    if not has_valid_dependents:
+        return False
     try:
-        dependents = baseline['dependent_html']
-        if not isinstance(dependents, dict) or not all(safe_slug(doc) for doc in dependents):
+        if not _supported(app):
             return False
-        return (_supported(app) and baseline['footer'] == _footer(app)
-                and dependents == {doc: _version(out / (doc + '.html')) for doc in dependents}
-                and baseline['qa'] == {name: _version(out / name) for name in qa_artifacts(app)}
-                and baseline['index'] == (_version(out / NATIVE_INDEX) if app.builder.search else None))
+        if baseline.footer != _footer(app):
+            return False
+        current_dependents = {doc: _version(out / (doc + _HTML_SUFFIX)) for doc in dependents}
+        if dependents != current_dependents:
+            return False
+        if baseline.qa != _qa_versions(app, out):
+            return False
+        return baseline.index == _index_version(app, out)
     except (OSError, KeyError, RuntimeError, ValueError):
         return False
 
@@ -157,11 +237,11 @@ def _index_terms(app, doc, tree, frozen):
     indexer = IndexBuilder(env, app.config.html_search_language or app.config.language,
                            app.config.html_search_options, app.config.html_search_scorer)
     _shared_stems(indexer.lang)
-    if frozen['envversion'] != indexer._env_version:
+    if frozen[SearchIndexKey.ENV_VERSION] != indexer._env_version:
         raise ValueError('Native search inventory version changed')
     # The constructor aliases the environment's maps. This local collector
     # needs just one document and must never persist its postings in env.
-    for field in ('_titles', '_filenames', '_mapping', '_title_mapping', '_all_titles', '_index_entries'):
+    for field in _INDEXER_MAPS:
         setattr(indexer, field, {})
     # The caller has already serialized the read form. Resolve this same tree
     # in memory to avoid deserializing a second copy for native search.
@@ -169,26 +249,32 @@ def _index_terms(app, doc, tree, frozen):
     tree.reporter = LoggingReporter(str(env.doc2path(doc)))
     resolved = env.get_and_resolve_doctree(doc, builder, tags=builder.tags, doctree=tree)
     title = env.longtitles[doc].astext()
-    indexed = new_document('') if {'no-search', 'nosearch'} & env.metadata.get(doc, {}).keys() else resolved
+    is_unsearchable = bool(_NO_SEARCH_METADATA & env.metadata.get(doc, {}).keys())
+    indexed = new_document('') if is_unsearchable else resolved
     indexer.feed(doc, env.doc2path(doc, base=False), title if indexed is resolved else '', indexed)
     return indexer.get_terms({doc: 0})
+
+
+def _posting_holds(offsets, position) -> bool:
+    """Whether a search-index posting (one position or a list of them) names *position*."""
+    return offsets == position or (isinstance(offsets, list) and position in offsets)
 
 
 def _index_data(app, doc, tree, stream):
     """Replace only the changed document's native body terms."""
     frozen = js_index.load(stream)
-    position = frozen['docnames'].index(doc)
+    position = frozen[SearchIndexKey.DOCNAMES].index(doc)
     terms, title_terms = _index_terms(app, doc, tree, frozen)
-    prior_titles = {term for term, offsets in frozen['titleterms'].items()
-                    if offsets == position or isinstance(offsets, list) and position in offsets}
+    prior_titles = {term for term, offsets in frozen[SearchIndexKey.TITLE_TERMS].items() if _posting_holds(offsets, position)}
     if prior_titles != title_terms.keys():
         raise ValueError('Direct MIHR would change native search title terms')
 
-    body_terms = frozen['terms']
+    body_terms = frozen[SearchIndexKey.TERMS]
     changed = False
     # A word no page holds any more is removed, as in a clean build (native
     # incremental Sphinx leaves ``[]``; ``native_index_entries`` drops it).
-    for term in [term for term, offsets in body_terms.items() if offsets == position and term not in terms]:
+    only_here = [term for term, offsets in body_terms.items() if offsets == position and term not in terms]
+    for term in only_here:
         del body_terms[term]
         changed = True
     for term, offsets in body_terms.items():
@@ -200,7 +286,8 @@ def _index_data(app, doc, tree, stream):
             changed = True
     for term in terms:
         offsets = body_terms.get(term)
-        if offsets is None or offsets == []:
+        is_unposted = offsets is None or offsets == []
+        if is_unposted:
             body_terms[term] = position
             changed = True
         elif isinstance(offsets, list):
@@ -217,7 +304,7 @@ def _write_owned(path, before, write):
     """Atomically replace an owned output whose old version is known."""
     if _version(path) != before:
         raise RuntimeError(f'MIHR output changed while preparing {path}')
-    mode = path.stat().st_mode & 0o777
+    mode = path.stat().st_mode & PERMISSION_BITS
     with NamedTemporaryFile(dir=path.parent, prefix='.' + path.name + '.', delete=False) as target:
         stage = Path(target.name)
         try:
@@ -260,15 +347,16 @@ def repeat_unchanged(app, doc: str, tree) -> bool:
     nothing to compare on any other. A page found unchanged is remembered for
     :func:`verified_repeat`.
     """
-    if 'repeatable_builder' not in app.extensions:
+    if not has_repeat_extension(app):
         return True
     from _doctree_extract import is_html_builder, is_translated_language
     from repeatable_builder import _build_context, extract_repeatable_records
 
-    if not (is_html_builder(app) and is_translated_language(app.config.language)):
+    keeps_repeat_records = is_html_builder(app) and is_translated_language(app.config.language)
+    if not keeps_repeat_records:
         return True
     records = extract_repeatable_records(tree, _build_context(app, doc))
-    if records != app.env.repeatable_records.get(doc):
+    if records != getattr(app.env, RepeatableEnv.RECORDS.value).get(doc):
         return False
     with _VERIFIED_REPEAT_LOCK:
         _VERIFIED_REPEAT.setdefault(app, {})[doc] = records
@@ -284,7 +372,7 @@ def verified_repeat(app, docs) -> dict | None:
     Each check is used once: the entries are removed here, so a later
     commit in the same process needs its own check.
     """
-    if getattr(app.env, 'repeatable_records', None) is None:
+    if getattr(app.env, RepeatableEnv.RECORDS.value, None) is None:
         return None
     with _VERIFIED_REPEAT_LOCK:
         verified = _VERIFIED_REPEAT.get(app, {})
@@ -308,23 +396,47 @@ def gains_reading_hint(node):
     return _has_marker(probe)
 
 
+def _read_after(version, read_time: int) -> bool:
+    """Whether a file version was written after *read_time* (microseconds, as ``env.all_docs``)."""
+    return FileVersion(*version).mtime_ns // NS_PER_US > read_time
+
+
+def _proof_still_current(app, proof, after, direct) -> bool:
+    """Whether inputs, sources, published files and the baseline are still the ones just written.
+
+    Checked in turn: a later check may raise when an earlier one already failed.
+    """
+    if proof.inputs != _inputs(proof.cfg, proof.ticket):
+        return False
+    if proof.sources != source_versions(proof.cfg.srcdir, _source_names(app, proof.cfg, proof.doc)):
+        return False
+    if after != {key: _version(path) for key, path in proof.outputs.items()}:
+        return False
+    return _baseline_current(app, direct)
+
 
 def reconcile_fragment(app, fragment, directory):
     """Complete document-owned artifacts while the compiler ticket is pending."""
     start = time.perf_counter()
     cpu = time.process_time()
-    baseline = (fragment.base or {}).get('direct')
+    stored_baseline = (fragment.base or {}).get(BaseKey.DIRECT)
     proof, env = fragment.proof, app.env
-    if proof.doc == app.config.root_doc or not _baseline_current(app, baseline):
+    is_root_document = proof.doc == app.config.root_doc
+    if is_root_document or not _baseline_current(app, stored_baseline):
         return False
+    baseline = NativeBaseline.from_dict(stored_baseline)
     update = fragment.prepare_authoritative()
     if update is None or not _replace_leaves(app, update, fragment.source, proof.doc):
         return False
-    read_time = time.time_ns() // 1_000
-    if any(version[3] // 1_000 > read_time for version in (*proof.sources.values(), proof.inputs['mo'])):
+    read_time = time.time_ns() // NS_PER_US
+    has_newer_input = any(_read_after(version, read_time)
+                          for version in (*proof.sources.values(), proof.inputs[InputKey.MO]))
+    if has_newer_input:
         return False
-    if 'repeatable_builder' in app.extensions and any(gains_reading_hint(node) for node, _ in update.replacements):
-        return False
+    if has_repeat_extension(app):
+        adds_reading_hint = any(gains_reading_hint(node) for node, _ in update.replacements)
+        if adds_reading_hint:
+            return False
     if not repeat_unchanged(app, proof.doc, update.doctree):
         return False
     if not fragment.publish_page(update.body):
@@ -336,56 +448,55 @@ def reconcile_fragment(app, fragment, directory):
     doctree_bytes = doctree_stream.getvalue()
     # Native Find publication is independent. Keep Sphinx's shipped search
     # index coherent as well, by recalculating only this document's body terms.
-    after = {'html': fragment.published[0]}
+    after = {OutputKey.HTML.value: fragment.published[0]}
     index = index_data = None
     index_path = Path(app.outdir) / NATIVE_INDEX
-    if baseline['index'] is not None:
+    if baseline.index is not None:
         with index_path.open(encoding='utf-8') as stream:
             index_data = _index_data(app, proof.doc, update.doctree, stream)
-        index = baseline['index'] if index_data is None else _write_owned(
-            index_path, baseline['index'], lambda out: out.write(index_data))
+        index = baseline.index if index_data is None else _write_owned(
+            index_path, baseline.index, lambda out: out.write(index_data))
     index_ready = time.perf_counter()
-    after['doctree'] = _write_owned(proof.outputs['doctree'], proof.before['doctree'],
-                                    lambda out: out.write(doctree_bytes))
+    after[OutputKey.DOCTREE.value] = _write_owned(proof.outputs[OutputKey.DOCTREE], proof.before[OutputKey.DOCTREE],
+                                                  lambda out: out.write(doctree_bytes))
     env.all_docs[proof.doc] = read_time
     env._pickled_doctree_cache.pop(proof.doc, None)
     env._write_doc_doctree_cache.pop(proof.doc, None)
-    env.__dict__.pop('master_doctree', None)
+    env.__dict__.pop(MASTER_DOCTREE_CACHE, None)
     env_started = time.perf_counter()
-    after['environment'] = _write_owned(proof.outputs['environment'], proof.before['environment'],
-                                        lambda out: pickle.dump(env, out, pickle.HIGHEST_PROTOCOL))
+    after[OutputKey.ENVIRONMENT.value] = _write_owned(
+        proof.outputs[OutputKey.ENVIRONMENT], proof.before[OutputKey.ENVIRONMENT],
+        lambda out: pickle.dump(env, out, pickle.HIGHEST_PROTOCOL))
     env_ready = time.perf_counter()
 
     for parent in {path.parent for path in proof.outputs.values()} | {index_path.parent}:
         fsync_directory(parent)
-    direct = {**baseline, 'index': index}
-    if (proof.inputs != _inputs(proof.cfg, proof.ticket)
-            or proof.sources != source_versions(proof.cfg.srcdir, _source_names(app, proof.cfg, proof.doc))
-            or after != {key: _version(path) for key, path in proof.outputs.items()}
-            or not _baseline_current(app, direct)):
+    direct = replace(baseline, index=index).to_dict()
+    if not _proof_still_current(app, proof, after, direct):
         raise RuntimeError('Inputs or durable files changed during authoritative MIHR')
     proof.file.write_text(json.dumps({
-        'ticket': asdict(proof.ticket), 'inputs': proof.inputs, 'sources': proof.sources,
-        'outputs': after, 'dependent_html': baseline['dependent_html'],
-        'native_index': index, 'qa': baseline['qa'],
-        'fragment_base': fragment.seed(after, direct=direct, authoritative=True, paragraphs=update.paragraphs),
+        ProofKey.TICKET: asdict(proof.ticket), ProofKey.INPUTS: proof.inputs, ProofKey.SOURCES: proof.sources,
+        ProofKey.OUTPUTS: after, ProofKey.DEPENDENT_HTML: baseline.dependent_html,
+        ProofKey.NATIVE_INDEX: index, ProofKey.QA: baseline.qa,
+        ProofKey.FRAGMENT_BASE: fragment.seed(after, direct=direct, authoritative=True,
+                                              paragraphs=update.paragraphs),
     }), encoding='utf-8')
     (directory / '0').touch()
     finished = time.perf_counter()
     usage = resource.getrusage(resource.RUSAGE_SELF)
     print('MIHR authoritative timings ' + json.dumps({
-        'fragment_count': len(update.replacements),
-        'node_update_count': len(update.replacements),
-        'html_publication_count': 1,
-        'doctree_write_count': 1,
-        'environment_serialization_count': 1,
-        'native_index_update_count': int(index_data is not None),
-        'prepare_and_publish_ms': round((html_ready - start) * 1000, 1),
-        'doctree_preparation_and_native_search_ms': round((index_ready - html_ready) * 1000, 1),
-        'doctree_write_ms': round((env_started - index_ready) * 1000, 1),
-        'environment_ms': round((env_ready - env_started) * 1000, 1),
-        'verify_ms': round((finished - env_ready) * 1000, 1),
-        'cpu_ms': round((time.process_time() - cpu) * 1000, 1),
-        'peak_rss_os_units': usage.ru_maxrss,
+        TimingMetric.FRAGMENT_COUNT: len(update.replacements),
+        TimingMetric.NODE_UPDATE_COUNT: len(update.replacements),
+        TimingMetric.HTML_PUBLICATION_COUNT: 1,
+        TimingMetric.DOCTREE_WRITE_COUNT: 1,
+        TimingMetric.ENVIRONMENT_SERIALIZATION_COUNT: 1,
+        TimingMetric.NATIVE_INDEX_UPDATE_COUNT: int(index_data is not None),
+        TimingMetric.PREPARE_AND_PUBLISH_MS: elapsed_ms(html_ready - start),
+        TimingMetric.DOCTREE_PREPARATION_AND_NATIVE_SEARCH_MS: elapsed_ms(index_ready - html_ready),
+        TimingMetric.DOCTREE_WRITE_MS: elapsed_ms(env_started - index_ready),
+        TimingMetric.ENVIRONMENT_MS: elapsed_ms(env_ready - env_started),
+        TimingMetric.VERIFY_MS: elapsed_ms(finished - env_ready),
+        TimingMetric.CPU_MS: elapsed_ms(time.process_time() - cpu),
+        TimingMetric.PEAK_RSS_OS_UNITS: usage.ru_maxrss,
     }), flush=True)
     return True

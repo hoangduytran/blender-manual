@@ -125,7 +125,7 @@ def test_another_codec_schema_is_encoded_again(workspace, monkeypatch):
     store, native = workspace('vi', {'one': 1, 'two': 2}, records())
     store.bootstrap(native)
     import repeatable_json
-    monkeypatch.setattr(repeatable_json, 'SCHEMA', repeatable_json.SCHEMA + 1)
+    monkeypatch.setattr(repeatable_json, 'REPEAT_JSON_SCHEMA_VERSION', repeatable_json.REPEAT_JSON_SCHEMA_VERSION + 1)
     store, native = workspace('vi', {'one': 1, 'two': 2}, records())
     store.bootstrap(native)
     assert store.work['repeat_encoded'] == 2 and store.work['repeat_reused'] == 0
