@@ -1,0 +1,8 @@
+SURVIVED B2 drop other-language records | 315 passed, 1 skipped, 5 subtests passed in 15.07s | 
+SURVIVED B4 removed image keeps record | 315 passed, 1 skipped, 5 subtests passed in 15.09s | 
+SURVIVED B5 no suffix-less ancestor | 315 passed, 1 skipped, 5 subtests passed in 15.20s | 
+SURVIVED B6 directory event not expanded | 315 passed, 1 skipped, 5 subtests passed in 13.85s | 
+SURVIVED B10 STATIC_PUBLICATION wrong | 315 passed, 1 skipped, 5 subtests passed in 14.02s | 
+SURVIVED B11 launcher keeps unresolved build root | 315 passed, 1 skipped, 5 subtests passed in 14.73s | 
+SURVIVED B13 published_images ignored | 315 passed, 1 skipped, 5 subtests passed in 13.91s | 
+SURVIVED B14 startup changes empty | 315 passed, 1 skipped, 5 subtests passed in 13.76s | 

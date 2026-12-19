@@ -1,0 +1,2 @@
+pyright errors, 10 changed production files: a986a089f 46 -> C5a+fixes 45
+GONE 1 ('tools/livehtml/watcher.py', '"parts" is not a known attribute of "None" (reportOptionalMemberAccess)')

@@ -1,0 +1,4 @@
+KILLED | alias import + shutil.copyfile in watcher | 1 failed, 1 passed in 0.82s | tests/resources/test_image_geometry.py::SingleWriterTests::test_every_reference_to_the_record_is_a_reviewed_site
+KILLED | variable-bound path + os.remove in managed_command | 1 failed, 1 passed in 0.82s | tests/resources/test_image_geometry.py::SingleWriterTests::test_every_reference_to_the_record_is_a_reviewed_site
+KILLED | loop over ROOT_RECORDS deleting in warm_start | 1 failed, 1 passed in 0.82s | tests/resources/test_image_geometry.py::SingleWriterTests::test_every_reference_to_the_record_is_a_reviewed_site
+KILLED | file-name literal in prepared_tree | 1 failed, 1 passed in 0.82s | tests/resources/test_image_geometry.py::SingleWriterTests::test_every_reference_to_the_record_is_a_reviewed_site

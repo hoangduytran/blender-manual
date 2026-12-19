@@ -1,0 +1,10 @@
+FAILS (good) | warm reuse: signature check | 1 failed in 0.21s
+FAILS (good) | HEAD manifest read unchanged: persisted format | 1 failed in 0.33s
+FAILS (good) | single-language shared-key filter | 1 failed in 0.34s
+FAILS (good) | unreadable header (None) is a change: image_delta | 1 failed in 0.16s
+FAILS (good) | unreadable header (None) is a change: affected_documents | 1 failed in 0.17s
+FAILS (good) | watcher commits geometry (patch target livehtml.watcher.save_geometry_changes) | 1 failed in 0.25s
+FAILS (good) | report check: Sphinx build count | 1 failed in 0.16s
+FAILS (good) | reload languages: locale event paths | 1 failed in 0.15s
+FAILS (good) | reload marker link refusal | 1 failed in 0.21s
+FAILS (good) | architecture: planted resources -> watcher import | 2 failed, 27 passed in 7.19s

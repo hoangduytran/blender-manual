@@ -1,0 +1,8 @@
+SURVIVED M2 drop other-language records (geometry_snapshot) | 1402 passed, 2 skipped, 24 warnings, 32 subtests passed in 213.78s (0:03:33) | 
+SURVIVED M4 removed image keeps record (save_geometry_changes) | 1402 passed, 2 skipped, 24 warnings, 32 subtests passed in 217.18s (0:03:37) | 
+SURVIVED M5 no suffix-less ancestor (touches_any) | 1402 passed, 2 skipped, 24 warnings, 32 subtests passed in 221.79s (0:03:41) | 
+SURVIVED M6 directory event not expanded (save_geometry_changes) | 1402 passed, 2 skipped, 24 warnings, 32 subtests passed in 236.71s (0:03:56) | 
+SURVIVED M10 STATIC_PUBLICATION wrong | 1402 passed, 2 skipped, 24 warnings, 32 subtests passed in 226.08s (0:03:46) | 
+SURVIVED M11 launcher keeps unresolved build root | 1402 passed, 2 skipped, 24 warnings, 32 subtests passed in 219.40s (0:03:39) | 
+SURVIVED M13 published_images ignored (image_delta) | 1402 passed, 2 skipped, 24 warnings, 32 subtests passed in 214.93s (0:03:34) | 
+SURVIVED M14 startup changes empty (startup_geometry) | 1402 passed, 2 skipped, 24 warnings, 32 subtests passed in 217.46s (0:03:37) | 

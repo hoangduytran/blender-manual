@@ -1,0 +1,3 @@
+new->old: old warm run keeps new record bytes: True mtime unchanged: True
+same decoded state/startup output: True
+cold write byte-identical old vs new: True 1333

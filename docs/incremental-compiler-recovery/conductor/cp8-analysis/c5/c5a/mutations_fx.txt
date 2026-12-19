@@ -1,0 +1,16 @@
+KILLED M2 drop other-language records | 1 failed, 166 passed in 12.51s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_records_of_languages_outside_the_build_are_kept
+KILLED M4 removed image keeps record | 1 failed, 160 passed in 12.51s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_a_removed_override_loses_its_record
+KILLED M5 no suffix-less ancestor | 1 failed, 161 passed in 12.32s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_a_renamed_parent_directory_removes_its_overrides
+KILLED M6 directory event not expanded | 1 failed, 158 passed in 11.97s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_a_directory_event_records_every_image_of_its_owner_again
+KILLED M10 STATIC_PUBLICATION wrong | 1 failed, 68 passed in 7.63s | FAILED tests/resources/test_prepared_tree.py::IndependentResourcesTests::test_targeted_shared_css_and_js_respect_local_overrides
+KILLED M11 launcher keeps unresolved build root | 1 failed, 86 passed in 7.60s | FAILED tests/resources/test_managed_command.py::IntegrationTests::test_managed_live_resolves_its_build_root_as_resources
+KILLED M13 published_images ignored | 1 failed, 159 passed in 12.19s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_a_published_refresh_compares_the_published_bytes
+KILLED M14 startup changes empty | 1 failed, 179 passed in 12.17s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_startup_after_an_offline_image_edit_renders_the_referencing_documents
+KILLED P1 keep_shared ignored | 1 failed, 95 passed in 7.28s | FAILED tests/resources/test_managed_command.py::IntegrationTests::test_single_language_build_keeps_the_shared_geometry_record
+KILLED P2 no JSON normalisation | 1 failed, 162 passed in 12.15s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_an_unchanged_record_is_not_rewritten
+KILLED P3 managed_command passes keep_shared=False | 1 failed, 95 passed in 7.52s | FAILED tests/resources/test_managed_command.py::IntegrationTests::test_single_language_build_keeps_the_shared_geometry_record
+KILLED G1 planted writer via variable (guard blind spot, expected to survive) | 1 failed, 95 passed in 7.49s | FAILED tests/resources/test_managed_command.py::IntegrationTests::test_single_language_build_keeps_the_shared_geometry_record
+SURVIVED G2 planted writer via aliased name | 335 passed, 1 skipped, 5 subtests passed in 12.50s | 
+SURVIVED G3 planted shutil.copy writer | 335 passed, 1 skipped, 5 subtests passed in 12.62s | 
+KILLED G4 planted writer in a loop over names | 1 failed, 95 passed in 7.21s | FAILED tests/resources/test_managed_command.py::IntegrationTests::test_single_language_build_keeps_the_shared_geometry_record
+KILLED G0 planted direct writer (control, must be killed) | 1 failed, 81 passed in 7.82s | FAILED tests/resources/test_image_geometry.py::SingleWriterTests::test_only_publish_geometry_writes_the_record

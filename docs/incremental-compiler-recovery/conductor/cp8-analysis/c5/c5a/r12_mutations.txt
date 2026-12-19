@@ -1,0 +1,3 @@
+KILLED | R12-1 planted second writer in watcher | 1 failed, 334 passed, 1 skipped, 5 subtests passed in 13.79s | tests/resources/test_image_geometry.py::SingleWriterTests::test_only_publish_geometry_writes_the_record
+KILLED | R12-1 keep_shared rule disabled | 1 failed, 334 passed, 1 skipped, 5 subtests passed in 13.91s | tests/resources/test_managed_command.py::IntegrationTests::test_single_language_build_keeps_the_shared_geometry_record
+KILLED | R12-2 normalisation removed (unchanged record rewritten) | 1 failed, 334 passed, 1 skipped, 5 subtests passed in 12.95s | tests/resources/test_image_geometry.py::GeometryTests::test_an_unchanged_record_is_not_rewritten

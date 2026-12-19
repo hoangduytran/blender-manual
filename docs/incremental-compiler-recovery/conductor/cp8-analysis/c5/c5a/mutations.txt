@@ -1,0 +1,16 @@
+KILLED M1 None-not-a-change (image_delta) | 1 failed, 178 passed in 16.52s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_unreadable_header_is_always_a_change
+SURVIVED M2 drop other-language records (geometry_snapshot) | 322 passed, 1 skipped, 5 subtests passed in 15.53s | 
+KILLED M3 override never shadows shared (affected_documents) | 1 failed, 317 passed, 1 skipped, 5 subtests passed in 15.49s | FAILED tests/livehtml/test_watcher.py::Stage6Tests::test_override_lifecycle_only_one_link_and_no_build_same_size
+SURVIVED M4 removed image keeps record (save_geometry_changes) | 322 passed, 1 skipped, 5 subtests passed in 13.27s | 
+SURVIVED M5 no suffix-less ancestor (touches_any) | 322 passed, 1 skipped, 5 subtests passed in 18.24s | 
+SURVIVED M6 directory event not expanded (save_geometry_changes) | 322 passed, 1 skipped, 5 subtests passed in 14.24s | 
+KILLED M7 render size always measured (_render_size) | 1 failed, 175 passed in 15.88s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_manifest_written_at_head_is_read_unchanged
+KILLED M8 locale alias order reversed | 2 failed, 46 passed in 7.55s | FAILED tests/resources/test_managed_command.py::IntegrationTests::test_override_link; FAILED tests/resources/test_prepared_tree.py::SurvivingResourceHelpersTests::test_prepare_through_an_aliased_repository_path_override_then_removal
+KILLED M9 shared-writes widen ignored (reload_languages) | 1 failed, 83 passed in 7.52s | FAILED tests/resources/test_prepared_tree.py::PreparationReportTests::test_reload_languages
+SURVIVED M10 STATIC_PUBLICATION wrong | 322 passed, 1 skipped, 5 subtests passed in 15.78s | 
+SURVIVED M11 launcher keeps unresolved build root | 322 passed, 1 skipped, 5 subtests passed in 12.33s | 
+KILLED M12 is_english_preparation ignores languages | 1 failed, 82 passed in 7.35s | FAILED tests/resources/test_prepared_tree.py::PreparationReportTests::test_english_preparation
+SURVIVED M13 published_images ignored (image_delta) | 322 passed, 1 skipped, 5 subtests passed in 15.90s | 
+SURVIVED M14 startup changes empty (startup_geometry) | 322 passed, 1 skipped, 5 subtests passed in 15.38s | 
+KILLED M15 read_geometry accepts invalid | 1 failed, 173 passed in 15.51s | FAILED tests/resources/test_image_geometry.py::GeometryTests::test_corrupt_geometry_is_rebuilt
+KILLED M16 watcher skips geometry save after STATIC publication check inverted | 1 failed, 282 passed, 5 subtests passed in 16.03s | FAILED tests/livehtml/test_watcher.py::Stage6Tests::test_geometry_is_committed_after_document_retry

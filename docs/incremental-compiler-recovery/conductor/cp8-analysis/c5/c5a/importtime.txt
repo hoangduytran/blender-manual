@@ -1,0 +1,12 @@
+before-a986 run1: sphinx_documents cumulative_us=23453 
+before-a986 run2: sphinx_documents cumulative_us=19387 
+before-a986 run3: sphinx_documents cumulative_us=19665 
+after-lazy run1: sphinx_documents cumulative_us=21170 resources.image_geometry self_us=importtime:1820 
+after-lazy run2: sphinx_documents cumulative_us=21510 resources.image_geometry self_us=importtime:1856 
+after-lazy run3: sphinx_documents cumulative_us=21269 resources.image_geometry self_us=importtime:1811 
+before-a986 run1: sphinx_documents cumulative_us=19347 
+before-a986 run2: sphinx_documents cumulative_us=19622 
+before-a986 run3: sphinx_documents cumulative_us=20367 
+after-lazy run1: sphinx_documents cumulative_us=22967 resources.image_geometry self_us=importtime:1943 
+after-lazy run2: sphinx_documents cumulative_us=21940 resources.image_geometry self_us=importtime:1835 
+after-lazy run3: sphinx_documents cumulative_us=21855 resources.image_geometry self_us=importtime:1918 

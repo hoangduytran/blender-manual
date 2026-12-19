@@ -1,0 +1,3 @@
+all: identical=True bytes=850 changed_from_saved=True
+single: identical=True bytes=850 changed_from_saved=True
+single keeps shared, advances vi: True
