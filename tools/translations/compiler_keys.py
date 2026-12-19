@@ -82,7 +82,6 @@ class ReceiptField(StrEnum):
     RECOVERY_DOCUMENTS = 'recovery_documents'
     UNCONSUMED_INTENT_DOCUMENTS = 'unconsumed_intent_documents'
     UNRESOLVED_SOURCE_REFERENCES = 'unresolved_source_references'
-    MO_SHARDS = 'mo_shards'
     COMPILATION_MODE = 'compilation_mode'
     CHANGED_EFFECTIVE_TRANSLATIONS = 'changed_effective_translations'
 

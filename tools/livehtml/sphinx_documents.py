@@ -2,7 +2,7 @@
 from enum import StrEnum
 from pathlib import Path
 from common.constants import SphinxEvent
-from resources.legacy_preparation import load_manifest, save_manifest
+from resources.prepared_tree import load_manifest, save_manifest
 
 REFS = '.stage6-image-references.json'
 # Image geometry manifest beside the language outputs (written by the watcher).

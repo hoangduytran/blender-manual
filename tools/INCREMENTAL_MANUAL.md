@@ -135,13 +135,13 @@ PYTHONPATH="$PWD/tools${PYTHONPATH:+:$PYTHONPATH}" python -m resources.sphinx_st
 
 | Modules under `resources` | Use |
 | --- | --- |
-| `images`, `static_assets`, `generated_assets`, `legacy_preparation`, `legacy_acceptance` | Historical preview and acceptance utilities. Each accepts `--help` and checks the required checkout branch before writing. |
+| `images`, `static_assets`, `generated_assets` | Library modules of the managed preparation (no command line). The historical Stage 2B–5A preview and acceptance utilities were retired in CP8; their evidence remains under `docs/`. |
 | `prepared_tree`, `sphinx_static_assets` | Standalone preparation utilities. Use a disposable checkout because these commands select their default output root. Use `launcher.py resources --build-root <root>` to select an explicit managed output root. |
-| `direct_urls`, `sphinx_guard`, `sphinx_static_guard` | Historical standalone probes. These take no options and require the historical feature branch and its preview fixtures. |
 
 Use the module forms in maintenance commands. The old top-level script
-paths for the relocated utilities have retired. The three historical Sphinx
-extension import names still resolve for existing environments.
+paths for the relocated utilities have retired. The two historical Sphinx
+extension import names of the managed render (`shared_stage5d_guard_preview`,
+`shared_stage6_document_preview`) still resolve for existing environments.
 
 ### Test discovery
 

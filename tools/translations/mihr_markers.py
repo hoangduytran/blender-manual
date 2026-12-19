@@ -34,7 +34,7 @@ is checked for leaked markers.
 """
 
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import hashlib
 import json
 import re
@@ -62,10 +62,6 @@ class UnknownMarker(MarkerError):
 
 
 class MarkerLeak(MarkerError):
-    pass
-
-
-class StaleBinding(MarkerError):
     pass
 
 
@@ -204,67 +200,6 @@ def extract(html):
                 raise MarkerError(f'{token}: unclosed <{name}>')
         spans[token] = (start, end, text[start:end])
     return text, spans
-
-
-def _digest(text):
-    return hashlib.sha256(text.encode('utf-8')).hexdigest()
-
-
-@dataclass
-class Binding:
-    """Persistent token -> byte range binding for one published page generation."""
-    language: str
-    document: str
-    generation: str
-    page_digest: str
-    spans: dict = field(default_factory=dict)        # token -> [start, end, element digest]
-    occurrences: dict = field(default_factory=dict)  # token -> Occurrence payload
-
-    @classmethod
-    def bind(cls, transaction, page, body, spans):
-        """Bind a transaction's marked elements to the published *page* that contains *body* once."""
-        assert_unmarked(page)
-        if page.count(body) != 1:
-            raise MarkerError('the rendered body does not occur exactly once in the page')
-        offset = page.index(body)
-        transaction.verify(spans)
-        return cls(transaction.language, transaction.document, transaction.generation, _digest(page),
-                   {token: [start + offset, end + offset, _digest(element)]
-                    for token, (start, end, element) in spans.items()},
-                   {token: occurrence.payload() for token, occurrence in transaction.occurrences.items()
-                    if token in spans})
-
-    def to_json(self):
-        return json.dumps(self.__dict__, sort_keys=True)
-
-    @classmethod
-    def from_json(cls, text):
-        return cls(**json.loads(text))
-
-    def apply(self, page, generation, replacements):
-        """Splice *replacements* (token -> authoritative element html) into the page this binding was made for."""
-        if generation != self.generation:
-            raise StaleBinding(f'binding is for generation {self.generation}, not {generation}')
-        if _digest(page) != self.page_digest:
-            raise StaleBinding('page changed since the binding was made')
-        chosen = []
-        for token, html in replacements.items():
-            if token not in self.spans:
-                raise UnknownMarker(f'{token} is not bound in {self.language}/{self.document}')
-            start, end, element = self.spans[token]
-            if _digest(page[start:end]) != element:
-                raise StaleBinding(f'{token}: bound element changed')
-            assert_unmarked(html)
-            chosen.append((start, end, token, html))
-        chosen.sort()
-        parts, cursor = [], 0
-        for start, end, token, html in chosen:
-            if start < cursor:
-                raise MarkerError(f'{token}: overlaps another replacement')
-            parts.extend((page[cursor:start], html))
-            cursor = end
-        parts.append(page[cursor:])
-        return ''.join(parts)
 
 
 def splice(page, spans, replacements):

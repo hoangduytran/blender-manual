@@ -732,33 +732,6 @@ def _log_rst_touch(
     )
 
 
-def _touch_rsts_for_msgids(
-    catalog, msgids: set[str], config_record: ShardRunConfig,
-) -> tuple[set[Path], int]:
-    """Bump mtime on every RST referenced by any msgid in `msgids`.
-
-    Returns `(touched_paths, missing_msgids)` -- `missing_msgids` counts
-    entries whose `#:` lines did not resolve to any file under `srcdir`
-    (rare; usually a hand-added msgid with no location comment).
-
-    The atime is also set to now -- preserving it would require an extra
-    stat() per file and Sphinx only consults mtime anyway.
-    """
-    if not msgids:
-        return set(), 0
-    loc_map = _msgid_to_locations(catalog, config_record)
-    paths: set[Path] = set()
-    missing = 0
-    for mid in msgids:
-        per = loc_map.get(mid)
-        if per:
-            paths.update(per)
-        else:
-            missing += 1
-    _touch_rst_paths(paths)
-    return paths, missing
-
-
 def _touch_rsts_for_snapshot_diff(
     catalog, config_record: ShardRunConfig,
 ) -> int:

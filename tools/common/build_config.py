@@ -150,7 +150,6 @@ class BuildSwitchEnv(StrEnum):
     SHARED_STAGE5D = "BF_SHARED_STAGE5D"
     LIVEHTML_FAST = "BF_LIVEHTML_FAST"
     LIVEHTML_BACKGROUND_SEARCH = "BF_LIVEHTML_BACKGROUND_SEARCH"
-    STAGE7_SECTION_DIRTY = "BF_STAGE7_SECTION_DIRTY"
     ENVIRONMENT_GIT = "BF_LIVEHTML_ENVIRONMENT_GIT"
     ENVIRONMENT_GIT_AUTHORITATIVE = "BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE"
     PATH_FOR_PRIVATE_GIT_LIVEHTML = "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML"
@@ -632,17 +631,6 @@ class ManagedBuildOptions:
             fast=is_on(BuildSwitchEnv.LIVEHTML_FAST),
             background_search=is_on(BuildSwitchEnv.LIVEHTML_BACKGROUND_SEARCH),
         )
-
-
-def dirty_search_sources(environ: Mapping[str, str]) -> list[str] | None:
-    value = environ.get(BuildSwitchEnv.STAGE7_SECTION_DIRTY)
-    if value is None:
-        return None
-    dirty = json.loads(value)
-    is_path_list = isinstance(dirty, list) and all(isinstance(path, str) for path in dirty)
-    if not is_path_list:
-        raise ValueError("Invalid dirty source list")
-    return dirty
 
 
 @dataclass(frozen=True, slots=True)

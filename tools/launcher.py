@@ -438,15 +438,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"managed build: {exc}", file=sys.stderr)
             return LauncherExit.FAILED
 
-    if args.command == LauncherCommand.RESOURCES_PREVIEW:
-        from resources.legacy_command import run_preview
-        try:
-            print(json.dumps(run_preview(config, PROJECT_ROOT), indent=2))
-        except (OSError, ValueError, RuntimeError) as exc:
-            print(f"resources-preview: {exc}", file=sys.stderr)
-            return LauncherExit.FAILED
-        return LauncherExit.OK
-
     # `stop` needs the snapshot too (serve_docs --kill is driven by it) but has
     # nothing to announce.
     announce(config, write=True, verbose=args.command not in NO_SNAPSHOT_COMMANDS)

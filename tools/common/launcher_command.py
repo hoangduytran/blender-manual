@@ -23,7 +23,6 @@ class LauncherCommand(StrEnum):
     SEARCH_INDEX = "search-index"
     ENSURE = "ensure"
     SNAPSHOT = "snapshot"
-    RESOURCES_PREVIEW = "resources-preview"
     RESOURCES = "resources"
 
 

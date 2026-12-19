@@ -4,11 +4,10 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from stat import S_ISLNK, S_ISREG
 from resources.prepared_tree import (
-    ACTUAL_MANIFEST, MARKER, REFRESHABLE_STATIC_SUFFIXES, ActualManifestKey, managed_root, owned_generated,
-    override_inventory,
+    ACTUAL_MANIFEST, MARKER, REFRESHABLE_STATIC_SUFFIXES, ActualManifestKey, load_manifest, managed_root,
+    owned_generated, override_inventory,
 )
 from resources.generated_assets import is_marked_dir
-from resources.legacy_preparation import load_manifest
 from resources.images import signature
 from resources.resource_names import (
     DIRECT_COMMON_FILENAME, DOCUMENTATION_OPTIONS_JS, IMAGES_DIR, LATE_LISTENER_PRIORITY, MANUAL_IMAGES_DIR,

@@ -698,15 +698,13 @@ def monkey_patch_babl_locale_dash():
 
 monkey_patch_babl_locale_dash()
 
-# Stage 5A actual-Manual comparison only; normal builds remain unchanged.
-if tags.has("shared_stage5") or tags.has("shared_stage5_native"):
+# Native generated-asset worker of the managed build; normal builds remain unchanged.
+if tags.has("shared_stage5_native"):
     shared_assets_enabled = False
 if tags.has("shared_stage5d") or tags.has("shared_stage5_native"):
     from translations.sphinx_ui import install as install_sphinx_ui
 
     install_sphinx_ui()
-if tags.has("shared_stage5"):
-    extensions.append("shared_manual_guard_preview")
 
 # Stage 5D: opt-in HTML consumers of the independent resource tree.
 if tags.has("shared_stage5d"):

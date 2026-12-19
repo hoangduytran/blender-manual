@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import json
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from resources.prepared_tree import prepare, refresh_shared_images, refresh_shared_static, ROOT
-from resources.direct_urls import page_context
+from resources.urls import page_context
 
 class IndependentResourcesTests(unittest.TestCase):
     def setUp(self):

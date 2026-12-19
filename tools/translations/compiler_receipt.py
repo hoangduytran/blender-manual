@@ -295,8 +295,9 @@ def write_unresolved(cfg, rows):
                UnresolvedKey.FULL_INVENTORY: scope.inventory is not None,
                UnresolvedKey.IDENTITY: _file_identity(path)}
     _UNRESOLVED_MEMO[key] = (rows, summary)
-    return dict(summary, reused=reused, serialized_bytes=len(data), read_bytes=read,
-                written_bytes=0 if reused else len(data))
+    return dict(summary, reused=reused, **{UnresolvedIo.SERIALIZED_BYTES.value: len(data),
+                                           UnresolvedIo.READ_BYTES.value: read,
+                                           UnresolvedIo.WRITTEN_BYTES.value: 0 if reused else len(data)})
 
 
 def load_unresolved(cache_dir, summary):

@@ -23,11 +23,10 @@ from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
 from enum import StrEnum
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
-from common.build_config import ManagedBuildOptions, project_layout
+from common.build_config import BuildSwitchEnv, ManagedBuildOptions, project_layout
 from common.constants import (
     DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX, RST_SUFFIX,
     SEARCH_INDEX_FILENAME,
-    ENV_ENVIRONMENT_GIT_COMPACT,
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     mihr_document_limit,
 )
@@ -35,16 +34,19 @@ from livehtml import english_edits
 from livehtml.serving import ServingOperation, render_settled, serving_call, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, multidoc_enabled
 from livehtml.source_snapshots import LiveSnapshots
-from resources.prepared_tree import ROOT, MARKER, managed_root, override_inventory, refresh_shared_images, refresh_shared_static
+from resources.prepared_tree import (
+    ROOT, MARKER, load_manifest, managed_root, override_inventory, refresh_shared_images, refresh_shared_static,
+    save_manifest,
+)
 from resources.images import inventory, signature
 from resources.generated_assets import language_codes
 from resources.static_assets import package_roots
-from resources.legacy_preparation import load_manifest, save_manifest
 from resources.sphinx_static_assets import prepare_actual
 from livehtml.sphinx_documents import (
     GEOMETRY, IMAGE_SUFFIXES, OWNER_SEPARATOR, REFS, GeometryField, GeometryKind,
 )
 from translations.compiler_receipt import SOURCE_SUFFIXES
+from translations.sphinx_ui import RENDER_TAGS
 from livehtml.reload_response import RELOAD
 from livehtml.source_inventory import SourceInventory
 
@@ -121,8 +123,6 @@ MS_PER_SECOND = 1000
 MAX_CHECKSUM_PAYLOAD = 32_768
 COMPACT_JSON_SEPARATORS = (',', ':')
 SUCCESS_STATUS = 0
-ENV_FLAG_OFF = '0'
-ENV_BACKGROUND_SEARCH = 'BF_LIVEHTML_BACKGROUND_SEARCH'
 SERVING_SOCKET_PREFIX = 'manual-view-'
 SERVING_SOCKET_PARENT = '/tmp'
 SERVING_SOCKET_NAME = 'control'
@@ -131,7 +131,6 @@ RESOURCE_PRODUCER = DEFAULT_LANGUAGE
 EXISTING_STATIC_PUBLICATION = 'existing-static'
 # Server options that could stop unrelated listeners.
 DESTRUCTIVE_SERVER_OPTIONS = frozenset({'--kill', '--restart', '--resume', '--reload'})
-RENDER_TAGS = ('shared_stage5d', 'shared_stage6')
 SHARED_ASSETS_OFF = ('-D', 'shared_assets_enabled=0')
 SINGLE_JOB = '1'
 FAILED_BATCH_MESSAGE = 'STAGE6 failed batch; retained for next source event: '
@@ -1351,7 +1350,7 @@ class LanguageRenders:
         if sources is None or lacks_source_events:
             argv.append("--reconcile-headings")
         if self.fast and not self.startup_search and self.endpoint is None:
-            env[ENV_BACKGROUND_SEARCH] = ENV_FLAG_ON
+            env[BuildSwitchEnv.LIVEHTML_BACKGROUND_SEARCH.value] = ENV_FLAG_ON
         index_status = self.run_child(argv, env, check=False)
         if index_status:
             is_superseded = self.fast and input_signature(po_path) != signature
@@ -1620,8 +1619,7 @@ def run_live(args,config,launcher):
                     print('STAGE6 opted-in fast translation path ready', flush=True)
                 is_trusted_inventory = verified and not source_links
                 inventory = SourceInventory(config.source_dir, source_signatures) if is_trusted_inventory else None
-                compacts_environment_git = (config.environment_git
-                                            and os.environ.get(ENV_ENVIRONMENT_GIT_COMPACT, ENV_FLAG_ON) != ENV_FLAG_OFF)
+                compacts_environment_git = config.environment_git
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
                                           source_inventory=inventory,
                                           browser_endpoint=endpoint if dom else None,

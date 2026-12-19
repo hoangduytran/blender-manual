@@ -24,7 +24,6 @@ class LifecycleAppAttr(StrEnum):
     """Application attributes this module sets and reads back (``getattr`` takes ``.value``)."""
 
     ADDITIONS = "_managed_document_additions"
-    OWNERS = "_managed_document_owners"
     REMOVALS = "_managed_document_removals"
     LIFECYCLE_HTML = "_managed_lifecycle_html"
 

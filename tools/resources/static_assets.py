@@ -1,27 +1,14 @@
 #!/usr/bin/env python3
-"""Prepare only literal static assets in an isolated preview; never build HTML."""
+"""Literal static assets: package sources, collection and link reconciliation; never build HTML."""
 from __future__ import annotations
 
-import argparse
-import fcntl
 import importlib.util
-import json
 from pathlib import Path
-from time import perf_counter
 
-from resources.images import (BRANCH, atomic_copy, atomic_json, current_branch, inventory,
-                              is_marked_or_empty_dir, is_valid_language_code, repository_of_tools,
-                              signature, set_link)
+from resources.images import inventory, set_link
 from resources.generated_assets import GENERATED
-from resources.resource_names import (
-    DEFAULT_FIXTURE_LANGUAGES, JSON_INDENT, LOCK_FILENAME, STATIC_DIR, TEMPLATE_SUFFIXES,
-    shared_manifest_filename, split_languages,
-)
-from common.build_config import project_layout
-from common.constants import DEFAULT_LANGUAGE, SHARED_ASSETS_DIRNAME
+from resources.resource_names import TEMPLATE_SUFFIXES
 
-MARKER = '.static-preview-v1'
-STATIC_PREVIEW_ROOT = 'build-resource-preview-static'
 THEME_STATIC_SOURCE = ('build_files', 'theme')   # the project's own theme assets, under the checkout
 PACKAGES = {'sphinx': 'themes/basic/static',
             'sphinx_basic_ng': 'theme/basic-ng/static',
@@ -137,99 +124,3 @@ def link_tree(shared, sources, overrides):
         return out
     return walk(())
 
-
-def prepare(repo, root, languages, roots=None):
-    start = perf_counter()
-    repo = repo.resolve()
-    is_static_preview_root = root.parent.resolve() == repo and root.name == STATIC_PREVIEW_ROOT
-    if not is_static_preview_root or root.is_symlink():
-        raise ValueError('Only the dedicated static preview root is allowed')
-    root = root.resolve()
-    if root.exists() and not is_marked_or_empty_dir(root, MARKER):
-        raise ValueError('Unmarked output directory')
-    languages = list(dict.fromkeys([DEFAULT_LANGUAGE, *languages]))
-    are_valid_codes = all(is_valid_language_code(c) for c in languages)
-    are_distinct_codes = len({c.casefold() for c in languages}) == len(languages)
-    if not (are_valid_codes and are_distinct_codes):
-        raise ValueError('Invalid language codes')
-    sources = collect([*(package_roots() if roots is None else roots), repo.joinpath(*THEME_STATIC_SOURCE)])
-    locale_root = project_layout(repo).locale_root
-    own = {c: inventory(locale_root / c / STATIC_DIR, flatten=False) for c in languages}
-    for files in own.values():
-        if any(is_generated_or_template(n) for n in files):
-            raise ValueError('Generated/template override needs separate policy')
-        validate_names({**sources, **files})
-    validate_names(sources)
-    real_dir(root)
-    (root / MARKER).touch(exist_ok=True)
-    with (root / LOCK_FILENAME).open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        real_dir(root / SHARED_ASSETS_DIRNAME)
-        shared = root / SHARED_ASSETS_DIRNAME / STATIC_DIR
-        real_dir(shared)
-        manifest = root / shared_manifest_filename(STATIC_DIR)
-        if manifest.is_symlink():
-            raise ValueError('Linked manifest')
-        old = json.loads(manifest.read_text()) if manifest.exists() else {}
-        validate_names(old)
-        copied = reused = removed = links = 0
-        # Remove only previously managed files; reject linked ancestors.
-        def target_for(name, create=False):
-            target = shared / name
-            current = shared
-            for part in target.parent.relative_to(shared).parts:
-                current = current / part
-                is_unsafe_parent = current.is_symlink() or (current.exists() and not current.is_dir())
-                if is_unsafe_parent:
-                    raise ValueError(f'Unsafe shared parent: {current}')
-                if create:
-                    current.mkdir(exist_ok=True)
-            return target
-        for name in old.keys() - sources.keys():
-            target_for(name).unlink(missing_ok=True); removed += 1
-        new = {}
-        for name, src in sources.items():
-            target = target_for(name, True)
-            sig = signature(src)
-            is_unchanged_copy = (target.is_file() and not target.is_symlink()
-                                 and old.get(name) == [sig, signature(target)])
-            if is_unchanged_copy:
-                reused += 1
-            else:
-                atomic_copy(src, target); copied += 1
-            new[name] = [sig, signature(target)]
-        # Prune empty shared directories so stale names are not exposed by directory links.
-        for d in sorted(shared.rglob('*'), key=lambda p: len(p.parts), reverse=True):
-            is_empty_real_dir = d.is_dir() and not d.is_symlink() and not any(d.iterdir())
-            if is_empty_real_dir:
-                d.rmdir()
-        if new != old or not manifest.exists():
-            atomic_json(manifest, new)
-        for code in languages:
-            real_dir(root / code)
-            dst = root / code / STATIC_DIR
-            real_dir(dst)
-            links += reconcile(dst, link_tree(shared, sources, own[code]))
-    return dict(static_files=len(sources), copied=copied, reused=reused, removed=removed,
-                links_changed=links, overrides={c: len(v) for c,v in own.items()},
-                generated_deferred=sorted(GENERATED), rst_read=0, html_written=0,
-                seconds=round(perf_counter()-start, 3))
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--languages', default=DEFAULT_FIXTURE_LANGUAGES)
-    args = parser.parse_args()
-    repo = repository_of_tools()
-    branch = current_branch(repo)
-    if branch != BRANCH:
-        parser.error(f'Expected {BRANCH}, found {branch}')
-    try:
-        print(json.dumps(prepare(repo, repo / STATIC_PREVIEW_ROOT, split_languages(args.languages)),
-                         indent=JSON_INDENT))
-    except (OSError, ValueError) as exc:
-        parser.exit(1, f'Static preview failed: {exc}\n')
-
-
-if __name__ == '__main__':
-    main()

@@ -269,14 +269,6 @@ def _iter_hint_groups(text: str) -> Iterator[_HintGroup]:
     yield from sorted(groups, key=lambda group: group.start)
 
 
-def split_hint_group(text: str, bracket_text: str) -> "tuple[str, str, str] | None":
-    """Split *text* around the first delimited group matching *bracket_text*."""
-    for group in _iter_hint_groups(text):
-        if matches_msgid(group.bracket, bracket_text):
-            return group.lead, group.bracket, group.trailing
-    return None
-
-
 # Every delimiter character across all recognised bracket pairs.
 _HINT_DELIMITER_CHARS = frozenset(
     char for pair in HINT_BRACKET_PAIRS for char in pair

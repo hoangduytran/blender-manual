@@ -128,7 +128,6 @@ NOT_SYNCED_HERE = {
     'tools/reduced_manual/fixture.py::write_source_inventory': 'test-fixture preparation',
     'tools/reduced_manual/fixture.py::_sync_sources': 'test-fixture preparation',
     'tools/reduced_manual/fixture.py::_write_manifest': 'test-fixture preparation',
-    'tools/resources/generated_assets.py::prepare': 'preview preparation tool; renames whole staged folders',
     'tools/utils_maintenance/image_optimize.py::exec': 'upstream maintenance script',
     'tools/utils_maintenance/update_screenshots.py::move_old_to_preview': 'upstream maintenance script',
 }

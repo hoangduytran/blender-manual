@@ -24,9 +24,8 @@ from resources.generated_assets import language_codes, validate_language
 from resources.images import atomic_copy, repository_of_tools, signature
 from resources.prepared_tree import (ACTUAL_MANIFEST, ACTUAL_GENERATED, ActualManifestKey,
     GeneratedStaticReport, PreparationReport, generated_names, native_stemmers, owned_generated, prepare,
-    managed_root)
+    managed_root, load_manifest, save_manifest)
 from resources.static_assets import THEME_STATIC_SOURCE, package_roots
-from resources.legacy_preparation import load_manifest, save_manifest
 from resources.resource_names import (
     DOCUMENTATION_OPTIONS_JS, JSON_INDENT, OPENSEARCH_PAGENAME, OPENSEARCH_XML, PYGMENTS_CSS, STATIC_DIR,
     TEMPLATE_NAME_SUFFIX, TRANSLATIONS_JS, split_languages,
@@ -36,7 +35,7 @@ from common.constants import (
     DOCTREES_DIRNAME, ENV_FLAG_ON, FILE_ENCODING, HTML_BUILDER_NAME, HTML_SUFFIX, LC_MESSAGES, SphinxEvent,
 )
 from common.launcher_command import LauncherCommand
-from translations.sphinx_ui import STATIC_WORKER_MARKER as WORKER_MARKER
+from translations.sphinx_ui import STATIC_WORKER_MARKER as WORKER_MARKER, SharedStageTag
 
 REQUIRED = {'basic.css','copybutton.js',DOCUMENTATION_OPTIONS_JS,'language_data.js',PYGMENTS_CSS}
 WORKER_FLAG = '--worker'
@@ -47,7 +46,7 @@ PHYSICAL_FILENAME = 'physical.json'
 STAGE5_NATIVE_ROOT = 'build-resource-stage5-native'
 STAGE5_NATIVE_MARKER = '.stage5-manual-v1'
 VERIFIED_SPHINX_VERSION = '9.1.0'
-NATIVE_TAG = 'shared_stage5_native'
+NATIVE_TAG = SharedStageTag.STAGE5_NATIVE.value
 DEFAULT_ACTUAL_LANGUAGES = 'vi,en'
 SPHINX_CATALOGUE_JS = 'sphinx.js'
 SPHINX_CATALOGUE_PO = 'sphinx.po'

@@ -10,6 +10,7 @@ from resources.generated_assets import language_codes
 from resources.resource_names import BUILDINFO_FILENAME, JSON_INDENT, LOCK_FILENAME
 from resources.sphinx_static_assets import prepare_actual
 from translations.render_acknowledgement import run_sphinx
+from translations.sphinx_ui import RENDER_TAGS
 
 COMMANDS = {
     LauncherCommand.RESOURCES, LauncherCommand.HTML, LauncherCommand.BUILD, LauncherCommand.ENSURE,
@@ -19,7 +20,6 @@ COMMANDS = {
 BUILDING_COMMANDS = frozenset({LauncherCommand.HTML, LauncherCommand.BUILD})
 # Commands that build only languages without existing output.
 ENSURING_COMMANDS = frozenset({LauncherCommand.ENSURE, LauncherCommand.SERVE})
-MANAGED_RENDER_TAGS = ('shared_stage5d', 'shared_stage6')
 # The legacy shared-assets extension stays off in managed renders.
 _LEGACY_SHARING_OFF = option_value(SphinxSetting.SHARED_ASSETS_ENABLED, 0)
 _SHARED_GEOMETRY_PREFIX = '/'   # geometry keys of shared resources start with "/"
@@ -76,7 +76,7 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
         launcher.cmd_search_index(config); return 0
     from contextlib import nullcontext
     from livehtml.watcher import GEOMETRY, lock, startup_geometry
-    from resources.legacy_preparation import save_manifest
+    from resources.prepared_tree import save_manifest
 
     geometry = None
     image_docs = {}
@@ -95,7 +95,7 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
         with lock(root/LOCK_FILENAME,shared=True) if root.is_dir() else nullcontext():
             if record.is_translated:
                 launcher.run(launcher.commands.smart_mo_argv(config,code),env)
-            argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,tags=MANAGED_RENDER_TAGS)
+            argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,tags=RENDER_TAGS)
             status = run_sphinx(config, code, [*argv, SphinxOption.DEFINE, _LEGACY_SHARING_OFF], env, launcher.run)
             if status:
                 raise SystemExit(status)

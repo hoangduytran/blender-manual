@@ -14,7 +14,7 @@ import pytest
 
 from translations import mihr_markers as markers  # pyright: ignore
 from translations.mihr_markers import (  # pyright: ignore
-    Binding, DuplicateMarker, MarkerLeak, Occurrence, StaleBinding, Transaction, UnknownMarker, extract,
+    DuplicateMarker, Occurrence, Transaction, UnknownMarker, extract,
     make_token, mint_unique_token)
 
 FIND_REPLACE = Path(os.environ.get('FIND_REPLACE_ROOT', '/Volumes/1TB_BK/hoangduytran/Dev/programming/find-replace'))
@@ -91,54 +91,6 @@ def test_concurrent_languages_never_share_a_token_or_a_binding():
     _, spans = extract(body)
     with pytest.raises(UnknownMarker):
         fr.verify(spans)
-
-
-def _bound(language='vi'):
-    transaction = Transaction(language, 'doc', 'g1')
-    first = transaction.mark(Node(), Occurrence(language, 'doc', 'm', 0))
-    second = transaction.mark(Node(), Occurrence(language, 'doc', 'm', 1))
-    marked = (f'<section id="s">\n<p data-mihr-id="{first}">Old.</p>\n'
-              f'<ul class="simple">\n<li><p data-mihr-id="{second}">Old.</p></li>\n</ul>\n</section>\n')
-    body, spans = extract(marked)
-    page = f'<html><body><div class="body">{body}</div></body></html>'
-    return transaction, Binding.bind(transaction, page, body, spans), page, first, second
-
-
-def test_binding_replaces_exactly_the_identified_elements():
-    _, binding, page, first, second = _bound()
-    patched = binding.apply(page, 'g1', {second: '<p>New.</p>'})
-    assert patched == page.replace('<li><p>Old.</p></li>', '<li><p>New.</p></li>')
-    assert patched.count('<p>Old.</p>') == 1 and 'id="s"' in patched
-
-
-def test_stale_generation_or_page_is_rejected():
-    _, binding, page, first, _ = _bound()
-    with pytest.raises(StaleBinding):
-        binding.apply(page, 'g2', {first: '<p>New.</p>'})
-    with pytest.raises(StaleBinding):
-        binding.apply(page.replace('Old.', 'Old!', 1), 'g1', {first: '<p>New.</p>'})
-
-
-def test_unknown_or_leaking_replacement_is_rejected():
-    _, binding, page, first, _ = _bound()
-    with pytest.raises(UnknownMarker):
-        binding.apply(page, 'g1', {'ZXMIHR_FFFFFFFF_QXZ': '<p>x</p>'})
-    with pytest.raises(MarkerLeak):
-        binding.apply(page, 'g1', {first: f'<p data-mihr-id="{first}">x</p>'})
-
-
-def test_restart_reloads_the_binding_and_recovery_rebinds_after_a_mismatch():
-    transaction, binding, page, first, _ = _bound()
-    restored = Binding.from_json(binding.to_json())
-    assert restored == binding
-    assert restored.apply(page, 'g1', {first: '<p>New.</p>'}) == binding.apply(page, 'g1', {first: '<p>New.</p>'})
-    damaged = Binding.from_json(binding.to_json())
-    damaged.spans[first][0] += 1                     # e.g. a binding from a crashed writer
-    with pytest.raises(StaleBinding):
-        damaged.apply(page, 'g1', {first: '<p>New.</p>'})
-    # Recovery: the next marked render of the same occurrences re-derives the same tokens.
-    again, rebound, _, first_again, _ = _bound()
-    assert first_again == first and rebound == binding
 
 
 def test_extract_rejects_duplicate_and_malformed_markers_and_reports_missing():

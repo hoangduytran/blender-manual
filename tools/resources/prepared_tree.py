@@ -15,19 +15,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from enum import StrEnum
-from resources.images import atomic_copy, inventory, is_unsafe_file_entry, signature
+from resources.images import atomic_copy, atomic_json, inventory, is_unsafe_file_entry, set_link, signature
 from resources.generated_assets import language_codes, GENERATED, is_marked_dir
 from resources.static_assets import (
     THEME_STATIC_SOURCE, collect, package_roots, validate_names, real_dir, reconcile, link_tree,
 )
-from resources.legacy_preparation import sync_shared, load_manifest, save_manifest, image_links
 from resources.resource_names import (
     DEFAULT_FIXTURE_LANGUAGES, IMAGES_DIR, JSON_INDENT, LOCK_FILE_MODE, LOCK_FILENAME, MANUAL_IMAGES_DIR,
     PREPARED_OVERRIDES_FILENAME, STATIC_DIR, DIRECT_COMMON_FILENAME, TEMPLATE_SUFFIXES, resource_key,
     shared_manifest_filename, split_languages,
 )
 from common.build_config import project_layout
-from common.constants import DEFAULT_LANGUAGE, LOCALE_DIR, RST_SOURCE_DIR, SHARED_ASSETS_DIRNAME
+from common.constants import DEFAULT_LANGUAGE, FILE_ENCODING, LOCALE_DIR, RST_SOURCE_DIR, SHARED_ASSETS_DIRNAME
 
 ROOT = 'build-resource-preview-independent'
 MARKER = '.resource-only-v1'
@@ -78,6 +77,71 @@ class PreparationReport(StrEnum):
     GENERATED_STATIC = 'generated_static'
     SPHINX_INVOCATIONS = 'sphinx_invocations'
     SECONDS = 'seconds'
+
+
+def load_manifest(path):
+    if is_unsafe_file_entry(path):
+        raise ValueError(f'Unsafe manifest: {path}')
+    return json.loads(path.read_text(encoding=FILE_ENCODING)) if path.exists() else {}
+
+
+def save_manifest(path, old, new):
+    if old != new or not path.exists():
+        atomic_json(path, new)
+
+
+def sync_shared(shared, sources, old):
+    """Only the English producer calls this. Never traverse shared symlinks."""
+    validate_names(sources)
+    validate_names(old)
+    real_dir(shared)
+    for p in shared.rglob('*'):
+        if p.is_symlink():
+            raise ValueError(f'Unexpected shared symlink: {p}')
+        name = p.relative_to(shared).as_posix()
+        if p.is_file() and name not in old and name not in sources:
+            raise ValueError(f'Unmanaged shared file: {p}')
+    removed = copied = reused = 0
+    for name in old.keys() - sources.keys():
+        target = shared / name
+        if target.is_file():
+            target.unlink(); removed += 1
+    for d in sorted(shared.rglob('*'), key=lambda p: len(p.parts), reverse=True):
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+    new = {}
+    for name, src in sources.items():
+        target = shared / name
+        parent = shared
+        for part in target.parent.relative_to(shared).parts:
+            parent = parent / part
+            real_dir(parent)
+        sig = signature(src)
+        if target.is_file() and old.get(name) == [sig, signature(target)]:
+            reused += 1
+        else:
+            if target.exists() and not target.is_file():
+                raise ValueError(f'Unexpected shared destination: {target}')
+            atomic_copy(src, target); copied += 1
+        new[name] = [sig, signature(target)]
+    return new, dict(files=len(new), copied=copied, reused=reused, removed=removed)
+
+
+def image_links(dst, shared, sources, overrides):
+    if not overrides:
+        changed = 0
+        if dst.is_dir() and not dst.is_symlink():
+            changed += reconcile(dst, {}); dst.rmdir()
+        elif dst.exists() and not dst.is_symlink():
+            raise ValueError(f'Unexpected real output file: {dst}')
+        return changed + set_link(dst, shared)
+    if dst.is_symlink():
+        dst.unlink()
+        changed = 1
+    else:
+        changed = 0
+    real_dir(dst)
+    return changed + reconcile(dst, {**{n: shared / n for n in sources}, **overrides})
 
 
 @cache

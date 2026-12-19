@@ -22,8 +22,12 @@ class SharedStageTag(StrEnum):
     """Sphinx tags of the managed builds whose interface catalogue this module prepares."""
 
     STAGE5D = "shared_stage5d"
+    STAGE6 = "shared_stage6"
     STAGE5_NATIVE = "shared_stage5_native"
 
+
+# Tags of every managed one-shot and live render (plain strings: Sphinx keeps them).
+RENDER_TAGS = (SharedStageTag.STAGE5D.value, SharedStageTag.STAGE6.value)
 
 # Sphinx's own interface catalogue, source and compiled.
 SPHINX_UI_PO = "sphinx.po"

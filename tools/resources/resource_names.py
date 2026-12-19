@@ -17,9 +17,7 @@ MANUAL_IMAGES_DIR = 'images'          # manual/images and the historical locale/
 
 # Bookkeeping files of a prepared resource root and its language outputs.
 LOCK_FILENAME = '.lock'
-DIRECT_FIXTURE_FILENAME = '.direct-fixture'
 DIRECT_COMMON_FILENAME = '.direct-common.json'       # English resources addressed in shared/
-DIRECT_EXPECTED_FILENAME = '.direct-expected.json'
 PREPARED_OVERRIDES_FILENAME = '.prepared-overrides.json'
 BUILDINFO_FILENAME = '.buildinfo'
 MANIFEST_SUFFIX = '.json'
@@ -37,8 +35,6 @@ LOCK_FILE_MODE = 0o600
 JSON_INDENT = 2                        # human-readable receipts and reports
 LANGUAGE_SEPARATORS = ','              # --languages accepts commas or spaces
 DEFAULT_FIXTURE_LANGUAGES = 'en,vi'    # --languages default of the preview commands
-FIXTURE_LANGUAGES = ('en', 'vi')       # languages of the synthetic Sphinx fixtures
-FIXTURE_VERSION = '5.4'                # fixture project version, not production configuration
 
 
 def shared_manifest_filename(kind: str) -> str:
@@ -76,16 +72,3 @@ def extension_metadata() -> dict[str, object]:
         ExtensionMetadataKey.PARALLEL_WRITE_SAFE.value: True,
     }
 
-
-class ReportKey(StrEnum):
-    """Keys of the preparation receipts that callers check (JSON reports)."""
-
-    PRODUCER = 'producer'
-    LANGUAGES = 'languages'
-    SPHINX_BUILD_CALLS = 'sphinx_build_calls'
-    MANUAL_RST_READ = 'manual_rst_read'
-    MANUAL_HTML_WRITTEN = 'manual_html_written'
-    RESULTS = 'results'
-    SECONDS = 'seconds'
-    SHARED = 'shared'
-    PER_LANGUAGE = 'per_language'

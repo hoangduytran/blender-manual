@@ -34,7 +34,6 @@ from translations.mihr_reconciliation import _inputs, _source_names, source_vers
 class _PreviewExtension(StrEnum):
     """Shared-asset preview extensions; Sphinx retains these registration names for existing environments."""
 
-    MANUAL_GUARD = 'shared_manual_guard_preview'
     STAGE5D_GUARD = 'shared_stage5d_guard_preview'
     DOCUMENT = 'shared_stage6_document_preview'
 
@@ -53,7 +52,7 @@ class _SphinxExtension(StrEnum):
 # named directly by fixtures whose native oracle must be the clean-build index).
 _EXTENSIONS = frozenset({*ManualExtension, *_SphinxExtension, *_PreviewExtension})
 _MANAGED_LISTENERS = {
-    'resources.legacy_sphinx_hook', 'resources.managed_sphinx_hook', 'resources.urls',
+    'resources.managed_sphinx_hook', 'resources.urls',
     'livehtml.sphinx_documents', 'incremental_build.document_removals',
 }
 # Top-level modules whose event listeners are native Sphinx or a supported theme.

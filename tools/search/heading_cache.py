@@ -13,7 +13,6 @@ import tempfile
 from enum import StrEnum
 from pathlib import Path
 
-from common.build_config import dirty_search_sources
 from common.constants import RST_SUFFIX
 
 LOCK_SUFFIX = '.lock'
@@ -172,6 +171,4 @@ def build_live_sections(config, out_path, *, dirty=None):
     h = hashlib.sha256()
     for source in (Path(__file__), Path(section_map.__file__), Path(constants.__file__)):
         h.update(source.read_bytes())
-    if dirty is None:
-        dirty = dirty_search_sources(os.environ)
     return cached_sections(rst_root, root/CACHE_FILENAME, section_map._scan_rst, SectionRange, version=h.hexdigest(),dirty=dirty), True

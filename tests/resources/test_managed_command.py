@@ -14,7 +14,7 @@ from resources.managed_sphinx_hook import (
     _reuse_stylesheet_checksums, fingerprint, finish, install, prepared, warm_resources,
 )
 from resources.prepared_tree import ROOT,MARKER
-from resources.images import BRANCH,signature
+from resources.images import signature
 
 class IntegrationTests(unittest.TestCase):
     def fixture(self, repo):

@@ -37,6 +37,7 @@ from translations.mihr_profile import RenderProfile
 from translations.render_acknowledgement import (
     MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, TICKET_FILENAME,
 )
+from translations.sphinx_ui import RENDER_TAGS
 
 # How long the watcher waits for a renderer's answer before rendering natively.
 RENDERER_TIMEOUT_SECONDS = 45.0
@@ -44,7 +45,6 @@ RENDERER_TIMEOUT_SECONDS = 45.0
 QUALIFIED_SPHINX = (9, 1, 0)
 _SUPPORTED_PLATFORMS = frozenset({'darwin', 'linux'})
 # Build tags and configuration overrides every warm render uses, as the conventional command does.
-_RENDER_TAGS = ('shared_stage5d', 'shared_stage6')
 _SHARED_ASSETS_SETTING = 'shared_assets_enabled'
 _SHARED_ASSETS_OFF = '0'
 _HTML_BUILDER = 'html'
@@ -192,7 +192,7 @@ class PrewarmedRenderer:
     def __init__(self, config, code, env, *, pass_fds=()):
         from resources.managed_sphinx_hook import TARGETED_RESOURCES
 
-        self.argv = [*build_commands.sphinx_build_argv(config, code, tags=_RENDER_TAGS, jobs=_SINGLE_JOB),
+        self.argv = [*build_commands.sphinx_build_argv(config, code, tags=RENDER_TAGS, jobs=_SINGLE_JOB),
                      '-D', f'{_SHARED_ASSETS_SETTING}={_SHARED_ASSETS_OFF}']
         if not (_is_local_managed_build(config) and config.for_language(code).is_translated):
             raise RuntimeError('Prewarmed Sphinx requires a local managed translation build')
@@ -588,7 +588,7 @@ def _work(code, channel):
         stamp = _signature(environment)
         app = PreinitializedSphinx(config.source_dir, config.source_dir, record.output_dir,
                                   record.doctree_dir, _HTML_BUILDER, parallel=1,
-                                  confoverrides=_conf_overrides(code), tags=_RENDER_TAGS)
+                                  confoverrides=_conf_overrides(code), tags=RENDER_TAGS)
         has_environment = stamp is not None or environment_seed is not None
         is_current_environment = (_signature(environment) == stamp and not app.fresh_env_used
                                   and app.env.config_status == CONFIG_OK)
@@ -913,7 +913,7 @@ def _start_english(config, root, record, inputs, code=DEFAULT_LANGUAGE, cfg=None
 
     app = PreinitializedSphinx(config.source_dir, config.source_dir, record.output_dir,
                               record.doctree_dir, _HTML_BUILDER, parallel=1,
-                              confoverrides=_conf_overrides(code), tags=_RENDER_TAGS)
+                              confoverrides=_conf_overrides(code), tags=RENDER_TAGS)
     has_environment = inputs.stamp is not None or seed is not None
     if not has_environment or not inputs.current():
         raise RuntimeError('The English renderer requires a current environment and a single thread')

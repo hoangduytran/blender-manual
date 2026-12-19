@@ -8,7 +8,7 @@ import sys
 
 from enum import StrEnum
 
-from resources.legacy_preparation import load_manifest, save_manifest
+from resources.prepared_tree import load_manifest, save_manifest
 from resources.resource_names import IMAGES_DIR, STATIC_DIR, shared_manifest_filename
 from common.build_config import OUTPUT_INDEX_PAGE, project_layout
 from common.constants import I18N_SHARDS_DIRNAME, SHARED_ASSETS_DIRNAME, TRANSLATION_CACHE_DIRNAME

@@ -23,7 +23,6 @@ Convenience targets provided for building docs.
 - snapshot             to print the resolved build configuration and what
                        changed since the previous build (no build).
 - resources            to prepare English-first resources in the managed build root.
-- resources-preview    to prepare resources in the legacy isolated preview.
 
 The default target is livehtml when sphinx-autobuild is available, otherwise html.
 - epubpdf              to convert an epub file to PDF.
@@ -217,10 +216,6 @@ stop:
 # Print the resolved configuration and what changed since the last build.
 snapshot:
 	@$(LAUNCHER) snapshot $(LAUNCHER_ARGS)
-
-.PHONY: resources-preview
-resources-preview:
-	@$(LAUNCHER) resources-preview $(LAUNCHER_ARGS)
 
 # BF_SHARED_STAGE6=1 enables the independent live coordinator for
 # livehtml/liveall/stop. Without it, existing targets behave as before.
