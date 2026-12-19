@@ -1,0 +1,58 @@
+## C3a-NC1 N1 fails when classify_documents declines
+mutations: [{"file": "tools/translations/mihr_multi_render.py", "old": "    classified = classify_documents(app, proof, changes, profile, partition=partition)\n", "new": "    classified = None\n"}]
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -B -m pytest -q -p no:cacheprovider -n 6 -rf tests/translations/test_mihr_multidoc_native.py -k one_document
+exit: 1
+verdict: OK (expected fail)
+FAILED tests/translations/test_mihr_multidoc_native.py::test_one_document_one_message_without_git_matches_native[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_one_document_one_message_without_git_matches_native[markers]
+2 failed in 2.28s
+
+## C3a-NC2 markers-off cases run the paragraph-table locator (its render refused: paragraph-table cases fail)
+mutations: [{"file": "tools/translations/mihr_multi_occurrences.py", "old": "            if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):", "new": "            if True:"}]
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -B -m pytest -q -p no:cacheprovider -n 6 -rf tests/translations/test_mihr_multidoc_native.py
+exit: 1
+verdict: OK (expected fail)
+FAILED tests/translations/test_mihr_multidoc_native.py::test_one_document_one_message_without_git_matches_native[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_shared_repeated_included_and_distinct_edits_match_native[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_partial_multi_publication_stays_pending_until_native_recovery[exit-z.html-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_partial_multi_publication_stays_pending_until_native_recovery[exit-environment.pickle-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_partial_multi_publication_stays_pending_until_native_recovery[exit-y.html-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_partial_multi_publication_stays_pending_until_native_recovery[exit-searchindex.js-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_direct_subsets_keep_pool_and_native_reseed_evicts_older_pages[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_source_change_after_publication_refuses_the_old_proof[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_partial_multi_publication_stays_pending_until_native_recovery[exit-after-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_new_generation_supersedes_complete_multi_publication[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_synchronized_native_recovery_after_first_page_replace[before-switch-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_synchronized_native_recovery_after_first_page_replace[after-switch-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_mixed_generation_stages_without_publishing_before_native_fallback[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_git_commit_interruptions_keep_the_receipt_pin[git-exit-before-ref-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_git_commit_interruptions_keep_the_receipt_pin[git-exit-after-ref-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_git_commit_interruptions_keep_the_receipt_pin[git-exit-before-ack-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_missing_git_ref_forces_a_fresh_native_build[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_interrupted_materialization_and_pack_maintenance_leave_pin_recoverable[before-replace-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_interrupted_materialization_and_pack_maintenance_leave_pin_recoverable[after-replace-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_damaged_history_is_preserved_and_reanchored[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_interrupted_materialization_and_pack_maintenance_leave_pin_recoverable[maintenance-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_git_ack_rejects_artifact_replaced_after_proof[html-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_git_ack_rejects_artifact_replaced_after_proof[doctree-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_git_ack_rejects_artifact_replaced_after_proof[mo-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_git_ack_rejects_artifact_replaced_after_proof[native_index-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_interruption_after_receipt_commit_keeps_new_environment_authoritative[paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_a_generation_that_would_change_repeat_records_renders_natively[RepeatWorkspace-paragraph-table]
+FAILED tests/translations/test_mihr_multidoc_native.py::test_the_git_commit_of_a_generation_holds_the_records_of_its_environment[RepeatWorkspace-paragraph-table]
+28 failed, 36 passed in 25.50s
+
+## C3a-NC3 same mutation, markers cases only: they pass (the branch is the paragraph table's)
+mutations: [{"file": "tools/translations/mihr_multi_occurrences.py", "old": "            if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):", "new": "            if True:"}]
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -B -m pytest -q -p no:cacheprovider -n 6 -rf tests/translations/test_mihr_multidoc_native.py -k markers and not paragraph
+exit: 0
+verdict: OK (expected pass)
+32 passed in 15.54s
+
+## C3a-NC4 same mutation with the fixture forcing markers on: every case passes (so NC2 comes from the parametrisation)
+mutations: [{"file": "tools/translations/mihr_multi_occurrences.py", "old": "            if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):", "new": "            if True:"}, {"file": "tests/translations/test_mihr_multidoc_native.py", "old": "        ENV_MIHR_MARKERS: markers,\n", "new": "        ENV_MIHR_MARKERS: '1',\n"}]
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -B -m pytest -q -p no:cacheprovider -n 6 -rf tests/translations/test_mihr_multidoc_native.py
+exit: 0
+verdict: OK (expected pass)
+64 passed in 28.39s
+

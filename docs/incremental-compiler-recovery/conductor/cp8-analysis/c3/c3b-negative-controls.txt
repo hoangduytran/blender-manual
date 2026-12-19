@@ -1,0 +1,66 @@
+## C3b-NC1 _publish without its version check: the durability ports fail
+mutations: [{"file": "tools/translations/mihr_multi_render.py", "old": "    is_same_destination = file_version(target) == before\n", "new": "    is_same_destination = True\n"}]
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -B -m pytest -q -p no:cacheprovider -n 6 -rf tests/translations/test_durability.py -k mihr_output
+exit: 1
+verdict: OK (expected fail)
+FAILED tests/translations/test_durability.py::test_a_staged_mihr_output_is_not_published_over_a_changed_proof_or_from_another_device
+FAILED tests/translations/test_durability.py::test_a_published_mihr_output_keeps_its_bits_and_a_concurrent_change_is_refused
+2 failed, 1 passed in 0.98s
+
+## C3b-NC2 the multi proof-current check made a no-op: the reconciliation-gate ports (multi lane) fail
+mutations: [{"file": "tools/translations/mihr_multi_proof.py", "old": "    root = cfg.record.output_dir\n    dependents, sources, external = (", "new": "    return\n    root = cfg.record.output_dir\n    dependents, sources, external = ("}]
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -B -m pytest -q -p no:cacheprovider -n 6 -rf tests/translations/test_mihr_reconciliation_native.py -k MultiLane
+exit: 1
+verdict: OK (expected fail)
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneParagraphTableReconciliationTests::test_newer_compilation_between_child_and_acknowledgement
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneParagraphTableReconciliationTests::test_doctree_disappears_after_child_returns
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneParagraphTableReconciliationTests::test_included_source_changes_between_child_and_acknowledgement
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneParagraphTableReconciliationTests::test_po_changes_between_child_and_acknowledgement
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneParagraphTableReconciliationTests::test_environment_lost_after_native_html_cannot_acknowledge
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneParagraphTableReconciliationTests::test_stale_doctree_replaced_after_child_returns
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneMarkersReconciliationTests::test_environment_lost_after_native_html_cannot_acknowledge
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneMarkersReconciliationTests::test_doctree_disappears_after_child_returns
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneMarkersReconciliationTests::test_included_source_changes_between_child_and_acknowledgement
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneMarkersReconciliationTests::test_newer_compilation_between_child_and_acknowledgement
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneMarkersReconciliationTests::test_po_changes_between_child_and_acknowledgement
+FAILED tests/translations/test_mihr_reconciliation_native.py::MultiLaneMarkersReconciliationTests::test_stale_doctree_replaced_after_child_returns
+12 failed, 14 passed, 2 xfailed in 8.69s
+
+## C3b-NC2b same mutation: the single-lane originals still pass (the failures come from the multi proof)
+mutations: [{"file": "tools/translations/mihr_multi_proof.py", "old": "    root = cfg.record.output_dir\n    dependents, sources, external = (", "new": "    return\n    root = cfg.record.output_dir\n    dependents, sources, external = ("}]
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -B -m pytest -q -p no:cacheprovider -n 6 -rf tests/translations/test_mihr_reconciliation_native.py -k not MultiLane
+exit: 0
+verdict: OK (expected pass)
+14 passed in 5.16s
+
+## C3b-NC3 acknowledge_multi_locked skipped: the interruption ports fail
+mutations: [{"file": "tools/translations/mihr_reconciliation.py", "old": "                acknowledge_multi_locked(cfg, ticket, completed, state, native_environment=native_environment,\n                                         partial=partial)\n", "new": "                pass\n"}]
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -B -m pytest -q -p no:cacheprovider -n 6 -rf tests/translations/test_mihr_one_document_native.py -k interruption or abort
+exit: 1
+verdict: OK (expected fail)
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-searchindex.js-plain-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-after-plain-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-environment.pickle-plain-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-after-repeat-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-environment.pickle-repeat-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-searchindex.js-repeat-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-after-plain-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-searchindex.js-plain-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-environment.pickle-plain-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-after-repeat-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-environment.pickle-repeat-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_direct_interruption_stays_pending_and_native_repairs_it[exit-searchindex.js-repeat-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_fragment_abort_after_page_publication_keeps_native_reconciliation_pending[markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_fragment_abort_after_page_publication_keeps_native_reconciliation_pending[paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-y.html-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-y.html-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-searchindex.js-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-searchindex.js-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-environment.pickle-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-y.doctree-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-y.doctree-paragraph-table]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-environment.pickle-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-after-markers]
+FAILED tests/translations/test_mihr_one_document_native.py::test_group_interruption_keeps_whole_generation_pending[exit-after-paragraph-table]
+24 failed in 8.36s
+
