@@ -23,18 +23,58 @@ held in enums). Raw output: `cp8-analysis/*.json`.
 Test lines mix the pytest suite (91 modules, about 18,700 lines) with 39 uncollected measurement,
 benchmark and fault-injection scripts (about 8,500 lines); later reports split them.
 
+## 1b. Measurement basis (owner 06:02: kept separate)
+
+Two kinds of count, never mixed. Same file set throughout (handwritten production: `build_files/**`,
+`tools/**`, `manual/conf.py`, without `tools/git/sha1_to_rev.py`).
+
+**(a) Net code lines** (non-blank, non-comment; `code-metrics.py`):
+
+| From → to | Before | After | Net change |
+| --- | --- | --- | --- |
+| Merge base → b78a2c8f | 13,273 | 31,602 | +18,329 |
+| main → b78a2c8f | 14,788 | 31,602 | +16,814 |
+| main → 6fa36471 | 14,788 | 28,357 | +13,569 |
+| 6fa36471 → b78a2c8f (step 1) | 28,357 | 31,602 | +3,245 |
+
+**(b) Physical lines** (`git diff --numstat`, every line including blanks, comments and docstrings):
+
+| Diff | Added | Removed | Net physical |
+| --- | --- | --- | --- |
+| Merge base → b78a2c8f | 24,951 | 1,976 | +22,975 |
+| main → b78a2c8f | 28,790 | 7,952 | +20,838 |
+| 6fa36471 → b78a2c8f (step 1) | 7,818 | 3,536 | +4,282 |
+
+The main → branch diff is not "what the branch added": main itself changed 6,429/4,292 physical
+lines since the merge base (it split `shared_assets` and moved the incremental compiler to
+`tools/incremental/`), which appear in that diff as branch deletions. "What the branch added" is
+therefore measured against the merge base. The inventory analysis (§2) uses physical added lines
+against the merge base (24,113 in its file set, which also left out conf.py and two moved files;
+the full figure is 24,951). So §2's "≈4,300 style lines" is the physical +4,282, and the net code
+growth of step 1 is +3,245. Physical lines exceed code lines by about a quarter here because the
+branch documents heavily (docstrings and comments).
+
 ## 2. Where the added lines are (step-2 analysis, estimates ±30% per module)
 
 Six read-only specialist analyses at b78a2c8f8 (`cp8-analysis/report-*.md`). Against the merge
 base the branch adds about 24,100 physical handwritten lines and removes about 1,900:
 
-| Share | Lines | Notes |
-| --- | --- | --- |
-| Necessary new functionality | ≈61% (≈14,700) | |
-| Duplication | ≈3% (≈800) | durable writes ×11, file stamps ×14, locks ×7, JSON encoders, ~25 constants |
-| Experimental, superseded or unreachable | ≈17% (≈4,000) | stage 2B–5A resource experiments, single-document MIHR lane, switch-gated variants; includes the English adapter (wanted, off by default, ≈1,000) |
-| Overhead | ≈15% (≈3,700) | declaration blocks and key modules (the style step alone added ≈4,300 net lines), layering |
-| Diagnostics, fixtures and shims counted as production | ≈4% (≈900) | `reduced_manual/fixture.py`, profiling and trace |
+Estimates (±30% per module), as a share of the **physical lines added against the merge base**,
+not of net code growth. Corrected by owner decision 06:02: the English RST adapter (≈1,000 lines,
+English incremental rendering) is required functionality, moved out of the experimental share.
+
+| Category | Share of physical added | Lines (physical, ≈) | Notes |
+| --- | --- | --- | --- |
+| Necessary functionality | ≈65% | ≈15,700 | of which "necessary but needlessly complicated" is sized during C5 |
+| Experimental, superseded or unreachable | ≈13% | ≈3,000 | stage 2B–5A resource experiments, `resources-preview` chain, single-document MIHR lane, switch-gated variants |
+| Overhead | ≈15% | ≈3,700 | declaration blocks and key modules (step 1 alone: +4,282 physical, +3,245 code), layering |
+| Diagnostics, fixtures and dev utilities counted as production | ≈4% | ≈900 | `reduced_manual/fixture.py`, profiling and trace |
+| Duplication | ≈3% | ≈800 | durable writes ×11, file stamps ×14, locks ×7, JSON encoders, ~25 constants |
+
+Overlapping findings across the six reports are counted once here (the switch, inventory and
+tests reports all name the `resources-preview` chain; the duplicates and inventory reports both
+name the single-document lane). These are planning estimates, not removal quotas; achieved
+results are reported per increment in §4 in both count kinds.
 
 Structural indicators: one hidden import cycle of 37 modules through function-level imports
 (none on main); 41 private names used across modules at 64 sites (1 on main); 205 function-level
@@ -52,7 +92,7 @@ imports (4 on main); 38 environment names added, of which 10 temporary developme
   one canonical JSON encoder; one managed-root lock (fixes two sites that follow symbolic links);
   `git_commands` folded into `private_git`; remaining PO reads through `common.po_catalog`;
   receipt field names in `compiler_keys`; de facto public APIs made public; duplicated constants.
-- **C3 One rendering selector:** the multi-document lane is the live selector (authoritative Git
+- **C3 One rendering mechanism (owner 06:02: approved, after qualification):** the multi-document lane is the live selector (authoritative Git
   and synchronized Find require it). Remove the single-document lane (`FragmentRender`,
   single-proof `ReconciliationProof` format, `reconcile_fragment` and its index copy) and fold the
   MIHR mode flags into `BF_LIVEHTML_MIHR`, porting (not deleting) its ≈1,450 test lines. Then
@@ -76,6 +116,12 @@ operation, recovery paths, opt-in Git persistence, standard `fsync` default, `sh
 Open points: the unresolved-reference record is written but never read by recovery
 (`compiler_receipt.load_unresolved`, investigate); main independently split the incremental
 compiler into `tools/incremental/*` (integration-time issue, not CP8).
+
+Owner decisions 06:02 (programme §Q): markers and parallel languages become the MIHR default in a
+separate commit after combined qualification; environment-Git migration code retired only if old
+private repositories, pins and history are preserved and a rebuilt baseline is verified (cloned
+Reduced Manual repositories); all hard-coded branch-name guards removed in C1; no deletion of
+private Git history, no Git persistence by default, no merge into main.
 
 ## 4. Increments
 
