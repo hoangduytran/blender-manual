@@ -1,0 +1,20 @@
+mode=build limit=10
+command: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5d/focused.zsh
+13:50  up 8 days,  3:17, 7 users, load averages: 5.04 6.08 5.90
+FAILED tests/translations/test_pending_invalidations_native.py::NativePendingTests::test_missing_individual_mo_unchanged_po
+FAILED tests/translations/test_pending_invalidations_native.py::NativePendingTests::test_missing_receipt_and_corrupt_nested_state
+FAILED tests/translations/test_pending_invalidations_native.py::NativePendingTests::test_new_compiled_generation_survives_old_ack
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_ack_interrupted_before_and_after_replace
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_broad_plan_does_not_create_unnecessary_pending
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_corrupt_nested_state_reconciliation_and_stale_epoch
+SUBFAILED(mode="'die_mo'") tests/incremental/test_pending_invalidations.py::PendingTests::test_death_during_mo_write_and_after_cache
+SUBFAILED(mode="'die_cache'") tests/incremental/test_pending_invalidations.py::PendingTests::test_death_during_mo_write_and_after_cache
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_failed_render_restart_and_cache_hit
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_language_isolation_and_outside_ticket
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_missing_receipt_and_legacy_migration
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_no_render_ack_in_compilation
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_older_ack_preserves_newer_same_document
+FAILED tests/incremental/test_pending_invalidations.py::PendingTests::test_partial_success_does_not_advance_watermark
+17 failed, 385 passed, 19 subtests passed in 189.34s (0:03:09)
+exit 0
+13:53  up 8 days,  3:20, 7 users, load averages: 14.28 12.52 8.83

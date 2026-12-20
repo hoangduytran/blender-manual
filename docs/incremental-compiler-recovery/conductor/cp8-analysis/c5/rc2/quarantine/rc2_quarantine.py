@@ -44,7 +44,7 @@ import sys
 import tempfile
 import time
 
-TOOLS = Path('/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/RC2/wt/tests/conductor')
+TOOLS = Path('/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor')
 sys.path.insert(0, str(TOOLS))
 import legacy_view_quarantine as lvq   # noqa: E402  (the 04:05 tool: its view checks and its run lock)
 

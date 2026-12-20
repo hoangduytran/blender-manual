@@ -1,0 +1,106 @@
+# C5d lock proof (base 5259d3ba1 + patch)
+
+## 1. LOCKS catalogue: diff of the LOCKS block in test_architecture.py
+no change in the LOCKS block
+
+## 2. flock/lockf/render_lock/locked calls, before -> after
+tools/translations/pending_invalidations.py before: 11  after: 11
+tools/translations/compiler_receipt.py before: 0  after: 0
+
+## 3. render_lock source, before vs after
+render_lock identical
+ticket identical
+acknowledge identical
+render_snapshot_locked CHANGED
+ticket_locked identical
+calls made by the moved model: ['RuntimeError', 'ValueError', '_docs', '_integer', '_needs_new_generation', '_pin_covers', '_slug', '_ticket_current', '_valid_fingerprint', '_valid_pending', '_validate_generations', 'all', 'any', 'bool', 'deepcopy', 'empty_pending_state', 'fromkeys', 'fullmatch', 'get', 'isinstance', 'items', 'max', 'safe_slug', 'set', 'type', 'update', 'uuid4', 'validate_pending', 'values']
+lock or I/O calls in the moved model: none
+
+## 4. Lock order: callers of acknowledge_locked / reopen_locked / render_lock
+call sites identical (file + text): 19 lines
+
+## 5. render_snapshot_locked: the only change is its function-level import (now top-level)
+@@ -240,3 +84,2 @@ def render_snapshot_locked(cfg, *, require_persisted_cache=False):
+     if require_persisted_cache:
+-        from translations.compiler_receipt import CACHE_DEFERRED
+         if receipt.get(CACHE_DEFERRED):
+@@ -274,30 +117,12 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
+         return False
+-    from translations.compiler_receipt import receipt_path
+     previous, state = _read(cfg)
+-    done = _docs(documents)
+-    if not _ticket_current(token, cfg, state):
+-        raise RuntimeError('Stale or unrelated render ticket')
+-    if not done <= set(token.documents):
+-        raise ValueError('Acknowledgement outside render ticket')
+-    is_compiled_generation = token.generation == state[Key.COMPILED_GENERATION]
+-    if is_compiled_generation and token.fingerprint != state[Key.COMPILED_FINGERPRINT]:
+-        raise RuntimeError('Render ticket fingerprint mismatch')
++    state, rendered_whole_ticket = acknowledge_pending(state, token, cfg.language, documents,
++                                                       pinned=environment_pin is not None, partial=partial)
+     pending = state[Key.PENDING]
+-    if environment_pin is not None and not _pin_covers(token, state, done, partial=partial):
+-        raise RuntimeError('Git environment proof was superseded')
+-    for doc in done:
+-        if pending.get(doc, token.generation + 1) <= token.generation:
+-            del pending[doc]
+-    rendered_whole_ticket = done == set(token.documents)
+-    has_older_pending = any(n <= token.generation for n in pending.values())
+-    if rendered_whole_ticket and not has_older_pending:
+-        state[Key.RENDERED_GENERATION.value] = token.generation
+-        state[Key.RENDERED_FINGERPRINT.value] = token.fingerprint
+-    validate(state, ReceiptStatus.COMPILED)
+-    previous[FIELD] = state
++    previous[ReceiptField.INVALIDATION_STATE.value] = state
+     previous[ReceiptField.UNCONSUMED_INTENT_DOCUMENTS.value] = sorted(pending)
+     if fragment_base is not None and not pending:
+-        previous[FRAGMENT_BASE] = fragment_base
++        previous[ReceiptField.MIHR_FRAGMENT_BASE.value] = fragment_base
+     else:
+-        previous.pop(FRAGMENT_BASE, None)
++        previous.pop(ReceiptField.MIHR_FRAGMENT_BASE, None)
+     if environment_pin is not None:
+@@ -312,27 +137,2 @@ def acknowledge_locked(cfg, token, documents, *, success, fragment_base=None,
+ 
+-def _ticket_current(token, cfg, state) -> bool:
+-    """Whether *token* names this language's epoch at a generation between the rendered and the compiled one."""
+-    is_same_language = token.language == cfg.language and token.epoch == state[Key.EPOCH]
+-    if not is_same_language:
+-        return False
+-    is_generation = _integer(token.generation) and token.generation >= 1
+-    if not is_generation:
+-        return False
+-    return state[Key.RENDERED_GENERATION] <= token.generation <= state[Key.COMPILED_GENERATION]
+-
+-
+-def _pin_covers(token, state, done, *, partial) -> bool:
+-    """Whether an environment pin covers this acknowledgement.
+-
+-    A complete pin leaves nothing pending; a partial one leaves the refused
+-    documents of the same generation pending.
+-    """
+-    pending = set(state[Key.PENDING])
+-    is_compiled_ticket = token.generation == state[Key.COMPILED_GENERATION] and done == set(token.documents)
+-    if not is_compiled_ticket or not done <= pending:
+-        return False
+-    leaves_nothing_pending = pending == done
+-    return leaves_nothing_pending != partial
+-
+-
+ def reopen_locked(cfg, documents):
+@@ -345,12 +145,9 @@ def reopen_locked(cfg, documents):
+     """
+-    from translations.compiler_receipt import receipt_path
+-
+     previous, state = _read(cfg)
+-    added = _docs(documents) - set(state[Key.PENDING])
++    added, state = reopen_pending(state, documents)
+     if not added:
+         return set()
+-    state[Key.PENDING].update(dict.fromkeys(added, state[Key.COMPILED_GENERATION]))
+-    previous[FIELD] = validate(state, ReceiptStatus.COMPILED)
++    previous[ReceiptField.INVALIDATION_STATE.value] = state
+     previous[ReceiptField.UNCONSUMED_INTENT_DOCUMENTS.value] = sorted(state[Key.PENDING])
+-    previous.pop(FRAGMENT_BASE, None)
++    previous.pop(ReceiptField.MIHR_FRAGMENT_BASE, None)
+     durability.durable_json(receipt_path(cfg), previous)

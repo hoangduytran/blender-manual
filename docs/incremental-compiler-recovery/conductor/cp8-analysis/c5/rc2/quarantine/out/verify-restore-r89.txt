@@ -1,0 +1,6 @@
+mode=build limit=10
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 rc2_quarantine.py --verify-restore out/manifest-rc2-20261220T134540Z.jsonl
+14:30  up 8 days,  3:57, 7 users, load averages: 6.07 7.01 6.96
+{"restore_verified": {"view": true, "proof": true}}
+exit 0
+14:30  up 8 days,  3:57, 7 users, load averages: 6.07 7.01 6.96

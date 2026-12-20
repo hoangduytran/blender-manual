@@ -1,0 +1,8 @@
+K1 the knot returns (receipt imports the render side): KILLED (2 failed, 54 passed in 27.24s)
+K2 FIELD defined again in pending_invalidations: KILLED (2 failed, 54 passed in 24.76s)
+K3 _slug stops refusing ORPHAN: KILLED (1 failed, 37 passed in 0.15s)
+K4 safe_slug accepts an absolute path: SURVIVED (38 passed in 0.14s)
+K5 a private model helper used across modules: KILLED (3 failed, 53 passed in 25.05s)
+K6 acknowledge mutates its input: KILLED (1 failed, 37 passed in 0.15s)
+K7 reopen mutates its input: KILLED (1 failed, 37 passed in 0.17s)
+restored: True

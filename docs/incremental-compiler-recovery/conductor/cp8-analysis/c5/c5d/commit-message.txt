@@ -1,0 +1,45 @@
+CP8 C5d: the pending-state model moves to compiler_receipt; the compiler knot is gone (CYCLE_EDGES 2 -> 0)
+
+compiler_receipt imported pending_invalidations at top level for the pending render state it persists
+(FIELD, FRAGMENT_BASE, load, prepare, complete); pending_invalidations imported compiler_receipt inside
+four functions for the receipt it rewrites. The last import cycle of tools/ and its feedback edge were
+catalogued as C5 debt.
+
+Option D (Conductor ruling, "consolidate responsibilities, not names"):
+
+- compiler_receipt now owns the pending-state model: schema (PENDING_SCHEMA), validation and every
+  transition as pure functions: empty_pending_state, validate_pending, load_pending, prepare_pending,
+  complete_pending, and the render-side transitions acknowledge_pending and reopen_pending, extracted
+  unchanged from acknowledge_locked and reopen_locked. The private helpers _docs and _integer move with
+  all their callers and stay private.
+- The receipt fields move to compiler_keys.ReceiptField, named after their stored values like the other
+  members: INVALIDATION_STATE ('invalidation_state') and MIHR_FRAGMENT_BASE ('mihr_fragment_base').
+- pending_invalidations keeps the render lock, RenderTicket, the tickets and the receipt read and rewrite
+  around the transitions; it imports compiler_receipt once, at top level (downward).
+- pending_invalidations' own slug rule is folded onto compiler_receipt.safe_slug (one rule; equivalence
+  pinned over 33 values against the rule as it was).
+
+LOCKS and lock ordering are unchanged: render_lock, ticket, ticket_locked and acknowledge are
+AST-identical, the moved model takes no lock and does no I/O, and all 19 lock and acknowledgement call
+sites are unchanged. Stored receipt spellings are unchanged.
+
+Architecture: CYCLE_EDGES 2 -> 0 and ALLOWED_FEEDBACK_EDGES 1 -> 0 (ceilings 0); 16 qualified
+retirements in pending_invalidations (FIELD, FRAGMENT_BASE, VERSION, empty_state, validate, load,
+prepare, complete, _ticket_current, _pin_covers, _integer, _docs, _slug, _SLUG_SEPARATOR,
+_UNSAFE_SLUG_CHARACTERS, _UNSAFE_SLUG_SEGMENTS), floor 62 -> 78 on 5259d3ba1; rebased onto 675557e4e, where D-1 and D-2 had raised it to 64,
+so 64 + 16 = 80. Consumers in serving,
+environment_authority, mihr_multi_proof, compiler_recovery, incremental_compiler and twelve test files are
+retargeted; no alias or re-export is left. New tests/translations/test_pending_state_model.py (38).
+Negative controls K1-K3 and K5-K7 killed; K4 is an equivalent mutant (recorded).
+
+Introduced: compiler_receipt's pending-state model (PENDING_SCHEMA, empty/validate/load/prepare/complete_pending,
+acknowledge_pending, reopen_pending); ReceiptField.INVALIDATION_STATE and MIHR_FRAGMENT_BASE; test_pending_state_model.py.
+Superseded: pending_invalidations' copy of the model, FIELD/FRAGMENT_BASE/VERSION and its own slug rule.
+Removed: the 16 names above from pending_invalidations; the compiler_receipt <-> pending_invalidations cycle.
+Remains, and why: the render lock, tickets and receipt rewrite stay in pending_invalidations (they do I/O and lock).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: all retargeted tests keep their counts; independent review ran a
+seeded differential battery (200k slugs, 30k model cases, 3k end-to-end acknowledge/reopen calls): byte-identical.
+Unnecessary complexity or duplication: none; one slug rule, no alias or re-export.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -41,3 +41,19 @@ checks. 4 transient proof folders from the running suite were "gone".
 - **Destination:** `/Users/Shared/manual-view-quarantine-20261220/rc2-20261220T134540Z/{view (12), proof (193)}`.
   `/tmp/manual-view-*` and `$TMPDIR/manual-render-proof-*` are now empty. Nothing was deleted.
 - Rollback: `rc2_quarantine.py --restore-all out/manifest-rc2-20261220T134540Z.jsonl`.
+
+## LQ-2 (auditor R89-1): the after-window processes
+
+
+**LQ-2 (auditor R89-1, Conductor ~14:32): RC-3 quarantine, after-window finding resolved.**
+- **The three processes.** The `window_after` check in the 13:45:40Z apply saw pids 93950, 93979 and 93980, which were active at 13:47:13Z.
+  - Pid 93979's command line is the `owner_script` of `tests/search/test_serving_generation.py:515-521` (`-c "import os, subprocess, sys ..."`).
+  - Pid 93980 is that script's `serve_docs.py` child.
+  - Pid 93950 is the pytest worker that ran it: a focused or exact pytest run in a scratchpad worktree.
+- **None of them used a moved folder.**
+  - That test makes its own `TemporaryDirectory(prefix="view-test-", dir="/tmp")` (`:522`) and its own `tmp_path`. It never names a `manual-view-*` or `manual-render-proof-*` folder.
+  - No current code adopts an existing view or proof folder: each session and render creates a new one.
+  - Each move also re-verified the folder's inode, lsof and the process command lines and environment just before its rename.
+- **`--verify-restore`, run again at 14:30** under `run-locked.sh build`: view true, proof true (`out/verify-restore-r89.txt`).
+- **Rule from now on:** any quarantine `--apply` runs under `S/cp8/run-locked.sh measure`. That takes the shared FIFO lock, so no suite or build can run. Every agent also pauses CPU work while the lock mode is `measure` (G-L1). The script's own before and after window checks stay in place.
+- **RC-3 is closed** on this evidence.
