@@ -1260,11 +1260,24 @@ class MultiLanguageBuildConfig:
             if record.output_dir.is_dir():
                 self.write_client_document(record.output_dir)
 
-    def write_snapshots(self) -> tuple[Path, Path]:
+    def write_snapshots(self, *, create_root: bool = True) -> tuple[Path, Path] | None:
         """Write the per-invocation snapshot (for children), the 'latest'
-        snapshot (for diffing) and the client documents. Returns both paths."""
+        snapshot (for diffing) and the client documents. Returns both paths.
+
+        With *create_root* false the build root is never created: when it does
+        not exist (a managed root before its first build, or one removed while
+        the snapshots are written) nothing is written there and ``None`` is
+        returned. A managed root is created only by ``prepared_tree``, with its
+        marker; one created here would be refused by every later managed command (C5k).
+        """
         self.publish_client_documents()
-        return self.to_json(self.invocation_snapshot_path), self.to_json(self.snapshot_path)
+        try:
+            return (self.to_json(self.invocation_snapshot_path, create_parents=create_root),
+                    self.to_json(self.snapshot_path, create_parents=create_root))
+        except FileNotFoundError:
+            if create_root or self.build_root.is_dir():
+                raise
+            return None
 
     # ----- snapshot / serialisation --------------------------------------
 
@@ -1328,9 +1341,15 @@ class MultiLanguageBuildConfig:
             },
         }
 
-    def to_json(self, path: str | os.PathLike[str] | None = None) -> Path:
+    def to_json(self, path: str | os.PathLike[str] | None = None, *, create_parents: bool = True) -> Path:
+        """Write the snapshot to *path* (default :attr:`snapshot_path`) and return it.
+
+        :raises FileNotFoundError: *create_parents* is false and the directory
+            of *path* does not exist (``replace_file`` creates no directory).
+        """
         target = Path(path) if path is not None else self.snapshot_path
-        target.parent.mkdir(parents=True, exist_ok=True)
+        if create_parents:
+            target.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(self.snapshot(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
         # No stale-temporary cleanup (``remove_stale``): every launcher invocation
         # writes the snapshot without a lock, so another invocation's temporary

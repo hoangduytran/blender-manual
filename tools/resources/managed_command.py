@@ -73,7 +73,13 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
         print(json.dumps(report,indent=JSON_INDENT),flush=True)
     if args.command==LauncherCommand.RESOURCES:
         return 0
-    launcher.announce(config,write=args.command!=LauncherCommand.SNAPSHOT)
+    # Snapshots go only into an existing root, which managed_root has proven marked: a
+    # command that builds nothing (search-index before any build) creates no root, since
+    # an unmarked one would be refused by every later managed command (C5k, as V1 above).
+    # Every root is created by prepared_tree (session, marked_root); the commands that
+    # create one have already done so under session(). The write itself creates no
+    # directory, so a root removed meanwhile is not recreated either (review-c5k N1).
+    launcher.announce(config, write=args.command != LauncherCommand.SNAPSHOT, create_root=False)
     if args.command==LauncherCommand.SNAPSHOT: return 0
     if args.command==LauncherCommand.SEARCH_INDEX:
         launcher.cmd_search_index(config); return 0

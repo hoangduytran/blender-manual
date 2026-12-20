@@ -180,9 +180,11 @@ def single_language(args: argparse.Namespace, config: MultiLanguageBuildConfig) 
 # Snapshot + diagnostics
 # ---------------------------------------------------------------------------
 
-def announce(config: MultiLanguageBuildConfig, *, write: bool, verbose: bool = True) -> None:
+def announce(config: MultiLanguageBuildConfig, *, write: bool, verbose: bool = True,
+             create_root: bool = True) -> None:
     """Write the snapshots and, when *verbose*, print the resolved
-    configuration and what changed since the previous invocation."""
+    configuration and what changed since the previous invocation.
+    *create_root*: passed to :meth:`MultiLanguageBuildConfig.write_snapshots`."""
     previous: dict | None = None
     if config.snapshot_path.is_file():
         try:
@@ -204,7 +206,7 @@ def announce(config: MultiLanguageBuildConfig, *, write: bool, verbose: bool = T
                 print("  " + format_diff(diff).replace("\n", "\n  "))
         print()
     if write:
-        config.write_snapshots()
+        config.write_snapshots(create_root=create_root)
 
 
 # ---------------------------------------------------------------------------
