@@ -385,8 +385,8 @@ def main():
     signal.signal(signal.SIGTERM, stop_on_signal)
     job = Benchmark(repo, root, directory, SimpleNamespace(
         languages=LANGUAGES, fixture=False, timeout=args.timeout, audit=False,
-        fast_livehtml=True, poll_ms=50))
-    job.env.update(BF_LIVEHTML_MIHR='1')
+        poll_ms=50))
+    job.env.update(BF_LIVEHTML_MIHR='1')  # the warm lane (CP8 C5c: BF_LIVEHTML_FAST is part of MIHR)
     with job.exclusive():
         try:
             job.preflight()

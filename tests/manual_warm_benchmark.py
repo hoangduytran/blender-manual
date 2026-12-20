@@ -395,10 +395,6 @@ class Benchmark:
                         '--jobs', 'auto', '--local']
         self.env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1',
                     'PATH': str(Path(sys.executable).absolute().parent) + os.pathsep + os.environ['PATH']}
-        if getattr(args, 'fast_livehtml', False):
-            self.env['BF_LIVEHTML_FAST'] = '1'
-        elif hasattr(args, 'fast_livehtml'):
-            self.env.pop('BF_LIVEHTML_FAST', None)
         for flag in ('BF_READ_AUDIT_LOG', 'BF_READ_AUDIT_BATCHES', 'BF_READ_AUDIT_FULL_GUARD',
                      'BF_LIVEHTML_PHASE_PROFILE'):
             self.env.pop(flag, None)
@@ -1507,8 +1503,6 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--poll-ms', type=float, default=100,
                         help='HTTP observation interval in milliseconds')
-    parser.add_argument('--fast-livehtml', action='store_true',
-                        help='Opt into the prewarmed managed translation path')
     instrumentation = parser.add_mutually_exclusive_group()
     instrumentation.add_argument('--audit', action='store_true')
     instrumentation.add_argument('--phase-profile', action='store_true',
@@ -1571,7 +1565,7 @@ def main():
         'checkout': str(repo), 'build_root': str(root), 'python': sys.executable,
         'python_version': sys.version, 'packages': packages, 'launcher_options': job.options,
         'repeats': args.repeats, 'audit': args.audit, 'phase_profile': args.phase_profile,
-        'poll_ms': args.poll_ms, 'fast_livehtml': args.fast_livehtml,
+        'poll_ms': args.poll_ms,
         'root_created': created, 'keep_root': args.keep_root,
     }, indent=2))
     signal.signal(signal.SIGTERM, stop_on_signal)

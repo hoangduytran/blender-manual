@@ -232,7 +232,7 @@ logging.basicConfig(level=logging.INFO)   # the session's log records reach stde
 import launcher as real_launcher
 import incremental_build.warm_start as warm_start
 from livehtml import english_edits, watcher
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, HTML_BUILDER_NAME
+from common.constants import ENV_LIVEHTML_MIHR, HTML_BUILDER_NAME
 
 phase, signame, workdir, mode = sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4]
 signum = getattr(signal, signame)
@@ -342,10 +342,8 @@ class Coordinator:
     def __init__(self, *args, **kwargs):
         if phase == 'spawn':
             signal_here()   # the last startup step before the HTTP server is spawned
-        self.maintenance = None
         self.pending_search, self.pending_po, self.pending_sources = {}, set(), {}
         self.counters = {}
-    def poll_maintenance(self): pass
     def process(self, batch):
         note('batch started')
         if phase == 'mihr-no-stop':
@@ -361,7 +359,6 @@ class Coordinator:
             seen['child_seconds'] = round(time.monotonic() - started, 3)
             note('batch failed' if status else 'batch acknowledged')
         return True
-    def close(self): note('coordinator closed')
 
 class Server:
     returncode = None
@@ -413,8 +410,13 @@ watcher.render_settled = lambda config, code: True
 watcher.Coordinator = Coordinator
 english_edits.shutdown_baselines = shutdown_baselines
 os.environ['BF_MANAGED_BUILD'] = '1'
-os.environ[ENV_LIVEHTML_MIHR] = '1'
-os.environ.pop(ENV_MIHR_SYNC_FIND, None)
+# CP8 C5c: synchronized serving is part of MIHR. The MIHR phases run a synchronized session whose (fake) server
+# answers ready at once; the other phases run the unsynchronized session (no MIHR, no serving socket).
+if phase in MIHR_PHASES:
+    os.environ[ENV_LIVEHTML_MIHR] = '1'
+    watcher.serving_call = lambda *args, **kwargs: True
+else:
+    os.environ.pop(ENV_LIVEHTML_MIHR, None)
 record = SimpleNamespace(is_translated=False)
 config = SimpleNamespace(
     builder=HTML_BUILDER_NAME, translation=SimpleNamespace(no_touch_rst=True),
@@ -488,7 +490,8 @@ def test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server(tmp_path, sig
     assert process.returncode == 0, process.stderr
     assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
     assert seen['status'] == 0 and seen['restored'] and seen['clean'] is True
-    assert {'coordinator closed', 'invalidate_warm', 'server stopped', 'events closed'} <= set(seen['events'])
+    # CP8 C5g2: the coordinator holds no background work to close (the background Find is retired).
+    assert {'invalidate_warm', 'server stopped', 'events closed'} <= set(seen['events'])
     # Idle wait is bounded by IDLE_POLL_SECONDS (1 s); generous bound for a loaded machine.
     assert seen['latency'] < 10
     assert f'LiveHTML stop requested by {signame} x1' in process.stderr

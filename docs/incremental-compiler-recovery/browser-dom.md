@@ -4,12 +4,11 @@ Revision 1.9 was qualified at `379ebdf87` before this separate checkpoint. The q
 
 ## Preview setup
 
-Use a disposable managed build root. Start the existing synchronized MIHR watcher with these preview options. Use the intended private checkout for `$PWD`. Since CP8 C3e, `BF_LIVEHTML_MIHR=1` alone enables the MIHR lane; the earlier `BF_LIVEHTML_MIHR_FRAGMENT`, `_AUTHORITATIVE`, `_GROUPED` and `_MULTIDOC` switches are no longer read.
+Use a disposable managed build root. Start the existing synchronized MIHR watcher with these preview options. Use the intended private checkout for `$PWD`. Since CP8 C3e, `BF_LIVEHTML_MIHR=1` alone enables the MIHR lane; the earlier `BF_LIVEHTML_MIHR_FRAGMENT`, `_AUTHORITATIVE`, `_GROUPED` and `_MULTIDOC` switches are no longer read. Since CP8 C5c it also includes synchronized Find, live DOM updates, incremental compiler recovery and the warm renderers; `BF_LIVEHTML_MIHR_SYNC_FIND`, `BF_LIVEHTML_MIHR_DOM`, `BF_LIVEHTML_INCREMENTAL_RECOVERY`, `BF_LIVEHTML_FAST` and `BF_LIVEHTML_BACKGROUND_SEARCH` are no longer read.
 
 ```bash
 BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 \
-BF_LIVEHTML_MIHR=1 BF_LIVEHTML_MIHR_SYNC_FIND=1 \
-BF_LIVEHTML_INCREMENTAL_RECOVERY=1 BF_LIVEHTML_MIHR_DOM=1 \
+BF_LIVEHTML_MIHR=1 \
 python3 tools/launcher.py liveall --langs en,vi,fr --local \
   --build-root browser-preview --no-open
 ```
@@ -26,7 +25,7 @@ A missing or damaged proof, native structural publication, resource-only change 
 
 ## Rollback
 
-Clear `BF_LIVEHTML_MIHR_DOM` and restart the disposable managed watcher. Existing server-rendered MIHR and synchronized Find remain available with the conventional browser refresh. Retain the authoritative PO, build root and compiler receipt. For a source rollback on a dedicated branch, reverse the revision 2.0 implementation patch or revert its commit. Revision 1.9 and its qualified recovery behavior are the fallback.
+Since CP8 C5c live DOM updates are part of MIHR: clear `BF_LIVEHTML_MIHR` and restart the disposable managed watcher; pages are then rendered natively and served with the conventional browser refresh. Retain the authoritative PO, build root and compiler receipt. For a source rollback on a dedicated branch, reverse the revision 2.0 implementation patch or revert its commit. Revision 1.9 and its qualified recovery behavior are the fallback.
 
 ## Native browser result
 

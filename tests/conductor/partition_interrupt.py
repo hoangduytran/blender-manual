@@ -16,8 +16,8 @@ harness's flags set by the caller (the per-document fallback is always on):
    progress lines name no language, so at the native points only vi is
    edited and only vi renders;
 3. LiveHTML is started again on the same build root, with nothing repaired by
-   hand (``--restart-unsynchronized``: without synchronized serving, the mode
-   a session with other flags would use). As soon as HTTP answers, every edited page and Find are read, and
+   hand (``--restart-unsynchronized``: without MIHR, ``BF_LIVEHTML_MIHR=0``,
+   the only unsynchronized lane left after CP8 C5c). As soon as HTTP answers, every edited page and Find are read, and
    again once the watcher is idle. Each language must show the saved
    catalogue on every edited page (no page old while another is new, no torn
    page), and Find must return exactly the edited pages for the new edit's
@@ -67,9 +67,8 @@ KILL_POINTS = (
                                        re.M), harness.LANGS),
     ('published', re.compile(r'^MIHR synchronized native publication vi', re.M), harness.LANGS),
 )
-# Without synchronized serving (and what requires it).
-UNSYNCHRONIZED = {'BF_LIVEHTML_MIHR_SYNC_FIND': '0', 'BF_LIVEHTML_MIHR_DOM': '0',
-                  'BF_LIVEHTML_INCREMENTAL_RECOVERY': '0'}
+# Without synchronized serving: since CP8 C5c it is part of MIHR, so the session runs without MIHR.
+UNSYNCHRONIZED = {'BF_LIVEHTML_MIHR': '0'}
 POLL_SECONDS = .005
 REACH_TIMEOUT_SECONDS = 120
 # LiveHTML's session lock (tools/livehtml/watcher.py). Its renderers and HTTP
@@ -285,7 +284,7 @@ def main() -> None:
     parser.add_argument('--kill', choices=('all', 'watcher'), default='all',
                         help='all: the watcher and every renderer session; watcher: its process group only')
     parser.add_argument('--restart-unsynchronized', action='store_true',
-                        help='restart without synchronized serving (the gate a session with other flags uses)')
+                        help='restart without MIHR, so without synchronized serving')
     parser.add_argument('--restart-fault', type=Path,
                         help='directory with a sitecustomize that makes rendering fail, used for the restart only')
     parser.add_argument('--restart-env', action='append', default=[], metavar='NAME=VALUE',

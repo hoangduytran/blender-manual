@@ -2,12 +2,9 @@
 from __future__ import annotations
 
 import base64
-import builtins
-from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 import gc
-import io
 import json
 import logging
 import os
@@ -19,7 +16,7 @@ import socket
 from stat import S_ISLNK
 import subprocess
 import sys
-from tempfile import NamedTemporaryFile, TemporaryDirectory
+from tempfile import TemporaryDirectory
 import threading
 import time
 
@@ -29,10 +26,10 @@ if __name__ == '__main__':
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
 from common.constants import (
-    DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_LIVEHTML_MIHR,
+    DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_BUILD_CONFIG, ENV_LIVEHTML_MIHR,
     RenderAppAttr, SphinxEvent,
 )
-from common.durability import PERMISSION_BITS, file_stamp, sync_directory, sync_fd
+from common.durability import file_stamp
 from common.process_logging import configure_process_logging
 from common.scratch import own_folders, parse_process_id, process_exists
 from translations.catalogue_capture import Capture, IdentityField
@@ -72,8 +69,6 @@ _STOP_GRACE_SECONDS = .5
 _STOP_POLL_SECONDS = .01
 _FINAL_WAIT_SECONDS = 2
 _FAILED = 1
-_PUBLICATION_SIGNAL = b'1'
-_NEW_PAGE_MODE = 0o644
 _ENGLISH_FLAG = '--english'
 _LOCK_FILE = '.lock'
 # Folders of the configuration inputs that are never inputs themselves.
@@ -84,9 +79,6 @@ _GENERAL_NAMESPACE = 'general'
 _SPHINX_CATALOG = 'sphinx'
 # Set by ``tracked_documents`` when its hooks are installed on the application.
 _TRACKED_DOCUMENTS_INSTALLED = '_tracked_documents_installed'
-# The proof file of the one-document ticket's page: ``document_removals.record_page_writes`` names a
-# written page's proof file by the page's position in the ticket, and this ticket's page is the first.
-_TARGET_PAGE_PROOF = str(0)
 
 
 class _Message(StrEnum):
@@ -331,161 +323,7 @@ class PrewarmedRenderer:
         self.process.wait(timeout=_FINAL_WAIT_SECONDS)
 
 
-@contextmanager
-def _environment_snapshot(app, stage):
-    """Freeze the pre-write environment and serialize it after first-page publication."""
-    import sphinx.builders as native
-    from sphinx.application import ENV_PICKLE_FILENAME
-
-    target = Path(app.doctreedir) / ENV_PICKLE_FILENAME
-    is_named_stage = stage.parent == target.parent and stage.name.startswith(ENVIRONMENT_STAGE_PREFIX)
-    is_real_directory = not stage.is_symlink() and stage.is_dir()
-    if not (is_named_stage and is_real_directory):
-        raise RuntimeError('Invalid prewarmed environment staging directory')
-    original = _signature(target)
-    staged = stage / ENV_PICKLE_FILENAME
-    handle = io.BytesIO()
-    pickle_module = native.pickle
-    open_file = getattr(native, 'open', builtins.open)
-    serializer = None
-    publication = None
-    prepared = False
-
-    def open_native(path, *args, **kwargs):
-        is_environment_write = path == target and args == ('wb',) and not kwargs
-        if is_environment_write:
-            return handle
-        return open_file(path, *args, **kwargs)
-
-    def serialize(value, *args, **kwargs):
-        with staged.open('xb') as stream:
-            pickle_module.dump(value, stream, *args, **kwargs)
-            stream.flush()
-            sync_fd(stream.fileno())
-
-    def release_serializer():
-        nonlocal publication
-        if publication is not None:
-            fd, publication = publication, None
-            try:
-                os.write(fd, _PUBLICATION_SIGNAL)
-            finally:
-                os.close(fd)
-
-    class Pickle:
-        def __getattr__(self, name):
-            return getattr(pickle_module, name)
-
-        def dump(self, value, stream, *args, **kwargs):
-            nonlocal serializer, publication, prepared
-            if stream is not handle:
-                return pickle_module.dump(value, stream, *args, **kwargs)
-            is_first_environment_write = not prepared and value is app.env
-            if not is_first_environment_write:
-                raise RuntimeError('Unexpected Sphinx environment write')
-            prepared = True
-            if threading.active_count() != 1:
-                serialize(value, *args, **kwargs)
-                return
-            gate, release = os.pipe()
-            try:
-                serializer = os.fork()
-            except BaseException:
-                os.close(gate)
-                os.close(release)
-                raise
-            if serializer == 0:
-                os.close(release)
-                status = _FAILED
-                try:
-                    if os.read(gate, len(_PUBLICATION_SIGNAL)) == _PUBLICATION_SIGNAL:
-                        serialize(value, *args, **kwargs)
-                        status = 0
-                except BaseException:
-                    import traceback
-                    traceback.print_exc()
-                finally:
-                    os.close(gate)
-                    sys.stderr.flush()
-                    os._exit(status)
-            os.close(gate)
-            publication = release
-
-    native.open = open_native
-    native.pickle = Pickle()
-    try:
-        yield release_serializer
-        release_serializer()
-        if serializer:
-            _, status = os.waitpid(serializer, 0)
-            serializer = None
-            if status:
-                raise RuntimeError('Sphinx environment serialization failed')
-        if prepared:
-            if _signature(target) != original:
-                raise RuntimeError('Sphinx environment changed before publication')
-            os.replace(staged, target)
-            sync_directory(target.parent)
-    finally:
-        if publication is not None:
-            os.close(publication)
-        if serializer:
-            try:
-                os.kill(serializer, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            os.waitpid(serializer, 0)
-        native.pickle = pickle_module
-        if open_file is builtins.open:
-            del native.open
-        else:
-            native.open = open_file
-
-
-def _atomic_target_page(builder, document, proof, published):
-    """Write *document*'s page through a synced temporary renamed over the target.
-
-    Wraps ``builder.handle_page`` for the warm native build of one pending
-    document. Sphinx writes the page to a temporary beside the target; the
-    rename happens only after the native write hook verified the bytes it
-    rendered (:data:`_TARGET_PAGE_PROOF` in *proof*), and ``published`` is then
-    called. Other pages are written as Sphinx writes them.
-
-    Raises:
-        RuntimeError: the target is not a resolved path in the output
-            directory, or Sphinx did not finish writing the page.
-    """
-    write = builder.handle_page
-
-    def handle_page(pagename, addctx, templatename='page.html', *, outfilename=None, event_arg=None):
-        is_target_write = pagename == document and event_arg is not None and outfilename is None
-        if not is_target_write:
-            return write(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
-        target = builder.get_output_path(pagename)
-        is_owned_destination = target.resolve() == target and target.is_relative_to(Path(builder.outdir))
-        if not is_owned_destination:
-            raise RuntimeError('Unexpected translated HTML destination')
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile(dir=target.parent, prefix='.'+target.name+'.', delete=False) as stream:
-            staged = Path(stream.name)
-        try:
-            result = write(pagename, addctx, templatename, outfilename=staged, event_arg=event_arg)
-            # The native proof hook compared the rendered bytes against this file.
-            if not (proof / _TARGET_PAGE_PROOF).is_file():
-                raise RuntimeError('Sphinx did not finish writing the translated page')
-            staged.chmod(target.stat().st_mode & PERMISSION_BITS if target.exists() else _NEW_PAGE_MODE)
-            with staged.open('rb') as stream:
-                sync_fd(stream.fileno())
-            os.replace(staged, target)
-            published()
-            return result
-        finally:
-            staged.unlink(missing_ok=True)
-
-    builder.handle_page = handle_page
-
-
-def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, environment_git, environment_seed,
+def _child(app, cfg, channel, proof_name, stage, tracked, reconcile, environment_git, environment_seed,
            profile):
     """Run the same Sphinx hooks and proof as a conventional translated build."""
     import gettext
@@ -545,20 +383,9 @@ def _child(app, cfg, channel, proof_name, stage, sidebar, tracked, reconcile, en
             # This fork may contain speculative doctree and index state. A
             # fresh native process repairs the entire pending generation.
             return _FAILED
-        if cfg.build.environment_git_authoritative or os.environ.get(ENV_SERVING_SOCKET):
-            # Native fallback must protect the previous serving view first.
-            return _FAILED
-        if len(getattr(app, RenderAppAttr.DOCUMENTS.value)) != 1:
-            raise RuntimeError('Prewarmed Sphinx requires one pending translated document')
-        if sidebar is not None:
-            sidebar.install()
-        # A render without a durable proof: a warm native build in this fork.
-        with _environment_snapshot(app, Path(stage)) as published:
-            _atomic_target_page(app.builder, getattr(app, RenderAppAttr.DOCUMENTS.value)[0], proof, published)
-            app.build()
-            if app.statuscode:
-                raise RuntimeError(f'Prewarmed Sphinx failed with status {app.statuscode}')
-        return 0
+        # No MIHR durable render was requested: a separate native process renders it
+        # (CP8 C5g2 retired the warm-native single-document writer of this fork).
+        return _FAILED
     finally:
         render_lock = getattr(app, RenderAppAttr.LOCK.value, None)
         if render_lock is not None:
@@ -627,18 +454,6 @@ def _work(code, channel):
             raise RuntimeError('Prewarmed Sphinx requires a current environment and a single thread')
         with lock(root/_LOCK_FILE, shared=True):
             warm_resources(app)
-        sidebar = None
-        # Synchronized MIHR either publishes its verified fragments or hands
-        # the generation to a separate native process. Its fork never uses
-        # the per-page navigation cache of the legacy warm writer.
-        if not (config.environment_git_authoritative or os.environ.get(ENV_SERVING_SOCKET)):
-            try:
-                from translations.sidebar_cache import SidebarCache
-            except ModuleNotFoundError as exc:
-                if exc.name != 'translations.sidebar_cache':
-                    raise
-            else:
-                sidebar = SidebarCache(app)
         # MIHR's marker renders (CP8 C3f: its only locator) pay one-time
         # lexer and settings costs here, once, not in every forked worker.
         if os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON:
@@ -670,7 +485,7 @@ def _work(code, channel):
                         stream.close()
                         # Keep the renderer's asset lock if the coordinator exits.
                         with lock(root/_LOCK_FILE, shared=True):
-                            status = _child(app, cfg, channel, proof, stage, sidebar, tracked, reconcile,
+                            status = _child(app, cfg, channel, proof, stage, tracked, reconcile,
                                             environment_git, environment_seed, profile)
                 except BaseException:
                     import traceback
@@ -681,11 +496,7 @@ def _work(code, channel):
                     os._exit(status)
             with profile.span('worker_wait_child', child=pid):
                 status = _wait_with_owner(channel, pid)
-            documents = ()
             evidence = {}
-            if not status and sidebar is not None:
-                ticket = json.loads((Path(proof) / TICKET_FILENAME).read_bytes())
-                documents = ticket[_TICKET_DOCUMENTS]
             if not status and config.environment_git_authoritative and reconcile:
                 evidence = json.loads((Path(proof) / PROOF_FILE).read_bytes())
             _send(channel, {_Message.STATUS: status})
@@ -712,11 +523,6 @@ def _work(code, channel):
                             raise RuntimeError('Could not refresh the prewarmed Sphinx environment')
                         app.env = app.builder.env = updated
                         app._post_init_env()
-                if sidebar is not None:
-                    with profile.span('worker_warm_sidebar', documents=len(documents)) as observed:
-                        if profile.enabled:
-                            observed['cached_before'] = sum(doc in sidebar.entries for doc in documents)
-                        sidebar.warm(documents)
 
 
 

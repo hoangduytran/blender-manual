@@ -28,7 +28,7 @@ from common.semantic_identity import message_key  # noqa: E402
 from search.index_builder import _strip_tones, write_index  # noqa: E402
 from search.resident_index import ResidentIndex  # noqa: E402
 from search.searchable_record import SearchableRecord  # noqa: E402
-from livehtml.browser_http import DomStreams  # noqa: E402
+from livehtml.browser_http import SCRIPT_PATH, DomStreams  # noqa: E402
 from serve_docs import DocsHandler, ThreadedHTTPServer  # noqa: E402
 from livehtml.serving import GENERATION_HEADER, ServingState  # noqa: E402
 from resources.prepared_tree import lock  # noqa: E402
@@ -536,6 +536,9 @@ os.waitpid(pid, 0)
                 assert owner.poll() is None and monotonic() < deadline
                 sleep(0.02)
             original = page(client, "/en/shapes.html", "Resident page.")
+            # CP8 C5c: live DOM updates are part of synchronized serving, with no switch of their own.
+            status, _, script = client.get(SCRIPT_PATH)
+            assert status == 200 and script
             os.kill(server_pid, signal.SIGHUP)
             assert page(client, f"/en/shapes.html?generation={original}", "Resident page.") == original
             assert find(client, "en", "Resident page.")[0] == original

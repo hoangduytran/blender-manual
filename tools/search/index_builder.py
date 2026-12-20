@@ -247,8 +247,7 @@ def deduplicate_by_msgid(records: list[SearchableRecord]) -> list[SearchableReco
     return list(seen.values())
 
 
-def write_index(records: list[SearchableRecord], out_path: Path, *, before_publish=None,
-                publish=None) -> None:
+def write_index(records: list[SearchableRecord], out_path: Path, *, before_publish=None) -> None:
     """Serialize records as a gzip-compressed pickle (atomic write).
 
     The pickle is written to a temporary file in an owned stage folder
@@ -260,11 +259,8 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
 
     *before_publish*, if given, is called after the temporary file is durable
     and before it is published; raising from it abandons the write and leaves
-    *out_path* unchanged. Without *publish*, the temporary file is renamed over
-    *out_path* with :func:`os.replace` and the directory is synced. With
-    *publish*, ``publish(tmp)`` is responsible for the rename, the directory
-    sync and any acknowledgement (``build_compiled_index`` passes its
-    ``guarded_publish``).
+    *out_path* unchanged. The temporary file is then renamed over *out_path*
+    with :func:`os.replace` and the directory is synced.
 
     The stage folder is removed on exit, including on failure. A stage a
     killed writer left is removed by the next write here, once nobody holds
@@ -287,11 +283,8 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
             sync_fd(stream.fileno())
         if before_publish is not None:
             before_publish()
-        if publish is None:
-            os.replace(tmp, out_path)
-            sync_directory(out_path.parent)
-        else:
-            publish(tmp)  # renames, syncs the directory and acknowledges (``guarded_publish``)
+        os.replace(tmp, out_path)
+        sync_directory(out_path.parent)
 
 
 def build_index(
@@ -306,7 +299,6 @@ def build_index(
     sections: SectionMap | None = None,
     check_source_ownership: bool = False,
     before_publish=None,
-    publish=None,
 ) -> list[SearchableRecord]:
     """Full pipeline: parse PO → scan RST → build records → write pickle.
 
@@ -314,7 +306,7 @@ def build_index(
     heading scan (:func:`build_section_map`) when the caller already has them.
     RST locations are mapped to URLs with the prefix ``<rst_root.name>/``.
     *check_source_ownership* is passed to :func:`build_records`;
-    *before_publish* and *publish* are passed to :func:`write_index`, which
+    *before_publish* is passed to :func:`write_index`, which
     writes *out_path* atomically.
 
     Returns the deduplicated records that were written.
@@ -337,7 +329,7 @@ def build_index(
     _logger.debug("  %d unique msgids", len(records))
 
     _logger.debug("Writing index: %s", out_path)
-    write_index(records, out_path, before_publish=before_publish, publish=publish)
+    write_index(records, out_path, before_publish=before_publish)
     _logger.debug("Done.")
 
     return records
@@ -366,18 +358,13 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
     unchanged. Entries are reused from the compiler cache (or from recovery
     replay) when they are the current projection, else the PO is parsed again.
 
-    Locking: by default the whole read, build and acknowledgement run under
-    the compiler ``render_lock``. With background search enabled, a managed
-    root and an empty (not ``None``) event list, the index
-    is built without the lock and only the final rename and acknowledgement
-    run under it, after checking that the compiler generation is still the one
-    that was read; this lets the next PO generation render meanwhile. The
-    directory is synced before the receipt acknowledges the new file.
+    Locking: the whole read, build and acknowledgement run under the compiler
+    ``render_lock`` (CP8 C5g2 retired the unlocked background preparation).
+    The directory is synced before the receipt acknowledges the new file.
 
     Raises :class:`RuntimeError` when the receipt is missing, corrupt, not
     compiled or deferred, when the PO changed since it was compiled or during
-    preparation, when the generation changed before publication, or when a
-    recovery replay fails.
+    preparation, or when a recovery replay fails.
     """
     from common.build_config import ManagedBuildOptions
     from search.heading_cache import build_live_sections
@@ -400,7 +387,6 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         managed_root(config.project_root, config.build_root)
     ownership_version = CHECKED_OWNERSHIP_VERSION if managed else UNCHECKED_OWNERSHIP_VERSION
     path = receipt.receipt_path(cfg)
-    concurrent = managed and source_events == [] and options.background_search
 
     def current_state():
         """Return ``(receipt state, PO signature, search fingerprint)``, or raise if not indexable."""
@@ -477,9 +463,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
     def publish_index(state, signature, fingerprint, inputs):
         """Write the index from *inputs* (from ``prepare``) and acknowledge it; no-op for ``None``.
 
-        In concurrent mode the rename and acknowledgement go through
-        ``guarded_publish`` under the render lock; otherwise the caller already
-        holds the lock and *state* is acknowledged directly.
+        The caller holds the render lock; *state* is acknowledged directly.
         """
         if inputs is None:
             return
@@ -496,36 +480,13 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
             }
             durability.durable_json(path, latest)
 
-        def guarded_publish(temporary):
-            """Under the render lock, verify the generation, rename *temporary* into place, sync and acknowledge."""
-            with render_lock(cfg):
-                latest, observed, current_fingerprint = current_state()
-                is_same_generation = (observed == signature and current_fingerprint == fingerprint
-                                      and latest['input_fingerprint'] == state['input_fingerprint'])
-                if not is_same_generation:
-                    raise RuntimeError('Compiler generation changed during search preparation')
-                os.replace(temporary, out_path)
-                # The rename is durable before the receipt acknowledges it:
-                # otherwise a power loss could bring back the previous index
-                # under an acknowledgement of the new one.
-                sync_directory(out_path.parent)
-                acknowledge(latest)
-
         build_index(cfg.po_path, cfg.srcdir, out_path, language, entries=entries, sections=sections,
-                    check_source_ownership=check_source_ownership, before_publish=check_input,
-                    publish=guarded_publish if concurrent else None)
-        if not concurrent:
-            acknowledge(state)
+                    check_source_ownership=check_source_ownership, before_publish=check_input)
+        acknowledge(state)
 
-    if concurrent:
-        # Read immutable input versions. Only the final rename and acknowledgement
-        # hold the compiler lock, so the next PO generation can render meanwhile.
+    with render_lock(cfg):
         state, signature, fingerprint = current_state()
         publish_index(state, signature, fingerprint, prepare(state, signature, fingerprint))
-    else:
-        with render_lock(cfg):
-            state, signature, fingerprint = current_state()
-            publish_index(state, signature, fingerprint, prepare(state, signature, fingerprint))
 
 
 # ---------------------------------------------------------------------------

@@ -840,7 +840,7 @@ def test_remove_unwraps_and_keeps_every_text_node(browser, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# DOM mode (BF_LIVEHTML_MIHR_DOM): a restart reloads every tab, which reads the configuration again
+# DOM mode (part of BF_LIVEHTML_MIHR since CP8 C5c): a restart reloads every tab, which reads the configuration again
 # ---------------------------------------------------------------------------
 
 

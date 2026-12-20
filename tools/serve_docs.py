@@ -49,8 +49,6 @@ if _TOOLS_DIR not in sys.path:
 
 from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     DEFAULT_LANGUAGE,
-    ENV_FLAG_ON,
-    ENV_MIHR_DOM,
     HTML_BUILDER_NAME,
     QS_CASE_SENSITIVE,
     QS_FIELD,
@@ -1597,7 +1595,6 @@ def main() -> None:
                            "Works on all platforms — no shell grep/cut needed."
                        ))
     args = ap.parse_args()
-    dom = bool(args.serving_socket and os.environ.get(ENV_MIHR_DOM) == ENV_FLAG_ON)
     is_foreign_owner = bool(args.serving_socket) and args.serving_owner != os.getppid()
     if is_foreign_owner:
         ap.error("Synchronized Find must be started by its managed watcher")
@@ -1809,12 +1806,12 @@ def main() -> None:
         has_managed_find = args.stage6_external_watch and _SEARCH_AVAILABLE
         if not has_managed_find:
             raise RuntimeError("Synchronized Find requires the managed watcher and Find")
-        state = ServingState(Path(args.build_dir), {lang: lang_dirs[lang] for lang in built}, dom=dom)
+        # Live DOM updates are part of synchronized serving (CP8 C5c folded their switch into MIHR).
+        state = ServingState(Path(args.build_dir), {lang: lang_dirs[lang] for lang in built}, dom=True)
         DocsHandler.serving = state
-        if dom:
-            server.dom_script = (Path(_TOOLS_DIR) / "live_dom.js").read_bytes()
-            server.dom_worker = (Path(_TOOLS_DIR) / "live_dom_worker.js").read_bytes()
-            server.dom_streams = DomStreams(state)
+        server.dom_script = (Path(_TOOLS_DIR) / "live_dom.js").read_bytes()
+        server.dom_worker = (Path(_TOOLS_DIR) / "live_dom_worker.js").read_bytes()
+        server.dom_streams = DomStreams(state)
         with serving_control(args.serving_socket, state):
             _serve_until_stopped(server, reload_marker, args.no_search_html_rebuild, resident=True)
     else:

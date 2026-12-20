@@ -20,12 +20,6 @@ _BOUNDARIES = {
     'Popen.__init__': ('/subprocess.py', 'subprocess_spawn'),
     'PrewarmedRenderer.run': ('/tools/translations/prewarmed_sphinx.py', 'prewarmed_render_command'),
     '_child': ('/tools/translations/prewarmed_sphinx.py', 'prewarmed_native_build'),
-    '_atomic_target_page.<locals>.handle_page': (
-        '/tools/translations/prewarmed_sphinx.py', 'atomic_html_publication',
-    ),
-    '_environment_snapshot.<locals>.serialize': (
-        '/tools/translations/prewarmed_sphinx.py', 'environment_serialization',
-    ),
     'IncrementalCompiler._compile_locked': ('/tools/translations/incremental_compiler.py', 'incremental_compiler'),
     '_read_source': ('/tools/translations/incremental_compiler.py', 'guarded_po_source_read'),
     'CatalogueState.inspect': ('/tools/translations/po_delta.py', 'po_delta_parse'),

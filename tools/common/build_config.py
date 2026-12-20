@@ -156,8 +156,6 @@ class BuildSwitchEnv(StrEnum):
     """Environment switches interpreted only by the resolvers of this module."""
 
     MANAGED_BUILD = "BF_MANAGED_BUILD"
-    LIVEHTML_FAST = "BF_LIVEHTML_FAST"
-    LIVEHTML_BACKGROUND_SEARCH = "BF_LIVEHTML_BACKGROUND_SEARCH"
     ENVIRONMENT_GIT = "BF_LIVEHTML_ENVIRONMENT_GIT"
     ENVIRONMENT_GIT_AUTHORITATIVE = "BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE"
     PATH_FOR_PRIVATE_GIT_LIVEHTML = "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML"
@@ -651,15 +649,14 @@ class ManagedBuildOptions:
     """The managed build mode, resolved once from the environment (CP8 C5c).
 
     ``managed`` is ``BF_MANAGED_BUILD=1``: the managed producer for one-shot and live commands.
-    ``mihr`` is ``BF_LIVEHTML_MIHR=1`` under a managed build: the MIHR LiveHTML lane. A process
-    resolving the same environment gets the same options. The other fields are runtime switches
-    that do not change the serialized Sphinx configuration.
+    ``mihr`` is ``BF_LIVEHTML_MIHR=1`` under a managed build: the MIHR LiveHTML lane, which
+    includes warm renderers, synchronized Find, live DOM updates and incremental compiler
+    recovery (owner Q1). A process resolving the same environment gets the same options.
+    Neither changes the serialized Sphinx configuration.
     """
 
     managed: bool
     mihr: bool
-    fast: bool
-    background_search: bool
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str]) -> "ManagedBuildOptions":
@@ -670,8 +667,6 @@ class ManagedBuildOptions:
         return cls(
             managed=managed,
             mihr=managed and is_on(ENV_LIVEHTML_MIHR),
-            fast=is_on(BuildSwitchEnv.LIVEHTML_FAST),
-            background_search=is_on(BuildSwitchEnv.LIVEHTML_BACKGROUND_SEARCH),
         )
 
     def validate(self, config: "MultiLanguageBuildConfig") -> None:

@@ -17,7 +17,7 @@ from sphinx.search import js_index
 
 from common.constants import (
     MO_SUFFIX, MS_PER_SECOND,
-    ENV_FLAG_ON, ENV_MIHR_DOM, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL,
+    ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL,
 )
 from common.durability import FileVersion, previous_version, publish_staged, stage_file, sync_directory
 from common.serving_control import ServingOperation, serving_call
@@ -232,13 +232,14 @@ def _write_stage(path, destination, writer, profile):
             fields['bytes'] = path.stat().st_size
 
 
-def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, synchronized, browser):
+def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, synchronized):
     """Prepare and stage *doc*'s direct publication from *baseline* and *changes* (into *stage*).
 
     Returns:
         The moved occurrence table, the number of replaced nodes, the page
         digest (``None`` unless *synchronized*), the updated doctree (``None``
-        once staged with *index*) and the live-DOM patch.
+        once staged with *index*) and the live-DOM patch (``None`` unless
+        *synchronized*: live DOM updates are part of synchronized serving).
 
     Raises:
         RuntimeError: an occurrence needs native processing, or the native
@@ -247,7 +248,7 @@ def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, s
     paths = proof.routes[doc]
     update = prepare_document(app, doc, proof.cfg.srcdir, proof.sources[doc], paths[OutputKey.HTML],
                               proof.cfg.shard_lc_dir / (doc + MO_SUFFIX), baseline[BaseKey.PARAGRAPHS], changes,
-                              browser=browser, profile=profile)
+                              browser=synchronized, profile=profile)
     with profile.span('replace_doctree_leaves', doc=doc):
         if update is None:
             raise RuntimeError(f'At least one occurrence needs native processing in {doc}')
@@ -397,7 +398,7 @@ def _one_device(proof, staged, authoritative) -> bool:
 
 
 def _prepare_documents(app, proof, candidates, changes, refused, staged, index, profile, *,
-                       synchronized, browser, partition) -> _Prepared:
+                       synchronized, partition) -> _Prepared:
     """Stage every document not yet refused; a document MIHR cannot render is refused with its error.
 
     Without *partition* the first such error is raised at once (its original
@@ -415,7 +416,7 @@ def _prepare_documents(app, proof, candidates, changes, refused, staged, index, 
             with profile.span('prepare_document', doc=doc):
                 table, count, digest, deferred_tree, patch = _prepare_one(
                     app, proof, doc, candidates[doc], changes[doc], target_stage, index, profile,
-                    synchronized=synchronized, browser=browser,
+                    synchronized=synchronized,
                 )
         except RuntimeError as exc:
             if not partition:
@@ -478,7 +479,7 @@ def _targets_unchanged(app, proof, direct, documents, environment) -> bool:
     return previous_version(proof.environment) == environment
 
 
-def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser: bool, started: float,
+def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, started: float,
                         profile: RenderProfile) -> object:
     """Give the serving process the staged pages; it prepared Find from the same compiler delta.
 
@@ -486,9 +487,8 @@ def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser:
 
     :param app: the Sphinx application of the render.
     :param proof: the multi-document proof being published.
-    :param prepared: the staged pages, digests and browser patches.
+    :param prepared: the staged pages, digests and browser patches (sent when they fit ``MAX_PROOF_BYTES``).
     :param endpoint: the serving process's control socket.
-    :param browser: whether browser patches are sent (when they fit ``MAX_PROOF_BYTES``).
     :param started: ``time.perf_counter()`` at the start of the render.
     :param profile: the render's timing profile.
     :returns: the serving revision (``ServingOperation.COMMIT`` reply) recorded with the environment.
@@ -504,10 +504,9 @@ def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser:
           f'{ticket.generation} at {time.monotonic_ns()} '
           f'({(time.perf_counter() - started) * 1000:.3f} ms)', flush=True)
     browser_fields = {}
-    if browser:
-        fits_proof = len(json.dumps(prepared.patches, ensure_ascii=True)) <= MAX_PROOF_BYTES
-        if fits_proof:
-            browser_fields[_PATCHES] = prepared.patches
+    fits_proof = len(json.dumps(prepared.patches, ensure_ascii=True)) <= MAX_PROOF_BYTES
+    if fits_proof:
+        browser_fields[_PATCHES] = prepared.patches
     with profile.span('publish_serving_generation'):
         return serving_call(
             endpoint, ServingOperation.COMMIT, language=ticket.language,
@@ -537,7 +536,6 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
     if _declined(app, proof, changes, parent_pin, authoritative, environment_git, environment_seed):
         return Reconciliation.DECLINED
     endpoint = os.environ.get(ENV_SERVING_SOCKET)
-    browser = bool(endpoint and os.environ.get(ENV_MIHR_DOM) == ENV_FLAG_ON)
     single_early_page = bool(endpoint and len(proof.routes) == 1)
     partition = partition_possible(endpoint, single_early_page)
     plan = _plan(app, proof, changes, stage, authoritative, profile, partition=partition)
@@ -549,7 +547,7 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
         baseline_index = NativeBaseline.from_dict(proof.base[BaseKey.DIRECT]).index
         index = None if single_early_page else NativeIndexUpdate(index_path, baseline_index, proof.routes.keys())
     prepared = _prepare_documents(app, proof, candidates, changes, refused, staged, index, profile,
-                                  synchronized=bool(endpoint), browser=browser, partition=partition)
+                                  synchronized=bool(endpoint), partition=partition)
     if endpoint:
         _refuse_find_scope(proof, prepared)
     refused = prepared.refused
@@ -564,7 +562,7 @@ def reconcile_generation(app: 'Sphinx', proof: 'MultiDocumentProof', directory: 
         proof, endpoint = _begin_partition(proof, prepared, index, endpoint), None
     serving_revision = None
     if endpoint:
-        serving_revision = _publish_to_serving(app, proof, prepared, endpoint, browser, started, profile)
+        serving_revision = _publish_to_serving(app, proof, prepared, endpoint, started, profile)
     indexed, index_loaded = _stage_index(app, proof, prepared, index, staged, index_path, profile)
     del index
     freshness = dict.fromkeys(proof.routes, read_time)

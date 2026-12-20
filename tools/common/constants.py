@@ -169,16 +169,15 @@ ENV_LIVE: str = "BF_LIVE"
 # Managed LiveHTML incremental rendering (MIHR): one lane for one to
 # ``MAX_MIHR_DOCUMENTS`` documents (CP8 C3e folded the four lane switches
 # FRAGMENT, AUTHORITATIVE, GROUPED and MULTIDOC into this one; since CP8 C3f
-# markers are its only element locator, with no switch of their own).
+# markers are its only element locator, with no switch of their own; CP8 C5c
+# folded synchronized Find, live DOM updates, incremental compiler recovery
+# and the warm renderers into it).
 ENV_LIVEHTML_MIHR: str = "BF_LIVEHTML_MIHR"
 ENV_MIHR_PROFILE: str = "BF_LIVEHTML_MIHR_PROFILE"
-ENV_MIHR_DOM: str = "BF_LIVEHTML_MIHR_DOM"
-ENV_MIHR_SYNC_FIND: str = "BF_LIVEHTML_MIHR_SYNC_FIND"
 ENV_PARALLEL_LANGUAGES: str = "BF_LIVEHTML_PARALLEL_LANGUAGES"
 # English RST input adapter (owner 16:33 UTC): a writer's paragraph-text
 # edit published from a warm English Sphinx (ENGLISH-RST.md). Off until qualified.
 ENV_MIHR_ENGLISH: str = "BF_LIVEHTML_MIHR_ENGLISH"
-ENV_INCREMENTAL_RECOVERY: str = "BF_LIVEHTML_INCREMENTAL_RECOVERY"
 ENV_SERVING_SOCKET: str = "BLENDER_MANUAL_SERVING_SOCKET"
 # Pages one MIHR generation may update, and pages whose bound tables stay
 # retained between generations (the pool). Markers bind a page outside the

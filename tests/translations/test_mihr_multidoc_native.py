@@ -454,7 +454,7 @@ def test_synchronized_native_recovery_after_first_page_replace(workspace, monkey
     """A real renderer exit around visibility cannot expose mismatched pages."""
     from tempfile import TemporaryDirectory
 
-    from common.constants import ENV_INCREMENTAL_RECOVERY, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET, SearchField
+    from common.constants import ENV_SERVING_SOCKET, SearchField
     from search.index_builder import _strip_tones, write_index
     from search.searchable_record import SearchRequest, SearchableRecord
     from livehtml.serving import ServingState, serving_control
@@ -478,9 +478,7 @@ def test_synchronized_native_recovery_after_first_page_replace(workspace, monkey
     with TemporaryDirectory(prefix='test-serving-', dir='/tmp') as owner:
         endpoint = str(Path(owner) / 'control')
         with serving_control(endpoint, state):
-            monkeypatch.setenv(ENV_MIHR_SYNC_FIND, '1')
             monkeypatch.setenv(ENV_SERVING_SOCKET, endpoint)
-            monkeypatch.setenv(ENV_INCREMENTAL_RECOVERY, '1')
             assert workspace.compiler.prime()
             compiled = workspace.change(after)
             assert compiled.compact

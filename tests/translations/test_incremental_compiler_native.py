@@ -9,9 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import test_gettext_identity_native as base
-from common.constants import (
-    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND,
-)
+from common.constants import ENV_LIVEHTML_MIHR
 from common import durability
 from resources.prepared_tree import MARKER
 from translations import compiler_receipt as receipts
@@ -370,7 +368,8 @@ class IncrementalCompilerTests(unittest.TestCase):
                 old[receipts.PENDING_MO] = stamps
             path.write_text(json.dumps(old), encoding='utf-8')
             with patch.dict('os.environ', MIHR_FLAGS):
-                return receipts.Receipt(self.cfg, compiler._read_cache(self.cfg.cache_path, allow_legacy=True))
+                # Under MIHR the job is compact (CP8 C5c): the projection is the compiler's, not the cache file.
+                return receipts.Receipt(self.cfg, self.fast.cache)
 
         current = reopen({'x': signature})
         self.assertFalse(current.interrupted)
@@ -419,7 +418,8 @@ class IncrementalCompilerTests(unittest.TestCase):
         native = compiler.load_po(str(self.po))
         native_messages = compiler._index_messages_by_id(native)
         for doc in ('x', 'y', 'z'):
-            identities = job.payload['doc_to_msgids'][doc]
+            # Under MIHR the job is compact (CP8 C5c): the projection stays in the compiler.
+            identities = self.fast.cache['doc_to_msgids'][doc]
             shard = compiler._build_doc_shard(native, identities, native_messages)
             self.assertEqual(self.mo(doc).read_bytes(), compiler._serialize_catalog_to_bytes(shard))
         self.assertTrue(job.persist())
@@ -602,8 +602,8 @@ os._exit(75)
                 self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
 
     def enable_recovery(self):
-        flags = {**MIHR_FLAGS, ENV_MIHR_SYNC_FIND: '1', ENV_INCREMENTAL_RECOVERY: '1'}
-        scope = patch.dict('os.environ', flags)
+        # Compiler recovery is part of managed MIHR (CP8 C5c).
+        scope = patch.dict('os.environ', MIHR_FLAGS)
         scope.start()
         self.addCleanup(scope.stop)
         self.assertTrue(self.fast.prime())

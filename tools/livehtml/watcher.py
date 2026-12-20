@@ -21,7 +21,7 @@ from types import FrameType
 from dataclasses import dataclass, field
 from enum import StrEnum
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
-from common.build_config import BuildSwitchEnv, ManagedBuildOptions, project_layout
+from common.build_config import ManagedBuildOptions, project_layout
 from common.launcher_command import LauncherCommand
 from common.utils import touches_any
 from common.scratch import OwnedScratch, discard_abandoned_scratch
@@ -30,7 +30,7 @@ from common.constants import (
     COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
     MS_PER_SECOND, RST_SUFFIX,
     SEARCH_INDEX_FILENAME, SHARED_ASSETS_DIRNAME,
-    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
+    ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     MAX_MIHR_DOCUMENTS,
 )
 from incremental_build import warm_start
@@ -100,7 +100,6 @@ WATCHER_START_TIMEOUT_SECONDS = 10
 WATCHER_JOIN_TIMEOUT_SECONDS = 3
 WATCHER_STOP_TIMEOUT_SECONDS = 5
 # Coordinator idle-loop waits (seconds).
-MAINTENANCE_POLL_SECONDS = 0.05
 IDLE_POLL_SECONDS = 1
 SERVING_READY_TIMEOUT_SECONDS = 45
 SERVING_READY_RETRY_SECONDS = 0.01
@@ -382,7 +381,7 @@ class Coordinator:
     """
 
     def __init__(self,router,prepare,build, *, initial_images=None, reload=None, publish_search=None,
-                 background_search=False, invalidate_warm=None, track_documents=False, refresh_checksums=None,
+                 invalidate_warm=None, track_documents=False, refresh_checksums=None,
                  source_inventory=None, browser_endpoint=None, after_batch=None, snapshots=None):
         self.router=router; self.root=router.build_root; self.prepare=prepare; self.build=build
         self.after_batch = after_batch
@@ -400,31 +399,11 @@ class Coordinator:
         self.browser_endpoint = browser_endpoint
         self.pending_resource_reload = {}
         self.pending_search: dict[str, SearchUpdate] = {}
-        self.maintenance = None
         self.batch_open = False
-        if background_search:
-            from livehtml.maintenance import SearchMaintenance
-            self.maintenance = SearchMaintenance(self.pending_search, router.codes, publish_search)
         self.pending=set(); self.pending_documents={c:set() for c in router.codes}; self.pending_full=set(); self.pending_po=set()
         self.pending_sources = {c: set() for c in router.codes}
         self.pending_geometry = set()
         self.counters=dict.fromkeys(BatchCounter, 0)
-
-    def poll_maintenance(self, *, retry=False):
-        if self.maintenance is None:
-            return
-        for error in self.maintenance.step(retry=retry):
-            self._report_failed_batch(error)
-        has_pending_work = bool(self.pending_search or self.pending or self.pending_geometry
-                                or self._has_pending_renders())
-        if self.batch_open and not has_pending_work:
-            self.batch_open = False
-            print('STAGE6 batch complete', flush=True)
-
-    def _report_failed_batch(self, error):
-        """Count a failed batch and report it."""
-        self.counters[BatchCounter.FAILED_BATCHES] += 1
-        self._print_failed_batch(error)
 
     @staticmethod
     def _print_failed_batch(error):
@@ -436,17 +415,6 @@ class Coordinator:
         """A language still owes a full, catalogue, document or source render."""
         return bool(self.pending_full or self.pending_po
                     or any(self.pending_documents.values()) or any(self.pending_sources.values()))
-
-    def close(self):
-        if self.maintenance is None:
-            return
-        try:
-            while self.maintenance.active is not None:
-                for error in self.maintenance.barrier():
-                    self._report_failed_batch(error)
-                self.poll_maintenance()
-        finally:
-            self.maintenance.close()
 
     def verify_sources(self, names):
         if self.source_inventory is None:
@@ -531,9 +499,6 @@ class Coordinator:
         try:
             changes_render_inputs = bool(b.resources or b.documents or b.configuration)
             if changes_render_inputs or b.sources:
-                if self.maintenance is not None:
-                    for error in self.maintenance.barrier():
-                        self._report_failed_batch(error)
                 if self.invalidate_warm is not None:
                     # One edited page keeps the warm English renderer: it
                     # checks the shared captures against its own environment,
@@ -702,11 +667,6 @@ class Coordinator:
                 save_geometry_changes(self.root, self.router.image_roots, self.router.locale, self.pending_geometry,
                                       self.images)
                 self.pending_geometry.clear()
-            if self.maintenance is not None:
-                if self.snapshots is not None:
-                    self.snapshots.published(snapshot_handles, rendered)
-                self.poll_maintenance(retry=True)
-                return True
             search_failures = []
             for code in self.router.codes:
                 if code not in self.pending_search:
@@ -717,11 +677,15 @@ class Coordinator:
                         self.pending_po.add(code)
                         raise RuntimeError(f'Newer input superseded search publication for {code}')
                 except Exception as exc:
-                    search_failures.append(str(exc))
+                    search_failures.append(exc)
                 else:
                     del self.pending_search[code]
             if search_failures:
-                raise RuntimeError(' | '.join(search_failures))
+                # The batch's contract line names every language's failure; the original
+                # exceptions stay attached as the cause, so the logged traceback shows them.
+                cause = (search_failures[0] if len(search_failures) == 1
+                         else ExceptionGroup('Search publication failed', search_failures))
+                raise RuntimeError(' | '.join(map(str, search_failures))) from cause
             if self.pending_resource_reload:
                 serving_call(self.browser_endpoint, ServingOperation.RESOURCE_COMMIT, languages=sorted(self.pending_resource_reload),
                              baseline=self.pending_resource_reload)
@@ -806,11 +770,11 @@ class LanguageRenders:
     the two.
     """
 
-    def __init__(self, *, config, launcher, codes, root, endpoint, run_child, descriptors=(), fast, mihr,
+    def __init__(self, *, config, launcher, codes, root, endpoint, run_child, descriptors=(), mihr,
                  english, quiet, read_includes, environment_shards=None, snapshots=None):
         self.config, self.launcher, self.codes, self.root = config, launcher, codes, root
         self.endpoint, self.run_child, self.descriptors = endpoint, run_child, descriptors
-        self.fast, self.mihr, self.english, self.quiet = fast, mihr, english, quiet
+        self.mihr, self.english, self.quiet = mihr, english, quiet
         self.read_includes = read_includes
         self.environment_shards = environment_shards or {}
         self.snapshots = snapshots
@@ -933,7 +897,7 @@ class LanguageRenders:
         for compiler in self.compilers.values():
             compiler.invalidate()
         self.compilers.clear()
-        if self.fast:
+        if self.mihr:
             self.needs_prime.update(code for code in self.codes if self._needs_prime(code))
 
     def _needs_prime(self, code):
@@ -1040,7 +1004,7 @@ class LanguageRenders:
         # Stage 5D fingerprint guard detects that race and the next batch
         # retries. No resource publication happens during rendering.
         with lock(self.root/LOCK_FILENAME,shared=True), self._forgetting_changed_sources(code):
-            if self.fast and po_only:
+            if self.mihr and po_only:
                 try:
                     signature = tuple(input_signature(record.po_path))
                 except FileNotFoundError:
@@ -1062,7 +1026,7 @@ class LanguageRenders:
                                and self.compiled_includes.get(code) == includes)
                 if source_only:
                     try:
-                        ticket(shard_config, require_persisted_cache=self.fast)
+                        ticket(shard_config, require_persisted_cache=self.mihr)
                     except RuntimeError:
                         source_only = False  # Missing or damaged receipt needs reconciliation.
                 if not source_only:
@@ -1078,7 +1042,7 @@ class LanguageRenders:
                         compiler = self.compilers.pop(code, None)
                         if compiler is not None:
                             compiler.invalidate()
-                        if self.fast:
+                        if self.mihr:
                             self.needs_prime.add(code)
                         mo_status = self.run_child(self.launcher.commands.smart_mo_argv(self.config,code),env,check=False)
                         if mo_status:
@@ -1196,7 +1160,7 @@ class LanguageRenders:
                     if serves_generations:
                         serving_call(self.endpoint, ServingOperation.NATIVE_BEGIN, language=code)
                     self.discard_renderer(code)
-                    if self.fast and (record.is_translated or self.english):
+                    if self.mihr and (record.is_translated or self.english):
                         self.needs_prime.add(code)
                     if prewarmed:
                         env.pop(ENV_TRACKED_DOCUMENTS, None)
@@ -1244,7 +1208,7 @@ class LanguageRenders:
                 serving_call(self.endpoint, ServingOperation.NATIVE_BEGIN, language=code)
             if deferred is not None:
                 # Only suppress identical notifications after rendering
-                # succeeded and the generation is ready for maintenance.
+                # succeeded.
                 self.completed_po_inputs[code] = deferred.input_signature
             index = record.output_dir / SEARCH_INDEX_FILENAME
             needs_find_update = (po or bool(sources) or startup or not index.is_file()
@@ -1318,7 +1282,7 @@ class LanguageRenders:
         from translations.compiler_receipt import input_signature
 
         po_path = self.config.for_language(code).po_path
-        signature = input_signature(po_path) if self.fast else None
+        signature = input_signature(po_path) if self.mihr else None
         if update.cache is not None:
             if not update.cache.persist():
                 return False
@@ -1331,11 +1295,9 @@ class LanguageRenders:
         lacks_source_events = bool(sources) and self.launcher.commands.ENV_SOURCE_EVENTS not in env
         if sources is None or lacks_source_events:
             argv.append("--reconcile-headings")
-        if self.fast and not self.startup_search and self.endpoint is None:
-            env[BuildSwitchEnv.LIVEHTML_BACKGROUND_SEARCH.value] = ENV_FLAG_ON
         index_status = self.run_child(argv, env, check=False)
         if index_status:
-            is_superseded = self.fast and input_signature(po_path) != signature
+            is_superseded = self.mihr and input_signature(po_path) != signature
             if is_superseded:
                 return False
             raise RuntimeError(f'Search index failed: {code}')
@@ -1356,11 +1318,10 @@ def run_live(args,config,launcher):
     :returns: the process exit status (``request_stop``'s result for ``stop``).
     :raises ValueError: when the configuration cannot run a managed live session
         (not the HTML builder, ``no_touch_rst`` off, or a refusal of
-        ``ManagedBuildOptions.validate``), or when a feature lacks the one it
-        needs: synchronized Find needs managed MIHR (``BF_LIVEHTML_MIHR``); live DOM updates and
-        incremental compiler recovery need synchronized Find; managed MIHR
-        refuses a linked compiler shard directory or shard file
-        (:data:`LINKED_SHARD_REFUSAL`).
+        ``ManagedBuildOptions.validate``), or when managed MIHR finds a linked
+        compiler shard directory or shard file (:data:`LINKED_SHARD_REFUSAL`).
+        Managed MIHR (``BF_LIVEHTML_MIHR``) includes synchronized Find, live DOM
+        updates and incremental compiler recovery (CP8 C5c).
     """
     repo=launcher.PROJECT_ROOT.resolve()
     if args.command==LauncherCommand.STOP: return request_stop(repo, config.build_root)
@@ -1371,17 +1332,7 @@ def run_live(args,config,launcher):
     options = ManagedBuildOptions.from_environment(os.environ)
     options.validate(config)
     mihr = options.mihr
-    fast = options.managed and (mihr or options.fast)
-    english = english_edits.enabled(os.environ, mihr=mihr, fast=fast)
-    synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
-    dom = os.environ.get(ENV_MIHR_DOM) == ENV_FLAG_ON
-    if dom and not synchronized:
-        raise ValueError('Live DOM updates require synchronized Find')
-    if synchronized and not mihr:
-        raise ValueError('Synchronized Find requires managed MIHR')
-    has_incremental_recovery = os.environ.get(ENV_INCREMENTAL_RECOVERY) == ENV_FLAG_ON
-    if has_incremental_recovery and not synchronized:
-        raise ValueError('Incremental compiler recovery requires synchronized Find')
+    english = english_edits.enabled(os.environ, mihr=mihr)
     if mihr:
         # A durable MIHR render proves each MO shard by its unlinked path
         # (compiler_receipt.pending_mo, mihr_multi_proof). A linked shard is
@@ -1414,8 +1365,9 @@ def run_live(args,config,launcher):
         # still writes. The HTTP server is the exception noted at its start.
         descriptors = (descriptor,)
         endpoint = None
-        if synchronized:
-            # Every child that may use the socket holds its folder's owner lock too.
+        if mihr:
+            # Synchronized Find (CP8 C5c: part of the MIHR lane). Every child that
+            # may use the socket holds its folder's owner lock too.
             socket_dir = serving_stack.enter_context(OwnedScratch(SERVING_SOCKET_PARENT, SERVING_SOCKET_PREFIX))
             descriptors = (descriptor, socket_dir.owner)
             endpoint = str(socket_dir.path / SERVING_SOCKET_NAME)
@@ -1496,7 +1448,7 @@ def run_live(args,config,launcher):
         snapshots = (LiveSnapshots(config, MihrRepository(config.path_for_private_git_livehtml, config.project_root))
                      if config.environment_git else None)
         renders = LanguageRenders(config=config, launcher=launcher, codes=codes, root=root, endpoint=endpoint,
-                                  run_child=run_child, descriptors=descriptors, fast=fast, mihr=mihr,
+                                  run_child=run_child, descriptors=descriptors, mihr=mihr,
                                   english=english, quiet=args.quiet,
                                   read_includes=read_includes, environment_shards=environment_shards,
                                   snapshots=snapshots)
@@ -1505,7 +1457,6 @@ def run_live(args,config,launcher):
         compiled_includes, asset_checksums = renders.compiled_includes, renders.asset_checksums
         needs_prime, baseline_due = renders.needs_prime, renders.baseline_due
         server=None
-        coordinator = None
         startup_snapshots = {}
         # A due baseline is refreshed at shutdown only after a clean exit, never
         # from an environment a failed or interrupted batch may have left.
@@ -1523,9 +1474,9 @@ def run_live(args,config,launcher):
         try:
             stop_at_safe_point()
             # Watch before initial work to avoid missing edits during startup.
-            # Opted-in builds poll the native batch more frequently. The
+            # MIHR sessions poll the native batch more frequently. The
             # normal debounce limit still applies to a burst of notifications.
-            with EventStream(routing, step=FAST_WATCH_STEP_MS if fast else WATCH_STEP_MS) as events:
+            with EventStream(routing, step=FAST_WATCH_STEP_MS if mihr else WATCH_STEP_MS) as events:
                 import incremental_build.warm_start as warm
                 if snapshots is not None:
                     # Capture the exact startup inputs before anything renders
@@ -1597,7 +1548,7 @@ def run_live(args,config,launcher):
                     # The startup generation is visible: record it durably.
                     snapshots.published(startup_snapshots, codes, startup=True)
                 renders.startup_search = False
-                if fast:
+                if mihr:
                     if verified and not source_links:
                         refresh_checksums()
                     for code in codes:
@@ -1621,11 +1572,11 @@ def run_live(args,config,launcher):
                 compacts_environment_git = config.environment_git
                 coordinator = Coordinator(routing, prepare, build, initial_images=current,
                                           source_inventory=inventory,
-                                          browser_endpoint=endpoint if dom else None,
-                                          publish_search=publish_search, background_search=fast and not synchronized,
-                                          invalidate_warm=invalidate_warm if fast else None,
+                                          browser_endpoint=endpoint,
+                                          publish_search=publish_search,
+                                          invalidate_warm=invalidate_warm if mihr else None,
                                           track_documents=options.managed and is_trusted_inventory,
-                                          refresh_checksums=refresh_checksums if fast and is_trusted_inventory else None,
+                                          refresh_checksums=refresh_checksums if mihr and is_trusted_inventory else None,
                                           after_batch=compact_environment_git_in_background if compacts_environment_git
                                           else None,
                                           snapshots=snapshots)
@@ -1658,19 +1609,16 @@ def run_live(args,config,launcher):
                 while True:
                     stop_at_safe_point()
                     if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
-                    active = coordinator.maintenance is not None and coordinator.maintenance.active is not None
                     # A renderer to prime waits for a quarter-second gap, not a
                     # whole idle second: saves a second apart must find it warm
                     # (english-run31). It starts in the background (ENGLISH-RST
                     # §6h-2d); since CP8 C4d it no longer reads the sources, the
                     # previous versions stay in ``rendered_sources``. The gap is
                     # kept until it is measured (C5, owner decision Q5).
-                    wait = (MAINTENANCE_POLL_SECONDS if active
-                            else PRIME_GAP_SECONDS if needs_prime else IDLE_POLL_SECONDS)
+                    wait = PRIME_GAP_SECONDS if needs_prime else IDLE_POLL_SECONDS
                     try: batch=events.get(timeout=wait)
                     except queue.Empty:
                         stop_at_safe_point()
-                        coordinator.poll_maintenance()
                         has_waiting_work = bool(coordinator.pending_search or coordinator.pending_po
                                                 or any(coordinator.pending_sources.values()))
                         if needs_prime and not has_waiting_work:
@@ -1678,7 +1626,7 @@ def run_live(args,config,launcher):
                                 prime(code)
                         for code in english_edits.due_baselines(
                                 baseline_due, time.monotonic(),
-                                idle=not (active or has_waiting_work)):
+                                idle=not has_waiting_work):
                             environment_authority.bootstrap(config, code, environment_shards.get(code),
                                                             startup=renders.startup_search)
                         continue  # process-health check, no filesystem I/O
@@ -1707,8 +1655,6 @@ def run_live(args,config,launcher):
             _logger.warning(STOPPED_STEP_MESSAGE, type(exc).__name__, exc_info=exc)
         finally:
             try:
-                if coordinator is not None:
-                    coordinator.close()
                 for code in english_edits.shutdown_baselines(baseline_due, clean=clean_exit):
                     # Reports its own failure.
                     environment_authority.bootstrap(config, code, environment_shards.get(code),

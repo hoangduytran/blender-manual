@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-import pickle
 import socket
 import subprocess
 import sys
@@ -10,91 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
-import sphinx.builders as native
 from sphinx.application import ENV_PICKLE_FILENAME
 
 TOOLS = str(Path(__file__).resolve().parents[2] / 'tools')
 sys.path.insert(0, TOOLS)
-from translations.prewarmed_sphinx import _atomic_target_page, _environment_snapshot
-
-
-def test_translated_page_is_replaced_only_after_native_write_proof(tmp_path):
-    target = tmp_path/'page.html'
-    target.write_text('previous complete page')
-    proof = tmp_path/'proof'
-    proof.mkdir()
-    complete = False
-
-    def handle_page(*args, outfilename, event_arg):
-        outfilename.write_text('next page' if complete else 'partial page')
-        assert target.read_text() == 'previous complete page'
-        if complete:
-            (proof/'0').touch()
-
-    builder = SimpleNamespace(outdir=tmp_path, get_output_path=lambda name: target,
-                              handle_page=handle_page)
-    published = []
-    _atomic_target_page(builder, 'page', proof, lambda: published.append(target.read_text()))
-    with pytest.raises(RuntimeError, match='did not finish'):
-        builder.handle_page('page', {}, event_arg=object())
-    assert target.read_text() == 'previous complete page'
-    complete = True
-    builder.handle_page('page', {}, event_arg=object())
-    assert target.read_text() == 'next page'
-    assert published == ['next page']
-    assert not list(tmp_path.glob('.page.html.*'))
-
-
-def test_environment_publish_waits_for_success(tmp_path, monkeypatch):
-    # The pytest host may have native threads. The crash test below uses
-    # the forked serializer in a dedicated single-threaded process.
-    monkeypatch.setattr('translations.prewarmed_sphinx.threading.active_count', lambda: 2)
-    target = tmp_path / ENV_PICKLE_FILENAME
-    target.write_bytes(pickle.dumps({'previous': True}))
-    app = SimpleNamespace(doctreedir=tmp_path, env={'next': True})
-    stage = tmp_path / '.prewarmed-environment-test'
-    stage.mkdir()
-
-    with _environment_snapshot(app, stage):
-        with native.open(target, 'wb') as stream:
-            native.pickle.dump(app.env, stream, pickle.HIGHEST_PROTOCOL)
-        assert pickle.loads(target.read_bytes()) == {'previous': True}
-
-    assert pickle.loads(target.read_bytes()) == {'next': True}
-    assert list(stage.iterdir()) == []
-
-
-@pytest.mark.parametrize('interrupted', (False, True))
-def test_forked_serializer_waits_for_publication(tmp_path, interrupted):
-    target = tmp_path / ENV_PICKLE_FILENAME
-    original = pickle.dumps({'before': True})
-    target.write_bytes(original)
-    stage = tmp_path / '.prewarmed-environment-test'
-    stage.mkdir()
-    source = (
-        'import os, sys\n'
-        'from pathlib import Path\n'
-        'from types import SimpleNamespace\n'
-        'sys.path.insert(0, sys.argv[1])\n'
-        'import sphinx.builders as native\n'
-        'from translations.prewarmed_sphinx import _environment_snapshot\n'
-        'target = Path(sys.argv[2])\n'
-        'app = SimpleNamespace(doctreedir=target.parent, env={"new": True})\n'
-        'stage = Path(sys.argv[3])\n'
-        'with _environment_snapshot(app, stage) as publish:\n'
-        '    with native.open(target, "wb") as stream:\n'
-        '        native.pickle.dump(app.env, stream)\n'
-        '    assert not list(stage.iterdir())\n'
-        '    if sys.argv[4] == "True":\n'
-        '        os._exit(77)\n'
-        '    app.env["after_fork"] = "excluded from the native snapshot"\n'
-        '    publish()\n'
-    )
-    proc = subprocess.run([sys.executable, '-B', '-c', source, TOOLS,
-                           str(target), str(stage), str(interrupted)], capture_output=True, timeout=10)
-    assert proc.returncode == (77 if interrupted else 0), proc.stderr.decode()
-    assert pickle.loads(target.read_bytes()) == ({'before': True} if interrupted else {'new': True})
-    assert list(stage.iterdir()) == []
 
 
 @pytest.mark.skipif(not hasattr(os, 'fork'), reason='requires POSIX process groups')

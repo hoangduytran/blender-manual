@@ -43,9 +43,8 @@ import time
 from urllib.request import urlopen
 
 
-FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_SYNC_FIND',
-         'BF_LIVEHTML_INCREMENTAL_RECOVERY', 'BF_LIVEHTML_MIHR_DOM', 'BF_LIVEHTML_MIHR_PROFILE',
-         'BF_LIVEHTML_FAST')
+# CP8 C5c: synchronized Find, live DOM, incremental recovery and the warm renderers are part of BF_LIVEHTML_MIHR.
+FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_PROFILE')
 GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
 LANGS = ('vi', 'fr')
 MARKER = 'soak'

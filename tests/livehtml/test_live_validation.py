@@ -1,16 +1,14 @@
-"""The managed live session's switch validation (``watcher.run_live``), before any root is opened.
+"""The managed live session's validation (``watcher.run_live``), before any root is opened.
 
-CP8 C3e folded the four MIHR lane switches into ``BF_LIVEHTML_MIHR``. The chain
-is checked in this order, each refusal with its own message:
+CP8 C3e folded the four MIHR lane switches into ``BF_LIVEHTML_MIHR``; CP8 C5c
+folded synchronized Find, live DOM updates and incremental compiler recovery
+into it too, and moved the configuration refusals into
+``ManagedBuildOptions.validate`` (their order and messages are tested in
+``tests/build_config/test_managed_build_options.py``). Here:
 
-1. authoritative environment Git requires managed MIHR;
-2. live DOM updates require synchronized Find;
-3. synchronized Find requires managed MIHR;
-4. incremental compiler recovery requires synchronized Find;
-
-(2 and 4 apply without synchronized Find and 3 only with it, so the order
-that can be observed is 1 before the rest and 2 before 4.)
-5. managed MIHR refuses a linked compiler shard directory (review of C3e SF1)
+1. a refusal of ``validate`` reaches ``run_live``'s caller before anything is opened;
+2. the retired switches select nothing, whatever their value;
+3. managed MIHR refuses a linked compiler shard directory (review of C3e SF1)
    or a linked shard file inside it (review of CP8 C3 §5), with
    ``watcher.LINKED_SHARD_REFUSAL``.
 
@@ -24,15 +22,13 @@ from types import SimpleNamespace
 import pytest
 
 from livehtml import watcher  # pyright: ignore
-from common.constants import (  # pyright: ignore
-    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, HTML_BUILDER_NAME,
-)
+from common.constants import ENV_LIVEHTML_MIHR, HTML_BUILDER_NAME  # pyright: ignore
 
-MIHR, SYNC, DOM, RECOVERY = ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, ENV_MIHR_DOM, ENV_INCREMENTAL_RECOVERY
+MIHR = ENV_LIVEHTML_MIHR
+# Retired in CP8 C5c (part of MIHR): spelled out, since no constant names them any more.
+RETIRED = ('BF_LIVEHTML_MIHR_SYNC_FIND', 'BF_LIVEHTML_MIHR_DOM', 'BF_LIVEHTML_INCREMENTAL_RECOVERY',
+           'BF_LIVEHTML_FAST', 'BF_LIVEHTML_BACKGROUND_SEARCH')
 AUTHORITATIVE_GIT = 'Authoritative environment Git requires managed MIHR'
-DOM_FIND = 'Live DOM updates require synchronized Find'
-FIND_MIHR = 'Synchronized Find requires managed MIHR'
-RECOVERY_FIND = 'Incremental compiler recovery requires synchronized Find'
 LINKED_SHARDS = watcher.LINKED_SHARD_REFUSAL
 
 
@@ -46,7 +42,7 @@ def _stop(*args, **kwargs):
 
 def _run(monkeypatch, tmp_path, switches, *, authoritative=False, shards=None):
     """Run ``run_live`` with *switches* on (and no other), returning the refusal message or ``None``."""
-    for name in (MIHR, SYNC, DOM, RECOVERY):
+    for name in (MIHR, *RETIRED):
         monkeypatch.delenv(name, raising=False)
     for name in switches:
         monkeypatch.setenv(name, '1')
@@ -73,29 +69,17 @@ def _run(monkeypatch, tmp_path, switches, *, authoritative=False, shards=None):
 
 
 @pytest.mark.parametrize('switches, authoritative, expected', [
-    # Accepted: MIHR alone, and each feature with what it needs.
     ((), False, None),
     ((MIHR,), False, None),
     ((MIHR,), True, None),
-    ((MIHR, SYNC), False, None),
-    ((MIHR, SYNC, DOM, RECOVERY), True, None),
-    # 1. Authoritative environment Git without MIHR, whatever else is on (checked first).
+    # A refusal of ManagedBuildOptions.validate reaches the caller.
     ((), True, AUTHORITATIVE_GIT),
-    ((SYNC, DOM, RECOVERY), True, AUTHORITATIVE_GIT),
-    ((DOM, RECOVERY), True, AUTHORITATIVE_GIT),
-    # 2. DOM without synchronized Find (before the recovery check of 4; 2 and 3 never both apply).
-    ((MIHR, DOM), False, DOM_FIND),
-    ((DOM,), False, DOM_FIND),
-    ((DOM, RECOVERY), False, DOM_FIND),
-    ((MIHR, DOM, RECOVERY), False, DOM_FIND),
-    # 3. Synchronized Find without MIHR (before the recovery check of 4).
-    ((SYNC,), False, FIND_MIHR),
-    ((SYNC, DOM, RECOVERY), False, FIND_MIHR),
-    # 4. Incremental recovery without synchronized Find.
-    ((MIHR, RECOVERY), False, RECOVERY_FIND),
-    ((RECOVERY,), False, RECOVERY_FIND),
+    # The retired switches neither enable MIHR nor refuse anything.
+    (RETIRED, True, AUTHORITATIVE_GIT),
+    (RETIRED, False, None),
+    ((MIHR, *RETIRED), True, None),
 ], ids=lambda value: ','.join(name.rsplit('_', 1)[-1] for name in value) if isinstance(value, tuple) else repr(value))
-def test_validation_chain_order_and_messages(monkeypatch, tmp_path, switches, authoritative, expected):
+def test_validation_refusals_and_retired_switches(monkeypatch, tmp_path, switches, authoritative, expected):
     assert _run(monkeypatch, tmp_path, switches, authoritative=authoritative) == expected
 
 

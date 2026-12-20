@@ -215,30 +215,34 @@ class NativeSearchTests(unittest.TestCase):
         with gzip.open(output, "rb") as stream:
             self.assertIn("brush C", [record.msgstr for record in pickle.load(stream)])
 
-    def test_background_search_releases_language_lock_and_keeps_old_index(self):
+    def test_a_po_change_during_managed_index_preparation_keeps_the_accepted_index(self):
+        """Recovery guarantee (CP8 C5g2, transferred from the retired background search): on a managed root, a PO
+        changed while the index is prepared under the render lock refuses publication; the accepted index and its
+        acknowledgement stay, and the next compile and index publish the newer PO."""
         self.config.build_root.mkdir()
         (self.config.build_root / MARKER).touch()
         output = self.config.for_language('vi').output_dir / 'searchindex.pkl.gz'
         self.compile()
         index_builder.build_compiled_index(self.config, 'vi', output)
-        accepted = base.fingerprint(output)
+        accepted, accepted_ack = base.fingerprint(output), self.state()[receipt.SEARCH_ACK]
         self.catalog.get('Add', context='Brush').string = 'brush B'
         self.write()
         self.compile()
         serialize = index_builder.pickle.dump
 
-        def replace_generation(records, stream, **kwargs):
+        def edit_during_preparation(records, stream, **kwargs):
             serialize(records, stream, **kwargs)
+            # The PO changes on disk; it is not compiled here: the render lock is held by the index build.
             self.catalog.get('Add', context='Brush').string = 'brush C'
             self.write()
-            self.compile()  # Same thread would deadlock if search still owned the compiler lock.
 
-        with patch.dict('os.environ', {'BF_LIVEHTML_BACKGROUND_SEARCH': '1'}):
-            with patch.object(index_builder.pickle, 'dump', side_effect=replace_generation):
-                with self.assertRaisesRegex(RuntimeError, 'PO changed'):
-                    index_builder.build_compiled_index(self.config, 'vi', output, source_events=[])
-            self.assertEqual(base.fingerprint(output), accepted)
-            index_builder.build_compiled_index(self.config, 'vi', output, source_events=[])
+        with patch.object(index_builder.pickle, 'dump', side_effect=edit_during_preparation):
+            with self.assertRaisesRegex(RuntimeError, 'PO changed'):
+                index_builder.build_compiled_index(self.config, 'vi', output, source_events=[])
+        self.assertEqual(base.fingerprint(output), accepted)
+        self.assertEqual(self.state()[receipt.SEARCH_ACK], accepted_ack)
+        self.compile()
+        index_builder.build_compiled_index(self.config, 'vi', output, source_events=[])
         with gzip.open(output, 'rb') as stream:
             self.assertIn('brush C', [record.msgstr for record in pickle.load(stream)])
 

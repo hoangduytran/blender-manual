@@ -60,7 +60,7 @@ class Oracle(harness.Soak):
         # Re-anchor the managed root first, as the soak driver does (a root left
         # by an earlier run is otherwise refused at LiveHTML startup).
         env = {**os.environ, 'BF_MANAGED_BUILD': '1', 'BF_NO_TOUCH_RST': '1', 'BF_LIVEHTML_MIHR': '1',
-               'BF_LIVEHTML_FAST': '1', 'PYTHONDONTWRITEBYTECODE': '1'}
+               'PYTHONDONTWRITEBYTECODE': '1'}
         warm = subprocess.run([sys.executable, '-B', str(self.checkout / 'tools' / 'launcher.py'), 'build',
                                '--build-root', self.opts.build_root, '--langs', 'en,vi,fr', '--jobs', 'auto',
                                '--local'], cwd=self.checkout, env=env, capture_output=True, text=True)

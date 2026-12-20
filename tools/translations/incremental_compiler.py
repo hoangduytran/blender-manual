@@ -11,7 +11,7 @@ import pickle
 import tempfile
 
 from common.constants import (
-    ENV_FLAG_ON, ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, MAX_MIHR_DOCUMENTS,
+    ENV_FLAG_ON, ENV_LIVEHTML_MIHR, MAX_MIHR_DOCUMENTS,
 )
 from common.semantic_identity import message_key, semantic_digest
 from common import durability
@@ -242,8 +242,8 @@ class IncrementalCompiler:
 
     @staticmethod
     def _recovery_enabled():
-        is_recovery_on = os.environ.get(ENV_INCREMENTAL_RECOVERY) == ENV_FLAG_ON
-        return is_recovery_on and os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
+        """Compiler recovery records are part of the MIHR lane (CP8 C5c folded its switch into MIHR)."""
+        return os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON
 
     def compile(self):
         """Return a deferred cache job, or request conventional compilation."""
@@ -351,15 +351,15 @@ class IncrementalCompiler:
             doc_hashes[slug] = compiler._hash_sub_catalog(updated)
 
         entries = list(entries_from_catalog(changed_messages.values()))
-        synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
-        if synchronized and mihr:
+        if mihr:
+            # Synchronized Find (part of the MIHR lane) updates the served index from these locations.
             for edit, entry in zip(edits, entries, strict=True):
                 edit[ChangeKey.LOCATIONS] = entry.locations
         raw_hash = sha256(source).hexdigest()
         with receipts.transaction(cfg, self.cache, warm=True) as receipt:
             if receipt.interrupted or receipt.signature != signature:
                 return None
-            compact = self._recovery_enabled() and mihr
+            compact = mihr
             next_sequence = receipt.state[PendingStateKey.SEQUENCE] + 1
             record = self._recovery_record(cfg, token, next_sequence, raw_hash,
                                            edits, doc_hashes, shard_bytes) if compact else None

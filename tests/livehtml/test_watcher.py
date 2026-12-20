@@ -274,43 +274,6 @@ class Stage6Tests(unittest.TestCase):
         self.assertEqual(published, [('index.rst',), ('another.rst', 'index.rst')])
         self.assertFalse(self.c.pending_search)
 
-    def test_background_search_coalesces_rapid_po_events(self):
-        entered, release = threading.Event(), threading.Event()
-        published, renders = [], []
-
-        def build(code, _docs, _po, sources):
-            renders.append(code)
-            return SearchUpdate(tuple(sources), len(renders))
-
-        def publish(code, update):
-            published.append((code, update.cache))
-            if update.cache == 1:
-                entered.set()
-                if not release.wait(5):
-                    raise RuntimeError('fixture publication timed out')
-                return False
-            return True
-
-        coordinator = Coordinator(self.router, self.prepare, build, publish_search=publish,
-                                  background_search=True)
-        log = io.StringIO()
-        try:
-            with contextlib.redirect_stdout(log):
-                coordinator.process({self.po})
-                self.assertTrue(entered.wait(5))
-                coordinator.process({self.po})
-                coordinator.process({self.po})
-                self.assertEqual(renders, ['vi', 'vi', 'vi'])
-                self.assertNotIn('batch complete', log.getvalue())
-                release.set()
-                coordinator.close()
-        finally:
-            release.set()
-            coordinator.close()
-        self.assertEqual(published, [('vi', 1), ('vi', 3)])
-        self.assertEqual(log.getvalue().count('STAGE6 batch complete'), 1)
-        self.assertFalse(coordinator.pending_search)
-
     def test_watcher_coalesces_edits_without_losing_structural_events(self):
         from watchfiles import Change
 
@@ -603,20 +566,17 @@ class Stage6Tests(unittest.TestCase):
                 return real[name](path, *args, **kwargs)
             return counted
 
-        coordinator = Coordinator(self.router, self.prepare, Mock(), track_documents=True,
-                                  initial_images=self.c.images, background_search=True,
-                                  publish_search=Mock())
-        self.addCleanup(coordinator.close)
+        Coordinator(self.router, self.prepare, Mock(), track_documents=True,
+                    initial_images=self.c.images, publish_search=Mock())
         with EventStream(self.router, debounce=150, step=30) as stream, \
                 patch.object(os, 'stat', wrap('stat')), patch.object(os, 'lstat', wrap('lstat')):
-            # The same shape as run_live's idle loop: wait for events, then
-            # poll maintenance, for several native watcher timeouts.
+            # The same shape as run_live's idle loop: wait for events for
+            # several native watcher timeouts.
             counting.set()
             deadline = time.monotonic() + 2.5
             while time.monotonic() < deadline:
                 with self.assertRaises(queue.Empty):
                     stream.get(timeout=0.5)
-                coordinator.poll_maintenance()
             counting.clear()
             idle = dict(counts)
             # Positive control: the same instrumentation sees ordinary access.
@@ -948,44 +908,87 @@ class BatchFailureLoggingTests(unittest.TestCase):
             self.assertTrue(coordinator.process(set(paths)))
         return out.getvalue(), logs.records
 
-    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
-        from common.constants import ENV_MIHR_SYNC_FIND
+    def test_a_failed_batch_logs_its_traceback(self):
         from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
-        for flag in (None, '1'):
-            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
-                environ.pop(ENV_MIHR_SYNC_FIND, None)
-                if flag:
-                    environ[ENV_MIHR_SYNC_FIND] = flag
-                failure = RuntimeError('fixture failure')
-                self.c.prepare = Mock(side_effect=failure)
-                out, records = self._process(self.c, self.a, self.rst)
-                self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
-                (record,) = records
-                self.assertEqual((record.levelno, record.msg), (logging.ERROR, BATCH_TRACEBACK_MESSAGE))
-                self.assertIs(record.exc_info[1], failure)
-                self.assertNotIn('failed batch', record.getMessage().lower())
+        failure = RuntimeError('fixture failure')
+        self.c.prepare = Mock(side_effect=failure)
+        out, records = self._process(self.c, self.a, self.rst)
+        self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
+        (record,) = records
+        self.assertEqual((record.levelno, record.msg), (logging.ERROR, BATCH_TRACEBACK_MESSAGE))
+        self.assertIs(record.exc_info[1], failure)
+        self.assertNotIn('failed batch', record.getMessage().lower())
 
-    def test_a_failed_background_publication_logs_the_original_exception(self):
+    def test_a_failed_search_publication_logs_the_original_exception(self):
+        """Transferred from the retired background publication (CP8 C5g2): the foreground publication's failure
+        is the batch's contract line and an ERROR record whose exception keeps the original as its cause (the
+        owner's rule: original exceptions are preserved); the update is kept."""
         from livehtml.watcher import FAILED_BATCH_MESSAGE
         failure = RuntimeError('Search index failed: vi')
 
         def build(code, _docs, _po, sources):
             return SearchUpdate(tuple(sources))
 
-        coordinator = Coordinator(self.router, self.prepare, build, publish_search=Mock(side_effect=failure),
-                                  background_search=True)
-        self.addCleanup(coordinator.close)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
-            coordinator.process({self.po})
-            deadline = time.monotonic() + 5
-            while not coordinator.counters['failed_batches'] and time.monotonic() < deadline:
-                coordinator.poll_maintenance()
-                time.sleep(0.01)
-        self.assertIn(f'{FAILED_BATCH_MESSAGE}Search index failed: vi\n', out.getvalue())
-        (record,) = logs.records
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=Mock(side_effect=failure))
+        out, records = self._process(coordinator, self.po)
+        self.assertIn(f'{FAILED_BATCH_MESSAGE}Search index failed: vi\n', out)
+        self.assertNotIn('STAGE6 batch complete', out)
+        (record,) = records
         self.assertEqual(record.levelno, logging.ERROR)
-        self.assertIs(record.exc_info[1], failure)
+        self.assertEqual(str(record.exc_info[1]), str(failure))
+        self.assertIs(record.exc_info[1].__cause__, failure)
+        self.assertEqual(coordinator.counters['failed_batches'], 1)
+        self.assertIn('vi', coordinator.pending_search)
+
+    def test_failed_publications_of_several_languages_keep_every_original_exception(self):
+        """Each language's original exception stays attached (an exception group as the cause); the contract
+        line names them all."""
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        failures = {'en': RuntimeError('en index failed'), 'vi': OSError('vi index failed')}
+
+        def build(code, _docs, _po, sources):
+            return SearchUpdate(tuple(sources))
+
+        def publish(code, update):
+            raise failures[code]
+
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=publish)
+        coordinator.pending_search.update({code: SearchUpdate(()) for code in failures})
+        out, records = self._process(coordinator, self.rst)
+        (record,) = records
+        cause = record.exc_info[1].__cause__
+        self.assertIsInstance(cause, ExceptionGroup)
+        self.assertEqual(set(map(id, cause.exceptions)), set(map(id, failures.values())))
+        self.assertIn(FAILED_BATCH_MESSAGE, out)
+        self.assertIn('en index failed | vi index failed', out)
+
+    def test_a_superseded_search_publication_keeps_its_update_and_recompiles_the_po(self):
+        """Transferred from the retired background publication (CP8 C5g2): ``publish_search`` returning ``False``
+        (a newer PO arrived while the index was built) fails the batch, keeps the update and marks the PO pending;
+        the next batch publishes it."""
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        results = [False, True]
+        published = []
+
+        def build(code, _docs, _po, sources):
+            return SearchUpdate(tuple(sources))
+
+        def publish(code, update):
+            published.append(code)
+            return results.pop(0)
+
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=publish)
+        out, _records = self._process(coordinator, self.po)
+        self.assertIn(f'{FAILED_BATCH_MESSAGE}Newer input superseded search publication for vi\n', out)
+        self.assertIn('vi', coordinator.pending_search)
+        self.assertIn('vi', coordinator.pending_po)
+        self.assertEqual(coordinator.counters['failed_batches'], 1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(coordinator.process({self.po}))
+        self.assertIn('STAGE6 batch complete', out.getvalue())
+        self.assertEqual(published, ['vi', 'vi'])
+        self.assertFalse(coordinator.pending_search)
 
     def test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line(self):
         failure = OSError('compaction failed')

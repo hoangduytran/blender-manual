@@ -50,10 +50,10 @@ def shutdown_baselines(due: dict, *, clean: bool) -> list[str]:
     return ready
 
 
-def enabled(environ, *, mihr: bool, fast: bool) -> bool:
-    """The English adapter runs only under managed MIHR with warm renderers, and is off by default."""
+def enabled(environ, *, mihr: bool) -> bool:
+    """The English adapter runs only under managed MIHR (warm renderers included), and is off by default."""
     is_switched_on = environ.get(ENV_MIHR_ENGLISH) == ENV_FLAG_ON
-    return mihr and fast and is_switched_on
+    return mihr and is_switched_on
 
 
 def start(config, launcher, code: str, *, pass_fds=()):

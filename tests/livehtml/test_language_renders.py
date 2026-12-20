@@ -131,7 +131,7 @@ def session(tmp_path, monkeypatch):
         return int(argv[:2] == ['sphinx-build', 'fr'])  # fr's native render fails
 
     renders = LanguageRenders(config=config, launcher=Launcher(events), codes=['en', 'vi', 'fr'], root=tmp_path,
-                              endpoint='/socket', run_child=run_child, fast=True, mihr=True,
+                              endpoint='/socket', run_child=run_child, mihr=True,
                               english=True, quiet=True, read_includes=lambda directory: INCLUDES)
     renders.startup_search = False
     renders.compiled_includes.update(dict.fromkeys(['vi', 'fr'], INCLUDES))

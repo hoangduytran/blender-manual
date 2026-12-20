@@ -277,14 +277,9 @@ RENAMES = {
         'common.po_catalog', PERMANENT + 'while dump_po writes by path',
         'dump_po (the one PO writer, §15) writes by path, so the temporary is a named file, not a stream')),
     'search.index_builder::write_index': (SYNCS_DIRECTORY, Entry(
-        'search', PERMANENT + 'while publication is acknowledged under the render lock',
-        'the concurrent publication renames, syncs and acknowledges inside the render lock (guarded_publish)')),
-    'search.index_builder::build_compiled_index.publish_index.guarded_publish': (SYNCS_DIRECTORY, Entry(
-        'search', PERMANENT + 'while publication is acknowledged under the render lock',
-        'rename, directory sync and receipt acknowledgement are one critical section under the render lock')),
-    T + 'prewarmed_sphinx::_environment_snapshot': (SYNCS_DIRECTORY, Entry(
-        _MIHR, PERMANENT + 'while a forked serializer writes the pickle',
-        'publication of an environment pickle a forked serializer already wrote and synced')),
+        'search', PERMANENT + 'while the index is staged in an owned stage folder',
+        'the temporary lives in an owned stage folder (OwnedScratch) whose abandoned stages the next write '
+        'reclaims; CP8 C5g2 retired the concurrent publication (guarded_publish) that renamed it elsewhere')),
     T + 'incremental_compiler::DeferredCache.persist': (SYNCS_DIRECTORY, Entry(
         _COMPILER, PERMANENT + 'while the cache is published in two phases',
         'two-phase cache publication: every file staged before any rename, all renamed inside the render lock')),
@@ -294,13 +289,6 @@ RENAMES = {
         _MIHR, PERMANENT + 'a directory, not a file', 'a prepared repository directory renamed into place')),
     T + 'mihr_repository::MihrRepository.salvage': (SYNCS_DIRECTORY, Entry(
         _MIHR, PERMANENT + 'a directory, not a file', 'a damaged repository directory renamed aside (never deleted)')),
-    # Review of CP8 C3 §7: stage-then-verify, so replace_file does not fit. Its former reason (a native
-    # proof's finish syncing the directory) retired with the single-document lane in C3d.
-    T + 'prewarmed_sphinx::_atomic_target_page.handle_page': (NOT_SYNCED_HERE, Entry(
-        _MIHR, PERMANENT + 'while Sphinx writes pages by path',
-        'Sphinx writes the staged page by path and the rename waits for its write proof; the page is synced, '
-        'its directory is not: this warm render has no durable proof (MIHR_DURABLE_RENDER unset), like the '
-        'cold native render it replaces. A durable MIHR render publishes through common.durability.publish_staged')),
     'resources.images::atomic_copy': (NOT_SYNCED_HERE, Entry(
         'resources', PERMANENT + 'while every reuse re-verifies the copy',
         'shutil.copy2 by path (metadata kept); data synced, directory not: every reuse re-verifies the copy '
@@ -501,6 +489,26 @@ RETIRED_SYMBOLS = {
     'livehtml.watcher::DESTRUCTIVE_SERVER_OPTIONS': Entry(
         'livehtml.watcher', _RETIRED, 'CP8 C5c: common.build_config.DESTRUCTIVE_SERVER_OPTIONS, checked by '
         'ManagedBuildOptions.validate'),
+    # CP8 C5c (M4-b): synchronized Find, live DOM updates, incremental compiler recovery and the warm renderers
+    # are part of BF_LIVEHTML_MIHR; C5g2 retired the warm-native single-document writer and the background Find
+    # (their switch names are on check g's list too). Unqualified where the name is unique; the deleted modules
+    # (livehtml.maintenance, translations.sidebar_cache) cannot be qualified owners, so their classes are not.
+    **{name: Entry('common.constants', _RETIRED, 'CP8 C5c: part of BF_LIVEHTML_MIHR (ENV_LIVEHTML_MIHR)')
+       for name in ('ENV_MIHR_SYNC_FIND', 'ENV_MIHR_DOM', 'ENV_INCREMENTAL_RECOVERY')},
+    **{name: Entry('livehtml.watcher', _RETIRED, 'CP8 C5g2: the background Find; search publishes in the '
+                                                 'foreground batch, under the render lock')
+       for name in ('SearchMaintenance', 'ActivePublication', 'poll_maintenance', 'background_search',
+                    'MAINTENANCE_POLL_SECONDS', 'guarded_publish')},
+    'SidebarCache': Entry(T + 'prewarmed_sphinx', _RETIRED, 'CP8 C5g2: the per-page navigation cache of the '
+                                                            'retired warm-native writer'),
+    **{f'{T}prewarmed_sphinx::{name}': Entry(T + 'prewarmed_sphinx', _RETIRED, 'CP8 C5g2: the warm-native '
+                                             'single-document writer; a separate native process renders instead')
+       for name in ('_environment_snapshot', '_atomic_target_page', '_TARGET_PAGE_PROOF')},
+    **{f'common.build_config::{name}': Entry('common.build_config', _RETIRED, 'CP8 C5c: BF_LIVEHTML_MIHR alone '
+                                             'selects the warm lane (ManagedBuildOptions.mihr)')
+       for name in ('LIVEHTML_FAST', 'LIVEHTML_BACKGROUND_SEARCH')},
+    # Qualified: fast is generic elsewhere.
+    'livehtml.watcher::fast': Entry('livehtml.watcher', _RETIRED, 'CP8 C5c: the warm lane is MIHR (mihr)'),
     # CP8 D-2 (review D2-7): one owner of the Find time bound, search.index_searcher.REGEX_TIMEOUT_SECONDS.
     'search.resident_index::_REGEX_TIMEOUT': Entry('search.resident_index', _RETIRED,
                                                    'CP8 D-2: search.index_searcher.REGEX_TIMEOUT_SECONDS'),
@@ -537,7 +545,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 85
+RETIRED_SYMBOLS_FLOOR = 101
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -601,7 +609,7 @@ LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 0, 'CYCLE_EDGES': 0, 'ALLOWED_FORWARDING': 1, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 0, 'PRIVATE_BASELINE': 21, 'RENAMES': 21, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'LAYER_BASELINE': 0, 'PRIVATE_BASELINE': 21, 'RENAMES': 18, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 11, 'LOGGING_MAIN_EXEMPTIONS': 5,
     'LOGGING_CONFIG_EXCEPTIONS': 0,
 }
@@ -2279,6 +2287,16 @@ class NegativeControls(unittest.TestCase):
         graph = self._tree({'tools/common/build_config.py': "+\n\ndef _planted():\n    return 'BF_SHARED_STAGE6'\n"},
                            real=True)
         self.assertTrue(any('BF_SHARED_STAGE6' in p and 'retired' in p for p in switch_violations(graph)))
+
+    def test_g_the_c5c_folded_mihr_switches_are_retired(self):
+        """CP8 C5c (M4-b): the switches folded into BF_LIVEHTML_MIHR are listed as retired in the real inventory."""
+        names = {'BF_LIVEHTML_MIHR_SYNC_FIND', 'BF_LIVEHTML_MIHR_DOM', 'BF_LIVEHTML_FAST',
+                 'BF_LIVEHTML_BACKGROUND_SEARCH', 'BF_LIVEHTML_INCREMENTAL_RECOVERY'}
+        self.assertLessEqual(names, retired_switches(ROOT))
+        self.assertFalse(names & documented_switches(ROOT))
+        graph = self._tree({'tools/serve_docs.py': "+\n\ndef _planted():\n    return 'BF_LIVEHTML_MIHR_DOM'\n"},
+                           real=True)
+        self.assertTrue(any('BF_LIVEHTML_MIHR_DOM' in p and 'retired' in p for p in switch_violations(graph)))
 
     def test_h_a_retired_symbol_reintroduced_fails(self):
         """RET-2: a definition, an import, an attribute and a pattern match of a retired name each fail."""

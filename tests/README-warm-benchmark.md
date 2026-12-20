@@ -99,18 +99,19 @@ phase profile requires CPython 3.12 or later and has instrumentation overhead.
 
 ## Opt into the prewarmed renderer
 
-Set `BF_LIVEHTML_FAST=1` when starting a managed, local LiveHTML session on an
-already marked build root. Opt-in runs retain the conventional compiler and Sphinx
+The prewarmed renderer is part of MIHR (CP8 C5c retired `BF_LIVEHTML_FAST`): set
+`BF_LIVEHTML_MIHR=1` when starting a managed, local LiveHTML session on an
+already marked build root. MIHR runs retain the conventional compiler and Sphinx
 commands for ineligible changes and recovery. The worker checks its interpreter,
 Sphinx version and warm configuration before using its preinitialized state.
 
 ```sh
-BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_FAST=1 \
+BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1 \
     make local liveall BUILDDIR=author-preview BF_LANGS=en,vi,fr
 ```
 
-Use `--fast-livehtml` on the benchmark command to time this mode. A run without
-that flag uses the conventional baseline. Per-save results count successful
+Set `BF_LIVEHTML_MIHR=1` for the benchmark command to time this mode. A run without
+it uses the conventional baseline. Per-save results count successful
 prewarmed renders and record render acknowledgement and deferred cache persistence
 separately. Use `--po-burst --repeats 3` to save the restoration as soon as each
 edited page appears while the earlier generation's maintenance may still be active.
@@ -159,7 +160,7 @@ Use the same environment and build root for the warm preflight and the HTTP run.
 cd "$BLENDER_DOC_EN" || exit 1
 export BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1
 BF_LIVEHTML_MIHR=1 python3 -B tests/manual_warm_benchmark.py \
-    --build-root warm-root --keep-root --langs en,vi,fr --fast-livehtml \
+    --build-root warm-root --keep-root --langs en,vi,fr \
     --po-only --repeats 1 --poll-ms 10
 ```
 
@@ -197,7 +198,7 @@ outputs or compiler generation differs.
 ```bash
 export BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1
 python3 -B tests/manual_warm_benchmark.py \
-    --build-root warm-root --keep-root --langs en,vi,fr --fast-livehtml \
+    --build-root warm-root --keep-root --langs en,vi,fr \
     --mihr-paragraph --repeats 5 --poll-ms 10
 ```
 
@@ -240,8 +241,8 @@ python3 -B -m pytest -q tests/translations/test_mihr_one_document_native.py \
 
 ## Synchronized HTML and resident Find
 
-In a disposable managed root, opt in with `BF_LIVEHTML_MIHR_SYNC_FIND=1` in addition
-to `BF_LIVEHTML_MIHR=1` (the watcher refuses synchronized Find without it). The ordinary launcher serves its existing HTML and Find routes.
+Synchronized Find is part of MIHR (CP8 C5c retired `BF_LIVEHTML_MIHR_SYNC_FIND`):
+in a disposable managed root, set `BF_LIVEHTML_MIHR=1`. The ordinary launcher serves its existing HTML and Find routes.
 
 The watcher prepares the resident Find delta from the accepted compiler group.
 The renderer releases the verified page set and matching Find view together
@@ -263,20 +264,20 @@ Conventional fallback takes an owned snapshot of the current HTML while it
 prepares native output and a verified Find index. It replaces the visible
 pair only once both are ready. After interruption the launcher verifies its
 Find seed before accepting HTTP. The build root stays locked until any surviving
-preview processes exit. Clear the synchronized Find flag to use the previous
-serving path. Retain all compiler receipts and build output for recovery.
+preview processes exit. Clear `BF_LIVEHTML_MIHR` to use the native serving path.
+Retain all compiler receipts and build output for recovery.
 Run interruption and native route-lifecycle checks alongside the timing test.
 
 ## Incremental compiler recovery
 
 [Design revision 1.9](../docs/incremental-compiler-recovery/REVISION_1.9.md) · [Native acceptance report](../docs/incremental-compiler-recovery/native-acceptance.md).
 
-In a disposable synchronized Find root, enable
-`BF_LIVEHTML_INCREMENTAL_RECOVERY=1`. The compiler records the accepted
+Incremental compiler recovery is part of MIHR (CP8 C5c retired
+`BF_LIVEHTML_INCREMENTAL_RECOVERY`). The compiler records the accepted
 change in the existing receipt after it syncs the affected MO files.
-The normal intent and render acknowledgement remain separate. Compare
-a run with the flag disabled to a run with it enabled from equivalent
-warm roots. Report complete batch time and a separate filesystem audit.
+The normal intent and render acknowledgement remain separate. Report
+complete batch time and a separate filesystem audit from equivalent warm
+roots.
 
 The compiler keeps up to 16 generations and 128 KiB of encoded recovery
 data over a checked projection. At the bound it installs a new immutable

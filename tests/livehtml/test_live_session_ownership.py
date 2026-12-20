@@ -35,7 +35,7 @@ import pytest
 import launcher as real_launcher  # pyright: ignore
 import incremental_build.warm_start as warm_start  # pyright: ignore
 from livehtml import english_edits, watcher  # pyright: ignore
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, HTML_BUILDER_NAME  # pyright: ignore
+from common.constants import ENV_LIVEHTML_MIHR, HTML_BUILDER_NAME  # pyright: ignore
 from common.scratch import SCRATCH_OWNER, OwnedScratch  # pyright: ignore
 from translations import incremental_compiler, prewarmed_sphinx, smart_mo_compile  # pyright: ignore
 
@@ -111,11 +111,11 @@ def _isolate_sockets(monkeypatch, tmp_path) -> tuple[Path, str]:
 def _session(monkeypatch, tmp_path, *, synchronized: bool, before=None) -> dict:
     """Run ``run_live`` up to its HTTP server's start; what its children held, and what it was given."""
     monkeypatch.setenv('BF_MANAGED_BUILD', '1')
-    monkeypatch.setenv(ENV_LIVEHTML_MIHR, '1')
+    # Synchronized serving is part of managed MIHR (CP8 C5c); without it the session is unsynchronized.
     if synchronized:
-        monkeypatch.setenv(ENV_MIHR_SYNC_FIND, '1')
+        monkeypatch.setenv(ENV_LIVEHTML_MIHR, '1')
     else:
-        monkeypatch.delenv(ENV_MIHR_SYNC_FIND, raising=False)
+        monkeypatch.delenv(ENV_LIVEHTML_MIHR, raising=False)
     parent, prefix = _isolate_sockets(monkeypatch, tmp_path)
     if before is not None:
         before(parent, prefix)
@@ -254,7 +254,7 @@ def test_prime_hands_the_session_descriptors_to_every_warm_renderer(monkeypatch)
     launcher = SimpleNamespace(commands=SimpleNamespace(child_environment=lambda config, code: {}))
     descriptors = (7, 9)
     renders = watcher.LanguageRenders(config=config, launcher=launcher, codes=['en', 'vi'], root=Path('/'),
-                                      endpoint=None, run_child=None, descriptors=descriptors, fast=True,
+                                      endpoint=None, run_child=None, descriptors=descriptors,
                                       mihr=True, english=True, quiet=True, read_includes=None)
     renders.prime('en')
     renders.prime('vi')

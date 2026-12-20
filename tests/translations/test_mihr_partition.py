@@ -12,9 +12,7 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
-from common.constants import (
-    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET,
-)
+from common.constants import ENV_SERVING_SOCKET
 from livehtml.serving import ServingState, serving_control
 from search.index_builder import _strip_tones, write_index
 from search.searchable_record import SearchableRecord
@@ -50,8 +48,6 @@ def served(workspace, monkeypatch):  # noqa: F811  (fixture)
     with TemporaryDirectory(prefix='test-serving-', dir='/tmp') as owner:
         endpoint = str(Path(owner) / 'control')
         with serving_control(endpoint, state):
-            for name in (ENV_MIHR_SYNC_FIND, ENV_INCREMENTAL_RECOVERY):
-                monkeypatch.setenv(name, '1')
             monkeypatch.setenv(ENV_SERVING_SOCKET, endpoint)
             yield workspace, state
 
@@ -94,6 +90,29 @@ def test_eligible_pages_wait_behind_the_view_until_native_renders_the_refused_on
             assert path.read_bytes() == data, path.name
         elif path.suffix == '.doctree':
             assert pickle.loads(path.read_bytes()).pformat() == pickle.loads(data).pformat(), path.name
+
+
+def test_a_served_mihr_generation_builds_and_offers_live_dom_patches(served, monkeypatch):
+    """CP8 C5c: live DOM updates are part of MIHR, with no switch of their own. Every page MIHR publishes to a
+    serving process gets its browser patch built (the render's phase profile names the step), and the commit
+    carries the patches field (empty here: the fixture's basic theme has no Furo article, so no paragraph patch
+    is proven; ``tests/search/test_serving_generation.py`` checks patches against real pages)."""
+    from common.constants import ENV_MIHR_PROFILE
+    workspace, state = served
+    offered = []
+    commit = state.commit
+
+    def spy(language, key, files, digests=None, patches=None):
+        offered.append(patches)
+        return commit(language, key, files, digests=digests, patches=patches)
+
+    monkeypatch.setattr(state, 'commit', spy)
+    monkeypatch.setenv(ENV_MIHR_PROFILE, '1')
+    compiled = workspace.change({DISTINCT[0]: UPDATES[DISTINCT[0]]})
+    state.prepare('vi', compiled.token[:3], compiled.changes)
+    workspace.render('apply')
+    assert '"phase": "build_dom_patches"' in workspace.log
+    assert offered == [{}]
 
 
 def test_without_a_serving_process_the_whole_generation_stays_native(served, monkeypatch):

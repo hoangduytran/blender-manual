@@ -46,9 +46,8 @@ TOOLS = Path(__file__).resolve().parents[2] / 'tools'
 sys.path.insert(0, str(TOOLS))
 from translations.mihr_repository import MihrRepository, build_key  # noqa: E402
 
-FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_SYNC_FIND',
-         'BF_LIVEHTML_INCREMENTAL_RECOVERY', 'BF_LIVEHTML_MIHR_DOM', 'BF_LIVEHTML_FAST',
-         'BF_LIVEHTML_PARALLEL_LANGUAGES')
+# CP8 C5c: synchronized Find, live DOM, incremental recovery and the warm renderers are part of BF_LIVEHTML_MIHR.
+FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_PARALLEL_LANGUAGES')
 GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
 ACK = re.compile(r'MIHR durable acknowledgement (\S+) ([0-9a-f]+) created=(True|False) '
                  r'visible_to_durable_ms=([0-9.]+) capture_to_durable_ms=([0-9.]+)')

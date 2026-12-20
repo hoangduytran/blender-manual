@@ -68,21 +68,26 @@ def test_a_live_writers_stage_and_a_loose_legacy_temporary_are_kept(tmp_path):
     assert legacy.read_bytes() == b'partial' and _stages(tmp_path) == []
 
 
-def test_publish_receives_a_durable_temporary_in_a_stage_beside_the_index(tmp_path, monkeypatch):
+def test_the_index_is_renamed_from_a_durable_temporary_in_a_stage_beside_it(tmp_path, monkeypatch):
+    """The temporary is synced and in a stage on the same device before it is renamed over the index (the
+    survivor of the retired ``publish=`` hook test, CP8 C5g2)."""
     out = tmp_path / 'lang' / INDEX
     synced = []
     real_sync_fd = index_builder.sync_fd
     monkeypatch.setattr(index_builder, 'sync_fd', lambda fd: synced.append(os.fstat(fd).st_ino) or real_sync_fd(fd))
+    real_replace = index_builder.os.replace
     seen = {}
 
-    def publish(tmp):
-        seen.update(stage=tmp.parent, synced=tmp.stat().st_ino in synced)
+    def replace(tmp, target):
+        tmp = Path(tmp)
+        seen.update(stage=tmp.parent, synced=tmp.stat().st_ino in synced, target=Path(target))
         assert tmp.stat().st_dev == out.parent.stat().st_dev
-        os.replace(tmp, out)
+        real_replace(tmp, target)
 
-    write_index([], out, publish=publish)
+    monkeypatch.setattr(index_builder.os, 'replace', replace)
+    write_index([], out)
     assert seen['stage'].parent == out.parent and seen['stage'].name.startswith(SEARCH_INDEX_STAGE_PREFIX)
-    assert seen['synced'] and out.is_file() and _stages(out.parent) == []
+    assert seen['synced'] and seen['target'] == out and out.is_file() and _stages(out.parent) == []
 
 
 def test_an_abandoned_write_leaves_the_index_and_no_stage(tmp_path):
