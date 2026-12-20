@@ -1,0 +1,13 @@
+## N1
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_c_private_names
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_private_baseline_admits_no_key_beyond_the_owner_decision
+2 failed, 15 passed, 42 deselected in 1.47s
+## N2
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_private_exceptions_are_accepted_with_their_consumers
+1 failed, 16 passed, 42 deselected in 1.44s
+## N3
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_private_exceptions_are_accepted_with_their_consumers
+1 failed, 16 passed, 42 deselected in 1.61s
+## N4
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_private_exceptions_are_accepted_with_their_consumers
+1 failed, 16 passed, 42 deselected in 1.44s

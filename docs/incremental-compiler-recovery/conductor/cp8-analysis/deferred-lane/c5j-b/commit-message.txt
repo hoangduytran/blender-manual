@@ -1,0 +1,43 @@
+CP8 C5j: PRIVATE_BASELINE records each accepted private exception, and may only shrink
+
+Owner decision 13:25 (C5j Option 1, "consolidate responsibilities, not names"):
+the 11 Group B and C compiler internals that incremental_compiler shares with
+smart_mo_compile stay private, as accepted exceptions that are not permanent.
+Each now has its own PRIVATE_BASELINE entry with its justification, its owning
+module (translations.smart_mo_compile) and its production consumers, in place
+of one shared entry that said "publish them as its API"; tests and string patch
+targets are the users listed in the C5j document's §4. The _SEARCH reason no
+longer asks for public names: a helper shared by sibling search modules, owned
+once, goes when its responsibility moves. The existing MIHR exception
+(mihr_authoritative reusing repeatable_builder._build_context) is recorded the
+same way, under the owner-proxy answer to review C5jb-S1, and check c's message
+now says the fix for a new private cross-module use is to move the
+responsibility to its owner: neither a rename nor a PRIVATE_BASELINE entry is a
+fix. The three Group A forwarders keep an entry naming their retirement step,
+which waits for M4-b (incremental_compiler.py). The baseline keeps its 21 keys.
+
+PRIVATE_BASELINE_DECIDED writes out the keys the owner accepted. A test fails
+when PRIVATE_BASELINE holds any other key, so a new private use cannot come in
+by adding an entry, not even in place of one that went (CEILINGS bounds only the
+count). A second test requires every entry but a retiring forwarder to be
+marked accepted, and every non-search entry to name its production consumers.
+The C5j document records the entries, the reassessment after M3 (all 14 uses
+remain) and, in §8, the conflict between .cursor/rules/architecture.mdc
+principle 6 and the 13:25 decision, which governs until the owner confirms an
+amendment.
+
+Introduced: per-name PRIVATE_BASELINE entries for the 11 Group B and C names;
+  PRIVATE_BASELINE_DECIDED; two architecture tests; §7 and §8 of
+  C5J-PRIVATE-API-EXCEPTIONS.md
+Superseded: the shared _COMPILER_INTERNALS entry ("publish them as its API"); the
+  _SEARCH reason "make them public in their owner"; the _MIHR_PRIVATE reason "give it a
+  public name"; check c's message "give it a public, documented name"
+Removed: _COMPILER_INTERNALS
+Remains, and why: every PRIVATE_BASELINE key (all still used, check c); the Group A
+  entries until their retirement step lands after M4-b
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; check c is unchanged apart from its message, and two tests are added
+Unnecessary complexity or duplication: PRIVATE_BASELINE_DECIDED repeats the keys on
+  purpose (a pinned decision cannot be derived from the collection it guards); nothing else
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

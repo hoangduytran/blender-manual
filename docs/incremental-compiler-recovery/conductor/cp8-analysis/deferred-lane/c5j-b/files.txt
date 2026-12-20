@@ -1,0 +1,2 @@
+docs/incremental-compiler-recovery/conductor/cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md
+tests/architecture/test_architecture.py

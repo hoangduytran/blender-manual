@@ -1,0 +1,5 @@
+## NC1 CacheKey back to (str, enum.Enum)
+15:import enum
+55:class CacheKey(str, enum.Enum):
+FAILED tests/translations/test_old_compiler_pickles.py::OldCompilerPickleTests::test_cache_keys_are_their_plain_spellings
+1 failed, 3 passed in 0.15s

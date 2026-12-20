@@ -1,0 +1,24 @@
+CP8 C5i-h: CacheKey is a StrEnum like every other compiler vocabulary
+
+compiler_keys.CacheKey, the field names of the tier-cache pickle, was the only
+(str, enum.Enum) vocabulary in a module whose other vocabularies are StrEnum.
+It is now a StrEnum. Equality, hashing, dict lookup, JSON and pickling are
+unchanged (writers store .value, so no pickle holds a member); only str() and
+format() now give the plain spelling, and nothing formats a CacheKey. The
+unused "import enum" goes. BaselineKey and NativeBaseline stay as they are: a
+persisted JSON spelling stays an enum (LN-1).
+
+Test: test_cache_keys_are_their_plain_spellings (each member equals, hashes and
+prints as its plain key). Negative control: with (str, enum.Enum) restored,
+the test fails. The plain-pickle tests and the old 94efaefa3 pickle readers pass.
+
+Introduced: test_cache_keys_are_their_plain_spellings
+Superseded: CacheKey's (str, enum.Enum) base
+Removed: that base and the module's "import enum"
+Remains, and why: every CacheKey member and spelling (the pickle schema);
+  BaselineKey and NativeBaseline (persisted JSON field names, LN-1)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; the pickle and receipt tests are unchanged and one test is added
+Unnecessary complexity or duplication: one enum base fewer; none added
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

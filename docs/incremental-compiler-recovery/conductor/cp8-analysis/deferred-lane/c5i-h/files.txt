@@ -1,0 +1,2 @@
+tests/translations/test_old_compiler_pickles.py
+tools/translations/compiler_keys.py

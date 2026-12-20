@@ -53,3 +53,7 @@ Each entry gives its source and why it is safe to defer.
 | F1-R3-F2 | F1 r3 review | Stopped-step frames are cleared only on the `except Exception` path; elsewhere they live until `run_live` returns (a cycle collected by GC, no descriptors held). Optional `stopped_steps.clear()` in the outer `finally` | No observable effect |
 | M4A-F3 | M4-a review | A stage alias set alone now silently starts unmanaged LiveHTML | By design; a warning would need to read a retired name, which check g forbids |
 | M4B-N2 | M4-b author | After the fold, the non-compact DeferredCache projection path is reached only by tests without MIHR: a retirement candidate | Reassess after M4 |
+| C5J-r2-N1 | C5j-b r2 review | No test pins the wording of check c's failure message | It is shown only on failure |
+| C5J-r2-N3 | C5j-b r2 review | The "No growth" bullet in C5J §7 still describes the second test as covering only the Group B/C and search entries | Record wording |
+| C5J-A | C5j lane | The three Group A forwarders are retired after M4-b; the consumer inventory is kept | `incremental_compiler.py` is an M4-b file |
+| C5I-H-N1 | C5i-h review | A legacy cache fixture keyed by members, generated from `b78a2c8f8~1` | Optional |
