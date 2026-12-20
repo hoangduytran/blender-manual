@@ -47,7 +47,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 
 | ID | Requirement | Status | Implementation | Remaining |
 | --- | --- | --- | --- | --- |
-| C1 | One config resolution, distinct fingerprints | VERIFIED (unit) | `tools/common/build_config.py` `MultiLanguageBuildConfig` | MIHR flags bypass the resolver (`os.environ.get` in `common/constants.py`); Git flags use it. Consolidate (C-3) |
+| C1 | One config resolution, distinct fingerprints | VERIFIED (unit) | `tools/common/build_config.py` `MultiLanguageBuildConfig` | MIHR flags bypass the resolver (`os.environ.get` in `common/constants.py`); Git flags use it. Consolidate (C-3) *Superseded (CP8 M10, code fe364f92b):* M4-a made `common.build_config.ManagedBuildOptions{managed, mihr}` the one resolver of the managed mode (P169). The MIHR lane switches it folded in are retired (`cp8-analysis/report-switches.md` §5). The child processes still read `BF_LIVEHTML_MIHR` directly in `compiler_receipt`, `incremental_compiler` and `prewarmed_sphinx` (deferred M4-F9). |
 | C2 | `make` interface ≡ launcher | UNDERQUALIFIED | `Makefile`, `tools/launcher.py` | Windows not run; documented as macOS-only for managed |
 | C3 | Root ownership marker, locks, refuse traversal | VERIFIED (unit) | `resources/managed_command.py`, `test_managed_command.py`, traversal tests | Document lock order (§4 asks) |
 | C4 | Legacy `build/` intact | VERIFIED (process) | | |
@@ -63,7 +63,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 | R5 | CSS/JS → resource publish + browser refresh, no HTML | PARTIAL | token/marker unit tests, ETag `test_asset_revalidation_changes_after_replacement` | Browser-level refresh test missing (F-RES-1) |
 | R6 | Override spelling: one of `images` / `_images` | PARTIAL | Watcher routes both; `resources/images.py:118` enumerates only `_images` | Reconcile code + docs (F-RES-2) |
 | R7 | Mixed resource + document events in one batch | UNDERQUALIFIED | `test_simultaneous_and_po_only`; native CSS+PO batch in browser acceptance | Native mixed resource + RST batch |
-| R8 | Generated per-language assets not overwritten through links | VERIFIED (unit) | `generated_assets.py`, `sphinx_static_guard.py` | |
+| R8 | Generated per-language assets not overwritten through links | VERIFIED (unit) | `generated_assets.py`, `sphinx_static_guard.py` | *Superseded (CP8 M10):* `sphinx_static_guard.py` was retired in C1 `87d80f89d` with the Stage 2B–5A experiments. The surviving coverage is listed in `CODE-CONSOLIDATION-REPORT.md` "C1 removed tests". |
 
 ## D. Events and lifecycle (§6, §6.1, §14)
 
@@ -91,7 +91,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 | ID | Requirement | Status | Implementation / tests | Remaining |
 | --- | --- | --- | --- | --- |
 | M1 | Prewarmed native renderer, page proof | VERIFIED | `prewarmed_sphinx.py` | |
-| M2 | Plain standalone paragraph fragment | VERIFIED | `mihr_paragraph_group.is_plain_paragraph/is_sentence`, `mihr_authoritative.reconcile_fragment` | `is_sentence` excludes most real sentences with `,;:()'"-/` etc. — eligibility far narrower than "independent paragraphs" (M-ELIG-0) |
+| M2 | Plain standalone paragraph fragment | VERIFIED | `mihr_paragraph_group.is_plain_paragraph/is_sentence`, `mihr_authoritative.reconcile_fragment` | `is_sentence` excludes most real sentences with `,;:()'"-/` etc. — eligibility far narrower than "independent paragraphs" (M-ELIG-0) *Superseded (CP8 M10):* `reconcile_fragment` and the single-document lane were retired in C3d `7e705b562`. `is_plain_paragraph` and `is_sentence` were removed before CP8 (`3ce6751af`, text is opaque). Markers locate elements (`mihr_paragraph_group.is_marked_paragraph`; C3f `7e5fcab7f`), and `mihr_multi_render.reconcile_generation` renders. |
 | M3 | Inline emphasis/literal, abbr/kbd, external link, unchanged-target xref, custom inline role | MISSING | Rejected by shape check (`len(node)==1 and Text`) and `_PARAGRAPH` regex | Design §9 table: "fragment after native parity" (M-ELIG-1) |
 | M4 | Definition-list term (no glossary/classifier) | MISSING | parent must be section/document | M-ELIG-2 |
 | M5 | Image alt with unchanged URI/geometry | MISSING | | M-ELIG-3 |
@@ -99,8 +99,8 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 | M7 | Paragraphs inside admonitions/list items (safe enclosing subtrees) | MISSING | parent check rejects | M-ELIG-4 |
 | M8 | Context/plural messages in MIHR | MISSING (by design: fallback until Sphinx lookup parity) | `\x00` prefix fails `is_sentence` | M-ELIG-5 |
 | M9 | Adaptive selector (fragment / subtree / document), no trial of all routes | MISSING | | M-SELECT |
-| M10 | Grouped ≤50 records, ≤12 docs, 256 occurrences, 48,000 chars | VERIFIED (50 bound), UNDERQUALIFIED (12/256/48k bounds untested) | `MAX_CHANGES`, `MAX_MIHR_DOCUMENTS`, `MAX_PARAGRAPHS`, `MAX_BASELINE_CHARACTERS` | Bound tests (M-BOUNDS) |
-| M11 | Occurrence index reusable beyond prior native render | PARTIAL | Tables acquired only from a prior native render (`native_occurrences`), stored in receipt `mihr_fragment_base` | Index for broader scopes; cold/warm footprint |
+| M10 | Grouped ≤50 records, ≤12 docs, 256 occurrences, 48,000 chars | VERIFIED (50 bound), UNDERQUALIFIED (12/256/48k bounds untested) | `MAX_CHANGES`, `MAX_MIHR_DOCUMENTS`, `MAX_PARAGRAPHS`, `MAX_BASELINE_CHARACTERS` | Bound tests (M-BOUNDS) *Superseded (CP8 M10):* the document bound is `MAX_MIHR_DOCUMENTS` = 64 since C3f (P136). The 12-document limit and `mihr_document_limit()` are retired. |
+| M11 | Occurrence index reusable beyond prior native render | PARTIAL | Tables acquired only from a prior native render (`native_occurrences`), stored in receipt `mihr_fragment_base` | Index for broader scopes; cold/warm footprint. *Superseded (CP8 M10):* `native_occurrences` was retired in C3f `7e5fcab7f`, together with the paragraph table. The receipt field is now `compiler_keys.ReceiptField.MIHR_FRAGMENT_BASE` (C5d). |
 | M12 | RST paragraph-only edits via MIHR | MISSING (design: future, requires structural diff) | Source edits always native | Keep native; low priority |
 | M13 | Multi-page publication behind one serving switch | VERIFIED | `mihr_multi_render.reconcile_generation`, `ServingState` | |
 | M14 | Durable ack separate from serving | VERIFIED | receipt ticket; fault tests | |
@@ -304,7 +304,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 
 | ID | Requirement | Status | Detail | Remaining |
 | --- | --- | --- | --- | --- |
-| E1 | Inventory native search producers | VERIFIED (Conductor inventory 2026-12-16) | `StandaloneHTMLBuilder.search=True`; `IndexBuilder` load/feed/dump on every native render; MIHR patches `searchindex.js` every eligible save (`mihr_authoritative._index_terms/_index_data`, `mihr_multi_render.NativeIndexUpdate`); stemmer JS from `prepared_tree.native_stemmers`; stock `search.html` served for `/search.html` without `q` | |
+| E1 | Inventory native search producers | VERIFIED (Conductor inventory 2026-12-16) | `StandaloneHTMLBuilder.search=True`; `IndexBuilder` load/feed/dump on every native render; MIHR patches `searchindex.js` every eligible save (`mihr_authoritative._index_terms/_index_data`, `mihr_multi_render.NativeIndexUpdate`); stemmer JS from `prepared_tree.native_stemmers`; stock `search.html` served for `/search.html` without `q` | *Superseded (CP8 M10):* `_index_terms` became the public `mihr_authoritative.index_terms` in C3a `6b2c3add3`. `_index_data` was retired in C3d `7e705b562`. |
 | E2 | NFC normalization parity | VERIFIED (unit, CP2) | `index_searcher.search_batch` normalizes the query to NFC; vi catalogue audited: 96,892 msgid/msgstr lines, 0 non-NFC; `tests/search/test_find_unicode_parity.py` | Re-audit fr and other catalogues when present |
 | E3 | Tone-fold fallback snippets/highlights use original text | VERIFIED (unit, CP2) | `_record_matches` maps folded spans back with `_folded_offsets`; whole-word now checked on original text | Browser check of highlight on a folded query (CP6) |
 | E4 | Retire managed stemmer processing after parity | MISSING | Plan: guarded `builder.search=False` in `managed_sphinx_hook` for managed LiveHTML, mode-aware asset lists, `/search.html` → overlay | One-time managed re-render; parity oracle must use same flag |
@@ -317,7 +317,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 | --- | --- | --- | --- | --- |
 | Q1 | Native `repeatable.po` / `.pkl.gz` / mismatch / fingerprint | VERIFIED | `repeatable_builder.py`; parity in rev 2.2 matched states | |
 | Q2 | MIHR keeps QA artifacts correct | VERIFIED for qualified paragraphs (verified, not regenerated) | proof checks QA artifacts unchanged | Must regenerate when a future eligible scope can change REPEAT records |
-| Q3 | External ZIP exporter located and contract verified | DECISION | Not found in Manual repo history (all branches), the PO editor (`find-replace`), `~/bin`, `~/.local/bin`, `Dev/programming`, `Dev/tran`. Only ZIP: `~/Downloads/BLENDER-MIHR-REV21.TJKqsp/repeatable-qa-verification.zip` (flat `repeatable.po` + `repeatable.pkl.gz`), a qualification round-trip, not an exporter. Known raw consumers: `tools/repeatable_links.py`, `tools/serve_repeatable.py` (retired presentation) | Ask user for exporter location; do not invent one |
+| Q3 | External ZIP exporter located and contract verified | DECISION | Not found in Manual repo history (all branches), the PO editor (`find-replace`), `~/bin`, `~/.local/bin`, `Dev/programming`, `Dev/tran`. Only ZIP: `~/Downloads/BLENDER-MIHR-REV21.TJKqsp/repeatable-qa-verification.zip` (flat `repeatable.po` + `repeatable.pkl.gz`), a qualification round-trip, not an exporter. Known raw consumers: `tools/repeatable_links.py`, `tools/serve_repeatable.py` (retired presentation) | Ask user for exporter location; do not invent one. *Superseded (CP8 M10):* `tools/repeatable_links.py` and `tools/serve_repeatable.py` were deleted in `e05e30b4e`. |
 | Q4 | Pills only in shared JS/CSS; no server REPEAT work | VERIFIED | `reading_hints.js` with `reading_hints.json` behind `get_config`/`manual_config.json`; server mechanism retired (P129); toggle publishes with no render (P130 cold liveall) | |
 
 ## K. Recovery and sustained operation (§15, instruction §8)
@@ -346,8 +346,8 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
 
 | ID | Item | Plan |
 |---|---|---|
-| TD-1 | `tools/livehtml/watcher.py` (about 1,340 lines) holds several responsibilities | Standards audit: decompose into independently testable components with explicit ownership; preserve qualified behaviour and performance. No new responsibilities meanwhile. |
-| TD-2 | `tools/common/build_config.py` (about 1,250 lines) | Same. |
+| TD-1 | `tools/livehtml/watcher.py` (about 1,340 lines) holds several responsibilities | Standards audit: decompose into independently testable components with explicit ownership; preserve qualified behaviour and performance. No new responsibilities meanwhile. *Superseded (CP8 M10, fe364f92b):* the file now has 1,678 lines. C2 moved out lock and session handling, and C5 moved out image geometry and the configuration refusals (`ManagedBuildOptions.validate`). Moving `LanguageRenders` out is deferred (C5f, `DEFERRED-MAINTENANCE.md`). |
+| TD-2 | `tools/common/build_config.py` (about 1,250 lines) | Same. *Superseded (CP8 M10, fe364f92b):* the file now has 1,611 lines. It is the one resolver of the managed mode (`ManagedBuildOptions`, M4-a). No further split is scheduled in CP8. |
 | TD-3 | `EnvironmentGit._git` and `MihrRepository._git` both build Git command lines with overlapping `-c` settings (P44 moved the rest of the shared plumbing to `private_git.py`) | **Closed in P47**: one builder, `private_git.run_git`. |
 | TD-4 | Owner rules written for another project do not fit this repository yet: no sandbox test runner (`ctl/run_tests.sh`), `re` instead of `regex` (29 modules under `tools/`, `regex` not a dependency), `print` log lines that the soak tools parse instead of `debug_log()`; one test polls with `time.sleep` (`test_environment_git_compaction.py:74`, from `bf7fe6266`) | Standards audit: decide with the owner per rule; adopt repository-wide or record the exception. |
 | TD-5 | Composition root: `LiveSnapshots` and `EnvironmentGit` open their own `MihrRepository` handle instead of receiving one (independent audit rule 11). Not a correctness issue (a handle is paths; locks are files) | With TD-1: pass one repository from the watcher and the prewarmed child. |

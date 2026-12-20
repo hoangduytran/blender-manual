@@ -228,6 +228,10 @@ dependency-aware multi-document marking, and native, using measured costs.
 
 ## 9. M1 result (2026-12-18): live marker path for the current scope
 
+*Superseded (CP8 C3f, 7e5fcab7f, LEDGER P136; noted by M10):* the switch below is
+retired. Markers are MIHR's only locator, the paragraph table is gone, and
+`BF_LIVEHTML_MIHR` is the only MIHR control.
+
 Switch `BF_LIVEHTML_MIHR_MARKERS=1` (off by default; the fragment path is unchanged
 when it is off). In the multi-document path (`mihr_multi_occurrences.prepare_document`)
 the new element of every changed occurrence now comes from Sphinx's whole-document

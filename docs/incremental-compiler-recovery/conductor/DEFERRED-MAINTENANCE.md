@@ -63,4 +63,4 @@ Each entry gives its source and why it is safe to defer.
 | M4B-NB3 | M4-b review | No test reaches the `prewarmed_sphinx._child` fallback (`return _FAILED`) | Also survives on base |
 | M4B-NB5 | M4-b review | `soak.py` `Soak.stop()` should record the watcher's exit status | Harness |
 | M4B-N3 | M4-b author | `write_index` could use `durability.replace_file` | Reassess |
-| M4B-DOC | M4-b author | STAGE7 and GIT_COMPACT are still listed as "documented" switches | M10 docs reconciliation |
+| M4B-DOC | M4-b author | STAGE7 and GIT_COMPACT are still listed as "documented" switches | M10 docs reconciliation. **Resolved by M10:** both are on a "Retired switches" line in `cp8-analysis/report-switches.md` §5. No production code reads either one, and check g now refuses them. |

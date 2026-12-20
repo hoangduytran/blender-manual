@@ -1,5 +1,9 @@
 # CP8 — Oversized modules and unnecessary complexity (READ-ONLY analysis at b78a2c8f8)
 
+> **Superseded in part (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. The state after C1 to
+> M4 is in `../CODE-CONSOLIDATION-REPORT.md` §5. The remaining module splits (C5f, C5g) are deferred
+> (`../DEFERRED-MAINTENANCE.md`).
+
 Scope: ten modules, 11,613 physical lines in total. Function lengths and nesting depths were measured with an AST walk (`/private/tmp/claude-501/s/796286061145/scratchpad/cp8/fnlist.py`). Line counts are physical lines, as in `metrics-b78a2c8f8.json`.
 
 | Module | b78a2c8f8 | 6fa364710 | merge base a6c2c2b34 | origin/main | Verdict |

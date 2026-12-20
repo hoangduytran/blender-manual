@@ -70,6 +70,28 @@ producer for one-shot and live commands; it is the only switch that selects it
 and are ignored). Live mode requires
 `BF_NO_TOUCH_RST=1`, which is the default.
 
+### Modes
+
+Three modes are supported:
+
+| Mode | How to select it | Pages | Find |
+| --- | --- | --- | --- |
+| Static or offline | `build`, managed (`BF_MANAGED_BUILD=1`) or the regular launcher | native Sphinx | native search over the published index |
+| LiveHTML | `livehtml` or `liveall` with `BF_MANAGED_BUILD=1` | native Sphinx render of each change | native search, published with each render batch |
+| LiveHTML with MIHR (opt-in) | the same, plus `BF_LIVEHTML_MIHR=1` | in-place updates by warm renderers, with native Sphinx as fallback | synchronized with the pages, plus live DOM updates in the browser |
+
+`BF_LIVEHTML_MIHR=1` turns on the whole MIHR lane: the warm renderers,
+synchronized Find, live DOM updates and incremental compiler recovery. Each
+of these had its own switch, and CP8 retired them all. If MIHR refuses some
+pages of a save, only those pages and the pages that depend on them are
+rendered natively, and the rest still go through MIHR. This per-document
+fallback is always on wherever a serving endpoint exists; on the singleton early page the whole generation renders
+natively. To turn in-place updates off, unset
+`BF_LIVEHTML_MIHR`. Private environment Git (`BF_LIVEHTML_ENVIRONMENT_GIT`)
+stays opt-in, and its authoritative form requires MIHR. The switch inventory
+and the list of retired switches are in
+`docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md`.
+
 For a staged rollout, build into a new sibling output such as `build-managed`
 and keep the regular `build` intact. Use the same explicit root for `stop`.
 To return to the previous workflow, stop the managed watcher and use the

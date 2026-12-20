@@ -237,6 +237,11 @@ durability operation:**
 3. Authoritative Git environment.
 4. Default on after qualification; the switch remains for one release.
 
+> **Superseded (CP8 M4-a, `ef521cb22`, LEDGER P169; noted by M10).** Step 4 went further than planned. The
+> per-document fallback is always on wherever a serving endpoint exists, and its switch
+> `BF_LIVEHTML_MIHR_PARTITION` was retired, not kept for a release (`mihr_multi_render.partition_possible`). Since
+> M4-b, only the MIHR lane opens a serving endpoint. See `cp8-analysis/report-switches.md` §5.1.
+
 ## 4. Measures
 
 For each run: documents per generation, |M|, |R|, reasons; save → HTTP and

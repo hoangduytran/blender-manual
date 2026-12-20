@@ -1,5 +1,8 @@
 # CP8: duplicate implementations and shared infrastructure (b78a2c8f8, read only)
 
+> **Superseded in part (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. The state after C1 to
+> M4 is in `../CODE-CONSOLIDATION-REPORT.md` §5.
+
 Scope: production code (build_files/**, tools/**, manual/conf.py) as the brief defines it. Line figures are current handwritten lines that would be removed or merged. Function sizes were measured with `ast` (end_lineno − lineno + 1). "Net" means after the lines the owner gains.
 
 ## Summary

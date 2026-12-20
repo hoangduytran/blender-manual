@@ -1,0 +1,77 @@
+# Generated at code fe364f92b (worktree of 0e105b8bc, documentation-only on top) by CP8 M10, 2026-12-20.
+# Commands (under run-locked.sh build): python3 -I tests/architecture/test_architecture.py <root>; python3 -I reviewer-pack/scripts/dependency-graph.py <root>
+== test_architecture.report() ==
+131 modules, 454 runtime module edges, 358 top-level
+private cross-module uses: 25 (21 distinct names)
+rename common.build_config::MultiLanguageBuildConfig.to_json: directory not synced here
+rename common.po_catalog::write_po_atomic: syncs its directory
+rename ext.repeatable_builder::_write_text_atomic: directory not synced here
+rename reduced_manual.fixture::_sync_implementation: directory not synced here
+rename reduced_manual.fixture::_sync_sources: directory not synced here
+rename reduced_manual.fixture::_write_manifest: directory not synced here
+rename reduced_manual.fixture::copy_if_changed: directory not synced here
+rename reduced_manual.fixture::write_source_inventory: directory not synced here
+rename resources.images::atomic_copy: directory not synced here
+rename resources.images::set_link: directory not synced here
+rename search.heading_cache::cached_sections: directory not synced here
+rename search.index_builder::write_index: syncs its directory
+rename translations.environment_git::EnvironmentGit._retire_legacy: syncs its directory
+rename translations.incremental_compiler::DeferredCache.persist: syncs its directory
+rename translations.mihr_repository::MihrRepository.initialize: syncs its directory
+rename translations.mihr_repository::MihrRepository.salvage: syncs its directory
+rename utils_maintenance.image_optimize::exec: directory not synced here
+rename utils_maintenance.update_screenshots::move_old_to_preview: directory not synced here
+lock common.scratch::OwnedScratch.__init__: [116]
+lock common.scratch::discard_abandoned_scratch: [243]
+lock resources.prepared_tree::lock: [340]
+lock search.heading_cache::cached_sections: [102]
+lock translations.pending_invalidations::render_lock: [73]
+lock translations.private_git::timed_flock: [117]
+lock translations.smart_mo_compile::_main_shard: [1932]
+git build_files.utils.checkout_locale::get_manual_git_root: [48]
+git build_files.utils.checkout_locale::parse_arguments: [22]
+git build_files.utils.checkout_locale::run_git: [44]
+git build_files.utils.checkout_locale::sparse_checkout_enabled: [67]
+git build_files.utils.make_update::get_manual_git_root: [53]
+git build_files.utils.make_update::git_update_skip: [60, 64]
+git build_files.utils.make_update::parse_arguments: [42]
+git build_files.utils.make_update::run_git: [49]
+git build_files.utils.make_update::use_upstream_workflow: [99]
+git build_files.utils.make_update::work_tree_update_upstream_workflow: [110, 116, 119]
+git build_files.utils.make_utils::git_branch: [88]
+git build_files.utils.make_utils::git_local_branch_exists: [57]
+git build_files.utils.make_utils::git_remote_branch_exists: [63]
+git reduced_manual.fixture::_commit: [411]
+git translations.update_po::main: [259, 260]
+git translations.update_po::run_git: [67]
+== reviewer-pack dependency-graph.py ==
+131 modules
+import records: 1278 (dynamic 10, function 192, top 1072, type-only 3, dynamic with a computed name 1)
+module edges: runtime 454, top-level 358
+top-level SCCs: []
+private cross-module name uses: 25 (21 distinct names)
+    build_files/extensions/search_index_builder.py:67 search.index_builder._strip_tones
+    tools/search/heading_cache.py:209 search.section_map._scan_rst
+    tools/search/index_builder.py:375 translations.smart_mo_compile._read_cache
+    tools/search/index_searcher.py:241 search.index_builder._PRECOMPOSED
+    tools/search/resident_index.py:18 search.index_builder._strip_tones
+    tools/search/resident_index.py:19 search.index_loader._n_workers
+    tools/translations/incremental_compiler.py:83 translations.smart_mo_compile._partial_cache_inputs
+    tools/translations/incremental_compiler.py:92 translations.smart_mo_compile._msgstr_of
+    tools/translations/incremental_compiler.py:95 translations.smart_mo_compile._existing_shard_slugs
+    tools/translations/incremental_compiler.py:216 translations.smart_mo_compile._read_cache
+    tools/translations/incremental_compiler.py:225 translations.smart_mo_compile._index_messages_by_id
+    tools/translations/incremental_compiler.py:305 translations.smart_mo_compile._build_msgid_to_docs
+    tools/translations/incremental_compiler.py:308 translations.smart_mo_compile._is_effective_translation
+    tools/translations/incremental_compiler.py:310 translations.smart_mo_compile._msgid_of
+    tools/translations/incremental_compiler.py:311 translations.smart_mo_compile._msgstr_of
+    tools/translations/incremental_compiler.py:312 translations.smart_mo_compile._msgstr_of
+    tools/translations/incremental_compiler.py:342 translations.smart_mo_compile._shard_target_path
+    tools/translations/incremental_compiler.py:346 translations.smart_mo_compile._build_doc_shard
+    tools/translations/incremental_compiler.py:347 translations.smart_mo_compile._serialize_catalog_to_bytes
+    tools/translations/incremental_compiler.py:349 translations.smart_mo_compile._build_doc_shard
+    tools/translations/incremental_compiler.py:350 translations.smart_mo_compile._serialize_catalog_to_bytes
+    tools/translations/incremental_compiler.py:351 translations.smart_mo_compile._hash_sub_catalog
+    tools/translations/incremental_compiler.py:375 translations.smart_mo_compile._write_shard_if_changed
+    tools/translations/incremental_compiler.py:397 translations.smart_mo_compile._rst_path_for_slug
+    tools/translations/mihr_authoritative.py:318 ext.repeatable_builder._build_context

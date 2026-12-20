@@ -1,5 +1,8 @@
 # CP8 — test and diagnostic-code organisation (read-only analysis at b78a2c8f8)
 
+> **Superseded in part (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. The remaining test and
+> diagnostic consolidation (C6) is deferred (`../DEFERRED-MAINTENANCE.md`).
+
 Method: `git ls-files`, `wc -l` (physical lines, the same counting as `measure/code_metrics.py`), `pytest --collect-only -q -p no:cacheprovider` (1,005 items collected, no tests run), grep over tests, tools, build_files, Makefile, `*.sh`, reviewer-pack scripts, and the docs. No suite run: slow-test data comes from the last `--durations` run on record (`scratchpad/baseline.txt`, 16 Dec, 566 tests) plus the CP8 step-1 log (`scratchpad/step1-suite.log`: 952 passed, 2 skipped, 150.7 s).
 
 ## 1. Inventory of `tests/**`

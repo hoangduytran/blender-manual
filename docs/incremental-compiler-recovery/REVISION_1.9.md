@@ -16,6 +16,10 @@ The final checkpoint passed cold watcher restart with stale Find recovery, HTTP-
 
 The opt-in `BF_LIVEHTML_INCREMENTAL_RECOVERY=1` uses the existing compiler receipt for recovery in the synchronized managed watcher. The current master PO is authoritative. The compiler holds the language lock while it checks the input, records intent, syncs changed MO files, and commits the new generation and compact recovery data. HTML and Find still consume the same accepted changes. Durable Sphinx acknowledgement remains separate.
 
+> **Superseded (CP8 M4-b, `fe364f92b`, 2026-12-20; noted by M10).** `BF_LIVEHTML_INCREMENTAL_RECOVERY` is
+> retired and ignored if set. Incremental compiler recovery is now part of `BF_LIVEHTML_MIHR=1`. See
+> `conductor/cp8-analysis/report-switches.md` §5. The rest of this record is kept as written.
+
 The receipt has a versioned recovery field bound to the root path and filesystem identity, language, compiler epoch, and full verified baseline projection. Each frame records the previous and new raw PO fingerprints, exact generation, gettext identities, both effective translation values, occurrences and owners, and the changed MO files' SHA-256 digests. A checksum covers the recovery field. Format and flag changes go through conventional parsing.
 
 The first reserve retains the verified projection inode with a hard link. The existing exact PO snapshot stays available for the conventional compiler. Warm saves add recovery frames and update only the changed in-memory records. The phase that formerly wrote two full files and the final projection acknowledgement becomes a check of the receipt already synced before rendering.

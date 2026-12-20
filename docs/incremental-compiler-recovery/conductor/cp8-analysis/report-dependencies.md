@@ -1,5 +1,9 @@
 # CP8 — Architectural ownership and dependencies (b78a2c8f8)
 
+> **Superseded (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. Current graph:
+> `report-cycles-fe364f92b.md`. Current private cross-module exceptions: `../cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md`
+> (the single list) and `PRIVATE_BASELINE` in `tests/architecture/test_architecture.py`.
+
 Read-only analysis. Trees extracted with `git archive` into `scratchpad/cp8/dep/{main,base,pre,b78}`; resolver and analysis scripts are in `scratchpad/cp8/depscripts/` (`graph.py`, `analyze.py`, `private.py`). sha1_to_rev.py is excluded (generated data).
 
 ## 1. Counting method

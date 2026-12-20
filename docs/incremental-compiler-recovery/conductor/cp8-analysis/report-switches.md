@@ -1,5 +1,10 @@
 # CP8 — Configuration and feature-switch inventory (b78a2c8f8, read only)
 
+> **Superseded in part (CP8 M10, 2026-12-20).** Sections 1 to 4 are the analysis at b78a2c8f8 and are kept as
+> history. The current inventory, after M4 (code `fe364f92b`), is section 5. This file is also the switch inventory
+> that check g reads (`SWITCH_INVENTORY` in `tests/architecture/test_architecture.py`): a name on a
+> "Retired switches" line must not be read by production again.
+
 Method: every name in `env_shaped_names` of `metrics-b78a2c8f8.json` (61) was traced to its constant, then every use of that constant (script `/private/tmp/claude-501/s/796286061145/scratchpad/cp8/sw_grep.py`, raw output `/private/tmp/claude-501/s/796286061145/scratchpad/cp8/sw_usage.txt`). Setters were searched in Makefile, make.bat, nmake_locale.sh, tools/, tests/ (incl. tests/conductor/*.py|*.sh) and docs/incremental-compiler-recovery/conductor/reviewer-pack/scripts. Main (ecb18838a) comparison by `git grep`.
 
 ## 1. Summary
@@ -208,3 +213,63 @@ readings.
 | Tests to migrate/retire | — | ~1,450 lines of single-document MIHR tests to migrate (F5); 111 lines of legacy tests retired (F4) |
 
 Order: F1, F3, F8 (trivial, HIGH) → F2 → F6 → F7 (needs the conductor's call on qualification) → F5 (with migrated tests and a soak run) → F9. F4 with the dead-code agent.
+
+## 5. Post-M4 inventory (code `fe364f92b`, CP8 M10, 2026-12-20)
+
+Added by the M10 docs reconciliation. Sections 1 to 4 above stay as written. Where they call a switch "keep",
+"temporary" or "left for C5", this section gives the state now.
+
+**Retired in C1 but never listed (M4B-DOC).** C1 (`87d80f89d`) removed `BF_STAGE7_SECTION_DIRTY` (F1) and
+`BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT` (F3). Neither has a setter, and no production code reads either one
+(`git grep` at `fe364f92b`). They were not on a "Retired switches" line, so check g still treated them as
+documented switches. The next line retires them:
+
+Retired switches (production must not read them): BF_STAGE7_SECTION_DIRTY, BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT
+
+### 5.1 Supported modes
+
+| Mode | Selected by | Rendering | Find | Serving |
+|---|---|---|---|---|
+| Static / offline | no live command; managed one-shot with `BF_MANAGED_BUILD=1`, or the unmanaged build | native Sphinx | native search in `serve_docs` (`search.index_searcher.run_parallel_search` over the published index) | static files |
+| LiveHTML without MIHR | `BF_MANAGED_BUILD=1`, live command, `BF_LIVEHTML_MIHR` unset | native Sphinx | native search index, published in the foreground batch under the render lock and queried by `run_parallel_search` | unsynchronized (no serving socket) |
+| LiveHTML with MIHR (opt-in) | `BF_MANAGED_BUILD=1` and `BF_LIVEHTML_MIHR=1` | MIHR with warm renderers; native Sphinx as fallback | synchronized Find, live DOM updates | synchronized |
+
+`common.build_config.ManagedBuildOptions{managed, mihr}` resolves the mode once (M4-a), and its `validate`
+holds the configuration refusals. Code that runs in the child processes still reads `BF_LIVEHTML_MIHR` directly,
+in `compiler_receipt`, `incremental_compiler` and `prewarmed_sphinx` (deferred item M4-F9). Incremental compiler
+recovery is part of MIHR. Only the MIHR lane opens a serving socket (`livehtml.watcher.run_live`), so
+synchronized serving, and with it the per-document fallback, exists only in that lane.
+
+The per-document native fallback (owner decision 3) is always on wherever a serving endpoint exists
+(`mihr_multi_render.partition_possible`). Its switch `BF_LIVEHTML_MIHR_PARTITION` is retired (M4-a, P169).
+Where partition is structurally impossible, which is the singleton early page or no serving process, the
+whole generation goes native.
+
+### 5.2 Switch inventory now
+
+| Group | # | Names |
+|---|---|---|
+| Upstream (on main) | 20 + 1 | BF_LANG, BF_LANGS, BF_BUILD_CONFIG, BF_CHECK_REPEATABLE, BF_LIVE, BF_JOBS, BF_VERBOSE, BF_PORT, BF_HOST, BF_AUTOBUILD_PORT, BF_DELAY, BF_OPEN_BROWSER, BF_FORCE_REBUILD, BF_NO_TOUCH_RST, BF_SHARED_{ASSETS,SUBDIRS,LINK_MODE,COPY_NEW,ROOT,OVERRIDE_ROOT}; BLENDER_BIN |
+| Required user configuration | 7 | BF_MANAGED_BUILD, BF_LIVEHTML_MIHR, BF_LIVEHTML_ENVIRONMENT_GIT, BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE, BF_PATH_FOR_PRIVATE_GIT_LIVEHTML, BF_DURABILITY, BF_TEST_MODE |
+| Compatibility control (off by default) | 1 | BF_LIVEHTML_PARALLEL_LANGUAGES |
+| Opt-in until qualified | 1 | BF_LIVEHTML_MIHR_ENGLISH (English RST adapter) |
+| Diagnostic | 3 | BF_DURABILITY_TRACE, BF_LIVEHTML_SERVING_TRACE, BF_LIVEHTML_MIHR_PROFILE |
+| Internal parent-to-child protocol (not user input) | 11 | BLENDER_MANUAL_SERVING_SOCKET, BF_SPHINX_SOURCE_EVENTS, BF_SPHINX_TRACKED_DOCUMENTS, BF_RECONCILE_SHARD_SOURCES, BF_TARGETED_RENDER_RESOURCES, BF_TRACKED_ASSET_CHECKSUMS, BF_RENDER_PROOF_DIR, BF_PRIORITIZE_TRANSLATED_PAGE, BF_PREWARMED_SPHINX_RENDER, BF_MIHR_DURABLE_RENDER, BF_MIHR_GIT_NATIVE_SEED |
+
+Of the 38 switches the branch added, 23 remain. User-visible branch switches went from 26 to 12, one below the
+plan of 13 in section 4, because `BF_LIVEHTML_MIHR_MARKERS` was retired, not kept as a compatibility control.
+
+Retired, with the increment that retired each:
+
+| Switch | Increment | Reference |
+|---|---|---|
+| BF_STAGE7_SECTION_DIRTY, BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT | C1 `87d80f89d`; listed as retired by M10 | F1, F3 |
+| BF_LIVEHTML_MIHR_{FRAGMENT,AUTHORITATIVE,GROUPED,MULTIDOC} | C3e | F5 |
+| BF_LIVEHTML_MIHR_MARKERS | C3f `7e5fcab7f` (P136) | F7 |
+| BF_SHARED_STAGE{5D,6}, BF_LIVEHTML_MIHR_PARTITION | M4-a `ef521cb22` (P169) | F2, F6 |
+| BF_LIVEHTML_MIHR_{SYNC_FIND,DOM}, BF_LIVEHTML_{FAST,BACKGROUND_SEARCH,INCREMENTAL_RECOVERY} | M4-b `fe364f92b` (P173) | F5, F8 |
+
+The F8 tag duplication (`shared_stage5d`/`shared_stage6`) is resolved: the render tags are defined once in
+`translations.sphinx_ui` (C1). The two historical extension names `shared_stage5d_guard_preview` and
+`shared_stage6_document_preview` still exist as shims for pickled environments (`manual/conf.py:715`,
+`mihr_authoritative.py:33-34`). F9 is partly done: `ManagedBuildOptions` resolves the mode, and the rest is M4-F9.

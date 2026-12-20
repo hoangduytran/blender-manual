@@ -58,6 +58,10 @@ The accumulated suite passed 483 tests and 30 subtests on the final checkpoint i
 
 `dfe0f26dc` is committed on `codex/mihr-durable`. Its format patch reproduced the exact committed tree, and reversing the patch reproduced the baseline tree. To return to full persistence in an isolated preview, clear `BF_LIVEHTML_INCREMENTAL_RECOVERY` on the next watcher start and keep its current receipt and build root. The conventional compiler can reconcile from the authoritative PO. The source checkpoint can also be reversed with `git revert dfe0f26dc` on the development branch.
 
+> **Superseded (CP8 M4-b, `fe364f92b`, 2026-12-20; noted by M10).** Clearing `BF_LIVEHTML_INCREMENTAL_RECOVERY`
+> no longer changes anything, because the switch is retired and ignored. Recovery is part of `BF_LIVEHTML_MIHR=1`,
+> so unsetting `BF_LIVEHTML_MIHR` is now the way to leave that lane. See `conductor/cp8-analysis/report-switches.md` §5.
+
 The production Vietnamese PO and the locally edited defaults RST matched their expected checksums. The main checkout and production services kept their existing state.
 
 [Reversible patch](https://github.com/hoangduytran/blender-manual/commit/dfe0f26dc16e74f7a5fe27290faeb197b5c11df4.patch) · [Patch verification](measurements.md#verification-summary).

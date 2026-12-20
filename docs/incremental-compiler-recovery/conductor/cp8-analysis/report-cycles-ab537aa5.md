@@ -1,5 +1,9 @@
 # CP8: import cycles at ab537aa55 (exact graph, ownership and history)
 
+> **Superseded (CP8 M10, 2026-12-20).** This report is the state at ab537aa55 and is kept as history. The graph after
+> C5 and M4 is `report-cycles-fe364f92b.md`: there are no runtime import cycles, and `CYCLE_EDGES` and
+> `ALLOWED_FEEDBACK_EDGES` are both empty.
+
 Read-only. Source: `git archive ab537aa55` (tools/**, build_files/**, manual/conf.py; 130 modules). Tools: `scratchpad/cp8/depscripts2/` (graph2.py, scc2.py, cycles2.py, layers.py, simulate.py, percycle.py). Every elementary cycle is listed in `scratchpad/cp8/cycles-ab537aa5.txt`. The draft regression test (`scratchpad/cp8/dep-check-draft.py`) reproduces these numbers independently: it passes 10/10 on the ab537aa55 tree in 1.1 s.
 
 ## 1. Headline

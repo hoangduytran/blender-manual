@@ -1,5 +1,8 @@
 # CP8 — Production-code inventory and dead/unreachable code (READ-ONLY, b78a2c8f8)
 
+> **Superseded in part (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. The state after C1 to
+> M4 is in `../CODE-CONSOLIDATION-REPORT.md` §5, and the switches are in `report-switches.md` §5.
+
 ## Method
 
 - **Line counts** are physical lines, as in `metrics-b78a2c8f8.json`. Handwritten production = `build_files/**`, `tools/**`, `manual/conf.py`, `.py`, excluding `tools/git/sha1_to_rev.py`. Totals: merge base a6c2c2b34 17,912 (58 files), origin/main 19,709 (88), 6fa364710 35,819 (131), b78a2c8f8 40,101 (137).

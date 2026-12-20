@@ -80,6 +80,9 @@ Structural indicators: one hidden import cycle of 37 modules through function-le
 (none on main); 41 private names used across modules at 64 sites (1 on main); 205 function-level
 imports (4 on main); 38 environment names added, of which 10 temporary development and 4 obsolete.
 
+*Superseded (M10):* these were the indicators at b78a2c8f8. At `fe364f92b` there is no runtime import cycle, and
+23 of the 38 added environment names remain. §5 has the current figures.
+
 ## 3. Consolidation plan (increments; each tested, committed and measured separately)
 
 - **C1 Dead and obsolete code (HIGH):** stage 2B–5A resource experiments and the
@@ -108,8 +111,11 @@ imports (4 on main); 38 environment names added, of which 10 temporary developme
   out of `watcher.py` (breaks the upward imports); merge the duplicated warm start in
   `prewarmed_sphinx`; one tier-4 commit sequence in `smart_mo_compile`; LiveHTML switches resolved
   once in the build configuration.
+  *Status (M10):* C5a, C5b, C5d, C5e, C5h, C5k and C5c+C5g2 are done (LEDGER P127–P173). C5f, C5g, C5i and
+  C5j are deferred (`DEFERRED-MAINTENANCE.md`). The LiveHTML mode is resolved once, in `ManagedBuildOptions`.
 - **C6 Tests and diagnostics:** one `nearest_rank`; path setup only in `tests/conftest.py`;
   metrics split between the pytest suite and measurement scripts; evidence untouched.
+  *Status (M10):* C6-a, C6-c and C6-g were done in the parallel lane (P164). The rest of C6 is deferred.
 
 Kept as they are: native Sphinx fallback, unmanaged builds (`shared_assets.py`), Git-disabled
 operation, recovery paths, opt-in Git persistence, standard `fsync` default, `sha1_to_rev.py`,
@@ -118,6 +124,10 @@ operation, recovery paths, opt-in Git persistence, standard `fsync` default, `sh
 Open points: the unresolved-reference record is written but never read by recovery
 (`compiler_receipt.load_unresolved`, investigate); main independently split the incremental
 compiler into `tools/incremental/*` (integration-time issue, not CP8).
+
+*Superseded in part (M10):* "markers and parallel languages become the MIHR default" in the next paragraph went
+differently. C3f retired the paragraph table and its switch, so markers are not a default but the only locator.
+Parallel languages are still opt-in (`BF_LIVEHTML_PARALLEL_LANGUAGES`, `report-switches.md` §5.2).
 
 Owner decisions 06:02 (programme §Q): markers and parallel languages become the MIHR default in a
 separate commit after combined qualification; environment-Git migration code retired only if old
@@ -136,7 +146,7 @@ private Git history, no Git persistence by default, no merge into main.
 
 ### C1 notes
 
-- Kept against the analysis: `BF_SHARED_STAGE5D`/`BF_SHARED_STAGE6` (set by `tests/manual_shared_acceptance.py`, documented in `INCREMENTAL_MANUAL.md`; folded into C5 switch work); `mihr_markers.splice` (used by `tests/conductor/marker_probe.py`); `catalogue_capture.IdentityField.DEVICE/INODE` (the 5-field layout is checked by `incremental_compiler`); `compiler_receipt.UnresolvedIo` (used; the writer now uses its keys); `prepared_tree.main()` (documented standalone CLI); `generated_assets.language_codes` (used by `tests/manual_warm_benchmark.py` in a subprocess).
+- Kept against the analysis: `BF_SHARED_STAGE5D`/`BF_SHARED_STAGE6` (set by `tests/manual_shared_acceptance.py`, documented in `INCREMENTAL_MANUAL.md`; folded into C5 switch work); *(superseded: both retired in M4-a `ef521cb22`, P169)* `mihr_markers.splice` (used by `tests/conductor/marker_probe.py`); `catalogue_capture.IdentityField.DEVICE/INODE` (the 5-field layout is checked by `incremental_compiler`); `compiler_receipt.UnresolvedIo` (used; the writer now uses its keys); `prepared_tree.main()` (documented standalone CLI); `generated_assets.language_codes` (used by `tests/manual_warm_benchmark.py` in a subprocess).
 - Four manifest helpers moved unchanged (same AST) from `legacy_preparation` into `prepared_tree`; seven importers updated.
 - One-time effect: `sphinx_static_assets` hashes its own source and `sphinx_ui.py`, so existing managed roots regenerate their generated static assets once (cache rebuild, no behaviour change). Old preview roots built with `-t shared_stage5` cannot be re-verified (disposable).
 - Removed files are kept outside the repository for the conductor's review; Git history holds them.
@@ -227,8 +237,60 @@ investigation in C6 with failure capture.
   edges assigned to C3 and C5, 5 layering exceptions, 37 private cross-module names, each an entry with
   owner, retirement and reason; none may grow. Independent reviewers planted violations twice; all are
   caught (the first review found two gaps, both closed).
+  *Superseded (M10):* at `fe364f92b`, `CYCLE_EDGES`, `ALLOWED_FEEDBACK_EDGES` and `LAYER_BASELINE` are all
+  empty (C5d P165, C5e-2 P160). The private names are the accepted exceptions in `PRIVATE_BASELINE`, which are listed
+  once in `cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md`. See §5.
 - Intermittent failures: (1) Sphinx's process-wide translators let an earlier in-process French build
   change a later Vietnamese label; fixed in the test build helper and by an autouse reset; (2) the REPEAT
   catalogue's `POT-Creation-Date` was the minute of writing; it is now the REPEAT revision time, so a
   regenerated catalogue is byte-identical. The step 1 failure was never captured; (1) is its likely cause.
 - dd4185bf was published early by the owner's CLAUDE.md push; its exact-commit qualification passed (P114).
+
+## 5. State after C5 and M4 (code `fe364f92b`; CP8 M10, 2026-12-20)
+
+Added by the M10 docs reconciliation. The sections above stay as they were written. Where one of them states
+something now outdated, it carries a short *Superseded (M10)* note pointing here.
+
+Method as in §1 (`reviewer-pack/scripts/code-metrics.py`, raw `cp8-analysis/fe364f92b.json`). Handwritten
+production excludes `tools/git/sha1_to_rev.py` (9,286 code lines).
+
+| Point | Handwritten files | Code lines | Functions / classes | Internal imports | Env names | Tests (exact-commit suite) |
+| --- | --- | --- | --- | --- | --- | --- |
+| b78a2c8f8 (step 1) | 137 | 31,602 | 1,760 / 257 | 445 | 61 | 954 passed, 2 skipped |
+| 810c897f (C2d, last row of §4) | 129 | 30,486 | 1,670 / 244 | 415 | 59 | 966 passed, 2 skipped |
+| **fe364f92b (M4 done)** | **130** | **32,569** | **1,645 / 237** | **425** | **46** | **1,794 passed, 2 skipped (P173)** |
+
+Code lines grew by 2,083 between 810c897f and fe364f92b. C3 to M4 removed whole mechanisms: the single-document
+lane, the paragraph table, the warm-native writer and background Find (M4-b alone: tools +89/−880), and pin
+deletion. The work also added required functionality and its owners: per-document fallback recovery, the C4 shared
+English capture and the C4p browser configuration, F1 shutdown, `common.scratch`, `common.process_logging` and
+`common.serving_control`, and the D-2 Find deadline. The increments are recorded one by one in the LEDGER
+(P116–P173), each with its own retirement assessment. Functions, classes and environment names went down. The test
+suite grew from 966 to 1,796 collected tests.
+
+**Structure** (current graph: `cp8-analysis/report-cycles-fe364f92b.md`):
+
+| Measure | b78a2c8f8 (§2) | 810c897f (§C2b–C2d) | fe364f92b |
+| --- | --- | --- | --- |
+| Runtime import cycle groups | one of 37 modules | 21 and 4 modules | **none** |
+| Feedback edges / edges frozen in cycles | — | 12 / 70 | **0 / 0** |
+| Layering exceptions | — | 5 | **0** |
+| Private cross-module names | 41 names at 64 sites | 37 | 21 names at 25 sites (see below) |
+| Function-level imports | 205 (§2 count) | 258 records at ab537aa5 (graph walker) | 192 records (graph walker); none holds a cycle |
+
+**Private API exceptions.** The 15 C5j entries (`incremental_compiler` → `smart_mo_compile` and the search reader of
+the tier cache) are listed once, in `cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md`. The other 6 are entries of
+`PRIVATE_BASELINE` in `tests/architecture/test_architecture.py`, each with owner and reason.
+
+**Modes and switches.** Three modes are supported: static/offline, LiveHTML without MIHR, and LiveHTML with MIHR,
+which is opt-in through `BF_LIVEHTML_MIHR=1`. `ManagedBuildOptions` resolves the mode once. The per-document
+fallback is always on wherever a serving endpoint exists, and only the MIHR lane opens one. Native
+`run_parallel_search` serves Find in static, unmanaged and non-MIHR LiveHTML. Retired switches: STAGE7_SECTION_DIRTY,
+ENVIRONMENT_GIT_COMPACT (C1); the four MIHR lane switches (C3e); MARKERS (C3f); SHARED_STAGE5D/6 and PARTITION
+(M4-a); SYNC_FIND, DOM, INCREMENTAL_RECOVERY, FAST and BACKGROUND_SEARCH (M4-b). Current inventory:
+`cp8-analysis/report-switches.md` §5. User-visible branch switches went from 26 to 12.
+
+**Plan status.** C1, C2, C3 (including C3f) and C4 (including C4p) are done. Of C5: C5a, C5b, C5d, C5e, C5h,
+C5k, C5c and C5g2, plus the L1–L5, logging and lifecycle lanes, are done. C5f, C5g, C5i (C5i-d and C5i-h were done in the
+parallel lane, P164 and P171) and C5j (API tidying; C5j-b recorded the exceptions, P172) are deferred under the owner's 13:07 scope freeze, together with the rest of C6 (`DEFERRED-MAINTENANCE.md`). The
+open point on `compiler_receipt.load_unresolved` in §3 is not reassessed here.
