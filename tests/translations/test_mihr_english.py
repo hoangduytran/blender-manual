@@ -22,6 +22,7 @@ import time
 import pytest
 from sphinx.application import Sphinx
 
+from common import durability  # pyright: ignore
 from translations import catalogue_capture  # pyright: ignore
 from translations import mihr_english  # pyright: ignore
 from translations.mihr_rst_edit import Refused  # pyright: ignore
@@ -148,14 +149,14 @@ def test_a_failure_before_the_environment_leaves_the_edit_to_native_sphinx(built
     root, source, before = built
     after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
     environment = root / 'doctrees' / 'environment.pickle'
-    original = mihr_english._replace
+    original = mihr_english.publish_staged
 
     def crash(staged, target, version):
         if target == environment:
             raise OSError('simulated failure before the environment is replaced')
         return original(staged, target, version)
 
-    monkeypatch.setattr(mihr_english, '_replace', crash)
+    monkeypatch.setattr(mihr_english, 'publish_staged', crash)
     with pytest.raises(OSError):
         publish(root, before, after)
     monkeypatch.undo()
@@ -652,3 +653,79 @@ def test_the_staged_page_is_synced_before_its_rename(built, monkeypatch, tmp_pat
     call = calls[0]
     sites = trace.read_text(encoding='utf-8') if trace.exists() else ''
     assert (f'mihr_english.py:{call}' in sites) is protected, 'the project trace does not show the page sync'
+
+
+def _linked_root(tmp_path: Path) -> Path:
+    """A build root reached through a symbolic link, as a build under ``/var`` (``/private/var``) is."""
+    (tmp_path / 'real').mkdir()
+    (tmp_path / 'link').symlink_to(tmp_path / 'real', target_is_directory=True)
+    return tmp_path / 'link' / 'warm'
+
+
+def _linked_publish(root: Path, old, new, environment: Path):
+    warm = app_for(root)
+    stage = Path(tempfile.mkdtemp(prefix='stage-', dir=root / 'doctrees'))   # reached through the link too
+    return mihr_english.publish_edit(warm, 'page', old, new, stage, environment, old_published=False)
+
+
+def test_an_english_edit_through_a_linked_build_root_publishes_every_target(tmp_path):
+    """CP8 C5h D3: Sphinx resolves its output and doctree directories and the build configuration resolves the
+    build root, so every target is canonical, and ``publish_staged`` (``file_version``) publishes through a link.
+
+    The environment is given as production derives it (``record.doctree_dir``, resolved).
+    """
+    root = _linked_root(tmp_path)
+    page = build(root, PAGE)
+    before = catalogue_capture.read(page)
+    after = edit(page, 'Last paragraph.', 'Last paragraph, edited through a link.')
+    real = root.resolve()
+    targets = [real / 'html' / 'page.html', real / 'html' / 'searchindex.js', real / 'html' / 'searchindex.pkl.gz',
+               real / 'doctrees' / 'page.doctree', real / 'doctrees' / 'environment.pickle']
+    versions = {path: durability.file_version(path) for path in targets}
+
+    published = _linked_publish(root, before, after, real / 'doctrees' / 'environment.pickle')
+
+    assert published.index_changed
+    assert all(durability.file_version(path) != version for path, version in versions.items())
+    assert b'Last paragraph, edited through a link.' in (real / 'html' / 'page.html').read_bytes()
+    assert any(r['msgid'] == 'Last paragraph, edited through a link.' for r in records(real))
+
+
+def test_an_environment_argument_spelled_through_a_link_is_refused_before_any_write(tmp_path):
+    """CP8 C5h D3: no production caller passes one; a linked target is refused before anything is renamed,
+    and the edit is left to native Sphinx (a non-``Refused`` error)."""
+    root = _linked_root(tmp_path)
+    page = build(root, PAGE)
+    before = catalogue_capture.read(page)
+    after = edit(page, 'Last paragraph.', 'Last paragraph, edited through a link.')
+    real = root.resolve()
+    files = {path: path.read_bytes() for path in (real / 'html' / 'page.html', real / 'html' / 'searchindex.js',
+                                                  real / 'html' / 'searchindex.pkl.gz',
+                                                  real / 'doctrees' / 'page.doctree',
+                                                  real / 'doctrees' / 'environment.pickle')}
+
+    with pytest.raises(RuntimeError, match='Linked render artifact'):
+        _linked_publish(root, before, after, root / 'doctrees' / 'environment.pickle')
+
+    assert {path: path.read_bytes() for path in files} == files
+
+
+def test_every_replaced_files_directory_is_synced_after_its_rename(built, monkeypatch):
+    """review-c5h N2 (a gap that predates C5h): ``publish_edit`` syncs the doctree, page and output directories
+    after the batch of renames, and the environment's directory after the environment's rename."""
+    root, source, before = built
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    events = []
+    rename, sync = mihr_english.publish_staged, mihr_english.sync_directory
+    monkeypatch.setattr(mihr_english, 'publish_staged',
+                        lambda stage, target, version: (events.append(('rename', target)), rename(stage, target, version))[1])
+    monkeypatch.setattr(mihr_english, 'sync_directory', lambda path: (events.append(('sync', Path(path))), sync(path))[1])
+    publish(root, before, after)
+
+    html, doctrees = (root / 'html').resolve(), (root / 'doctrees').resolve()
+    renamed = [target for kind, target in events if kind == 'rename']
+    assert renamed[-1] == root / 'doctrees' / 'environment.pickle'
+    batch = [path for kind, path in events[:events.index(('rename', renamed[-1]))] if kind == 'sync']
+    assert {path.resolve() for path in batch} == {html, doctrees}
+    assert events.index(('rename', renamed[-2])) < events.index(next(e for e in events if e[0] == 'sync'))
+    assert events[-1][0] == 'sync' and events[-1][1].resolve() == doctrees

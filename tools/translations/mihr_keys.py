@@ -19,8 +19,6 @@ NATIVE_INDEX = 'searchindex.js'
 NS_PER_US = 1_000
 # The version of the native baseline record (:class:`NativeBaseline`).
 NATIVE_BASELINE_VERSION = 1
-# A staged file takes the permission bits of the file it replaces.
-PERMISSION_BITS = 0o777
 # Docutils node attribute Sphinx's Locale transform sets on a translated node.
 TRANSLATED_ATTRIBUTE = 'translated'
 # Decimal places of the millisecond figures in timing reports.

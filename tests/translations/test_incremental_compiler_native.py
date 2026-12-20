@@ -79,7 +79,8 @@ class IncrementalCompilerTests(unittest.TestCase):
         with patch.object(incremental_compiler, 'sync_directory', record_directory), \
                 patch.object(receipts.Receipt, 'finish', record_finish), \
                 patch.object(durability, 'sync_directory',
-                             side_effect=lambda path: (events.append(('per-file', Path(path))), directory(path))):
+                             side_effect=lambda path, **options: (events.append(('per-file', Path(path))),
+                                                                  directory(path, **options))):
             self.assertIsNotNone(self.fast.compile())
         mo_directories = {self.mo('x').parent, self.mo('z').parent}
         batch = [path for kind, path in events if kind == 'directory']

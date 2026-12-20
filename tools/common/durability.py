@@ -67,6 +67,8 @@ _TEMPORARY_NAME_BYTES = 8
 TEMPORARY_SUFFIX = f'[0-9a-f]{{{2 * _TEMPORARY_NAME_BYTES}}}'
 # Characters a relative artifact name (a Sphinx document name, a shard file name) never contains.
 _FORBIDDEN_NAME_CHARACTERS = ('\\', '\x00')
+# The permission bits a staged file takes from the file it replaces (stage_file; prewarmed_sphinx's page).
+PERMISSION_BITS = stat.S_IRWXU | stat.S_IRWXG | stat.S_IRWXO
 
 
 class DurabilityPolicy(StrEnum):
@@ -230,7 +232,8 @@ def _sync_directory_fd(fd: int) -> None:
 def replace_file(path: str | os.PathLike[str], data: bytes | Callable[[IO[bytes]], object], *,
                  durable: bool = True, sync_parent: bool = True, mode: int | None = None,
                  permissions: int | None = None, prefix: str | None = None,
-                 before_replace: Callable[[], bool] | None = None, remove_stale: bool = False) -> bool:
+                 before_replace: Callable[[], bool] | None = None, remove_stale: bool = False,
+                 nofollow: bool = False) -> bool:
     """Replace *path* atomically: a uniquely named temporary sibling, then ``os.replace``.
 
     The one atomic file replacement of the project. Writers that keep their
@@ -258,6 +261,9 @@ def replace_file(path: str | os.PathLike[str], data: bytes | Callable[[IO[bytes]
             call's own pattern (*prefix* and a :func:`_create_temporary`
             suffix) in the same directory. Only for a target with a single
             writer (another writer's temporary would be removed); needs *mode*.
+        nofollow: the directory sync refuses a symbolic link in place of
+            *path*'s directory (:func:`sync_directory`); the refusal comes
+            after the rename.
 
     Returns:
         ``True`` when *path* was replaced, ``False`` when *before_replace* cancelled it.
@@ -294,7 +300,7 @@ def replace_file(path: str | os.PathLike[str], data: bytes | Callable[[IO[bytes]
             return False
         os.replace(name, path)
         if durable and sync_parent:
-            sync_directory(path.parent)
+            sync_directory(path.parent, nofollow=nofollow)
     except BaseException:
         with suppress(OSError):
             os.unlink(name)
@@ -460,6 +466,69 @@ def previous_version(path: Path) -> list[int] | None:
         return file_version(path)
     except FileNotFoundError:
         return None
+
+
+def stage_file(path: Path, destination: Path, writer: Callable[[IO], object], *, text: bool = False) -> None:
+    """Write the staged file *path* that :func:`publish_staged` will rename onto *destination*.
+
+    The one staged write of the batch publishers (MIHR English and
+    multi-document): *path* is created exclusively (an existing name or a
+    link is not opened), takes *destination*'s permission bits when it
+    exists (otherwise the umask's), receives *writer*'s output and has its
+    data synced (:func:`sync_fd`). Its directory is not synced: the stage is
+    only renamed from.
+
+    Parameters:
+        path: the staged file to create, on *destination*'s device.
+        destination: the file it will replace.
+        writer: writes the content to the open stream.
+        text: open in UTF-8 text mode instead of binary.
+
+    Raises:
+        FileExistsError: *path* exists. Any exception of *writer* or the sync
+        propagates; the partial staged file stays for the stage's owner.
+    """
+    with path.open('x', encoding='utf-8') if text else path.open('xb') as stream:
+        with suppress(FileNotFoundError):
+            os.fchmod(stream.fileno(), destination.stat().st_mode & PERMISSION_BITS)
+        writer(stream)
+        stream.flush()
+        sync_fd(stream.fileno())
+
+
+def publish_staged(stage: Path, target: Path, before: list[int] | None) -> list[int]:
+    """Rename the staged file *stage* onto *target*, only over the version it was staged against.
+
+    The one version-checked rename of the batch publishers. *before* is
+    :func:`previous_version` of *target* when it was staged (``None``: it
+    must still be absent). The target must still be that version, and the
+    stage on its device (the device of *before*, or of *target*'s directory
+    when absent), so the rename is atomic. An absent target's directory
+    must be its own resolved path, so nothing is renamed through a linked
+    parent (review-c5h SF-1). The stage itself is only ``lstat``-ed: it may
+    be reached through a link (C5h D3).
+
+    The directory is **not** synced here: each caller syncs every parent once
+    after its batch of renames, before it records the publication.
+
+    Returns:
+        :func:`file_version` of *target* after the rename.
+
+    Raises:
+        RuntimeError: *target* changed, is linked or not a regular file, or
+            *stage* is on another device. Nothing is renamed.
+    """
+    if before is None:
+        parent = target.parent
+        if parent.resolve(strict=True) != parent:
+            raise RuntimeError(f'Linked render artifact: {target}')
+        device = parent.lstat().st_dev
+    else:
+        device = FileVersion(*before).device
+    if previous_version(target) != before or stage.lstat().st_dev != device:
+        raise RuntimeError(f'Unexpected destination revision for {target}')
+    os.replace(stage, target)
+    return file_version(target)
 
 
 def durable_version(path: Path, *, digest: bytes | None = None) -> list[int]:

@@ -175,11 +175,14 @@ def _stamp(path):
 
 
 def write_native_environment(env: object, target: str | os.PathLike) -> None:
-    """Durably materialize the regular Sphinx pickle."""
-    target = Path(target)
-    replace_file(target, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL), sync_parent=False,
-                 prefix='.environment-')
-    fsync_path(target.parent, directory=True)
+    """Durably materialize the regular Sphinx pickle.
+
+    The directory sync refuses a symbolic link in place of the doctree
+    directory (``nofollow``), so a pickle recovered through a linked
+    directory fails its caller.
+    """
+    replace_file(Path(target), lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL),
+                 prefix='.environment-', nofollow=True)
 
 
 class EnvironmentGit:

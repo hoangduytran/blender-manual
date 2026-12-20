@@ -164,7 +164,7 @@ def test_git_flushes_the_packs_and_refs_it_writes_under_our_config(tmp_path):
 def _syncs(monkeypatch):
     made = []
     monkeypatch.setattr(durability, 'sync_fd', lambda fd: made.append('file'))
-    monkeypatch.setattr(durability, 'sync_directory', lambda path: made.append('directory'))
+    monkeypatch.setattr(durability, 'sync_directory', lambda path, **_kw: made.append('directory'))
     return made
 
 
@@ -284,10 +284,7 @@ def test_the_single_writer_owners_remove_their_stale_temporaries(tmp_path):
 
 
 def _staged_mihr_output(tmp_path, data):
-    """``mihr_multi_render._write_stage``: a staged copy of ``doc.doctree`` holding *data*, and its target."""
-    from translations import mihr_multi_render
-    from translations.mihr_profile import RenderProfile
-
+    """``durability.stage_file``: a staged copy of ``doc.doctree`` holding *data*, and its target."""
     output = tmp_path / 'doc.doctree'
     if not output.exists():
         output.write_bytes(b'old')
@@ -295,22 +292,20 @@ def _staged_mihr_output(tmp_path, data):
     stage = tmp_path / 'stage'
     stage.mkdir(exist_ok=True)
     staged = stage / 'tree'
-    mihr_multi_render._write_stage(staged, output, lambda out: out.write(data), RenderProfile(stage))
+    durability.stage_file(staged, output, lambda out: out.write(data))
     return staged, output
 
 
 def test_a_published_mihr_output_keeps_its_bits_and_a_concurrent_change_is_refused(tmp_path):
-    """CP8 C3b port of the ``_write_owned`` test to the multi lane: ``_write_stage`` then ``_publish``.
+    """CP8 C3b port of the ``_write_owned`` test: ``stage_file`` then ``publish_staged`` (C5h).
 
     Exact bits and mode, a rename only over the version the proof recorded; a
     file another writer replaced meanwhile is neither overwritten nor removed.
     """
-    from translations import mihr_multi_render
-
     staged, output = _staged_mihr_output(tmp_path, b'new')
     before = durability.file_version(output)
     assert staged.stat().st_mode & 0o777 == 0o664
-    after = mihr_multi_render._publish(staged, output, before)
+    after = durability.publish_staged(staged, output, before)
     assert output.read_bytes() == b'new' and output.stat().st_mode & 0o777 == 0o664
     assert after == durability.file_version(output) and sorted(os.listdir(tmp_path)) == ['doc.doctree', 'stage']
     assert os.listdir(tmp_path / 'stage') == []
@@ -319,38 +314,128 @@ def test_a_published_mihr_output_keeps_its_bits_and_a_concurrent_change_is_refus
     (tmp_path / 'other').write_bytes(b'theirs')
     os.replace(tmp_path / 'other', output)
     with pytest.raises(RuntimeError, match='Unexpected destination revision'):
-        mihr_multi_render._publish(staged, output, after)
+        durability.publish_staged(staged, output, after)
     assert output.read_bytes() == b'theirs' and staged.read_bytes() == b'mine'
 
 
 def test_a_staged_mihr_output_is_not_published_over_a_changed_proof_or_from_another_device(tmp_path):
-    """CP8 C3b port of the early-fragment test: ``_publish`` refuses a target the proof no longer describes.
+    """CP8 C3b port of the early-fragment test: ``publish_staged`` refuses a target the proof no longer describes.
 
     The proof records the target's version (``before``); a different recorded
     version, or a stage on another device than that version (no atomic
     rename), is refused before the rename, and the target keeps its bytes.
     """
-    from translations import mihr_multi_render
-
     staged, output = _staged_mihr_output(tmp_path, b'early')
     current = durability.file_version(output)
     changed_proof = list(current)
     changed_proof[4] += 1                                       # another ctime: another version
     with pytest.raises(RuntimeError, match='Unexpected destination revision'):
-        mihr_multi_render._publish(staged, output, changed_proof)
+        durability.publish_staged(staged, output, changed_proof)
     from types import SimpleNamespace
 
     class OnAnotherDevice(type(staged)):
         """The staged file as seen from another device than the recorded target version."""
 
-        def stat(self, **kwargs):
-            return SimpleNamespace(st_dev=super().stat(**kwargs).st_dev + 1)
+        def lstat(self):
+            return SimpleNamespace(st_dev=super().lstat().st_dev + 1)
 
     with pytest.raises(RuntimeError, match='Unexpected destination revision'):
-        mihr_multi_render._publish(OnAnotherDevice(staged), output, current)
+        durability.publish_staged(OnAnotherDevice(staged), output, current)
     assert output.read_bytes() == b'old' and staged.read_bytes() == b'early'
-    assert mihr_multi_render._publish(staged, output, current) == durability.file_version(output)
+    assert durability.publish_staged(staged, output, current) == durability.file_version(output)
     assert output.read_bytes() == b'early' and output.stat().st_mode & 0o777 == 0o664
+
+
+def test_a_staged_file_for_an_absent_destination_takes_the_umask_and_publishes_only_while_absent(tmp_path):
+    """CP8 C5h (D4, D5): ``before is None`` means "still absent", never "anything goes"."""
+    output = tmp_path / 'page.html'
+    stage = tmp_path / 'stage'
+    stage.mkdir()
+    umask = os.umask(0o022)
+    try:
+        durability.stage_file(stage / 'page', output, lambda out: out.write('text'), text=True)
+    finally:
+        os.umask(umask)
+    assert (stage / 'page').stat().st_mode & 0o777 == 0o644 and (stage / 'page').read_text() == 'text'
+
+    output.write_bytes(b'appeared')                       # another writer created it meanwhile
+    with pytest.raises(RuntimeError, match='Unexpected destination revision'):
+        durability.publish_staged(stage / 'page', output, None)
+    assert output.read_bytes() == b'appeared' and (stage / 'page').exists()
+
+    output.unlink()
+    assert durability.publish_staged(stage / 'page', output, None) == durability.file_version(output)
+    assert output.read_text() == 'text' and not (stage / 'page').exists()
+
+
+def test_a_staged_file_is_published_only_onto_its_own_canonical_target(tmp_path):
+    """CP8 C5h D3: a target reached through a link is refused; a stage reached through a link is not
+    (it is only ``lstat``-ed: the C5h-0 latency stage under ``/var`` -> ``/private/var``)."""
+    (tmp_path / 'real').mkdir()
+    (tmp_path / 'link').symlink_to(tmp_path / 'real', target_is_directory=True)
+    output = tmp_path / 'real' / 'doc.doctree'
+    output.write_bytes(b'old')
+    before = durability.file_version(output)
+    linked_stage = tmp_path / 'link' / 'stage'
+    linked_stage.mkdir()
+    durability.stage_file(linked_stage / 'tree', output, lambda out: out.write(b'new'))
+
+    with pytest.raises(RuntimeError, match='Linked render artifact'):
+        durability.publish_staged(linked_stage / 'tree', tmp_path / 'link' / 'doc.doctree', before)
+    assert output.read_bytes() == b'old'
+    # review-c5h SF-1: an absent target behind a linked parent is refused before the rename, too.
+    with pytest.raises(RuntimeError, match='Linked render artifact'):
+        durability.publish_staged(linked_stage / 'tree', tmp_path / 'link' / 'new.doctree', None)
+    assert not (tmp_path / 'real' / 'new.doctree').exists() and (linked_stage / 'tree').read_bytes() == b'new'
+    assert durability.publish_staged(linked_stage / 'tree', output, before) == durability.file_version(output)
+    assert output.read_bytes() == b'new'
+
+
+@pytest.mark.parametrize('text', [False, True])
+def test_a_staged_file_syncs_all_its_data_and_takes_the_destination_bits(tmp_path, monkeypatch, text):
+    """review-c5h SF-2, N3: the staged file is synced once, after its last byte reached the file (flush, then
+    sync), in binary and in text mode (the native index), with the replaced file's permission bits."""
+    destination = tmp_path / 'searchindex.js'
+    destination.write_text('old')
+    destination.chmod(0o640)
+    staged = tmp_path / 'staged'
+    data = 'Search.setIndex({});' * 100
+    synced = []
+    real_sync = durability._sync
+
+    def spy(fd, selected):
+        synced.append((os.fstat(fd).st_ino, os.fstat(fd).st_size))
+        return real_sync(fd, selected)
+
+    monkeypatch.setattr(durability, '_sync', spy)
+    durability.stage_file(staged, destination, lambda out: out.write(data if text else data.encode()), text=text)
+    assert synced == [(staged.stat().st_ino, len(data))]
+    assert staged.stat().st_mode & 0o777 == 0o640 and staged.read_text() == data
+
+
+def test_a_stage_never_opens_an_existing_name_or_a_link(tmp_path):
+    """CP8 C5h: the staged file is created exclusively (``open('x')``): a planted link is not written through."""
+    victim = tmp_path / 'victim'
+    victim.write_bytes(b'keep')
+    (tmp_path / 'tree').symlink_to(victim)
+    with pytest.raises(FileExistsError):
+        durability.stage_file(tmp_path / 'tree', tmp_path / 'doc.doctree', lambda out: out.write(b'new'))
+    assert victim.read_bytes() == b'keep'
+
+
+def test_a_native_environment_is_not_written_through_a_linked_doctree_directory_unnoticed(tmp_path):
+    """CP8 C5h D7 (option b): ``write_native_environment`` syncs its directory with ``nofollow``, through
+    ``replace_file``'s own sync, so a doctree directory replaced by a symbolic link still fails the caller."""
+    from translations.environment_git import write_native_environment
+
+    (tmp_path / 'real').mkdir()
+    (tmp_path / 'doctrees').symlink_to(tmp_path / 'real', target_is_directory=True)
+    with pytest.raises(OSError) as raised:
+        write_native_environment({'env': 1}, tmp_path / 'doctrees' / 'environment.pickle')
+    assert raised.value.errno in (errno.ELOOP, errno.ENOTDIR)   # O_NOFOLLOW | O_DIRECTORY: ENOTDIR on macOS
+    (tmp_path / 'plain').mkdir()
+    write_native_environment({'env': 1}, tmp_path / 'plain' / 'environment.pickle')
+    assert (tmp_path / 'plain' / 'environment.pickle').exists()
 
 
 def test_a_traced_sync_reads_the_policy_once_and_survives_a_failed_trace_write(tmp_path, monkeypatch):

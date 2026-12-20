@@ -19,7 +19,7 @@ from common.constants import (
     MO_SUFFIX, MS_PER_SECOND,
     ENV_FLAG_ON, ENV_MIHR_DOM, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL,
 )
-from common.durability import FileVersion, file_version, previous_version, sync_directory, sync_fd
+from common.durability import FileVersion, previous_version, publish_staged, stage_file, sync_directory
 from livehtml.serving import ServingOperation, serving_call
 from translations import environment_authority as authority
 from translations.compiler_keys import ChangeKey
@@ -28,7 +28,7 @@ from translations.mihr_authoritative import (
     verified_repeat,
 )
 from translations.mihr_keys import (
-    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TIMING_DECIMALS, BaseKey,
+    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, TIMING_DECIMALS, BaseKey,
     InputKey, NativeBaseline, OutputKey, PinKey, SearchIndexKey, TimingMetric, elapsed_ms,
 )
 from translations.mihr_multi_occurrences import bind_published, prepare_document
@@ -218,32 +218,16 @@ class NativeIndexUpdate:
             mapping[term] = next(iter(posting)) if len(posting) == 1 else sorted(posting)
             self.changed = True
         if self.changed:
-            with path.open('x', encoding='utf-8') as stream:
-                os.fchmod(stream.fileno(), destination.stat().st_mode & PERMISSION_BITS)
-                js_index.dump(self.frozen, stream)
-                _sync(stream)
+            stage_file(path, destination, lambda stream: js_index.dump(self.frozen, stream), text=True)
         return self.changed
 
 
-def _sync(stream):
-    stream.flush()
-    sync_fd(stream.fileno())
-
-
 def _write_stage(path, destination, writer, profile):
-    with path.open('xb') as stream:
-        os.fchmod(stream.fileno(), destination.stat().st_mode & PERMISSION_BITS)
-        writer(stream)
-        with profile.span('sync_staged_file', kind=path.name, bytes=stream.tell() if profile.enabled else 0):
-            _sync(stream)
-
-
-def _publish(stage, target, before):
-    is_same_destination = file_version(target) == before
-    if not is_same_destination or stage.stat().st_dev != FileVersion(*before).device:
-        raise RuntimeError(f'Unexpected destination revision for {target}')
-    os.replace(stage, target)
-    return file_version(target)
+    """:func:`common.durability.stage_file`, profiled (the span covers the write and the sync)."""
+    with profile.span('stage_file', kind=path.name) as fields:
+        stage_file(path, destination, writer)
+        if profile.enabled:
+            fields['bytes'] = path.stat().st_size
 
 
 def _prepare_one(app, proof, doc, baseline, changes, stage, index, profile, *, synchronized, browser):
@@ -740,17 +724,17 @@ def _publish_files(app, proof, prepared: _Prepared, staged: Path, index_path: Pa
     for doc, paths in proof.routes.items():
         pending, before = prepared.pending[doc], proof.before[doc]
         after[doc] = {
-            OutputKey.HTML.value: _publish(pending / _StagedFile.PAGE, paths[OutputKey.HTML], before[OutputKey.HTML]),
-            OutputKey.DOCTREE.value: _publish(pending / _StagedFile.TREE, paths[OutputKey.DOCTREE],
+            OutputKey.HTML.value: publish_staged(pending / _StagedFile.PAGE, paths[OutputKey.HTML], before[OutputKey.HTML]),
+            OutputKey.DOCTREE.value: publish_staged(pending / _StagedFile.TREE, paths[OutputKey.DOCTREE],
                                               before[OutputKey.DOCTREE]),
         }
         prepared.retained[doc][BaseKey.OUTPUTS.value] = after[doc]
     if indexed:
         baseline = NativeBaseline.from_dict(direct)
-        published_index = _publish(staged / _StagedFile.INDEX, index_path, baseline.index)
+        published_index = publish_staged(staged / _StagedFile.INDEX, index_path, baseline.index)
         direct = replace(baseline, index=published_index).to_dict()
     environment = (None if pin is not None
-                   else _publish(staged / _StagedFile.ENVIRONMENT, proof.environment, proof.before_env))
+                   else publish_staged(staged / _StagedFile.ENVIRONMENT, proof.environment, proof.before_env))
     for parent in {proof.environment.parent, index_path.parent} | {
         path.parent for files in proof.routes.values() for path in files.values()
     }:

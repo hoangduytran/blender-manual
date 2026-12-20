@@ -58,10 +58,10 @@ def git(*args, **kwargs):
     return stopped(run_git, selected, *args, **kwargs)
 store._git = git
 
-publish = mihr_multi_render._publish
+publish = mihr_multi_render.publish_staged
 def publish_native(staged, target, version):
     return stopped(publish, target.name == phase, staged, target, version)
-mihr_multi_render._publish = publish_native
+mihr_multi_render.publish_staged = publish_native
 
 native_sync = mihr_multi_render.sync_directory
 def sync_native(path):
@@ -102,8 +102,8 @@ def replace_receipt(source, target):
     if target == receipt and phase == 'after-replace':
         os.kill(os.getpid(), signal.SIGKILL)
 
-def sync_receipt(path):
-    sync(path)
+def sync_receipt(path, **options):
+    sync(path, **options)
     if path == receipt.parent and phase == 'after-directory-sync':
         os.kill(os.getpid(), signal.SIGKILL)
 
@@ -118,6 +118,7 @@ from pathlib import Path
 import signal
 import stat
 import sys
+from common import durability
 from common.build_config import MultiLanguageBuildConfig
 from translations import environment_git
 from translations.environment_authority import read_pin
@@ -146,13 +147,14 @@ replace = os.replace
 def rename(source, destination):
     return stopped(replace, boundary == 'rename' and Path(destination) == target, source, destination)
 
-sync = environment_git.fsync_path
-def sync_folder(path, *, directory=False):
-    return stopped(sync, boundary == 'directory-sync' and path == target.parent, path, directory=directory)
+# C5h: write_native_environment syncs its directory through replace_file (nofollow=True).
+sync = durability.sync_directory
+def sync_folder(path, **options):
+    return stopped(sync, boundary == 'directory-sync' and Path(path) == target.parent, path, **options)
 
 os.fsync = sync_file
 os.replace = rename
-environment_git.fsync_path = sync_folder
+durability.sync_directory = sync_folder
 store.materialize(pin['revision'], target)
 '''
 

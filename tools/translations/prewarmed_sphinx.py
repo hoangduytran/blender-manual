@@ -32,13 +32,13 @@ from common.constants import (
     DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_LIVEHTML_MIHR,
     RenderAppAttr, SphinxEvent,
 )
-from common.durability import file_stamp, sync_directory, sync_fd
+from common.durability import PERMISSION_BITS, file_stamp, sync_directory, sync_fd
 from common.process_logging import configure_process_logging
 from common.scratch import own_folders, parse_process_id, process_exists
 from translations.catalogue_capture import Capture, IdentityField
 from translations.compiler_keys import PIN_PARTIAL
 from translations.mihr_keys import (
-    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, PERMISSION_BITS, EnglishStage, MihrOutcome, PinKey,
+    ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, EnglishStage, MihrOutcome, PinKey,
     ProofKey,
 )
 from translations.mihr_profile import RenderProfile

@@ -241,30 +241,19 @@ RENAMES = {
     T + 'incremental_compiler::DeferredCache.persist': (SYNCS_DIRECTORY, Entry(
         _COMPILER, PERMANENT + 'while the cache is published in two phases',
         'two-phase cache publication: every file staged before any rename, all renamed inside the render lock')),
-    T + 'environment_git::write_native_environment': (SYNCS_DIRECTORY, Entry(
-        'environment_git', 'C5', 'replace_file(sync_parent=False) then fsync_path(directory=True): '
-                                 'use replace_file\'s own directory sync')),
     T + 'environment_git::EnvironmentGit._retire_legacy': (SYNCS_DIRECTORY, Entry(
         'environment_git', PERMANENT + 'a directory, not a file', 'a directory renamed aside (never deleted)')),
     T + 'mihr_repository::MihrRepository.initialize': (SYNCS_DIRECTORY, Entry(
         _MIHR, PERMANENT + 'a directory, not a file', 'a prepared repository directory renamed into place')),
     T + 'mihr_repository::MihrRepository.salvage': (SYNCS_DIRECTORY, Entry(
         _MIHR, PERMANENT + 'a directory, not a file', 'a damaged repository directory renamed aside (never deleted)')),
-    # Durable, with the directory synced by the caller (reviews of 8cf1ce807 and 2b59f799b).
-    T + 'mihr_english::_replace': (NOT_SYNCED_HERE, Entry(
-        _MIHR, PERMANENT + 'while edits publish as one batch',
-        'data synced before the rename: by _stage, and the page Sphinx writes by path by fsync_path; '
-        'publish_edit syncs each directory after the renames')),
-    T + 'mihr_multi_render::_publish': (NOT_SYNCED_HERE, Entry(
-        _MIHR, PERMANENT + 'while pages publish as one batch',
-        'data synced by _write_stage/_sync; the caller syncs each directory (sync_directory)')),
     # Review of CP8 C3 §7: stage-then-verify, so replace_file does not fit. Its former reason (a native
     # proof's finish syncing the directory) retired with the single-document lane in C3d.
     T + 'prewarmed_sphinx::_atomic_target_page.handle_page': (NOT_SYNCED_HERE, Entry(
         _MIHR, PERMANENT + 'while Sphinx writes pages by path',
         'Sphinx writes the staged page by path and the rename waits for its write proof; the page is synced, '
         'its directory is not: this warm render has no durable proof (MIHR_DURABLE_RENDER unset), like the '
-        'cold native render it replaces. A durable MIHR render publishes through mihr_multi_render._publish')),
+        'cold native render it replaces. A durable MIHR render publishes through common.durability.publish_staged')),
     'resources.images::atomic_copy': (NOT_SYNCED_HERE, Entry(
         'resources', PERMANENT + 'while every reuse re-verifies the copy',
         'shutil.copy2 by path (metadata kept); data synced, directory not: every reuse re-verifies the copy '
@@ -440,6 +429,14 @@ RETIRED_SYMBOLS = {
     # shim is not copied into any production module again (owner 03:06).
     'debug_log': Entry('serve_docs', _RETIRED, 'CP8 C5 logging L3e: the last debug_log shim (serve_docs); every '
                        'module logs through its own logger under common.process_logging'),
+    # CP8 C5h: one stage-and-publish mechanism, common.durability.stage_file / publish_staged. Qualified: the
+    # names are generic.
+    **{f'{T}{module}::{name}': Entry(T + module, _RETIRED, f'CP8 C5h: common.durability.{owner}') for module, name, owner in (
+        ('mihr_english', '_stage', 'stage_file'), ('mihr_english', '_replace', 'publish_staged'),
+        ('mihr_english', '_stat', 'previous_version'), ('mihr_multi_render', '_publish', 'publish_staged'),
+        ('mihr_multi_render', '_sync', 'stage_file'))},
+    # Review of C5h, N1: the one permission mask is the durability owner's (common cannot import translations).
+    T + 'mihr_keys::PERMISSION_BITS': Entry(T + 'mihr_keys', _RETIRED, 'CP8 C5h: common.durability.PERMISSION_BITS'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -456,7 +453,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 55
+RETIRED_SYMBOLS_FLOOR = 61
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -520,7 +517,7 @@ LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 1, 'CYCLE_EDGES': 2, 'ALLOWED_FORWARDING': 1, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 21, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 21, 'RENAMES': 21, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 11, 'LOGGING_MAIN_EXEMPTIONS': 5,
     'LOGGING_CONFIG_EXCEPTIONS': 0,
 }

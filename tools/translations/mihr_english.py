@@ -37,7 +37,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-import os
 from pathlib import Path
 import pickle
 import time
@@ -45,11 +44,11 @@ import time
 from docutils import nodes
 
 from common.constants import DEFAULT_LANGUAGE, DOCTREE_SUFFIX, MO_SUFFIX, SEARCH_INDEX_FILENAME, ManualExtension
-from common.durability import sync_directory, sync_fd
+from common.durability import previous_version, publish_staged, stage_file, sync_directory
 from translations import catalogue_capture
 from translations.mihr_authoritative import pickle_doctree, repeat_unchanged, verified_repeat
 from common.constants import MS_PER_SECOND
-from translations.mihr_keys import NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TRANSLATED_ATTRIBUTE, EnglishStage
+from translations.mihr_keys import NATIVE_INDEX, NS_PER_US, TRANSLATED_ATTRIBUTE, EnglishStage
 from translations.mihr_multi_render import NativeIndexUpdate
 from translations.mihr_rst_edit import Refused, paragraph_patches
 from translations.mihr_rst_index import resolve
@@ -147,28 +146,6 @@ class Published:
     page_bytes: int
     index_changed: bool
     milliseconds: float
-
-
-def _stat(path: Path):
-    try:
-        return catalogue_capture.signature(path)
-    except FileNotFoundError:
-        return None
-
-
-def _stage(path: Path, destination: Path, write) -> None:
-    with path.open('xb') as stream:
-        if destination.exists():
-            os.fchmod(stream.fileno(), destination.stat().st_mode & PERMISSION_BITS)
-        write(stream)
-        stream.flush()
-        sync_fd(stream.fileno())
-
-
-def _replace(staged: Path, target: Path, before) -> None:
-    if _stat(target) != before:
-        raise RuntimeError(f'{target} changed while the English edit was staged')
-    os.replace(staged, target)
 
 
 def _shift_following_lines(tree, patches) -> None:
@@ -459,14 +436,14 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     out = Path(app.outdir)
     targets = {S.TREE: Path(app.doctreedir) / f'{doc}{DOCTREE_SUFFIX}', S.PAGE: Path(builder_page(app, doc)),
                S.INDEX: out / NATIVE_INDEX, S.FIND: out / SEARCH_INDEX_FILENAME, S.ENVIRONMENT: environment}
-    before = {name: _stat(path) for name, path in targets.items()}
+    before = {name: previous_version(path) for name, path in targets.items()}
     lacks_environment = before[S.ENVIRONMENT] is None and edit is None
     if before[S.TREE] is None or lacks_environment:
         raise Refused(f'{doc} has no cached doctree or environment')
     if edit is not None:
         edit.check()
 
-    _stage(stage / S.TREE, targets[S.TREE], lambda stream: pickle_doctree(tree, stream))
+    stage_file(stage / S.TREE, targets[S.TREE], lambda stream: pickle_doctree(tree, stream))
     serialized = (stage / S.TREE).read_bytes()
     _write_page(app, doc, pickle.loads(serialized), stage / S.PAGE)
     # Sphinx writes the staged page by path, unsynced: sync its data before the rename (C5h-0).
@@ -487,7 +464,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     # even after a crash. It is staged last and replaced last.
     record_publication(app, doc, new, pickle.loads(serialized))
     if edit is None:
-        _stage(stage / S.ENVIRONMENT, environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
+        stage_file(stage / S.ENVIRONMENT, environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
     else:
         # Read before the last check of the source: unchanged there, these
         # are the versions of the published source.
@@ -497,7 +474,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     if catalogues and catalogue_versions(catalogues) != versions:
         raise Refused(f'The catalogue of {doc} changed while it was published')
     if edit is not None:
-        if _stat(environment) != before[S.ENVIRONMENT]:
+        if previous_version(environment) != before[S.ENVIRONMENT]:
             raise Refused(f'The environment of {doc} changed while it was published')
         pin = edit.commit(app, doc, environment)
         # A native render must never load the parent environment once a
@@ -506,16 +483,16 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         from translations.environment_authority import drop_native
         drop_native(environment)
 
-    _replace(stage / S.TREE, targets[S.TREE], before[S.TREE])
-    _replace(stage / S.PAGE, targets[S.PAGE], before[S.PAGE])
+    publish_staged(stage / S.TREE, targets[S.TREE], before[S.TREE])
+    publish_staged(stage / S.PAGE, targets[S.PAGE], before[S.PAGE])
     if index is not None:
-        _replace(stage / S.INDEX, targets[S.INDEX], before[S.INDEX])
+        publish_staged(stage / S.INDEX, targets[S.INDEX], before[S.INDEX])
     if find:
-        _replace(stage / S.FIND, targets[S.FIND], before[S.FIND])
+        publish_staged(stage / S.FIND, targets[S.FIND], before[S.FIND])
     for directory in {targets[S.TREE].parent, targets[S.PAGE].parent, out}:
         sync_directory(directory)
     if edit is None:
-        _replace(stage / S.ENVIRONMENT, environment, before[S.ENVIRONMENT])
+        publish_staged(stage / S.ENVIRONMENT, environment, before[S.ENVIRONMENT])
         sync_directory(environment.parent)
     else:
         (stage / S.PIN).write_text(json.dumps(edit.acknowledge(pin, sources)), encoding='utf-8')
