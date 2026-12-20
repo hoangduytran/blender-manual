@@ -1,0 +1,9 @@
+base errors 107
+after errors 116
+NEW (after - base):
+   ('tests/resources/test_sphinx_static_assets.py', 'reportMissingImports', 'Import "resources.sphinx_static_assets" could not be resolved') 1
+   ('tests/resources/test_sphinx_static_assets.py', 'reportMissingImports', 'Import "launcher" could not be resolved') 1
+   ('tests/resources/test_sphinx_static_assets.py', 'reportMissingImports', 'Import "common.build_config" could not be resolved') 3
+   ('tests/resources/test_sphinx_static_assets.py', 'reportMissingImports', 'Import "common.constants" could not be resolved') 2
+   ('tests/resources/test_sphinx_static_assets.py', 'reportAttributeAccessIssue', '"sphinx_static_assets" is unknown import symbol') 2
+GONE:

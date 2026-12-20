@@ -1,0 +1,9 @@
+tools/common/build_config.py
+tools/livehtml/watcher.py
+tools/resources/managed_command.py
+tools/resources/sphinx_static_assets.py
+tests/architecture/test_architecture.py
+tests/livehtml/test_watcher.py
+tests/resources/test_client_configuration_publication.py
+tests/resources/test_managed_command.py
+tests/resources/test_sphinx_static_assets.py

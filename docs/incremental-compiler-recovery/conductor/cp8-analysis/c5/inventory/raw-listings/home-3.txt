@@ -1,0 +1,222 @@
+# private MIHR home: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item2/private/rm-b03b32f9af1a58fa
+## ls -laR (home, excluding objects)
+total 0
+drwx------@ 8 hdt  wheel  256 Dec 19 21:39 .
+drwx------@ 3 hdt  wheel   96 Dec 19 21:39 ..
+-rw-------@ 1 hdt  wheel    0 Dec 19 21:39 .mihr.init.lock
+-rw-------@ 1 hdt  wheel    0 Dec 19 21:39 .mihr.lock
+-rw-------@ 1 hdt  wheel    0 Dec 19 21:39 .mihr.maintenance.lock
+drwx------@ 6 hdt  wheel  192 Dec 19 22:31 index
+drwx------@ 7 hdt  wheel  224 Dec 19 22:31 mihr.git
+drwx------@ 5 hdt  wheel  160 Dec 19 22:31 tests-cac1913a7f2b0d2b
+### /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item2/private/rm-b03b32f9af1a58fa/index
+total 16
+drwx------@ 6 hdt  wheel   192 Dec 19 22:31 .
+drwx------@ 8 hdt  wheel   256 Dec 19 21:39 ..
+-rw-------@ 1 hdt  wheel     0 Dec 19 21:39 .en.lock
+-rw-------@ 1 hdt  wheel     0 Dec 19 21:39 .fr.lock
+-rw-------@ 1 hdt  wheel     0 Dec 19 21:39 .vi.lock
+-rw-r--r--@ 1 hdt  wheel  6336 Dec 19 22:30 en
+### /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item2/private/rm-b03b32f9af1a58fa/tests-cac1913a7f2b0d2b/
+total 0
+drwx------@ 5 hdt  wheel  160 Dec 19 22:31 .
+drwx------@ 8 hdt  wheel  256 Dec 19 21:39 ..
+-rw-------@ 1 hdt  wheel    0 Dec 19 21:39 .en.lock
+-rw-------@ 1 hdt  wheel    0 Dec 19 21:39 .fr.lock
+-rw-------@ 1 hdt  wheel    0 Dec 19 21:39 .vi.lock
+## mihr.git top
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item2/private/rm-b03b32f9af1a58fa/mihr.git:
+total 16
+drwx------@ 7 hdt  wheel  224 Dec 19 22:31 .
+drwx------@ 8 hdt  wheel  256 Dec 19 21:39 ..
+-rw-r--r--@ 1 hdt  wheel   24 Dec 19 21:39 HEAD
+-rw-r--r--@ 1 hdt  wheel  111 Dec 19 21:39 config
+drwxr-xr-x@ 3 hdt  wheel   96 Dec 19 22:31 info
+drwxr-xr-x@ 9 hdt  wheel  288 Dec 19 22:31 objects
+drwxr-xr-x@ 7 hdt  wheel  224 Dec 19 21:39 refs
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item2/private/rm-b03b32f9af1a58fa/mihr.git/objects:
+total 0
+drwxr-xr-x@  9 hdt  wheel  288 Dec 19 22:31 .
+drwx------@  7 hdt  wheel  224 Dec 19 22:31 ..
+drwxr-xr-x@  3 hdt  wheel   96 Dec 19 22:31 8a
+drwxr-xr-x@  3 hdt  wheel   96 Dec 19 22:31 96
+drwxr-xr-x@  3 hdt  wheel   96 Dec 19 22:31 c8
+drwxr-xr-x@  3 hdt  wheel   96 Dec 19 22:31 db
+drwxr-xr-x@  3 hdt  wheel   96 Dec 19 22:31 e5
+drwxr-xr-x@  3 hdt  wheel   96 Dec 19 22:31 info
+drwxr-xr-x@ 10 hdt  wheel  320 Dec 19 22:31 pack
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item2/private/rm-b03b32f9af1a58fa/mihr.git/objects/info:
+total 8
+drwxr-xr-x@ 3 hdt  wheel   96 Dec 19 22:31 .
+drwxr-xr-x@ 9 hdt  wheel  288 Dec 19 22:31 ..
+-rw-r--r--@ 1 hdt  wheel   54 Dec 19 22:31 packs
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item2/private/rm-b03b32f9af1a58fa/mihr.git/objects/pack:
+total 145184
+drwxr-xr-x@ 10 hdt  wheel       320 Dec 19 22:31 .
+drwxr-xr-x@  9 hdt  wheel       288 Dec 19 22:31 ..
+-rw-r--r--@  1 hdt  wheel    141420 Dec 19 22:31 multi-pack-index
+-r--r--r--@  1 hdt  wheel      1240 Dec 19 22:31 pack-189c8772d6296f1d6be28a67548d8070b2572501.idx
+-r--r--r--@  1 hdt  wheel      2133 Dec 19 22:31 pack-189c8772d6296f1d6be28a67548d8070b2572501.pack
+-r--r--r--@  1 hdt  wheel      1240 Dec 19 22:31 pack-5886ff8b139b2069d6d66a705fde5633c531a24a.idx
+-r--r--r--@  1 hdt  wheel      2139 Dec 19 22:31 pack-5886ff8b139b2069d6d66a705fde5633c531a24a.pack
+-r--r--r--@  1 hdt  wheel    141324 Dec 19 22:31 pack-fbd7822d5818d134737a076d98b9af653f89a54e.idx
+-r--r--r--@  1 hdt  wheel  74009894 Dec 19 22:31 pack-fbd7822d5818d134737a076d98b9af653f89a54e.pack
+-r--r--r--@  1 hdt  wheel     20088 Dec 19 22:31 pack-fbd7822d5818d134737a076d98b9af653f89a54e.rev
+## git count-objects -v
+count: 5
+size: 20
+in-pack: 5021
+packs: 3
+size-pack: 72419
+prune-packable: 0
+garbage: 0
+size-garbage: 0
+## git for-each-ref
+5e48180dbf73968be88018935ff4a7dad328e7df commit	refs/environment/cac1913a7f2b0d2b/en
+d4fe80db734dfa0109b082f1bbf80754711f5e1e commit	refs/environment/cac1913a7f2b0d2b/fr
+147c36d200a266d910735a474af94e231f77bbfd commit	refs/environment/cac1913a7f2b0d2b/vi
+07986df061b970787662c8e77827279ec25dc901 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-07986df061b970787662c8e77827279ec25dc901
+0d780c10858392e0bbe262dfe8b09d275131edc5 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-0d780c10858392e0bbe262dfe8b09d275131edc5
+14783cbf8a18427052ab33e2c168314edf797f39 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-14783cbf8a18427052ab33e2c168314edf797f39
+24b8d23c6305e3c7e3af18fdf6d64cc136876f5c commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-24b8d23c6305e3c7e3af18fdf6d64cc136876f5c
+25c7a1f2010cbe24222dc3086459d6779c3f4e5a commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-25c7a1f2010cbe24222dc3086459d6779c3f4e5a
+2d468e20c52f96c8923a5fc0572913f581adf23b commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-2d468e20c52f96c8923a5fc0572913f581adf23b
+35e2b5bacdde1bfdf8417e416eb497cbdcf4529e commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-35e2b5bacdde1bfdf8417e416eb497cbdcf4529e
+3810e1622a88c7728ffcb0e3a27fec832bda1a34 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-3810e1622a88c7728ffcb0e3a27fec832bda1a34
+3a2f648726910fbf4a50071201ce16d5b2f1bf14 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-3a2f648726910fbf4a50071201ce16d5b2f1bf14
+3c03a45f35430f691f0d1470e59a09e8c98cd6c4 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-3c03a45f35430f691f0d1470e59a09e8c98cd6c4
+41641f5d173d135210a64d9147bab9d8902e05b5 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-41641f5d173d135210a64d9147bab9d8902e05b5
+448f40bad240870c4e8ba29aa438ff77a19ba9ba commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-448f40bad240870c4e8ba29aa438ff77a19ba9ba
+4933f5b9893fcd8fa9bea47a3dfd7e98311b546f commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-4933f5b9893fcd8fa9bea47a3dfd7e98311b546f
+4b9c94fa59eaaf88af62281c19416e60701dddde commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-4b9c94fa59eaaf88af62281c19416e60701dddde
+4ead7b15acfc81d18886f3211dc7879af175f09e commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-4ead7b15acfc81d18886f3211dc7879af175f09e
+55fa2a39931978f989bf5952938d212bf7a3bf29 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-55fa2a39931978f989bf5952938d212bf7a3bf29
+5aff6eb258c9cb7af67507ce74b7761fbe87e3a4 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-5aff6eb258c9cb7af67507ce74b7761fbe87e3a4
+5f342a5e1307896db7b91fbd78dbcf4dcf6dd7d8 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-5f342a5e1307896db7b91fbd78dbcf4dcf6dd7d8
+6201b7b215be6165cbe47fcff435f970d2fbe9ab commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-6201b7b215be6165cbe47fcff435f970d2fbe9ab
+724cc36e4fc124d13ac944235c2eb3ded789d7e4 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-724cc36e4fc124d13ac944235c2eb3ded789d7e4
+76b96f95f544c457232e6634b53a03271c60d544 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-76b96f95f544c457232e6634b53a03271c60d544
+7ea2f8d64e92475a0b9037c1655c333cc43bce47 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-7ea2f8d64e92475a0b9037c1655c333cc43bce47
+82276b7eccd2de1a4b95efcf4f14374d17eedb2e commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-82276b7eccd2de1a4b95efcf4f14374d17eedb2e
+8303126a5579f011bc3fd2a5aac56eb0343d3176 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-8303126a5579f011bc3fd2a5aac56eb0343d3176
+845fed7e02dea906616b867378a2e6b79b596df7 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-845fed7e02dea906616b867378a2e6b79b596df7
+84791232372ea9168bf671ed7c47095ba45aca4c commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-84791232372ea9168bf671ed7c47095ba45aca4c
+869def349e287e4461641e4953d3c7ab86b71980 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-869def349e287e4461641e4953d3c7ab86b71980
+8821cf57a32427c39629d17c40eb9011b352754d commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-8821cf57a32427c39629d17c40eb9011b352754d
+8b705cfad2b11d5d484e20a946ae286de0a53242 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-8b705cfad2b11d5d484e20a946ae286de0a53242
+8c359c88919c27086de1982626a90542c58ea374 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-8c359c88919c27086de1982626a90542c58ea374
+8d5ce6f57078ac57a324f73d199db95abd159e20 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-8d5ce6f57078ac57a324f73d199db95abd159e20
+90d2ead3de13f6033d3fe9f4fdbf3bbb61ff8b57 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-90d2ead3de13f6033d3fe9f4fdbf3bbb61ff8b57
+949af92453e1e08e9867c9679df4eb12b6634e60 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-949af92453e1e08e9867c9679df4eb12b6634e60
+95002bbbeb96f443680d38eb746a6b2f6314d798 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-95002bbbeb96f443680d38eb746a6b2f6314d798
+9cc7410a0b7647ad87bad554666a9a4646c6d919 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-9cc7410a0b7647ad87bad554666a9a4646c6d919
+9cedf7067ab4b2e000a7bb1df68a5542e0c16144 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-9cedf7067ab4b2e000a7bb1df68a5542e0c16144
+a41cbfa2d17c746f68d1454e615ae9786fb1bcc2 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-a41cbfa2d17c746f68d1454e615ae9786fb1bcc2
+a7e19a582e0c52816cd267986407c4ac30dea196 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-a7e19a582e0c52816cd267986407c4ac30dea196
+a9463f6341036edea8320a1650b5f7a0a2d96069 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-a9463f6341036edea8320a1650b5f7a0a2d96069
+b01d3b4ba0a3dda2be910cb7179baf19677f1849 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-b01d3b4ba0a3dda2be910cb7179baf19677f1849
+b2096a13d95efd95864ab90a803e13bf1ea840cf commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-b2096a13d95efd95864ab90a803e13bf1ea840cf
+b26dc98a81f4d820b9e7b0e376239e1403cdea9c commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-b26dc98a81f4d820b9e7b0e376239e1403cdea9c
+b2e4d906e09663b7d4fe89b53630ccfb58a164ea commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-b2e4d906e09663b7d4fe89b53630ccfb58a164ea
+b307f82a5bd97780bbb8355c69df3084e4b940fd commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-b307f82a5bd97780bbb8355c69df3084e4b940fd
+b5f27066237750dcf35a0162cacc8d19932108da commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-b5f27066237750dcf35a0162cacc8d19932108da
+bc5796066f5b1f3295ac3f842334bd4d05ce6c1f commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-bc5796066f5b1f3295ac3f842334bd4d05ce6c1f
+c40aaaee2c721294c2e52f1ae62cfac03914508d commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-c40aaaee2c721294c2e52f1ae62cfac03914508d
+c4ca5a39a1ca492084e01d8e98261338f57169b3 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-c4ca5a39a1ca492084e01d8e98261338f57169b3
+c8623553a552f42e2eaaebbc9ed345030b33fdc7 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-c8623553a552f42e2eaaebbc9ed345030b33fdc7
+d323603c312c616045e27805bf888fef24eb06da commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-d323603c312c616045e27805bf888fef24eb06da
+d488e700f188f5abf42b9a9d414796bd7b3bc137 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-d488e700f188f5abf42b9a9d414796bd7b3bc137
+d4fe80db734dfa0109b082f1bbf80754711f5e1e commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-d4fe80db734dfa0109b082f1bbf80754711f5e1e
+d64f9cb04cf93efce6cfc02b43ddcc9d7653abcb commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-d64f9cb04cf93efce6cfc02b43ddcc9d7653abcb
+e7a7618224474138a91aa0e9e0e41a1a4b1355f0 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-e7a7618224474138a91aa0e9e0e41a1a4b1355f0
+e97e780d84ce90f174ff8ae53c59689b81e7defb commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-e97e780d84ce90f174ff8ae53c59689b81e7defb
+f1f95fd55988678d7583c5a8bf5e789812ecb37d commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-f1f95fd55988678d7583c5a8bf5e789812ecb37d
+f5cfeeda5c53a3646472b10358a76bd803f83d25 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-f5cfeeda5c53a3646472b10358a76bd803f83d25
+fc9f4d377185c18ac7e72cbdf1f0cee67a434d24 commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-fc9f4d377185c18ac7e72cbdf1f0cee67a434d24
+fd6160623ede3a223a5dfaa9c684f08599003e8e commit	refs/mihr/cac1913a7f2b0d2b/fr/pin-fd6160623ede3a223a5dfaa9c684f08599003e8e
+0a3ef077b675f28df22060e7cc23959357c9fec3 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-0a3ef077b675f28df22060e7cc23959357c9fec3
+0bed6295fa4b463d08f2f20572b8fd096210470c commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-0bed6295fa4b463d08f2f20572b8fd096210470c
+0d5b50e0d40bfbe60bd2ca473e448323ae07c23b commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-0d5b50e0d40bfbe60bd2ca473e448323ae07c23b
+0fca9a64060d813d6005ee2f296816d2dc809d6e commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-0fca9a64060d813d6005ee2f296816d2dc809d6e
+102a9558b993d6b8248ae9a5c637a8d40b6b6958 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-102a9558b993d6b8248ae9a5c637a8d40b6b6958
+147c36d200a266d910735a474af94e231f77bbfd commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-147c36d200a266d910735a474af94e231f77bbfd
+187c8bdde25f928d7cffc0e1e4bbd5cb531a7d13 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-187c8bdde25f928d7cffc0e1e4bbd5cb531a7d13
+1979cd457e1c2a681132a4dbf15793af330a21fe commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-1979cd457e1c2a681132a4dbf15793af330a21fe
+19aebf3b0baccd42c5e001b707ae5ee88276357f commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-19aebf3b0baccd42c5e001b707ae5ee88276357f
+19e35881dd8114e82cdc4142b68504d6da52b51d commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-19e35881dd8114e82cdc4142b68504d6da52b51d
+1ce4b52809030d8f73c5c21c628a621423313d16 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-1ce4b52809030d8f73c5c21c628a621423313d16
+20ca81c76ef0b9421223db72a4923bc0d8665e8e commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-20ca81c76ef0b9421223db72a4923bc0d8665e8e
+273cbf8d44c87ea14dc2f52b1405f4b346250ca0 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-273cbf8d44c87ea14dc2f52b1405f4b346250ca0
+2998c511737380e1547bbf2d674b24ab750ad88e commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-2998c511737380e1547bbf2d674b24ab750ad88e
+2d33ce7a32040dd2de8d9b82d1c7223a9b484a79 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-2d33ce7a32040dd2de8d9b82d1c7223a9b484a79
+2f55ea85d6f530e42f4db3dac64e05666bec6e1a commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-2f55ea85d6f530e42f4db3dac64e05666bec6e1a
+3202ca0d51170214b8ae2930cb5c2f7644bb900a commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-3202ca0d51170214b8ae2930cb5c2f7644bb900a
+39105aecd1bc7c84c1e030f551796bd30a949595 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-39105aecd1bc7c84c1e030f551796bd30a949595
+43cd3b0a8b4d8d0355922e361bbad101848254d2 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-43cd3b0a8b4d8d0355922e361bbad101848254d2
+44adb5032186da603d90aedc153c76849fd8e221 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-44adb5032186da603d90aedc153c76849fd8e221
+46b915755e25cdb4069d94d762c3a9f3d1eb762d commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-46b915755e25cdb4069d94d762c3a9f3d1eb762d
+49c49187e4b6ac2db980e24fd9393a06e08f67c5 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-49c49187e4b6ac2db980e24fd9393a06e08f67c5
+4dd3312be91d37aa8936c4b1ced73d7d04990c38 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-4dd3312be91d37aa8936c4b1ced73d7d04990c38
+4f3ef79119055b4521240f04044a8c58ed3f55af commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-4f3ef79119055b4521240f04044a8c58ed3f55af
+4fcaddc67e9044b8df02c605d55f14ca46868ea6 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-4fcaddc67e9044b8df02c605d55f14ca46868ea6
+5212aab05301e987a37d29b11b6a9eacdab7d38d commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-5212aab05301e987a37d29b11b6a9eacdab7d38d
+5266a5f1f9d3e6890af2273b4cc757b034a77aa8 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-5266a5f1f9d3e6890af2273b4cc757b034a77aa8
+64792ececc2ddbf7e9c9ed0af766a87d928fd3c6 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-64792ececc2ddbf7e9c9ed0af766a87d928fd3c6
+693b3abebff8c1fe5f31aec489b5fa9fac4d58d3 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-693b3abebff8c1fe5f31aec489b5fa9fac4d58d3
+69bf54026b70473e43f7c1d7e04b7a0d3d55a11e commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-69bf54026b70473e43f7c1d7e04b7a0d3d55a11e
+6d478fe2080b8a833a4c280beaf32c2020776920 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-6d478fe2080b8a833a4c280beaf32c2020776920
+6d89a2fd146cc234f6e7aaef41d9fb502f853041 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-6d89a2fd146cc234f6e7aaef41d9fb502f853041
+721ff4636b34bb4433a6577fe2c0e8354f66c664 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-721ff4636b34bb4433a6577fe2c0e8354f66c664
+73c2e98f2eadb06d21fa5d65fb5ad32b9f893190 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-73c2e98f2eadb06d21fa5d65fb5ad32b9f893190
+7c9a81dd54434c5dbed02d3c27e13dd32a302dbb commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-7c9a81dd54434c5dbed02d3c27e13dd32a302dbb
+7c9b774a6d258f8e241800e91c87396122cdc8fc commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-7c9b774a6d258f8e241800e91c87396122cdc8fc
+7d53793b6412d47efe9f28c3ca3a8f68dea07c05 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-7d53793b6412d47efe9f28c3ca3a8f68dea07c05
+87764754ef143117dd48f69d2d9475f8fe80f2f5 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-87764754ef143117dd48f69d2d9475f8fe80f2f5
+89290566ff5e949627c2d7ad3d9a4d8515ea7fd0 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-89290566ff5e949627c2d7ad3d9a4d8515ea7fd0
+8af1452f7adfb5ac36f6d5d36e82aa463352ed84 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-8af1452f7adfb5ac36f6d5d36e82aa463352ed84
+9083b1b45b7a72f67ae65a2e99751f5e52f07119 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-9083b1b45b7a72f67ae65a2e99751f5e52f07119
+a4fa257b63b336321479a595be56e1b9efe7cd1d commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-a4fa257b63b336321479a595be56e1b9efe7cd1d
+a770213f9c2693b5b7fd8d0e5d6da63bd8b62f13 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-a770213f9c2693b5b7fd8d0e5d6da63bd8b62f13
+b11f8707160e860557f08dfe5175149761d27f4d commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-b11f8707160e860557f08dfe5175149761d27f4d
+b20a123303b78af76f92c3c965b541fade0a377e commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-b20a123303b78af76f92c3c965b541fade0a377e
+b40b344eb4d3f2ca98a98760b0cf5a8083aa2129 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-b40b344eb4d3f2ca98a98760b0cf5a8083aa2129
+b5170cbaa2358f85c55ce0fef19edc6e08e8a6fc commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-b5170cbaa2358f85c55ce0fef19edc6e08e8a6fc
+b7dba418f0a3bc18ecf812b233efcf8aef421dc7 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-b7dba418f0a3bc18ecf812b233efcf8aef421dc7
+bb1e2c57ab1ed3841a53756f19073e0ae0b55b8b commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-bb1e2c57ab1ed3841a53756f19073e0ae0b55b8b
+bf80d3f68c232a52a3eb99223cf6c78102544028 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-bf80d3f68c232a52a3eb99223cf6c78102544028
+c7c5c5bd16d0e3e9b85531f4a2dbe6dda996d092 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-c7c5c5bd16d0e3e9b85531f4a2dbe6dda996d092
+c87d2f4bc817030ac8cb91cf25688e15b49d914b commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-c87d2f4bc817030ac8cb91cf25688e15b49d914b
+c8ad51c548ccd1a1870a66fad53d862c76bd6332 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-c8ad51c548ccd1a1870a66fad53d862c76bd6332
+cec22b6470416d9ca0920f894ad647753e923310 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-cec22b6470416d9ca0920f894ad647753e923310
+d02b14b0ff9ce67dcb487609216a5ae6b0a71c4a commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-d02b14b0ff9ce67dcb487609216a5ae6b0a71c4a
+da5980d6eae164688c0a55736951eb72c4676c50 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-da5980d6eae164688c0a55736951eb72c4676c50
+e456a20a4a78447de65fdbbda2ccbcf2751ed127 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-e456a20a4a78447de65fdbbda2ccbcf2751ed127
+e99b16051b4ec698dc671a2830c5918b978705f5 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-e99b16051b4ec698dc671a2830c5918b978705f5
+eacfcd2cc03ce49f91c16c18a54335c921b98099 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-eacfcd2cc03ce49f91c16c18a54335c921b98099
+f19b177f5bf50bdb4bb832c09440d9a4dd292749 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-f19b177f5bf50bdb4bb832c09440d9a4dd292749
+f228e09b4288cafa0655e16936802acefa94b131 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-f228e09b4288cafa0655e16936802acefa94b131
+f566026672e129a3de969609a9d08527e7cd1af3 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-f566026672e129a3de969609a9d08527e7cd1af3
+f7f8a0ebbe4cb60dcd86ec8ba263094f9afcad23 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-f7f8a0ebbe4cb60dcd86ec8ba263094f9afcad23
+f849758c014b14576443473b68c09a1ec7625cbe commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-f849758c014b14576443473b68c09a1ec7625cbe
+f9da546dca7298fd9480bd62ae92f5efc860d630 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-f9da546dca7298fd9480bd62ae92f5efc860d630
+fc9a753b690f766366804f1a8480bca59282d393 commit	refs/mihr/cac1913a7f2b0d2b/vi/pin-fc9a753b690f766366804f1a8480bca59282d393
+bba46885c5495957cdaa35ed41ed775adf406e76 commit	refs/sources/observed/en
+57dafe01ba8282220f8368c523df530e5fc7698b commit	refs/sources/observed/fr
+8abc9e81b368c6acad947ceb6f7ab5b293b9bf3e commit	refs/sources/observed/vi
+bba46885c5495957cdaa35ed41ed775adf406e76 commit	refs/sources/published/cac1913a7f2b0d2b/en
+57dafe01ba8282220f8368c523df530e5fc7698b commit	refs/sources/published/cac1913a7f2b0d2b/fr
+8abc9e81b368c6acad947ceb6f7ab5b293b9bf3e commit	refs/sources/published/cac1913a7f2b0d2b/vi
+## rev-list --count per ref namespace head
+refs/environment/cac1913a7f2b0d2b/en 28
+refs/environment/cac1913a7f2b0d2b/fr 59
+refs/environment/cac1913a7f2b0d2b/vi 76
+refs/sources/observed/en 27
+refs/sources/observed/fr 53
+refs/sources/observed/vi 72
+refs/sources/published/cac1913a7f2b0d2b/en 27
+refs/sources/published/cac1913a7f2b0d2b/fr 53
+refs/sources/published/cac1913a7f2b0d2b/vi 72
+all 315

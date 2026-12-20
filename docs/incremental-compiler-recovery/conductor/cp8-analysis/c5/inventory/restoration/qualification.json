@@ -1,0 +1,1036 @@
+[
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/private/checkout-dc4dac16dca28b04/author-preview-c1b8c07c09221a88/fr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-CONDUCTOR-SOAK.dp2XGt__private__checkout-dc4dac16dca28b04__author-preview-c1b8c07c09221a88__fr.git",
+  "root_commits": [
+   "d52a24e5b4ad99d1f754003eb95be6b96d78f4e1"
+  ],
+  "verified_restored": 155,
+  "unverified": 5,
+  "original_digest_before": [
+   "d83d3f3246fbdc7936f6c382f3ea95e6ae8f76e2aec46f6adef1238871a891e3",
+   "1988bd6f3180a6eb1528f5bde6cfe5e18f6f488dd603622e23a9c7f1407021ad",
+   65
+  ],
+  "original_digest_after": [
+   "d83d3f3246fbdc7936f6c382f3ea95e6ae8f76e2aec46f6adef1238871a891e3",
+   "1988bd6f3180a6eb1528f5bde6cfe5e18f6f488dd603622e23a9c7f1407021ad",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 155,
+    "rev_parse_exact": 155,
+    "of": 155,
+    "manifest_commits_reachable": 160,
+    "entries": 160,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 220,
+    "loose_ref_files": 220,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 155,
+    "rev_parse_exact": 155,
+    "of": 155,
+    "manifest_commits_reachable": 160,
+    "entries": 160,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 220,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 155,
+    "rev_parse_exact": 155,
+    "of": 155,
+    "manifest_commits_reachable": 160,
+    "entries": 160,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 220,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/private/checkout-dc4dac16dca28b04/author-preview-c1b8c07c09221a88/vi.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-CONDUCTOR-SOAK.dp2XGt__private__checkout-dc4dac16dca28b04__author-preview-c1b8c07c09221a88__vi.git",
+  "root_commits": [
+   "fe0b045a578c1297734876e94aaa84ab4391d387"
+  ],
+  "verified_restored": 155,
+  "unverified": 4,
+  "original_digest_before": [
+   "5bf9e83a3c742ae8fac249193acd3452e28c5f03a1c62b47e43173017c7e956b",
+   "34da88942a66e6143e3c5b29ad894c56fbbf87fd7199fc221f45743228e02352",
+   65
+  ],
+  "original_digest_after": [
+   "5bf9e83a3c742ae8fac249193acd3452e28c5f03a1c62b47e43173017c7e956b",
+   "34da88942a66e6143e3c5b29ad894c56fbbf87fd7199fc221f45743228e02352",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 155,
+    "rev_parse_exact": 155,
+    "of": 155,
+    "manifest_commits_reachable": 159,
+    "entries": 159,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 220,
+    "loose_ref_files": 220,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 155,
+    "rev_parse_exact": 155,
+    "of": 155,
+    "manifest_commits_reachable": 159,
+    "entries": 159,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 220,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 155,
+    "rev_parse_exact": 155,
+    "of": 155,
+    "manifest_commits_reachable": 159,
+    "entries": 159,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 220,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.22sILT/private/checkout-561c68b46bb0ec16/author-preview-ef7cf4bdf6690fde/fr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-CONDUCTOR-SOAK.22sILT__private__checkout-561c68b46bb0ec16__author-preview-ef7cf4bdf6690fde__fr.git",
+  "root_commits": [
+   "da870447e0882119f8a778e8ccd8e91fc595c1c9"
+  ],
+  "verified_restored": 1019,
+  "unverified": 0,
+  "original_digest_before": [
+   "87bc38f6a7101c33c78555f2785153bd20733d1a1b7d30aa5401001f2e68dae4",
+   "75237e7b72d79e7974f0bc3fe99d788776915970de1653c95fd8048642ba621c",
+   65
+  ],
+  "original_digest_after": [
+   "87bc38f6a7101c33c78555f2785153bd20733d1a1b7d30aa5401001f2e68dae4",
+   "75237e7b72d79e7974f0bc3fe99d788776915970de1653c95fd8048642ba621c",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 1019,
+    "rev_parse_exact": 1019,
+    "of": 1019,
+    "manifest_commits_reachable": 1019,
+    "entries": 1019,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 1084,
+    "loose_ref_files": 1084,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 1019,
+    "rev_parse_exact": 1019,
+    "of": 1019,
+    "manifest_commits_reachable": 1019,
+    "entries": 1019,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 1084,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 1019,
+    "rev_parse_exact": 1019,
+    "of": 1019,
+    "manifest_commits_reachable": 1019,
+    "entries": 1019,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 1084,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.22sILT/private/checkout-561c68b46bb0ec16/author-preview-ef7cf4bdf6690fde/vi.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-CONDUCTOR-SOAK.22sILT__private__checkout-561c68b46bb0ec16__author-preview-ef7cf4bdf6690fde__vi.git",
+  "root_commits": [
+   "1a293ac13ee0d726a4a6763d3062095bd0862daf"
+  ],
+  "verified_restored": 1019,
+  "unverified": 0,
+  "original_digest_before": [
+   "4c0117287092fae697f433a3251b935e24024145e35386f4996d8435da97da5d",
+   "3617a07d891149c10c28329331296d96dac8230f2bf9fc4634f4e532d7892f9f",
+   65
+  ],
+  "original_digest_after": [
+   "4c0117287092fae697f433a3251b935e24024145e35386f4996d8435da97da5d",
+   "3617a07d891149c10c28329331296d96dac8230f2bf9fc4634f4e532d7892f9f",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 1019,
+    "rev_parse_exact": 1019,
+    "of": 1019,
+    "manifest_commits_reachable": 1019,
+    "entries": 1019,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 1084,
+    "loose_ref_files": 1084,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 1019,
+    "rev_parse_exact": 1019,
+    "of": 1019,
+    "manifest_commits_reachable": 1019,
+    "entries": 1019,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 1084,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 1019,
+    "rev_parse_exact": 1019,
+    "of": 1019,
+    "manifest_commits_reachable": 1019,
+    "entries": 1019,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 1084,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/burst-compact-off/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/fr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__burst-compact-off__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__fr.git",
+  "root_commits": [
+   "4c3381678b4cee91508faa4e5ec2ce2ac818cceb"
+  ],
+  "verified_restored": 80,
+  "unverified": 0,
+  "original_digest_before": [
+   "94d558907482708ae91e82f6b4f89cadd9963c33c756cfff0ec2144121959b17",
+   "a9c4abbf95bed9b14cf545d268e5ba586036e6dcc8bf55e342e5b61a344b877d",
+   65
+  ],
+  "original_digest_after": [
+   "94d558907482708ae91e82f6b4f89cadd9963c33c756cfff0ec2144121959b17",
+   "a9c4abbf95bed9b14cf545d268e5ba586036e6dcc8bf55e342e5b61a344b877d",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 145,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/burst-compact-off/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/vi.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__burst-compact-off__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__vi.git",
+  "root_commits": [
+   "6602b9cfcd731539fecaa26b1502327cf52d451e"
+  ],
+  "verified_restored": 80,
+  "unverified": 0,
+  "original_digest_before": [
+   "5e418892adbda5f4743383fc744a49ea40820681adc434a2a4b7fcb7a8ce60d8",
+   "ce8e19a164f8099cd4dc9ca4eb984852b6b9121bffa546fda2e1e085c07eb570",
+   65
+  ],
+  "original_digest_after": [
+   "5e418892adbda5f4743383fc744a49ea40820681adc434a2a4b7fcb7a8ce60d8",
+   "ce8e19a164f8099cd4dc9ca4eb984852b6b9121bffa546fda2e1e085c07eb570",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 145,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/burst-compact-on-background/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/fr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__burst-compact-on-background__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__fr.git",
+  "root_commits": [
+   "71a25b457bfe2766441d90c187f3bb8504c1dc3e"
+  ],
+  "verified_restored": 80,
+  "unverified": 0,
+  "original_digest_before": [
+   "210d401763dc7ea40839d0483fe46f3a60a940f64f45dc15b612317aae26149c",
+   "ae51b2e5d08afc8bdeb1ab9d902727fb50f015e18dd7172437bc8ea7fa9b0680",
+   65
+  ],
+  "original_digest_after": [
+   "210d401763dc7ea40839d0483fe46f3a60a940f64f45dc15b612317aae26149c",
+   "ae51b2e5d08afc8bdeb1ab9d902727fb50f015e18dd7172437bc8ea7fa9b0680",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 145,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/burst-compact-on-background/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/vi.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__burst-compact-on-background__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__vi.git",
+  "root_commits": [
+   "22217b55acfceb892eb870ea62e72e35cc6004ef"
+  ],
+  "verified_restored": 80,
+  "unverified": 0,
+  "original_digest_before": [
+   "108e15ab909ce8349e8c9922c5f5495170556e9d69fe88c743cb2566f6f11cbb",
+   "2ed2a5a3471fdbf9eda7446027b75167947a2769a2ffb0250af2748fc835737e",
+   65
+  ],
+  "original_digest_after": [
+   "108e15ab909ce8349e8c9922c5f5495170556e9d69fe88c743cb2566f6f11cbb",
+   "2ed2a5a3471fdbf9eda7446027b75167947a2769a2ffb0250af2748fc835737e",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 145,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/burst-compact-on-synchronous/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/fr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__burst-compact-on-synchronous__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__fr.git",
+  "root_commits": [
+   "18412f3fe2dcc96d8aff5ddcdc705d96f42854c3"
+  ],
+  "verified_restored": 80,
+  "unverified": 0,
+  "original_digest_before": [
+   "45bb29d179ee081adc61429ec804153b4fc3b4a80c60ba6d845e41c8af6dba93",
+   "3e7ffed74dcb717cdab4a854111340ad964cfa5509a5b140fcd943f5771070ba",
+   65
+  ],
+  "original_digest_after": [
+   "45bb29d179ee081adc61429ec804153b4fc3b4a80c60ba6d845e41c8af6dba93",
+   "3e7ffed74dcb717cdab4a854111340ad964cfa5509a5b140fcd943f5771070ba",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 145,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/burst-compact-on-synchronous/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/vi.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__burst-compact-on-synchronous__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__vi.git",
+  "root_commits": [
+   "cda4d6aa77eb9595c2070177d8372eded59a27e1"
+  ],
+  "verified_restored": 80,
+  "unverified": 0,
+  "original_digest_before": [
+   "04560326c69484af422a348b5e888aa3cb172ba886a5a099ff8f5ba91548e694",
+   "8cd6dd433eeaa86fff52204855e1e5b7c12b7e2314534fd5cbf7f38f0ce8d378",
+   65
+  ],
+  "original_digest_after": [
+   "04560326c69484af422a348b5e888aa3cb172ba886a5a099ff8f5ba91548e694",
+   "8cd6dd433eeaa86fff52204855e1e5b7c12b7e2314534fd5cbf7f38f0ce8d378",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 145,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 80,
+    "rev_parse_exact": 80,
+    "of": 80,
+    "manifest_commits_reachable": 80,
+    "entries": 80,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 145,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/lane-compact-off/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/fr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__lane-compact-off__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__fr.git",
+  "root_commits": [
+   "789acd04b1f13211b18d1af9f0d1367331dff102"
+  ],
+  "verified_restored": 209,
+  "unverified": 0,
+  "original_digest_before": [
+   "48475fd8e1402ea19aa98f686e5db89b71692e50702ed8deecdc0a5756795e4f",
+   "aea593a42efe58bd36dbdbc9954fa7fe1be308e814b500c6cee5bfde0b83a6c4",
+   65
+  ],
+  "original_digest_after": [
+   "48475fd8e1402ea19aa98f686e5db89b71692e50702ed8deecdc0a5756795e4f",
+   "aea593a42efe58bd36dbdbc9954fa7fe1be308e814b500c6cee5bfde0b83a6c4",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 274,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/lane-compact-off/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/vi.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__lane-compact-off__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__vi.git",
+  "root_commits": [
+   "e34e6897556ad8c8c23ada2d18e669d1d9bca7a3"
+  ],
+  "verified_restored": 209,
+  "unverified": 0,
+  "original_digest_before": [
+   "bc4c530cbababba8faac7281098910f1f3def13763daea87b01300ab3afb8678",
+   "10441931cbc4f52db5fdb591d53847265626dd8e8d77d7a3c21f44ac04d0a421",
+   65
+  ],
+  "original_digest_after": [
+   "bc4c530cbababba8faac7281098910f1f3def13763daea87b01300ab3afb8678",
+   "10441931cbc4f52db5fdb591d53847265626dd8e8d77d7a3c21f44ac04d0a421",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 274,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/lane-compact-on/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/fr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__lane-compact-on__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__fr.git",
+  "root_commits": [
+   "9bb277f92fa5f6a4dd4ac4805ac50d4c6950ce17"
+  ],
+  "verified_restored": 209,
+  "unverified": 0,
+  "original_digest_before": [
+   "33ce042b7d4ba597c568401325cf7717672fec035961057eac98747579af166e",
+   "8c07f333c98c81c678b4aacbaea7d9047db46b5fc9504f4afb4b1223459f7def",
+   65
+  ],
+  "original_digest_after": [
+   "33ce042b7d4ba597c568401325cf7717672fec035961057eac98747579af166e",
+   "8c07f333c98c81c678b4aacbaea7d9047db46b5fc9504f4afb4b1223459f7def",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 274,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/lane-compact-on/private/blender-manual-test-5079d5b9c8d3c313/tests-f95ee64853f84230/vi.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__lane-compact-on__private__blender-manual-test-5079d5b9c8d3c313__tests-f95ee64853f84230__vi.git",
+  "root_commits": [
+   "13b36075fd719fae8196a0db250d352f35b8996c"
+  ],
+  "verified_restored": 209,
+  "unverified": 0,
+  "original_digest_before": [
+   "b94fa07fd9f3eaf3d7a67943d7ea9152680a6ca0a6c99deef706d8d6f2e5b948",
+   "4ea869534493c57da6296c78b6f5aa6c8a282b03202a2c2d9c4e85674fc92060",
+   65
+  ],
+  "original_digest_after": [
+   "b94fa07fd9f3eaf3d7a67943d7ea9152680a6ca0a6c99deef706d8d6f2e5b948",
+   "4ea869534493c57da6296c78b6f5aa6c8a282b03202a2c2d9c4e85674fc92060",
+   65
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 274,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after pack-refs --all": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   },
+   "after repack -a -d": {
+    "restored_exact": 209,
+    "rev_parse_exact": 209,
+    "of": 209,
+    "manifest_commits_reachable": 209,
+    "entries": 209,
+    "pre_existing_refs_unchanged": 65,
+    "pre_existing_refs": 65,
+    "total_refs": 274,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": ""
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/partition-auth/run7/interrupt/private/blender-manual-test-5079d5b9c8d3c313/mihr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__partition-auth__run7__interrupt__private__blender-manual-test-5079d5b9c8d3c313__mihr.git",
+  "root_commits": [
+   "18a7531acb167c65ab80cc9b697abf08842033e8",
+   "3ac1edd4308a97ece1be66ad8975b2df7cb64e60",
+   "a2341bf14c65f274b16c94a901c646b7a61682e9",
+   "bd75294c8efc99f9794e03d0717522a6dec8715e",
+   "e8c623302fddb82dd1d1c313a60d7283eff6d970",
+   "e914bd9e3495ba04fe101db497d895d40aec4a11"
+  ],
+  "verified_restored": 6,
+  "unverified": 0,
+  "original_digest_before": [
+   "e54100455f1637eb91f5d8dc43b70b194cf14009c71fca7c1d16aea7e55dfd14",
+   "e094543ff0f4a2754dcf553c95e1ec2fc31274bbf379df7bc1f09c5b22ccfa33",
+   135
+  ],
+  "original_digest_after": [
+   "e54100455f1637eb91f5d8dc43b70b194cf14009c71fca7c1d16aea7e55dfd14",
+   "e094543ff0f4a2754dcf553c95e1ec2fc31274bbf379df7bc1f09c5b22ccfa33",
+   135
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 6,
+    "rev_parse_exact": 6,
+    "of": 6,
+    "manifest_commits_reachable": 6,
+    "entries": 6,
+    "pre_existing_refs_unchanged": 135,
+    "pre_existing_refs": 135,
+    "total_refs": 141,
+    "loose_ref_files": 141,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": "notice: HEAD points to an unborn branch (sources)"
+   },
+   "after pack-refs --all": {
+    "restored_exact": 6,
+    "rev_parse_exact": 6,
+    "of": 6,
+    "manifest_commits_reachable": 6,
+    "entries": 6,
+    "pre_existing_refs_unchanged": 135,
+    "pre_existing_refs": 135,
+    "total_refs": 141,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": "notice: HEAD points to an unborn branch (sources)"
+   },
+   "after repack -a -d": {
+    "restored_exact": 6,
+    "rev_parse_exact": 6,
+    "of": 6,
+    "manifest_commits_reachable": 6,
+    "entries": 6,
+    "pre_existing_refs_unchanged": 135,
+    "pre_existing_refs": 135,
+    "total_refs": 141,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": "notice: HEAD points to an unborn branch (sources)"
+   }
+  }
+ },
+ {
+  "store": "/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/partition-auth/run8/interrupt/private/blender-manual-test-5079d5b9c8d3c313/mihr.git",
+  "copy": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5-inventory/restoration/copies/BLENDER-REDUCED-MANUAL-EVIDENCE__partition-auth__run8__interrupt__private__blender-manual-test-5079d5b9c8d3c313__mihr.git",
+  "root_commits": [
+   "0831f2585919cf2cb571d2f194dd83fdc78c6551",
+   "32d18b16262fb4761d33ee19f8cf6a760ad362b3",
+   "4ef18c09c5cbe1a4756915bc007c7acc1d8a1f97",
+   "55fbcc754b3b39150fc558836b753a1b0e57d923",
+   "83673a6f498258f3a4b0a84df5cbbfda2363e75c",
+   "d4d835d54a4768cd4ebd063e8ddf0c50b03ba552"
+  ],
+  "verified_restored": 6,
+  "unverified": 0,
+  "original_digest_before": [
+   "d1105f459409a6c9631985671e685a3095926ca091da9e5c31b543a0609ba94c",
+   "167cf7ff603bc6f8dbe6894e074245b5fe351b1b6544915ba28016b4de36da53",
+   135
+  ],
+  "original_digest_after": [
+   "d1105f459409a6c9631985671e685a3095926ca091da9e5c31b543a0609ba94c",
+   "167cf7ff603bc6f8dbe6894e074245b5fe351b1b6544915ba28016b4de36da53",
+   135
+  ],
+  "original_unchanged": true,
+  "stages": {
+   "loose": {
+    "restored_exact": 6,
+    "rev_parse_exact": 6,
+    "of": 6,
+    "manifest_commits_reachable": 6,
+    "entries": 6,
+    "pre_existing_refs_unchanged": 135,
+    "pre_existing_refs": 135,
+    "total_refs": 141,
+    "loose_ref_files": 141,
+    "packed_refs_file": false,
+    "fsck_rc": 0,
+    "fsck_output": "notice: HEAD points to an unborn branch (sources)"
+   },
+   "after pack-refs --all": {
+    "restored_exact": 6,
+    "rev_parse_exact": 6,
+    "of": 6,
+    "manifest_commits_reachable": 6,
+    "entries": 6,
+    "pre_existing_refs_unchanged": 135,
+    "pre_existing_refs": 135,
+    "total_refs": 141,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": "notice: HEAD points to an unborn branch (sources)"
+   },
+   "after repack -a -d": {
+    "restored_exact": 6,
+    "rev_parse_exact": 6,
+    "of": 6,
+    "manifest_commits_reachable": 6,
+    "entries": 6,
+    "pre_existing_refs_unchanged": 135,
+    "pre_existing_refs": 135,
+    "total_refs": 141,
+    "loose_ref_files": 0,
+    "packed_refs_file": true,
+    "fsck_rc": 0,
+    "fsck_output": "notice: HEAD points to an unborn branch (sources)"
+   }
+  }
+ }
+]

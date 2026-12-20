@@ -1,0 +1,243 @@
+{
+  "fingerprints": {
+    "client": "acd10eae3d03589803fc85b0bdf47efdc5ed068dfb38c00180d54b54b0dd1b9a",
+    "invocation": "a63f2dfee15fb8e23098ff72119c20936220973bc0d088a0c6325b42b8281d1b",
+    "languages": {
+      "en": {
+        "sphinx_env": "86e0a5bc6135d2078f9791547cb05ce1fb602cfa9aa1bf4aa8a81c569e52a595",
+        "sphinx_html": "519d949bd1c6eab6764a78fb600ee212777ee6084802c8bbe7903d40537cd14b",
+        "translation": "9839b6bced7e6fe2701adac6ab31d67a935c338b083a8492116f5f18ee06c8a7"
+      },
+      "fr": {
+        "sphinx_env": "5f98e802b96fcb07522000d5d31c734283d0592c8104f1a91f0ba8c90d0eb68b",
+        "sphinx_html": "ed0d06c86e7ea01fe7725cbe5ed46868e07f77cc27cace3688ad5c7f777fdabb",
+        "translation": "66fc5dd23bf32a0fee2a437b63a70f9690577f6a819bbb224ab519b489547e3b"
+      },
+      "vi": {
+        "sphinx_env": "2636440cd706986633e561844d9ca7219a0dd6c19d19fb8e4f4b9daedbd9d62b",
+        "sphinx_html": "59b55a6c1de151d16471c9384d34f4b81618db707b22b7c71f30623846ed21af",
+        "translation": "333e99e8e8f4473085e91935a76d4fd44507bbca42ac56e57d8a6ca2e2710a15"
+      }
+    },
+    "post_build": "a9eba9a70fe2e2fd0bb5161cc2947ecbf6ddcfbe4a2dbf17d477324548bf79d4",
+    "runtime": "4e34c79608a4472d0809e04e24bb7f5b51af2c53c1c32c6ce1b63be8d82e9d37"
+  },
+  "inputs": {
+    "available_languages": [
+      "en",
+      "fr",
+      "vi"
+    ],
+    "build_root": ".actual-static-tv5aqmmr",
+    "builder": "html",
+    "check_repeatable": true,
+    "domain": "blender_manual",
+    "environment_git": false,
+    "environment_git_authoritative": false,
+    "jobs": "auto",
+    "languages": [
+      "en",
+      "vi",
+      "fr"
+    ],
+    "live": false,
+    "no_intersphinx": true,
+    "path_for_private_git_livehtml": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5b/livehtml_git_repo",
+    "pilling_repeatable": false,
+    "po_stats": {
+      "en": null,
+      "fr": [
+        1797653248000000000,
+        18364102
+      ],
+      "vi": [
+        1797653248000000000,
+        19621618
+      ]
+    },
+    "server": {
+      "autobuild_base_port": 8081,
+      "delay": 0,
+      "extra_serve_opts": [],
+      "host": "127.0.0.1",
+      "open_browser": false,
+      "port": 18533
+    },
+    "shared_assets": {
+      "copy_new": true,
+      "enabled": true,
+      "link_mode": "auto",
+      "override_root": "",
+      "root": "",
+      "subdirs": [
+        "_images",
+        "_static"
+      ]
+    },
+    "test_mode": true,
+    "translation": {
+      "force_rebuild": false,
+      "no_touch_rst": true,
+      "quiet": false,
+      "verbose": false
+    },
+    "verbose": true
+  },
+  "project_root": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5b/rm",
+  "projections": {
+    "client": {
+      "available_languages": [
+        "en",
+        "fr",
+        "vi"
+      ],
+      "languages": [
+        "en",
+        "vi",
+        "fr"
+      ],
+      "pilling_repeatable": false
+    },
+    "invocation": {
+      "available_languages": [
+        "en",
+        "fr",
+        "vi"
+      ],
+      "build_root": ".actual-static-tv5aqmmr",
+      "builder": "html",
+      "domain": "blender_manual",
+      "languages": [
+        "en",
+        "vi",
+        "fr"
+      ],
+      "locale_root": "tests/locale",
+      "source_dir": "tests/manual"
+    },
+    "languages": {
+      "en": {
+        "sphinx_env": {
+          "gettext_compact": false,
+          "language": "en",
+          "locale_dirs": [
+            "../../.actual-static-tv5aqmmr/.i18n_shards/locale",
+            "../locale/"
+          ]
+        },
+        "sphinx_html": {
+          "html_use_opensearch": "https://docs.blender.org/manual/en/latest",
+          "language": "en"
+        },
+        "translation": {
+          "language": "en",
+          "translated": false
+        }
+      },
+      "fr": {
+        "sphinx_env": {
+          "gettext_compact": false,
+          "language": "fr",
+          "locale_dirs": [
+            "../../.actual-static-tv5aqmmr/.i18n_shards/locale",
+            "../locale/"
+          ]
+        },
+        "sphinx_html": {
+          "html_use_opensearch": "https://docs.blender.org/manual/fr/latest",
+          "language": "fr"
+        },
+        "translation": {
+          "cache_path": ".actual-static-tv5aqmmr/.translation_cache/fr.pkl",
+          "domain": "blender_manual",
+          "force_rebuild": false,
+          "language": "fr",
+          "no_touch_rst": true,
+          "po_path": "tests/locale/fr/LC_MESSAGES/blender_manual.po",
+          "po_stat": {
+            "mtime_ns": 1797653248000000000,
+            "size": 18364102
+          },
+          "shard_lc_dir": ".actual-static-tv5aqmmr/.i18n_shards/locale/fr/LC_MESSAGES",
+          "snapshot_path": ".actual-static-tv5aqmmr/.translation_cache/fr.po.snapshot",
+          "translated": true
+        }
+      },
+      "vi": {
+        "sphinx_env": {
+          "gettext_compact": false,
+          "language": "vi",
+          "locale_dirs": [
+            "../../.actual-static-tv5aqmmr/.i18n_shards/locale",
+            "../locale/"
+          ]
+        },
+        "sphinx_html": {
+          "html_use_opensearch": "https://docs.blender.org/manual/vi/latest",
+          "language": "vi"
+        },
+        "translation": {
+          "cache_path": ".actual-static-tv5aqmmr/.translation_cache/vi.pkl",
+          "domain": "blender_manual",
+          "force_rebuild": false,
+          "language": "vi",
+          "no_touch_rst": true,
+          "po_path": "tests/locale/vi/LC_MESSAGES/blender_manual.po",
+          "po_stat": {
+            "mtime_ns": 1797653248000000000,
+            "size": 19621618
+          },
+          "shard_lc_dir": ".actual-static-tv5aqmmr/.i18n_shards/locale/vi/LC_MESSAGES",
+          "snapshot_path": ".actual-static-tv5aqmmr/.translation_cache/vi.po.snapshot",
+          "translated": true
+        }
+      }
+    },
+    "post_build": {
+      "check_repeatable": true,
+      "repeatable_mismatch_filename": "repeatable_mismatch.txt",
+      "repeatable_po_filename": "repeatable.po",
+      "search_index_filename": "searchindex.pkl.gz",
+      "shared_assets": {
+        "copy_new": true,
+        "enabled": true,
+        "link_mode": "auto",
+        "override_root": "",
+        "root": "",
+        "subdirs": [
+          "_images",
+          "_static"
+        ]
+      }
+    },
+    "runtime": {
+      "extra_watch_dirs": [
+        "build_files"
+      ],
+      "ignore_patterns": [
+        "*/LC_MESSAGES/*.mo",
+        "*/LC_MESSAGES/*.hash",
+        "*/LC_MESSAGES/*.lock",
+        ".actual-static-tv5aqmmr/.i18n_shards/*",
+        ".actual-static-tv5aqmmr/.translation_cache/*"
+      ],
+      "jobs": "auto",
+      "live": false,
+      "no_intersphinx": true,
+      "server": {
+        "autobuild_base_port": 8081,
+        "delay": 0,
+        "extra_serve_opts": [],
+        "host": "127.0.0.1",
+        "open_browser": false,
+        "port": 18533
+      },
+      "translation_logging": {
+        "quiet": false,
+        "verbose": false
+      },
+      "verbose": true
+    }
+  },
+  "schema": 1
+}

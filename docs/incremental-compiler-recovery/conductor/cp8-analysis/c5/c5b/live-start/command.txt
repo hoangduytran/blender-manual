@@ -1,0 +1,1 @@
+BF_MANAGED_BUILD=1 BF_LIVEHTML_MIHR=1 BF_NO_TOUCH_RST=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<probe> /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 -B /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5b/rm/tools/launcher.py liveall --build-root build/tests --langs en,vi,fr --jobs auto --local --no-open --port 18533

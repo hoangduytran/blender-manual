@@ -1,0 +1,92 @@
+# private MIHR home: /Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run36-indexed-page/private/blender-manual-test-5079d5b9c8d3c313
+## ls -laR (home, excluding objects)
+total 0
+drwx------@ 8 hdt  staff  256 Dec 19 02:25 .
+drwx------@ 3 hdt  staff   96 Dec 19 02:25 ..
+-rw-------@ 1 hdt  staff    0 Dec 19 02:25 .mihr.init.lock
+-rw-------@ 1 hdt  staff    0 Dec 19 02:25 .mihr.lock
+-rw-------@ 1 hdt  staff    0 Dec 19 02:25 .mihr.maintenance.lock
+drwx------@ 8 hdt  staff  256 Dec 19 02:26 index
+drwx------@ 7 hdt  staff  224 Dec 19 02:26 mihr.git
+drwx------@ 5 hdt  staff  160 Dec 19 02:26 tests-t2-e546541fbad116f8
+### /Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run36-indexed-page/private/blender-manual-test-5079d5b9c8d3c313/index
+total 48
+drwx------@ 8 hdt  staff   256 Dec 19 02:26 .
+drwx------@ 8 hdt  staff   256 Dec 19 02:25 ..
+-rw-------@ 1 hdt  staff     0 Dec 19 02:25 .en.lock
+-rw-------@ 1 hdt  staff     0 Dec 19 02:25 .fr.lock
+-rw-------@ 1 hdt  staff     0 Dec 19 02:25 .vi.lock
+-rw-r--r--@ 1 hdt  staff  6336 Dec 19 02:26 en
+-rw-r--r--@ 1 hdt  staff  6336 Dec 19 02:26 fr
+-rw-r--r--@ 1 hdt  staff  6336 Dec 19 02:26 vi
+### /Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run36-indexed-page/private/blender-manual-test-5079d5b9c8d3c313/tests-t2-e546541fbad116f8/
+total 0
+drwx------@ 5 hdt  staff  160 Dec 19 02:26 .
+drwx------@ 8 hdt  staff  256 Dec 19 02:25 ..
+-rw-------@ 1 hdt  staff    0 Dec 19 02:25 .en.lock
+-rw-------@ 1 hdt  staff    0 Dec 19 02:25 .fr.lock
+-rw-------@ 1 hdt  staff    0 Dec 19 02:25 .vi.lock
+## mihr.git top
+/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run36-indexed-page/private/blender-manual-test-5079d5b9c8d3c313/mihr.git:
+total 16
+drwx------@ 7 hdt  staff  224 Dec 19 02:26 .
+drwx------@ 8 hdt  staff  256 Dec 19 02:25 ..
+-rw-r--r--@ 1 hdt  staff   24 Dec 19 02:25 HEAD
+-rw-r--r--@ 1 hdt  staff  111 Dec 19 02:25 config
+drwxr-xr-x@ 3 hdt  staff   96 Dec 19 02:26 info
+drwxr-xr-x@ 4 hdt  staff  128 Dec 19 02:26 objects
+drwxr-xr-x@ 7 hdt  staff  224 Dec 19 02:25 refs
+
+/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run36-indexed-page/private/blender-manual-test-5079d5b9c8d3c313/mihr.git/objects:
+total 0
+drwxr-xr-x@ 4 hdt  staff  128 Dec 19 02:26 .
+drwx------@ 7 hdt  staff  224 Dec 19 02:26 ..
+drwxr-xr-x@ 3 hdt  staff   96 Dec 19 02:26 info
+drwxr-xr-x@ 7 hdt  staff  224 Dec 19 02:26 pack
+
+/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run36-indexed-page/private/blender-manual-test-5079d5b9c8d3c313/mihr.git/objects/info:
+total 8
+drwxr-xr-x@ 3 hdt  staff   96 Dec 19 02:26 .
+drwxr-xr-x@ 4 hdt  staff  128 Dec 19 02:26 ..
+-rw-r--r--@ 1 hdt  staff   54 Dec 19 02:26 packs
+
+/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run36-indexed-page/private/blender-manual-test-5079d5b9c8d3c313/mihr.git/objects/pack:
+total 32016
+drwxr-xr-x@ 7 hdt  staff       224 Dec 19 02:26 .
+drwxr-xr-x@ 4 hdt  staff       128 Dec 19 02:26 ..
+-rw-r--r--@ 1 hdt  staff     18836 Dec 19 02:26 multi-pack-index
+-r--r--r--@ 1 hdt  staff     18740 Dec 19 02:26 pack-8577a32b9ae5c1a660dc29ecb643087945f21a7e.idx
+-r--r--r--@ 1 hdt  staff  12676690 Dec 19 02:26 pack-8577a32b9ae5c1a660dc29ecb643087945f21a7e.pack
+-r--r--r--@ 1 hdt  staff      2576 Dec 19 02:26 pack-8577a32b9ae5c1a660dc29ecb643087945f21a7e.rev
+-r--r--r--@ 1 hdt  staff   3670016 Dec 19 02:26 tmp_pack_ifJJgV
+## git count-objects -v
+warning: garbage found: /Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/english/run36-indexed-page/private/blender-manual-test-5079d5b9c8d3c313/mihr.git/objects/pack/tmp_pack_ifJJgV
+count: 0
+size: 0
+in-pack: 631
+packs: 1
+size-pack: 12397
+prune-packable: 0
+garbage: 1
+size-garbage: 3584
+## git for-each-ref
+d66a9e20cf912e9c211acaf486356cd2f98befb8 commit	refs/environment/e546541fbad116f8/en
+a805c1846d5b6bb8439d7f0505383f0d95d665b1 commit	refs/environment/e546541fbad116f8/fr
+933c480199406aba925463ffa2d4066382f8fee8 commit	refs/environment/e546541fbad116f8/vi
+62a4e1350f2602a6c7c733a0704594efd29e6370 commit	refs/sources/observed/en
+93570361c7a9ebbfe3992dc2ae1d4d9be4e5b1c7 commit	refs/sources/observed/fr
+ecceec83cfda32bba20bdd95560f1481392fc1e3 commit	refs/sources/observed/vi
+62a4e1350f2602a6c7c733a0704594efd29e6370 commit	refs/sources/published/e546541fbad116f8/en
+93570361c7a9ebbfe3992dc2ae1d4d9be4e5b1c7 commit	refs/sources/published/e546541fbad116f8/fr
+ecceec83cfda32bba20bdd95560f1481392fc1e3 commit	refs/sources/published/e546541fbad116f8/vi
+## rev-list --count per ref namespace head
+refs/environment/e546541fbad116f8/en 7
+refs/environment/e546541fbad116f8/fr 6
+refs/environment/e546541fbad116f8/vi 6
+refs/sources/observed/en 9
+refs/sources/observed/fr 9
+refs/sources/observed/vi 9
+refs/sources/published/e546541fbad116f8/en 9
+refs/sources/published/e546541fbad116f8/fr 9
+refs/sources/published/e546541fbad116f8/vi 9
+all 46

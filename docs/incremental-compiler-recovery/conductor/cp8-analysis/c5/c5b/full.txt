@@ -1,0 +1,18 @@
+$ cd /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual && $PY -m pytest -q -n 4 -p no:cacheprovider -rf -rs   (HEAD f75f32827 + C5b uncommitted, patch.patch sha256 4a7e1735c6a01329, 2026-12-20T02:05:51Z)
+SKIPPED [1] tests/build_config/test_incremental_matrix.py:118: integration matrix runs real Sphinx builds (~5 min); set BLENDER_MANUAL_BUILD_TESTS=1 to enable
+SKIPPED [1] tests/translations/test_mihr_english_translated.py:235: A re-wrap keeps the words: the index is not replaced
+1527 passed, 2 skipped, 24 warnings, 48 subtests passed in 267.81s (0:04:27)
+
+$ $PY -m pytest --collect-only -q -p no:cacheprovider | tail -1
+1529 tests collected in 1.42s
+
+$ $PY -m pytest -q -p no:cacheprovider tests/architecture
+38 passed in 11.03s
+$ $PY -m pyflakes $(cat files.txt)
+pyflakes exit 0
+$ $PY -B tests/architecture/test_architecture.py (summary lines)
+129 modules, 429 runtime module edges, 325 top-level
+runtime SCC (2): translations.compiler_receipt, translations.pending_invalidations
+runtime SCC (14): ext.i18n_shards, incremental_build.document_removals, incremental_build.tracked_documents, incremental_build.warm_start, livehtml.serving, resources.managed_sphinx_hook, search.index_builder, search.index_searcher, search.resident_index, translations.mihr_authoritative, translations.mihr_multi_proof, translations.mihr_multi_render, translations.render_acknowledgement, translations.smart_mo_compile
+private cross-module uses: 28 (23 distinct names)
+lock translations.private_git::timed_flock: [117]

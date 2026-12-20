@@ -1,0 +1,2640 @@
+[
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.49543",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T03:19:23+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "37111",
+  "marker_pid_now": "not running",
+  "sha256": "e9404fe6bba8555fec409058fbdc787beb52f2357a49dc24c7ae60e6c87c08e2",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.50599",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T03:21:36+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "37252",
+  "marker_pid_now": "not running",
+  "sha256": "51112d8f47803365b6d8f40a601d2a4336f3ac551fa8506e3468b3dd082ea4cd",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.51795",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T03:24:11+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "37504",
+  "marker_pid_now": "not running",
+  "sha256": "b9438c44222b738eedb4636d15b649ce66180768b9abea941c63b62cb8a7f388",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.54067",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T04:29:26+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "50401",
+  "marker_pid_now": "not running",
+  "sha256": "98c57fe9b39b873dd8475ea9862b25db7070471d819ade9279d81defdb440463",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.54508",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T03:29:52+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "37809",
+  "marker_pid_now": "not running",
+  "sha256": "3c2d1d0d4839c3d50e7d31b54321cea38830a8516e37dd5b3c7c5c1657f1ece0",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.55399",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T04:05:24+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "43079",
+  "marker_pid_now": "not running",
+  "sha256": "8ad22ef20e4bd0ef354ea04fb659cd9a8ea1b80ccc1a30aac1bc3714bd7002dd",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.59024",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T03:42:24+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "38762",
+  "marker_pid_now": "not running",
+  "sha256": "7cf2d1ddaf99cb1e648275658d1c7d5aec49f1205e6fb0b03c94b50bc4dd2f86",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.60447",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T04:41:02+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "56221",
+  "marker_pid_now": "not running",
+  "sha256": "b801d6a268100ce5bbc26d7f3e7adef9a2834dbe858c0ca5c8a7d58de4eead9f",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.64175",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T03:51:38+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "40004",
+  "marker_pid_now": "not running",
+  "sha256": "c8ffd9e7200fe83422673a8129884b5add4798ab4c99a4c2fd50b569c5d5f20c",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.serve_docs_reload.65527",
+  "kind": "marker",
+  "size": 5,
+  "mtime": "2026-12-15T03:18:06+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "marker_pid": "37050",
+  "marker_pid_now": "not running",
+  "sha256": "4fe03d2761ccf067c240561514f226b61dd34740aa380269fdf6bc93e3574183",
+  "reason": "serve_docs reload marker left by a warm-benchmark serve_docs run killed without a SIGTERM handler (pre-9f51a7d83); FS-1"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/.manual-warm-benchmark.lock",
+  "kind": "benchmark-lock",
+  "size": 0,
+  "mtime": "2026-12-15T03:18:02+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [],
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "reason": "lock of tests/manual_warm_benchmark.py whose --build-root defaulted to build-managed; FS-3"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build/vi/repeatable.pkl.gz",
+  "kind": "pkz",
+  "size": 827626,
+  "mtime": "2026-12-14T13:05:56+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [
+   "warm-start receipt of build-managed covers vi/ but its inputs (tools/, newest mtime after the receipt) already differ: the receipt cannot match today; build/ has no warm-start receipt"
+  ],
+  "sha256": "2b1d7a550ed55286fbcec9f9746c6db63c2b2bd7b8d14ce3a31028b3bc4ddd96",
+  "reason": "retired REPEAT PKZ pair: no reader or writer since 32710d5d2"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build/vi/repeatable.fingerprint",
+  "kind": "pkz",
+  "size": 65,
+  "mtime": "2026-12-14T13:05:57+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [
+   "warm-start receipt of build-managed covers vi/ but its inputs (tools/, newest mtime after the receipt) already differ: the receipt cannot match today; build/ has no warm-start receipt"
+  ],
+  "sha256": "5e517c7636deac931f00cb70cd5d3246cac0170aee1f97b09e2aa2269826e46b",
+  "reason": "retired REPEAT PKZ pair: no reader or writer since 32710d5d2"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/vi/repeatable.pkl.gz",
+  "kind": "pkz",
+  "size": 827865,
+  "mtime": "2026-12-15T04:42:07+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [
+   "warm-start receipt of build-managed covers vi/ but its inputs (tools/, newest mtime after the receipt) already differ: the receipt cannot match today; build/ has no warm-start receipt"
+  ],
+  "sha256": "cf4b5d158c36bb6da2da448b83b1b23981d204a214f5c4722c7778e794a5acfe",
+  "reason": "retired REPEAT PKZ pair: no reader or writer since 32710d5d2"
+ },
+ {
+  "path": "/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build-managed/vi/repeatable.fingerprint",
+  "kind": "pkz",
+  "size": 65,
+  "mtime": "2026-12-15T04:42:08+0000",
+  "uid": 501,
+  "problems": [],
+  "notes": [
+   "warm-start receipt of build-managed covers vi/ but its inputs (tools/, newest mtime after the receipt) already differ: the receipt cannot match today; build/ has no warm-start receipt"
+  ],
+  "sha256": "63eb600eba5488581e7cf5e702658be2c37949c7c857f83813e061a585a59fda",
+  "reason": "retired REPEAT PKZ pair: no reader or writer since 32710d5d2"
+ },
+ {
+  "path": "/tmp/manual-view-00r81pur",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T22:05:15+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-01ljfq9c",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T14:15:14+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-0gkwqpxm",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:51:11+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-0h7z65gb",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:15:04+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-0i15ed_x",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:26:26+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-1i3d4lat",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:02:09+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-1z5q4t3q",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:27:29+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-211hjeq4",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:29:02+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-21z8ozbi",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:03:40+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-26vh8te2",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:05:10+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-2_y9y610",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:04:04+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-2w2rn1dx",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:02:32+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-3147nuu4",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:11:11+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-3j0mpgna",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:11:27+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-3ph8f0sd",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:12:55+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-3zfqp3v0",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:12:31+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-40xyg22e",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:13:18+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-4u9nvb6d",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:27:09+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-530__huy",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:02:32+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-5kz9zzdi",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:04:05+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-5lozr2ky",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:16:04+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-5q16197x",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:10:39+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-63fe2xhs",
+  "kind": "view-dir",
+  "size": 64,
+  "mtime": "2026-12-18T11:48:50+0000",
+  "uid": 501,
+  "problems": [
+   "contents [] are not exactly the control socket",
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-6rwx4ij9",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:12:00+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-7cyjuzde",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:09:42+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-7i__r6uc",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:50:27+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-7thj7zc1",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:10:12+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-7tvaa502",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:38:31+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-87tsvpfl",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:04:26+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-8ji38lkx",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:07:19+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-8kf8sd9b",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:59:42+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-8qfalpbz",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:23:31+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-8ze_u866",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:14:07+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-9_pajkrn",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:43:07+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-9l32j9t3",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:26:58+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-9t4l780w",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:03:43+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-9w3rz8re",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:04:23+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-9xr1h63i",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:39:21+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-_cxx8nad",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:02:32+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-_fwn6mt1",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:14:35+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-_lbqrmwp",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:40:06+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-_oipu2wj",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:44:42+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-_u6yjlu1",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:04:27+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-_w7k020k",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:26:48+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-_y3y4sp2",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:39:43+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-_yle2gfh",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:22:54+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-a2nu1nob",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:16:23+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-a3gx6c9t",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:23:49+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-a8f0xqst",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:02:59+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-a_7dhoy6",
+  "kind": "view-dir",
+  "size": 64,
+  "mtime": "2026-12-17T02:23:10+0000",
+  "uid": 501,
+  "problems": [
+   "contents [] are not exactly the control socket",
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-aeoyofuh",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:03:41+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-ao95i8w7",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:39:37+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-aqj30sr9",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:24:14+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-bn_8qkfx",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:15:35+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-c1rrklq8",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:42:02+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-cqh0vpqs",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:41:20+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-d0davqs6",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:56:59+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-dupg73dy",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:42:01+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-dy5johqy",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:11:18+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-e4utbh6q",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:05:48+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-ez1aiz_o",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:37:42+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-fgt87iyd",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:12:09+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-fufqzd7i",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:19:07+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-fv0ptifr",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:13:32+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-g0z4adip",
+  "kind": "view-dir",
+  "size": 64,
+  "mtime": "2026-12-17T10:16:28+0000",
+  "uid": 501,
+  "problems": [
+   "contents [] are not exactly the control socket",
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-gagg7iby",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:45:02+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-gifgochu",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:04:47+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-gvs1e40f",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:23:10+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-hetmc2tf",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:18:11+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-hfz81q_v",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:39:16+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-hkmzuavu",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:52:45+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-hqzx06pd",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:40:25+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-hv6sqjde",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:40:34+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-i5045ue6",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:24:35+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-ifv8r7yr",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:02:06+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-ij_meg_1",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:06:37+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-irkvyz7s",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T21:47:19+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-j4lvee8v",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:28:11+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-je_qo9pd",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:37:01+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-jre6f94n",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:27:50+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-jrvzrho9",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:30:38+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-khftaztg",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T22:01:16+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-l0etwzl5",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:09:44+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-lj5gj5ej",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:58:02+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-lmjma036",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:42:21+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-lyez9o5h",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:25:38+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-mccadzud",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:41:41+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-mec5e1j1",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:26:04+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-mjd330xd",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:39:58+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-mk1svvpm",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:26:17+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-ms8kp4ul",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:14:07+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-mxw4d2fa",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:42:41+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-n13cpl2r",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:22:45+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-nhym2o3p",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T21:30:25+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-o3v4kk_0",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:03:19+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-ojauxbt4",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:04:47+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-okhd0iq5",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:23:52+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-owyq153x",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:30:01+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-oyt68ob6",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T23:53:45+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-prvnyyes",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:44:21+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-py96p3em",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:04:30+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-pz_oqp4z",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:02:56+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-q8svqwaj",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:38:54+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-qbj9vhfk",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:13:40+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-qjlz5m19",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:25:09+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-qkcr5gs3",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:28:30+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-qyc44ecj",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:05:25+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-rss5foca",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-20T02:02:02+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-sxmncgn0",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:04:54+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-t6g99f0d",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:25:39+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-tfp1viu0",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:54:48+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-tz492w3w",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:50:43+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-u6_pnp6w",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:27:59+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-u_7gvgbn",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:29:30+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-uda2pivi",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:05:03+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-v0n61lld",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:34:38+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-vsble3hg",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:03:21+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-vuc7jyv5",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T23:52:46+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-vwp_lqrz",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:11:00+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-vxa853w9",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:11:48+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-vylxfp17",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:56:14+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-w3zz5kgd",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:37:16+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-w69imvka",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:40:57+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-wt4nw0_a",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T12:27:30+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-wt9_ubzv",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:13:26+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-x00kl_y0",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-19T11:45:26+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-xjd7r84e",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:51:11+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-xpsjyv71",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:24:55+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-y9x3du57",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:38:05+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-yam5ol2o",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T16:25:15+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-yg51onzx",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:12:30+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-yujvz2ku",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:13:02+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-yw4iill5",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:53:56+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-z9qk2v6t",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:05:15+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-zl85m24k",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T18:02:54+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ },
+ {
+  "path": "/tmp/manual-view-zq4529sa",
+  "kind": "view-dir",
+  "size": 96,
+  "mtime": "2026-12-18T17:06:09+0000",
+  "uid": 501,
+  "problems": [
+   "SKIP: moving a socket across devices deletes the socket node (mv copies then removes; sockets are not copied). The owner forbade deletion; quarantine outside /tmp is on another device."
+  ],
+  "notes": [],
+  "entries": [
+   "control"
+  ],
+  "sha256": {
+   "control": "unix socket node: no content to hash"
+  },
+  "reason": "LiveHTML serving-socket directory (watcher run_live TemporaryDirectory prefix manual-view-, dir /tmp)"
+ }
+]

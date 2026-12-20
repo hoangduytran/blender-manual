@@ -1,0 +1,39 @@
+M1 run_native without no_intersphinx: KILLED (8 failed, 18 passed, 11 subtests passed in 0.70s)
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_cli_only_server_options_stay_out_of_the_sphinx_values
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_local_is_what_makes_them_equal
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_main_resolves_as_the_launcher_does_for_the_default_root
+M2 run_native/main live=True: KILLED (7 failed, 19 passed, 11 subtests passed in 0.65s)
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_local_is_what_makes_them_equal
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_main_resolves_as_the_launcher_does_for_the_default_root
+M3 run_native keeps the caller build_root: KILLED (7 failed, 19 passed, 11 subtests passed in 0.91s)
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_cli_only_server_options_stay_out_of_the_sphinx_values
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_local_is_what_makes_them_equal
+M4 prepare_actual refusal removed: KILLED (1 failed, 20 passed, 16 subtests passed in 0.61s)
+    FAILED tests/resources/test_sphinx_static_assets.py::ActualStaticTests::test_a_configuration_of_another_checkout_is_refused_before_anything_happens
+M5 run_native builder check removed: KILLED (1 failed, 20 passed, 16 subtests passed in 0.63s)
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_a_caller_configuration_of_another_builder_is_refused
+M6 derive language guard removed (outside): KILLED (1 failed, 21 passed, 15 subtests passed in 0.68s)
+M7 main without the policy: KILLED (1 failed, 20 passed, 16 subtests passed in 0.57s)
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_main_resolves_as_the_launcher_does_for_the_default_root
+M8 configure() defined again: KILLED (1 failed, 37 passed in 10.74s)
+    FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+M9 resources imports the launcher again: KILLED (2 failed, 36 passed in 10.43s)
+    FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_a_no_unjustified_cycles
+    FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_b_layers
+M10 qualified retired matching off: KILLED (1 failed, 37 passed in 10.85s)
+    FAILED tests/architecture/test_architecture.py::NegativeControls::test_h_a_qualified_retired_symbol_fails_only_for_its_module
+S1 derive accepts an empty/None language list: KILLED (3 failed, 21 passed, 13 subtests passed in 0.62s)
+S2 derive accepts any override: KILLED (7 failed, 21 passed, 9 subtests passed in 0.76s)
+S6 missing qualified owner not reported: KILLED (1 failed, 37 passed in 10.48s)
+    FAILED tests/architecture/test_architecture.py::NegativeControls::test_h_a_qualified_entry_whose_module_is_gone_fails
+R1 run_managed passes None: KILLED (3 failed, 22 passed in 0.42s)
+    FAILED tests/resources/test_managed_command.py::IntegrationTests::test_dispatch_order_and_no_document_resources
+    FAILED tests/resources/test_managed_command.py::IntegrationTests::test_single_language_build_keeps_the_shared_geometry_record
+    FAILED tests/resources/test_client_configuration_publication.py::test_a_cold_managed_render_publishes_into_the_outputs_it_created
+R2 run_live passes None: KILLED (1 failed, 47 passed, 5 subtests passed in 9.93s)
+    FAILED tests/livehtml/test_watcher.py::LiveResourcePreparationTests::test_run_live_passes_its_resolved_configuration
+R6 no TEST_MODE default in _from_stored_inputs: KILLED (1 failed, 134 passed, 1 skipped, 16 subtests passed in 10.99s)
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_stored_inputs_without_test_mode_stay_production_whatever_the_environment
+R9 every language keyed from English: KILLED (1 failed, 20 passed, 16 subtests passed in 0.66s)
+    FAILED tests/resources/test_sphinx_static_assets.py::ActualStaticTests::test_each_language_is_keyed_by_its_own_sphinx_values
+worktree restored to the patch: True

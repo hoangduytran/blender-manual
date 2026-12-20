@@ -1,0 +1,19 @@
+R1 run_managed passes no config : SURVIVED | 240 passed, 10 subtests passed in 33.13s
+R2 run_live passes no config : SURVIVED | 240 passed, 10 subtests passed in 37.37s
+R3 run_managed passes an online/live derived config : KILLED | 1 failed, 26 passed in 1.86s
+    FAILED tests/resources/test_managed_command.py::IntegrationTests::test_dispatch_order_and_no_document_resources
+R4 refusal moved to just before the runner : KILLED | 1 failed, 60 passed in 3.07s
+    FAILED tests/resources/test_sphinx_static_assets.py::ActualStaticTests::test_a_configuration_of_another_checkout_is_refused_before_anything_happens
+R5 derive overrides ignored (order swapped) : KILLED | 1 failed, 126 passed, 1 skipped in 13.34s
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_a_caller_configuration_of_another_builder_is_refused
+R6 _from_stored_inputs drops TEST_MODE default : SURVIVED | 132 passed, 1 skipped, 5 subtests passed in 13.26s
+R7 derive keeps disk PO stats (re-stat) : SURVIVED | 132 passed, 1 skipped, 5 subtests passed in 12.57s
+R8 run_native keeps caller languages : KILLED | 1 failed, 132 passed, 1 skipped, 4 subtests passed in 12.71s
+R9 prepare_actual values from English only : SURVIVED | 132 passed, 1 skipped, 5 subtests passed in 12.36s
+R10 module_reads drops getattr keys : KILLED | 1 failed, 23 passed in 11.93s
+    FAILED tests/architecture/test_architecture.py::NegativeControls::test_c_a_new_private_import_fails
+R11 check h ignores imports of the qualified name (edges) : KILLED | 1 failed, 31 passed in 14.94s
+    FAILED tests/architecture/test_architecture.py::NegativeControls::test_h_a_qualified_retired_symbol_fails_only_for_its_module
+R12 main live=True : KILLED | 1 failed, 130 passed, 1 skipped in 12.85s
+    FAILED tests/resources/test_sphinx_static_assets.py::ScratchConfigurationEquivalenceTests::test_main_resolves_as_the_launcher_does_for_the_default_root
+restored: 8 modified files

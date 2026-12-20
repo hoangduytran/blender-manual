@@ -1,0 +1,4 @@
+$ $PY -m pyflakes <files.txt>
+exit 0
+$ py_compile (production)
+ok

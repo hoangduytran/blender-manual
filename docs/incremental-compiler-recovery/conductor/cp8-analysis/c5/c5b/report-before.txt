@@ -1,0 +1,5 @@
+129 modules, 431 runtime module edges, 326 top-level
+runtime SCC (2): translations.compiler_receipt, translations.pending_invalidations
+runtime SCC (14): ext.i18n_shards, incremental_build.document_removals, incremental_build.tracked_documents, incremental_build.warm_start, livehtml.serving, resources.managed_sphinx_hook, search.index_builder, search.index_searcher, search.resident_index, translations.mihr_authoritative, translations.mihr_multi_proof, translations.mihr_multi_render, translations.render_acknowledgement, translations.smart_mo_compile
+runtime SCC (4): launcher, livehtml.watcher, resources.managed_command, resources.sphinx_static_assets
+private cross-module uses: 29 (24 distinct names)

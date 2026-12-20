@@ -1,0 +1,72 @@
+CP8 C5b: no CLI re-resolution inside resources; SCC-4 gone (cycle edge C10)
+
+resources.sphinx_static_assets.configure() re-parsed a launcher command line
+(build --langs ... --build-root ... --local) through launcher._parse/resolve/
+PROJECT_ROOT inside a resource module: the edge resources -> launcher that
+closed SCC-4 (launcher, watcher, managed_command, sphinx_static_assets).
+
+- prepare_actual(repo, languages, config, ...) and run_native(..., config)
+  take the configuration their callers resolved (run_live, run_managed, the
+  standalone main). The per-language Sphinx values both callers computed
+  identically are now computed once in prepare_actual.
+- The worker's configuration for the scratch root comes from the
+  configuration owner: MultiLanguageBuildConfig.derive(**overrides) rebuilds
+  the record from its stored inputs, reading no CLI or environment. It takes
+  plain stored-input values only (option records, the resolution's captures
+  and unknown names are refused) and a non-empty subset of the caller's
+  languages. from_json and derive share one stored-inputs conversion.
+- BUILD_LOCAL (live=False, no_intersphinx=True: what `build --local`
+  resolved) is the one policy of run_native (scratch root) and main()
+  (default managed root, resolved once with from_environment).
+- The wrong-repository refusal has one owner, prepare_actual: its first
+  check, before anything is read or written (WRONG_REPOSITORY). run_native
+  keeps only the HTML-builder check; derive sets the rest.
+- Architecture: removed ALLOWED_FEEDBACK_EDGES[sphinx_static_assets ->
+  launcher], LAYER_BASELINE[same], PRIVATE_BASELINE[_parse], the five SCC-4
+  CYCLE_EDGES; ceilings 6/30/4/24 -> 5/25/3/23. Check h accepts a qualified
+  key module::name (configure is retired in sphinx_static_assets only, a
+  generic name elsewhere) and fails when the named module is gone; floor
+  14 -> 15. A read through a computed receiver (importlib.import_module(...)
+  .configure) is listed as not detectable.
+- Measured: runtime SCCs [2, 14, 4] -> [2, 14]; runtime edges 431 -> 429.
+  Production +87/-39 (build_config +40, sphinx_static_assets +9,
+  managed_command 0, watcher -1); whole change +409/-80.
+- Known, harmless: the worker's scratch snapshot carries the caller's
+  CLI-only server/jobs values (runtime only; the worker reads only the
+  Sphinx values, which are identical).
+
+Tests: worker-configuration equivalence with the launcher's `build --local`
+resolution (Sphinx values and the snapshot the worker reads), --local
+sensitivity control, CLI-only server options, main(), derive's contract
+(language list, plain inputs, TEST_MODE default), builder refusal,
+prepare_actual's wrong-repository refusal, per-language Sphinx-value keys,
+callers pass their resolved configuration (run_managed, run_live),
+architecture plants (qualified retired symbol, missing qualified owner,
+resources importing the launcher). Mutants 17/17 killed in a disposable
+worktree. A real cold liveall start (en, vi, fr; Reduced Manual copy)
+resolved once, ran prepare_actual once with the session's configuration,
+and each native worker read that configuration derived for its scratch
+root. Independent review: accept after fixes, S1-S6 fixed.
+
+Retirement assessment (pre-commit-review §3a):
+Introduced: MultiLanguageBuildConfig.derive; prepare_actual's refusal of a
+  configuration of another checkout (WRONG_REPOSITORY); BUILD_LOCAL; config
+  parameter of prepare_actual/run_native; qualified RETIRED_SYMBOLS key
+  module::name.
+Superseded: sphinx_static_assets.configure; prepare_actual's values
+  parameter and its configure() fallback.
+Removed: configure(); the sphinx_static_assets -> launcher import and _parse
+  use; the common.launcher_command import; four baselines and five SCC-4
+  cycle edges; three unused test imports; the stale "only constructor
+  path" sentence of from_inputs.
+Remains, and why: run_native's HTML-builder check (the builder is the
+  caller's; derive sets the rest); main() resolves once (standalone entry
+  point).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; configure() had no direct
+  test; equivalence, contract, refusal and architecture tests added.
+Unnecessary complexity or duplication: none; the duplicated values
+  expression of both callers and the duplicated build --local policy are
+  gone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

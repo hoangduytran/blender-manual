@@ -1,0 +1,152 @@
+{
+ "session_snapshot": ".build_config.ca09a9446195.json",
+ "session_fingerprint": "ca09a9446195873b204beb52f3b16b78d2b55bda4ce7031bc99831b3bc9dde8b",
+ "prepare_actual_received": "ca09a9446195873b204beb52f3b16b78d2b55bda4ce7031bc99831b3bc9dde8b",
+ "received_is_session": true,
+ "workers": {
+  "en": {
+   "read": ".build_config.a63f2dfee15f.json",
+   "scratch": ".actual-static-tv5aqmmr",
+   "equals_session_derivation": true,
+   "inputs_differing_from_session": [
+    "build_root",
+    "live"
+   ],
+   "sphinx_values_differing_from_session": {
+    "en": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-tv5aqmmr/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    },
+    "vi": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-tv5aqmmr/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    },
+    "fr": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-tv5aqmmr/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    }
+   },
+   "po_stats_equal_session": true
+  },
+  "vi": {
+   "read": ".build_config.ba740f2b4731.json",
+   "scratch": ".actual-static-oyrgpw3d",
+   "equals_session_derivation": true,
+   "inputs_differing_from_session": [
+    "build_root",
+    "live"
+   ],
+   "sphinx_values_differing_from_session": {
+    "en": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-oyrgpw3d/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    },
+    "vi": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-oyrgpw3d/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    },
+    "fr": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-oyrgpw3d/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    }
+   },
+   "po_stats_equal_session": true
+  },
+  "fr": {
+   "read": ".build_config.0726dadf2812.json",
+   "scratch": ".actual-static-bbh1ub5k",
+   "equals_session_derivation": true,
+   "inputs_differing_from_session": [
+    "build_root",
+    "live"
+   ],
+   "sphinx_values_differing_from_session": {
+    "en": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-bbh1ub5k/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    },
+    "vi": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-bbh1ub5k/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    },
+    "fr": {
+     "locale_dirs": [
+      [
+       "../../build/tests/.i18n_shards/locale",
+       "../locale/"
+      ],
+      [
+       "../../.actual-static-bbh1ub5k/.i18n_shards/locale",
+       "../locale/"
+      ]
+     ]
+    }
+   },
+   "po_stats_equal_session": true
+  }
+ }
+}

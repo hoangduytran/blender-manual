@@ -1,0 +1,40 @@
+{
+ "startup_seconds": 26.74,
+ "pages": {
+  "/en/index.html": [
+   200,
+   44499
+  ],
+  "/en/getting_started/index.html": [
+   404,
+   0
+  ],
+  "/vi/index.html": [
+   200,
+   46200
+  ],
+  "/vi/getting_started/index.html": [
+   404,
+   0
+  ],
+  "/fr/index.html": [
+   200,
+   44989
+  ],
+  "/fr/getting_started/index.html": [
+   404,
+   0
+  ]
+ },
+ "session_snapshots": [
+  ".build_config.ca09a9446195.json"
+ ],
+ "stop": {
+  "launcher_stop_rc": 0,
+  "liveall_exit": 0,
+  "seconds": 0.42
+ },
+ "stray_processes": [
+  "18841 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5b/live-start/live_start.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5b/rm /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5b/live-start 18533"
+ ]
+}
