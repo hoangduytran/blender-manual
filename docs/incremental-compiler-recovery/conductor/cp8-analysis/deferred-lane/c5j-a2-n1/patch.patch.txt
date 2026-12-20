@@ -1,0 +1,93 @@
+diff --git a/tests/architecture/test_profile_patch_targets.py b/tests/architecture/test_profile_patch_targets.py
+index 4c381a167..02880c9d9 100644
+--- a/tests/architecture/test_profile_patch_targets.py
++++ b/tests/architecture/test_profile_patch_targets.py
+@@ -66,7 +66,33 @@ def _ends_with(node) -> tuple[str, ...] | None:
+ 
+ 
+ def _is_project(suffix: str) -> bool:
+-    return suffix.startswith(PROJECT_PREFIXES) or suffix.split('/')[1] in TOOL_PACKAGES
++    parts = suffix.split('/')
++    return suffix.startswith(PROJECT_PREFIXES) or (len(parts) > 1 and parts[1] in TOOL_PACKAGES)
++
++
++def _at(node) -> tuple[int, int]:
++    return node.lineno, node.col_offset
++
++
++def _project_file_sites(tree) -> dict[tuple[int, int], str]:
++    """Where the profiler names a project ``.py`` file to match a running function's file: position -> source.
++
++    A ``<name>.endswith(...)`` test on a variable, and a table whose values start with a suffix. A test on a
++    computed value (``str(arg).endswith(...)`` over a command's arguments) matches a command, not a function.
++    """
++    def names_project_file(suffixes):
++        return bool(suffixes) and any(_is_project(s) and s.endswith('.py') for s in suffixes)
++
++    sites = {}
++    for node in ast.walk(tree):
++        is_variable_test = (_ends_with(node) is not None and isinstance(node.func.value, ast.Name)
++                            and names_project_file(_ends_with(node)))
++        is_table = isinstance(node, ast.Dict) and any(
++            isinstance(value, ast.Tuple) and value.elts and names_project_file(_strings(value.elts[0]))
++            for value in node.values)
++        if is_variable_test or is_table:
++            sites[_at(node)] = ast.unparse(node)[:100]
++    return sites
+ 
+ 
+ def _comparison(node, kinds) -> tuple[str, tuple[str, ...]] | None:
+@@ -102,12 +128,19 @@ def _table_kinds(tree, tables, kinds) -> dict[str, str]:
+ 
+ def _targets(profiler: str) -> list[Target]:
+     """Every name the profiler compares against a code object's name, with its kind and accepted files."""
++    return _scan(profiler)[0]
++
++
++def _scan(profiler: str) -> tuple[list[Target], set[tuple[int, int]], dict[tuple[int, int], str]]:
++    """(targets, the positions of the file tests and tables they were read from, every project-file site)."""
+     tree = ast.parse((ROOT / profiler).read_text(encoding='utf-8'))
++    read = set()
+     kinds = {name: value.attr for name, value in _assigned(
+         tree, lambda value: isinstance(value, ast.Attribute) and value.attr in (QUALIFIED, PLAIN)).items()}
+     tables = _assigned(tree, lambda value: isinstance(value, ast.Dict))
+     found = []
+     for table, kind in _table_kinds(tree, tables, kinds).items():
++        read.add(_at(tables[table]))
+         for key, value in zip(tables[table].keys, tables[table].values):
+             suffix = _strings(value.elts[0]) if isinstance(value, ast.Tuple) and value.elts else None
+             if suffix and _is_project(suffix[0]):
+@@ -118,10 +151,11 @@ def _targets(profiler: str) -> list[Target]:
+         if not (isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And)):
+             continue
+         matches = [match for value in node.values if (match := _comparison(value, kinds))]
+-        suffixes = [suffix for value in node.values if (suffix := _ends_with(value))]
+-        if len(matches) == 1 and len(suffixes) == 1 and any(map(_is_project, suffixes[0])):
+-            found.extend(Target(name, matches[0][0], suffixes[0], node.lineno) for name in matches[0][1])
+-    return found
++        tests = [value for value in node.values if _ends_with(value)]
++        if len(matches) == 1 and len(tests) == 1 and any(map(_is_project, _ends_with(tests[0]))):
++            read.add(_at(tests[0]))
++            found.extend(Target(name, matches[0][0], _ends_with(tests[0]), node.lineno) for name in matches[0][1])
++    return found, read, _project_file_sites(tree)
+ 
+ 
+ def _defined(path: Path) -> dict[str, set[str]]:
+@@ -185,6 +219,17 @@ def test_every_target_of_the_profiler_resolves(profiler):
+     assert _unresolved(targets) == []
+ 
+ 
++@pytest.mark.parametrize('profiler', PROFILERS)
++def test_every_project_file_the_profiler_names_is_read(profiler):
++    """Completeness (C5J-A2-N1): a file test or table in a shape this reader does not know is reported, not skipped.
++
++    For example ``function == 'f' and (filename.endswith(a) or filename.endswith(b))``.
++    """
++    _, read, sites = _scan(profiler)
++    assert sites, f'{profiler}: no project file named; the profiler changed shape'
++    assert {at: source for at, source in sites.items() if at not in read} == {}
++
++
+ def test_each_profiler_is_read_with_its_own_name_semantics():
+     """The phase profiler compares co_qualname, the read audit co_name; tables and inline tests are both read."""
+     phase, audit = (_targets(profiler) for profiler in PROFILERS)

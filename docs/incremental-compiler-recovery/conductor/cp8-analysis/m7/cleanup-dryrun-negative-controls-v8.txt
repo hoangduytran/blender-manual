@@ -1,0 +1,8 @@
+# v8 negative controls: driver.v7.py on the new scenarios (expected FAIL)
+$ M7_DRIVER=driver.v7.py M7_SCENARIOS='double_stop leftover' /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -I cleanup_dryrun.py   # 2026-12-20T20:50:56Z, driver.v7.py sha256 ad10cf0d8dfa5f34f5a753c5200683dc05e144426082785c8986f714ee5df65f
+double_stop     exit=143 seconds=1.6 catalogue_restored=True leftover_pids=[] group_SIGINTs=2 escalation_timers=2 driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+leftover        exit=143 seconds=2.2 catalogue_restored=True leftover_pids=[] LEFTOVER_lists_orphan_by_cwd=False next_start_exit=0 refused=False driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+SOME FAILED
+exit 1

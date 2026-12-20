@@ -1,0 +1,65 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/batch3.zsh
+21:16  up 8 days, 10:43, 7 users, load averages: 2.41 3.40 3.64
+########## c5j-a2-n1
+## focused
+67 passed in 27.22s
+## collect
+1804 tests collected in 1.75s
+## NC1 an inline file test inside an 'or' (a shape the reader skips): completeness must fail
+FAILED tests/architecture/test_profile_patch_targets.py::test_every_project_file_the_profiler_names_is_read[tests/manual_read_audit/sitecustomize.py]
+FAILED tests/architecture/test_profile_patch_targets.py::test_each_profiler_is_read_with_its_own_name_semantics
+2 failed, 5 passed in 1.23s
+## NC2 a table of project files that is never looked up: completeness must fail
+FAILED tests/architecture/test_profile_patch_targets.py::test_every_project_file_the_profiler_names_is_read[tests/manual_phase_profile/sitecustomize.py]
+1 failed, 6 passed in 0.71s
+ M tests/architecture/test_profile_patch_targets.py
+########## c6e-n5
+## focused: the fresh-interpreter tests under -n 4
+56 passed, 1 skipped in 10.92s
+## collect
+1802 tests collected in 1.53s
+## N1 the offending test deselected (-k plain): the run goes on
+1 passed, 1 deselected in 0.20s
+pytest exit 0
+## N2 the offending test selected: refused
+ERROR: fresh_interpreter cannot be combined with xfail (the outcome would be judged twice): tests/translations/test_zz_c6e_n5_control.py::test_marked_and_xfail
+no tests ran in 0.11s
+pytest exit 4
+## NC the check back before deselection (modifyitems): N1 must be refused again
+1
+ERROR: fresh_interpreter cannot be combined with xfail (the outcome would be judged twice): tests/translations/test_zz_c6e_n5_control.py::test_marked_and_xfail
+no tests ran in 0.11s
+pytest exit 4
+ M tests/fresh_interpreter.py
+########## m11-f1-warn (stacked on m11-f1 r2)
+## focused
+50 passed in 0.74s
+## watcher and architecture
+119 passed, 5 subtests passed in 11.45s
+## collect
+1808 tests collected in 1.51s
+## E2E unmanaged liveall with environment Git and MIHR: refused first, no warning
+launcher: Private environment Git requires managed LiveHTML (BF_MANAGED_BUILD=1)
+[run_bounded] exit 2
+files under the build root: 0
+## NC1 the warning removed: the warning test must fail
+1
+FAILED tests/resources/test_managed_command.py::IntegrationTests::test_an_unmanaged_live_session_warns_once_of_the_switches_it_ignores
+1 failed, 2 passed, 17 deselected in 0.38s
+## NC2 a switch dropped from MANAGED_SESSION_SWITCHES: the pin and the warning test must fail
+1
+FAILED tests/resources/test_managed_command.py::IntegrationTests::test_an_unmanaged_live_session_warns_once_of_the_switches_it_ignores
+FAILED tests/resources/test_managed_command.py::IntegrationTests::test_every_livehtml_switch_is_refused_or_warned_when_unmanaged
+2 failed, 1 passed, 17 deselected in 0.40s
+## NC3 stop warned too: the no-warning test must fail
+2
+FAILED tests/resources/test_managed_command.py::IntegrationTests::test_no_warning_without_the_switches_when_managed_or_for_stop
+1 failed, 19 deselected in 0.19s
+ M tests/build_config/test_managed_build_options.py
+ M tests/resources/test_managed_command.py
+ M tools/common/build_config.py
+ M tools/launcher.py
+ M tools/livehtml/watcher.py
+exit 0
+21:17  up 8 days, 10:44, 7 users, load averages: 3.86 3.63 3.71

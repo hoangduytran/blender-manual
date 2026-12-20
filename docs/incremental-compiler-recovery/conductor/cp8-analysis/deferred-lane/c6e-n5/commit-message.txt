@@ -1,0 +1,23 @@
+CP8 C6E-N5: the fresh-interpreter xfail refusal looks only at the tests that will run
+
+tests/fresh_interpreter.py refuses a test marked both fresh_interpreter and
+xfail, because the new interpreter's outcome would be judged a second time by
+the parent's marker. The check ran in pytest_collection_modifyitems, before
+deselection, so one such test stopped every run, even one that deselected it.
+It now runs in pytest_collection_finish, over session.items, the final
+selection. The message and the usage exit status are unchanged. A failure in
+the test's own setup was not used: its xfail marker would report it as XFAIL.
+
+Controls: with the offending test deselected (-k) the run goes on; selected,
+it is refused with exit 4; with the check moved back before deselection, the
+deselected run is refused again.
+
+Introduced: none
+Superseded: the refusal in pytest_collection_modifyitems (now pytest_collection_finish)
+Removed: none
+Remains, and why: the refusal itself (a marked test's xfail would still be judged twice)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; the marked tests run as before
+Unnecessary complexity or duplication: none
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

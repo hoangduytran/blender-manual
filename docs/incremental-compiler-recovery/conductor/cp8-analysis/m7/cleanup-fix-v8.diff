@@ -1,0 +1,109 @@
+--- driver.v7.py	2026-12-20 20:31:30
++++ driver.py	2026-12-20 20:49:43
+@@ -10,9 +10,15 @@
+ to SIGKILL after KILL_AFTER_S (longer than the soak's own bounded stop, 120 + 30 s). A signal while a child is starting
+ (between fork and the `child` assignment) is only recorded; call() then signals the new group itself. The main thread
+ reaps the child through Popen.wait() as usual, cancels the timer and raises SystemExit; main()'s `finally` restores the
+-pristine catalogues of the three m7 clones whatever the exit path, and logs any process still naming an m7 clone.
++pristine catalogues of the three m7 clones whatever the exit path. A stop signals the group at most once (v8).
++Leftovers (v8): after the restore, any process whose command line names an m7 clone or whose working directory lies in
++one is written to D/LEFTOVER and logged, never signalled; the driver then exits LEFTOVER_EXIT (99), and every later
++start refuses with REFUSED_EXIT (98) until a person has checked those processes and moved LEFTOVER away. Detection
++covers command lines (pgrep -f) and working directories (lsof -d cwd); a process with neither (relative arguments and a
++cwd elsewhere) is not seen.
+ After the first stop, further Ctrl-C/SIGTERM/SIGHUP are ignored; only SIGKILL forces an exit (and skips the restore:
+-run the catalogue check then). Touches nothing outside S/cp8/m7.
++run the catalogue check then). SIGHUP is handled only if not inherited as ignored (nohup is respected, v8).
++Touches nothing outside S/cp8/m7.
+ """
+ import json
+ import os
+@@ -110,8 +116,11 @@
+ 
+ 
+ def stop_group(proc):
+-    """Ask *proc*'s group to stop with SIGINT and arm the SIGKILL escalation."""
++    """Ask *proc*'s group to stop with SIGINT and arm the SIGKILL escalation. Idempotent (review V7-S1): the handler and
++    call() may both reach here for the same stop; a second SIGINT could interrupt the soak's own cleanup."""
+     global escalation
++    if escalation is not None:
++        return
+     signal_group(proc, STOP_SIGNAL_TO_GROUP)
+     escalation = threading.Timer(KILL_AFTER_S, signal_group, (proc, signal.SIGKILL))
+     escalation.daemon = True
+@@ -160,10 +169,31 @@
+     return rc
+ 
+ 
++LEFTOVER_EXIT = 99           # leftovers seen after the restore (review V7-S2)
++REFUSED_EXIT = 98            # start refused because D/LEFTOVER exists
++
++
+ def leftover_processes():
+-    """Processes whose command line still names an m7 clone (review B1(e)); logged, never signalled."""
+-    out = subprocess.run(['pgrep', '-fl', f'{D}/rm-'], capture_output=True, text=True).stdout.strip()
+-    return out.splitlines() if out else []
++    """Processes that still name an m7 clone in their command line (pgrep -f) or have their working directory in one
++    (lsof -d cwd); review B1(e), V7-S2. Logged and recorded, never signalled. Excludes this driver itself."""
++    prefix = f'{D}/rm-'
++    found = {}
++    out = subprocess.run(['pgrep', '-fl', prefix], capture_output=True, text=True).stdout
++    for line in out.splitlines():
++        pid, _, cmd = line.partition(' ')
++        found[pid] = f'pid {pid} cmdline: {cmd}'
++    out = subprocess.run(['lsof', '-n', '-d', 'cwd', '-Fpcn'], capture_output=True, text=True).stdout
++    pid = cmd = None
++    for line in out.splitlines():
++        tag, value = line[:1], line[1:]
++        if tag == 'p':
++            pid, cmd = value, ''
++        elif tag == 'c':
++            cmd = value
++        elif tag == 'n' and pid and value.startswith(prefix):
++            found.setdefault(pid, f'pid {pid} cwd: {value} ({cmd})')
++    found.pop(str(os.getpid()), None)
++    return sorted(found.values())
+ 
+ 
+ def log(msg):
+@@ -294,9 +324,18 @@
+ 
+ 
+ def main():
++    if (D / 'LEFTOVER').exists():   # review V7-S2: never start over processes a previous stop could not end
++        print(f'refused: {D / "LEFTOVER"} exists; check the processes it lists, then move it away',
++              file=sys.stderr, flush=True)
++        log(f'start refused: {D / "LEFTOVER"} exists')
++        raise SystemExit(REFUSED_EXIT)
+     # Installing handlers also gives every child SIGINT at its default disposition (a caught signal resets on exec),
+-    # even when the driver itself was started with SIGINT ignored (a background shell job).
+-    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
++    # even when the driver itself was started with SIGINT ignored (a background shell job). SIGHUP only if it was not
++    # inherited as ignored, so an operator's nohup keeps its meaning (review V7-N1).
++    handled = [signal.SIGTERM, signal.SIGINT]
++    if signal.getsignal(signal.SIGHUP) is not signal.SIG_IGN:
++        handled.append(signal.SIGHUP)
++    for sig in handled:
+         signal.signal(sig, cleanup)
+     try:
+         run_phase(sys.argv[1])
+@@ -307,13 +346,17 @@
+         raise
+     finally:
+         try:
+-            for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
++            for sig in handled:
+                 signal.signal(sig, signal.SIG_IGN)      # nothing may interrupt the restore
+         finally:
+             restore_pristine()                          # runs even if a signal lands before the SIG_IGN (review S2)
+             left = leftover_processes()
+             if left:
+-                log(f'WARNING: processes still naming an m7 clone after the stop: {left}')
++                (D / 'LEFTOVER').write_text(time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()) + ' after '
++                                            + (f'stop by {signal.Signals(stop_signal).name}' if stop_signal else
++                                               'the run') + '\n' + '\n'.join(left) + '\n')
++                log(f'LEFTOVER: processes still in an m7 clone after the restore (not signalled): {left}')
++                raise SystemExit(LEFTOVER_EXIT)
+ 
+ 
+ def run_phase(phase):

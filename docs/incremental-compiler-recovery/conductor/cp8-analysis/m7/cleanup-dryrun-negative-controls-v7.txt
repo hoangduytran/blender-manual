@@ -1,0 +1,55 @@
+# Negative controls on the pre-fix drivers (cleanup_dryrun.py sha256 4601e2a5581b65065e632df3ada7e6076d15a9940c4a87a823952f5096d7d8b5)
+
+## v6 (driver.v6.py sha256 dfe32c8aab4418e127db45fab800fe1e1825e9c6bd6212340229c4abd121efa2): soak_shaped (review B1), starting_window (review S1)
+$ M7_DRIVER=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/driver.v6.py M7_SCENARIOS='soak_shaped starting_window' /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -I cleanup_dryrun.py   # 2026-12-20T20:34:40Z
+soak_shaped     exit=143 seconds=2.1 catalogue_restored=True leftover_pids=['9218'] soak_finally_ran=False detached_child_alive=True driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+starting_window exit=143 seconds=0.1 catalogue_restored=True leftover_pids=['9326', '9328', '9329', '9330'] soak_finally_ran=False detached_child_alive=True driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+SOME FAILED
+exit 1
+
+## v5 (driver.v5-pre-cleanup-fix.py sha256 94e3b1201d1b0daf3e7fb472c5180ffe8a8ecc6381733c591f143b8acf3fbba1): trap_exits (the incident)
+$ M7_DRIVER=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/driver.v5-pre-cleanup-fix.py M7_SCENARIOS=trap_exits /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -I cleanup_dryrun.py   # 2026-12-20T20:34:43Z
+trap_exits      exit=1 seconds=122.1 catalogue_restored=True leftover_pids=[] driver_traceback=True -> FAIL
+   stderr: restore: warn vi
+   Traceback (most recent call last):
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/driver.v5-pre-cleanup-fix.py", line 90, in cleanup
+       child.wait(120)
+       ~~~~~~~~~~^^^^^
+     File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 1279, in wait
+       return self._wait(timeout=timeout)
+              ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+     File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 2076, in _wait
+       raise TimeoutExpired(self.args, timeout)
+   subprocess.TimeoutExpired: Command '['zsh', '-c', 'trap "exit 143" TERM; trap "exit 130" INT; /bin/sleep 300']' timed out after 120 seconds
+   
+   During handling of the above exception, another exception occurred:
+   
+   Traceback (most recent call last):
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/cleanup_dryrun.py", line 155, in <module>
+       main()
+       ~~~~^^
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/cleanup_dryrun.py", line 102, in main
+       scenario(sys.argv[1], Path(sys.argv[2]))
+       ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/cleanup_dryrun.py", line 67, in scenario
+       d.call(CHILDREN[name])
+       ~~~~~~^^^^^^^^^^^^^^^^
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/driver.v5-pre-cleanup-fix.py", line 100, in call
+       rc = child.wait()
+     File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 1279, in wait
+       return self._wait(timeout=timeout)
+              ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+     File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 2084, in _wait
+       (pid, sts) = self._try_wait(0)
+                    ~~~~~~~~~~~~~~^^^
+     File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 2042, in _try_wait
+       (pid, sts) = os.waitpid(self.pid, wait_flags)
+                    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/driver.v5-pre-cleanup-fix.py", line 92, in cleanup
+       os.killpg(child.pid, signal.SIGKILL)
+       ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   PermissionError: [Errno 1] Operation not permitted
+SOME FAILED
+exit 1

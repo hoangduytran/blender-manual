@@ -1,0 +1,125 @@
+--- cleanup_dryrun.v7.py	2026-12-20 20:33:53
++++ cleanup_dryrun.py	2026-12-20 20:50:12
+@@ -54,7 +54,7 @@
+     d = load_driver(tmp)
+     signal.signal(signal.SIGTERM, d.cleanup)
+     signal.signal(signal.SIGINT, d.cleanup)
+-    if name not in ('zombie_group', 'starting_window'):   # these deliver their stop themselves
++    if name not in ('zombie_group', 'starting_window', 'double_stop', 'refused'):   # these deliver their stop themselves
+         threading.Timer(2, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
+     marker = str(tmp / 'soak-marker')
+     if name == 'main_real':        # review S3: the real driver.main(), with a stub phase that runs the soak-shaped tree
+@@ -62,6 +62,21 @@
+         d.run_phase = lambda phase: (d.call(soak_shaped(marker)), print('NOT STOPPED'))
+         d.main()
+         return
++    if name == 'leftover':         # review V7-S2: a process the stop cannot end, found by its cwd in a clone
++        sys.argv = ['driver.py', 'stub']
++        def phase(_):
++            orphan = subprocess.Popen(['/bin/sleep', '373'], cwd=tmp / 'rm-warn', start_new_session=True)
++            (tmp / 'orphan.pid').write_text(str(orphan.pid))
++            d.call(CHILDREN['trap_exits'])
++            print('NOT STOPPED')
++        d.run_phase = phase
++        d.main()
++        return
++    if name == 'refused':          # review V7-S2: the next start refuses while LEFTOVER exists
++        sys.argv = ['driver.py', 'stub']
++        d.run_phase = lambda phase: print('NOT REFUSED')
++        d.main()
++        return
+     try:
+         if name in CHILDREN:
+             d.call(CHILDREN[name])
+@@ -81,6 +96,21 @@
+                 d.call(soak_shaped(marker))
+             finally:
+                 d.subprocess.Popen = real
++        elif name == 'double_stop':          # review V7-S1: the handler and call() both reach stop_group for one stop
++            d.child = subprocess.Popen(['zsh', '-c', f'trap "print x >> {tmp}/int-count" INT; '
++                                        'while :; do /bin/sleep 0.2; done'], start_new_session=True)
++            time.sleep(0.5)
++            d.cleanup(signal.SIGTERM, None)      # the handler's path
++            d.stop_group(d.child)                # call()'s path for the same stop
++            time.sleep(1)
++            timers = sum(isinstance(x, threading.Timer) and x.is_alive() for x in threading.enumerate())
++            (tmp / 'timers').write_text(str(timers))
++            d.signal_group(d.child, signal.SIGKILL)   # end this scenario's own group (exact pgid it created)
++            d.child.wait()
++            for x in threading.enumerate():
++                if isinstance(x, threading.Timer):
++                    x.cancel()
++            d.check_stop()
+         elif name == 'double_signal':          # a second stop while the first is being handled changes nothing
+             threading.Timer(2.2, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
+             d.call(CHILDREN['trap_exits'])
+@@ -103,25 +133,44 @@
+         return
+     ok = True
+     names = os.environ.get('M7_SCENARIOS', 'trap_exits ignores_term between_steps zombie_group double_signal '
+-                                           'soak_shaped starting_window main_real').split()
++                                           'soak_shaped starting_window main_real double_stop leftover').split()
+     for name in names:
+         tmp = M7 / f'dryrun-{os.getpid()}-{name}'
+         make_tree(tmp)
+         t0 = time.monotonic()
+         env = dict(os.environ, M7_FAST_KILL='1') if name == 'ignores_term' else os.environ
+-        # output to files, not pipes: an orphaned fixture process (a failing negative control) would hold a pipe open
+-        with open(tmp / 'out.txt', 'w') as so, open(tmp / 'err.txt', 'w') as se:
+-            proc = subprocess.run([sys.executable, '-I', __file__, name, str(tmp)], stdout=so, stderr=se, timeout=400,
+-                                  env=env)
+-        r = subprocess.CompletedProcess(proc.args, proc.returncode, (tmp / 'out.txt').read_text(),
+-                                        (tmp / 'err.txt').read_text())
++        def run(scn):
++            # output to files, not pipes: an orphaned fixture process (a failing negative control) would hold a pipe
++            with open(tmp / f'out-{scn}.txt', 'w') as so, open(tmp / f'err-{scn}.txt', 'w') as se:
++                proc = subprocess.run([sys.executable, '-I', __file__, scn, str(tmp)], stdout=so, stderr=se,
++                                      timeout=400, env=env)
++            return subprocess.CompletedProcess(proc.args, proc.returncode, (tmp / f'out-{scn}.txt').read_text(),
++                                               (tmp / f'err-{scn}.txt').read_text())
++        r = run(name)
++        expected = 143
++        extra_msg = ''
++        if name == 'leftover':
++            expected = 99
++            text = (tmp / 'LEFTOVER').read_text() if (tmp / 'LEFTOVER').exists() else ''
++            orphan = (tmp / 'orphan.pid').read_text().strip() if (tmp / 'orphan.pid').exists() else '?'
++            seen = f'pid {orphan} cwd:' in text
++            r2 = run('refused')
++            refused = r2.returncode == 98 and 'NOT REFUSED' not in r2.stdout
++            extra_msg = f' LEFTOVER_lists_orphan_by_cwd={seen} next_start_exit={r2.returncode} refused={refused}'
+         dt = time.monotonic() - t0
+         restored = all((tmp / f'rm-{t}' / 'tests/locale' / l / 'LC_MESSAGES/blender_manual.po').read_text()
+                        == f'pristine {l}\n' for t in ('base', 'head', 'warn') for l in ('vi', 'fr'))
+         time.sleep(0.5)
+-        pattern = 'sleep 300|sleep 371|while :; do /bin/sleep 1|dryrun-fixtures/soak_like.py'
++        pattern = 'sleep 300|sleep 371|sleep 373|while :; do /bin/sleep|dryrun-fixtures/soak_like.py'
+         left = subprocess.run(['pgrep', '-f', pattern], capture_output=True, text=True).stdout.split()
+-        soak, extra_ok = '', True
++        soak, extra_ok = extra_msg, True
++        if name == 'leftover':
++            extra_ok &= seen and refused
++        if name == 'double_stop':
++            n_int = len((tmp / 'int-count').read_text().split()) if (tmp / 'int-count').exists() else 0
++            n_timers = int((tmp / 'timers').read_text()) if (tmp / 'timers').exists() else -1
++            soak += f' group_SIGINTs={n_int} escalation_timers={n_timers}'
++            extra_ok &= n_int == 1 and n_timers == 1
+         m = tmp / 'soak-marker'
+         if m.exists():                        # soak-shaped: the detached child must be gone and the finally must have run
+             pid = int(m.read_text())
+@@ -136,11 +185,13 @@
+             extra_ok &= 'stopped by signal SIGTERM' in text
+         # cleanup: stop only the exact pids this dry run's fixture recorded (soak-like process and its detached
+         # child), so a failing negative control leaves nothing behind; never a pattern-based kill.
+-        for f in (tmp / 'soak-marker', tmp / 'soak-marker.self'):
++        if name == 'leftover':       # the intended leftover is expected in `left`; judged by the LEFTOVER checks
++            left = [p for p in left if p != orphan]
++        for f in (tmp / 'soak-marker', tmp / 'soak-marker.self', tmp / 'orphan.pid'):
+             if f.exists():
+                 subprocess.run(['/bin/kill', '-KILL', f.read_text().strip()], capture_output=True)
+         driver_tb = ('m7/driver' in r.stderr and 'Traceback' in r.stderr) or 'cleanup_dryrun.py", line' in r.stderr
+-        good = r.returncode == 143 and restored and extra_ok and not left and 'NOT STOPPED' not in r.stdout and not driver_tb
++        good = r.returncode == expected and restored and extra_ok and not left and 'NOT STOPPED' not in r.stdout and not driver_tb
+         ok &= good
+         print(f'{name:15} exit={r.returncode} seconds={dt:.1f} catalogue_restored={restored} leftover_pids={left}'
+               f'{soak}{logged} driver_traceback={driver_tb} -> {"PASS" if good else "FAIL"}')

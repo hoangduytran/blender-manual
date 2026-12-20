@@ -1,0 +1,27 @@
+diff --git a/tests/fresh_interpreter.py b/tests/fresh_interpreter.py
+index b42bbd5dd..b8ab77d0a 100644
+--- a/tests/fresh_interpreter.py
++++ b/tests/fresh_interpreter.py
+@@ -16,8 +16,8 @@ is killed, the hung forked process included, so nothing outlives the test.
+   recorded, because ``-W error`` cannot fail it: ``os.fork`` discards the exception.
+ - The parent's own options (``-W``, ``-o``, ``--basetemp`` and so on) are not passed on; the new interpreter
+   reads the same ``pytest.ini``.
+-- ``xfail`` is refused on a marked test: the new interpreter's outcome would be judged a second time by the
+-  parent's marker.
++- ``xfail`` is refused on a marked test that is selected to run (checked after deselection): the new
++  interpreter's outcome would be judged a second time by the parent's marker.
+ - The parent still sets up the test's fixtures before the hook runs; they are not used.
+ """
+ 
+@@ -48,8 +48,9 @@ def pytest_configure(config):
+     config.addinivalue_line('markers', f'{MARK}: the test forks; run it alone in a new single-threaded interpreter')
+ 
+ 
+-def pytest_collection_modifyitems(config, items):
+-    refused = [item.nodeid for item in items
++def pytest_collection_finish(session):
++    """Refuse xfail on a marked test that will run: after deselection, so a deselected one stops nothing."""
++    refused = [item.nodeid for item in session.items
+                if item.get_closest_marker(MARK) is not None and item.get_closest_marker('xfail') is not None]
+     if refused:
+         raise pytest.UsageError(f'{MARK} cannot be combined with xfail (the outcome would be judged twice): '

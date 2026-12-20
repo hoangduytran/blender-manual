@@ -1,0 +1,119 @@
+7,10c7,15
+< cleanup (fixed v6, see cleanup-fix.md): the SIGTERM/SIGINT handler only records the signal and sends SIGTERM to the
+< running child's process group (tolerating a group that is already gone or only a zombie); a timer escalates to SIGKILL
+< after KILL_AFTER_S. The main thread reaps the child through Popen.wait() as usual, then raises SystemExit; main()'s
+< `finally` restores the pristine catalogues of the three m7 clones whatever the exit path. Touches nothing outside S/cp8/m7.
+---
+> cleanup (v7, see cleanup-fix.md): the SIGTERM/SIGINT/SIGHUP handler only records the stop and sends **SIGINT** to the
+> running child's process group, the signal soak.py and launcher.py turn into their own `finally` cleanup (they stop their
+> session-detached LiveHTML/Sphinx groups and restore catalogues); run-locked's INT trap releases the lock. A timer escalates
+> to SIGKILL after KILL_AFTER_S (longer than the soak's own bounded stop, 120 + 30 s). A signal while a child is starting
+> (between fork and the `child` assignment) is only recorded; call() then signals the new group itself. The main thread
+> reaps the child through Popen.wait() as usual, cancels the timer and raises SystemExit; main()'s `finally` restores the
+> pristine catalogues of the three m7 clones whatever the exit path, and logs any process still naming an m7 clone.
+> After the first stop, further Ctrl-C/SIGTERM/SIGHUP are ignored; only SIGKILL forces an exit (and skips the restore:
+> run the catalogue check then). Touches nothing outside S/cp8/m7.
+89c94,95
+< KILL_AFTER_S = 120
+---
+> KILL_AFTER_S = 240          # > soak.py Soak.stop(): SIGINT, wait 120 s, SIGKILL, wait 30 s (review B1(b))
+> STOP_SIGNAL_TO_GROUP = signal.SIGINT   # what soak.py/launcher.py clean up on (review B1(a)); SIGTERM skips their finally
+90a97,98
+> starting = False            # True while Popen() runs: the handler then only records the stop (review S1)
+> escalation = None           # the SIGKILL timer of the current stop (review N2)
+95c103,104
+<     macOS) needs nothing more, so both are ignored; the caller's Popen.wait() reaps the leader."""
+---
+>     macOS: the leader, our own zsh, is dead but not yet reaped) needs nothing more; the caller's Popen.wait() reaps
+>     the leader. The tolerated errno is written to stderr (review N1)."""
+98,99c107,109
+<     except (ProcessLookupError, PermissionError):
+<         pass
+---
+>     except (ProcessLookupError, PermissionError) as exc:
+>         print(f'signal_group: {signal.Signals(sig).name} to group {proc.pid}: errno {exc.errno} '
+>               f'({type(exc).__name__}) tolerated', file=sys.stderr, flush=True)
+101a112,120
+> def stop_group(proc):
+>     """Ask *proc*'s group to stop with SIGINT and arm the SIGKILL escalation."""
+>     global escalation
+>     signal_group(proc, STOP_SIGNAL_TO_GROUP)
+>     escalation = threading.Timer(KILL_AFTER_S, signal_group, (proc, signal.SIGKILL))
+>     escalation.daemon = True
+>     escalation.start()
+> 
+> 
+104c123,124
+<     handler may run inside Popen.wait() in the same thread, whose non-reentrant lock a nested wait/poll cannot take."""
+---
+>     handler may run inside Popen.wait() in the same thread, whose non-reentrant lock a nested wait/poll cannot take.
+>     A repeated signal while a stop is in progress is ignored (a second Ctrl-C does nothing; review N3)."""
+106c126
+<     if stop_signal is not None:     # a stop is already in progress: a repeated signal changes nothing
+---
+>     if stop_signal is not None:
+108a129,130
+>     if starting:                    # Popen() is running: call() signals the new group once `child` is assigned
+>         return
+111,114c133
+<         signal_group(proc, signal.SIGTERM)
+<         timer = threading.Timer(KILL_AFTER_S, signal_group, (proc, signal.SIGKILL))
+<         timer.daemon = True
+<         timer.start()
+---
+>         stop_group(proc)
+125c144
+<     global child
+---
+>     global child, starting
+127c146
+<     child = subprocess.Popen(args, start_new_session=True, env=env)
+---
+>     starting = True
+128a148,153
+>         child = subprocess.Popen(args, start_new_session=True, env=env)
+>     finally:
+>         starting = False
+>     try:
+>         if stop_signal is not None:     # the stop landed while Popen() ran (review S1)
+>             stop_group(child)
+131a157,158
+>         if escalation is not None:      # reaped: the SIGKILL timer must not outlive the group (review N2)
+>             escalation.cancel()
+135a163,168
+> def leftover_processes():
+>     """Processes whose command line still names an m7 clone (review B1(e)); logged, never signalled."""
+>     out = subprocess.run(['pgrep', '-fl', f'{D}/rm-'], capture_output=True, text=True).stdout.strip()
+>     return out.splitlines() if out else []
+> 
+> 
+264,265c297,300
+<     signal.signal(signal.SIGTERM, cleanup)
+<     signal.signal(signal.SIGINT, cleanup)
+---
+>     # Installing handlers also gives every child SIGINT at its default disposition (a caught signal resets on exec),
+>     # even when the driver itself was started with SIGINT ignored (a background shell job).
+>     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+>         signal.signal(sig, cleanup)
+268c303
+<     except SystemExit as exc:
+---
+>     except SystemExit:
+270c305,306
+<             log(f'stopped by signal {stop_signal}; child group signalled, reaped; catalogues restored next')
+---
+>             log(f'stopped by signal {signal.Signals(stop_signal).name}; any running child group was sent '
+>                 f'{STOP_SIGNAL_TO_GROUP.name} and waited for; catalogues restored next')
+273,275c309,316
+<         signal.signal(signal.SIGTERM, signal.SIG_IGN)   # nothing may interrupt the restore
+<         signal.signal(signal.SIGINT, signal.SIG_IGN)
+<         restore_pristine()
+---
+>         try:
+>             for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+>                 signal.signal(sig, signal.SIG_IGN)      # nothing may interrupt the restore
+>         finally:
+>             restore_pristine()                          # runs even if a signal lands before the SIG_IGN (review S2)
+>             left = leftover_processes()
+>             if left:
+>                 log(f'WARNING: processes still naming an m7 clone after the stop: {left}')

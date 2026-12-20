@@ -1,0 +1,22 @@
+# v9 negative controls (expected FAIL)
+## v8 negative controls re-run: driver.v7.py on double_stop and leftover
+$ M7_DRIVER=driver.v7.py M7_SCENARIOS='double_stop leftover' /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -I cleanup_dryrun.py   # 2026-12-20T20:58:31Z, driver.v7.py sha256 ad10cf0d8dfa5f34f5a753c5200683dc05e144426082785c8986f714ee5df65f, cleanup_dryrun.py sha256 352a98641b6f532d00a52a0a3631988bbba5d90ec88ed493361b2a6a68634a3d
+double_stop     exit=143 seconds=1.6 catalogue_restored=True leftover_pids=[] group_SIGINTs=1 escalation_timers=2 driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+leftover        exit=143 seconds=2.2 catalogue_restored=True leftover_pids=[] LEFTOVER_by_cwd=False LEFTOVER_by_cmdline=False replaced_exception_logged=False next_start_exit=0 refused=False driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+SOME FAILED
+exit 1
+
+## driver.v8.py on the v9 scenarios
+$ M7_DRIVER=driver.v8.py M7_SCENARIOS='leftover unrelated_rm_src transient scan_timeout' /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -I cleanup_dryrun.py   # 2026-12-20T20:58:36Z, driver.v8.py sha256 0e5f723b2fd7b4ec6fc42562383303f1e28203b0c9d1ef2ce4bf703c22bc710b
+leftover        exit=99 seconds=2.3 catalogue_restored=True leftover_pids=[] LEFTOVER_by_cwd=True LEFTOVER_by_cmdline=True replaced_exception_logged=False next_start_exit=98 refused=True driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+unrelated_rm_src exit=99 seconds=0.6 catalogue_restored=True leftover_pids=[] LEFTOVER_written=True unrelated_started=3 driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+transient       exit=99 seconds=0.4 catalogue_restored=True leftover_pids=[] in_first_scan=False scans=0 LEFTOVER_written=True driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+scan_timeout    exit=0 seconds=0.2 catalogue_restored=True leftover_pids=[] LEFTOVER_detection_incomplete=False normal_end_logged=False driver_traceback=False -> FAIL
+   stderr: restore: warn vi
+SOME FAILED
+exit 1

@@ -1,0 +1,36 @@
+# v7 dry run, all scenarios
+$ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -I cleanup_dryrun.py   # 2026-12-20T20:34:07Z, driver.py sha256 ad10cf0d8dfa5f34f5a753c5200683dc05e144426082785c8986f714ee5df65f, cleanup_dryrun.py sha256 4601e2a5581b65065e632df3ada7e6076d15a9940c4a87a823952f5096d7d8b5, soak_like.py sha256 ff8d35e005a8a4bb6b73b7c9001994bf4df3f3b33f4b0ec7e95190a9e3728911
+trap_exits      exit=143 seconds=2.1 catalogue_restored=True leftover_pids=[] driver_traceback=False -> PASS
+   stderr: restore: warn vi
+ignores_term    exit=143 seconds=5.1 catalogue_restored=True leftover_pids=[] driver_traceback=False -> PASS
+   stderr: restore: warn vi
+between_steps   exit=143 seconds=2.1 catalogue_restored=True leftover_pids=[] driver_traceback=False -> PASS
+   stderr: restore: warn vi
+zombie_group    exit=143 seconds=0.6 catalogue_restored=True leftover_pids=[] driver_traceback=False -> PASS
+   stderr: signal_group: SIGINT to group 8302: errno 1 (PermissionError) tolerated
+   restore: warn vi
+double_signal   exit=143 seconds=2.3 catalogue_restored=True leftover_pids=[] driver_traceback=False -> PASS
+   stderr: restore: warn vi
+soak_shaped     exit=143 seconds=2.1 catalogue_restored=True leftover_pids=[] soak_finally_ran=True detached_child_alive=False driver_traceback=False -> PASS
+   stderr: Traceback (most recent call last):
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/dryrun-fixtures/soak_like.py", line 8, in <module>
+       time.sleep(300)
+       ~~~~~~~~~~^^^^^
+   KeyboardInterrupt
+   restore: warn vi
+starting_window exit=143 seconds=0.3 catalogue_restored=True leftover_pids=[] soak_finally_ran=True detached_child_alive=False driver_traceback=False -> PASS
+   stderr: Traceback (most recent call last):
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/dryrun-fixtures/soak_like.py", line 8, in <module>
+       time.sleep(300)
+       ~~~~~~~~~~^^^^^
+   KeyboardInterrupt
+   restore: warn vi
+main_real       exit=143 seconds=2.1 catalogue_restored=True leftover_pids=[] soak_finally_ran=True detached_child_alive=False stop_logged=True driver_traceback=False -> PASS
+   stderr: Traceback (most recent call last):
+     File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/dryrun-fixtures/soak_like.py", line 8, in <module>
+       time.sleep(300)
+       ~~~~~~~~~~^^^^^
+   KeyboardInterrupt
+   restore: warn vi
+ALL PASS
+exit 0

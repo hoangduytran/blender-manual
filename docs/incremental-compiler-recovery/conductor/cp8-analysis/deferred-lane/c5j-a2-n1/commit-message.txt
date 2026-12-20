@@ -1,0 +1,27 @@
+CP8 C5J-A2-N1: the profile-target check reports a project file it cannot read
+
+test_profile_patch_targets reads the names the two profilers compare from
+their tables and from inline tests of the form
+<name> == 'f' and filename.endswith(<suffix>). A target written in another
+shape, such as an endswith inside an or, was skipped without a word, so a
+retired function there would go unnoticed.
+
+The scan now records where it read each target, and a new test lists every
+place a profiler names a project .py file to match a running function's file:
+an endswith test on a variable, or a table of (suffix, label) values. Each one
+must have been read; anything left is reported with its source. Tests on a
+computed value (str(arg).endswith over a launched command's arguments) match
+commands, not functions, and are not counted.
+
+Controls: an inline test rewritten as an or of two endswith tests, and a table
+of project files that is never looked up, each fail the new test.
+
+Introduced: test_every_project_file_the_profiler_names_is_read and the site scan it uses
+Superseded: none
+Removed: none
+Remains, and why: the existing resolution tests (they check what is read; the new test checks that all is read)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; every existing assertion is unchanged
+Unnecessary complexity or duplication: none added; the scan reuses the reader's own helpers
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
