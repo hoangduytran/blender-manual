@@ -16,6 +16,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import MappingProxyType
 from unittest.mock import patch
 
 from enum import StrEnum
@@ -24,18 +25,17 @@ from resources.generated_assets import language_codes, validate_language
 from resources.images import atomic_copy, repository_of_tools, signature
 from resources.prepared_tree import (ACTUAL_MANIFEST, ACTUAL_GENERATED, ActualManifestKey,
     GeneratedStaticReport, PreparationReport, generated_names, native_stemmers, owned_generated, prepare,
-    managed_root, load_manifest, save_manifest)
+    managed_root, load_manifest, save_manifest, session)
 from resources.static_assets import THEME_STATIC_SOURCE, package_roots
 from resources.resource_names import (
     DOCUMENTATION_OPTIONS_JS, JSON_INDENT, OPENSEARCH_PAGENAME, OPENSEARCH_XML, PYGMENTS_CSS, STATIC_DIR,
     TEMPLATE_NAME_SUFFIX, TRANSLATIONS_JS, split_languages,
 )
-from common.build_config import SphinxSetting, project_layout
+from common.build_config import ConfigInput, MultiLanguageBuildConfig, SphinxSetting, project_layout
 from common.constants import (
     ENVIRONMENT_PICKLE,
     DOCTREES_DIRNAME, ENV_FLAG_ON, FILE_ENCODING, HTML_BUILDER_NAME, HTML_SUFFIX, LC_MESSAGES, SphinxEvent,
 )
-from common.launcher_command import LauncherCommand
 from translations.sphinx_ui import STATIC_WORKER_MARKER as WORKER_MARKER, SharedStageTag
 
 REQUIRED = {'basic.css','copybutton.js',DOCUMENTATION_OPTIONS_JS,'language_data.js',PYGMENTS_CSS}
@@ -64,6 +64,11 @@ _URL_SCHEME_SEPARATOR = '://'
 _CURRENT_PAGE = '#'
 _PYTHONPATH = 'PYTHONPATH'
 _NO_BYTECODE_ENV = 'PYTHONDONTWRITEBYTECODE'
+# prepare_actual's refusal of a configuration resolved for another checkout than its repository.
+WRONG_REPOSITORY = 'Wrong launcher repository'
+# The worker's configuration policy, as ``launcher build --local`` resolved it: never live, offline
+# intersphinx (run_native for the scratch root, main for the default managed root).
+BUILD_LOCAL = MappingProxyType({ConfigInput.LIVE: False, ConfigInput.NO_INTERSPHINX: True})
 
 
 class WorkerReceipt(StrEnum):
@@ -77,19 +82,6 @@ class WorkerReceipt(StrEnum):
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def configure(repo, root, codes):
-    import launcher
-    if launcher.PROJECT_ROOT.resolve() != repo:
-        raise ValueError('Wrong launcher repository')
-    args = launcher._parse([LauncherCommand.BUILD.value,'--langs',','.join(codes),'--build-root',str(root),'--local'])
-    config = launcher.resolve(args)
-    is_expected_config = (config.build_root.resolve() == root and config.builder == HTML_BUILDER_NAME
-                          and list(config.language_codes) == codes)
-    if not is_expected_config:
-        raise ValueError('Unexpected build configuration')
-    return config
 
 
 def input_key(repo, values, roots):
@@ -393,9 +385,21 @@ def worker(repo, scratch, code, physical_file):
                       'html_use_opensearch':app.config.html_use_opensearch}))
 
 
-def run_native(repo, code, codes, physical, scratch):
+def run_native(repo, code, codes, physical, scratch, config):
+    """Run the native worker for *code* in *scratch*; return its receipt.
+
+    The worker's configuration is *config* (resolved once by the caller)
+    derived for the scratch root and *codes* with :data:`BUILD_LOCAL`: what
+    ``launcher build --local`` resolves for that root.
+
+    :raises ValueError: when the configuration is not an HTML build.
+    :raises RuntimeError: when the worker fails or its receipt is unexpected.
+    """
     (scratch/WORKER_MARKER).touch()
-    config=configure(repo,scratch,codes)
+    config=config.derive(build_root=scratch,languages=codes,**BUILD_LOCAL)
+    # derive sets the root, languages and policies; the builder is the caller's.
+    if config.builder != HTML_BUILDER_NAME:
+        raise ValueError('Unexpected build configuration')
     config.write_snapshots()
     path=scratch/PHYSICAL_FILENAME;path.write_text(json.dumps({n:str(p) for n,p in physical.items()}))
     argv=[sys.executable,'-m',WORKER_MODULE,WORKER_FLAG,str(scratch),code,str(path)]
@@ -417,29 +421,32 @@ def cleanup(scratch):
     scratch.cleanup()
 
 
-def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,refresh=False,
+def prepare_actual(repo,languages,config,*,roots=None,runner=run_native,refresh=False,
                    shared_readonly=False, build_root=None):
     """Prepare resources for *languages* with each language's actual-configuration static files.
 
-    :param repo: the repository root.
+    :param repo: the repository root; *config* must be resolved for it.
     :param languages: the language codes to prepare (English first).
+    :param config: the build configuration the caller resolved; gives each
+        language's Sphinx values and, derived for the scratch root, the worker's.
     :param roots: package static roots; ``package_roots()`` when None.
-    :param values: per-language Sphinx values; read from the build configuration when None.
-    :param runner: runs the native worker and returns its receipt.
+    :param runner: runs the native worker (``run_native``'s arguments) and returns its receipt.
     :param refresh: regenerate even when the recorded cache key is still valid.
     :param shared_readonly: verify, never write, the shared resources.
     :param build_root: the managed build root; the default root when None.
     :returns: the ``prepare`` report, with ``generated_static`` keyed by language
         (``GeneratedStaticReport`` keys) and ``sphinx_build_calls`` 0.
     :raises RuntimeError: when the native worker fails or its receipt is unexpected.
-    :raises ValueError: on an invalid language code or an unsafe manifest.
+    :raises ValueError: when *config* was resolved for another checkout (``WRONG_REPOSITORY``,
+        before anything is read or written), on an invalid language code or an unsafe manifest.
     """
-    repo=Path(repo).resolve();codes=language_codes(languages)
+    repo=Path(repo).resolve()
+    if config.project_root != repo:
+        raise ValueError(f'{WRONG_REPOSITORY}: {config.project_root} is not {repo}')
+    codes=language_codes(languages)
     root = managed_root(repo, build_root)
     roots=package_roots() if roots is None else roots
-    if values is None:
-        config=configure(repo,root,codes)
-        values={c:config.sphinx_values(c) for c in codes}
+    values={c:config.sphinx_values(c) for c in codes}
     keys={c:input_key(repo,{k:v for k,v in values[c].items() if k!=SphinxSetting.LOCALE_DIRS},roots) for c in codes}
     def after(repo,root,code,physical):
         """Generate (or reuse) one language's static files; return its ``generated_static`` entry.
@@ -462,7 +469,7 @@ def prepare_actual(repo,languages,*,roots=None,values=None,runner=run_native,ref
         scratch=tempfile.TemporaryDirectory(prefix=SCRATCH_PREFIX,dir=repo)
         try:
             work=Path(scratch.name).resolve()
-            result=runner(repo,code,codes,physical,work)
+            result=runner(repo,code,codes,physical,work,config)
             generated=generated_inventory(work/code/STATIC_DIR,physical,required,code)
             comparison=check_reference(repo,code,generated)
             writes=publish(out,generated,key,previous,comparison)
@@ -491,9 +498,11 @@ def main():
     parser.add_argument('--languages',default=DEFAULT_ACTUAL_LANGUAGES)
     parser.add_argument('--refresh-generated',action='store_true')
     args=parser.parse_args()
-    from resources.prepared_tree import session
+    codes=language_codes(split_languages(args.languages))
+    # Resolved once, as ``launcher build --local`` resolves the default managed root.
+    config=MultiLanguageBuildConfig.from_environment(os.environ,repo,languages=codes,build_root=managed_root(repo),
+                                                     **BUILD_LOCAL)
     with session(repo):
-        print(json.dumps(prepare_actual(repo,split_languages(args.languages),refresh=args.refresh_generated),
-                         indent=JSON_INDENT))
+        print(json.dumps(prepare_actual(repo,codes,config,refresh=args.refresh_generated),indent=JSON_INDENT))
 
 if __name__=='__main__': main()

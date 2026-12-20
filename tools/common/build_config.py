@@ -187,6 +187,12 @@ class ConfigInput(StrEnum):
     TEST_MODE = "test_mode"
 
 
+# Stored inputs :meth:`MultiLanguageBuildConfig.derive` does not replace: the captures of the resolution
+# (available languages, PO statistics) and the option records (stored as dictionaries, not plain values).
+_NOT_DERIVABLE = frozenset({ConfigInput.AVAILABLE_LANGUAGES, ConfigInput.PO_STATS, ConfigInput.SHARED_ASSETS,
+                            ConfigInput.TRANSLATION, ConfigInput.SERVER})
+
+
 class SnapshotKey(StrEnum):
     """Top-level sections of a build configuration snapshot."""
 
@@ -871,8 +877,9 @@ class MultiLanguageBuildConfig:
         _available_languages: Sequence[str] | None = None,
         _po_stats: Mapping[str, tuple[int, int] | None] | None = None,
     ) -> "MultiLanguageBuildConfig":
-        """Resolve explicit inputs into the record. The only constructor path
-        besides ``from_json`` (which calls this with the stored inputs)."""
+        """Resolve explicit inputs into the record. Every constructor ends here:
+        ``from_environment`` with the resolved inputs, ``from_json`` and
+        :meth:`derive` with stored inputs (``_from_stored_inputs``)."""
         root = Path(project_root).resolve()
         layout = project_layout(root, test_mode=test_mode)
         source_dir = layout.source_dir
@@ -1352,14 +1359,47 @@ class MultiLanguageBuildConfig:
                 f"build config snapshot {path} has schema {schema!r}, "
                 f"expected {BUILD_CONFIG_SCHEMA_VERSION}"
             )
-        inputs = dict(data[SnapshotKey.INPUTS])
+        return cls._from_stored_inputs(data[SnapshotKey.PROJECT_ROOT], data[SnapshotKey.INPUTS])
+
+    def derive(self, **overrides: Any) -> "MultiLanguageBuildConfig":
+        """This configuration rebuilt from its stored inputs with *overrides* on top.
+
+        *overrides* are plain stored-input values (:class:`ConfigInput` names
+        with the values :meth:`_inputs` stores: strings, paths, booleans,
+        language lists), for example another ``build_root``. Nothing is read
+        from the environment or a command line: every other input is the one
+        this record was resolved with, its PO statistics and available
+        languages included.
+
+        :raises BuildConfigError: for an override that is not a plain stored
+            input (the option records ``shared_assets``/``translation``/``server``,
+            the captures ``available_languages``/``po_stats``, an unknown name),
+            and when ``languages`` is empty or names a language this record does
+            not build (its stored PO statistics do not cover it).
+        """
+        plain = (set(ConfigInput) - _NOT_DERIVABLE) | {"check_repeatable", "pilling_repeatable"}
+        refused = sorted(set(overrides) - plain)
+        if refused:
+            raise BuildConfigError(f"derive takes plain stored inputs only, not {refused}")
+        if ConfigInput.LANGUAGES in overrides:
+            languages = set(overrides[ConfigInput.LANGUAGES] or ())
+            if not languages or not languages <= set(self.language_codes):
+                raise BuildConfigError(f"cannot derive languages {overrides[ConfigInput.LANGUAGES]!r}: "
+                                       f"a non-empty subset of {list(self.language_codes)} is required")
+        return self._from_stored_inputs(self.project_root, {**self._inputs(), **overrides})
+
+    @classmethod
+    def _from_stored_inputs(cls, project_root: str | os.PathLike[str],
+                            stored: Mapping[str, Any]) -> "MultiLanguageBuildConfig":
+        """The record for the stored inputs (:meth:`_inputs` form) of *project_root*."""
+        inputs = dict(stored)
         inputs.setdefault(ConfigInput.TEST_MODE, False)
         available = inputs.pop(ConfigInput.AVAILABLE_LANGUAGES)
         po_stats = {code: (tuple(v) if v else None) for code, v in inputs.pop(ConfigInput.PO_STATS, {}).items()}
         shared_inputs = _tuplify(inputs.pop(ConfigInput.SHARED_ASSETS), SharedAssetsField.SUBDIRS)
         server_inputs = _tuplify(inputs.pop(ConfigInput.SERVER), _SERVER_TUPLE_FIELD)
         return cls.from_inputs(
-            data[SnapshotKey.PROJECT_ROOT],
+            project_root,
             languages=inputs.pop(ConfigInput.LANGUAGES),
             shared_assets=SharedAssetsConfig(**shared_inputs),
             translation=TranslationOptions(**inputs.pop(ConfigInput.TRANSLATION)),

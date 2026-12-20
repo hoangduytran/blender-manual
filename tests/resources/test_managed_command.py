@@ -228,7 +228,8 @@ class IntegrationTests(unittest.TestCase):
             config=NS(build_root=root,builder='html',publish_client_documents=Mock(),language_codes=('en','vi'),sphinx_values=lambda c:{'language':c},for_language=lambda c:NS(is_translated=c!='en',output_dir=root/c,po_path=repo/'locale'/c/'LC_MESSAGES'/'blender_manual.po'))
             commands=NS(child_environment=lambda cfg,c:{'code':c},smart_mo_argv=lambda cfg,c:['mo',c],sphinx_build_argv=lambda cfg,c,**kw:['html',c,*kw['tags']])
             launcher=NS(PROJECT_ROOT=repo,commands=commands,single_language=lambda a,c:'vi',announce=Mock(),run=lambda argv,env,**kwargs:events.append(argv),cmd_search_index=Mock())
-            def prepare(repo,codes,**kw):
+            def prepare(repo,codes,received,**kw):
+                self.assertIs(received,config)   # the caller's resolved configuration (review-c5b S3)
                 events.append(['resources',*codes]); return {'producer':'en','languages':codes,'sphinx_build_calls':0}
             for cmd in ('resources','html','build'):
                 events.clear(); args=NS(command=cmd,quiet=False)
@@ -270,11 +271,15 @@ class IntegrationTests(unittest.TestCase):
                         sphinx_build_argv=lambda cfg,c,**kw:['html',c])
             launcher=NS(PROJECT_ROOT=repo,commands=commands,single_language=lambda a,c:'vi',announce=Mock(),
                         run=lambda argv,env,**kwargs:0,cmd_search_index=Mock())
-            prepare=lambda repo,codes,**kw:{'producer':'en','languages':codes,'sphinx_build_calls':0}
+            received=[]
+            def prepare(repo,codes,configuration,**kw):
+                received.append(configuration)
+                return {'producer':'en','languages':codes,'sphinx_build_calls':0}
             old={'/a.svg':{'geometry':['svg']},'vi/b.png':{'geometry':['raster']}}
             new={'/a.svg':{'geometry':['svg','changed']},'vi/b.png':{'geometry':['raster','changed']}}
             with patch('resources.managed_command.startup_geometry',return_value=({},{},(old,new))), \
                  contextlib.redirect_stdout(io.StringIO()):
                 run_managed(NS(command='html',quiet=False),config,launcher,prepare_fn=prepare)
+            self.assertEqual(received,[config])   # review-c5b S3
             self.assertEqual(json.loads((root/GEOMETRY).read_text()),
                              {'/a.svg':old['/a.svg'],'vi/b.png':new['vi/b.png']})

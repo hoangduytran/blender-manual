@@ -1416,8 +1416,7 @@ def run_live(args,config,launcher):
         roots=package_roots()
         routing=Routing(repo,codes,roots,build_root=root)
         def prepare():
-            return prepare_actual(repo,codes,roots=roots,values={c:config.sphinx_values(c) for c in codes},
-                                  build_root=root)
+            return prepare_actual(repo,codes,config,roots=roots,build_root=root)
         from translations.fragment_owners import read as read_includes
         from translations.smart_mo_compile import ShardRunConfig
 

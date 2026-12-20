@@ -881,6 +881,44 @@ def startup_publication_order(source):
     return [name for _, _, name in sorted(calls)]
 
 
+def resource_preparation_configs(source):
+    """Return, for each ``prepare_actual`` call in ``run_live``, its configuration argument as source text,
+    and whether ``run_live`` rebinds its ``config`` parameter.
+
+    :param source: Source text of ``livehtml/watcher.py``.
+    """
+    tree = ast.parse(source)
+    run_live = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run_live')
+    calls = [node for node in ast.walk(run_live) if isinstance(node, ast.Call)
+             and getattr(node.func, 'id', None) == 'prepare_actual']
+    arguments = [ast.unparse(call.args[2]) if len(call.args) > 2 else
+                 next((ast.unparse(k.value) for k in call.keywords if k.arg == 'config'), None) for call in calls]
+    rebound = any(isinstance(node, ast.Name) and node.id == 'config' and isinstance(node.ctx, ast.Store)
+                  for node in ast.walk(run_live))
+    return arguments, rebound
+
+
+class LiveResourcePreparationTests(unittest.TestCase):
+    """CP8 C5b (review-c5b S3): the live session prepares resources with the configuration it was given.
+
+    ``run_live``'s preparation runs only deep inside a live session, so its call is checked in the source,
+    as the startup publication order is.
+    """
+
+    WATCHER = Path(__file__).resolve().parents[2] / 'tools' / 'livehtml' / 'watcher.py'
+
+    def test_run_live_passes_its_resolved_configuration(self):
+        arguments, rebound = resource_preparation_configs(self.WATCHER.read_text(encoding='utf-8'))
+        self.assertEqual(['config'], arguments)
+        self.assertFalse(rebound)
+
+    def test_the_check_rejects_another_configuration(self):
+        for body in ('    prepare_actual(repo, codes, None, roots=roots)\n',
+                     '    config = None\n    prepare_actual(repo, codes, config)\n'):
+            arguments, rebound = resource_preparation_configs('def run_live(args, config, launcher):\n' + body)
+            self.assertTrue(arguments != ['config'] or rebound, body)
+
+
 class LiveStartupPublicationTests(unittest.TestCase):
     """A cold live start publishes the client documents into the outputs it has just rendered (review-c4p2b Y3)."""
 

@@ -4,13 +4,14 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from resources.sphinx_static_assets import (prepare_actual, physical_filter,
-    generated_inventory, install_audit, ACTUAL_GENERATED, REQUIRED, render_opensearch, finalize_theme_stylesheet)
-from resources.prepared_tree import prepare, ROOT, ACTUAL_MANIFEST
+    generated_inventory, REQUIRED, render_opensearch, finalize_theme_stylesheet)
+from resources.prepared_tree import prepare, ROOT
 
 class ActualStaticTests(unittest.TestCase):
     def setUp(self):
@@ -23,8 +24,9 @@ class ActualStaticTests(unittest.TestCase):
         (self.repo/'build_files/theme/favicon.png').write_text('icon')
         self.roots=[self.repo/'packages']
         self.values={c:{'language':c,'html_use_opensearch':'https://example.invalid/'+c} for c in ('en','vi')}
+        self.config=SimpleNamespace(project_root=self.repo,sphinx_values=lambda code:dict(self.values[code]))
         self.calls=[]
-    def runner(self,repo,code,codes,physical,scratch):
+    def runner(self,repo,code,codes,physical,scratch,config):
         self.calls.append(code)
         static=scratch/code/'_static';static.mkdir(parents=True)
         names=REQUIRED|{'opensearch.xml','base-stemmer.js'}|({'translations.js'} if code=='vi' else set())
@@ -32,7 +34,7 @@ class ActualStaticTests(unittest.TestCase):
             (static/n).write_text(f"LANGUAGE: '{code}'," if n=='documentation_options.js' else n)
         return {'physical_paths_skipped':list(physical)}
     def go(self,**kw):
-        return prepare_actual(self.repo,['vi','en','vi'],roots=self.roots,values=self.values,runner=self.runner,**kw)
+        return prepare_actual(self.repo,['vi','en','vi'],self.config,roots=self.roots,runner=self.runner,**kw)
     def test_cold_warm_and_physical_only_preserves(self):
         original=self.repo/'build-resource-stage5-managed/en';original.mkdir(parents=True)
         html=original/'index.html';html.write_text('keep');before=html.stat().st_mtime_ns
@@ -92,9 +94,28 @@ class ActualStaticTests(unittest.TestCase):
     def test_english_failure_stops_foreign(self):
         def bad(*args): raise RuntimeError('English failed')
         with self.assertRaises(RuntimeError):
-            prepare_actual(self.repo,['vi'],roots=self.roots,values=self.values,runner=bad)
+            prepare_actual(self.repo,['vi'],self.config,roots=self.roots,runner=bad)
         self.assertFalse((self.repo/ROOT/'vi').exists())
         self.assertEqual(list(self.repo.glob('.actual-static-*')),[])
+    def test_each_language_is_keyed_by_its_own_sphinx_values(self):
+        """Review-c5b S4: a change of one language's Sphinx values regenerates that language only."""
+        self.go(); self.calls.clear()
+        self.values['vi']['html_use_opensearch']='https://example.invalid/vi-moved'
+        self.go(); self.assertEqual(self.calls,['vi']); self.calls.clear()
+        self.values['en']['html_use_opensearch']='https://example.invalid/en-moved'
+        self.go(); self.assertEqual(self.calls,['en'])
+    def test_a_configuration_of_another_checkout_is_refused_before_anything_happens(self):
+        """C5b (R42-1): the wrong-repository refusal of the retired configure() is prepare_actual's own."""
+        from resources.sphinx_static_assets import WRONG_REPOSITORY
+        self.config.project_root=self.repo/'other'
+        with self.assertRaisesRegex(ValueError,WRONG_REPOSITORY):
+            self.go()
+        self.assertEqual(self.calls,[])
+        self.assertFalse((self.repo/ROOT).exists())
+        self.assertEqual(list(self.repo.glob('.actual-static-*')),[])
+        self.config.project_root=self.repo   # control: the same call with this checkout's configuration runs
+        self.go()
+        self.assertEqual(self.calls,['en','vi'])
     def test_filter_exact_source_and_conflicts(self):
         static=self.repo/'scratch';static.mkdir();source=self.repo/'build_files/theme/favicon.png'
         skipped=set();skip=physical_filter(static,{'favicon.png':source},skipped)
@@ -124,7 +145,6 @@ for p in (scratch/'a.rst',scratch/'a.doctree',scratch/'environment.pickle',scrat
         self.assertEqual([p.name for p in scratch.iterdir()],['ok.js'])
 
     def test_opensearch_bypasses_page_lifecycle(self):
-        from types import SimpleNamespace
         from unittest.mock import Mock
         import posixpath
         static=self.repo/'xml';static.mkdir()
@@ -151,7 +171,6 @@ for p in (scratch/'a.rst',scratch/'a.doctree',scratch/'environment.pickle',scrat
         self.assertEqual(render.call_args.args[1]['favicon_url'],'https://example.invalid/icon.png')
 
     def test_furo_stylesheet_finalized_without_build_events(self):
-        from types import SimpleNamespace
         from unittest.mock import Mock
         static=self.repo/'css';static.mkdir()
         css=static/'pygments.css';css.write_text('default')
@@ -184,3 +203,140 @@ class ActualStaticWorkerGuardTests(unittest.TestCase):
             repo=Path(tmp).resolve(); scratch=repo/'not-a-scratch'; scratch.mkdir()
             with self.assertRaisesRegex(RuntimeError,'Unexpected actual-static scratch scope'):
                 worker(repo,scratch,'not a language!',scratch/'physical.json')
+
+
+class ScratchConfigurationEquivalenceTests(unittest.TestCase):
+    """CP8 C5b: the worker's configuration is the caller's, derived; it equals what ``configure()`` resolved.
+
+    At f75f32827 ``configure(repo, root, codes)`` re-parsed
+    ``launcher build --langs <codes> --build-root <root> --local``. That resolution is the oracle here; the
+    callers now pass the configuration they resolved (``liveall``, ``build``, ``build --online`` …).
+    """
+
+    def setUp(self):
+        import launcher
+        self.launcher = launcher
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name).resolve()
+        (self.repo/'manual').mkdir()
+        for code, text in (('vi', 'msgid ""\nmsgstr ""\n'), ('fr', 'msgid ""\nmsgstr ""\n\n')):
+            po = self.repo/'locale'/code/'LC_MESSAGES'/'blender_manual.po'
+            po.parent.mkdir(parents=True); po.write_text(text)
+        patcher = patch.object(launcher, 'PROJECT_ROOT', self.repo); patcher.start(); self.addCleanup(patcher.stop)
+
+    def resolve(self, *argv):
+        return self.launcher.resolve(self.launcher._parse(list(argv)))
+
+    def oracle(self, codes, root):
+        """What ``configure(repo, root, codes)`` produced at f75f32827."""
+        return self.resolve('build', '--langs', ','.join(codes), '--build-root', str(root), '--local')
+
+    def worker_configuration(self, config, codes):
+        """Run ``run_native`` with *config*; return the snapshot the worker reads (raw, and as a record)."""
+        from common.build_config import MultiLanguageBuildConfig
+        from common.constants import ENV_BUILD_CONFIG
+        from resources import sphinx_static_assets as assets
+        scratch = Path(tempfile.mkdtemp(prefix=assets.SCRATCH_PREFIX, dir=self.repo)).resolve()
+        seen = {}
+
+        def run(argv, *, env, **kwargs):
+            path = Path(env[ENV_BUILD_CONFIG])
+            self.assertTrue(path.is_relative_to(scratch), path)
+            seen['raw'] = json.loads(path.read_text())
+            seen['config'] = MultiLanguageBuildConfig.from_json(path)
+            receipt = {k: 0 for k in assets.WorkerReceipt}
+            return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(receipt), stderr='')
+        with patch.object(assets.subprocess, 'run', run):
+            assets.run_native(self.repo, codes[-1], codes, {}, scratch, config)
+        return scratch, seen['raw'], seen['config']
+
+    def assert_equivalent(self, caller, codes):
+        scratch, raw, record = self.worker_configuration(caller, codes)
+        oracle = self.oracle(codes, scratch)
+        for code in codes:
+            self.assertEqual(oracle.sphinx_values(code), record.sphinx_values(code), code)
+        self.assertEqual(json.loads(json.dumps(oracle.snapshot())), raw)
+        self.assertTrue(record.no_intersphinx)
+        return scratch, oracle
+
+    def test_worker_configuration_equals_the_launcher_resolution(self):
+        for argv, codes in ((('build', '--langs', 'vi,fr'), ['en', 'vi', 'fr']),
+                            (('liveall', '--langs', 'vi,fr'), ['en', 'vi', 'fr']),
+                            (('livehtml', '--lang', 'vi'), ['en', 'vi']),
+                            (('build', '--langs', 'vi,fr', '--online'), ['en', 'vi', 'fr']),
+                            (('build', '--langs', 'vi,fr', '--local'), ['en', 'fr'])):
+            with self.subTest(argv=argv):
+                self.assert_equivalent(self.resolve(*argv), codes)
+
+    def test_local_is_what_makes_them_equal(self):
+        """Negative control: the same derivation without ``no_intersphinx`` is not the oracle."""
+        caller = self.resolve('build', '--langs', 'vi', '--online')
+        scratch, oracle = self.assert_equivalent(caller, ['en', 'vi'])
+        online = caller.derive(build_root=scratch, languages=['en', 'vi'], live=False)
+        self.assertNotEqual(oracle.sphinx_values('vi'), online.sphinx_values('vi'))
+        self.assertNotEqual(oracle.snapshot(), online.snapshot())
+
+    def test_cli_only_server_options_stay_out_of_the_sphinx_values(self):
+        """--port/--jobs are the caller's; the worker's Sphinx values do not depend on them."""
+        caller = self.resolve('build', '--langs', 'vi', '--port', '8123', '--jobs', '3', '--no-open')
+        scratch, raw, record = self.worker_configuration(caller, ['en', 'vi'])
+        oracle = self.oracle(['en', 'vi'], scratch)
+        for code in ('en', 'vi'):
+            self.assertEqual(oracle.sphinx_values(code), record.sphinx_values(code))
+
+    def test_a_caller_configuration_of_another_builder_is_refused(self):
+        """R42-2: derive keeps the caller's builder; the worker generates HTML resources only."""
+        caller = self.resolve('build', '--langs', 'vi').derive(builder='latex')
+        with self.assertRaisesRegex(ValueError, 'Unexpected build configuration'):
+            self.worker_configuration(caller, ['en', 'vi'])
+
+    def test_a_language_outside_the_callers_is_refused(self):
+        from common.build_config import BuildConfigError
+        caller = self.resolve('build', '--langs', 'vi')
+        # Review-c5b S1: an empty or missing list would expand to every available language, fr included.
+        for languages in (['en', 'vi', 'fr'], None, [], ()):
+            with self.subTest(languages=languages), self.assertRaisesRegex(BuildConfigError, 'non-empty subset'):
+                caller.derive(languages=languages)
+        self.assertEqual(('en',), caller.derive(languages=['en']).language_codes)
+
+    def test_derive_takes_plain_stored_inputs_only(self):
+        """Review-c5b S2: option records and the resolution's captures are refused with a clear error."""
+        from common.build_config import BuildConfigError, ServerConfig, SharedAssetsConfig, TranslationOptions
+        caller = self.resolve('build', '--langs', 'vi')
+        for name, value in (('server', ServerConfig()), ('translation', TranslationOptions()),
+                            ('shared_assets', SharedAssetsConfig()), ('available_languages', ['en']),
+                            ('po_stats', {}), ('_po_stats', {}), ('no_such_input', 1)):
+            with self.subTest(name=name), self.assertRaisesRegex(BuildConfigError, 'plain stored inputs only'):
+                caller.derive(**{name: value})
+        derived = caller.derive(jobs='3', check_repeatable=False, verbose=False)
+        self.assertEqual(('3', False, False), (derived.jobs, derived.check_repeatable, derived.verbose))
+        self.assertEqual(caller.snapshot(), caller.derive().snapshot())
+
+    def test_stored_inputs_without_test_mode_stay_production_whatever_the_environment(self):
+        """Review-c5b N7 (mutant R6): a record stored without ``test_mode`` is a production record; the
+        environment's ``BF_TEST_MODE`` does not turn it into a Reduced Manual one when it is rebuilt."""
+        from common.constants import ENV_TEST_MODE
+        caller = self.resolve('build', '--langs', 'vi')
+        self.assertFalse(caller.test_mode)
+        with patch.dict(os.environ, {ENV_TEST_MODE: '1'}):
+            self.assertFalse(caller.derive(build_root=self.repo / 'other').test_mode)
+
+    def test_main_resolves_as_the_launcher_does_for_the_default_root(self):
+        import contextlib
+        import io
+        from resources import sphinx_static_assets as assets
+        seen = {}
+
+        def prepare(repo, codes, config, **kwargs):
+            seen.update(repo=repo, codes=codes, config=config, kwargs=kwargs)
+            return {}
+        with patch.object(sys, 'argv', ['sphinx_static_assets', '--languages', 'fr,vi']), \
+             patch.object(assets, 'repository_of_tools', return_value=self.repo), \
+             patch.object(assets, 'session', lambda repo: contextlib.nullcontext()), \
+             patch.object(assets, 'prepare_actual', prepare), contextlib.redirect_stdout(io.StringIO()):
+            assets.main()
+        oracle = self.oracle(['en', 'fr', 'vi'], assets.managed_root(self.repo))
+        self.assertEqual((self.repo, ['en', 'fr', 'vi']), (seen['repo'], seen['codes']))
+        self.assertEqual(oracle.snapshot(), seen['config'].snapshot())
+        for code in oracle.language_codes:
+            self.assertEqual(oracle.sphinx_values(code), seen['config'].sphinx_values(code))

@@ -43,7 +43,10 @@ h. Retired symbols: production code neither defines nor uses a name of
    :data:`RETIRED_SYMBOLS` again (identifiers, attributes, definitions,
    arguments, keywords, imported names, global/nonlocal, except-as and match
    captures, read through the AST, and identifier-shaped string constants
-   outside docstrings: ``getattr``, ``__all__``, ``importlib`` keys).
+   outside docstrings: ``getattr``, ``__all__``, ``importlib`` keys). An entry
+   ``module::pattern`` retires a generic name of that module only: its
+   definition or use there, an import of it from there, or a read of it
+   through that module elsewhere.
 
 Every baseline and exception entry is an :class:`Entry`: owner, retirement
 (the increment that removes it, or ``permanent: <condition>`` for a different
@@ -57,7 +60,8 @@ Not detectable here (review): a ``getattr`` with a computed name; a rename
 through a helper of another module; a Git command built at run time; a
 ``BF_*`` name built in an f-string; a second name on a cycle edge that is not
 a feedback edge (:data:`CYCLE_EDGES` is per pair; the feedback edges pin
-their names).
+their names); a qualified retired name read from a computed receiver, such as
+``importlib.import_module("resources.sphinx_static_assets").configure``.
 
 ``python3 tests/architecture/test_architecture.py`` prints the measured state;
 ``docs/incremental-compiler-recovery/conductor/reviewer-pack/scripts/dependency-graph.py``
@@ -105,7 +109,6 @@ class Entry:
 # ---------------------------------------------------------------- a. cycles
 _MIHR = 'MIHR renderer'
 _COMPILER = 'compiler (receipt, pending, recovery)'
-_ROOT = 'composition root (launcher, watcher)'
 # (importer, imported) -> (kinds allowed, names imported (None: the module), entry). Removing every entry
 # leaves the runtime graph acyclic
 # (report-cycles-ab537aa5.md §4). Start: 35842e5f9.
@@ -121,8 +124,6 @@ ALLOWED_FEEDBACK_EDGES = {
         _MIHR, 'C5', 'serving_call is the control-socket client; move it beside the protocol')),
     ('resources.managed_sphinx_hook', 'incremental_build.tracked_documents'): ({FUNCTION}, {'install'}, Entry(
         'resources', 'C5', 'the resource hook installs incremental tracking; register it from the root')),
-    ('resources.sphinx_static_assets', 'launcher'): ({FUNCTION}, {None}, Entry(
-        'resources', 'C5', 'configure() re-resolves the launcher config; callers pass the resolved config')),
 }
 # Every runtime edge between two modules of one cycle (SCC), with its kinds ('top+function': both).
 # A new edge inside a cycle, a module joining one, or a kind gained (function -> top) fails.
@@ -133,7 +134,6 @@ _COMPILER_KNOT = Entry(_COMPILER, 'C5', 'the 2-module compiler knot (receipt, pe
 _KNOT = Entry(_COMPILER + ', ' + _MIHR, 'C5',
               'the 14-module MIHR/extension knot left after C3 retired the single-document lane; C5 makes the '
               'ownership moves (report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
-_COMPOSITION = Entry(_ROOT, 'C5', 'a resource module reaching back into the launcher (edge C10; C5a removed C9)')
 CYCLE_EDGES = {
     # SCC of 2 modules, 2 edges
     (T + 'compiler_receipt', T + 'pending_invalidations'): ('top', _COMPILER_KNOT),
@@ -165,12 +165,6 @@ CYCLE_EDGES = {
     (T + 'render_acknowledgement', T + 'mihr_multi_render'): ('function', _KNOT),
     (T + 'render_acknowledgement', T + 'smart_mo_compile'): ('function', _KNOT),
     (T + 'smart_mo_compile', 'incremental_build.document_removals'): ('function', _KNOT),
-    # SCC of 4 modules, 5 edges
-    ('launcher', 'livehtml.watcher'): ('function', _COMPOSITION),
-    ('launcher', 'resources.managed_command'): ('function', _COMPOSITION),
-    ('livehtml.watcher', 'resources.sphinx_static_assets'): ('top', _COMPOSITION),
-    ('resources.managed_command', 'resources.sphinx_static_assets'): ('top', _COMPOSITION),
-    ('resources.sphinx_static_assets', 'launcher'): ('function', _COMPOSITION),
 }
 # (importer, module imported from, name): imports of a name the module only re-imports.
 _FORWARD = Entry('importer', 'C5', 'import the name from its owner, then delete the re-export')
@@ -190,8 +184,6 @@ ALLOWED_UNRESOLVED_DYNAMIC = {
 ORCHESTRATORS = {'livehtml.watcher': {'launcher'}, 'launcher': set()}  # orchestrator -> importers allowed
 # (importer, imported) -> entry.
 LAYER_BASELINE = {
-    ('resources.sphinx_static_assets', 'launcher'): Entry(
-        'resources', 'C5', 'configure() re-resolves the launcher config (cycle edge C10)'),
     (T + 'mihr_multi_render', 'livehtml.serving'): Entry(
         _MIHR, 'C5', 'serving_call, the control-socket client, lives in the server (cycle edge C7)'),
     (T + 'mihr_multi_render', 'livehtml.fragments'): Entry(
@@ -212,8 +204,6 @@ PRIVATE_BASELINE = {
     ('ext.search_index_builder', 'search.index_builder', '_strip_tones'): _SEARCH,
     ('incremental_build.document_removals', 'ext.i18n_shards', '_record_page_writes'): Entry(
         'incremental_build', 'C5', 'the verified-HTML-write recorder moves below both users (cycle edge C6)'),
-    ('resources.sphinx_static_assets', 'launcher', '_parse'): Entry(
-        'resources', 'C5', 'configure() re-parses the launcher arguments (cycle edge C10)'),
     ('search.heading_cache', 'search.section_map', '_scan_rst'): _SEARCH,
     ('search.index_builder', T + 'smart_mo_compile', '_read_cache'): Entry(
         'search', 'C5', 'search reads the compiler tier cache; give the reader a public name'),
@@ -360,6 +350,8 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 # importlib keys): the hyphenated pill class values ("i18n-en-hint") are still the browser's live classes
 # (theme CSS, client JS), and prose in docstrings and comments keeps the history. Server-side pill markup
 # is checked on the output by the MIHR tests. The switches have their own list (check g).
+# A key ``module::pattern`` retires a generic name of one module only: the module must not define or use it
+# again, and no module may import it from there or read it through that module (alias, dotted path, getattr).
 _RETIRED = PERMANENT + 'retired: never defined or used again'
 _SERVER_PILLS = 'CP8 C4p-3 (4f1512040): the server-side reading-hint mechanisms; the browser draws the pills'
 RETIRED_SYMBOLS = {
@@ -381,16 +373,33 @@ RETIRED_SYMBOLS = {
     'is_reading_label': Entry('ext.repeatable_extract', _RETIRED, _SERVER_PILLS + ' (label test of the hint)'),
     **{name: Entry('ext.reading_hint_metadata', _RETIRED, _SERVER_PILLS + ' (the retired hint metadata module)')
        for name in ('reset_navigation_cache', 'ReadingHintTranslator', 'ReadingHintAttr', 'ReadingHintSide')},
+    # Qualified: ``configure`` is a generic name (logging, Sphinx APIs); only this module's is retired.
+    'resources.sphinx_static_assets::configure': Entry(
+        'resources.sphinx_static_assets', _RETIRED,
+        'CP8 C5b: re-parsed the launcher command line inside resources (cycle edge C10); callers pass the '
+        'configuration they resolved, derived for the scratch root by MultiLanguageBuildConfig.derive'),
 }
-_RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS))
+_QUALIFIER = '::'
+_RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
+
+
+def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
+    """The qualified entries of *symbols*: owner module -> its retired name patterns."""
+    found = defaultdict(list)
+    for owner, _, pattern in (key.partition(_QUALIFIER) for key in symbols if _QUALIFIER in key):
+        found[owner].append(re.compile(pattern))
+    return dict(found)
+
+
+_RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 14
+RETIRED_SYMBOLS_FLOOR = 15
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
-    'ALLOWED_FEEDBACK_EDGES': 6, 'CYCLE_EDGES': 30, 'ALLOWED_FORWARDING': 3, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 4, 'PRIVATE_BASELINE': 24, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'ALLOWED_FEEDBACK_EDGES': 5, 'CYCLE_EDGES': 25, 'ALLOWED_FORWARDING': 3, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 23, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }
 
@@ -777,9 +786,18 @@ def layer_violations(graph: Graph, baseline=LAYER_BASELINE) -> list[str]:
 
 def private_uses(graph: Graph) -> list[tuple[str, int, str, str]]:
     """Check c: every use of another module's ``_name`` as (importer, line, owner, name)."""
-    resolve = _Resolver(graph.modules)
     uses = [(e.src, e.line, e.dst, e.symbol) for e in graph.edges
             if e.symbol and e.symbol.startswith('_') and not e.symbol.startswith('__') and e.kind != TYPE_ONLY]
+    uses += [(current, line, owner, name) for current, line, owner, name in module_reads(graph)
+             if name.startswith('_') and not name.startswith('__') and owner != current]
+    return sorted(set(uses))
+
+
+def module_reads(graph: Graph) -> list[tuple[str, int, str, str]]:
+    """Every name read through a module, as (reader, line, module, name): an attribute of an import alias or of
+    a dotted module path, or a constant ``getattr`` key (checks c and h)."""
+    resolve = _Resolver(graph.modules)
+    reads = []
     for current, tree in graph.trees.items():
         aliases = {}
         for node in ast.walk(tree):
@@ -810,9 +828,9 @@ def private_uses(graph: Graph) -> list[tuple[str, int, str, str]]:
             else:
                 continue
             owner = owner_of(value)
-            if name.startswith('_') and not name.startswith('__') and owner is not None and owner != current:
-                uses.append((current, node.lineno, owner, name))
-    return sorted(set(uses))
+            if owner is not None:
+                reads.append((current, node.lineno, owner, name))
+    return reads
 
 
 def private_violations(graph: Graph, baseline=PRIVATE_BASELINE) -> list[str]:
@@ -1062,12 +1080,35 @@ def retired_list_violations(symbols=RETIRED_SYMBOLS, floor=RETIRED_SYMBOLS_FLOOR
                        if not (entry.owner and entry.reason and entry.retirement.startswith(PERMANENT))]
 
 
+def retired_owner_violations(graph: Graph, symbols=RETIRED_SYMBOLS) -> list[str]:
+    """Check h: the module of every qualified entry (``module::pattern``) exists, or the entry enforces nothing."""
+    return [f'Retired symbol {key}: no module {owner} in the graph; a renamed or moved owner must be named again '
+            '(the retired name could come back under the new path)'
+            for key in symbols for owner, separator, _ in (key.partition(_QUALIFIER),)
+            if separator and owner not in graph.modules]
+
+
 def retired_symbol_violations(graph: Graph) -> list[str]:
-    """Check h: no production module defines, uses or imports a name of :data:`RETIRED_SYMBOLS`."""
-    return [f'Retired symbol {name} ({graph.modules[module].as_posix()}:{getattr(node, "lineno", "?")}): '
-            'it was retired; do not define or use it again'
-            for module, tree in sorted(graph.trees.items()) for docstrings in (_docstrings(tree),)
-            for node in ast.walk(tree) for name in _names(node, docstrings) if _RETIRED_SYMBOL.fullmatch(name)]
+    """Check h: no production module defines, uses or imports a name of :data:`RETIRED_SYMBOLS`.
+
+    A qualified entry (``module::pattern``) applies inside its module, and to imports of the name from that
+    module and reads of it through that module anywhere else.
+    """
+    def is_retired(module: str, name: str) -> bool:
+        return bool(_RETIRED_SYMBOL.fullmatch(name)) or any(
+            pattern.fullmatch(name) for pattern in _RETIRED_IN_MODULE.get(module, ()))
+
+    def problem(name: str, module: str, line: object) -> str:
+        return (f'Retired symbol {name} ({graph.modules[module].as_posix()}:{line}): '
+                'it was retired; do not define or use it again')
+
+    found = [problem(name, module, getattr(node, 'lineno', '?'))
+             for module, tree in sorted(graph.trees.items()) for docstrings in (_docstrings(tree),)
+             for node in ast.walk(tree) for name in _names(node, docstrings) if is_retired(module, name)]
+    elsewhere = {(e.src, e.line, e.dst, e.symbol) for e in graph.edges if e.symbol} | set(module_reads(graph))
+    return found + [problem(f'{owner}{_QUALIFIER}{name}', reader, line)
+                    for reader, line, owner, name in sorted(elsewhere)
+                    if reader != owner and any(p.fullmatch(name) for p in _RETIRED_IN_MODULE.get(owner, ()))]
 
 
 def _absolute_import(graph: Graph, record: Import) -> str:
@@ -1125,7 +1166,7 @@ def all_violations(graph: Graph) -> list[str]:
     """Every failure of checks a to h."""
     return (cycle_violations(graph) + missing_module_violations(graph) + layer_violations(graph)
             + private_violations(graph) + infrastructure_violations(graph) + po_io_violations(graph)
-            + switch_violations(graph) + retired_symbol_violations(graph))
+            + switch_violations(graph) + retired_symbol_violations(graph) + retired_owner_violations(graph))
 
 
 def _entries(name: str) -> list[Entry]:
@@ -1146,7 +1187,8 @@ class ArchitectureTests(unittest.TestCase):
             'layers': layer_violations(cls.graph),
             'private': private_violations(cls.graph), 'infrastructure': infrastructure_violations(cls.graph),
             'po_io': po_io_violations(cls.graph), 'switches': switch_violations(cls.graph),
-            'retired_symbols': retired_symbol_violations(cls.graph) + retired_list_violations(),
+            'retired_symbols': (retired_symbol_violations(cls.graph) + retired_list_violations()
+                                + retired_owner_violations(cls.graph)),
         }
         cls.elapsed = time.perf_counter() - started
 
@@ -1469,6 +1511,41 @@ class NegativeControls(unittest.TestCase):
         for name, where in (('mark_seed_discarded', 'dyn.py:2'), ('gains_reading_hint', 'api.py:1'),
                             ('_install_reading_hints', 'imp.py:2'), ('UNBUILT_OUTPUT_FILES', 'imp.py:3')):
             self.assertEqual(1, sum(f'Retired symbol {name} (' in p and where in p for p in problems), problems)
+
+    def test_h_a_qualified_retired_symbol_fails_only_for_its_module(self):
+        """C5b: ``configure`` is retired in resources.sphinx_static_assets only; elsewhere it is a free name."""
+        owner = 'tools/resources/sphinx_static_assets.py'
+        graph = self._tree({
+            owner: '+\n\ndef configure(repo, root, codes):\n    return None\n',
+            'tools/pkg/user.py': 'def f():\n    from resources.sphinx_static_assets import configure\n',
+            'tools/pkg/alias.py': 'import resources.sphinx_static_assets as s\ns.configure\n',
+            'tools/pkg/dotted.py': 'import resources.sphinx_static_assets\nresources.sphinx_static_assets.configure\n',
+            'tools/pkg/key.py': 'import resources.sphinx_static_assets as s\ngetattr(s, "configure")\n',
+            'tools/pkg/other.py': 'import logging\ndef configure():\n    logging.basicConfig()\nconfigure()\n',
+        }, real=True)
+        problems = retired_symbol_violations(graph)
+        for where in (owner + ':', 'tools/pkg/user.py:2', 'tools/pkg/alias.py:2', 'tools/pkg/dotted.py:2',
+                      'tools/pkg/key.py:2'):
+            self.assertTrue(any('configure' in p and where in p for p in problems), (where, problems))
+        self.assertFalse(any('tools/pkg/other.py' in p for p in problems), problems)
+        alone = self._tree({'tools/pkg/other.py': 'def configure():\n    pass\n'})
+        self.assertEqual([], retired_symbol_violations(alone))
+
+    def test_h_a_qualified_entry_whose_module_is_gone_fails(self):
+        """S6: a moved or renamed owner would silently stop enforcing its qualified entry."""
+        moved = self._tree({'tools/resources/other_assets.py': 'X = 1\n'})
+        problems = retired_owner_violations(moved)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn('resources.sphinx_static_assets::configure', problems[0])
+        self.assertEqual([], retired_owner_violations(self._tree({}, real=True)))
+
+    def test_b_resources_importing_the_launcher_again_fails(self):
+        """C5b: the resources-to-launcher edge (C10) is gone; planting it back fails layers, cycles and _parse."""
+        graph = self._tree({'tools/resources/sphinx_static_assets.py':
+                            '+\n\ndef _planted():\n    import launcher\n    return launcher._parse\n'}, real=True)
+        self.assertTrue(any("('resources.sphinx_static_assets', 'launcher')" in p for p in layer_violations(graph)))
+        self.assertTrue(cycle_violations(graph))
+        self.assertTrue(any('_parse' in p for p in private_violations(graph)))
 
     def test_h_the_retired_list_never_shrinks(self):
         """R37-1: removing an entry below the floor fails; so does an entry without its reason."""

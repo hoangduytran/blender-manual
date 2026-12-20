@@ -235,9 +235,14 @@ def test_a_cold_managed_render_publishes_into_the_outputs_it_created(project, mo
                   sphinx_build_argv=lambda cfg, code, **kwargs: ["sphinx-build", code])
     launcher_ns = NS(PROJECT_ROOT=project, single_language=lambda args, cfg: "vi", announce=Mock(),
                      run=lambda argv, env, **kwargs: 0, cmd_search_index=Mock(), commands=commands)
-    prepare = lambda repo, codes, **kwargs: {"producer": "en", "languages": codes, "sphinx_build_calls": 0}
+    received = []
+
+    def prepare(repo, codes, configuration, **kwargs):
+        received.append(configuration)
+        return {"producer": "en", "languages": codes, "sphinx_build_calls": 0}
     with contextlib.redirect_stdout(io.StringIO()):
         assert run_managed(NS(command="html", quiet=False), config, launcher_ns, prepare_fn=prepare) == 0
+    assert received == [config] and received[0] is config, "preparation gets the caller's configuration (S3)"
     assert json.loads((config.for_language("vi").output_dir / CLIENT_CONFIG_FILENAME).read_bytes()
                       )["config"]["pilling_repeatable"] is True
     assert not config.for_language("en").output_dir.exists(), "a language not rendered gets no output"

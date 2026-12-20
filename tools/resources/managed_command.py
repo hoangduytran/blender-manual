@@ -66,8 +66,8 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
     # Preparation is completely separate from build invocations; English is the
     # sole producer, and all preparation succeeds before any document processing.
     if args.command in PREPARING_COMMANDS:
-        report=prepare_fn(repo,codes,values={c:config.sphinx_values(c) for c in codes},
-                          shared_readonly=requested not in (None, DEFAULT_LANGUAGE), build_root=root)
+        report=prepare_fn(repo,codes,config,shared_readonly=requested not in (None, DEFAULT_LANGUAGE),
+                          build_root=root)
         if not is_english_preparation(report, codes):
             raise RuntimeError('Unexpected resource preparation receipt')
         print(json.dumps(report,indent=JSON_INDENT),flush=True)
