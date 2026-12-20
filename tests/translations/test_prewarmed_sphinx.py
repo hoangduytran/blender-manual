@@ -147,6 +147,8 @@ def test_a_stale_english_edit_stage_is_removed_and_nothing_else(tmp_path):
     (live / 'page').write_bytes(b'in progress')
     unnamed = tmp_path / (ENGLISH_STAGE_PREFIX + 'noowner')
     unnamed.mkdir()
+    unknowable = tmp_path / f'{ENGLISH_STAGE_PREFIX}{2**63}-huge'   # too large for kill: kept (PE-1)
+    unknowable.mkdir()
     foreign = tmp_path / (dead + 'foreign')
     foreign.mkdir()
     (foreign / 'notes.txt').write_text('not a stage')
@@ -160,7 +162,7 @@ def test_a_stale_english_edit_stage_is_removed_and_nothing_else(tmp_path):
     assert discard_stale_stages(tmp_path) == sorted([empty, stale])
     assert not stale.exists() and not empty.exists()
     assert foreign.is_dir() and linked.is_symlink() and elsewhere.is_dir() and keep.is_file()
-    assert live.is_dir() and unnamed.is_dir()
+    assert live.is_dir() and unnamed.is_dir() and unknowable.is_dir()
 
 
 def test_an_abandoned_environment_stage_is_removed_and_nothing_else(tmp_path):

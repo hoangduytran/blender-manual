@@ -133,13 +133,14 @@ def test_index_copies_of_dead_processes_are_removed_and_others_kept(tmp_path):
     dead = repo.indexes / f'.vi.{child.pid}-abc.idx'
     live = repo.indexes / f'.vi.{os.getpid()}-abc.idx'
     legacy = repo.indexes / '.vi.abc123.idx'
-    for path in (dead, live, legacy):
+    unknowable = repo.indexes / f'.vi.{2**63}-abc.idx'   # too large for kill: kept, and the sweep goes on (PE-1)
+    for path in (dead, live, legacy, unknowable):
         path.write_bytes(b'DIRC')
     staged = repo._index_copy(b'DIRC', 'vi')
     assert f'.vi.{os.getpid()}-' in staged.name
     report = store.retain({pins[0]['revision']}, minimum_packs=100)
     assert report['temporary_files_removed'] == 1
-    assert not dead.exists() and live.exists() and legacy.exists() and staged.exists()
+    assert not dead.exists() and live.exists() and legacy.exists() and staged.exists() and unknowable.exists()
 
 
 def test_a_killed_repository_creation_stage_is_removed(tmp_path):

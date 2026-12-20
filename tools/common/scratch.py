@@ -48,15 +48,20 @@ _logger = _get_logger(__name__)
 
 
 def process_exists(pid: int) -> bool:
-    """Whether process *pid* exists; ``True`` when that cannot be told (another user's process).
+    """Whether process *pid* exists; ``True`` when that cannot be told.
 
-    A reused process id can only keep a temporary longer, never remove a live one.
+    It cannot be told for another user's process, for an id of 0 or below
+    (``kill`` reads those as process groups, and a missing group is not a dead
+    process) and for an id too large for ``kill``. A reused process id can only
+    keep a temporary longer, never remove a live one.
     """
+    if pid <= 0:
+        return True
     try:
         os.kill(pid, _PROCESS_PROBE)
     except ProcessLookupError:
         return False
-    except PermissionError:
+    except (PermissionError, OverflowError):
         return True
     return True
 

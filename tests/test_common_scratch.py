@@ -192,6 +192,18 @@ def test_process_exists():
     assert not process_exists(child.pid)
 
 
+@pytest.mark.parametrize('pid', [0, -1, -2_000_000_000])
+def test_an_id_of_zero_or_below_counts_as_running(pid):
+    """``kill`` reads 0 and below as process groups; a missing group says nothing about one process (PE-1)."""
+    assert process_exists(pid)
+
+
+@pytest.mark.parametrize('pid', [2**31, 2**63, 10**30])
+def test_an_id_too_large_for_kill_counts_as_running(pid):
+    """An id ``kill`` cannot take is kept, not an exception that stops the caller's sweep (PE-1)."""
+    assert process_exists(pid)
+
+
 def test_a_process_of_another_user_counts_as_running():
     """``kill(pid, 0)`` refused (EPERM) is a process that exists (L3 review S6): launchd, pid 1."""
     assert os.getuid() != 0
