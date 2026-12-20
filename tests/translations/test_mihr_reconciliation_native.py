@@ -3,9 +3,7 @@
 Since CP8 C3c every durable render takes the one MIHR proof
 (``MultiDocumentProof``); the single-document lane retired in C3d and its
 lane switches in C3e. :class:`NativeMIHRReconciliationTests` runs it with
-``BF_LIVEHTML_MIHR`` alone (paragraph-table locator) and
-:class:`MarkersReconciliationTests` with the marker locator, keeping every
-assertion.
+``BF_LIVEHTML_MIHR`` alone (markers, the lane's only locator since C3f).
 """
 
 from dataclasses import asdict
@@ -19,10 +17,9 @@ from unittest.mock import patch
 from sphinx.application import ENV_PICKLE_FILENAME
 
 import test_render_acknowledgement_native as native
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
+from common.constants import ENV_LIVEHTML_MIHR
 from common.durability import file_version
 from test_gettext_identity_native import fingerprint
-from test_mihr_one_document_native import MARKERS
 from translations.compiler_receipt import input_signature
 from translations.mihr_keys import InputKey, OutputKey, ProofKey
 from translations.environment_authority import source_versions
@@ -336,9 +333,3 @@ class NativeMIHRReconciliationTests(unittest.TestCase):
         self.assertIn('Nội dung mới C.', self.html().read_text(encoding='utf-8'))
         self.assertEqual(ticket(self.cfg).documents, ())
         self.assertEqual(self.state()['rendered_generation'], newer.generation)
-
-
-class MarkersReconciliationTests(NativeMIHRReconciliationTests):
-    """The durable-proof gates with the marker locator."""
-
-    lane = {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: MARKERS}

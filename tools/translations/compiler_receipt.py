@@ -18,7 +18,7 @@ from typing import Any
 
 from common.constants import (
     COMPACT_JSON_SEPARATORS, ENV_FLAG_ON, ENV_LIVEHTML_MIHR, FILE_ENCODING, JSON_LINE_END, JSON_SUFFIX,
-    MO_SUFFIX, RST_SOURCE_DIR, mihr_document_limit,
+    MAX_MIHR_DOCUMENTS, MO_SUFFIX, RST_SOURCE_DIR,
 )
 from common import durability
 from common.utils import canonical_json
@@ -416,7 +416,7 @@ class Receipt:
         self.track_pending_mo = os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON
         documents = self.state[PendingStateKey.PENDING]
         checks_pending_mo = (self.previous_compilation and self.track_pending_mo
-                             and len(documents) <= mihr_document_limit())
+                             and len(documents) <= MAX_MIHR_DOCUMENTS)
         if checks_pending_mo:
             signatures = self.pending_mos(documents)
             expected = previous.get(PENDING_MO)
@@ -463,10 +463,10 @@ class Receipt:
     def pending_mos(self, documents):
         """``{doc: stamp}`` (:meth:`pending_mo`) of the present shards of *documents*, or ``{}``.
 
-        Stamped only under MIHR and for at most ``mihr_document_limit()``
+        Stamped only under MIHR and for at most ``MAX_MIHR_DOCUMENTS``
         documents; a larger ticket is never a durable MIHR render.
         """
-        is_tracked = self.track_pending_mo and len(documents) <= mihr_document_limit()
+        is_tracked = self.track_pending_mo and len(documents) <= MAX_MIHR_DOCUMENTS
         if not is_tracked:
             return {}
         return {doc: signature for doc in sorted(documents) if (signature := self.pending_mo(doc)) is not None}

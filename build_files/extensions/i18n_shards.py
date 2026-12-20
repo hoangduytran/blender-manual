@@ -213,7 +213,7 @@ def _record_page_writes(builder, directory, documents, verified=None, *, multi=N
             if pagename in positions:
                 if multi is not None:
                     try:
-                        multi.confirm(builder, pagename, event_arg, addctx.get(_CONTEXT_BODY), expected)
+                        multi.confirm(builder, pagename, addctx.get(_CONTEXT_BODY), expected)
                     except Exception as exc:
                         logger.info('MIHR native occurrence proof unavailable for %s: %s', pagename, exc)
                 if directory is not None:

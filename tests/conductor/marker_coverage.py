@@ -3,11 +3,11 @@
 
 For every translated document in a built checkout, a message counts as
 eligible when every one of its occurrences in that document is eligible
-(the rule MIHR applies). Reported per path: fragment (structural parents),
-marker (any parent, unlabelled captions, terms without ids), and
-marker_live: marker minus REPEAT messages (short labels whose REPEAT records
-change with the translation, so a live save goes native). Shape only:
-binding can still refuse an occurrence at render time.
+(the rule MIHR applies). Reported: marker (any parent, unlabelled captions,
+terms without ids), and marker_live: marker minus REPEAT messages (short
+labels whose REPEAT records change with the translation, so a live save goes
+native). Shape only: binding can still refuse an occurrence at render time.
+The retired paragraph table's "fragment" column went with it in CP8 C3f.
 
 Usage: marker_coverage.py CHECKOUT OUT.json [--langs vi fr] [--build tests]
 """
@@ -25,7 +25,7 @@ sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'build_files' / 'extensions')]
 from docutils import nodes  # noqa: E402
 from sphinx.util.nodes import extract_messages  # noqa: E402
 
-from translations.mihr_paragraph_group import is_marked_paragraph, is_plain_paragraph  # noqa: E402
+from translations.mihr_paragraph_group import is_marked_paragraph  # noqa: E402
 from repeatable_extract import is_repeatable_message  # noqa: E402
 
 
@@ -50,18 +50,15 @@ def measure(checkout, build, lang):
                 occurrences[message].append(node)
         for message, found in occurrences.items():
             totals['messages'] += 1
-            fragment = all(is_plain_paragraph(node, source) for node in found)
             marker = all(is_marked_paragraph(node, source) for node in found)
             live = marker and not any(is_repeatable_message(node, message) for node in found)
-            totals['fragment'] += fragment
             totals['marker'] += marker
             totals['marker_live'] += live
             label = kind(found[0])
             kinds[label]['messages'] += 1
-            kinds[label]['fragment'] += fragment
             kinds[label]['marker'] += marker
             kinds[label]['marker_live'] += live
-    share = {path: round(100 * totals[path] / totals['messages'], 2) for path in ('fragment', 'marker', 'marker_live')}
+    share = {path: round(100 * totals[path] / totals['messages'], 2) for path in ('marker', 'marker_live')}
     top = dict(sorted(((k, dict(v)) for k, v in kinds.items()), key=lambda item: -item[1]['messages'])[:20])
     return dict(totals=dict(totals), percent=share, by_kind=top)
 

@@ -141,7 +141,7 @@ def paragraph_patches(app, doc: str, doctree, old_source: bytes, new_source: byt
         if node.get('ids') or node.get('names'):
             raise Refused(f'Paragraph {entry.first + 1} carries a target')
         text = _paragraph_text(entry, node, old, new, first, last)
-        patch = parsed_once(app, doc, doctree, node, path, text, inline=True)
+        patch = parsed_once(app, doc, doctree, node, path, text)
         if patch is None:
             raise Refused(f'Paragraph {entry.first + 1} is no longer one plain or inline paragraph '
                           'with the same cross-references')

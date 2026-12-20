@@ -17,8 +17,7 @@ from sphinx.search import js_index
 
 from common.constants import (
     MO_SUFFIX, MS_PER_SECOND,
-    ENV_FLAG_ON, ENV_MIHR_DOM, ENV_MIHR_MARKERS, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_POOL,
-    mihr_document_limit,
+    ENV_FLAG_ON, ENV_MIHR_DOM, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL,
 )
 from common.durability import FileVersion, file_version, previous_version, sync_directory, sync_fd
 from livehtml.serving import ServingOperation, serving_call
@@ -32,7 +31,7 @@ from translations.mihr_keys import (
     ENVIRONMENT_STAGE_PREFIX, MASTER_DOCTREE_CACHE, NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TIMING_DECIMALS, BaseKey,
     InputKey, NativeBaseline, OutputKey, PinKey, SearchIndexKey, TimingMetric, elapsed_ms,
 )
-from translations.mihr_multi_occurrences import prepare_document
+from translations.mihr_multi_occurrences import bind_published, prepare_document
 from translations.mihr_multi_proof import MULTI_VERSION, versions
 from translations.mihr_profile import RenderProfile
 from translations.mihr_paragraph_group import is_message
@@ -346,8 +345,8 @@ def classify_documents(app: 'Sphinx', proof: 'MultiDocumentProof', changes: dict
     """The page baselines MIHR can use, and the documents refused with the reason.
 
     ``None`` declines the whole generation before any page is prepared: too
-    many pages, a changed page that other pages embed, or an unbound page
-    while marker binding is off. With *partition* (decision 3, per-document
+    many pages, a changed page that other pages embed, or an unbound page of
+    a native-only proof. With *partition* (decision 3, per-document
     fallback) a refusal that names one document is recorded against it and
     the other documents are still evaluated; without it the first refusal
     declines the generation.
@@ -357,7 +356,7 @@ def classify_documents(app: 'Sphinx', proof: 'MultiDocumentProof', changes: dict
     has_candidate_pool = isinstance(candidates, dict)
     if not has_candidate_pool:
         return None
-    exceeds_document_limit = len(candidates) > mihr_document_limit()
+    exceeds_document_limit = len(candidates) > MAX_MIHR_DOCUMENTS
     routes_overlap_dependents = bool(proof.routes.keys() & direct.dependent_html.keys())
     if exceeds_document_limit or routes_overlap_dependents:
         return None
@@ -365,13 +364,10 @@ def classify_documents(app: 'Sphinx', proof: 'MultiDocumentProof', changes: dict
     refused = {}
     if unbound:
         # CP-4: a page outside the pool of the last native render, or whose
-        # table no longer holds a changed message, is bound on demand (marker
-        # path only), from Sphinx's render of its current state.
-        binds_on_demand = os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON and not proof.native_only
-        if not binds_on_demand:
+        # table no longer holds a changed message, is bound on demand from
+        # Sphinx's render of its current state.
+        if proof.native_only:
             return None
-        from translations.mihr_multi_occurrences import bind_published
-
         candidates = dict(candidates)
         for doc in unbound:
             with profile.span('bind_published', doc=doc):
@@ -766,7 +762,12 @@ def _publish_files(app, proof, prepared: _Prepared, staged: Path, index_path: Pa
 
 
 def _bounded_pool(retained: dict, routes: dict) -> dict:
-    """Keep this generation's pages and the most recently bound others, at most :data:`MAX_MIHR_POOL`."""
+    """Keep every page of this generation, then the most recently bound others while the pool has room.
+
+    The pool holds at most :data:`MAX_MIHR_POOL` pages, except that a
+    generation of more pages (up to :data:`MAX_MIHR_DOCUMENTS`) keeps all of
+    its own and no others.
+    """
     if len(retained) <= MAX_MIHR_POOL:
         return retained
     others = [doc for doc in retained if doc not in routes]

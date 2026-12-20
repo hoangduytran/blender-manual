@@ -1,0 +1,18 @@
+03:17:04 sync rm3q <- c3f-wt3
+03:17:04 start c1-one-message-auth T=rm3q load={ 6.48 6.68 7.92 }
+03:18:35 end c1-one-message-auth rc=0 load={ 9.21 7.55 8.13 }
+03:18:35 start c6-evicted-auth T=rm3q load={ 9.21 7.55 8.13 }
+03:20:09 end c6-evicted-auth rc=0 load={ 8.11 7.68 8.12 }
+03:20:09 start c7-fallback-mixed-auth T=rm3q load={ 8.11 7.68 8.12 }
+03:22:54 end c7-fallback-mixed-auth rc=0 load={ 22.57 12.48 9.90 }
+03:22:54 start c8-interrupt-auth T=rm3q load={ 22.57 12.48 9.90 }
+03:29:54 end c8-interrupt-auth rc=0 load={ 9.16 16.78 13.84 }
+03:29:54 sync rm3u <- 4a17fe984
+03:29:55 start u1-table-auth T=rm3u load={ 9.16 16.78 13.84 }
+03:31:00 end u1-table-auth rc=0 load={ 8.21 14.94 13.35 }
+03:31:00 sync rm3u <- c3f-wt3
+03:31:01 start u2-upgrade-auth T=rm3u load={ 8.21 14.94 13.35 }
+03:31:55 end u2-upgrade-auth rc=0 load={ 5.77 13.13 12.78 }
+03:31:55 start u2-upgrade-oracle-auth T=rm3u load={ 5.77 13.13 12.78 }
+03:32:42 end u2-upgrade-oracle-auth rc=0 load={ 5.38 12.00 12.38 }
+03:32:42 subset finished

@@ -1,4 +1,10 @@
-"""Which gettext occurrences MIHR may change in place, and the bounds of its occurrence tables."""
+"""Marker eligibility: which gettext occurrences MIHR may change in place, and the bounds of its occurrence tables.
+
+The module keeps its historical name; since CP8 C3f (the paragraph table
+retired) it holds only what the marker locator uses: ``is_marked_paragraph``
+and its inline and label rules, ``source_message``, ``node_source``,
+``is_message`` and the ``MAX_*`` bounds.
+"""
 
 import os
 from pathlib import Path
@@ -11,7 +17,7 @@ MAX_BASELINE_CHARACTERS = 48_000
 
 
 # MIHR treats message text as opaque Unicode (CP-3 architectural correction,
-# 2026-12-17). Whether a msgstr is a plain paragraph is decided by Sphinx's own
+# 2026-12-17). Whether a msgstr is an element-local paragraph is decided by Sphinx's own
 # parse and typographic transforms (mihr_parse); this only bounds the size of
 # the strings MIHR keeps in its tables and proofs.
 MAX_MESSAGE_CHARACTERS = 768
@@ -40,30 +46,6 @@ def is_message(text):
     return isinstance(text, str) and 0 < len(text) <= MAX_MESSAGE_CHARACTERS
 
 
-# Containers whose paragraphs Sphinx's HTML writer emits as the same standalone
-# ``<p>…</p>\n`` a partial render produces (no compact or list-item form).
-# CP-3: a definition-list body (``<dd>``) is the first extension; step 6
-# adds admonition bodies (every ``nodes.Admonition``: note, warning, tip,
-# seealso, …), whose paragraphs follow the admonition title as the same
-# ``<p>…</p>\n``. Terms, list items, tables and captions stay excluded. This
-# is a structural precondition only: a paragraph is bound only where its
-# rendered bytes occur exactly once in the native page.
-PARAGRAPH_PARENTS = (nodes.section, nodes.document, nodes.definition)
-
-
-def _plain_parent(parent):
-    return type(parent) in PARAGRAPH_PARENTS or isinstance(parent, nodes.Admonition)
-
-
-def is_plain_paragraph(node, source):
-    """Check a standalone paragraph's shape and owning RST source."""
-    return (type(node) is nodes.paragraph and _plain_parent(node.parent)
-            and len(node) == 1 and type(node[0]) is nodes.Text
-            and node_source(node) == source and node.line and not any(
-                value for key, value in node.attributes.items() if key != 'translated'
-            ))
-
-
 def _unreferenced_caption(node):
     """CP-3 M2b: a figure caption nothing else can show.
 
@@ -90,11 +72,12 @@ def _plain_label(node):
 
 
 def is_marked_paragraph(node, source):
-    """CP-3 M2: a plain-text paragraph under any parent (list item, table cell, field body, ...).
+    """CP-3 M2: a paragraph of local inline markup under any parent (list item, table cell, field body, ...).
 
-    With markers the rendering boundary is the element Sphinx itself writes
-    for the node, so the parent no longer matters; a paragraph whose visitor
-    writes no tag of its own (compact lists) is refused when it is bound.
+    The rendering boundary is the element Sphinx itself writes for the node
+    (markers, MIHR's only locator since CP8 C3f), so the parent does not
+    matter; a paragraph whose visitor writes no tag of its own (compact
+    lists) is refused when it is bound.
     """
     return ((type(node) is nodes.paragraph or _unreferenced_caption(node) or _plain_label(node))
             and local_inline(node)
@@ -146,15 +129,6 @@ def source_message(node):
     the doctree; gettext joins them with spaces (``extract_messages``). CP-3
     step 2 compares the English text the same way, so a multi-line source
     paragraph proves its msgid like a single-line one. Every other rule
-    (plain sentence, one Text child, exact native HTML span) is unchanged.
+    (``is_marked_paragraph``, the element bound by its marker) is unchanged.
     """
     return node.astext().replace('\n', ' ').strip()
-
-
-def render_paragraph(builder, text):
-    """The native HTML of a plain paragraph holding *text* as the doctree holds it.
-
-    *text* is always doctree text (a native node's, or one produced by
-    mihr_parse.translated_paragraph), never a raw msgstr.
-    """
-    return builder.render_partial(nodes.paragraph('', text))['fragment'].encode('utf-8')

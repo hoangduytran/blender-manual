@@ -431,6 +431,10 @@ Each can be committed on its own, passes the architecture check, and goes throug
 
 ## 8. Preliminary note: markers versus the paragraph table
 
+**Outcome (C3f, owner 01:23):** markers kept; the paragraph table, `BF_LIVEHTML_MIHR_MARKERS`,
+`MAX_MIHR_DOCUMENTS_MARKERS` and `mihr_document_limit()` retired (measurements: `cp8-analysis/c3/c3f/`).
+The table below is the state before C3f.
+
 Both locators do the same operation (find the translated elements of a document and replace them in place), but they do not cover the same cases:
 
 | | Paragraph table | Markers |

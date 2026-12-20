@@ -48,7 +48,7 @@ from translations.mihr_repository import MihrRepository, build_key  # noqa: E402
 
 FLAGS = ('BF_LIVEHTML_MIHR', 'BF_LIVEHTML_MIHR_SYNC_FIND',
          'BF_LIVEHTML_INCREMENTAL_RECOVERY', 'BF_LIVEHTML_MIHR_DOM', 'BF_LIVEHTML_FAST',
-         'BF_LIVEHTML_MIHR_MARKERS', 'BF_LIVEHTML_PARALLEL_LANGUAGES')
+         'BF_LIVEHTML_PARALLEL_LANGUAGES')
 GIT_FLAGS = ('BF_LIVEHTML_ENVIRONMENT_GIT', 'BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE')
 ACK = re.compile(r'MIHR durable acknowledgement (\S+) ([0-9a-f]+) created=(True|False) '
                  r'visible_to_durable_ms=([0-9.]+) capture_to_durable_ms=([0-9.]+)')

@@ -27,7 +27,7 @@ if __name__ == '__main__':
 from common import build_commands
 from common.build_config import MultiLanguageBuildConfig
 from common.constants import (
-    DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_MIHR_MARKERS,
+    DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SERVING_SOCKET, ENV_BUILD_CONFIG, ENV_LIVEHTML_MIHR,
     RenderAppAttr, SphinxEvent,
 )
 from common.durability import file_stamp, sync_directory, sync_fd
@@ -627,7 +627,9 @@ def _work(code, channel):
                     raise
             else:
                 sidebar = SidebarCache(app)
-        if os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON:
+        # MIHR's marker renders (CP8 C3f: its only locator) pay one-time
+        # lexer and settings costs here, once, not in every forked worker.
+        if os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON:
             from translations.mihr_marker_render import warm
             warm(app)
         _send(channel, _ready_message())

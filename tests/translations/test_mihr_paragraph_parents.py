@@ -1,11 +1,8 @@
-"""CP-3: which paragraphs MIHR may patch as one standalone ``<p>`` fragment."""
+"""CP-3: which gettext occurrences MIHR proves and binds (``capture_occurrences``, ``is_message``, ``mihr_parse``)."""
 from pathlib import Path
 
 from docutils import nodes
-from docutils.core import publish_doctree, publish_parts
-import pytest
-
-from translations.mihr_paragraph_group import PARAGRAPH_PARENTS, is_plain_paragraph  # pyright: ignore
+from docutils.core import publish_doctree
 
 SOURCE = """\
 Title
@@ -31,42 +28,37 @@ def _paragraphs(path):
     return {node.astext(): node for node in tree.findall(nodes.paragraph)}
 
 
-def test_definition_and_admonition_bodies_are_plain_paragraphs_lists_are_not(tmp_path):
+def test_paragraphs_under_any_parent_are_eligible_and_their_source_is_checked(tmp_path):
+    """CP8 C3f transfer of the paragraph table's parent tests: with markers the parent does not matter.
+
+    Body, definition, list-item and admonition paragraphs are all eligible
+    (``is_marked_paragraph``); a compact list item that writes no ``<p>`` of
+    its own is refused later, when it is bound (``test_mihr_markers_native``).
+    A paragraph from another source is never eligible.
+    """
+    from translations.mihr_paragraph_group import is_marked_paragraph  # pyright: ignore
+
     source = tmp_path / 'x.rst'
     found = _paragraphs(source)
-    assert nodes.definition in PARAGRAPH_PARENTS
-    plain = {text for text, node in found.items() if is_plain_paragraph(node, Path(source))}
-    assert plain == {'Body sentence.', 'Definition sentence.', 'Second definition sentence.', 'Note sentence.'}
+    assert set(found) == {'Body sentence.', 'Definition sentence.', 'Second definition sentence.',
+                          'Item sentence.', 'Note sentence.'}
+    assert all(is_marked_paragraph(node, Path(source)) for node in found.values())
+    assert not any(is_marked_paragraph(node, tmp_path / 'other.rst') for node in found.values())
 
 
-def test_definition_paragraph_html_is_the_standalone_fragment():
-    # The HTML writer Sphinx's translator inherits emits a <dd> paragraph exactly
-    # like a standalone one, so the native byte span and the partial render agree.
-    body = publish_parts(SOURCE, writer='html5', settings_overrides={'report_level': 5})['body']
-    for text in ('Body sentence.', 'Definition sentence.', 'Second definition sentence.', 'Note sentence.'):
-        assert body.count(f'<p>{text}</p>\n') == 1
-    assert '<p>Item sentence.</p>\n' not in body  # list items are compact: excluded
-
-
-@pytest.mark.parametrize('markers, expected', [
-    ('0', {'First line of one paragraph continues here.', 'Wrapped definition sentence.'}),
-    ('1', {'First line of one paragraph continues here.', 'Term', 'Wrapped definition sentence.'}),
-], ids=['paragraph-table', 'markers'])
-def test_multi_line_source_paragraph_proves_its_occurrences(tmp_path, monkeypatch, markers, expected):
+def test_multi_line_source_paragraph_proves_its_occurrences(tmp_path):
     """CP8 C3b port of the ``capture_source`` test to the multi lane's ``capture_occurrences``.
 
-    Both locators prove a paragraph written over several source lines by its
-    gettext message; the markers also capture the definition term.
+    A paragraph written over several source lines is proved by its gettext
+    message; the definition term is captured too (CP-3 M2b, markers).
     """
-    from common.constants import ENV_MIHR_MARKERS
     from translations.mihr_multi_occurrences import capture_occurrences
 
-    monkeypatch.setenv(ENV_MIHR_MARKERS, markers)
     source = tmp_path / 'x.rst'
     text = "Title\n=====\n\nFirst line of one\nparagraph continues here.\n\nTerm\n   Wrapped definition\n   sentence.\n"
     tree = publish_doctree(text, source_path=str(source), settings_overrides={'report_level': 5})
     captured = capture_occurrences(tree, tmp_path, {'x.rst'})
-    assert set(captured) == expected
+    assert set(captured) == {'First line of one paragraph continues here.', 'Term', 'Wrapped definition sentence.'}
     assert captured['First line of one paragraph continues here.'] == [['x.rst', 4]]
     assert captured['Wrapped definition sentence.'] == [['x.rst', 8]]
 
@@ -106,7 +98,9 @@ def test_translated_text_comes_from_sphinx_parse_and_smartquotes(tmp_path):
     fr = _translated(tmp_path, 'fr', messages)
     # Sphinx's own SmartQuotes for French, applied by Sphinx's class (not MIHR rules).
     assert fr[messages[0]] == 'L\u2019objet \u00ab\u00a0x\u00a0\u00bb \u2013 prêt\u2026'
-    # Markup, references, lists and escapes are not one plain Text paragraph.
-    assert [fr[m] for m in messages[1:]] == [None, None, None, None]
+    # Element-local markup and escapes are what Sphinx parsed (CP-3 M3, the
+    # marker path, MIHR's only one since CP8 C3f); a named reference (a
+    # document-wide name) and a list are not one element-local paragraph.
+    assert [fr[m] for m in messages[1:]] == ['Un mot ici.', None, None, 'Échappé * ici.']
     vi = _translated(tmp_path, 'vi', messages[:1])
     assert vi[messages[0]] == messages[0]  # docutils has no Vietnamese quotes

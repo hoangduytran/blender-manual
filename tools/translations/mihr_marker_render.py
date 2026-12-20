@@ -1,7 +1,7 @@
 """CP-3 M1: old and new elements from Sphinx's own whole-document render, located by markers.
 
-Replaces ``render_paragraph`` (a lone-node ``render_partial``) where MIHR
-prepares a page: the affected document is resolved and rendered exactly as
+How MIHR prepares a page (its only element locator since CP8 C3f): the
+affected document is resolved and rendered exactly as
 ``write_doc`` renders it (``get_and_resolve_doctree``, image post-processing,
 the builder's own translator), once, with the new translations applied and a
 marker on every changed occurrence. The marked elements are what Sphinx itself
@@ -10,9 +10,7 @@ byte ranges of the published page.
 
 Authority check: after the marked elements are spliced into the published page,
 its body must be exactly what Sphinx writes for the new doctree (the render
-without markers), once; otherwise the caller falls back.
-
-Switch: ``BF_LIVEHTML_MIHR_MARKERS=1``.
+without markers), once; otherwise the caller falls back to native Sphinx.
 """
 
 from weakref import WeakKeyDictionary
@@ -40,7 +38,7 @@ def _docsettings(builder):
     return settings
 
 
-def _render(builder, doc, tree, marks):
+def render_marked(builder, doc, tree, marks):
     """The body ``write_doc`` would write for *tree* (a resolved, private copy)."""
     saved = {name: getattr(builder, name, None) for name in _STATE}
     try:
@@ -87,7 +85,7 @@ def marked_elements(app, doc, language, generation, locate, patches):
             tokens.setdefault(identity, []).append(transaction.mark(node, Occurrence(language, doc, identity, ordinal)))
     env.get_and_resolve_doctree(doc, builder, tags=builder.tags, doctree=tree)
     try:
-        body, spans = extract(_render(builder, doc, tree, transaction.marks))
+        body, spans = extract(render_marked(builder, doc, tree, transaction.marks))
         if transaction.verify(spans):
             return None                          # an occurrence wrote no tag of its own
     except MarkerError:

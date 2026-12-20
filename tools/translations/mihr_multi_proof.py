@@ -5,12 +5,11 @@ from dataclasses import asdict, replace
 from gettext import GNUTranslations, _translations
 from hashlib import sha256
 import json
-import os
 from os.path import normpath
 from pathlib import Path
 
 from common.constants import (
-    ENVIRONMENT_PICKLE, ENV_FLAG_ON, ENV_MIHR_MARKERS, FILE_ENCODING, HTML_SUFFIX, MO_SUFFIX, mihr_document_limit,
+    ENVIRONMENT_PICKLE, FILE_ENCODING, HTML_SUFFIX, MAX_MIHR_DOCUMENTS, MO_SUFFIX,
 )
 from common.durability import durable_version, file_stamp, file_version, previous_version, sync_directory
 from translations.compiler_keys import PendingStateKey, ReceiptField
@@ -20,7 +19,7 @@ from translations.mihr_authoritative import qa_artifacts, native_baseline
 from translations.mihr_keys import (
     BaseKey, InputKey, NativeArtifacts, OutputKey, PinKey, ProofFormat, ProofKey,
 )
-from translations.mihr_multi_occurrences import capture_occurrences, native_occurrences
+from translations.mihr_multi_occurrences import capture_occurrences, marker_occurrences
 from translations.environment_authority import source_versions
 from translations.mihr_reconciliation import PROOF_FILE, ReconciliationError, incremental_changes, outputs
 from translations.pending_invalidations import (
@@ -58,7 +57,7 @@ def _snapshot(cfg, ticket, snapshot=None):
 
 
 def _routes(cfg, documents):
-    is_within_limit = 0 < len(documents) <= mihr_document_limit()
+    is_within_limit = 0 < len(documents) <= MAX_MIHR_DOCUMENTS
     if not is_within_limit or not all(safe_slug(doc) for doc in documents):
         raise RuntimeError('Invalid multi-document ticket')
     return {doc: {key: value for key, value in outputs(cfg, doc).items() if key != OutputKey.ENVIRONMENT}
@@ -175,15 +174,18 @@ class MultiDocumentProof:
             raise RuntimeError('Unexpected multi-document HTML destination')
         self.html_digests[document] = sha256(rendered).digest()
 
-    def confirm(self, builder, doc, tree, body, page):
+    def confirm(self, builder, doc, body, page):
+        """Bind *doc*'s captured occurrences to the page native Sphinx just wrote (``marker_occurrences``).
+
+        Called by the ``handle_page`` wrapper of ``i18n_shards`` once *page*
+        (whose rendered body is *body*) is on disk; the binding re-renders its
+        own copy of the doctree. A document with nothing bound keeps no table
+        and its next save renders natively or binds on demand.
+        """
         if doc not in self.captured:
             return
         captured = self.captured.pop(doc)
-        if os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON:
-            from translations.mihr_multi_occurrences import marker_occurrences
-            table = marker_occurrences(builder, doc, self.cfg.srcdir, self.sources[doc], captured, body, page)
-        else:
-            table = native_occurrences(builder, tree, self.cfg.srcdir, self.sources[doc], captured, body, page)
+        table = marker_occurrences(builder, doc, self.cfg.srcdir, self.sources[doc], captured, body, page)
         if table:
             self.paragraphs[doc] = table
 

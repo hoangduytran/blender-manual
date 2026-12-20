@@ -22,7 +22,7 @@ from translations import mihr_multi_render
 from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
 
-from test_mihr_multidoc_native import DISTINCT, markers, workspace  # noqa: F401  (fixtures)
+from test_mihr_multidoc_native import DISTINCT, workspace  # noqa: F401  (fixtures)
 
 # z's new translation gains a document-wide named target: refused on every MIHR path.
 UPDATES = {DISTINCT[0]: 'Một cập nhật an toàn.',
@@ -170,7 +170,7 @@ def test_an_included_occurrence_is_found_wherever_the_process_runs(tmp_path, mon
 def test_an_included_occurrence_parsed_from_another_directory_is_refused(tmp_path, monkeypatch):
     """Parse and comparison in different directories: refused (native), never matched to a wrong source."""
     from docutils import nodes
-    from translations.mihr_paragraph_group import is_plain_paragraph
+    from translations.mihr_paragraph_group import is_marked_paragraph
 
     manual = tmp_path / 'manual'
     elsewhere = tmp_path / 'elsewhere' / 'deeper'
@@ -184,6 +184,6 @@ def test_an_included_occurrence_parsed_from_another_directory_is_refused(tmp_pat
     section += paragraph
     monkeypatch.chdir(tmp_path)  # the parse records the path relative to this directory
     paragraph.source = str(fragment.relative_to(tmp_path))
-    assert is_plain_paragraph(paragraph, fragment)
+    assert is_marked_paragraph(paragraph, fragment)
     monkeypatch.chdir(elsewhere)  # compared from another directory
-    assert not is_plain_paragraph(paragraph, fragment)
+    assert not is_marked_paragraph(paragraph, fragment)

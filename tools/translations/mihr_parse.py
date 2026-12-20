@@ -1,12 +1,12 @@
-"""Translated plain paragraphs as Sphinx itself produces them (CP-3 correction).
+"""Translated paragraphs as Sphinx itself produces them (CP-3 correction).
 
 MIHR treats message text as opaque Unicode. It never decides by character
 class whether a msgstr is safe, and it never reproduces a typographic rule.
 Instead it asks Sphinx's own machinery:
 
 * ``_publish_msgstr`` - the parse the Locale transform performs - decides
-  whether the msgstr is one plain paragraph with a single Text node that
-  reproduces the msgstr exactly (no markup, no escapes, no substitutions);
+  whether the msgstr is one paragraph of text and element-local inline
+  markup (no directives, targets, substitutions or footnotes);
 * ``SphinxSmartQuotes`` - the reader transform that runs after Locale and
   rewrites a translated paragraph's text - is applied, unchanged, to that
   parsed paragraph, with the project's configuration and language, so its
@@ -37,13 +37,13 @@ def translating(app, doc):
         env.current_document = current
 
 
-def translated_paragraph(app, doctree, node, source, translation, *, inline=False):
+def translated_paragraph(app, doctree, node, source, translation):
     """The paragraph native Sphinx puts in place of *node* for *translation*, or None.
 
-    Call inside ``translating(app, doc)``. With *inline* (CP-3 M3, marker
-    path) the paragraph may hold element-local inline markup
-    (``mihr_paragraph_group.local_inline``); otherwise one Text node that
-    reproduces the msgstr exactly.
+    Call inside ``translating(app, doc)``. The paragraph may hold plain text
+    and element-local inline markup only (``mihr_paragraph_group.local_inline``,
+    CP-3 M3), before and after Sphinx's SmartQuotes transform; anything else
+    (another node type, a directive, a target) returns None.
     """
     from translations.mihr_paragraph_group import local_inline
 
@@ -51,11 +51,10 @@ def translated_paragraph(app, doctree, node, source, translation, *, inline=Fals
         translation, str(source), node.line, config=app.config, env=app.env,
         registry=app.registry, settings=doctree.settings.copy(),
     )
-    plain = type(patch) is nodes.paragraph and len(patch) == 1 and type(patch[0]) is nodes.Text
     # The native parser appends the project's RST epilog. It can emit an
     # informational message when a directive uses the English fallback.
     if (type(patch) is not nodes.paragraph
-            or not (plain and patch.astext() == translation or inline and local_inline(patch))
+            or not local_inline(patch)
             or any(child is not patch and type(child) is not nodes.substitution_definition
                    and not (type(child) is nodes.system_message and child['level'] == 1)
                    for child in patch.parent)):
@@ -63,7 +62,7 @@ def translated_paragraph(app, doctree, node, source, translation, *, inline=Fals
     document = patch.parent
     document.settings.env = app.env
     SphinxSmartQuotes(document, startnode=None).apply()
-    if not (len(patch) == 1 and type(patch[0]) is nodes.Text or inline and local_inline(patch)):
+    if not local_inline(patch):
         return None
     # Nodes the transform created point at the scratch document, whose
     # settings hold the environment. Inside the real doctree they must
@@ -85,11 +84,16 @@ def occurrence_copy(patch):
     return _detached(patch.deepcopy())
 
 
-def parsed_once(app, doc, doctree, node, source, translation, *, inline=False):
-    """Parse once inside ``translating``; the caller reuses the patch for every occurrence."""
+def parsed_once(app, doc, doctree, node, source, translation):
+    """Parse once inside ``translating``; the caller reuses the patch for every occurrence.
+
+    Returns the patch, or None when Sphinx's parse is not an element-local
+    paragraph (:func:`translated_paragraph`) or its cross-references differ
+    from *node*'s (:func:`_same_references`).
+    """
     with translating(app, doc):
-        patch = translated_paragraph(app, doctree, node, source, translation, inline=inline)
-        if patch is not None and inline and not _same_references(node, patch, doctree):
+        patch = translated_paragraph(app, doctree, node, source, translation)
+        if patch is not None and not _same_references(node, patch, doctree):
             return None
         return patch
 

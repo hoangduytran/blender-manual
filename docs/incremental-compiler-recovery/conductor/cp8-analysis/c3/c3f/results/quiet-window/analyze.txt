@@ -1,0 +1,11 @@
+c11-native-native                rc=0 seconds=115       saves=36 native=36 part=0 gens=0 refused=0 tb=0 ack=None/None
+gloss1-A-auth                    rc=0 seconds=76        saves=36 native=0 part=0 gens=43 refused=0 tb=0 ack=432.6/519.4
+gloss1-B-auth                    rc=0 seconds=73        saves=36 native=0 part=0 gens=43 refused=0 tb=0 ack=382.4/472.2
+gloss2-A-auth                    rc=0 seconds=76        saves=36 native=0 part=0 gens=43 refused=0 tb=0 ack=433.1/646.9
+gloss2-B-auth                    rc=0 seconds=73        saves=36 native=0 part=0 gens=43 refused=0 tb=0 ack=383.8/468.6
+lat1-A-auth                      rc=0 seconds=120       saves=72 native=0 part=0 gens=79 refused=0 tb=0 ack=350.1/458.2
+lat1-B-auth                      rc=0 seconds=117       saves=72 native=0 part=0 gens=79 refused=0 tb=0 ack=339.7/460.9
+lat2-A-auth                      rc=0 seconds=100       saves=72 native=0 part=0 gens=79 refused=0 tb=0 ack=345.4/447.5
+lat2-B-auth                      rc=0 seconds=101       saves=72 native=0 part=0 gens=79 refused=0 tb=0 ack=357.9/430.7
+lat3-A-auth                      rc=0 seconds=102       saves=72 native=0 part=0 gens=79 refused=0 tb=0 ack=350.1/430.4
+lat3-B-auth                      rc=0 seconds=101       saves=72 native=0 part=0 gens=79 refused=0 tb=0 ack=363.4/445.4

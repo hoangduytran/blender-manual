@@ -1,0 +1,47 @@
+FFF.....                                                                 [100%]
+=================================== FAILURES ===================================
+_ DocumentBoundTests.test_documents_within_the_limit_compile_and_one_more_falls_back_to_native _
+
+self = <test_mihr_bounds.DocumentBoundTests testMethod=test_documents_within_the_limit_compile_and_one_more_falls_back_to_native>
+
+    def test_documents_within_the_limit_compile_and_one_more_falls_back_to_native(self):
+        allowed = PAGES[:DOCUMENT_LIMIT]
+        self.change(allowed, 'Updated')
+        with patch.dict('os.environ', MIHR):
+            job = self.fast.compile()
+>       self.assertIsNotNone(job)
+E       AssertionError: unexpectedly None
+
+tests/translations/test_mihr_bounds.py:65: AssertionError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0299s smart_mo_compile: tier 4 (shard): wrote=68 skipped=0 deleted=0 orphans=0 elapsed=0.02s | COMPILER_RECEIPT {"affected_document_count": 68, "input_fingerprint": "d6545b8669fcbbf664e1491ba20de367a3d64ecad5bf374512e9d432b662629c", "language": "vi", "mutations": {"created": 68, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-7i48ph04/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+_ DocumentBoundTests.test_pending_mo_tracking_is_disabled_beyond_the_document_limit _
+
+self = <test_mihr_bounds.DocumentBoundTests testMethod=test_pending_mo_tracking_is_disabled_beyond_the_document_limit>
+
+    def test_pending_mo_tracking_is_disabled_beyond_the_document_limit(self):
+        with patch.dict('os.environ', MIHR):
+            state = receipts.Receipt(self.cfg, None)
+        self.assertTrue(state.track_pending_mo)
+>       self.assertEqual(len(state.pending_mos(PAGES[:DOCUMENT_LIMIT])), DOCUMENT_LIMIT)
+E       AssertionError: 0 != 64
+
+tests/translations/test_mihr_bounds.py:91: AssertionError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0255s smart_mo_compile: tier 4 (shard): wrote=68 skipped=0 deleted=0 orphans=0 elapsed=0.02s | COMPILER_RECEIPT {"affected_document_count": 68, "input_fingerprint": "d6545b8669fcbbf664e1491ba20de367a3d64ecad5bf374512e9d432b662629c", "language": "vi", "mutations": {"created": 68, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-90srqi74/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+_______________ DocumentBoundTests.test_the_document_limit_is_64 _______________
+
+self = <test_mihr_bounds.DocumentBoundTests testMethod=test_the_document_limit_is_64>
+
+    def test_the_document_limit_is_64(self):
+>       self.assertEqual(MAX_MIHR_DOCUMENTS, DOCUMENT_LIMIT)
+E       AssertionError: 12 != 64
+
+tests/translations/test_mihr_bounds.py:58: AssertionError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0361s smart_mo_compile: tier 4 (shard): wrote=68 skipped=0 deleted=0 orphans=0 elapsed=0.03s | COMPILER_RECEIPT {"affected_document_count": 68, "input_fingerprint": "d6545b8669fcbbf664e1491ba20de367a3d64ecad5bf374512e9d432b662629c", "language": "vi", "mutations": {"created": 68, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-k7lnzept/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+=========================== short test summary info ============================
+FAILED tests/translations/test_mihr_bounds.py::DocumentBoundTests::test_documents_within_the_limit_compile_and_one_more_falls_back_to_native
+FAILED tests/translations/test_mihr_bounds.py::DocumentBoundTests::test_pending_mo_tracking_is_disabled_beyond_the_document_limit
+FAILED tests/translations/test_mihr_bounds.py::DocumentBoundTests::test_the_document_limit_is_64
+3 failed, 5 passed in 0.47s

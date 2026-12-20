@@ -215,7 +215,6 @@ PRIVATE_BASELINE = {
         '_build_msgid_to_docs', '_is_effective_translation', '_msgid_of', '_shard_target_path', '_build_doc_shard',
         '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_write_shard_if_changed', '_rst_path_for_slug')},
     (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'): _MIHR_PRIVATE,
-    (T + 'mihr_multi_occurrences', T + 'mihr_marker_render', '_render'): _MIHR_PRIVATE,
 }
 
 # ---------------------------------------------------------------- d. durability and locking
@@ -356,6 +355,7 @@ _RETIRED = PERMANENT + 'retired: never defined or used again'
 _NO_PIN_DELETION = ('CP8 C5 L1: the count-based pin deletion (EnvironmentGit.retain keep, _retire_pins); '
                     'startup maintenance keeps every pin and packs refs')
 _SERVER_PILLS = 'CP8 C4p-3 (4f1512040): the server-side reading-hint mechanisms; the browser draws the pills'
+_PARAGRAPH_TABLE = 'CP8 C3f (owner 01:23): the paragraph table; markers are the only MIHR element locator'
 RETIRED_SYMBOLS = {
     'gains_reading_hint': Entry(_MIHR, _RETIRED, _SERVER_PILLS + ' (the MIHR reading-hint gate)'),
     r'PILL_(?:\w+_)?CSS_CLASS': Entry('common.constants', _RETIRED, _SERVER_PILLS + ' (server pill class names, '
@@ -385,6 +385,19 @@ RETIRED_SYMBOLS = {
        for name in ('_retire_pins', 'RETAINED_PINS', 'PINS_DROPPED')},
     # Qualified: ``keep`` is generic; the retention count parameter of this module is retired.
     T + 'environment_git::keep': Entry(T + 'environment_git', _RETIRED, _NO_PIN_DELETION + ' (the keep parameter)'),
+    **{name: Entry(T + owner, _RETIRED, _PARAGRAPH_TABLE + f' ({what})') for name, owner, what in (
+        ('native_occurrences', 'mihr_multi_occurrences', 'the paragraph-table locator'),
+        ('_native_positions', 'mihr_multi_occurrences', 'its <p> scan of the page'),
+        ('render_paragraph', 'mihr_paragraph_group', 'its lone-node partial render'),
+        ('is_plain_paragraph', 'mihr_paragraph_group', 'its eligibility rule'),
+        ('PARAGRAPH_PARENTS', 'mihr_paragraph_group', 'its standalone-paragraph parents'),
+        ('_plain_parent', 'mihr_paragraph_group', 'its parent test'),
+    )},
+    **{name: Entry('common.constants', _RETIRED, _PARAGRAPH_TABLE + f' ({what})') for name, what in (
+        ('ENV_MIHR_MARKERS', 'the BF_LIVEHTML_MIHR_MARKERS switch; BF_LIVEHTML_MIHR is the only MIHR control'),
+        ('MAX_MIHR_DOCUMENTS_MARKERS', 'the duplicate document limit; MAX_MIHR_DOCUMENTS is the one limit'),
+        ('mihr_document_limit', 'the switch-dependent limit; MAX_MIHR_DOCUMENTS is the one limit'),
+    )},
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -401,12 +414,12 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 19
+RETIRED_SYMBOLS_FLOOR = 28
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 5, 'CYCLE_EDGES': 25, 'ALLOWED_FORWARDING': 3, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 23, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 22, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16,
 }
 

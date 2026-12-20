@@ -6,9 +6,9 @@ from unittest.mock import patch
 
 import pytest
 
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
+from common.constants import ENV_LIVEHTML_MIHR
 from translations.pending_invalidations import ticket
-from test_mihr_multidoc_native import DISTINCT, NativeWorkspace
+from test_mihr_multidoc_native import DISTINCT, INCLUDED, SHARED, NativeWorkspace
 
 LIST, FIELD, CELL = 'A list item message.', 'A field body message.', 'A table cell message.'
 CAPTION, LABELLED = 'An unlabelled figure caption.', 'A labelled figure caption.'
@@ -47,7 +47,7 @@ class StructureWorkspace(NativeWorkspace):
 @pytest.fixture
 def workspace():
     state = StructureWorkspace()
-    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: '1'}):
+    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1'}):
         try:
             state.setUp()
             yield state
@@ -178,3 +178,125 @@ def test_a_legend_is_live_and_its_enclosing_caption_stays_native(workspace):
     workspace.change({WITH_LEGEND: 'Chú thích đã sửa.'})
     workspace.render('apply', status=84)          # never bound: native renders it
     assert 'MIHR multi-document timings ' not in workspace.log
+
+
+def _paragraph_table_receipt(workspace):
+    """Rewrite the receipt's occurrence tables to what the retired paragraph table bound (C3f upgrade).
+
+    Receipts written before CP8 C3f by the paragraph table hold, in the same
+    row format, only the standalone plain ``<p>`` paragraphs, each range
+    ending after the newline the writer puts after ``</p>``; list items,
+    fields, cells, captions, terms and inline markup were never bound.
+    Returns the identities kept for page ``z``.
+    """
+    import json
+    from translations.mihr_keys import BaseKey
+    from translations.pending_invalidations import FRAGMENT_BASE
+
+    receipt = json.loads(workspace.receipt.read_bytes())
+    kept = {}
+    for doc, entry in receipt[FRAGMENT_BASE][BaseKey.DOCUMENTS].items():
+        page = (workspace.record.output_dir / f'{doc}.html').read_bytes()
+        table = entry[BaseKey.PARAGRAPHS]
+        entry[BaseKey.PARAGRAPHS] = kept[doc] = {
+            identity: [[*row[:4], row[4] + 1] for row in rows] for identity, rows in table.items()
+            if identity in (*DISTINCT, SHARED, INCLUDED)
+            and all(page[row[3]:row[4] + 1] == f'<p>{row[2]}</p>\n'.encode() for row in rows)}
+    workspace.receipt.write_text(json.dumps(receipt), encoding='utf-8')
+    return set(kept['z'])
+
+
+def test_a_paragraph_table_receipt_upgrades_to_markers_and_matches_native(workspace):
+    """CP8 C3f: a receipt bound by the retired paragraph table is used as is, and the rest bound on demand.
+
+    The old table's rows (a plain ``<p>`` and its newline) are a marker row of
+    the same element. A save of an old-table message publishes directly; a
+    save of a message the old table never bound (a list item) binds the page
+    on demand. Both equal an independent native render; no pin or receipt is
+    deleted, and no native fallback is needed.
+    """
+    import json
+    from translations.mihr_keys import BaseKey
+    from translations.pending_invalidations import FRAGMENT_BASE
+
+    assert _paragraph_table_receipt(workspace) == {DISTINCT[1], SHARED, INCLUDED}
+    updates = {DISTINCT[1]: 'Đoạn thứ hai sau khi nâng cấp.', LIST: 'Mục danh sách sau khi nâng cấp.'}
+    compiled = workspace.change(updates)
+    workspace.render('apply')
+    after = workspace.artifacts()
+    assert 'MIHR multi-document timings ' in workspace.log, workspace.log
+    assert 'native recovery' not in workspace.log, workspace.log
+    table = json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE][BaseKey.DOCUMENTS]['z'][BaseKey.PARAGRAPHS]
+    assert {DISTINCT[1], LIST} <= table.keys()      # rebound by markers, wider than the old table
+    assert compiled.persist()
+    for path in (workspace.record.output_dir / 'z.html', workspace.record.doctree_dir / 'z.doctree'):
+        path.unlink()
+    workspace.render(with_ticket=False)
+    native = workspace.artifacts()
+    assert native[workspace.record.output_dir / 'z.html'] == after[workspace.record.output_dir / 'z.html']
+    left = pickle.loads(native[workspace.record.doctree_dir / 'z.doctree'])
+    right = pickle.loads(after[workspace.record.doctree_dir / 'z.doctree'])
+    assert left.pformat() == right.pformat()
+
+
+def test_a_paragraph_table_receipt_serves_an_old_table_message_directly(workspace):
+    """CP8 C3f: a save that changes only messages the old table bound uses its rows without rebinding."""
+    import json
+    from translations.mihr_keys import BaseKey
+    from translations.pending_invalidations import FRAGMENT_BASE
+
+    _paragraph_table_receipt(workspace)
+    value = 'Chỉ đoạn thứ hai được sửa.'
+    compiled = workspace.change({DISTINCT[1]: value})
+    workspace.render('apply')
+    after = workspace.artifacts()
+    assert 'MIHR multi-document timings ' in workspace.log, workspace.log
+    # The old row was spliced in place (its range still ends after the newline), not rebound.
+    row, = json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE][BaseKey.DOCUMENTS]['z'][BaseKey.PARAGRAPHS][
+        DISTINCT[1]]
+    page = after[workspace.record.output_dir / 'z.html']
+    assert page[row[3]:row[4]] == f'<p>{value}</p>\n'.encode()
+    assert compiled.persist()
+    for path in (workspace.record.output_dir / 'z.html', workspace.record.doctree_dir / 'z.doctree'):
+        path.unlink()
+    workspace.render(with_ticket=False)
+    native = workspace.artifacts()
+    assert native[workspace.record.output_dir / 'z.html'] == after[workspace.record.output_dir / 'z.html']
+
+
+def _authority_case(body):
+    """``_marker_fragments`` on a two-paragraph page whose first paragraph's message changes.
+
+    ``marked_elements`` is replaced by a render that returns the new element and *body*: the
+    rendered body of the whole new doctree, as Sphinx would write it.
+    """
+    from types import SimpleNamespace
+
+    from docutils import nodes
+    from translations import mihr_multi_occurrences as occurrences
+
+    old, other = '<p>Old text.</p>\n', '<p>Other text.</p>\n'
+    page = f'<html><body>{old}{other}</body></html>'.encode()
+    start = page.index(old.encode())
+    table = {'Old text.': [['page.rst', 1, 'Old text.', start, start + len(old)]]}
+    changes = {'Old text.': ('Old text.', 'New text.')}
+    patches = {'Old text.': nodes.paragraph(text='New text.')}
+    app = SimpleNamespace(config=SimpleNamespace(language='vi'))
+    rendered = (body, {'Old text.': ['<p>New text.</p>']})
+    with patch.object(occurrences, 'marked_elements', return_value=rendered):
+        return occurrences._marker_fragments(app, 'page', '/src', {}, table, changes, patches, page)
+
+
+def test_the_spliced_page_must_contain_the_body_sphinx_writes(capsys):
+    """The last gate of the marker path (C3f review SF3): every other check passes here.
+
+    The new element is located and differs from the old one, the bound row is
+    the page's element and the splice is in bounds, but the new doctree's body
+    also changed outside the marked element (as a numbering or toctree change
+    would). Splicing the element alone would publish a page that is not the
+    page Sphinx writes, so the save must be refused and rendered natively.
+    """
+    assert _authority_case('<p>New text.</p>\n<p>Other text.</p>\n') is not None   # the control
+    capsys.readouterr()
+    assert _authority_case('<p>New text.</p>\n<p>Other text, renumbered.</p>\n') is None
+    assert 'the spliced page is not the body Sphinx writes' in capsys.readouterr().out

@@ -1,26 +1,29 @@
-"""Native-owned paragraph occurrences for a multi-document render ticket."""
+"""Translated-element occurrences of a multi-document render ticket, located by markers.
+
+The one element locator of MIHR (CP8 C3f retired the paragraph table): a
+document's occurrences are bound to the exact elements Sphinx writes for them
+(``marker_occurrences`` after a native render, ``bind_published`` for a page
+outside the pool), and a save is prepared from Sphinx's whole-document render
+(``_marker_fragments``, ``prepare_document``).
+"""
 
 from collections import defaultdict
 from dataclasses import dataclass
 from gettext import GNUTranslations
-import os
-import re
 
 from docutils import nodes
 from sphinx.util.nodes import extract_messages
 
-from common.constants import ENV_FLAG_ON, ENV_MIHR_MARKERS
 from translations.mihr_keys import TRANSLATED_ATTRIBUTE
+from translations.mihr_marker_render import marked_elements, render_marked
+from translations.mihr_markers import MarkerError, Occurrence, Transaction, extract
 from translations.mihr_parse import occurrence_copy, parsed_once
 from translations.mihr_paragraph_group import (
-    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, has_inline, is_marked_paragraph, is_plain_paragraph,
-    is_message, node_source,
-    render_paragraph, source_message,
+    MAX_BASELINE_CHARACTERS, MAX_PARAGRAPHS, has_inline, is_marked_paragraph, is_message, node_source,
+    source_message,
 )
 
 
-# Safe fragments contain one Text node. Native HTML escapes literal angle brackets.
-_PARAGRAPH = re.compile(rb'<p>[^<>]*</p>')
 # Source files whose paragraphs a translation may change in place.
 _PARAGRAPH_SOURCE_SUFFIXES = ('.rst', '.frag', '.inc', '.txt')
 # A stored occurrence row: [source, line, before_text, start, end].
@@ -46,16 +49,6 @@ class FragmentUpdate:
     browser: dict | None = None
 
 
-def _markers():
-    return os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON
-
-
-def _eligible(node, source):
-    # CP-3 M2: with markers any plain-text paragraph is eligible; without, the
-    # standalone-paragraph parents of the fragment path.
-    return is_marked_paragraph(node, source) if _markers() else is_plain_paragraph(node, source)
-
-
 def _occurrences(tree, source_root, sources, identities=None):
     """Index complete message occurrence sets in native document order."""
     found = defaultdict(list)
@@ -69,7 +62,7 @@ def _occurrences(tree, source_root, sources, identities=None):
             continue
         relative = source.relative_to(source_root).as_posix()
         if (relative not in sources or not relative.endswith(_PARAGRAPH_SOURCE_SUFFIXES)
-                or not _eligible(node, source)):
+                or not is_marked_paragraph(node, source)):
             rejected.add(identity)
             continue
         found[identity].append((relative, node.line, node))
@@ -80,82 +73,9 @@ def capture_occurrences(tree, source_root, sources):
     """Record the original native gettext occurrences before translation."""
     return {identity: [[source, line] for source, line, _ in rows]
             for identity, rows in _occurrences(tree, source_root, sources).items()
-            if all(source_message(node) == identity or _markers() and has_inline(node)
+            if all(source_message(node) == identity or has_inline(node)
                    and node.get(TRANSLATED_ATTRIBUTE) is not True
                    and node.rawsource.replace('\n', ' ').strip() == identity for _, _, node in rows)}
-
-
-def _native_positions(page, body):
-    if not isinstance(body, str) or not body:
-        return None
-    body = body.encode('utf-8')
-    if page.count(body) != 1:
-        return None
-    start = page.index(body)
-    end = start + len(body)
-    matched, outside = defaultdict(list), set()
-    for item in _PARAGRAPH.finditer(page):
-        if start <= item.start() and item.end() <= end:
-            matched[item.group()].append(item.start())
-        else:
-            outside.add(item.group())
-    return {markup: positions for markup, positions in matched.items() if markup not in outside}
-
-
-def native_occurrences(builder, tree, source_root, sources, captured, body, page):
-    """Bind all proven occurrences of an identity to ordered native HTML ranges."""
-    if not captured or next(tree.findall(nodes.raw), None) is not None:
-        return None
-    positions = _native_positions(page, body)
-    if positions is None:
-        return None
-    # The native visitor and extract_messages walk the same source order.
-    # Rendered text alone cannot distinguish repeats, so require the complete
-    # occurrence set, native source locations, and exact paragraph counts.
-    occurrences = _occurrences(tree, source_root, sources, captured)
-    eligible = {identity for identity, rows in occurrences.items()
-                if [[source, line] for source, line, _ in rows] == captured[identity]
-                and all(node.get(TRANSLATED_ATTRIBUTE) is True and is_message(node.astext())
-                        for _, _, node in rows)}
-    by_node = {id(node): (source, line) for identity in eligible
-               for source, line, node in occurrences[identity]}
-    fragments, matching = {}, defaultdict(list)
-    for node, identity in extract_messages(tree):
-        location = by_node.get(id(node))
-        if location is None or identity not in eligible:
-            continue
-        value = node.astext()
-        if value not in fragments:
-            fragments[value] = render_paragraph(builder, value)
-        fragment = fragments[value]
-        matching[fragment.rstrip(b'\n')].append((identity, location, value, fragment))
-
-    result = defaultdict(list)
-    for markup, rows in matching.items():
-        offsets = positions.get(markup, ())
-        if len(offsets) != len(rows):
-            continue
-        candidate = []
-        for start, (identity, (source, line), value, fragment) in zip(offsets, rows, strict=True):
-            end = start + len(fragment)
-            if page[start:end] != fragment:
-                break
-            candidate.append((identity, [source, line, value, start, end]))
-        else:
-            for identity, row in candidate:
-                result[identity].append(row)
-
-    bounded = {}
-    count = characters = 0
-    for identity, rows in result.items():
-        if len(rows) != len(captured[identity]):
-            continue
-        size = len(identity) + sum(len(row[0]) + len(row[2]) for row in rows)
-        if count + len(rows) <= MAX_PARAGRAPHS and characters + size <= MAX_BASELINE_CHARACTERS:
-            bounded[identity] = rows
-            count += len(rows)
-            characters += size
-    return bounded or None
 
 
 def marker_occurrences(builder, doc, source_root, sources, captured, body, page, prefer=()):
@@ -167,9 +87,6 @@ def marker_occurrences(builder, doc, source_root, sources, captured, body, page,
     which must occur once in *page*. Rows are the exact element byte ranges.
     An identity is bound only if all its occurrences have their own element.
     """
-    from translations.mihr_marker_render import _render
-    from translations.mihr_markers import MarkerError, Occurrence, Transaction, extract
-
     if not captured or (body is not None and (not isinstance(body, str) or not body)):
         return None
     if body is not None:
@@ -198,7 +115,7 @@ def marker_occurrences(builder, doc, source_root, sources, captured, body, page,
     if not tokens:
         return None
     try:
-        rendered, spans = extract(_render(builder, doc, tree, transaction.marks))
+        rendered, spans = extract(render_marked(builder, doc, tree, transaction.marks))
     except MarkerError:
         return None
     if body is None:
@@ -234,11 +151,20 @@ def marker_occurrences(builder, doc, source_root, sources, captured, body, page,
              if other_start < end}
     for identity in outer:
         del result[identity]
+    return _bounded(result, prefer)
 
+
+def _bounded(table, prefer=()):
+    """The rows of *table* within ``MAX_PARAGRAPHS`` rows and ``MAX_BASELINE_CHARACTERS`` characters, or None.
+
+    Kept in page order, *prefer* (the messages being changed) first: an
+    identity the bounds evict from a large page is bound again, ahead of the
+    others, when a save changes it (``bind_published``). An identity is kept
+    whole or not at all.
+    """
     bounded = {}
     count = characters = 0
-    # Bounded in page order; *prefer* (the messages being changed) first.
-    for identity, rows in sorted(result.items(), key=lambda item: (item[0] not in prefer, item[1][0][3])):
+    for identity, rows in sorted(table.items(), key=lambda item: (item[0] not in prefer, item[1][0][3])):
         size = len(identity) + sum(len(row[0]) + len(row[2]) for row in rows)
         if count + len(rows) <= MAX_PARAGRAPHS and characters + size <= MAX_BASELINE_CHARACTERS:
             bounded[identity] = rows
@@ -328,8 +254,6 @@ def _marker_fragments(app, doc, source_root, sources, table, changes, patches, p
     the spliced page must contain exactly the body Sphinx writes for the new
     doctree.
     """
-    from translations.mihr_marker_render import marked_elements
-
     def locate(tree):
         return {identity: [node for _, _, node in rows]
                 for identity, rows in _occurrences(tree, source_root, sources, changes).items()}
@@ -366,7 +290,7 @@ def _marker_fragments(app, doc, source_root, sources, table, changes, patches, p
 
 def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, changes, *, browser, profile):
     """Check the whole document and prepare a single page and tree in memory."""
-    with profile.span('validate_paragraph_table', doc=doc):
+    with profile.span('validate_occurrence_table', doc=doc):
         if not _valid_table(table, sources) or not changes.keys() <= table.keys():
             return None
     with profile.span('load_mo', doc=doc), mo_path.open('rb') as stream:
@@ -377,8 +301,7 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
         found = _occurrences(tree, source_root, sources, changes)
     if found.keys() != changes.keys():
         return None
-    replacements, fragments, patches = [], {}, {}
-    markers = _markers()
+    replacements, patches = [], {}
     with profile.span('validate_and_render_fragments', doc=doc, messages=len(changes)):
         for identity, (before, after) in changes.items():
             occurrences = found[identity]
@@ -388,8 +311,7 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
             # Sphinx's own parse and transforms give the text of both messages.
             # One parse by Sphinx per changed message, reused (as copies) for
             # every occurrence; the stored rows and doctree must agree.
-            patch = parsed_once(app, doc, tree, occurrences[0][2], app.env.doc2path(doc), after,
-                                inline=markers)
+            patch = parsed_once(app, doc, tree, occurrences[0][2], app.env.doc2path(doc), after)
             before_text = expected[0][2] if expected and isinstance(expected[0], list) else None
             if (patch is None or before_text is None
                     or any([source, line, before_text] != row[:3] or node.astext() != before_text
@@ -398,21 +320,13 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
                 return None
             patches[identity] = patch
             replacements.extend((node, occurrence_copy(patch)) for _, _, node in occurrences)
-            if markers:
-                continue
-            old = render_paragraph(app.builder, before_text)
-            new = render_paragraph(app.builder, patch.astext())
-            if old == new or not (old.startswith(b'<p>') and new.startswith(b'<p>')):
-                return None
-            fragments[identity] = (patch.astext(), old, new)
     with profile.span('read_html', doc=doc) as observed:
         page = page_path.read_bytes()
         observed['bytes'] = len(page)
-    if markers:
-        with profile.span('marker_render', doc=doc, messages=len(changes)):
-            fragments = _marker_fragments(app, doc, source_root, sources, table, changes, patches, page)
-        if fragments is None:
-            return None
+    with profile.span('marker_render', doc=doc, messages=len(changes)):
+        fragments = _marker_fragments(app, doc, source_root, sources, table, changes, patches, page)
+    if fragments is None:
+        return None
     with profile.span('splice_html', doc=doc):
         assembled = _splice(page, table, fragments)
     if assembled is None:

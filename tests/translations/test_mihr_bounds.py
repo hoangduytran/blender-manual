@@ -1,32 +1,28 @@
-"""MIHR bounds: 12 documents per generation, 256 paragraphs and 48,000 baseline characters."""
+"""MIHR bounds: 64 documents per generation (``MAX_MIHR_DOCUMENTS``), 256 occurrences and 48,000 baseline characters."""
 
 import json
 import unittest
 from unittest.mock import patch
 
-from docutils import nodes
-from docutils.frontend import get_default_settings
-from docutils.parsers.rst import Parser
-from docutils.utils import new_document
-
 import test_gettext_identity_native as base
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS, mihr_document_limit
-
-MAX_MIHR_DOCUMENTS = mihr_document_limit()
+from common.constants import ENV_LIVEHTML_MIHR, MAX_MIHR_DOCUMENTS
 from resources.prepared_tree import MARKER
 from translations import compiler_receipt as receipts
 from translations import pending_invalidations as pending
 from translations.incremental_compiler import IncrementalCompiler
-from translations.mihr_multi_occurrences import _splice, _valid_table, native_occurrences
+from translations.mihr_multi_occurrences import _bounded, _splice, _valid_table
 from translations.mihr_paragraph_group import MAX_BASELINE_CHARACTERS, MAX_MESSAGE_CHARACTERS, MAX_PARAGRAPHS
 
 
 MIHR = {ENV_LIVEHTML_MIHR: '1'}
-PAGES = [f'p{index:02}' for index in range(MAX_MIHR_DOCUMENTS + 1)]
+# The value, not only the name (C3f mutant M9): markers bind up to 64 documents per generation, and the
+# paragraph table's 12 went with it (owner 01:23). Changing it is an owner decision; update this pin then.
+DOCUMENT_LIMIT = 64
+PAGES = [f'p{index:02}' for index in range(DOCUMENT_LIMIT + 1)]
 
 
 class DocumentBoundTests(unittest.TestCase):
-    """The incremental compiler accepts 12 affected documents and refuses 13."""
+    """The incremental compiler accepts ``MAX_MIHR_DOCUMENTS`` (64) affected documents and refuses one more."""
 
     write = base.NativeIdentityTests.write
     compile = base.NativeIdentityTests.compile
@@ -58,8 +54,11 @@ class DocumentBoundTests(unittest.TestCase):
             self.catalog.get(f'Message of page {page}.').string = f'{value} {page}'
         self.write()
 
-    def test_twelve_documents_compile_and_thirteen_fall_back_to_native(self):
-        allowed = PAGES[:MAX_MIHR_DOCUMENTS]
+    def test_the_document_limit_is_64(self):
+        self.assertEqual(MAX_MIHR_DOCUMENTS, DOCUMENT_LIMIT)
+
+    def test_documents_within_the_limit_compile_and_one_more_falls_back_to_native(self):
+        allowed = PAGES[:DOCUMENT_LIMIT]
         self.change(allowed, 'Updated')
         with patch.dict('os.environ', MIHR):
             job = self.fast.compile()
@@ -74,7 +73,7 @@ class DocumentBoundTests(unittest.TestCase):
         receipt_before, shards_before = self.receipt(), self.mo_state()
         with patch.dict('os.environ', MIHR):
             self.assertIsNone(self.fast.compile())
-        # Nothing of the 13-document generation is published incrementally.
+        # Nothing of the generation past the limit is published incrementally.
         self.assertEqual(self.receipt(), receipt_before)
         self.assertEqual(self.mo_state(), shards_before)
         # The whole generation goes through the native compiler instead.
@@ -85,11 +84,11 @@ class DocumentBoundTests(unittest.TestCase):
         for page in PAGES:
             self.assertEqual(self.translations(page).gettext(f'Message of page {page}.'), f'Again {page}')
 
-    def test_pending_mo_tracking_is_disabled_beyond_twelve_documents(self):
+    def test_pending_mo_tracking_is_disabled_beyond_the_document_limit(self):
         with patch.dict('os.environ', MIHR):
             state = receipts.Receipt(self.cfg, None)
         self.assertTrue(state.track_pending_mo)
-        self.assertEqual(len(state.pending_mos(PAGES[:MAX_MIHR_DOCUMENTS])), MAX_MIHR_DOCUMENTS)
+        self.assertEqual(len(state.pending_mos(PAGES[:DOCUMENT_LIMIT])), DOCUMENT_LIMIT)
         self.assertEqual(state.pending_mos(PAGES), {})
 
 
@@ -98,26 +97,19 @@ def sentence(index, width=0):
     return f'Paragraph number {index} {words} text.'.replace('  ', ' ')
 
 
-def _doctree(texts, source):
-    settings = get_default_settings(Parser)
-    document = new_document(str(source), settings)
-    for line, text in enumerate(texts, 1):
-        paragraph = nodes.paragraph(text, text)
-        paragraph.source, paragraph.line = str(source), line
-        paragraph['translated'] = True
-        document += paragraph
-    return document
-
-
-class _Builder:
-    @staticmethod
-    def render_partial(node):
-        return {'fragment': f'<p>{node.astext()}</p>\n'}
-
-
 def _page(texts):
     body = ''.join(f'<p>{text}</p>\n' for text in texts)
     return body, f'<html><body>{body}</body></html>'.encode()
+
+
+def _element_rows(texts, page, body):
+    """The occurrence rows markers bind in *page*: one element per text, in page order."""
+    rows, cursor = {}, page.index(body.encode())
+    for line, text in enumerate(texts, 1):
+        fragment = f'<p>{text}</p>\n'.encode()
+        rows[text] = [['page.rst', line, text, cursor, cursor + len(fragment)]]
+        cursor += len(fragment)
+    return rows
 
 
 class ParagraphBoundTests(unittest.TestCase):
@@ -183,27 +175,20 @@ class ParagraphBoundTests(unittest.TestCase):
 
 
 class OccurrenceBoundTests(unittest.TestCase):
-    """CP8 C3b: the paragraph-table bounds on the multi lane's occurrence table (``native_occurrences``).
+    """The bounds on the occurrence table markers bind (``marker_occurrences`` and ``bind_published``, ``_bounded``).
 
-    Ports of the single-document lane's paragraph-table tests (``native_paragraphs``
-    and ``assemble_page``, retired in C3d). The third, the refusal of an
-    over-bound table, is ``ParagraphBoundTests.test_multi_document_occurrence_table_enforces_both_bounds``.
+    Transferred in CP8 C3f from the paragraph table's ``native_occurrences``
+    tests (C3b): the same 256-row and 48,000-character caps, in page order;
+    plus the marker path's eviction rule (*prefer*). The refusal of an
+    over-bound table is ``ParagraphBoundTests.test_multi_document_occurrence_table_enforces_both_bounds``.
     """
 
-    def setUp(self):
-        from pathlib import Path
-        self.root = Path('/fixture/manual')
-        self.source = self.root / 'page.rst'
-        self.sources = {'page.rst'}
+    sources = {'page.rst'}
 
-    def table(self, texts):
-        """The paragraph-table occurrence rows ``native_occurrences`` binds in a page of *texts*."""
-        tree = _doctree(texts, self.source)
-        captured = {text: [['page.rst', line]] for line, text in enumerate(texts, 1)}
+    def table(self, texts, prefer=()):
+        """The bounded rows of a page of *texts* (every text one element), and the page."""
         body, page = _page(texts)
-        with patch.dict('os.environ', {ENV_MIHR_MARKERS: '0'}):
-            table = native_occurrences(_Builder, tree, self.root, self.sources, captured, body, page)
-        return table, page
+        return _bounded(_element_rows(texts, page, body), prefer), page
 
     def test_occurrence_table_is_capped_at_256_rows(self):
         texts = [sentence(index) for index in range(MAX_PARAGRAPHS + 44)]
@@ -235,5 +220,43 @@ class OccurrenceBoundTests(unittest.TestCase):
         used = sum(len(identity) + sum(len(row[0]) + len(row[2]) for row in rows) for identity, rows in table.items())
         self.assertLessEqual(used, MAX_BASELINE_CHARACTERS)
         self.assertGreater(used + size, MAX_BASELINE_CHARACTERS)
+        self.assertEqual(list(table), texts[:len(table)])          # kept in page order
         self.assertLess(len(table), len(texts))
         self.assertTrue(_valid_table(table, self.sources))
+
+    def test_an_evicted_message_is_bound_first_when_a_save_changes_it(self):
+        """A message the 48,000-character bound evicts from a large page is bound, ahead of the rest, when changed.
+
+        The marker path binds the page again on demand with the changed
+        messages as *prefer* (``bind_published``), so a save that changes an
+        evicted message stays on MIHR instead of falling back to native.
+        """
+        texts = [sentence(index, 140) for index in range(80)]
+        table, page = self.table(texts)
+        evicted = [text for text in texts if text not in table]
+        self.assertTrue(evicted)
+        changed = {evicted[-1], evicted[0]}
+        rebound, _ = self.table(texts, prefer=changed)
+        self.assertLessEqual(changed, rebound.keys())
+        self.assertTrue(_valid_table(rebound, self.sources))
+        # The rows that make room are released from the end of the page.
+        others = [text for text in rebound if text not in changed]
+        self.assertEqual(others, texts[:len(others)])
+        self.assertLess(len(others), len(table))
+        # The rebound rows still splice the changed message in place.
+        start, end = rebound[evicted[-1]][0][3:]
+        self.assertEqual(page[start:end], f'<p>{evicted[-1]}</p>\n'.encode())
+        self.assertIsNotNone(_splice(page, rebound, {evicted[-1]: ('Đoạn đã sửa.', page[start:end],
+                                                                   'Đoạn đã sửa.'.join(('<p>', '</p>\n')).encode())}))
+
+    def test_an_identity_is_bound_whole_or_not_at_all(self):
+        texts = [sentence(index) for index in range(MAX_PARAGRAPHS - 1)]
+        body, page = _page(texts)
+        rows = _element_rows(texts, page, body)
+        # A last identity with two occurrences would exceed 256 rows: it is left out whole.
+        repeated = sentence(9999)
+        rows[repeated] = [['page.rst', 9999, repeated, len(page), len(page)]] * 2
+        table = _bounded(rows)
+        self.assertNotIn(repeated, table)
+        self.assertEqual(sum(map(len, table.values())), MAX_PARAGRAPHS - 1)
+        self.assertIsNone(_bounded({}))

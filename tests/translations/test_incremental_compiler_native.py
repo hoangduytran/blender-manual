@@ -21,7 +21,7 @@ from translations import pending_invalidations as pending
 from translations import smart_mo_compile as compiler
 from translations.incremental_compiler import IncrementalCompiler
 
-# MIHR tracks each change's documents (one to mihr_document_limit()); without it one message or one document.
+# MIHR tracks each change's documents (one to MAX_MIHR_DOCUMENTS); without it one message or one document.
 MIHR_FLAGS = {ENV_LIVEHTML_MIHR: '1'}
 MIHR_OFF = {ENV_LIVEHTML_MIHR: '0'}
 

@@ -28,7 +28,7 @@ from common.constants import (
     MS_PER_SECOND, RST_SUFFIX,
     SEARCH_INDEX_FILENAME, SHARED_ASSETS_DIRNAME,
     ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
-    mihr_document_limit,
+    MAX_MIHR_DOCUMENTS,
 )
 from incremental_build import warm_start
 from livehtml import english_edits
@@ -974,7 +974,7 @@ class LanguageRenders:
 
         Chooses the cheapest proven route and falls back to a native render:
         the incremental compiler, then a prewarmed or cold Sphinx render. With
-        MIHR, a ticket of one to ``mihr_document_limit()`` pending documents is
+        MIHR, a ticket of one to ``MAX_MIHR_DOCUMENTS`` pending documents is
         a durable render on the one MIHR lane (``MultiDocumentProof``); a
         refused proof (``ReconciliationError``) gets one native retry.
 
@@ -1087,8 +1087,8 @@ class LanguageRenders:
                 jobs = None
                 if ENV_TRACKED_DOCUMENTS in env:
                     jobs = SINGLE_JOB
-                # One MIHR lane for one to mihr_document_limit() documents.
-                fits_mihr_lane = self.mihr and 1 <= len(pending) <= mihr_document_limit()
+                # One MIHR lane for one to MAX_MIHR_DOCUMENTS documents.
+                fits_mihr_lane = self.mihr and 1 <= len(pending) <= MAX_MIHR_DOCUMENTS
                 supported_count = len(pending) == 1 or fits_mihr_lane
                 if supported_count:
                     from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE

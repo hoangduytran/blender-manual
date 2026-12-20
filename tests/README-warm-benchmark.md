@@ -182,10 +182,10 @@ subsequent integration checkpoints.
 ## Compare MIHR direct publication with native rendering
 
 `BF_LIVEHTML_MIHR=1` enables one MIHR lane for a save of one to
-`mihr_document_limit()` documents (12 with the paragraph table, 64 with
-`BF_LIVEHTML_MIHR_MARKERS=1`). CP8 C3e folded the four earlier lane switches
-(`BF_LIVEHTML_MIHR_FRAGMENT`, `_AUTHORITATIVE`, `_GROUPED` and `_MULTIDOC`)
-into it; they are no longer read. For a native control, run the same edits
+`MAX_MIHR_DOCUMENTS` (64) documents, located by markers. CP8 C3e folded the
+four earlier lane switches (`BF_LIVEHTML_MIHR_FRAGMENT`, `_AUTHORITATIVE`,
+`_GROUPED` and `_MULTIDOC`) into it, and CP8 C3f retired the paragraph table
+and its switch `BF_LIVEHTML_MIHR_MARKERS`; none of them is read any more. For a native control, run the same edits
 with `BF_LIVEHTML_MIHR` cleared, in a separate disposable root.
 
 Run this from a disposable full Manual checkout with a warm benchmark-owned

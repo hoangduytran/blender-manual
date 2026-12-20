@@ -167,13 +167,13 @@ ENV_SHARED_ROOT: str = "BF_SHARED_ROOT"
 ENV_SHARED_OVERRIDE_ROOT: str = "BF_SHARED_OVERRIDE_ROOT"
 ENV_LIVE: str = "BF_LIVE"
 # Managed LiveHTML incremental rendering (MIHR): one lane for one to
-# ``mihr_document_limit()`` documents (CP8 C3e folded the four lane switches
-# FRAGMENT, AUTHORITATIVE, GROUPED and MULTIDOC into this one).
+# ``MAX_MIHR_DOCUMENTS`` documents (CP8 C3e folded the four lane switches
+# FRAGMENT, AUTHORITATIVE, GROUPED and MULTIDOC into this one; since CP8 C3f
+# markers are its only element locator, with no switch of their own).
 ENV_LIVEHTML_MIHR: str = "BF_LIVEHTML_MIHR"
 ENV_MIHR_PROFILE: str = "BF_LIVEHTML_MIHR_PROFILE"
 ENV_MIHR_DOM: str = "BF_LIVEHTML_MIHR_DOM"
 ENV_MIHR_SYNC_FIND: str = "BF_LIVEHTML_MIHR_SYNC_FIND"
-ENV_MIHR_MARKERS: str = "BF_LIVEHTML_MIHR_MARKERS"
 # Per-document fallback (decision 3): MIHR publishes the eligible pages of a
 # generation and native Sphinx renders the refused ones, shown together.
 ENV_MIHR_PARTITION: str = "BF_LIVEHTML_MIHR_PARTITION"
@@ -184,24 +184,12 @@ ENV_MIHR_ENGLISH: str = "BF_LIVEHTML_MIHR_ENGLISH"
 ENV_INCREMENTAL_RECOVERY: str = "BF_LIVEHTML_INCREMENTAL_RECOVERY"
 ENV_SERVING_SOCKET: str = "BLENDER_MANUAL_SERVING_SOCKET"
 # Pages one MIHR generation may update, and pages whose bound tables stay
-# retained between generations (the pool). A save of 2..limit pages reads
-# serially if it falls back to native, so the larger limit applies only on
-# the marker path, which binds pages on demand (CP-4/CP-5, measured on the
-# Reduced Manual: 47 pages live in about 1.75 s; a serial native fallback of
-# 47 pages about 11.5 s against about 7.3 s parallel).
-MAX_MIHR_DOCUMENTS: int = 12
-MAX_MIHR_DOCUMENTS_MARKERS: int = 64
+# retained between generations (the pool). Markers bind a page outside the
+# pool on demand, so a generation of up to 64 pages stays live (CP-4/CP-5,
+# P39, measured on the Reduced Manual: 47 pages live in about 1.75 s; a serial
+# native fallback of 47 pages about 11.5 s against about 7.3 s parallel).
+MAX_MIHR_DOCUMENTS: int = 64
 MAX_MIHR_POOL: int = 12
-
-
-def mihr_document_limit() -> int:
-    """Pages one MIHR generation may update (``MAX_MIHR_DOCUMENTS[_MARKERS]``, by the marker switch).
-
-    Reads ``BF_LIVEHTML_MIHR_MARKERS`` from the process environment at each call.
-    """
-    import os
-
-    return MAX_MIHR_DOCUMENTS_MARKERS if os.environ.get(ENV_MIHR_MARKERS) == ENV_FLAG_ON else MAX_MIHR_DOCUMENTS
 ENV_JOBS: str = "BF_JOBS"
 ENV_VERBOSE: str = "BF_VERBOSE"
 ENV_SERVE_PORT: str = "BF_PORT"

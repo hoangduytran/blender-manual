@@ -10,11 +10,10 @@ for a ticket of one document:
 - ``test_mihr_grouped_native``: the ``group_*`` tests.
 
 Every test runs with ``BF_LIVEHTML_MIHR`` as the only MIHR switch (CP8 C3e
-folded the four lane switches into it) and with each element locator of the
-lane (``BF_LIVEHTML_MIHR_MARKERS``: ``0`` the paragraph table, ``1`` the markers).
-Where the two locators take a different path for the same edit (a direct
-publication or a native render), the test names the path each one takes;
-the published result is the native one either way.
+folded the four lane switches into it; CP8 C3f retired the paragraph table,
+so markers are the lane's only element locator). Where an edit is refused or
+declined, the test names the path; the published result is the native one
+either way.
 
 The worker is ``test_mihr_multidoc_native._WORKER``: its modes ``apply``,
 ``exit-<file>`` (exit before that file is renamed into place), ``exit-after``
@@ -35,9 +34,9 @@ from sphinx.search import js_index
 
 import test_gettext_identity_native as fixture
 from common import build_commands
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
+from common.constants import ENV_LIVEHTML_MIHR
 from resources.prepared_tree import MARKER
-from test_mihr_multidoc_native import _WORKER, LOCATORS, markers  # noqa: F401  (fixture)
+from test_mihr_multidoc_native import _WORKER
 from translations.compiler_keys import ChangeKey
 from translations.compiler_receipt import receipt_path
 from translations.incremental_compiler import IncrementalCompiler
@@ -46,11 +45,8 @@ from translations.mihr_reconciliation import ReconciliationError, incremental_ch
 from translations.pending_invalidations import FIELD, FRAGMENT_BASE, ticket
 from translations.render_acknowledgement import MIHR_DURABLE_RENDER, run_sphinx
 
-pytestmark = LOCATORS
-
 # Exit statuses of the worker: an interruption, and a declined generation (no work done).
 INTERRUPTED, DECLINED, REFUSED = 83, 84, 1
-PARAGRAPH_TABLE, MARKERS = '0', '1'
 
 
 class OneDocument(fixture.NativeIdentityTests):
@@ -171,18 +167,18 @@ class OneDocument(fixture.NativeIdentityTests):
         return json.loads(self.receipt.read_bytes())[FIELD]['rendered_generation']
 
 
-def mihr_alone(locator):
-    """Patch ``os.environ`` to ``BF_LIVEHTML_MIHR=1`` and *locator*, with every other MIHR switch removed."""
-    switches = patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: locator})
+def mihr_alone():
+    """Patch ``os.environ`` to ``BF_LIVEHTML_MIHR=1``, with every other MIHR switch removed."""
+    switches = patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1'})
     switches.start()
-    for name in [name for name in os.environ if name.startswith(ENV_LIVEHTML_MIHR + '_') and name != ENV_MIHR_MARKERS]:
+    for name in [name for name in os.environ if name.startswith(ENV_LIVEHTML_MIHR + '_')]:
         del os.environ[name]
     return switches
 
 
-def _start(state, locator):
-    """Set *state* up under :func:`mihr_alone` with *locator* (the markers switch), yield it, then clean it up."""
-    switches = mihr_alone(locator)
+def _start(state):
+    """Set *state* up under :func:`mihr_alone`, yield it, then clean it up."""
+    switches = mihr_alone()
     try:
         state.setUp()
         yield state
@@ -192,9 +188,9 @@ def _start(state, locator):
 
 
 @pytest.fixture
-def page(request, markers):
-    """A seeded :class:`OneDocument` (or the class given with ``indirect``) for the locator *markers*."""
-    yield from _start(getattr(request, 'param', OneDocument)(), markers)
+def page(request):
+    """A seeded :class:`OneDocument` (or the class given with ``indirect``)."""
+    yield from _start(getattr(request, 'param', OneDocument)())
 
 
 def multi_timings(state):
@@ -296,7 +292,7 @@ def test_mihr_switch_alone_publishes_one_document_directly(page):
     documents, declined (:data:`DECLINED`) and fell back to a cold native
     render on every save.
     """
-    assert {name for name in os.environ if name.startswith(ENV_LIVEHTML_MIHR)} == {ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS}
+    assert {name for name in os.environ if name.startswith(ENV_LIVEHTML_MIHR)} == {ENV_LIVEHTML_MIHR}
     assert page.change('Nội dung chỉ với MIHR.') is not None
     rows = incremental_changes(json.loads(page.receipt.read_bytes()))
     assert [row[ChangeKey.DOCUMENTS] for row in rows] == [['y']]
@@ -385,25 +381,23 @@ def test_a_document_without_a_multi_base_renders_natively_first(page):
 
 @WITH_AND_WITHOUT_REPEAT
 @pytest.mark.parametrize('value, fuzzy, visible, refusal', [
-    ('', False, 'An independent paragraph uses simple words.', {PARAGRAPH_TABLE: DECLINED, MARKERS: DECLINED}),
-    ('*Nội dung mới* có định dạng.', False, '<em>Nội dung mới</em>', {PARAGRAPH_TABLE: REFUSED, MARKERS: None}),
-    ('Nội dung đang chờ duyệt.', True, 'An independent paragraph uses simple words.',
-     {PARAGRAPH_TABLE: DECLINED, MARKERS: DECLINED}),
+    ('', False, 'An independent paragraph uses simple words.', DECLINED),
+    ('*Nội dung mới* có định dạng.', False, '<em>Nội dung mới</em>', None),
+    ('Nội dung đang chờ duyệt.', True, 'An independent paragraph uses simple words.', DECLINED),
 ], ids=['empty', 'structural', 'fuzzy'])
-def test_empty_fuzzy_and_structural_translations(page, markers, value, fuzzy, visible, refusal):
+def test_empty_fuzzy_and_structural_translations(page, value, fuzzy, visible, refusal):
     """Port of ``test_empty_fuzzy_and_structural_translations_use_native_rendering``.
 
     An empty or fuzzy translation always renders natively. Inline markup
-    renders natively with the paragraph table and directly with the markers
-    (CP-3 M2), with the native result either way.
+    publishes directly (CP-3 M2), equal to the native result.
     """
     result = page.change(value, fuzzy=fuzzy)
-    if refusal[markers] is None:
+    if refusal is None:
         prior = page.artifacts()
         assert page.render('apply') == 0
         assert_native_equal(page, prior, page.artifacts())
     else:
-        render_natively_after_refusal(page, refusal[markers])
+        render_natively_after_refusal(page, refusal)
     if result is not None:
         assert result.persist()
     assert visible in page.html.read_text()
@@ -526,15 +520,12 @@ def test_fragment_abort_after_page_publication_keeps_native_reconciliation_pendi
     assert page.rendered_generation() == job.generation
 
 
-def test_fragment_inline_markup(page, markers):
-    """Port of ``test_markup_uses_native_rendering``: native with the table, direct with the markers."""
+def test_fragment_inline_markup(page):
+    """Port of ``test_markup_uses_native_rendering``: inline markup publishes directly, equal to native."""
     job = page.change('*Nội dung có định dạng.*')
-    if markers == MARKERS:
-        prior = page.artifacts()
-        assert page.render('apply') == 0
-        assert_native_equal(page, prior, page.artifacts())
-    else:
-        render_natively_after_refusal(page, REFUSED)
+    prior = page.artifacts()
+    assert page.render('apply') == 0
+    assert_native_equal(page, prior, page.artifacts())
     assert '<em>Nội dung có định dạng.</em>' in page.html.read_text()
     assert page.rendered_generation() == job.generation
     assert ticket(page.cfg).documents == ()
@@ -625,17 +616,16 @@ class TitleAndParagraph(OneDocument):
 
 
 @pytest.mark.parametrize('page', [TitleAndParagraph], indirect=True)
-def test_fragment_same_msgid_in_title_and_paragraph_renders_natively(page, markers):
+def test_fragment_same_msgid_in_title_and_paragraph_renders_natively(page):
     """Port of ``test_same_msgid_in_title_and_paragraph_uses_native_rendering``.
 
     The shared-message case: one occurrence is a title, so the native render
-    leaves the message out of the occurrence table. The paragraph table then
-    declines; the markers bind the page on demand and refuse the title. The
-    edit renders natively with either locator.
+    leaves the message out of the occurrence table. The page is bound on
+    demand, the title is refused, and the edit renders natively.
     """
     assert page.msgid not in page.base_table()
     job = page.change('Nội dung mới.')
-    render_natively_after_refusal(page, {PARAGRAPH_TABLE: DECLINED, MARKERS: REFUSED}[markers])
+    render_natively_after_refusal(page, REFUSED)
     assert page.rendered_generation() == job.generation
     html = page.html.read_text(encoding='utf-8')
     assert '<h1>Nội dung mới.' in html
@@ -737,20 +727,16 @@ def test_group_duplicate_new_text_and_shifted_untouched_span_survive(page):
     assert page.html.read_bytes() == prior[page.html]
 
 
-def test_group_with_one_structural_member(page, markers):
+def test_group_with_one_structural_member(page):
     """Port of ``test_one_structural_member_requires_native_for_whole_group``.
 
-    With the paragraph table the whole group renders natively and nothing is
-    published first; the markers publish both members directly (CP-3 M2).
+    Both members, one with inline markup, publish directly (CP-3 M2), equal to native.
     """
     group = {page.msgid: 'Đây là nội dung đã sửa.', page.other_msgid: '*Định dạng* này cần được bảo toàn.'}
     page.change_group(group)
-    if markers == MARKERS:
-        prior = page.artifacts()
-        assert page.render('apply') == 0
-        assert_native_equal(page, prior, page.artifacts())
-    else:
-        render_natively_after_refusal(page, REFUSED)
+    prior = page.artifacts()
+    assert page.render('apply') == 0
+    assert_native_equal(page, prior, page.artifacts())
     assert 'Đây là nội dung đã sửa.' in page.html.read_text()
     assert '<em>Định dạng</em>' in page.html.read_text()
     assert ticket(page.cfg).documents == ()

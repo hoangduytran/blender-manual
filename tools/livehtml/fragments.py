@@ -14,7 +14,7 @@ _PARAGRAPH_TEXT_GROUP = 1
 MAX_TRANSITIONS = 8
 BYTES_PER_KIB = 1024
 MAX_PROOF_BYTES = 256 * BYTES_PER_KIB
-# Positions in a paragraph-table row (translations.mihr_multi_occurrences):
+# Positions in an occurrence-table row (translations.mihr_multi_occurrences):
 # the occurrence's start and end byte offsets in the page.
 ROW_START = 3
 ROW_END = 4

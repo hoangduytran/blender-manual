@@ -1,0 +1,136 @@
+{
+  "pages": [
+    "addons/rigify/bone_positioning"
+  ],
+  "languages": {
+    "vi": {
+      "addons/rigify/bone_positioning": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 41284,
+          "native": 40541
+        }
+      }
+    },
+    "fr": {
+      "addons/rigify/bone_positioning": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 38983,
+          "native": 38317
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "vi": 1454.75,
+        "fr": 1454.97
+      },
+      "native": {
+        "vi": true,
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 401.7,
+        "fr": 402.01
+      },
+      "native": {
+        "vi": false,
+        "fr": false
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 414.38,
+        "fr": 414.7
+      },
+      "native": {
+        "vi": false,
+        "fr": false
+      }
+    }
+  ],
+  "find": {
+    "vi": {
+      "records_identical": false,
+      "records": {
+        "served": 4001,
+        "native": 4001,
+        "only_served": 4,
+        "only_native": 4
+      },
+      "sphinx_index_identical": true
+    },
+    "fr": {
+      "records_identical": false,
+      "records": {
+        "served": 3824,
+        "native": 3824,
+        "only_served": 4,
+        "only_native": 4
+      },
+      "sphinx_index_identical": true
+    }
+  },
+  "served_find": {
+    "vi": {
+      "identical": true,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 2
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 2
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    },
+    "fr": {
+      "identical": true,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 2
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 2
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    }
+  },
+  "ok": true,
+  "mihr_saves": 4,
+  "partition_saves": 0
+}

@@ -74,9 +74,10 @@ and 39 static links plus 9 language-generated static files; no duplicated physic
    node_wrangler 151/166 reference sets, scene_gltf2 287/306, vr_scene_inspection 94/107,
    rigify/metarigs 12/65, rigify/rig_types/spines 16/34. MIHR's synchronized Find check correctly
    refuses saves on those pages; soak workloads use `addons/rigify/bone_positioning`.
-3. Workloads must come from MIHR's own stored paragraph table (`tests/conductor/reduced_workloads.py
-   --baseline`); messages in multi-line source paragraphs or not served as one exact `<p>` are not
-   eligible.
+3. Workloads must come from MIHR's own stored occurrence table (`tests/conductor/reduced_workloads.py
+   --baseline`, or `marker_workloads.py`). Since CP8 C3f that table is bound by markers (the paragraph
+   table and `BF_LIVEHTML_MIHR_MARKERS` are retired; older evidence that exports the variable used the
+   same marker path).
 
 Native-fallback attribution, run by run: `~/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/native-fallback-attribution.md`.
 

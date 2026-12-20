@@ -36,7 +36,7 @@ from unittest.mock import patch
 import pytest
 
 from common import build_commands  # type: ignore[import-not-found]
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS  # type: ignore[import-not-found]
+from common.constants import ENV_LIVEHTML_MIHR  # type: ignore[import-not-found]
 from translations import environment_authority as authority  # type: ignore[import-not-found]
 from translations.compiler_keys import PIN_COMPLETE  # type: ignore[import-not-found]
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER  # type: ignore[import-not-found]
@@ -123,7 +123,7 @@ def _receipt_pin(version):
     """
     state = RepeatWorkspace()
     lowered = {VERSION_VARIABLE: str(version)} if version is not None else {}
-    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: '1'}):
+    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1'}):
         try:
             state.setUp()
             conf = state.src / 'conf.py'

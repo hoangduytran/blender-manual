@@ -1,0 +1,7 @@
+c1-one-message-auth                PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0
+c6-evicted-auth                    PASS pub=43 partial=0 decl=3 native=3 recon_err=0 err=0
+c7-fallback-mixed-auth             PASS pub=0 partial=27 decl=3 native=30 recon_err=0 err=0 pins n/a (none checked)
+c8-interrupt-auth                  PASS pub=0 partial=58 decl=8 native=68 recon_err=0 err=0
+u1-table-auth                      PASS pub=19 partial=0 decl=3 native=3 recon_err=0 err=0
+u2-upgrade-auth                    PASS pub=19 partial=0 decl=3 native=3 recon_err=0 err=0
+u2-upgrade-oracle-auth             PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0

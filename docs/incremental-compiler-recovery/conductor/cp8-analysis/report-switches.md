@@ -15,7 +15,7 @@ Branch-added 38, classified:
 | Class | # | Names |
 |---|---|---|
 | Required user configuration | 7 | BF_MANAGED_BUILD, BF_LIVEHTML_MIHR, BF_LIVEHTML_ENVIRONMENT_GIT, BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE, BF_PATH_FOR_PRIVATE_GIT_LIVEHTML, BF_DURABILITY, BF_TEST_MODE |
-| Required compatibility control (owner: keep the disable/sequential switch) | 2 | BF_LIVEHTML_MIHR_MARKERS, BF_LIVEHTML_PARALLEL_LANGUAGES |
+| Required compatibility control (owner: keep the sequential switch) | 1 | BF_LIVEHTML_PARALLEL_LANGUAGES (BF_LIVEHTML_MIHR_MARKERS was listed here; **retired in CP8 C3f, owner 01:23**: no disable switch, `BF_LIVEHTML_MIHR` is the only MIHR control) |
 | Required diagnostic control | 3 | BF_DURABILITY_TRACE, BF_LIVEHTML_SERVING_TRACE, BF_LIVEHTML_MIHR_PROFILE |
 | Internal parent→child protocol (not a user switch; required) | 12 | BLENDER_MANUAL_SERVING_SOCKET, BF_SPHINX_SOURCE_EVENTS, BF_SPHINX_TRACKED_DOCUMENTS, BF_RECONCILE_SHARD_SOURCES, BF_TARGETED_RENDER_RESOURCES, BF_TRACKED_ASSET_CHECKSUMS, BF_RENDER_PROOF_DIR, BF_PRIORITIZE_TRANSLATED_PAGE, BF_PREWARMED_SPHINX_RENDER, BF_MIHR_DURABLE_RENDER, BF_MIHR_GIT_NATIVE_SEED, BF_LIVEHTML_BACKGROUND_SEARCH |
 | Temporary development switch | 10 | BF_LIVEHTML_MIHR_{FRAGMENT,AUTHORITATIVE,GROUPED,MULTIDOC,SYNC_FIND,DOM}, BF_LIVEHTML_INCREMENTAL_RECOVERY, BF_LIVEHTML_FAST, BF_LIVEHTML_MIHR_PARTITION, BF_LIVEHTML_MIHR_ENGLISH |
@@ -45,7 +45,7 @@ Read/set sites are `file:line` at b78a2c8f8. "Setters" = who sets it outside the
 
 | Switch | Read | Default today | Owner decision | Gap |
 |---|---|---|---|---|
-| BF_LIVEHTML_MIHR_MARKERS | constants.py:180 (`mihr_document_limit`), mihr_multi_occurrences.py:28, mihr_multi_render.py:375, prewarmed_sphinx.py:612, mihr_multi_proof.py:178 | **off** (`== "1"`) | ON by default after qualification; keep disable switch | Qualified on the Reduced Manual (LEDGER P31/P32/P39; every reviewer-pack run since 12-18 sets it). Default not yet flipped: five `== ENV_FLAG_ON` reads must become `!= ENV_FLAG_OFF` (better: one helper, see F9). |
+| BF_LIVEHTML_MIHR_MARKERS | **Retired in CP8 C3f (owner 01:23)**: no production read remains (was constants.py:180 `mihr_document_limit`, mihr_multi_occurrences.py:28, mihr_multi_render.py:375, prewarmed_sphinx.py:612, mihr_multi_proof.py:178) | none: ignored if set | Retired, not defaulted: the owner superseded "keep the disable switch" (09:26) and "separate default commit" (06:02); markers are MIHR's only locator, native Sphinx its only fallback | Qualified on the Reduced Manual (LEDGER P31/P32/P39; C3f phase 2). Listed on the "Retired switches" line below. |
 | BF_LIVEHTML_PARALLEL_LANGUAGES | watcher.py:886 | **off** | ON after qualification; keep sequential switch | Same (P38). Also `ThreadPoolExecutor(len(plans))` (watcher.py:891) is bounded only by language count, not "resource-aware" as decision 2 requires. |
 
 ### Diagnostic controls (keep; candidates for the test/diagnostic split)
@@ -118,6 +118,10 @@ ENVIRONMENT_GIT_AUTHORITATIVE requires multidoc; PARTITION requires a serving so
 
 Retired switches (production must not read them): BF_LIVEHTML_MIHR_{FRAGMENT,AUTHORITATIVE,GROUPED,MULTIDOC}
 
+Retired switches (production must not read them): BF_LIVEHTML_MIHR_MARKERS
+
+- CP8 C3f (owner 01:23) retired the paragraph table and its switch `BF_LIVEHTML_MIHR_MARKERS`: markers are MIHR's only element locator, `BF_LIVEHTML_MIHR` its only control, and `MAX_MIHR_DOCUMENTS` (64) its one document limit (`MAX_MIHR_DOCUMENTS_MARKERS` and `mihr_document_limit()` went). Rows and findings below that name the switch are history. Migration: the variable is ignored; to turn in-place updates off, unset `BF_LIVEHTML_MIHR`. Saves of 13 to 64 pages, which went straight to a parallel native render under the old default limit of 12, now take the MIHR lane, which renders with one job (`SINGLE_JOB`): live, 47 pages took about 1.75 s; if MIHR refuses such a save, its native fallback is serial, about 11.5 s against about 7.3 s in parallel for 47 pages (P39). **Known limitation** (owner 04:01, option c): the serial fallback keeps its durable proof; no parallel proof mechanism is added in CP8.
+
 - Left for C5 (Conductor decision Q1): SYNC_FIND, DOM and INCREMENTAL_RECOVERY, which are serving and recovery features, not lane selectors; and FAST (below).
 - Production meaning: BF_LIVEHTML_MIHR=1 ⇒ fragment + authoritative + grouped + multidoc + synchronized Find + DOM + incremental recovery + warm renderers (what soak.py, repository_sessions.py and run-smoke qualify).
 - Removable once only the top stage exists:
@@ -137,6 +141,7 @@ Retired switches (production must not read them): BF_LIVEHTML_MIHR_{FRAGMENT,AUT
 - Proposal: `partition_possible` keeps its structural conditions (serving endpoint, not the singleton early page) and drops the environment term. Risk: whole-native fallback remains whenever partition is structurally impossible. Tests: test_mihr_partition.py:53 toggles it — keep the "no endpoint" negative control; run-partition2/3.sh `lane=off` becomes the structural negative control.
 
 ### F7 — Flip markers and parallel defaults (owner decisions 1 and 2) — MEDIUM, ~6 lines changed, 0 removed
+- **Status (CP8 C3f):** markers done differently (owner 01:23): the paragraph table and its switch were retired, not defaulted. Parallel languages remain.
 - Today both are opt-in (`== "1"`). Change to on-unless-`0` at the 5 marker reads and watcher.py:886; the non-marker path and the sequential loop remain as the disable switches. Precondition: the qualification the owner requires is recorded (LEDGER P31/P32/P38/P39 say "VERIFIED on the Reduced Manual; off by default"). Ask the conductor whether that suffices, then flip. Test: test_mihr_markers_native.py sets both values; add an unset-environment case.
 
 ### F8 — Duplicate switch and tag constants — HIGH, ~10 lines

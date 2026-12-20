@@ -20,7 +20,7 @@ from translations.pending_invalidations import FIELD, ticket
 from translations.render_acknowledgement import PARTIAL_RENDER_STATUS
 
 from test_mihr_multidoc_native import (  # noqa: F401  (fixtures)
-    DISTINCT, LOCATORS, git_workspace, markers, multi_timings, workspace,
+    DISTINCT, git_workspace, multi_timings, workspace,
 )
 from test_mihr_partition import UPDATES, served  # noqa: F401  (fixture)
 
@@ -116,7 +116,6 @@ def clean_native(workspace, native):
     return published(workspace, native)
 
 
-@LOCATORS
 def test_one_document_publication_with_authoritative_git_equals_a_clean_native_build(workspace):  # noqa: F811
     """Review of CP8 C3 §2: a one-document PO save with authoritative environment Git, against native Sphinx.
 

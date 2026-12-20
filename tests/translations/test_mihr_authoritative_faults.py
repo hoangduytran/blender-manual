@@ -1,9 +1,6 @@
 """Hard exits and torn-storage models for authoritative environment recovery."""
 
 from dataclasses import replace
-import json
-import os
-from pathlib import Path
 import pickle
 import signal
 import subprocess
@@ -12,7 +9,7 @@ import sys
 import pytest
 
 from common import build_commands
-from test_mihr_multidoc_native import DISTINCT, _WORKER, git_workspace, markers, workspace  # noqa: F401  (fixtures)
+from test_mihr_multidoc_native import DISTINCT, _WORKER, git_workspace, workspace  # noqa: F401  (fixtures)
 from translations import environment_authority as authority
 from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import MIHR_DURABLE_RENDER, RENDER_PROOF_ENV

@@ -1,0 +1,25 @@
+............F                                                            [100%]
+=================================== FAILURES ===================================
+__________ test_the_spliced_page_must_contain_the_body_sphinx_writes ___________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x109d07620>
+
+    def test_the_spliced_page_must_contain_the_body_sphinx_writes(capsys):
+        """The last gate of the marker path (C3f review SF3): every other check passes here.
+
+        The new element is located and differs from the old one, the bound row is
+        the page's element and the splice is in bounds, but the new doctree's body
+        also changed outside the marked element (as a numbering or toctree change
+        would). Splicing the element alone would publish a page that is not the
+        page Sphinx writes, so the save must be refused and rendered natively.
+        """
+        assert _authority_case('<p>New text.</p>\n<p>Other text.</p>\n') is not None   # the control
+        capsys.readouterr()
+>       assert _authority_case('<p>New text.</p>\n<p>Other text, renumbered.</p>\n') is None
+E       AssertionError: assert {'Old text.': ('New text.', b'<p>Old text.</p>\n', b'<p>New text.</p>\n')} is None
+E        +  where {'Old text.': ('New text.', b'<p>Old text.</p>\n', b'<p>New text.</p>\n')} = _authority_case('<p>New text.</p>\n<p>Other text, renumbered.</p>\n')
+
+tests/translations/test_mihr_markers_native.py:301: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_mihr_markers_native.py::test_the_spliced_page_must_contain_the_body_sphinx_writes
+1 failed, 12 passed in 21.34s

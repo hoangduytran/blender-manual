@@ -1,0 +1,7 @@
+c1-one-message-auth              rc=0 seconds=91        saves=20 native=0 part=0 gens=27 refused=0 tb=0 ack=554.2/672.2
+c6-evicted-auth                  rc=0 seconds=94        saves=36 native=0 part=0 gens=43 refused=0 tb=0 ack=634.0/851.4
+c7-fallback-mixed-auth           rc=0 seconds=165       saves=20 native=20 part=20 gens=27 refused=0 tb=0 ack=None/None
+c8-interrupt-auth                rc=0 seconds=420       saves=0 native=0 part=0 gens=58 refused=0 tb=0 ack=None/None
+u1-table-auth                    rc=0 seconds=65        saves=12 native=0 part=0 gens=19 refused=0 tb=0 ack=356.0/442.7
+u2-upgrade-auth                  rc=0 seconds=54        saves=12 native=0 part=0 gens=19 refused=0 tb=0 ack=340.7/451.0
+u2-upgrade-oracle-auth           rc=0 seconds=47        saves=4 native=0 part=0 gens=4 refused=0 tb=2 ack=402.0/414.7

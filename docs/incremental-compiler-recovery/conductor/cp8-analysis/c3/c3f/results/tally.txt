@@ -1,0 +1,32 @@
+c1-one-message-auth                PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0
+c1-one-message-nonauth             PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins n/a (none checked)
+c10-soak-auth                      PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0 maintenance_interrupt ok
+c11-native-native                  PASS pub=0 partial=0 decl=0 native=0 recon_err=0 err=1 pins n/a (none checked)
+c2-several-messages-auth           PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0
+c3-several-documents-auth          PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0
+c3-several-documents-nonauth       PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0 pins n/a (none checked)
+c4-shared-messages-auth            FAIL pub=0 partial=0 decl=2 native=2 recon_err=0 err=0 harness rc=1 seconds=80
+c4a-shared-first-auth              PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0
+c4b-shared-second-auth             PASS pub=27 partial=0 decl=3 native=3 recon_err=0 err=0
+c5-mixed-auth                      PASS pub=0 partial=0 decl=6 native=24 recon_err=0 err=0
+c5-rst-only-auth                   PASS pub=0 partial=0 decl=0 native=20 recon_err=0 err=0
+c6-cold-rotate-large-auth          PASS pub=63 partial=0 decl=3 native=3 recon_err=0 err=0
+c6-evicted-auth                    PASS pub=43 partial=0 decl=3 native=3 recon_err=0 err=0
+c7-fallback-mixed-auth             PASS pub=0 partial=27 decl=3 native=30 recon_err=0 err=0 pins n/a (none checked)
+c7-fallback-mixed-nonauth          PASS pub=0 partial=27 decl=3 native=30 recon_err=0 err=0 pins n/a (none checked)
+c8-interrupt-auth                  PASS pub=0 partial=59 decl=7 native=68 recon_err=0 err=0
+c9-oracle-evicted-auth             PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9-oracle-marked-auth              PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+c9-oracle-seed-auth                PASS pub=0 partial=4 decl=2 native=6 recon_err=0 err=2 oracle mihr_saves=0 partition_saves=4
+c9c-oracle-shared-auth             PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+lat1-auth                          PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+lat2-auth                          PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+lat3-auth                          PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+lat4-auth                          PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+pins-u1-table-auth                 PASS pub=0 partial=0 decl=0 native=0 recon_err=0 err=0 fr: pins 12->12, 4 kills, ok; vi: pins 12->12, 4 kills, ok
+pins-u3-rollback-auth              PASS pub=0 partial=0 decl=0 native=0 recon_err=0 err=0 fr: pins 12->12, 4 kills, ok; vi: pins 12->12, 4 kills, ok
+u1-table-auth                      PASS pub=19 partial=0 decl=3 native=3 recon_err=0 err=0
+u2-upgrade-auth                    PASS pub=19 partial=0 decl=3 native=3 recon_err=0 err=0
+u2-upgrade-oracle-auth             PASS pub=4 partial=0 decl=2 native=2 recon_err=0 err=2 oracle mihr_saves=4 partition_saves=0
+u3-rollback-auth                   PASS pub=19 partial=0 decl=3 native=3 recon_err=0 err=0
+u4-reupgrade-auth                  PASS pub=19 partial=0 decl=3 native=3 recon_err=0 err=0

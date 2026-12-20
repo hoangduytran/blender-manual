@@ -13,7 +13,7 @@ from sphinx.search import js_index
 
 import test_gettext_identity_native as fixture
 from common import build_commands
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
+from common.constants import ENV_LIVEHTML_MIHR
 from resources.prepared_tree import MARKER
 from translations import environment_authority as authority
 from translations.compiler_keys import RECEIPT_PIN
@@ -211,29 +211,14 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         )}
 
 
-# The two element locators of the multi lane (``BF_LIVEHTML_MIHR_MARKERS``): the paragraph table (``0``, the
-# default) and the markers (``1``). Every test of this module runs with each (CP8 C3a N3).
-LOCATORS = pytest.mark.parametrize('markers', ['0', '1'], ids=['paragraph-table', 'markers'], indirect=True)
-pytestmark = LOCATORS
-
-
 @pytest.fixture
-def markers(request):
-    """The ``BF_LIVEHTML_MIHR_MARKERS`` value of the test: ``'0'`` (paragraph table) or ``'1'`` (markers).
-
-    Modules that import :func:`workspace` without :data:`LOCATORS` keep the markers (``'1'``), as before.
-    """
-    return getattr(request, 'param', '1')
-
-
-@pytest.fixture
-def workspace(request, markers):
-    """A three-page native workspace with MIHR on (``BF_LIVEHTML_MIHR``), for the locator *markers* selects.
+def workspace(request):
+    """A three-page native workspace with MIHR on (``BF_LIVEHTML_MIHR``, markers its only locator since CP8 C3f).
 
     ``request.param``, when given (``indirect``), is the workspace class.
     """
     state = getattr(request, 'param', NativeWorkspace)()
-    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: markers}):
+    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1'}):
         try:
             state.setUp()
             yield state
@@ -426,12 +411,8 @@ def test_direct_subsets_keep_pool_and_native_reseed_evicts_older_pages(workspace
     assert third.persist()
     assert set(json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents']) == {'w'}
     workspace.change({DISTINCT[0]: 'Đây là một bản sửa khác cho trang một.'})
-    if os.environ.get(ENV_MIHR_MARKERS) == '1':
-        # CP-4: the marker path binds a page outside the pool on demand.
-        workspace.render('apply')
-    else:
-        workspace.render('apply', status=84)
-        workspace.render()
+    # CP-4: a page outside the pool is bound on demand.
+    workspace.render('apply')
     assert ticket(workspace.cfg).documents == ()
 
 

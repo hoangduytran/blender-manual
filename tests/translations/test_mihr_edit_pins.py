@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from common.constants import ENV_LIVEHTML_MIHR, ENV_MIHR_MARKERS
+from common.constants import ENV_LIVEHTML_MIHR
 from common import build_commands
 from translations import catalogue_capture
 from translations import environment_authority as authority
@@ -105,7 +105,7 @@ class EditWorkspace(NativeWorkspace):
 def pinned(tmp_path):
     """A complete pin of a catalogue generation published through MIHR, with nothing pending."""
     state = EditWorkspace()
-    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1', ENV_MIHR_MARKERS: '1'}):
+    with patch.dict(os.environ, {ENV_LIVEHTML_MIHR: '1'}):
         try:
             state.setUp()
             store, native = git_workspace(state)

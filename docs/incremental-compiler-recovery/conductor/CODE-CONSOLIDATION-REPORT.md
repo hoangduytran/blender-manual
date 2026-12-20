@@ -96,7 +96,9 @@ imports (4 on main); 38 environment names added, of which 10 temporary developme
   and synchronized Find require it). Remove the single-document lane (`FragmentRender`,
   single-proof `ReconciliationProof` format, `reconcile_fragment` and its index copy) and fold the
   MIHR mode flags into `BF_LIVEHTML_MIHR`, porting (not deleting) its ≈1,450 test lines. Then
-  decide markers versus paragraph table (two implementations of one operation).
+  decide markers versus paragraph table (two implementations of one operation). **Decided in
+  C3f (owner 01:23):** the paragraph table and `BF_LIVEHTML_MIHR_MARKERS` are retired; markers are
+  the only locator and native Sphinx the only fallback.
 - **C4 One English source capture (§M, §N):** keep the watcher's single read; renderers take
   the previous version from the shared capture and MIHR Git, independent of their lifetime;
   `read_stable` and per-renderer captures removed; edit-pin logic and environment-Git upkeep moved

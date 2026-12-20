@@ -11,7 +11,7 @@ import pickle
 import tempfile
 
 from common.constants import (
-    ENV_FLAG_ON, ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, mihr_document_limit,
+    ENV_FLAG_ON, ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_SYNC_FIND, MAX_MIHR_DOCUMENTS,
 )
 from common.semantic_identity import message_key, semantic_digest
 from common import durability
@@ -274,7 +274,7 @@ class IncrementalCompiler:
         """Patch the MO shards of the PO's delta under the render lock; ``None`` leaves it to the native compiler.
 
         Under MIHR (``BF_LIVEHTML_MIHR``) each change row names its documents
-        and a save may touch up to ``mihr_document_limit()`` documents;
+        and a save may touch up to ``MAX_MIHR_DOCUMENTS`` documents;
         otherwise one message or one document.
 
         Returns:
@@ -308,7 +308,7 @@ class IncrementalCompiler:
         if delta is None:
             return None
         # Under MIHR each change row names its documents (ChangeKey.DOCUMENTS),
-        # which the MIHR lane needs for any count up to mihr_document_limit().
+        # which the MIHR lane needs for any count up to MAX_MIHR_DOCUMENTS.
         mihr = os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON
         ownership = compiler._build_msgid_to_docs(tuple(change.before for change in delta.changes), cfg)
         edits, by_document, changed_messages, values = [], {}, {}, {}
@@ -339,7 +339,7 @@ class IncrementalCompiler:
         if not edits:
             return None                          # value-identical bytes only: conventional no-op check
         if mihr:
-            fits_scope = len(by_document) <= mihr_document_limit()
+            fits_scope = len(by_document) <= MAX_MIHR_DOCUMENTS
         else:
             fits_scope = len(edits) <= 1 or len(by_document) == 1
         if not fits_scope:

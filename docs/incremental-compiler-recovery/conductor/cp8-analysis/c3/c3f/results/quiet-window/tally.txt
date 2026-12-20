@@ -1,0 +1,11 @@
+c11-native-native                  PASS pub=0 partial=0 decl=0 native=0 recon_err=0 err=0 pins n/a (none checked)
+gloss1-A-auth                      PASS pub=43 partial=0 decl=3 native=3 recon_err=0 err=0
+gloss1-B-auth                      PASS pub=43 partial=0 decl=3 native=3 recon_err=0 err=0
+gloss2-A-auth                      PASS pub=43 partial=0 decl=3 native=3 recon_err=0 err=0
+gloss2-B-auth                      PASS pub=43 partial=0 decl=3 native=3 recon_err=0 err=0
+lat1-A-auth                        PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+lat1-B-auth                        PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+lat2-A-auth                        PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+lat2-B-auth                        PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+lat3-A-auth                        PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0
+lat3-B-auth                        PASS pub=79 partial=0 decl=3 native=3 recon_err=0 err=0

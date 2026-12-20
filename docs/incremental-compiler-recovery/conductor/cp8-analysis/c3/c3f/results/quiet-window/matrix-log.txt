@@ -1,0 +1,36 @@
+03:40:48 sync rmA <- c3f-wt3
+03:40:49 sync rmB <- 4a17fe984
+03:41:30 quiet wait 40s load=2.43
+03:41:30 start lat1-A-auth T=rmA load={ 2.43 5.61 8.81 }
+03:43:30 end lat1-A-auth rc=0 load={ 2.07 4.45 7.93 }
+03:43:30 quiet wait 0s load=2.07
+03:43:30 start lat1-B-auth T=rmB load={ 2.07 4.45 7.93 }
+03:45:27 end lat1-B-auth rc=0 load={ 2.34 3.80 7.23 }
+03:45:27 quiet wait 0s load=2.34
+03:45:27 start lat2-A-auth T=rmA load={ 2.34 3.80 7.23 }
+03:47:07 end lat2-A-auth rc=0 load={ 3.15 3.58 6.75 }
+03:48:07 quiet wait 60s load=2.30
+03:48:07 start lat2-B-auth T=rmB load={ 2.30 3.25 6.41 }
+03:49:48 end lat2-B-auth rc=0 load={ 3.02 3.31 6.08 }
+03:50:08 quiet wait 20s load=2.43
+03:50:08 start lat3-A-auth T=rmA load={ 2.43 3.15 5.97 }
+03:51:50 end lat3-A-auth rc=0 load={ 3.46 3.25 5.68 }
+03:54:01 quiet wait 130s load=2.36
+03:54:01 start lat3-B-auth T=rmB load={ 2.36 2.96 5.21 }
+03:55:42 end lat3-B-auth rc=0 load={ 3.48 3.19 5.05 }
+03:57:12 quiet wait 90s load=2.46
+03:57:12 start gloss1-A-auth T=rmA load={ 2.46 2.97 4.78 }
+03:58:28 end gloss1-A-auth rc=0 load={ 3.01 3.00 4.63 }
+04:01:58 quiet wait 210s load=2.46
+04:01:58 start gloss1-B-auth T=rmB load={ 2.46 2.91 4.23 }
+04:03:11 end gloss1-B-auth rc=0 load={ 2.72 2.93 4.14 }
+04:05:51 quiet wait 160s load=2.47
+04:05:51 start gloss2-A-auth T=rmA load={ 2.47 3.00 3.98 }
+04:07:07 end gloss2-A-auth rc=0 load={ 2.87 3.03 3.91 }
+04:07:57 quiet wait 50s load=2.39
+04:07:57 start gloss2-B-auth T=rmB load={ 2.39 2.88 3.80 }
+04:09:10 end gloss2-B-auth rc=0 load={ 2.45 2.81 3.69 }
+04:09:10 quiet wait 0s load=2.45
+04:09:10 start c11-native-native T=rmA load={ 2.45 2.81 3.69 }
+04:11:05 end c11-native-native rc=0 load={ 2.76 2.82 3.58 }
+04:11:05 quiet window finished

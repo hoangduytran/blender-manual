@@ -22,16 +22,30 @@ sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests' / 'conductor'), str(ROOT
 
 from sphinx.util.nodes import extract_messages  # noqa: E402
 
-import eligibility_inventory  # noqa: E402
+from sphinx_intl.catalog import load_po  # noqa: E402
+
 from repeatable_extract import is_repeatable_message  # noqa: E402
 from translations.mihr_paragraph_group import is_marked_paragraph, is_message  # noqa: E402
 
 LANGS = ('vi', 'fr')
 
 
+def load_catalogue(path):
+    """msgid -> dict(msgstr, fuzzy, context, references) for every active entry (``sphinx_intl.catalog.load_po``)."""
+    entries = {}
+    for message in load_po(str(path)):
+        msgid = message.id if isinstance(message.id, str) else message.id[0]
+        if not msgid:
+            continue
+        string = message.string if isinstance(message.string, str) else message.string[0]
+        entries[msgid] = dict(msgstr=string or '', fuzzy=message.fuzzy, context=message.context is not None,
+                              references=[f'{name}:{line}' if line else name for name, line in message.locations])
+    return entries
+
+
 def qualifying(checkout, lang):
     trees = checkout / 'build' / 'tests' / '.doctrees'
-    catalogue = eligibility_inventory.catalogue(checkout / 'tests' / 'locale' / lang / 'LC_MESSAGES' / 'blender_manual.po')
+    catalogue = load_catalogue(checkout / 'tests' / 'locale' / lang / 'LC_MESSAGES' / 'blender_manual.po')
     found = defaultdict(list)
     for path in sorted((trees / lang).rglob('*.doctree')):
         doc = path.relative_to(trees / lang).with_suffix('').as_posix()

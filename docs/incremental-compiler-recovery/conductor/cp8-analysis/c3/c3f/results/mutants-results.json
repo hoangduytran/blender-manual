@@ -1,0 +1,156 @@
+[
+ {
+  "mutant": "M1 production reads the retired switch again",
+  "file": "tools/translations/prewarmed_sphinx.py",
+  "tests": [
+   "tests/architecture"
+  ],
+  "rc": 1,
+  "killed": true,
+  "failed": [
+   "FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_g_switches"
+  ],
+  "tail": [
+   "FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_g_switches",
+   "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "1 failed, 8 passed in 2.73s"
+  ]
+ },
+ {
+  "mutant": "M2 a retired table symbol is defined again",
+  "file": "tools/translations/mihr_multi_occurrences.py",
+  "tests": [
+   "tests/architecture"
+  ],
+  "rc": 1,
+  "killed": true,
+  "failed": [
+   "FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols"
+  ],
+  "tail": [
+   "FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols",
+   "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "1 failed, 10 passed in 2.61s"
+  ]
+ },
+ {
+  "mutant": "M3 the bound ignores prefer (evicted messages not recovered)",
+  "file": "tools/translations/mihr_multi_occurrences.py",
+  "tests": [
+   "tests/translations/test_mihr_bounds.py"
+  ],
+  "rc": 1,
+  "killed": true,
+  "failed": [
+   "FAILED tests/translations/test_mihr_bounds.py::OccurrenceBoundTests::test_an_evicted_message_is_bound_first_when_a_save_changes_it"
+  ],
+  "tail": [
+   "FAILED tests/translations/test_mihr_bounds.py::OccurrenceBoundTests::test_an_evicted_message_is_bound_first_when_a_save_changes_it",
+   "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "1 failed, 3 passed in 0.40s"
+  ]
+ },
+ {
+  "mutant": "M4 the splice drops the whitespace tail of a bound row (old table rows)",
+  "file": "tools/translations/mihr_multi_occurrences.py",
+  "tests": [
+   "tests/translations/test_mihr_markers_native.py"
+  ],
+  "rc": 1,
+  "killed": true,
+  "failed": [
+   "FAILED tests/translations/test_mihr_markers_native.py::test_a_paragraph_table_receipt_serves_an_old_table_message_directly"
+  ],
+  "tail": [
+   "FAILED tests/translations/test_mihr_markers_native.py::test_a_paragraph_table_receipt_serves_an_old_table_message_directly",
+   "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "1 failed, 11 passed in 18.52s"
+  ]
+ },
+ {
+  "mutant": "M5 no on-demand binding (the old markers-off branch)",
+  "file": "tools/translations/mihr_multi_render.py",
+  "tests": [
+   "tests/translations/test_mihr_markers_native.py",
+   "tests/translations/test_mihr_multidoc_native.py::test_direct_subsets_keep_pool_and_native_reseed_evicts_older_pages"
+  ],
+  "rc": 1,
+  "killed": true,
+  "failed": [
+   "FAILED tests/translations/test_mihr_markers_native.py::test_a_referenceable_caption_or_term_stays_native[A labelled figure caption.]"
+  ],
+  "tail": [
+   "FAILED tests/translations/test_mihr_markers_native.py::test_a_referenceable_caption_or_term_stays_native[A labelled figure caption.]",
+   "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "1 failed, 1 passed in 3.19s"
+  ]
+ },
+ {
+  "mutant": "M6 translated_paragraph back to plain text only",
+  "file": "tools/translations/mihr_parse.py",
+  "tests": [
+   "tests/translations/test_mihr_paragraph_parents.py",
+   "tests/translations/test_mihr_one_document_native.py::test_fragment_inline_markup"
+  ],
+  "rc": 1,
+  "killed": true,
+  "failed": [
+   "FAILED tests/translations/test_mihr_paragraph_parents.py::test_translated_text_comes_from_sphinx_parse_and_smartquotes"
+  ],
+  "tail": [
+   "FAILED tests/translations/test_mihr_paragraph_parents.py::test_translated_text_comes_from_sphinx_parse_and_smartquotes",
+   "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "1 failed, 3 passed in 0.48s"
+  ]
+ },
+ {
+  "mutant": "M7 eligibility back to the standalone-paragraph parents",
+  "file": "tools/translations/mihr_paragraph_group.py",
+  "tests": [
+   "tests/translations/test_mihr_paragraph_parents.py",
+   "tests/translations/test_mihr_markers_native.py::test_list_item_field_body_table_cell_caption_and_term_edits_match_native"
+  ],
+  "rc": 1,
+  "killed": true,
+  "failed": [
+   "FAILED tests/translations/test_mihr_paragraph_parents.py::test_paragraphs_under_any_parent_are_eligible_and_their_source_is_checked"
+  ],
+  "tail": [
+   "FAILED tests/translations/test_mihr_paragraph_parents.py::test_paragraphs_under_any_parent_are_eligible_and_their_source_is_checked",
+   "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "1 failed in 0.29s"
+  ]
+ },
+ {
+  "mutant": "M8 a retired-symbol entry is dropped (floor)",
+  "file": "tests/architecture/test_architecture.py",
+  "tests": [
+   "tests/architecture"
+  ],
+  "rc": 1,
+  "killed": true,
+  "failed": [
+   "FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols"
+  ],
+  "tail": [
+   "FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols",
+   "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+   "1 failed, 10 passed in 1.41s"
+  ]
+ },
+ {
+  "mutant": "M9 the document limit back to 12 (survival expected: no test pins the value)",
+  "file": "tools/common/constants.py",
+  "tests": [
+   "tests/translations/test_mihr_bounds.py",
+   "tests/translations/test_incremental_compiler_native.py"
+  ],
+  "rc": 0,
+  "killed": false,
+  "failed": [],
+  "tail": [
+   ".....................................                 [100%]",
+   "37 passed, 19 subtests passed in 2.23s"
+  ]
+ }
+]
