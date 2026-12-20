@@ -212,6 +212,142 @@ def test_dedup_links_identical_and_keeps_divergent(tmp_path):
     assert perlang.read_bytes() == b"VI-OPTS"
 
 
+def _stages(directory: Path) -> list[Path]:
+    return sorted(directory.glob(shared_assets.SHARED_ASSETS_STAGE_PREFIX + "*"))
+
+
+def _partial_copy(src, dst, **_kw):
+    """shutil.copy2 killed part-way: some bytes written, then the failure."""
+    Path(dst).write_bytes(Path(src).read_bytes()[:2])
+    raise OSError("killed mid-copy")
+
+
+def test_a_seed_killed_mid_copy_leaves_no_shared_file(tmp_path, monkeypatch):
+    """L3c-3: the first language's copy into the shared tree is staged; a failure leaves nothing to link to."""
+    import shutil
+
+    shared = tmp_path / "shared" / "_static"
+    out = tmp_path / "vi" / "_static"
+    page = _write(out / "css" / "extra.css", b"a{color:red}")
+    monkeypatch.setattr(shutil, "copy2", _partial_copy)
+    with pytest.raises(OSError, match="killed mid-copy"):
+        shared_assets._dedup_subdir(out, shared, "auto")
+
+    assert not (shared / "css" / "extra.css").exists() and _stages(shared.parent) == []
+    assert page.read_bytes() == b"a{color:red}" and not page.is_symlink()
+
+
+def test_a_seed_replaces_a_dangling_shared_link_and_writes_nothing_at_its_target(tmp_path):
+    """L3c-3: ``exists()`` is False for a dangling link; the seed replaces the link, never writes through it."""
+    shared = tmp_path / "shared" / "_static"
+    out = tmp_path / "vi" / "_static"
+    _write(out / "theme.css", b"body{}")
+    outside = tmp_path / "outside" / "theme.css"
+    shared.mkdir(parents=True)
+    (shared / "theme.css").symlink_to(outside)   # dangling
+
+    shared_assets._dedup_subdir(out, shared, "auto")
+
+    assert not outside.exists()
+    assert not (shared / "theme.css").is_symlink() and (shared / "theme.css").read_bytes() == b"body{}"
+    assert os.path.realpath(out / "theme.css") == os.path.realpath(shared / "theme.css")
+    assert _stages(shared.parent) == []
+
+
+def test_a_seed_is_staged_beside_the_shared_subdirectory_never_inside_it(tmp_path, monkeypatch):
+    """review-l3c3 S1: a seed stage left in ``shared/<subdir>`` by a kill would be walked and linked into
+    every language; the stage is a sibling of the subdirectory, in the shared root."""
+    import shutil
+
+    shared = tmp_path / "shared" / "_static"
+    out = tmp_path / "vi" / "_static"
+    _write(out / "css" / "extra.css", b"a{}")
+    staged_in = []
+    real_copy2 = shutil.copy2
+
+    def watched_copy(src, dst, **kw):
+        staged_in.append(Path(dst).parent)
+        return real_copy2(src, dst, **kw)
+
+    monkeypatch.setattr(shutil, "copy2", watched_copy)
+    shared_assets._dedup_subdir(out, shared, "auto")
+
+    assert len(staged_in) == 1
+    assert staged_in[0].parent == shared.parent
+    assert staged_in[0].name.startswith(shared_assets.SHARED_ASSETS_STAGE_PREFIX)
+    assert (shared / "css" / "extra.css").read_bytes() == b"a{}"
+
+
+def test_a_replaced_dangling_shared_link_is_logged(tmp_path, monkeypatch):
+    """review-l3c3 N1: replacing an owner's dangling link in the shared tree is visible at INFO."""
+    shared = tmp_path / "shared" / "_static"
+    out = tmp_path / "vi" / "_static"
+    _write(out / "theme.css", b"body{}")
+    shared.mkdir(parents=True)
+    (shared / "theme.css").symlink_to(tmp_path / "outside" / "theme.css")
+    info_logs = _capture_info_logs(monkeypatch)
+
+    shared_assets._dedup_subdir(out, shared, "auto")
+
+    assert any("replacing the dangling link" in line and "theme.css" in line for line in info_logs)
+
+
+@pytest.mark.parametrize("link", ["symlink", "hardlink"])
+def test_an_override_never_writes_through_a_link_into_the_shared_base(tmp_path, link):
+    """L3c-3, the preservation rule: the rename replaces the language's entry; the shared inode is untouched."""
+    shared = tmp_path / "shared" / "_images"
+    out = tmp_path / "vi" / "_images"
+    override = tmp_path / "locale" / "vi" / "_images"
+    _write(shared / "logo.png", b"SHARED-LOGO")
+    out.mkdir(parents=True)
+    assert shared_assets.link_or_copy(shared / "logo.png", out / "logo.png", link) == link
+    _write(override / "logo.png", b"VI-LOGO")
+
+    shared_assets._apply_overrides(override, out, shared, copy_new=True, mode="auto")
+
+    target = out / "logo.png"
+    assert not target.is_symlink() and target.stat().st_nlink == 1 and target.read_bytes() == b"VI-LOGO"
+    assert (shared / "logo.png").read_bytes() == b"SHARED-LOGO" and (shared / "logo.png").stat().st_nlink == 1
+    assert _stages(out.parent) == []
+
+
+def test_an_override_killed_mid_copy_leaves_the_language_link_readable(tmp_path, monkeypatch):
+    """L3c-3: the language's link to shared stays until the rename; a failure leaves it, never a partial file."""
+    import shutil
+
+    shared = tmp_path / "shared" / "_images"
+    out = tmp_path / "vi" / "_images"
+    override = tmp_path / "locale" / "vi" / "_images"
+    _write(shared / "logo.png", b"SHARED-LOGO")
+    out.mkdir(parents=True)
+    shared_assets.link_or_copy(shared / "logo.png", out / "logo.png", "symlink")
+    _write(override / "logo.png", b"VI-LOGO")
+    monkeypatch.setattr(shutil, "copy2", _partial_copy)
+
+    with pytest.raises(OSError, match="killed mid-copy"):
+        shared_assets._apply_overrides(override, out, shared, copy_new=True, mode="auto")
+
+    assert (out / "logo.png").is_symlink() and (out / "logo.png").read_bytes() == b"SHARED-LOGO"
+    assert sorted(os.listdir(out)) == ["logo.png"] and _stages(out.parent) == []
+
+
+def test_an_override_run_that_copies_nothing_still_removes_an_abandoned_stage(tmp_path):
+    """L3c-3: the stage sweep runs at the operation's start, not on its first copy (the L3c-2 S2 rule)."""
+    from common.scratch import OwnedScratch
+
+    shared = tmp_path / "shared" / "_images"
+    out = tmp_path / "vi" / "_images"
+    override = tmp_path / "locale" / "vi" / "_images"
+    _write(override / "orphan.png", b"X")   # no shared base and copy_new=False: skipped, nothing copied
+    out.mkdir(parents=True)
+    abandoned = OwnedScratch(out.parent, shared_assets.SHARED_ASSETS_STAGE_PREFIX)
+    os.close(abandoned.owner)   # what a kill does to the lock; the folder stays
+
+    shared_assets._apply_overrides(override, out, shared, copy_new=False, mode="auto")
+
+    assert _stages(out.parent) == [] and sorted(os.listdir(out)) == []
+
+
 def _theme_app(tmp_path, static_path="../build_files/theme"):
     (tmp_path / "manual").mkdir(parents=True, exist_ok=True)
     return SimpleNamespace(
@@ -272,7 +408,7 @@ def test_sync_does_not_touch_non_theme_static(tmp_path):
 
 
 def _theme_stages(shared_root: Path) -> list[Path]:
-    return sorted(shared_root.glob(shared_assets.SHARED_THEME_STAGE_PREFIX + "*"))
+    return sorted(shared_root.glob(shared_assets.SHARED_ASSETS_STAGE_PREFIX + "*"))
 
 
 def test_a_refresh_killed_mid_copy_leaves_the_previous_shared_file(tmp_path, monkeypatch):
@@ -303,9 +439,9 @@ def test_theme_stages_abandoned_are_removed_and_live_ones_kept(tmp_path):
     _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"NEW")
     shared = tmp_path / "shared" / "_static"
     _write(shared / "css" / "theme.css", b"OLD")
-    abandoned = OwnedScratch(shared.parent, shared_assets.SHARED_THEME_STAGE_PREFIX)
+    abandoned = OwnedScratch(shared.parent, shared_assets.SHARED_ASSETS_STAGE_PREFIX)
     os.close(abandoned.owner)   # what a kill does to the lock; the folder stays
-    with OwnedScratch(shared.parent, shared_assets.SHARED_THEME_STAGE_PREFIX) as live:   # another language
+    with OwnedScratch(shared.parent, shared_assets.SHARED_ASSETS_STAGE_PREFIX) as live:   # another language
         assert shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared) == 1
         assert _theme_stages(shared.parent) == [live.path]
     assert (shared / "css" / "theme.css").read_bytes() == b"NEW"
@@ -327,7 +463,7 @@ def test_a_refresh_replaces_a_linked_shared_file_without_a_missing_window(tmp_pa
     def watched_copy(src, dst, **kw):
         seen.append((shared / "css" / "theme.css").read_bytes())   # readable while the copy is made
         seen.append(Path(dst).parent.parent == shared.parent
-                    and Path(dst).parent.name.startswith(shared_assets.SHARED_THEME_STAGE_PREFIX))   # staged outside _static
+                    and Path(dst).parent.name.startswith(shared_assets.SHARED_ASSETS_STAGE_PREFIX))   # outside _static
         return real_copy2(src, dst, **kw)
 
     monkeypatch.setattr(shutil, "copy2", watched_copy)
@@ -345,7 +481,7 @@ def test_a_build_with_no_theme_change_makes_no_stage_and_still_sweeps(tmp_path, 
     _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"SAME")
     shared = tmp_path / "shared" / "_static"
     _write(shared / "css" / "theme.css", b"SAME")
-    abandoned = OwnedScratch(shared.parent, shared_assets.SHARED_THEME_STAGE_PREFIX)
+    abandoned = OwnedScratch(shared.parent, shared_assets.SHARED_ASSETS_STAGE_PREFIX)
     os.close(abandoned.owner)   # what a kill does to the lock; the folder stays
     made = []
     monkeypatch.setattr(shared_assets, "OwnedScratch", lambda *args: made.append(args))

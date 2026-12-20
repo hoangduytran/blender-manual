@@ -424,6 +424,9 @@ RETIRED_SYMBOLS = {
                                  'CP8 C5e-1: incremental_build.document_removals.record_page_writes (cycle edge C6)'),
     # Auditor R71-1: one owner of the process-id parse; serve_docs's own copy is retired.
     'serve_docs::_process_id': Entry('serve_docs', _RETIRED, 'CP8 C5e-1 (R71-1): common.scratch.parse_process_id'),
+    # CP8 C5 L3c-3: the theme refresh's stage prefix, now the stage of every shared_assets copy.
+    'SHARED_THEME_STAGE_PREFIX': Entry('ext.shared_assets', _RETIRED,
+                                       'CP8 C5 L3c-3: SHARED_ASSETS_STAGE_PREFIX (theme, seed and override stages)'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -440,7 +443,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 53
+RETIRED_SYMBOLS_FLOOR = 54
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'

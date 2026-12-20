@@ -77,9 +77,10 @@ from resources.images import atomic_copy  # type: ignore[import-not-found]  # no
 
 logger = logging.getLogger(__name__)
 
-# The owned stage folder (common.scratch.OwnedScratch) of each theme refresh, in the shared root beside the
-# configured subdirs, which alone are walked (CP8 C5 L3c-2).
-SHARED_THEME_STAGE_PREFIX = ".shared-theme-stage-"
+# The owned stage folder (common.scratch.OwnedScratch) of each copying operation (theme refresh, shared seed,
+# per-language override), in the parent of the tree it publishes into, beside the configured subdirs, which
+# alone are walked (CP8 C5 L3c-2, L3c-3).
+SHARED_ASSETS_STAGE_PREFIX = ".shared-assets-stage-"
 
 _HTML_BUILDERS = frozenset({"html", "dirhtml", "singlehtml"})
 
@@ -164,6 +165,36 @@ def _html_static_sources(app):
             yield root, Path(root.name)
 
 
+class _LazyStage:
+    """The owned stage of one copying operation in *directory*, made on its first copy.
+
+    Construction removes the abandoned stages in *directory* (those whose
+    owner lock nobody holds: :func:`common.scratch.discard_abandoned_scratch`),
+    also when the operation then copies nothing; most builds copy nothing.
+    Legacy builds of several languages may share the root, so liveness is the
+    owner lock. Leaving the ``with`` block removes the stage.
+    """
+
+    def __init__(self, directory: Path):
+        self.directory = directory
+        self._scratch = None
+        discard_abandoned_scratch(directory, SHARED_ASSETS_STAGE_PREFIX)
+
+    def path(self) -> Path:
+        """The stage folder, made now if this is the operation's first copy."""
+        if self._scratch is None:
+            ensuredir(self.directory)
+            self._scratch = OwnedScratch(self.directory, SHARED_ASSETS_STAGE_PREFIX)
+        return self._scratch.path
+
+    def __enter__(self) -> _LazyStage:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if self._scratch is not None:
+            self._scratch.cleanup()
+
+
 def _sync_shared_theme_static(app, shared_static: Path) -> int:
     """Refresh shared ``_static`` theme assets from the html_static_path source.
 
@@ -183,25 +214,16 @@ def _sync_shared_theme_static(app, shared_static: Path) -> int:
     one; a link in its place is replaced by the rename. Legacy builds of
     several languages may share the root, so a stage is removed only by
     :func:`common.scratch.discard_abandoned_scratch` once nobody holds its
-    owner lock, at the start of the next refresh.
+    owner lock, at the start of the next refresh (:class:`_LazyStage`).
     """
-    shared_root = shared_static.parent
-    discard_abandoned_scratch(shared_root, SHARED_THEME_STAGE_PREFIX)
     refreshed = 0
-    stage = None
-    try:
+    with _LazyStage(shared_static.parent) as stage:
         for src_abs, rel in _html_static_sources(app):
             shared_file = shared_static / rel
             if shared_file.exists() and filecmp.cmp(src_abs, shared_file, shallow=False):
                 continue
-            if stage is None:  # only a refresh needs one; most builds change no theme file
-                ensuredir(shared_root)
-                stage = OwnedScratch(shared_root, SHARED_THEME_STAGE_PREFIX)
-            atomic_copy(src_abs, shared_file, scratch=stage.path)
+            atomic_copy(src_abs, shared_file, scratch=stage.path())
             refreshed += 1
-    finally:
-        if stage is not None:
-            stage.cleanup()
     return refreshed
 
 
@@ -575,17 +597,26 @@ def _seed_or_link(
     rel: Path | str | None = None,
     index: int = 0,
     total: int = 0,
+    stage: _LazyStage,
 ) -> str | None:
     """Reconcile a single real output file against the shared tree.
 
     - shared copy missing  -> copy out_file into shared, then link out_file to it
     - shared copy identical -> replace out_file with a link to shared
     - shared copy differs   -> link to shared when force_shared, else keep real
+
+    The shared copy is published with :func:`resources.images.atomic_copy`
+    through *stage*, so a kill never leaves a partial shared file for the next
+    build to link every language to, and a dangling link at the shared path
+    is replaced, not written through.
     """
     display_rel = rel if rel is not None else out_file.name
     if not shared_file.exists():
-        ensuredir(shared_file.parent)
-        shutil.copy2(out_file, shared_file)
+        if shared_file.is_symlink():
+            # The tool never links inside the shared tree: this one is the owner's (review-l3c3 N1).
+            logger.info("shared_assets: replacing the dangling link %s (to %s) with a regular file",
+                        shared_file, os.readlink(shared_file))
+        atomic_copy(out_file, shared_file, scratch=stage.path())
         _log_asset_step(
             subdir,
             "shared-copy",
@@ -660,21 +691,23 @@ def _dedup_subdir(
         if not out_file.is_symlink()
     ]
     total = len(files)
-    for index, (out_file, rel) in enumerate(files, 1):
-        result = _seed_or_link(
-            out_file,
-            shared_dir / rel,
-            mode,
-            force_shared=force_shared,
-            subdir=out_dir.name,
-            rel=rel,
-            index=index,
-            total=total,
-        )
-        if result is None:
-            kept += 1
-        else:
-            linked += 1
+    with _LazyStage(shared_dir.parent) as stage:
+        for index, (out_file, rel) in enumerate(files, 1):
+            result = _seed_or_link(
+                out_file,
+                shared_dir / rel,
+                mode,
+                force_shared=force_shared,
+                subdir=out_dir.name,
+                rel=rel,
+                index=index,
+                total=total,
+                stage=stage,
+            )
+            if result is None:
+                kept += 1
+            else:
+                linked += 1
     logger.info(
         "shared_assets: %s share (linked=%d, per-language=%d, force_shared=%s)",
         out_dir.name,
@@ -722,8 +755,14 @@ def _apply_overrides(
 ) -> None:
     """Copy ``locale/<lang>/<subdir>`` files over the shared links.
 
-    Each override is ``unlink``-ed first, then the real bytes are copied in, so a
-    copy can never write through a symlink into the shared base.
+    Each override is published with :func:`resources.images.atomic_copy`
+    through a stage in the language's output root: the rename replaces the
+    target's directory entry, so a copy never writes through the target's
+    own entry (a symbolic or hard link to the shared base), and a reader sees
+    the shared link or the override, never a missing or partial file. A
+    *parent* directory that links into the shared base would still be written
+    through, as before; no supported layout has one (legacy sharing links
+    files only, and managed mode refuses legacy sharing; review-l3c3 S2).
     """
     if not override_dir.is_dir():
         return
@@ -736,41 +775,39 @@ def _apply_overrides(
     applied = added = skipped = 0
     files = list(_iter_files(override_dir))
     total = len(files)
-    for index, (override_file, rel) in enumerate(files, 1):
-        target = out_dir / rel
-        has_shared = (shared_dir / rel).exists()
-        if not has_shared and not copy_new:
-            logger.warning(
-                "shared_assets: orphan override (no shared base) skipped: %s", rel
-            )
+    with _LazyStage(out_dir.parent) as stage:
+        for index, (override_file, rel) in enumerate(files, 1):
+            target = out_dir / rel
+            has_shared = (shared_dir / rel).exists()
+            if not has_shared and not copy_new:
+                logger.warning(
+                    "shared_assets: orphan override (no shared base) skipped: %s", rel
+                )
+                _log_asset_step(
+                    out_dir.name,
+                    "override-skip",
+                    index,
+                    total,
+                    rel,
+                    src=override_file,
+                    dst=target,
+                )
+                skipped += 1
+                continue
+            atomic_copy(override_file, target, scratch=stage.path())
             _log_asset_step(
                 out_dir.name,
-                "override-skip",
+                "override-copy",
                 index,
                 total,
                 rel,
                 src=override_file,
                 dst=target,
             )
-            skipped += 1
-            continue
-        if target.exists() or target.is_symlink():
-            target.unlink()  # drop the shared symlink before writing real bytes
-        ensuredir(target.parent)
-        shutil.copy2(override_file, target)
-        _log_asset_step(
-            out_dir.name,
-            "override-copy",
-            index,
-            total,
-            rel,
-            src=override_file,
-            dst=target,
-        )
-        if has_shared:
-            applied += 1
-        else:
-            added += 1
+            if has_shared:
+                applied += 1
+            else:
+                added += 1
     if applied or added or skipped:
         logger.info(
             "shared_assets: %s overrides (replaced=%d, added=%d, skipped=%d)",
