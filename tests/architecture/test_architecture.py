@@ -437,6 +437,9 @@ RETIRED_SYMBOLS = {
     # compiled on every call and replaced only when its bytes change.
     '_source_changed_ns': Entry(T + 'sphinx_ui', _RETIRED,
                                 'CP8 D-1: mtime reuse of sphinx.mo retired; always compile, replace on byte change'),
+    # CP8 D-2 (review D2-7): one owner of the Find time bound, search.index_searcher.REGEX_TIMEOUT_SECONDS.
+    'search.resident_index::_REGEX_TIMEOUT': Entry('search.resident_index', _RETIRED,
+                                                   'CP8 D-2: search.index_searcher.REGEX_TIMEOUT_SECONDS'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -453,7 +456,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 63
+RETIRED_SYMBOLS_FLOOR = 64
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'

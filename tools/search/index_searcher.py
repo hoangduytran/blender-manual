@@ -18,6 +18,7 @@ import multiprocessing
 import os
 import re
 import threading
+import time
 import unicodedata
 from typing import Iterator, Optional
 from urllib.parse import quote
@@ -38,6 +39,10 @@ from common.constants import (  # type: ignore[import-not-found]
 )
 
 ANCHOR_MARK = "#"
+# Upper bound, in seconds, on one Find search: in the shared pool here and in the resident index's
+# worker (``search.resident_index``). A search that takes longer, such as a catastrophically
+# backtracking regular expression, stops the workers running it.
+REGEX_TIMEOUT_SECONDS = 3
 TEXT_FRAGMENT_DIRECTIVE = ":~:text="
 ELLIPSIS = "…"
 MARK_OPEN = "<mark>"
@@ -298,16 +303,63 @@ def get_pool() -> multiprocessing.Pool:
 
     The pool has the CPU count less two worker processes (at least one).
     Each worker process configures its logging when it starts.
-    Creation is guarded by double-checked locking, so concurrent first
-    callers create a single pool.
+    The pool is read and created under the pool lock, so concurrent first
+    callers create a single pool, and a caller never sees the ``None`` that
+    :func:`_stop_stalled_pool` or :func:`shutdown_pool` leaves behind.
     """
     global _pool
-    if _pool is None:
-        with _pool_lock:
-            if _pool is None:
-                n = max(1, (os.cpu_count() or FALLBACK_CPU_COUNT) - RESERVED_CPUS)
-                _pool = multiprocessing.Pool(n, initializer=configure_process_logging)
-    return _pool
+    with _pool_lock:
+        if _pool is None:
+            n = max(1, (os.cpu_count() or FALLBACK_CPU_COUNT) - RESERVED_CPUS)
+            _pool = multiprocessing.Pool(n, initializer=configure_process_logging)
+        return _pool
+
+
+def _stop_stalled_pool(pool: multiprocessing.pool.Pool) -> None:
+    """Terminate *pool* if it is still the shared pool, so the next :func:`get_pool` starts fresh workers.
+
+    Called when a search exceeded :data:`REGEX_TIMEOUT_SECONDS`: its workers
+    may never finish. Every other search running on the pool at that moment
+    loses its workers too and fails at its own deadline. Holds the pool lock,
+    as :func:`shutdown_pool` does; a pool that was already replaced or shut
+    down is left alone.
+    """
+    global _pool
+    with _pool_lock:
+        if _pool is pool:
+            pool.terminate()
+            pool.join()
+            _pool = None
+
+
+def _next_result(results, pool: multiprocessing.pool.Pool, deadline: float):
+    """The next batch result from *results*, waiting until *deadline* at most.
+
+    Raises :class:`TimeoutError` after stopping *pool* when *deadline* passes first.
+    """
+    try:
+        return results.next(timeout=max(0.0, deadline - time.monotonic()))
+    except multiprocessing.TimeoutError:
+        _stop_stalled_pool(pool)
+        raise TimeoutError("Find search exceeded the search time limit") from None
+
+
+def _settle_outstanding(results, pool: multiprocessing.pool.Pool, deadline: float, outstanding: int) -> None:
+    """Wait for the *outstanding* batches of a search that ended early, until *deadline* at most.
+
+    A search ends early when it reached its limit, failed or was closed by its
+    consumer. Its batches still run in the shared pool; a batch still running
+    at *deadline* stops the pool, so no batch outlives the search's bound.
+    Their results are not needed: a batch's own error is dropped, because the
+    search already has its outcome.
+    """
+    for _ in range(outstanding):
+        try:
+            _next_result(results, pool, deadline)
+        except TimeoutError:
+            return
+        except Exception:   # noqa: BLE001 - the error of a batch nobody waits for; the search has its outcome
+            continue
 
 
 def shutdown_pool() -> None:
@@ -346,14 +398,28 @@ def run_parallel_search(
 
     Each of ``idx.batches`` is searched by :func:`search_batch` with a limit
     of ``req.limit // len(idx.batches)`` (at least 1); the batches yielded are
-    truncated so the total never exceeds ``req.limit``. Nothing is yielded for
-    an empty query. Patterns run in the shared pool without a time limit.
+    truncated so the total never exceeds ``req.limit``. Nothing is yielded,
+    and no batch is started, for an empty query or a limit below 1.
+
+    The whole search is bounded by :data:`REGEX_TIMEOUT_SECONDS` from its
+    start: when a batch has not answered by then, the shared pool is stopped
+    (:func:`_stop_stalled_pool`; the next search starts a new one) and
+    :class:`TimeoutError` is raised, which the server reports as the
+    request's error. The deadline is one for the whole search, not one per
+    batch. A search that ends before every batch answered (its limit was
+    reached, it failed, or its consumer closed it) still waits for the
+    outstanding batches until that deadline, and stops the pool if one is
+    still running then (:func:`_settle_outstanding`).
 
     Yields
     ------
     list[SearchHit]  — one yield per worker batch that returned ≥ 1 hit
+
+    Raises
+    ------
+    TimeoutError — the search exceeded :data:`REGEX_TIMEOUT_SECONDS`.
     """
-    if not req.query:
+    if not req.query or req.limit < 1:
         return
 
     limit_per_batch = max(1, req.limit // max(1, len(idx.batches)))
@@ -363,14 +429,19 @@ def run_parallel_search(
     ]
 
     pool = get_pool()
+    deadline = time.monotonic() + REGEX_TIMEOUT_SECONDS
+    results = pool.imap_unordered(search_batch, args)
+    received = 0
     total = 0
-    for hits in pool.imap_unordered(search_batch, args):
-        if hits:
-            remaining = req.limit - total
-            if remaining <= 0:
-                break
-            batch = hits[:remaining]
-            total += len(batch)
-            yield batch
-            if total >= req.limit:
-                break
+    try:
+        for _batch in args:
+            hits = _next_result(results, pool, deadline)
+            received += 1
+            if hits:
+                batch = hits[:req.limit - total]
+                total += len(batch)
+                yield batch
+                if total >= req.limit:
+                    break
+    finally:
+        _settle_outstanding(results, pool, deadline, len(args) - received)

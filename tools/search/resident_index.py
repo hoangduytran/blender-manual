@@ -17,13 +17,12 @@ from common.process_logging import configure_process_logging
 from common.semantic_identity import message_key, search_forms
 from .index_builder import _strip_tones
 from .index_loader import _n_workers
-from .index_searcher import ANCHOR_MARK, search_batch
+from .index_searcher import ANCHOR_MARK, REGEX_TIMEOUT_SECONDS, search_batch
 from .search_keys import DeltaField
 from .searchable_record import SearchHit, SearchRequest, SearchableRecord
 
 
 _CHUNK_SIZE = 256
-_REGEX_TIMEOUT = 3
 _MAX_CACHED_SLICES = 1024
 _MAX_CACHED_HITS = 4096
 # Compiler values and identities of plural messages start with NUL, then JSON.
@@ -353,11 +352,11 @@ class _RegexWorker:
         count changed). Thread-safe: one search at a time, under a lock.
 
         Raises :class:`TimeoutError` if the lock is not obtained within
-        ``_REGEX_TIMEOUT`` seconds or the worker does not answer in that time;
+        ``REGEX_TIMEOUT_SECONDS`` seconds or the worker does not answer in that time;
         :class:`ValueError` with the worker's message for a failed search; and
         re-raises ``EOFError``/``OSError`` after stopping a broken worker.
         """
-        if not self._lock.acquire(timeout=_REGEX_TIMEOUT):
+        if not self._lock.acquire(timeout=REGEX_TIMEOUT_SECONDS):
             raise TimeoutError("The Find regex worker is busy")
         try:
             if self._connection is None:
@@ -368,7 +367,7 @@ class _RegexWorker:
                        if is_new_lineage or chunk is not known[number]]
             try:
                 self._connection.send((len(chunks), changes, ranges, request))
-                if not self._connection.poll(_REGEX_TIMEOUT):
+                if not self._connection.poll(REGEX_TIMEOUT_SECONDS):
                     raise TimeoutError("Find regular expression exceeded the search time limit")
                 ok, result = self._connection.recv()
             except (EOFError, OSError):

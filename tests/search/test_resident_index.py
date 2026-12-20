@@ -258,7 +258,7 @@ def test_stalled_regex_worker_is_stopped_and_can_rewarm(monkeypatch):
     try:
         assert hits(view, "!$", regex=True)
         with monkeypatch.context() as settings:
-            settings.setattr(resident_index, "_REGEX_TIMEOUT", 0.1)
+            settings.setattr(resident_index, "REGEX_TIMEOUT_SECONDS", 0.1)
             with pytest.raises(TimeoutError, match="time limit"):
                 hits(view, "^(a+)+$", regex=True)
         assert view._regex._process is None
