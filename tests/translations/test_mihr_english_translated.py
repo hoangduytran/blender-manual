@@ -216,6 +216,7 @@ def test_the_page_catalogue_is_the_pages_own_domain(built):
     assert mihr_english.page_catalogue(app, 'index') == ({}, ())
 
 
+@pytest.mark.fresh_interpreter
 @pytest.mark.parametrize('killed_after', ['tree', 'page', 'index', 'environment'])
 @pytest.mark.parametrize('old, new', [
     ('that runs over\ntwo lines', 'that runs\nover two lines'),

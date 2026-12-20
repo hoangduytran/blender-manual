@@ -26,8 +26,9 @@ os.environ['PYTHONPATH'] = os.pathsep.join(
     _PATHS + [p for p in _existing if p not in _PATHS])
 
 
-# Shared fixtures for the private MIHR repository tests (tests/mihr_fixture.py).
-pytest_plugins = ['mihr_fixture']
+# Shared fixtures for the private MIHR repository tests (tests/mihr_fixture.py); the fresh-interpreter marker
+# for tests that fork (tests/fresh_interpreter.py).
+pytest_plugins = ['mihr_fixture', 'fresh_interpreter']
 
 import logging_isolation  # noqa: E402  (needs the tools path above)
 

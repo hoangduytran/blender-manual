@@ -305,6 +305,7 @@ def test_the_english_find_index_equals_a_native_build_of_the_edited_source(tmp_p
     assert records(tmp_path / 'warm') == records(tmp_path / 'native')
 
 
+@pytest.mark.fresh_interpreter
 def test_a_warm_process_publishing_through_forks_keeps_each_page_published(tmp_path):
     """The renderer publishes in a fork, then records the same publication itself.
 
@@ -343,6 +344,7 @@ def test_a_warm_process_publishing_through_forks_keeps_each_page_published(tmp_p
     assert b'Last paragraph, first page.' in (root / 'html' / 'page.html').read_bytes()
 
 
+@pytest.mark.fresh_interpreter
 @pytest.mark.parametrize('killed_after', ['tree', 'page', 'index', 'find', 'environment'])
 def test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result(tmp_path, killed_after):
     """SIGKILL at a fixed point: just after each destination is replaced.
