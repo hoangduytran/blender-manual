@@ -530,6 +530,8 @@ RETIRED_SYMBOLS = {
        for name, owner in (('_msgid_of', 'common.semantic_identity.message_key'),
                            ('_msgstr_of', 'common.semantic_identity.message_value'),
                            ('_is_effective_translation', 'common.semantic_identity.effective_translation'))},
+    # CP8 C5i-g: the one-letter module alias of EnglishStage; the module names the vocabulary itself.
+    f'{T}mihr_english::S': Entry(T + 'mihr_english', _RETIRED, 'CP8 C5i-g: translations.mihr_keys.EnglishStage'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -546,7 +548,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 104
+RETIRED_SYMBOLS_FLOOR = 105
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'

@@ -648,7 +648,7 @@ def test_the_staged_page_is_synced_before_its_rename(built, monkeypatch, tmp_pat
     synced = {event[1] for event in events[:page] if event[0] == 'sync'}
     assert (events[page][1] in synced) is protected, 'the staged page was renamed before its data was synced'
     lines = Path(mihr_english.__file__).read_text(encoding='utf-8').splitlines()
-    calls = [n for n, line in enumerate(lines, 1) if line.strip() == 'fsync_path(stage / S.PAGE)']
+    calls = [n for n, line in enumerate(lines, 1) if line.strip() == 'fsync_path(stage / EnglishStage.PAGE)']
     assert len(calls) == 1, f'expected one page-sync call in mihr_english.py, found lines {calls}'
     call = calls[0]
     sites = trace.read_text(encoding='utf-8') if trace.exists() else ''

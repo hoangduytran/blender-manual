@@ -54,8 +54,6 @@ from translations.mihr_rst_edit import Refused, paragraph_patches
 from translations.mihr_rst_index import resolve
 from translations.private_git import fsync_path
 
-S = EnglishStage
-
 
 # Sphinx's default page template (``StandaloneHTMLBuilder.handle_page``).
 _PAGE_TEMPLATE = 'page.html'
@@ -434,29 +432,33 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     _check_repeat(app, doc, tree)
 
     out = Path(app.outdir)
-    targets = {S.TREE: Path(app.doctreedir) / f'{doc}{DOCTREE_SUFFIX}', S.PAGE: Path(builder_page(app, doc)),
-               S.INDEX: out / NATIVE_INDEX, S.FIND: out / SEARCH_INDEX_FILENAME, S.ENVIRONMENT: environment}
+    targets = {EnglishStage.TREE: Path(app.doctreedir) / f'{doc}{DOCTREE_SUFFIX}',
+               EnglishStage.PAGE: Path(builder_page(app, doc)),
+               EnglishStage.INDEX: out / NATIVE_INDEX,
+               EnglishStage.FIND: out / SEARCH_INDEX_FILENAME,
+               EnglishStage.ENVIRONMENT: environment}
     before = {name: previous_version(path) for name, path in targets.items()}
-    lacks_environment = before[S.ENVIRONMENT] is None and edit is None
-    if before[S.TREE] is None or lacks_environment:
+    lacks_environment = before[EnglishStage.ENVIRONMENT] is None and edit is None
+    if before[EnglishStage.TREE] is None or lacks_environment:
         raise Refused(f'{doc} has no cached doctree or environment')
     if edit is not None:
         edit.check()
 
-    stage_file(stage / S.TREE, targets[S.TREE], lambda stream: pickle_doctree(tree, stream))
-    serialized = (stage / S.TREE).read_bytes()
-    _write_page(app, doc, pickle.loads(serialized), stage / S.PAGE)
+    stage_file(stage / EnglishStage.TREE, targets[EnglishStage.TREE], lambda stream: pickle_doctree(tree, stream))
+    serialized = (stage / EnglishStage.TREE).read_bytes()
+    _write_page(app, doc, pickle.loads(serialized), stage / EnglishStage.PAGE)
     # Sphinx writes the staged page by path, unsynced: sync its data before the rename (C5h-0).
-    fsync_path(stage / S.PAGE)
+    fsync_path(stage / EnglishStage.PAGE)
     index = None
-    if app.builder.search and before[S.INDEX] is not None:
-        index = NativeIndexUpdate(targets[S.INDEX], before[S.INDEX], {doc})
+    if app.builder.search and before[EnglishStage.INDEX] is not None:
+        index = NativeIndexUpdate(targets[EnglishStage.INDEX], before[EnglishStage.INDEX], {doc})
         index.add(app, doc, pickle.loads(serialized))
-        if not index.stage(stage / S.INDEX, targets[S.INDEX]):
+        if not index.stage(stage / EnglishStage.INDEX, targets[EnglishStage.INDEX]):
             index = None
     # The resident Find reads this index at the native commit. Staging it
     # also records the page's new Find records in the environment.
-    find = before[S.FIND] is not None and _stage_find(app, doc, pickle.loads(serialized), stage / S.FIND)
+    find = (before[EnglishStage.FIND] is not None
+            and _stage_find(app, doc, pickle.loads(serialized), stage / EnglishStage.FIND))
     # The environment records the page as read at the new capture's
     # modification time, in Sphinx's own unit (microseconds rounded up, as
     # ``sphinx.util.osutil._last_modified_time``), never a later clock: a save
@@ -464,7 +466,8 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     # even after a crash. It is staged last and replaced last.
     record_publication(app, doc, new, pickle.loads(serialized))
     if edit is None:
-        stage_file(stage / S.ENVIRONMENT, environment, lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
+        stage_file(stage / EnglishStage.ENVIRONMENT, environment,
+                   lambda stream: pickle.dump(env, stream, pickle.HIGHEST_PROTOCOL))
     else:
         # Read before the last check of the source: unchanged there, these
         # are the versions of the published source.
@@ -474,7 +477,7 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     if catalogues and catalogue_versions(catalogues) != versions:
         raise Refused(f'The catalogue of {doc} changed while it was published')
     if edit is not None:
-        if previous_version(environment) != before[S.ENVIRONMENT]:
+        if previous_version(environment) != before[EnglishStage.ENVIRONMENT]:
             raise Refused(f'The environment of {doc} changed while it was published')
         pin = edit.commit(app, doc, environment)
         # A native render must never load the parent environment once a
@@ -483,20 +486,20 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
         from translations.environment_authority import drop_native
         drop_native(environment)
 
-    publish_staged(stage / S.TREE, targets[S.TREE], before[S.TREE])
-    publish_staged(stage / S.PAGE, targets[S.PAGE], before[S.PAGE])
+    publish_staged(stage / EnglishStage.TREE, targets[EnglishStage.TREE], before[EnglishStage.TREE])
+    publish_staged(stage / EnglishStage.PAGE, targets[EnglishStage.PAGE], before[EnglishStage.PAGE])
     if index is not None:
-        publish_staged(stage / S.INDEX, targets[S.INDEX], before[S.INDEX])
+        publish_staged(stage / EnglishStage.INDEX, targets[EnglishStage.INDEX], before[EnglishStage.INDEX])
     if find:
-        publish_staged(stage / S.FIND, targets[S.FIND], before[S.FIND])
-    for directory in {targets[S.TREE].parent, targets[S.PAGE].parent, out}:
+        publish_staged(stage / EnglishStage.FIND, targets[EnglishStage.FIND], before[EnglishStage.FIND])
+    for directory in {targets[EnglishStage.TREE].parent, targets[EnglishStage.PAGE].parent, out}:
         sync_directory(directory)
     if edit is None:
-        publish_staged(stage / S.ENVIRONMENT, environment, before[S.ENVIRONMENT])
+        publish_staged(stage / EnglishStage.ENVIRONMENT, environment, before[EnglishStage.ENVIRONMENT])
         sync_directory(environment.parent)
     else:
-        (stage / S.PIN).write_text(json.dumps(edit.acknowledge(pin, sources)), encoding='utf-8')
-    return Published(doc, len(patches), targets[S.PAGE].stat().st_size, index is not None,
+        (stage / EnglishStage.PIN).write_text(json.dumps(edit.acknowledge(pin, sources)), encoding='utf-8')
+    return Published(doc, len(patches), targets[EnglishStage.PAGE].stat().st_size, index is not None,
                      (time.perf_counter() - started) * MS_PER_SECOND)
 
 
