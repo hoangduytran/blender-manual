@@ -1,0 +1,38 @@
+== N4 write_index stages a loose NamedTemporaryFile beside the index: KILLED (3 failed, 60 passed in 1.04s)
+    FAILED tests/search/test_index_stage_lifecycle.py::test_a_killed_writers_stage_is_removed_by_the_next_write
+    FAILED tests/search/test_index_stage_lifecycle.py::test_publish_receives_a_durable_temporary_in_a_stage_beside_the_index
+    FAILED tests/search/test_index_stage_lifecycle.py::test_an_abandoned_write_leaves_the_index_and_no_stage
+== N5 the index sweep ignores the owner lock (removes every own folder): KILLED (9 failed, 54 passed in 0.93s)
+    FAILED tests/search/test_index_stage_lifecycle.py::test_a_live_writers_stage_and_a_loose_legacy_temporary_are_kept
+    FAILED tests/assets/test_shared_assets.py::test_theme_stages_abandoned_are_removed_and_live_ones_kept
+    FAILED tests/test_common_scratch.py::test_a_folder_is_kept_while_its_owner_runs_and_removed_after_a_normal_exit
+    FAILED tests/test_common_scratch.py::test_a_folder_of_a_killed_owner_is_removed_at_the_next_sweep[15]
+    FAILED tests/test_common_scratch.py::test_a_folder_of_a_killed_owner_is_removed_at_the_next_sweep[9]
+    FAILED tests/test_common_scratch.py::test_a_child_holding_the_owner_descriptor_keeps_the_folder_alive
+    FAILED tests/test_common_scratch.py::test_a_held_lock_keeps_the_folder
+    FAILED tests/test_common_scratch.py::test_a_folder_swapped_while_its_lock_is_probed_is_left_alone
+    FAILED tests/test_common_scratch.py::test_a_creator_that_loses_the_race_to_a_sweeper_starts_again
+== N6 theme refresh goes back to unlink plus copy2: KILLED (2 failed, 61 passed in 1.02s)
+    FAILED tests/assets/test_shared_assets.py::test_a_refresh_killed_mid_copy_leaves_the_previous_shared_file
+    FAILED tests/assets/test_shared_assets.py::test_a_refresh_replaces_a_linked_shared_file_without_a_missing_window
+== N7 the theme sweep is dropped: KILLED (2 failed, 61 passed in 1.01s)
+    FAILED tests/assets/test_shared_assets.py::test_theme_stages_abandoned_are_removed_and_live_ones_kept
+    FAILED tests/assets/test_shared_assets.py::test_a_build_with_no_theme_change_makes_no_stage_and_still_sweeps
+== M1 the index sweep call is removed: KILLED (1 failed, 62 passed in 1.00s)
+    FAILED tests/search/test_index_stage_lifecycle.py::test_a_killed_writers_stage_is_removed_by_the_next_write
+== M2 theme scratch= is the published tree (staging inside _static): KILLED (1 failed, 62 passed in 1.03s)
+    FAILED tests/assets/test_shared_assets.py::test_a_refresh_replaces_a_linked_shared_file_without_a_missing_window
+== M3 the theme stage is not cleaned up: KILLED (2 failed, 61 passed in 1.01s)
+    FAILED tests/assets/test_shared_assets.py::test_a_refresh_killed_mid_copy_leaves_the_previous_shared_file
+    FAILED tests/assets/test_shared_assets.py::test_theme_stages_abandoned_are_removed_and_live_ones_kept
+== M4 the index stage is entered without with (never cleaned up): KILLED (4 failed, 59 passed in 1.00s)
+    FAILED tests/search/test_index_stage_lifecycle.py::test_a_killed_writers_stage_is_removed_by_the_next_write
+    FAILED tests/search/test_index_stage_lifecycle.py::test_a_live_writers_stage_and_a_loose_legacy_temporary_are_kept
+    FAILED tests/search/test_index_stage_lifecycle.py::test_publish_receives_a_durable_temporary_in_a_stage_beside_the_index
+    FAILED tests/search/test_index_stage_lifecycle.py::test_an_abandoned_write_leaves_the_index_and_no_stage
+== M5 the theme stage is made for every build (not lazily): KILLED (1 failed, 62 passed in 1.00s)
+    FAILED tests/assets/test_shared_assets.py::test_a_build_with_no_theme_change_makes_no_stage_and_still_sweeps
+== X6 (review S2) the theme sweep runs only in the lazy branch: KILLED (1 failed, 62 passed in 1.01s)
+    FAILED tests/assets/test_shared_assets.py::test_a_build_with_no_theme_change_makes_no_stage_and_still_sweeps
+== X7 (review S1) the index temporary is made 0644 before publication: KILLED (1 failed, 62 passed in 1.00s)
+    FAILED tests/search/test_index_stage_lifecycle.py::test_a_killed_writers_stage_is_removed_by_the_next_write

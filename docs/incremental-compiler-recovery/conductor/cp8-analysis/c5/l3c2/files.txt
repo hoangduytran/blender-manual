@@ -1,0 +1,5 @@
+build_files/extensions/search_index_builder.py
+build_files/extensions/shared_assets.py
+tests/assets/test_shared_assets.py
+tests/search/test_index_stage_lifecycle.py
+tools/search/index_builder.py

@@ -1,0 +1,56 @@
+CP8 C5 L3c-2: the search-index write and the shared theme refresh stage in owned folders
+
+L3c review §3, §4 and §9 (revised): the part that waited for common.scratch to log through the Sphinx
+logger (logging L3a), because both owners run inside Sphinx.
+
+Search index (inventory row 35, F-9). write_index staged a loose .<index>.XXXX temporary beside the
+index; a kill left it and nothing removed it. It now stages in an OwnedScratch folder
+(.search-index-stage-*) beside the index and first removes the stages whose owner lock nobody holds. A
+live background writer in another process keeps its stage. The temporary is still a NamedTemporaryFile
+(mode 0600, the published index's mode); publish(tmp), guarded_publish and the rename on one file
+system are unchanged. Loose legacy temporaries carry no owner and are never removed here.
+
+Shared theme static. _sync_shared_theme_static unlinked the shared file, then copied into the shared
+tree that every language links to: a kill or a concurrent reader could find the file missing or half
+written. Each refreshed file is now published with resources.images.atomic_copy through an OwnedScratch
+folder (.shared-theme-stage-*) in the shared root, made only when a file needs refreshing, after the
+sweep of abandoned theme stages. Legacy builds of several languages may share the root, so liveness is
+the owner lock.
+
+Edge probe (§8) rerun on d8c2bdacb: check c accepts shared_assets -> common.scratch and
+resources.images; the SCC report is unchanged (edge counts only); check_prints is byte-identical and
+finds no print or stdlib logger in the closure; no new cycle. The sweeps report at INFO through
+sphinx.common.scratch, so a -W build is not failed by a kept folder.
+
+Evidence: T6 (a writer SIGKILLed after its temporary is durable leaves only its stage, which the next
+write removes; a live stage and a legacy loose temporary are kept; publish receives a synced temporary in
+a stage beside the index; an abandoned write leaves the index and no stage), T7 (a copy failing partway
+leaves the previous shared bytes and nothing partial), T8 (abandoned theme stage removed, live kept, no
+stage left), T9 (a linked shared file stays readable until the rename replaces it with a regular file),
+and no stage for a build that changes no theme file. Negative controls N4-N7, mutants M1-M5 and the
+review's X6, X7 all killed.
+Reduced Manual clone (legacy builds, en and vi): a SIGKILLed index writer's stage is removed by the next
+English build; a theme CSS edit reaches shared/_static with 0 missing observations in 674 polls at 1 ms,
+vi's link resolves to the edit, an abandoned theme stage is removed and a live one kept. Loose legacy
+.searchindex.pkl.gz.* temporaries counted read-only: 0 in the clone, build and build-managed.
+Overhead (microbenchmark, not save latency): sweep 30 us median; stage create and cleanup 190 us median.
+Review S1/S2: the published index's mode 0600 is pinned (control: made 0644), and a build that refreshes
+nothing still removes an abandoned theme stage (control: the sweep moved into the lazy branch).
+
+Constraint: a shared _static (or a folder under it) that is a link to another file system now fails the
+rename (EXDEV), where the old direct copy did not; no repository layout makes one.
+
+Introduced: SEARCH_INDEX_STAGE_PREFIX; SHARED_THEME_STAGE_PREFIX; tests/search/test_index_stage_lifecycle.py;
+  four theme tests in tests/assets/test_shared_assets.py.
+Superseded: the loose temporary beside the index; the unlink-then-copy2 theme refresh.
+Removed: write_index's try/finally tmp.unlink (the stage's cleanup removes it); in the theme refresh the
+  ensuredir of the file's parent, the unlink of the file or link and the direct shutil.copy2; no parallel path.
+Remains, and why: _seed_or_link (shared_assets.py:588) and _apply_overrides (:760) copy directly too;
+  they are seeding and override operations, not the theme refresh in L3c's scope, and are proposed as a
+  follow-up.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the existing shared_assets and search tests pass unchanged.
+Unnecessary complexity or duplication: none; OwnedScratch, discard_abandoned_scratch and atomic_copy are
+  reused as they are.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

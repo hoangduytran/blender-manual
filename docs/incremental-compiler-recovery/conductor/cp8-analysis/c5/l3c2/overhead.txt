@@ -1,0 +1,3 @@
+sweep, nothing to remove (every write; every theme sync): median 29.6 us, p90 64.0 us
+stage create + cleanup (every index write; a theme sync only when a file changed): median 189.6 us, p90 431.4 us
+load { 26.49 17.76 14.40 }
