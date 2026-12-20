@@ -110,9 +110,9 @@ def test_anything_but_a_translation_edit_is_refused(po: Path, index, before, aft
 def test_a_change_inspected_before_a_newer_accepted_generation_is_refused(po: Path):
     """Two saves of the same contextual message inspected against one generation: only the first is accepted.
 
-    Accepting the first makes its bytes the trusted source, so the second, inspected against the earlier
-    source, is refused by the baseline check in ``accept``, and the catalogue stays at the first save. The
-    message check is pinned by the A→B→A test below.
+    The second is refused and the catalogue stays at the first save. Both checks in ``accept`` would refuse it
+    (the baseline check fires first); neither is pinned here alone: the disjoint-record test pins the baseline
+    check, the A→B→A test the message check.
     """
     state = CatalogueState.load(po.read_bytes())
     brush = RECORDS[2]
@@ -124,6 +124,26 @@ def test_a_change_inspected_before_a_newer_accepted_generation_is_refused(po: Pa
         state.accept(second)
     assert state.catalog.get('Add', context='Brush').string == 'Một'
     assert state.source is first.source
+
+
+def test_a_stale_change_to_another_record_is_refused(po: Path):
+    """Saves of two different messages inspected against one generation: only the first is accepted.
+
+    The second change's ``before`` is still the trusted message (the first changed another record), so only the
+    baseline check in ``accept`` refuses it. Accepted, the trusted bytes would become a catalogue without the
+    first save while the trusted catalogue holds it (review of C5i-d, round 2, S1).
+    """
+    state = CatalogueState.load(po.read_bytes())
+    first = state.inspect(catalogue_bytes(*RECORDS[:2], RECORDS[2].replace(b'C\xe1\xbb\x99ng', b'M\xe1\xbb\x99t'),
+                                          *RECORDS[3:]))
+    plain = RECORDS[0].replace(b'B\xc3\xacnh th\xc6\xb0\xe1\xbb\x9dng.', b'Kh\xc3\xa1c.')
+    second = state.inspect(catalogue_bytes(plain, *RECORDS[1:]))
+    state.accept(first)
+    with pytest.raises(Unsupported, match='stale'):
+        state.accept(second)
+    assert state.source is first.source
+    assert state.catalog.get('Add', context='Brush').string == 'Một'
+    assert state.catalog.get('Plain.').string == 'Bình thường.'
 
 
 def test_a_stale_change_is_refused_when_its_generation_bytes_come_back(po: Path):
