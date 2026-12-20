@@ -59,6 +59,7 @@ else:
 
 from common import durability
 from common.durability import sync_directory, sync_fd
+from common.process_logging import configure_process_logging
 from common.semantic_identity import message_key, search_forms, semantic_digest
 from common.constants import (  # type: ignore[import-not-found]
     EMPTY_STRING,
@@ -543,6 +544,7 @@ def _main() -> None:
     Exits with status 1 when the PO file or the RST root is missing; raises
     :class:`ValueError` for a malformed source event list.
     """
+    configure_process_logging()
     ap = argparse.ArgumentParser(
         description="Build PO-based search index (searchindex.pkl.gz).",
     )

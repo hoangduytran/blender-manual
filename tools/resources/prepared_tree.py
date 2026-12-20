@@ -19,6 +19,7 @@ from time import perf_counter
 from collections.abc import Collection, Iterable, Mapping
 from enum import StrEnum
 from typing import Any
+from common.process_logging import configure_process_logging
 from resources.images import (atomic_copy, atomic_json, discard_link_staging, inventory, is_unsafe_file_entry,
                               set_link, signature)
 from resources.generated_assets import language_codes, GENERATED, is_marked_dir
@@ -637,6 +638,7 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
 
 
 def main():
+    configure_process_logging()
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--languages',default=DEFAULT_FIXTURE_LANGUAGES)
     args=parser.parse_args()

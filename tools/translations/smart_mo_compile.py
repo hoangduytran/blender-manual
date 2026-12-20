@@ -290,6 +290,7 @@ _NO_SOURCE_EVENTS = "[]"
 _FOLDER_EVENT_SUFFIX = "/"
 from common.constants import ENV_FLAG_ON, PO_SUFFIX, RST_SUFFIX  # noqa: E402
 from common import durability  # noqa: E402
+from common.process_logging import configure_process_logging, use_debug_level  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
     LanguageBuildConfig,
@@ -1559,11 +1560,14 @@ def main() -> int:
     The source language has no translation pipeline, so nothing to compile.
     Other languages delegate all filesystem and cache work to `_main_shard`.
     """
+    configure_process_logging()
     try:
         config_record = _parse_args()
     except BuildConfigError as exc:
         sys.stderr.write(f"smart_mo_compile: {exc}\n")
         return 2
+    if config_record.verbose:
+        use_debug_level()
 
     if not config_record.is_translated:
         if not config_record.quiet:

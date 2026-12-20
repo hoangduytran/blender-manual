@@ -1006,3 +1006,25 @@ def test_no_module_outside_the_resolver_reads_the_build_environment_variables() 
         "only tools/common/build_config.py may read the build environment variables; offenders:\n  "
         + "\n  ".join(offenders)
     )
+
+
+# ---------------------------------------------------------------------------
+# BF_VERBOSE: its two readings (CP8 C5 logging L2, verified before the log level reused the compiler one)
+# ---------------------------------------------------------------------------
+
+#: BF_VERBOSE value (None: unset) -> (compiler reading, Sphinx reading).
+_BF_VERBOSE_READINGS = {None: (False, True), "": (False, True), "1": (True, True), "yes": (True, True),
+                        "0": (False, False), "off": (False, False)}
+
+
+@pytest.mark.parametrize("value", list(_BF_VERBOSE_READINGS))
+def test_bf_verbose_has_a_compiler_reading_and_a_sphinx_reading(project: Path, value: "str | None") -> None:
+    """Unset, the compiler is quiet and Sphinx is verbose; a false word turns both off; a true word, both on."""
+    from common import build_commands
+
+    cfg = _from_env(project) if value is None else _from_env(project, BF_VERBOSE=value)
+    compiler, sphinx = _BF_VERBOSE_READINGS[value]
+    assert (cfg.translation.verbose, cfg.verbose) == (compiler, sphinx)
+    assert (build_commands.ToolOption.VERBOSE in build_commands.smart_mo_argv(cfg, "vi")) is compiler
+    assert (build_commands.SphinxOption.VERBOSE in build_commands.sphinx_build_argv(cfg, "vi")) is sphinx
+    assert build_commands.SphinxOption.VERBOSE not in build_commands.sphinx_build_argv(cfg, "vi", quiet=True)

@@ -47,6 +47,30 @@ h. Retired symbols: production code neither defines nor uses a name of
    ``module::pattern`` retires a generic name of that module only: its
    definition or use there, an import of it from there, or a read of it
    through that module elsewhere.
+i. Logging (CP8 C5, owner 2026-12-20 03:06):
+   - Only ``common.process_logging`` configures logging, apart from the recorded
+     :data:`LOGGING_CONFIG_EXCEPTIONS`. Configuration is ``basicConfig``/``dictConfig``/``fileConfig`` and
+     ``logging.disable``, called through the module or imported by name, and ``setLevel``/``addHandler``/
+     ``removeHandler`` on a stdlib logger: ``logging.root``, a stdlib ``getLogger(...)`` call, or a plain name
+     assigned one in the same module.
+   - Not detectable here (review R2): a logger reached through an attribute (``self._log``), a parameter, a
+     container or another function's return value; ``getattr``/``importlib`` access to ``logging``; direct edits
+     of ``Logger.manager``, ``handlers`` lists or ``propagate``. The runtime tests (tests/test_logging_setup.py)
+     pin the behaviour; reviews cover the rest.
+   - The project's logger namespaces (:data:`LOGGING_NAMESPACES_NAME`) are named once, in the owner, and equal the
+     top-level packages and modules that the entry points import (plus ``__main__``), so that no project logger
+     is left at the WARNING of third-party libraries.
+   - Nothing configures logging at import time.
+   - ``configure_process_logging`` and ``use_debug_level`` are named only at the process entry points of
+     :data:`LOGGING_ENTRY_POINTS` (``<main>`` is a module's ``if __name__ == '__main__':`` block). Each entry calls
+     ``configure_process_logging()`` as its first statement, apart from the Pool initializer entries, which only
+     pass it as ``initializer=``.
+   - Every module under tools/ with a ``__main__`` block is an entry point, a configuration exception, or a
+     recorded :data:`LOGGING_MAIN_EXEMPTIONS` entry. ``multiprocessing.Process(target=...)`` targets are not
+     discovered: they are recorded by hand (``_regex_worker``).
+   - Code that runs inside Sphinx (the runtime import closure of ``conf``, its extensions included) obtains no
+     stdlib logger: it uses ``sphinx.util.logging.getLogger``, so that Sphinx keeps its warnings, locations and
+     ``-W`` (LR-1).
 
 Every baseline and exception entry is an :class:`Entry`: owner, retirement
 (the increment that removes it, or ``permanent: <condition>`` for a different
@@ -58,7 +82,8 @@ fault-injection tests) are checked where they live, not here.
 
 Not detectable here (review): a ``getattr`` with a computed name; a rename
 through a helper of another module; a Git command built at run time; a
-``BF_*`` name built in an f-string; a second name on a cycle edge that is not
+``BF_*`` name built in an f-string; a logger or a logging configuration reached through a
+computed name; a second name on a cycle edge that is not
 a feedback edge (:data:`CYCLE_EDGES` is per pair; the feedback edges pin
 their names); a qualified retired name read from a computed receiver, such as
 ``importlib.import_module("resources.sphinx_static_assets").configure``.
@@ -425,11 +450,67 @@ _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
 RETIRED_SYMBOLS_FLOOR = 35
 
+# ---------------------------------------------------------------- i. logging
+LOGGING_OWNER = 'common.process_logging'
+LOGGING_CONFIGURE = 'configure_process_logging'
+LOGGING_DEBUG = 'use_debug_level'   # an entry point's own --verbose; named only at entry points, after the call
+LOGGING_NAMESPACES_NAME = 'PROJECT_LOGGER_NAMESPACES'
+_ENTRY_SCRIPT = '__main__'
+_SPHINX_SIDE_HEADS = {'ext', 'conf'}   # extensions and conf log through sphinx.util.logging (LR-1)
+MAIN_BLOCK = '<main>'   # the module's ``if __name__ == '__main__':`` block
+_LOGGING_CONFIG_CALLS = {'basicConfig', 'dictConfig', 'fileConfig'}
+_LOGGING_MODULE_CALLS = _LOGGING_CONFIG_CALLS | {'disable'}   # module functions of logging / logging.config
+_ROOT_LOGGER_CHANGES = {'addHandler', 'removeHandler', 'setLevel'}   # on any stdlib logger
+_PROCESS = PERMANENT + 'while this function starts a process'
+_TOOLS = 'tools/'
+# module::function -> entry: the process entry points that configure logging. Each calls configure_process_logging
+# as its first statement, apart from the initializer entries, which only pass it as ``initializer=``.
+LOGGING_ENTRY_POINTS = {
+    'launcher::main': Entry('launcher', _PROCESS, 'the launcher process; it also hosts livehtml.watcher.run_live'),
+    'serve_docs::main': Entry('serve_docs', _PROCESS, 'the LiveHTML server process'),
+    T + 'smart_mo_compile::main': Entry(T + 'smart_mo_compile', _PROCESS, 'the compiler process'),
+    'search.index_builder::_main': Entry('search.index_builder', _PROCESS, 'the search index builder process'),
+    T + 'prewarmed_sphinx::' + MAIN_BLOCK: Entry(T + 'prewarmed_sphinx', _PROCESS,
+                                                 'the prewarmed renderer worker, before any Sphinx object'),
+    'search.index_searcher::get_pool': Entry('search.index_searcher', _PROCESS,
+                                             'the Pool initializer: the entry of each search worker process'),
+    'search.resident_index::_regex_worker': Entry('search.resident_index', _PROCESS,
+                                                  'the target of the spawned regex worker process'),
+    'resources.sphinx_static_assets::main': Entry('resources.sphinx_static_assets', _PROCESS,
+                                                  'the static-asset CLI and its --worker process, before any '
+                                                  'Sphinx object'),
+    'resources.prepared_tree::main': Entry('resources.prepared_tree', _PROCESS, 'the prepared-tree CLI'),
+}
+_INITIALIZER_ENTRIES = {'search.index_searcher::get_pool'}   # pass it as initializer=, never call it
+# Module, or package prefix, under tools/ -> entry: a ``__main__`` module that does not configure logging.
+_UPSTREAM_CLI = ('an upstream Blender Manual developer utility, outside the build programme: it prints its report '
+                 'and obtains no project logger; configure it if it ever logs')
+LOGGING_MAIN_EXEMPTIONS = {
+    'check_source': Entry('check_source', PERMANENT + 'while it obtains no logger', _UPSTREAM_CLI),
+    'utils_ide': Entry('utils_ide', PERMANENT + 'while it obtains no logger', _UPSTREAM_CLI),
+    'utils_maintenance': Entry('utils_maintenance', PERMANENT + 'while it obtains no logger', _UPSTREAM_CLI),
+    T + 'report_translation_progress': Entry(
+        T + 'report_translation_progress', PERMANENT + 'while it obtains no logger',
+        'the upstream translation-progress report (make report_po): its output is the stdout report'),
+    'reduced_manual.fixture': Entry(
+        'reduced_manual.fixture', PERMANENT + 'while it obtains no logger',
+        'the Reduced Manual fixture CLI (tests only): it prints JSON reports; reduced_manual is no project '
+        'logger namespace'),
+}
+# module::function -> entry: logging configured outside the owner.
+_CLI_BASIC_CONFIG = ('a developer CLI configures logging itself; C5 logging L3 retires its debug_log shim, promotes '
+                     'its report lines to INFO and calls configure_process_logging instead')
+LOGGING_CONFIG_EXCEPTIONS = {
+    T + 'update_po::' + MAIN_BLOCK: Entry(T + 'update_po', 'C5', _CLI_BASIC_CONFIG),
+    T + 'po_shortcuts::' + MAIN_BLOCK: Entry(T + 'po_shortcuts', 'C5', _CLI_BASIC_CONFIG),
+}
+
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 5, 'CYCLE_EDGES': 25, 'ALLOWED_FORWARDING': 3, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
     'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 22, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
-    'GIT_EXCEPTIONS': 16,
+    'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 9, 'LOGGING_MAIN_EXEMPTIONS': 5,
+    'LOGGING_CONFIG_EXCEPTIONS': 2,
 }
 
 
@@ -1140,6 +1221,259 @@ def retired_symbol_violations(graph: Graph) -> list[str]:
                     if reader != owner and any(p.fullmatch(name) for p in _RETIRED_IN_MODULE.get(owner, ()))]
 
 
+def _is_main_block(node: ast.AST) -> bool:
+    """Whether *node* is ``if __name__ == '__main__':``."""
+    return (isinstance(node, ast.If) and isinstance(node.test, ast.Compare)
+            and ast.unparse(node.test).replace('"', "'") == "__name__ == '__main__'")
+
+
+def _scoped_nodes(tree: ast.Module):
+    """(scope, node) for every node: ``Class.method``/``outer.inner``, :data:`MAIN_BLOCK` or ``<module>``."""
+    def walk(node, scope):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                inner = child.name if scope in ('<module>', MAIN_BLOCK) else f'{scope}.{child.name}'
+                yield inner, child
+                yield from walk(child, inner)
+            else:
+                child_scope = MAIN_BLOCK if scope == '<module>' and _is_main_block(child) else scope
+                yield child_scope, child
+                yield from walk(child, child_scope)
+    yield from walk(tree, '<module>')
+
+
+class _LoggingNames:
+    """What the imports and assignments of one module bind to the stdlib ``logging`` package.
+
+    - ``modules``: names of ``logging`` and ``logging.config`` (``import logging``, ``import logging.config as c``);
+    - ``calls``: names bound by ``from logging(.config) import basicConfig|dictConfig|fileConfig|disable``;
+    - ``get_logger``: names bound by ``from logging import getLogger``;
+    - ``loggers``: plain names assigned a stdlib logger anywhere in the module (``_l = logging.getLogger(...)``).
+    """
+
+    def __init__(self, tree: ast.Module):
+        self.modules, self.calls, self.get_logger, self.loggers = set(), set(), set(), set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name in ('logging', 'logging.config'):
+                        self.modules.add(alias.asname or 'logging')
+            elif isinstance(node, ast.ImportFrom) and node.module in ('logging', 'logging.config') and not node.level:
+                for alias in node.names:
+                    bound = alias.asname or alias.name
+                    if alias.name in _LOGGING_MODULE_CALLS:
+                        self.calls.add(bound)
+                    elif alias.name == 'getLogger':
+                        self.get_logger.add(bound)
+                    elif alias.name == 'config':
+                        self.modules.add(bound)
+        for node in ast.walk(tree):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(
+                node, ast.AnnAssign) and node.value else []
+            if targets and self.is_logger(node.value):
+                self.loggers |= {t.id for t in targets if isinstance(t, ast.Name)}
+
+    def is_module(self, node: ast.expr) -> bool:
+        """``logging``, ``logging.config``, or a name bound to either."""
+        return (isinstance(node, ast.Name) and node.id in self.modules
+                or isinstance(node, ast.Attribute) and node.attr == 'config' and self.is_module(node.value))
+
+    def is_get_logger(self, func: ast.expr) -> bool:
+        return (isinstance(func, ast.Attribute) and func.attr == 'getLogger' and self.is_module(func.value)
+                or isinstance(func, ast.Name) and func.id in self.get_logger)
+
+    def is_logger(self, node: ast.expr) -> bool:
+        """``logging.root``, a stdlib ``getLogger(...)`` call, or a name assigned one."""
+        return (isinstance(node, ast.Attribute) and node.attr == 'root' and self.is_module(node.value)
+                or isinstance(node, ast.Call) and self.is_get_logger(node.func)
+                or isinstance(node, ast.Name) and node.id in self.loggers)
+
+    def is_config(self, call: ast.Call) -> bool:
+        """A logging configuration call: a module function, or a handler or level change on a stdlib logger."""
+        func = call.func
+        if isinstance(func, ast.Name):
+            return func.id in self.calls
+        return isinstance(func, ast.Attribute) and (
+            func.attr in _LOGGING_CONFIG_CALLS
+            or func.attr == 'disable' and self.is_module(func.value)
+            or func.attr in _ROOT_LOGGER_CHANGES and self.is_logger(func.value))
+
+
+def _closure(graph: Graph, roots) -> set[str]:
+    """The modules of the runtime import closure of *roots* (the roots included, when they exist)."""
+    following = defaultdict(set)
+    for src, dst in graph.pairs():
+        following[src].add(dst)
+    found, stack = set(), [root for root in roots if root in graph.modules]
+    while stack:
+        module = stack.pop()
+        if module not in found:
+            found.add(module)
+            stack.extend(following[module])
+    return found
+
+
+def sphinx_side_modules(graph: Graph) -> set[str]:
+    """Modules that run inside Sphinx: the runtime import closure of ``conf`` (with the extensions it loads)."""
+    return _closure(graph, ['conf'])
+
+
+def _first_statement(body: list[ast.stmt]) -> ast.stmt | None:
+    """The first statement of *body* after its docstring."""
+    rest = body[1:] if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and \
+        isinstance(body[0].value.value, str) else body
+    return rest[0] if rest else None
+
+
+def _entry_body(tree: ast.Module, scope: str) -> list[ast.stmt] | None:
+    """The statements of ``scope`` (a top-level function, or the last :data:`MAIN_BLOCK`: an earlier one only
+    bootstraps ``sys.path`` for the imports) in *tree*."""
+    if scope == MAIN_BLOCK:
+        return next((node.body for node in reversed(tree.body) if _is_main_block(node)), None)
+    return next((node.body for node in tree.body
+                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == scope), None)
+
+
+def _calls_configure(statement: ast.stmt | None) -> bool:
+    return (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call)
+            and isinstance(statement.value.func, ast.Name) and statement.value.func.id == LOGGING_CONFIGURE
+            and not statement.value.args and not statement.value.keywords)
+
+
+def logging_sites(graph: Graph) -> dict[str, dict[str, list[int]]]:
+    """Check i: ``module::scope`` -> lines of each configuration, owner function reference, ``initializer=`` use
+    and stdlib logger."""
+    sites: dict[str, dict[str, list[int]]] = {kind: defaultdict(list) for kind in (
+        'configure', 'called', 'initializer', 'config', 'stdlib_logger')}
+    sphinx_side = sphinx_side_modules(graph)
+    for module, tree in graph.trees.items():
+        names = _LoggingNames(tree)
+        initializers = {id(k.value) for k in ast.walk(tree) if isinstance(k, ast.keyword) and k.arg == 'initializer'}
+        callees = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        for scope, node in _scoped_nodes(tree):
+            key = f'{module}{_QUALIFIER}{scope}'
+            named = (node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute)
+                     else None)
+            if named in (LOGGING_CONFIGURE, LOGGING_DEBUG):
+                sites['configure'][key].append(node.lineno)
+                if id(node) in initializers:
+                    sites['initializer'][key].append(node.lineno)
+                elif id(node) in callees:
+                    sites['called'][key].append(node.lineno)
+            if not isinstance(node, ast.Call):
+                continue
+            if names.is_config(node):
+                sites['config'][key].append(node.lineno)
+            # The owner configures loggers (it runs at entry points only) and logs nothing itself.
+            if names.is_get_logger(node.func) and module in sphinx_side and module != LOGGING_OWNER:
+                sites['stdlib_logger'][key].append(node.lineno)
+    return {kind: dict(found) for kind, found in sites.items()}
+
+
+def project_logger_namespaces(graph: Graph) -> set[str]:
+    """The namespaces the owner must name: top-level names of the entry points' import closure, and ``__main__``."""
+    found = _closure(graph, [key.partition(_QUALIFIER)[0] for key in LOGGING_ENTRY_POINTS])
+    return {module.split('.')[0] for module in found} - _SPHINX_SIDE_HEADS | {_ENTRY_SCRIPT}
+
+
+def main_modules(graph: Graph) -> set[str]:
+    """Modules under ``tools/`` with an ``if __name__ == '__main__':`` block: each can start a process."""
+    return {module for module, tree in graph.trees.items()
+            if graph.modules[module].as_posix().startswith(_TOOLS) and any(map(_is_main_block, tree.body))}
+
+
+def _exemption(module: str) -> str | None:
+    return next((key for key in LOGGING_MAIN_EXEMPTIONS if module == key or module.startswith(key + '.')), None)
+
+
+def main_module_violations(graph: Graph) -> list[str]:
+    """Check i: every ``__main__`` module under tools/ configures logging or is a recorded exemption."""
+    configured = {key.partition(_QUALIFIER)[0] for key in (*LOGGING_ENTRY_POINTS, *LOGGING_CONFIG_EXCEPTIONS)}
+    mains = main_modules(graph)
+    problems = [f'{module} ({graph.modules[module].as_posix()}) can run as a process but neither configures '
+                f'logging (LOGGING_ENTRY_POINTS) nor is a recorded LOGGING_MAIN_EXEMPTIONS entry'
+                for module in sorted(mains - configured) if _exemption(module) is None]
+    used = {_exemption(module) for module in mains} - {None}
+    return problems + [f'LOGGING_MAIN_EXEMPTIONS entry {key} exempts no __main__ module: delete it'
+                       for key in sorted(set(LOGGING_MAIN_EXEMPTIONS) - used)]
+
+
+def _named_namespaces(graph: Graph) -> dict[str, tuple[int, set[str] | None]]:
+    """Module -> (line, constant strings) of each assignment to :data:`LOGGING_NAMESPACES_NAME`."""
+    found = {}
+    for module, tree in graph.trees.items():
+        for node in ast.walk(tree):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(
+                node, ast.AnnAssign) else []
+            if any(isinstance(t, ast.Name) and t.id == LOGGING_NAMESPACES_NAME for t in targets):
+                value = node.value
+                is_literal = isinstance(value, (ast.Tuple, ast.List, ast.Set)) and all(
+                    isinstance(e, ast.Constant) and isinstance(e.value, str) for e in value.elts)
+                found[module] = (node.lineno, {e.value for e in value.elts} if is_literal else None)
+    return found
+
+
+def namespace_violations(graph: Graph) -> list[str]:
+    """Check i: the project's logger namespaces are named once, in the owner, as the entry points' closure."""
+    named = _named_namespaces(graph)
+    problems = [f'{LOGGING_NAMESPACES_NAME} named outside {LOGGING_OWNER}: {graph.modules[module].as_posix()}:'
+                f'{line}; name the project logger namespaces only in the owner'
+                for module, (line, _) in sorted(named.items()) if module != LOGGING_OWNER]
+    if LOGGING_OWNER not in graph.modules:
+        return problems
+    if LOGGING_OWNER not in named or named[LOGGING_OWNER][1] is None:
+        return problems + [f'{LOGGING_OWNER} has no literal {LOGGING_NAMESPACES_NAME} of strings']
+    expected, actual = project_logger_namespaces(graph), named[LOGGING_OWNER][1]
+    if actual != expected:
+        problems.append(f'{LOGGING_OWNER}.{LOGGING_NAMESPACES_NAME} differs from the entry points\' import closure: '
+                        f'missing {sorted(expected - actual)} (their INFO would be hidden), '
+                        f'extra {sorted(actual - expected)}')
+    return problems
+
+
+def entry_point_violations(graph: Graph, sites: dict[str, dict[str, list[int]]]) -> list[str]:
+    """Check i: each recorded entry point still configures, as its first statement (or as ``initializer=``)."""
+    problems = []
+    for key in sorted(LOGGING_ENTRY_POINTS):
+        module, _, scope = key.partition(_QUALIFIER)
+        if key not in sites['configure']:
+            problems.append(f'LOGGING_ENTRY_POINTS entry {key} no longer configures logging: every process entry '
+                            f'point calls {LOGGING_CONFIGURE} first (or delete the entry if the process is gone)')
+        elif key in _INITIALIZER_ENTRIES:
+            if key in sites['called'] or key not in sites['initializer']:
+                problems.append(f'{key} must only pass {LOGGING_CONFIGURE} as initializer=: calling it there would '
+                                'configure the parent process from library code')
+        elif module in graph.trees and not _calls_configure(_first_statement(
+                _entry_body(graph.trees[module], scope) or [])):
+            problems.append(f'{key} does not call {LOGGING_CONFIGURE}() as its first statement: records before it '
+                            'would be lost or unformatted')
+    return problems
+
+
+def logging_violations(graph: Graph) -> list[str]:
+    """Check i: configuration only in the owner and at entry points, never at import; every entry point configures
+    first; every __main__ module is covered; the Sphinx logger in Sphinx; the namespaces named once, in the owner."""
+    sites = logging_sites(graph)
+    problems = namespace_violations(graph)
+    for key, lines in sorted(sites['config'].items()):
+        module, _, scope = key.partition(_QUALIFIER)
+        if scope == '<module>':
+            problems.append(f'Logging configured at import time in {key}, lines {lines}: configure it at the '
+                            f'process entry point through {LOGGING_OWNER}.{LOGGING_CONFIGURE}')
+        elif module != LOGGING_OWNER and key not in LOGGING_CONFIG_EXCEPTIONS:
+            problems.append(f'Logging configured outside {LOGGING_OWNER} in {key}, lines {lines}: call '
+                            f'{LOGGING_CONFIGURE} at the process entry point')
+    for key, lines in sorted(sites['configure'].items()):
+        if key not in LOGGING_ENTRY_POINTS:
+            problems.append(f'{LOGGING_CONFIGURE} named in {key}, lines {lines}, which is not a process entry '
+                            'point of LOGGING_ENTRY_POINTS (never at import, never in library code)')
+    problems += [f'Stdlib logger in {key}, lines {lines}: this module runs inside Sphinx; use '
+                 'sphinx.util.logging.getLogger so that Sphinx keeps its warnings, locations and -W (LR-1)'
+                 for key, lines in sorted(sites['stdlib_logger'].items())]
+    return (problems + entry_point_violations(graph, sites) + main_module_violations(graph)
+            + _stale(LOGGING_CONFIG_EXCEPTIONS, sites['config'], 'LOGGING_CONFIG_EXCEPTIONS'))
+
+
 def _absolute_import(graph: Graph, record: Import) -> str:
     """The absolute dotted name *record* imports (a relative import resolved against its module)."""
     level = len(record.dotted) - len(record.dotted.lstrip('.'))
@@ -1192,10 +1526,11 @@ def missing_module_violations(graph: Graph) -> list[str]:
 
 
 def all_violations(graph: Graph) -> list[str]:
-    """Every failure of checks a to h."""
+    """Every failure of checks a to i."""
     return (cycle_violations(graph) + missing_module_violations(graph) + layer_violations(graph)
             + private_violations(graph) + infrastructure_violations(graph) + po_io_violations(graph)
-            + switch_violations(graph) + retired_symbol_violations(graph) + retired_owner_violations(graph))
+            + switch_violations(graph) + retired_symbol_violations(graph) + retired_owner_violations(graph)
+            + logging_violations(graph))
 
 
 def _entries(name: str) -> list[Entry]:
@@ -1218,6 +1553,7 @@ class ArchitectureTests(unittest.TestCase):
             'po_io': po_io_violations(cls.graph), 'switches': switch_violations(cls.graph),
             'retired_symbols': (retired_symbol_violations(cls.graph) + retired_list_violations()
                                 + retired_owner_violations(cls.graph)),
+            'logging': logging_violations(cls.graph),
         }
         cls.elapsed = time.perf_counter() - started
 
@@ -1256,6 +1592,16 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_h_retired_symbols(self):
         self._assert_clean('retired_symbols')
+
+    def test_i_logging(self):
+        self._assert_clean('logging')
+
+    def test_i_the_sphinx_side_holds_the_extensions_and_the_dual_use_search_modules(self):
+        """A discovery bug must not empty the Sphinx side: the dual-use modules keep the Sphinx logger (LR-1)."""
+        sphinx_side = sphinx_side_modules(self.graph)
+        self.assertLessEqual({'conf', 'ext.search_index_builder', 'ext.repeatable_builder', 'search.index_builder',
+                              'search.index_loader'}, sphinx_side)
+        self.assertNotIn('serve_docs', sphinx_side)
 
     def test_every_entry_has_an_owner_a_retirement_and_a_reason(self):
         for name in CEILINGS:
@@ -1464,6 +1810,120 @@ class NegativeControls(unittest.TestCase):
         problems = [p for p in infrastructure_violations(graph) if 'Git command' in p]
         self.assertEqual(1, len(problems), problems)
         self.assertIn('translations.update_po::_planted', problems[0])
+
+    def test_i_logging_configured_outside_an_entry_point_or_at_import_fails(self):
+        graph = self._tree({'tools/pkg/lib.py': (
+            'import logging\n'
+            'from common.process_logging import configure_process_logging\n'
+            'logging.basicConfig()\n'                                      # import time
+            'configure_process_logging()\n'                                # import time, not an entry point
+            'def helper():\n'
+            '    logging.getLogger().addHandler(None)\n'                    # root handler outside the owner
+            '    logging.root.setLevel(10)\n'
+            '    logging.getLogger("pkg").setLevel(10)\n'                   # a named logger's level: configuration
+            '    configure_process_logging()\n'                            # library code
+            'if __name__ == "__main__":\n'
+            '    configure_process_logging()\n')}, real=True)            # an entry point nobody recorded
+        problems = [p for p in logging_violations(graph) if 'pkg.lib' in p]
+        self.assertEqual(6, len(problems), problems)   # the last: an unrecorded __main__ module
+        self.assertEqual(1, sum('at import time in pkg.lib::<module>, lines [3]' in p for p in problems), problems)
+        self.assertEqual(1, sum('outside common.process_logging in pkg.lib::helper, lines [6, 7, 8]' in p
+                                for p in problems), problems)
+        self.assertEqual({'pkg.lib::<module>', 'pkg.lib::helper', 'pkg.lib::<main>'},
+                         {p.split(' named in ')[1].split(',')[0] for p in problems if ' named in ' in p})
+
+    def test_i_project_logger_namespaces_are_named_once_in_the_owner(self):
+        """A namespace missing from the owner (its INFO hidden), an extra one, or a second list elsewhere fails."""
+        source = (ROOT / 'tools/common/process_logging.py').read_text(encoding='utf-8')
+        self.assertEqual(1, source.count(" 'search',"))
+        graph = self._tree({'tools/common/process_logging.py': source.replace(" 'search',", " 'planted_extra',"),
+                            'tools/livehtml/planted.py': "PROJECT_LOGGER_NAMESPACES = ('livehtml',)\n"}, real=True)
+        problems = namespace_violations(graph)
+        self.assertEqual(2, len(problems), problems)
+        self.assertIn("missing ['search']", problems[1])
+        self.assertIn("extra ['planted_extra']", problems[1])
+        self.assertIn('named outside common.process_logging: tools/livehtml/planted.py:1', problems[0])
+        self.assertEqual([], namespace_violations(build_graph()))
+
+    def test_i_an_entry_point_that_stops_configuring_fails(self):
+        """The negative control of the entry-point rule: serve_docs.main without its call."""
+        source = (ROOT / 'tools/serve_docs.py').read_text(encoding='utf-8')
+        call = '    """\n    configure_process_logging()\n'
+        self.assertEqual(1, source.count(call))
+        graph = self._tree({'tools/serve_docs.py': source.replace(call, '    """\n')}, real=True)
+        problems = logging_violations(graph)
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn('LOGGING_ENTRY_POINTS entry serve_docs::main no longer configures logging', problems[0])
+
+    def test_i_indirect_configuration_forms_fail(self):
+        """Review R2: imported config functions, a logger held in a name, getLogger imported, logging.disable."""
+        graph = self._tree({'tools/pkg/forms.py': (
+            'import logging\n'
+            'import logging.config as logging_config\n'
+            'from logging import basicConfig, getLogger\n'
+            'from logging.config import dictConfig\n'
+            'basicConfig()\n'                                              # 5: M1
+            'dictConfig({"version": 1})\n'                                 # 6: M2
+            '_log = logging.getLogger(__name__)\n'
+            '_log.setLevel(logging.DEBUG)\n'                               # 8: M3, a module-level logger
+            '_root = logging.getLogger()\n'
+            '_root.addHandler(logging.NullHandler())\n'                    # 10: M4, a handler through a name
+            'getLogger().setLevel(10)\n'                                   # 11: M5
+            'logging.disable(logging.INFO)\n'                              # 12: M6
+            'logging_config.fileConfig("x")\n'                             # 13
+            'def helper():\n'
+            '    from common.process_logging import use_debug_level\n'
+            '    use_debug_level()\n'                                      # library code
+            '    _log.removeHandler(None)\n'                               # 17: outside the owner
+            'button = object()\n'
+            'button.disable = print\n'
+            'button.disable()\n')}, real=True)                            # not logging: not counted
+        problems = [p for p in logging_violations(graph) if 'pkg.forms' in p]
+        self.assertEqual(3, len(problems), problems)
+        self.assertIn('at import time in pkg.forms::<module>, lines [5, 6, 8, 10, 11, 12, 13]', problems[0])
+        self.assertIn('outside common.process_logging in pkg.forms::helper, lines [17]', problems[1])
+        self.assertIn('configure_process_logging named in pkg.forms::helper, lines [16]', problems[2])
+
+    def test_i_an_unrecorded_main_module_and_a_stale_exemption_fail(self):
+        """Review R3: a module under tools/ that can run as a process configures logging or is recorded."""
+        graph = self._tree({'tools/pkg/cli.py': 'def main():\n    print(1)\nif __name__ == "__main__":\n    main()\n',
+                            'tools/check_source/planted.py': 'if __name__ == "__main__":\n    print(1)\n'},
+                           real=True)
+        planted = {**LOGGING_MAIN_EXEMPTIONS, 'gone.cli': LOGGING_MAIN_EXEMPTIONS['reduced_manual.fixture']}
+        with unittest.mock.patch.dict(globals(), {'LOGGING_MAIN_EXEMPTIONS': planted}):
+            problems = main_module_violations(graph)
+        self.assertEqual(2, len(problems), problems)
+        self.assertIn('pkg.cli (tools/pkg/cli.py) can run as a process but neither configures logging', problems[0])
+        self.assertIn('LOGGING_MAIN_EXEMPTIONS entry gone.cli exempts no __main__ module', problems[1])
+
+    def test_i_an_entry_point_that_configures_late_or_calls_its_initializer_fails(self):
+        """Review N1/N2: the call is the first statement; get_pool only passes it as initializer=."""
+        compiler = (ROOT / 'tools/translations/smart_mo_compile.py').read_text(encoding='utf-8')
+        searcher = (ROOT / 'tools/search/index_searcher.py').read_text(encoding='utf-8')
+        call, pool = '    configure_process_logging()\n    try:\n', 'initializer=configure_process_logging)'
+        self.assertEqual((1, 1), (compiler.count(call), searcher.count(pool)))
+        graph = self._tree({
+            'tools/translations/smart_mo_compile.py': compiler.replace(call, '    x = 1\n' + call),
+            'tools/search/index_searcher.py': searcher.replace(pool, pool + '; configure_process_logging()')},
+            real=True)
+        problems = logging_violations(graph)
+        self.assertEqual(2, len(problems), problems)
+        self.assertIn('search.index_searcher::get_pool must only pass configure_process_logging as initializer=',
+                      problems[0])
+        self.assertIn('translations.smart_mo_compile::main does not call configure_process_logging() as its first',
+                      problems[1])
+
+    def test_i_a_stdlib_logger_inside_sphinx_fails(self):
+        """LR-1: an extension or a module it imports (index_builder) keeps the Sphinx logger; serve_docs may not."""
+        stdlib_logger = '+\nimport logging as std_logging\n_planted = std_logging.getLogger(__name__)\n'
+        graph = self._tree({'tools/search/index_builder.py': stdlib_logger, 'tools/serve_docs.py': stdlib_logger,
+                            'build_files/extensions/peertube.py': '+\nfrom logging import getLogger\n'
+                                                                  '_planted = getLogger("x")\n'}, real=True)
+        problems = logging_violations(graph)
+        self.assertEqual(2, len(problems), problems)
+        self.assertTrue(all(p.startswith('Stdlib logger in ') and 'LR-1' in p for p in problems), problems)
+        self.assertEqual({'search.index_builder::<module>', 'ext.peertube::<module>'},
+                         {p.split()[3].rstrip(',') for p in problems})
 
     def test_e_babel_po_io_outside_the_owner_fails(self):
         graph = self._tree({'tools/pkg/reader.py': 'from babel.messages.pofile import read_po\n',

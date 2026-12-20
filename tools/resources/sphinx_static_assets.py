@@ -20,6 +20,7 @@ from unittest.mock import patch
 
 from enum import StrEnum
 
+from common.process_logging import configure_process_logging
 from resources.generated_assets import language_codes, validate_language
 from resources.images import atomic_copy, repository_of_tools, signature
 from resources.prepared_tree import (ACTUAL_MANIFEST, ACTUAL_GENERATED, ActualManifestKey,
@@ -500,6 +501,7 @@ def prepare_actual(repo,languages,config,*,roots=None,runner=run_native,refresh=
 
 
 def main():
+    configure_process_logging()  # both modes; the --worker process before any Sphinx object
     repo=repository_of_tools()
     is_worker = len(sys.argv)>1 and sys.argv[1]==WORKER_FLAG
     if is_worker:

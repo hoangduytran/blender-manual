@@ -32,6 +32,7 @@ from common.constants import (
     RenderAppAttr, SphinxEvent,
 )
 from common.durability import file_stamp, sync_directory, sync_fd
+from common.process_logging import configure_process_logging
 from common.scratch import own_folders, process_exists
 from translations.catalogue_capture import Capture, IdentityField
 from translations.compiler_keys import PIN_PARTIAL
@@ -1076,6 +1077,7 @@ def _work_english(channel, code=DEFAULT_LANGUAGE):
             inputs.stamp = _signature(inputs.environment)
 
 if __name__ == '__main__':
+    configure_process_logging()  # before any Sphinx object: Sphinx then installs its own handlers on 'sphinx'
     # Arguments: ``<language> <socket fd>`` or ``--english <socket fd> <language>``.
     mode_or_language, socket_fd = sys.argv[1:3]
     with socket.socket(fileno=int(socket_fd)) as connection:

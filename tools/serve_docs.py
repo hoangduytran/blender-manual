@@ -72,6 +72,7 @@ from livehtml.http_names import (
 from livehtml.serving_trace import RequestKind, TraceEvent
 from livehtml.reload_response import (etag_matches, resource_token, send_revalidatable_status, send_revalidated,
                                       serve_revalidated_asset, shared_path)
+from common.process_logging import configure_process_logging  # type: ignore[import-not-found]
 from common.utils import canonical_json  # type: ignore[import-not-found]
 
 _logger = _get_logger(__name__)
@@ -1465,6 +1466,7 @@ def main() -> None:
         build configuration, ``ExitCode.FAILURE`` when the port cannot be
         freed or the server fails, ``ExitCode.OK`` after ``--kill``.
     """
+    configure_process_logging()
     # Resolve project root (two levels up from this script: tools/ → project/)
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

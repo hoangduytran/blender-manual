@@ -191,6 +191,10 @@ ENV_SERVING_SOCKET: str = "BLENDER_MANUAL_SERVING_SOCKET"
 MAX_MIHR_DOCUMENTS: int = 64
 MAX_MIHR_POOL: int = 12
 ENV_JOBS: str = "BF_JOBS"
+# Read by build_config only. A false word is 0/false/no/off; a blank value counts as unset. Two readings:
+# - compiler (TranslationOptions.verbose): off when unset. It adds smart_mo_compile --verbose and makes
+#   common.process_logging log at DEBUG instead of INFO.
+# - Sphinx (MultiLanguageBuildConfig.verbose): on when unset. It adds sphinx-build -v, unless -q is given.
 ENV_VERBOSE: str = "BF_VERBOSE"
 ENV_SERVE_PORT: str = "BF_PORT"
 ENV_SERVE_HOST: str = "BF_HOST"

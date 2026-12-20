@@ -23,6 +23,7 @@ from typing import Iterator, Optional
 from urllib.parse import quote
 
 from .searchable_record import SearchHit, SearchableRecord, SearchRequest
+from common.process_logging import configure_process_logging  # type: ignore[import-not-found]
 from common.constants import (  # type: ignore[import-not-found]
     EMPTY_STRING,
     FIELD_BOTH,
@@ -296,6 +297,7 @@ def get_pool() -> multiprocessing.Pool:
     """Return the long-lived shared worker pool, creating it on first call.
 
     The pool has the CPU count less two worker processes (at least one).
+    Each worker process configures its logging when it starts.
     Creation is guarded by double-checked locking, so concurrent first
     callers create a single pool.
     """
@@ -304,7 +306,7 @@ def get_pool() -> multiprocessing.Pool:
         with _pool_lock:
             if _pool is None:
                 n = max(1, (os.cpu_count() or FALLBACK_CPU_COUNT) - RESERVED_CPUS)
-                _pool = multiprocessing.Pool(n)
+                _pool = multiprocessing.Pool(n, initializer=configure_process_logging)
     return _pool
 
 

@@ -168,6 +168,18 @@ It is not a new switch and adds no switch to the counts below.
 
 BF_VERBOSE has two defaults: False in `TranslationOptions` (build_config.py:690) and True for the invocation (954). Main has the same (ecb18838a build_config.py:243, 485). No change proposed.
 
+CP8 C5 logging L2 (owner 2026-12-20 03:06): the compiler reading also sets the log level of
+`common.process_logging`. The level is DEBUG when the reading is on and INFO otherwise. No new switch was added.
+
+| BF_VERBOSE | Compiler reading (`TranslationOptions.verbose`) | Sphinx reading (`MultiLanguageBuildConfig.verbose`) |
+|---|---|---|
+| unset or blank | off: no `smart_mo_compile --verbose`, log level INFO | on: `sphinx-build -v` |
+| `1` (any non-false word) | on: `--verbose`, log level DEBUG | on: `-v` |
+| `0`/`false`/`no`/`off` | off: log level INFO | off: no `-v` |
+
+`tests/build_config/test_build_config.py` (`test_bf_verbose_*`) and `tests/test_logging_setup.py` pin these
+readings.
+
 ## 4. Totals if F1-F8 are done
 
 | | Now | After |

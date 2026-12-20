@@ -13,6 +13,7 @@ from threading import Lock
 from urllib.parse import unquote
 
 from common.constants import HTML_SUFFIX
+from common.process_logging import configure_process_logging
 from common.semantic_identity import message_key, search_forms
 from .index_builder import _strip_tones
 from .index_loader import _n_workers
@@ -261,7 +262,8 @@ class _RegexResults:
 def _regex_worker(connection, chunk_size):
     """Keep private resident chunks and run Python regex outside the HTTP process.
 
-    Entry point of the spawned worker process. It serves requests from
+    Entry point of the spawned worker process: it configures the process's
+    logging first. It serves requests from
     *connection* one at a time until the parent closes the pipe (EOF). Each
     request is ``(chunk count, changes, ranges, request)``: *changes* replaces
     the listed chunks (a different count starts a new set of chunks), then the
@@ -269,6 +271,7 @@ def _regex_worker(connection, chunk_size):
     ``(True, batches)`` or ``(False, message)`` for a ``ValueError`` or
     ``RuntimeError`` raised by the search.
     """
+    configure_process_logging()
     chunks = []
     cached = _RegexResults()
     with connection:

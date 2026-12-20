@@ -59,6 +59,7 @@ from common.build_config import (  # noqa: E402
 )
 from common.constants import DEFAULT_BUILD_ROOT, ENV_BUILD_ROOT, FILE_ENCODING  # noqa: E402
 from common.launcher_command import PREPARING_COMMANDS, LauncherCommand, LauncherExit  # noqa: E402
+from common.process_logging import configure_process_logging  # noqa: E402
 from translations.render_acknowledgement import RENDER_PROOF_ENV, run_sphinx  # noqa: E402
 
 PROJECT_ROOT = _TOOLS.parent
@@ -524,6 +525,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     :returns: A :class:`LauncherExit` value or a child's exit status.
     :raises SystemExit: From a stage whose child failed.
     """
+    configure_process_logging()
     args = _parse(argv)
     from resources.managed_command import select, run_managed
     from livehtml.watcher import LIVE, run_live
