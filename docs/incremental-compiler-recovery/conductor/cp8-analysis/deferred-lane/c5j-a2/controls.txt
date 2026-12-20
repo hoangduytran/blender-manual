@@ -1,0 +1,13 @@
+## NC1 forwarder _msgid_of redefined in smart_mo_compile
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+1 failed, 16 passed, 43 deselected in 2.25s
+## NC2 the forwarder back and incremental_compiler calling it (private cross-module use)
+1
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_c_private_names
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+2 failed, 15 passed, 43 deselected in 1.28s
+## NC3 a profiler target that no longer exists
+1
+E         Left contains one more item: '_hash_shard_layout_gone: not defined in tools/translations/smart_mo_compile.py'
+FAILED tests/architecture/test_profile_patch_targets.py::test_every_project_target_of_the_profiler_resolves[tests/manual_phase_profile/sitecustomize.py]
+1 failed, 2 passed in 0.30s

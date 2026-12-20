@@ -1,0 +1,4 @@
+lock: P= MODE= 15:59:28
+lock: P= MODE= 15:59:51
+lock: P=99897 MODE=measure 16:01:33
+INCIDENT 16:01:33: the lock read showed MODE=measure (P=99897) but the same command went on to run test_mihr_english.py (37 tests, 9.3 s, single process). Reported to the Conductor. No further runs until measure clears.

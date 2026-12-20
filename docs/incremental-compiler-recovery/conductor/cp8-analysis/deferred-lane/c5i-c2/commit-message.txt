@@ -1,0 +1,28 @@
+CP8 C5i-c: catalogue capture counts are read through CaptureCount in every test
+
+catalogue_capture.counts() returns the capture counters keyed by CaptureCount.
+test_language_renders and test_mihr_english read them by member, but
+test_watcher (two read-once tests) and test_catalogue_capture (four checks)
+spelled the keys as raw strings. They now use CaptureCount.READS and
+CaptureCount.REUSED, so the key spelling has one owner ([G-MEMBER]). The
+combined assertion in test_catalogue_capture is split in two, one per key.
+
+The plain spellings remain the public contract of counts(): one new test,
+test_the_counts_keep_their_public_spellings, pins them ({'reads', 'reused'},
+plain str keys), so a rename of a member fails there and nowhere else. The
+C5i-c record lists the post-M4-b test_watcher lines.
+
+Negative controls: the READS spelling changed in catalogue_capture, counts()
+returning no keys, and counts() returning the members instead of plain
+strings each fail.
+
+Introduced: test_the_counts_keep_their_public_spellings (the one pin of the counts() spellings)
+Superseded: the raw 'reads' and 'reused' keys in tests/livehtml/test_watcher.py and
+  tests/translations/test_catalogue_capture.py
+Removed: those raw spellings
+Remains, and why: CaptureCount (the closed key set of counts(); C5i-c LN-1 record)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; the same assertions run on the same counters, and the spellings are pinned once
+Unnecessary complexity or duplication: one spelling owner instead of eight raw copies; none added
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,7 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/c5j-a2/diag.zsh
+16:52  up 8 days,  6:20, 7 users, load averages: 2.56 2.39 2.43
+tests/manual_phase_profile/sitecustomize.py [('DocsHandler._serve_html', 'co_qualname', 62), ('_write_artifacts', 'co_qualname', 61), ('run', 'co_qualname', 83)]
+tests/manual_read_audit/sitecustomize.py [('Coordinator.process', 'co_qualname', 148), ('Coordinator.process', 'co_qualname', 179), ('_file_checksum_inner', 'co_name', 218), ('_scan_rst', 'co_name', 205), ('_sha256_file', 'co_name', 218), ('_validate_resource', 'co_name', 214), ('digest', 'co_name', 218), ('file_digest', 'co_name', 218), ('get_image_size', 'co_name', 207), ('image_size', 'co_name', 207), ('prepare_actual', 'co_name', 150), ('prepare_actual', 'co_name', 216), ('refresh_shared_images', 'co_name', 150), ('refresh_shared_static', 'co_name', 150), ('run', 'co_name', 154), ('sha', 'co_name', 218)]
+exit 0
+16:52  up 8 days,  6:20, 7 users, load averages: 2.43 2.36 2.42

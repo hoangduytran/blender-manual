@@ -1,0 +1,27 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/c5i-g/run.zsh
+16:53  up 8 days,  6:21, 7 users, load averages: 3.01 2.55 2.49
+## focused (c5j-a2 r2 + c5i-g)
+138 passed, 1 skipped in 88.59s (0:01:28)
+## collect
+1801 tests collected in 1.65s
+## NC1 the alias returns
+1
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+1 failed, 16 passed, 43 deselected in 1.31s
+## NC2 the page sync removed: the durability pin must fail
+0
+FAILED tests/translations/test_mihr_english.py::test_the_staged_page_is_synced_before_its_rename[fix]
+FAILED tests/translations/test_mihr_english.py::test_the_staged_page_is_synced_before_its_rename[negative-control]
+2 failed, 35 deselected in 0.74s
+restored
+ M docs/incremental-compiler-recovery/conductor/cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md
+ M tests/architecture/test_architecture.py
+ M tests/translations/test_gettext_identity_native.py
+ M tests/translations/test_mihr_english.py
+ M tools/translations/incremental_compiler.py
+ M tools/translations/mihr_english.py
+ M tools/translations/smart_mo_compile.py
+?? tests/architecture/test_profile_patch_targets.py
+exit 0
+16:55  up 8 days,  6:22, 7 users, load averages: 2.51 2.53 2.49

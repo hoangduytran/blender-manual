@@ -55,7 +55,7 @@ Each entry gives its source and why it is safe to defer.
 | M4B-N2 | M4-b author | After the fold, the non-compact DeferredCache projection path is reached only by tests without MIHR: a retirement candidate | Reassess after M4 |
 | C5J-r2-N1 | C5j-b r2 review | No test pins the wording of check c's failure message | It is shown only on failure |
 | C5J-r2-N3 | C5j-b r2 review | The "No growth" bullet in C5J §7 still describes the second test as covering only the Group B/C and search entries | Record wording |
-| C5J-A | C5j lane | The three Group A forwarders are retired after M4-b; the consumer inventory is kept | `incremental_compiler.py` is an M4-b file |
+| C5J-A | C5j lane | The three Group A forwarders are retired after M4-b; the consumer inventory is kept | `incremental_compiler.py` is an M4-b file | **Resolved: d6c8b9259 (P176).**
 | C5I-H-N1 | C5i-h review | A legacy cache fixture keyed by members, generated from `b78a2c8f8~1` | Optional |
 | M4B-N5 | M4-b Q2/Q5 (auditor rule) | In the native lane, a Ctrl-C that kills a running search-index child is logged at ERROR as "Search index failed"; it should be logged as a stop, at WARNING | Exit is 0 and nothing is acknowledged or published (F1 L11 case c). This predates M4-b |
 | M4B-NB1 | M4-b review | No test pins `render_lock` around `build_compiled_index`, now the only path | Mutant R5 also survives on base |
@@ -67,3 +67,6 @@ Each entry gives its source and why it is safe to defer.
 | M10-D1 | M10 review | The `tools/launcher.py:549` docstring says `BF_BUILD_ROOT`; the code reads `BUILDDIR` (`constants.py:156`) | Code change; lane |
 | M10-D2 | M10 review | The `> 40` documented-switch assertion (`test_architecture.py:1754`) has a margin of 2 after M10; pin the expected set instead | Test lane |
 | R103-1-G | Conductor build-lock self-deadlock (19:43–20:21 UTC; auditor R103-1, -3, -4, -5) | Re-entry guard in scratch `lock.zsh` (sha256 68bf34be…). The holder exports `CP8_LOCK_HELD`. A nested acquire exits 97 at once, but only when the marker's pid is alive and is the recorded owner; a stale or foreign marker is reported and dropped. Release unsets the marker. `test-reentry.zsh` covers 5 cases. The mirror is `tests/project_files/cp8-lock/` | DONE; pending independent review |
+
+| C5J-A2-N1 | c5j-a2 review | `test_profile_patch_targets` silently skips a project target written in a shape it does not recognise (`endswith` inside an `or`). Add a completeness check | Test lane |
+| C5J-A2-N2 | c5j-a2 review | One test depends on Sphinx's private `_file_checksum_inner`, so a Sphinx upgrade that renames it fails the test loudly | Watch on Sphinx upgrade |

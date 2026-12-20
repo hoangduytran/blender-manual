@@ -1,0 +1,3 @@
+tests/architecture/test_architecture.py
+tests/translations/test_mihr_english.py
+tools/translations/mihr_english.py

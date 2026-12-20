@@ -1,0 +1,41 @@
+CP8 C5j Group A: the three forwarders over common.semantic_identity are retired
+
+Owner decision 13:25 (C5j Option 1), conditions 4, 5 and 8.
+smart_mo_compile._msgid_of, _msgstr_of and _is_effective_translation only
+forwarded to common.semantic_identity (message_key, message_value,
+effective_translation), and incremental_compiler imported them across modules.
+Every caller now calls the owner: incremental_compiler (four sites),
+smart_mo_compile itself (five sites) and test_gettext_identity_native. The
+forwarders are deleted; nothing replaces them. Consumers were re-verified after
+M4: no getattr, test data or pickle names them, and neither sitecustomize
+profiler patches them.
+
+The names are in RETIRED_SYMBOLS, qualified to smart_mo_compile, and their
+three PRIVATE_BASELINE keys go (21 -> 18, with CEILINGS and
+PRIVATE_BASELINE_DECIDED).
+
+LN-3: test_profile_patch_targets checks that every name the two profilers
+compare still names a function its file defines: the table entries and the
+inline tests (function == 'run' and filename.endswith(...)) naming a file of
+this repository, and the read audit's resource-digest names. Each name is
+checked the way its profiler compares it, read from the profiler: the phase
+profiler by co_qualname (so a plain key must stay a top-level function), the
+read audit by co_name.
+
+Negative controls: a redefined forwarder fails the retired-symbols check; the
+forwarder called again from incremental_compiler also fails check c; a table
+entry naming a missing function, a renamed _validate_resource (an inline
+target) and _write_cache turned into a method each fail the new test.
+
+Introduced: tests/architecture/test_profile_patch_targets.py (LN-3); three qualified RETIRED_SYMBOLS
+  entries; §9 of C5J-PRIVATE-API-EXCEPTIONS.md
+Superseded: smart_mo_compile._msgid_of, _msgstr_of and _is_effective_translation (callers use
+  common.semantic_identity)
+Removed: the three forwarders, their section header, and their PRIVATE_BASELINE keys
+Remains, and why: the 11 Group B and C exceptions and the search _read_cache entry (all still
+  used; reassessed after M4); common.semantic_identity, the owner
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; the compiler and identity tests pass unchanged and one test file is added
+Unnecessary complexity or duplication: three forwarders and three baseline exceptions fewer; none added
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,6 @@
+## NC1 counts() spelling changed ('reads' -> 'read')
+1
+22 passed, 49 deselected in 0.72s
+## NC2 counts() drops the key (returns {})
+1
+6 failed, 16 passed, 49 deselected in 0.78s

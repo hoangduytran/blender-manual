@@ -1,0 +1,3 @@
+ok
+rc=0
+(check-commit-fields.py run on this message after its last edit, before the M7 no-runs instruction; the message has not changed since)

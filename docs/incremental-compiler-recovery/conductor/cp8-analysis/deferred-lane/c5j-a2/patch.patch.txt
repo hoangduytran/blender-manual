@@ -1,0 +1,471 @@
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md b/docs/incremental-compiler-recovery/conductor/cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md
+index 78f6de3e6..4aa4fca8c 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md
+@@ -146,8 +146,7 @@ If the code step changes any of O1–O4, that change is a recovery change and ne
+   `PRIVATE_BASELINE` holds a key outside that set, so a swap at the same count is caught as well as growth.
+   `CEILINGS` still bounds the count. A second test requires every Group B/C and search entry to be marked accepted
+   and every compiler entry to name its consumers.
+-- **Group A.** It keeps a "retired by the C5j Group A step" entry until that step lands. The step edits
+-  `incremental_compiler.py`, which M4-b also edits (`DeferredCache`), so it waits for M4-b.
++- **Group A.** Retired after M4-b (origin `0e105b8bc`), see §9.
+ - **Reassessment after M3 (C5d).** All 14 compiler uses still exist: check c finds each one, and none is stale.
+   C5d moved the pending-state model into `compiler_receipt` but changed none of these calls, so no exception has
+   become unnecessary. The next reassessment is after M4.
+@@ -161,3 +160,25 @@ instead. Until the owner confirms an amendment, **the 13:25 decision governs** f
+ amendment of principle 6, for the owner: "...gets a documented public name in its owning module, unless the owner
+ has accepted it as a documented private exception (`PRIVATE_BASELINE_DECIDED`); never rename only to satisfy the
+ checker." `.cursor/` is not edited by this lane.
++
++## 9. Group A retired (after M4, origin `0e105b8bc`)
++
++- **Consumers, re-verified on `fe364f92b`.**
++  - Direct: `incremental_compiler.py:92, :308, :310-312` and `tests/translations/test_gettext_identity_native.py:143`.
++  - Inside the owner module: `smart_mo_compile.py:456-457, :585, :588, :848, :2132`.
++  - Dynamic: no `getattr` on the compiler module names them.
++  - String: only the `PRIVATE_BASELINE` keys. Neither `sitecustomize` profiler names them, and no test data or
++    pickle does.
++- **Change.** Every caller now calls the owner, `common.semantic_identity` (`message_key(m.id, m.context)`,
++  `message_value(m.string)`, `effective_translation(m)`), and the three forwarders are deleted. No wrapper or alias
++  is added. They are now in `RETIRED_SYMBOLS`, qualified to `smart_mo_compile`. `PRIVATE_BASELINE` goes from 21 to
++  18 keys (`CEILINGS` 18, `PRIVATE_BASELINE_DECIDED` reduced by the same 3).
++- **LN-3.** `tests/architecture/test_profile_patch_targets.py` checks that every name both profilers compare
++  still names a function its file defines: the table entries and the inline tests
++  (`function == 'run' and filename.endswith(...)`) that name a file of this repository, and the read audit's
++  resource-digest names. Each name is checked the way its profiler compares it, as read from the profiler: the
++  phase profiler by `co_qualname` (a plain name must be top-level), the read audit by `co_name`.
++- **Reassessment after M4.** The 11 Group B/C uses and the search `_read_cache` use all remain (check c reports
++  nothing stale), so no further exception has become unnecessary.
++- **Unchanged.** Compiler ownership, lock order, receipt compatibility, recovery and durability: the calls compute
++  the same values through the same owner.
+diff --git a/tests/architecture/test_architecture.py b/tests/architecture/test_architecture.py
+index 01b090146..953f08ebf 100644
+--- a/tests/architecture/test_architecture.py
++++ b/tests/architecture/test_architecture.py
+@@ -193,9 +193,6 @@ def _compiler_internal(justification: str, consumers: str) -> Entry:
+     return Entry(_SMC, 'C5', f'{_ACCEPTED}{justification}; production consumers: {consumers}')
+ 
+ 
+-# Group A (C5j §2 rows 1-3): one-line forwarders over common.semantic_identity, retired by the C5j Group A step.
+-_FORWARDER = Entry(_SMC, 'C5', 'C5j Group A: a forwarder over common.semantic_identity; the caller uses the owner '
+-                               'and the forwarder is retired')
+ # The search package shares private helpers between sibling modules of one subsystem; each has one owner and
+ # no copy. They go when the responsibility moves (for example the resident index owning its worker count), not by
+ # renaming.
+@@ -215,7 +212,6 @@ PRIVATE_BASELINE = {
+     ('search.index_searcher', 'search.index_builder', '_PRECOMPOSED'): _SEARCH,
+     ('search.resident_index', 'search.index_builder', '_strip_tones'): _SEARCH,
+     ('search.resident_index', 'search.index_loader', '_n_workers'): _SEARCH,
+-    **{(T + _IC, _SMC, name): _FORWARDER for name in ('_msgid_of', '_msgstr_of', '_is_effective_translation')},
+     # Group B (C5j §2 rows 4-12): the shard projection and publication of the tier-4 commit sequence.
+     **{(T + _IC, _SMC, name): _compiler_internal(justification, consumers) for name, justification, consumers in (
+         ('_index_messages_by_id', 'the {identity: message} projection of effective translations tier-4 builds',
+@@ -251,10 +247,9 @@ PRIVATE_BASELINE_DECIDED = frozenset({
+     ('search.resident_index', 'search.index_builder', '_strip_tones'),
+     ('search.resident_index', 'search.index_loader', '_n_workers'),
+     *((T + 'incremental_compiler', T + 'smart_mo_compile', name) for name in (
+-        '_msgid_of', '_msgstr_of', '_is_effective_translation', '_index_messages_by_id', '_build_msgid_to_docs',
+-        '_build_doc_shard', '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_shard_target_path',
+-        '_rst_path_for_slug', '_write_shard_if_changed', '_existing_shard_slugs', '_partial_cache_inputs',
+-        '_read_cache')),
++        '_index_messages_by_id', '_build_msgid_to_docs', '_build_doc_shard', '_serialize_catalog_to_bytes',
++        '_hash_sub_catalog', '_shard_target_path', '_rst_path_for_slug', '_write_shard_if_changed',
++        '_existing_shard_slugs', '_partial_cache_inputs', '_read_cache')),
+     (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'),
+ })
+ 
+@@ -529,6 +524,12 @@ RETIRED_SYMBOLS = {
+            ('_SLUG_SEPARATOR', 'compiler_receipt.safe_slug'),
+            ('_UNSAFE_SLUG_CHARACTERS', 'compiler_receipt.safe_slug'),
+            ('_UNSAFE_SLUG_SEGMENTS', 'compiler_receipt.safe_slug'))},
++    # CP8 C5j Group A (owner 13:25, condition 4): the forwarders over common.semantic_identity; callers use the
++    # owner. Qualified: retired in smart_mo_compile only.
++    **{f'{T}smart_mo_compile::{name}': Entry(T + 'smart_mo_compile', _RETIRED, f'CP8 C5j Group A: {owner}')
++       for name, owner in (('_msgid_of', 'common.semantic_identity.message_key'),
++                           ('_msgstr_of', 'common.semantic_identity.message_value'),
++                           ('_is_effective_translation', 'common.semantic_identity.effective_translation'))},
+ }
+ _QUALIFIER = '::'
+ _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
+@@ -545,7 +546,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
+ _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
+ # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
+ # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
+-RETIRED_SYMBOLS_FLOOR = 101
++RETIRED_SYMBOLS_FLOOR = 104
+ 
+ # ---------------------------------------------------------------- i. logging
+ LOGGING_OWNER = 'common.process_logging'
+@@ -609,7 +610,7 @@ LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
+ # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
+ CEILINGS = {
+     'ALLOWED_FEEDBACK_EDGES': 0, 'CYCLE_EDGES': 0, 'ALLOWED_FORWARDING': 1, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+-    'LAYER_BASELINE': 0, 'PRIVATE_BASELINE': 21, 'RENAMES': 18, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
++    'LAYER_BASELINE': 0, 'PRIVATE_BASELINE': 18, 'RENAMES': 18, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+     'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 11, 'LOGGING_MAIN_EXEMPTIONS': 5,
+     'LOGGING_CONFIG_EXCEPTIONS': 0,
+ }
+@@ -1807,11 +1808,9 @@ class ArchitectureTests(unittest.TestCase):
+         self.assertEqual(set(), set(PRIVATE_BASELINE) - PRIVATE_BASELINE_DECIDED)
+ 
+     def test_private_exceptions_are_accepted_with_their_consumers(self):
+-        """Every entry but a retiring forwarder says it is accepted, not permanent; all but the search family name
+-        their production consumers."""
++        """Every entry says it is accepted, not permanent; all but the search family name their production
++        consumers."""
+         for (_, owner, name), entry in PRIVATE_BASELINE.items():
+-            if entry is _FORWARDER:
+-                continue
+             self.assertTrue(entry.reason.startswith(_ACCEPTED), name)
+             self.assertTrue(entry is _SEARCH or 'production consumers: ' in entry.reason, name)
+             self.assertEqual(entry.owner, 'search' if entry is _SEARCH else owner, name)
+diff --git a/tests/architecture/test_profile_patch_targets.py b/tests/architecture/test_profile_patch_targets.py
+new file mode 100644
+index 000000000..4c381a167
+--- /dev/null
++++ b/tests/architecture/test_profile_patch_targets.py
+@@ -0,0 +1,216 @@
++"""The profilers' string targets still name the functions they mean (auditor LN-3, CP8 C5j Group A).
++
++``tests/manual_phase_profile/sitecustomize.py`` and ``tests/manual_read_audit/sitecustomize.py`` attribute time
++and counts to phases by matching the running code object's name and file against strings: their tables
++(``{name: (path suffix, label)}``) and their inline tests (``function == 'run' and filename.endswith(...)``). A
++retirement, rename or move of a function leaves such a string matching nothing, and the profile silently loses
++the phase. Each target must name a function its file defines, by the name the profiler compares:
++``co_qualname`` (``Class.method``, ``outer.<locals>.inner``; a plain name is then a top-level function) or
++``co_name`` (any function or method of that name). Which one is read from the profiler itself.
++
++Covered: every table entry and inline test naming a file of this repository (an inline test naming several
++files passes when one of them defines the name; a file outside the repository is read where Python finds it),
++and the read audit's resource-digest names, which match any file.
++"""
++
++import ast
++import hashlib
++import importlib.util
++from pathlib import Path
++
++import pytest
++
++ROOT = Path(__file__).resolve().parents[2]
++PROFILERS = ('tests/manual_phase_profile/sitecustomize.py', 'tests/manual_read_audit/sitecustomize.py')
++PROJECT_PREFIXES = ('/tools/', '/build_files/')
++# A suffix may also start at a package of tools/ (``/search/section_map.py``).
++TOOL_PACKAGES = frozenset(path.name for path in (ROOT / 'tools').iterdir() if path.is_dir())
++QUALIFIED, PLAIN = 'co_qualname', 'co_name'
++# The read audit's resource-digest names match any file. Those defined outside this repository, by owner.
++EXTERNAL_DIGESTS = {'digest': 'hashlib hash objects (C)', 'file_digest': 'hashlib.file_digest',
++                    '_file_checksum_inner': 'sphinx.builders.html._assets'}
++
++
++class Target:
++    """A name the profiler compares, how it compares it, and the files it accepts (empty: any file)."""
++
++    def __init__(self, name: str, kind: str, suffixes: tuple[str, ...], line: int):
++        self.name, self.kind, self.suffixes, self.line = name, kind, suffixes, line
++
++    def __repr__(self):
++        return f'{self.name} ({self.kind}, line {self.line}, {", ".join(self.suffixes) or "any file"})'
++
++
++def _strings(node) -> tuple[str, ...] | None:
++    """The string constants of a constant, tuple or set, or None."""
++    if isinstance(node, ast.Constant) and isinstance(node.value, str):
++        return (node.value,)
++    if isinstance(node, (ast.Tuple, ast.Set)) and all(
++            isinstance(element, ast.Constant) and isinstance(element.value, str) for element in node.elts):
++        return tuple(element.value for element in node.elts)
++    return None
++
++
++def _kind_of(node, kinds: dict[str, str]) -> str | None:
++    """co_qualname or co_name when *node* reads one: directly, or through a variable assigned from it."""
++    if isinstance(node, ast.Attribute) and node.attr in (QUALIFIED, PLAIN):
++        return node.attr
++    return kinds.get(node.id) if isinstance(node, ast.Name) else None
++
++
++def _ends_with(node) -> tuple[str, ...] | None:
++    """The suffixes of ``filename.endswith(...)``."""
++    is_call = (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
++               and node.func.attr == 'endswith' and len(node.args) == 1)
++    return _strings(node.args[0]) if is_call else None
++
++
++def _is_project(suffix: str) -> bool:
++    return suffix.startswith(PROJECT_PREFIXES) or suffix.split('/')[1] in TOOL_PACKAGES
++
++
++def _comparison(node, kinds) -> tuple[str, tuple[str, ...]] | None:
++    """(kind, names) of ``<name> == 'x'`` or ``<name> in {'x', 'y'}``."""
++    if not (isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], (ast.Eq, ast.In))):
++        return None
++    kind, names = _kind_of(node.left, kinds), _strings(node.comparators[0])
++    return (kind, names) if kind and names else None
++
++
++def _assigned(tree, accepts) -> dict[str, ast.AST]:
++    """Variable -> assigned value, for every simple assignment whose value *accepts* takes."""
++    return {target.id: node.value for node in ast.walk(tree) if isinstance(node, ast.Assign) and accepts(node.value)
++            for target in node.targets if isinstance(target, ast.Name)}
++
++
++def _table_kinds(tree, tables, kinds) -> dict[str, str]:
++    """Table -> the name kind it is looked up by: ``TABLE.get(name)``, ``TABLE[name]`` or ``name in TABLE``."""
++    found = {}
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'get':
++            table, key = node.func.value, node.args[0]
++        elif isinstance(node, ast.Subscript):
++            table, key = node.value, node.slice
++        elif isinstance(node, ast.Compare) and isinstance(node.ops[0], ast.In):
++            table, key = node.comparators[0], node.left
++        else:
++            continue
++        if isinstance(table, ast.Name) and table.id in tables and _kind_of(key, kinds):
++            found[table.id] = _kind_of(key, kinds)
++    return found
++
++
++def _targets(profiler: str) -> list[Target]:
++    """Every name the profiler compares against a code object's name, with its kind and accepted files."""
++    tree = ast.parse((ROOT / profiler).read_text(encoding='utf-8'))
++    kinds = {name: value.attr for name, value in _assigned(
++        tree, lambda value: isinstance(value, ast.Attribute) and value.attr in (QUALIFIED, PLAIN)).items()}
++    tables = _assigned(tree, lambda value: isinstance(value, ast.Dict))
++    found = []
++    for table, kind in _table_kinds(tree, tables, kinds).items():
++        for key, value in zip(tables[table].keys, tables[table].values):
++            suffix = _strings(value.elts[0]) if isinstance(value, ast.Tuple) and value.elts else None
++            if suffix and _is_project(suffix[0]):
++                found.append(Target(key.value, kind, suffix, key.lineno))
++    for node in ast.walk(tree):
++        if isinstance(node, ast.If) and (match := _comparison(node.test, kinds)):    # a name test alone
++            found.extend(Target(name, match[0], (), node.lineno) for name in match[1])
++        if not (isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And)):
++            continue
++        matches = [match for value in node.values if (match := _comparison(value, kinds))]
++        suffixes = [suffix for value in node.values if (suffix := _ends_with(value))]
++        if len(matches) == 1 and len(suffixes) == 1 and any(map(_is_project, suffixes[0])):
++            found.extend(Target(name, matches[0][0], suffixes[0], node.lineno) for name in matches[0][1])
++    return found
++
++
++def _defined(path: Path) -> dict[str, set[str]]:
++    """The qualified names (co_qualname) and the plain names (co_name) of every function *path* defines."""
++    names = {QUALIFIED: set(), PLAIN: set()}
++
++    def visit(node, prefix: str) -> None:
++        for child in ast.iter_child_nodes(node):
++            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
++                names[QUALIFIED].add(prefix + child.name)
++                names[PLAIN].add(child.name)
++                visit(child, f'{prefix}{child.name}.<locals>.')
++            elif isinstance(child, ast.ClassDef):
++                visit(child, f'{prefix}{child.name}.')
++            else:
++                visit(child, prefix)
++
++    visit(ast.parse(path.read_text(encoding='utf-8')), '')
++    return names
++
++
++def _file(suffix: str) -> Path | None:
++    """The file a suffix names: in this repository, or (outside it) where Python imports it from."""
++    if suffix.startswith(PROJECT_PREFIXES):
++        return ROOT / suffix.lstrip('/')
++    if _is_project(suffix):
++        return ROOT / 'tools' / suffix.lstrip('/')
++    try:
++        spec = importlib.util.find_spec(suffix.strip('/').removesuffix('.py').replace('/', '.'))
++    except ImportError:
++        return None
++    return Path(spec.origin) if spec and spec.origin and spec.origin.endswith('.py') else None
++
++
++def _project_names(kind: str) -> set[str]:
++    files = (path for prefix in PROJECT_PREFIXES for path in (ROOT / prefix.strip('/')).rglob('*.py'))
++    return set().union(*(_defined(path)[kind] for path in files))
++
++
++def _unresolved(targets: list[Target]) -> list[str]:
++    missing, anywhere = [], {}
++    for target in targets:
++        if target.suffixes:
++            files = [path for path in map(_file, target.suffixes) if path is not None and path.is_file()]
++            if not files:
++                missing.append(f'{target}: no such file')
++            elif not any(target.name in _defined(path)[target.kind] for path in files):
++                missing.append(f'{target}: not defined there')
++        elif target.name not in EXTERNAL_DIGESTS:
++            if target.kind not in anywhere:
++                anywhere[target.kind] = _project_names(target.kind)
++            if target.name not in anywhere[target.kind]:
++                missing.append(f'{target}: defined in no project file')
++    return missing
++
++
++@pytest.mark.parametrize('profiler', PROFILERS)
++def test_every_target_of_the_profiler_resolves(profiler):
++    targets = _targets(profiler)
++    assert targets, f'{profiler}: no targets found; the profiler changed shape'
++    assert _unresolved(targets) == []
++
++
++def test_each_profiler_is_read_with_its_own_name_semantics():
++    """The phase profiler compares co_qualname, the read audit co_name; tables and inline tests are both read."""
++    phase, audit = (_targets(profiler) for profiler in PROFILERS)
++    assert {t.kind for t in phase} == {QUALIFIED}
++    assert ('run', ('/tools/launcher.py',)) in {(t.name, t.suffixes) for t in phase}
++    assert {('Coordinator.process', QUALIFIED), ('_validate_resource', PLAIN), ('_scan_rst', PLAIN),
++            ('refresh_shared_static', PLAIN), ('run', PLAIN), ('_sha256_file', PLAIN)} <= {
++        (t.name, t.kind) for t in audit}
++    digests = {t.name for t in audit if not t.suffixes}
++    assert set(EXTERNAL_DIGESTS) <= digests, 'an external digest name is no longer compared: drop it here'
++
++
++def test_the_external_digest_names_exist_where_recorded():
++    assert hasattr(hashlib, 'file_digest') and hasattr(hashlib.sha256(), 'digest')
++    assert '_file_checksum_inner' in _defined(_file('/sphinx/builders/html/_assets.py'))[PLAIN]
++
++
++def test_a_retired_or_moved_target_is_reported():
++    """Negative controls: a missing name, a missing file, and a plain name that exists only as a method."""
++    module = '/tools/translations/smart_mo_compile.py'
++    assert _unresolved([Target('IncrementalCompiler._compile_locked', QUALIFIED,
++                               ('/tools/translations/incremental_compiler.py',), 1),
++                        Target('_write_cache', QUALIFIED, (module,), 2)]) == []
++    assert _unresolved([Target('_msgid_of', PLAIN, (module,), 1),
++                        Target('run', PLAIN, ('/tools/translations/no_such_module.py',), 2),
++                        Target('run', QUALIFIED, ('/tools/translations/prewarmed_sphinx.py',), 3)]) == [
++        f'_msgid_of (co_name, line 1, {module}): not defined there',
++        'run (co_name, line 2, /tools/translations/no_such_module.py): no such file',
++        'run (co_qualname, line 3, /tools/translations/prewarmed_sphinx.py): not defined there']
+diff --git a/tests/translations/test_gettext_identity_native.py b/tests/translations/test_gettext_identity_native.py
+index c87c3eb03..c480bea22 100644
+--- a/tests/translations/test_gettext_identity_native.py
++++ b/tests/translations/test_gettext_identity_native.py
+@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parents[2]
+ sys.path.insert(0, str(REPO / 'tools'))
+ from babel.messages.catalog import Catalog
+ from common.build_config import MultiLanguageBuildConfig
+-from common.semantic_identity import message_key, snapshot_contexts
++from common.semantic_identity import message_key, message_value, snapshot_contexts
+ from translations import smart_mo_compile as compiler
+ from search.po_parser import read_po_file
+ from search.index_builder import build_records, deduplicate_by_msgid
+@@ -140,7 +140,7 @@ class NativeIdentityTests(unittest.TestCase):
+         self.compile()
+         original=compiler._read_cache(self.cfg.cache_path)[compiler.CacheKey.OLD_MAP]
+         self.catalog.get('Add',context='Brush').flags.add('fuzzy')
+-        current={k:compiler._msgstr_of(m) for k,m in compiler._index_messages_by_id(self.catalog).items()}
++        current={k:message_value(m.string) for k,m in compiler._index_messages_by_id(self.catalog).items()}
+         self.assertIn(message_key('Add','Brush'),compiler._changed_msgids_from_maps(current,original))
+         self.write(); self.compile()
+         self.assertEqual(self.translations('x').pgettext('Brush','Add'),'Add')
+diff --git a/tools/translations/incremental_compiler.py b/tools/translations/incremental_compiler.py
+index eeb4a73bd..90fcf8456 100644
+--- a/tools/translations/incremental_compiler.py
++++ b/tools/translations/incremental_compiler.py
+@@ -13,7 +13,7 @@ import tempfile
+ from common.constants import (
+     ENV_FLAG_ON, ENV_LIVEHTML_MIHR, MAX_MIHR_DOCUMENTS,
+ )
+-from common.semantic_identity import message_key, semantic_digest
++from common.semantic_identity import effective_translation, message_key, message_value, semantic_digest
+ from common import durability
+ from common.durability import sync_directory, sync_fd
+ from search.po_parser import entries_from_catalog
+@@ -89,7 +89,7 @@ def _cache_matches_receipt(cache, receipt, cfg):
+ 
+ def _cache_matches_catalogue(cache, messages, entries, cfg):
+     """Whether *cache* holds exactly the catalogue's translations, search entries and shards."""
+-    current_map = {key: compiler._msgstr_of(msg) for key, msg in messages.items()}
++    current_map = {key: message_value(msg.string) for key, msg in messages.items()}
+     if cache[CacheKey.OLD_MAP] != current_map or cache[receipts.SEARCH_ENTRIES] != entries:
+         return False
+     return set(cache[CacheKey.DOC_HASHES]) == compiler._existing_shard_slugs(cfg.shard_lc_dir)
+@@ -305,11 +305,11 @@ class IncrementalCompiler:
+         ownership = compiler._build_msgid_to_docs(tuple(change.before for change in delta.changes), cfg)
+         edits, by_document, changed_messages, values = [], {}, {}, {}
+         for change in delta.changes:
+-            if not all(compiler._is_effective_translation(entry) for entry in (change.before, change.after)):
++            if not all(effective_translation(entry) for entry in (change.before, change.after)):
+                 return None
+-            identity = compiler._msgid_of(change.before)
+-            old_value = compiler._msgstr_of(change.before)
+-            new_value = compiler._msgstr_of(change.after)
++            identity = message_key(change.before.id, change.before.context)
++            old_value = message_value(change.before.string)
++            new_value = message_value(change.after.string)
+             docs = self.cache[CacheKey.MSGID_TO_DOCS].get(identity)
+             matches_baseline = (bool(docs) and self.cache[CacheKey.OLD_MAP].get(identity) == old_value
+                                 and ownership.get(identity) == docs)
+diff --git a/tools/translations/smart_mo_compile.py b/tools/translations/smart_mo_compile.py
+index de94e1a20..a4589bf26 100755
+--- a/tools/translations/smart_mo_compile.py
++++ b/tools/translations/smart_mo_compile.py
+@@ -431,30 +431,14 @@ except ImportError as exc:
+     sys.exit(2)
+ 
+ 
+-# ---------------------------------------------------------------------------
+-# Small helpers for normalising Babel Message fields.
+-# ---------------------------------------------------------------------------
+-
+-def _msgstr_of(message) -> str:
+-    """Canonical translation value, including every plural slot."""
+-    return message_value(message.string)
+-
+-def _msgid_of(message) -> str:
+-    """Canonical gettext identity, including context and all source forms."""
+-    return message_key(message.id, message.context)
+-
+-def _is_effective_translation(message) -> bool:
+-    """Ignore headers, fuzzy entries and wholly empty translations."""
+-    return effective_translation(message)
+-
+ # ---------------------------------------------------------------------------
+ # Hashing the catalog content and building msgid->msgstr maps.
+ # ---------------------------------------------------------------------------
+ 
+ def _hash_catalog(catalog) -> str:
+     """Hash effective identities, translations and runtime gettext metadata."""
+-    pairs = [(_msgid_of(m), _msgstr_of(m)) for m in catalog
+-             if _is_effective_translation(m)]
++    pairs = [(message_key(m.id, m.context), message_value(m.string)) for m in catalog
++             if effective_translation(m)]
+     return semantic_digest(pairs, metadata=runtime_metadata(catalog))
+ 
+ def _hash_shard_layout(current_map, msgid_to_docs) -> str:
+@@ -582,10 +566,10 @@ def _msgid_to_locations(
+     for message in catalog:
+         if not message.id:                                       # Skip header.
+             continue
+-        msgid = _msgid_of(message)
++        msgid = message_key(message.id, message.context)
+         paths: set[Path] = set()
+         receipt = _receipt.active()
+-        records_unresolved = receipt is not None and _is_effective_translation(message)
++        records_unresolved = receipt is not None and effective_translation(message)
+         if records_unresolved and not message.locations:
+             receipt.unresolved(msgid, "")
+         for filename, _lineno in message.locations or ():        # `_lineno` not needed; mtime touch is per-file.
+@@ -845,7 +829,7 @@ def _build_doc_to_msgids(msgid_to_docs: dict[str, set[str]]) -> dict[str, set[st
+ 
+ def _index_messages_by_id(catalog) -> dict[str, object]:
+     """Build `{collapsed-msgid: Message}` for effective translations only."""
+-    return {_msgid_of(m): m for m in catalog if _is_effective_translation(m)}
++    return {message_key(m.id, m.context): m for m in catalog if effective_translation(m)}
+ 
+ 
+ def _copy_message_into(sub_catalog, message) -> None:
+@@ -2129,7 +2113,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
+ 
+     catalog = load_po(str(config_record.po_path))
+     msg_by_id = _index_messages_by_id(catalog)
+-    current_map = {identity: _msgstr_of(message) for identity, message in msg_by_id.items()}
++    current_map = {identity: message_value(message.string) for identity, message in msg_by_id.items()}
+     semantic_hash = semantic_digest(current_map.items(), metadata=runtime_metadata(catalog))
+     receipt = _receipt.active()
+     if receipt is not None:

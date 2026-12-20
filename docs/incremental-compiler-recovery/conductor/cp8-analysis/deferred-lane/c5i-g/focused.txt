@@ -1,0 +1,4 @@
+FAILED tests/translations/test_mihr_english.py::test_the_staged_page_is_synced_before_its_rename[negative-control]
+2 failed, 134 passed, 1 skipped in 89.48s (0:01:29)
+[run_bounded] exit 1
+37 passed in 9.33s

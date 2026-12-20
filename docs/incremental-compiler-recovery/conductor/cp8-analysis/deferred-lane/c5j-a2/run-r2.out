@@ -1,0 +1,46 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/c5j-a2/run-r2.zsh
+16:14  up 8 days,  5:42, 7 users, load averages: 2.94 2.71 3.20
+## focused
+FAILED tests/architecture/test_profile_patch_targets.py::test_each_profiler_is_read_with_its_own_name_semantics
+1 failed, 138 passed, 21 subtests passed in 28.51s
+## collect
+1801 tests collected in 1.51s
+## NC1 forwarder _msgid_of redefined
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+1 failed, 16 passed, 43 deselected in 1.23s
+## NC2 forwarder back and called from incremental_compiler
+1
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_c_private_names
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+2 failed, 15 passed, 43 deselected in 1.34s
+## NC3 a table entry names a missing function
+1
+E         Left contains one more item: '_hash_shard_layout_gone (co_qualname, line 31, /tools/translations/smart_mo_compile.py): not defined there'
+FAILED tests/architecture/test_profile_patch_targets.py::test_every_target_of_the_profiler_resolves[tests/manual_phase_profile/sitecustomize.py]
+FAILED tests/architecture/test_profile_patch_targets.py::test_each_profiler_is_read_with_its_own_name_semantics
+2 failed, 3 passed in 0.64s
+## L4 inline target: _validate_resource renamed (read audit)
+1
+E         Left contains one more item: '_validate_resource (co_name, line 214, /tools/resources/managed_sphinx_hook.py): not defined there'
+FAILED tests/architecture/test_profile_patch_targets.py::test_every_target_of_the_profiler_resolves[tests/manual_read_audit/sitecustomize.py]
+FAILED tests/architecture/test_profile_patch_targets.py::test_each_profiler_is_read_with_its_own_name_semantics
+2 failed, 3 passed in 0.63s
+## S2 _write_cache becomes a method (phase profiler, co_qualname)
+valid
+732:class _Host:
+E         Left contains one more item: '_write_cache (co_qualname, line 38, /tools/translations/smart_mo_compile.py): not defined there'
+E         Left contains one more item: '_write_cache (co_qualname, line 2, /tools/translations/smart_mo_compile.py): not defined there'
+FAILED tests/architecture/test_profile_patch_targets.py::test_every_target_of_the_profiler_resolves[tests/manual_phase_profile/sitecustomize.py]
+FAILED tests/architecture/test_profile_patch_targets.py::test_each_profiler_is_read_with_its_own_name_semantics
+FAILED tests/architecture/test_profile_patch_targets.py::test_a_retired_or_moved_target_is_reported
+3 failed, 2 passed in 0.62s
+## restored
+ M docs/incremental-compiler-recovery/conductor/cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md
+ M tests/architecture/test_architecture.py
+ M tests/translations/test_gettext_identity_native.py
+ M tools/translations/incremental_compiler.py
+ M tools/translations/smart_mo_compile.py
+?? tests/architecture/test_profile_patch_targets.py
+exit 0
+16:15  up 8 days,  5:42, 7 users, load averages: 3.72 2.94 3.26

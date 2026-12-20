@@ -1,0 +1,21 @@
+CP8 C5i-g: mihr_english names EnglishStage itself; the one-letter alias is retired
+
+translations.mihr_english bound S = EnglishStage and spelt every stage as
+S.TREE, S.PAGE and so on. The module now names the vocabulary's owner,
+translations.mihr_keys.EnglishStage, at each of the 22 uses; four lines that
+grew past 120 characters are wrapped, with no other change. The durability
+test that pins the page-sync line by its text
+(test_the_staged_page_is_synced_before_its_rename) now matches
+"fsync_path(stage / EnglishStage.PAGE)". RETIRED_SYMBOLS gains the qualified
+entry translations.mihr_english::S (floor 104 -> 105), so the alias cannot
+return.
+
+Introduced: the qualified RETIRED_SYMBOLS entry translations.mihr_english::S
+Superseded: the module alias S in translations.mihr_english (uses name EnglishStage)
+Removed: S = EnglishStage
+Remains, and why: EnglishStage in translations.mihr_keys, the closed stage vocabulary (LN-1)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; the MIHR English suites run unchanged, and the page-sync pin follows the new spelling
+Unnecessary complexity or duplication: one alias fewer; none added
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

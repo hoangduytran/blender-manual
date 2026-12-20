@@ -1,0 +1,34 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/c5i-c2/run-r2.zsh
+16:16  up 8 days,  5:43, 7 users, load averages: 3.45 2.99 3.25
+## focused
+18 passed in 0.46s
+54 passed, 5 subtests passed in 10.04s
+PASSED tests/livehtml/test_watcher.py::Stage6Tests::test_one_save_is_read_once_and_shared_by_every_language
+PASSED tests/livehtml/test_watcher.py::Stage6Tests::test_without_a_trusted_inventory_one_modified_page_is_read_once
+## collect
+1797 tests collected in 1.49s
+## NC1 READS spelling changed in the owner ('reads' -> 'read'): must now fail
+1
+FAILED tests/translations/test_catalogue_capture.py::test_the_counts_keep_their_public_spellings
+1 failed, 22 passed, 49 deselected in 0.77s
+## NC2 counts() returns no keys
+1
+FAILED tests/translations/test_catalogue_capture.py::test_the_counts_keep_their_public_spellings
+FAILED tests/translations/test_catalogue_capture.py::test_the_compiler_reuses_the_snapshot_read_of_an_unchanged_catalogue
+FAILED tests/translations/test_catalogue_capture.py::test_a_changed_catalogue_is_read_again_even_with_the_same_size_and_time
+FAILED tests/translations/test_catalogue_capture.py::test_a_capture_with_a_whole_second_time_inside_the_coarse_tick_is_read_again
+FAILED tests/translations/test_catalogue_capture.py::test_an_old_whole_second_time_is_not_racy
+FAILED tests/livehtml/test_watcher.py::Stage6Tests::test_one_save_is_read_once_and_shared_by_every_language
+FAILED tests/livehtml/test_watcher.py::Stage6Tests::test_without_a_trusted_inventory_one_modified_page_is_read_once
+7 failed, 16 passed, 49 deselected in 0.75s
+## NC3 counts() returns the members (str subclass) instead of plain strings
+1
+FAILED tests/translations/test_catalogue_capture.py::test_the_counts_keep_their_public_spellings
+1 failed, 17 deselected in 0.16s
+restored
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/deferred-lane/c5i-c/ln1-analysis.md
+ M tests/livehtml/test_watcher.py
+ M tests/translations/test_catalogue_capture.py
+exit 0
+16:16  up 8 days,  5:44, 7 users, load averages: 3.38 2.99 3.25

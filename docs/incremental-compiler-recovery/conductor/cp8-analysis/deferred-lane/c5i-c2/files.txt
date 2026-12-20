@@ -1,0 +1,3 @@
+docs/incremental-compiler-recovery/conductor/cp8-analysis/deferred-lane/c5i-c/ln1-analysis.md
+tests/livehtml/test_watcher.py
+tests/translations/test_catalogue_capture.py

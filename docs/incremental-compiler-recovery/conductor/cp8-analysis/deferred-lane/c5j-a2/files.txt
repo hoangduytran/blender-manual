@@ -1,0 +1,6 @@
+docs/incremental-compiler-recovery/conductor/cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md
+tests/architecture/test_architecture.py
+tests/architecture/test_profile_patch_targets.py
+tests/translations/test_gettext_identity_native.py
+tools/translations/incremental_compiler.py
+tools/translations/smart_mo_compile.py

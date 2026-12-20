@@ -1,0 +1,104 @@
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/deferred-lane/c5i-c/ln1-analysis.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/deferred-lane/c5i-c/ln1-analysis.md
+index 07b897ff5..4abbcc577 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-analysis/deferred-lane/c5i-c/ln1-analysis.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/deferred-lane/c5i-c/ln1-analysis.md
+@@ -13,7 +13,7 @@ persistence". Clauses as in c5i-abef/ln1-analysis.md:
+ 
+ | Symbol | Use | Persistence |
+ |---|---|---|
+-| `CaptureCount` {READS='reads', REUSED='reused'} (`catalogue_capture.py:71`) | The keys of the public `counts()` result: `_COUNTS` is keyed by the members (:122, :155, :167) and `counts()` returns `{member.value: n}` (:172-174). Consumers by member: `tests/livehtml/test_language_renders.py:247,259,349,351`, `tests/translations/test_mihr_english.py:554,556`. Consumers by raw string: `tests/livehtml/test_watcher.py:443,446,462,465` (`counts()['reads']`) and `tests/translations/test_catalogue_capture.py:29,40,68,78` (`'reads'`, `'reused'`) | Not persisted: no writer, log line, receipt or JSON carries `counts()` (grep of tools/, build_files/, tests/) |
++| `CaptureCount` {READS='reads', REUSED='reused'} (`catalogue_capture.py:71`) | The keys of the public `counts()` result: `_COUNTS` is keyed by the members (:122, :155, :167) and `counts()` returns `{member.value: n}` (:172-174). Consumers by member: `tests/livehtml/test_language_renders.py:247,259,349,351`, `tests/translations/test_mihr_english.py:554,556`. Consumers by raw string until the C5i-c follow-up, which moves them to the members: `tests/livehtml/test_watcher.py:406,409,425,428` (after M4-b; `counts()['reads']`) and `tests/translations/test_catalogue_capture.py:29,40,68,78` (`'reads'`, `'reused'`). The plain spellings are then pinned once, by `test_the_counts_keep_their_public_spellings` | Not persisted: no writer, log line, receipt or JSON carries `counts()` (grep of tools/, build_files/, tests/) |
+ 
+ **Decision: keep the enum, no change.**
+ - [G-FAMILY]: `'reads'` and `'reused'` are one cohesive family, the key set of one result, and that guideline asks
+diff --git a/tests/livehtml/test_watcher.py b/tests/livehtml/test_watcher.py
+index 59fe70d04..9ad62d7e9 100644
+--- a/tests/livehtml/test_watcher.py
++++ b/tests/livehtml/test_watcher.py
+@@ -403,10 +403,10 @@ class Stage6Tests(unittest.TestCase):
+         coordinator = Coordinator(router, self.prepare, build, track_documents=True, source_inventory=inventory,
+                                   initial_images=self.c.images)
+         self._saved_page()
+-        reads = catalogue_capture.counts()['reads']
++        reads = catalogue_capture.counts()[catalogue_capture.CaptureCount.READS]
+         with contextlib.redirect_stdout(io.StringIO()):
+             self.assertTrue(coordinator.process({self.rst: {Change.modified}}))
+-        self.assertEqual(catalogue_capture.counts()['reads'], reads + 1)
++        self.assertEqual(catalogue_capture.counts()[catalogue_capture.CaptureCount.READS], reads + 1)
+         self.assertEqual(sorted(call.args[0] for call in build.call_args_list), ['en', 'fr', 'vi'])
+         shared = {id(call.kwargs['captures']['index.rst']) for call in build.call_args_list}
+         self.assertEqual(len(shared), 1)
+@@ -422,10 +422,10 @@ class Stage6Tests(unittest.TestCase):
+         build = Mock(return_value=None)
+         coordinator = Coordinator(self.router, self.prepare, build, initial_images=self.c.images)
+         self._saved_page()
+-        reads = catalogue_capture.counts()['reads']
++        reads = catalogue_capture.counts()[catalogue_capture.CaptureCount.READS]
+         with contextlib.redirect_stdout(io.StringIO()):
+             self.assertTrue(coordinator.process({self.rst}, modifications={self.rst}))
+-        self.assertEqual(catalogue_capture.counts()['reads'], reads + 1)
++        self.assertEqual(catalogue_capture.counts()[catalogue_capture.CaptureCount.READS], reads + 1)
+         captures = [call.kwargs['captures']['index.rst'] for call in build.call_args_list]
+         self.assertEqual(len(captures), 2)
+         self.assertIs(captures[0], captures[1])
+diff --git a/tests/translations/test_catalogue_capture.py b/tests/translations/test_catalogue_capture.py
+index ce6ae05f3..f71bf46eb 100644
+--- a/tests/translations/test_catalogue_capture.py
++++ b/tests/translations/test_catalogue_capture.py
+@@ -7,6 +7,7 @@ import time
+ import pytest
+ 
+ from translations import catalogue_capture
++from translations.catalogue_capture import CaptureCount
+ from translations.incremental_compiler import _read_source
+ from translations.po_delta import Unsupported
+ 
+@@ -21,12 +22,20 @@ def catalogue(tmp_path):
+     return path
+ 
+ 
++def test_the_counts_keep_their_public_spellings():
++    """A future caller outside the tests reads counts() by plain key: its spellings are the public contract."""
++    counts = catalogue_capture.counts()
++    assert set(counts) == {'reads', 'reused'}
++    assert all(type(key) is str for key in counts)
++
++
+ def test_the_compiler_reuses_the_snapshot_read_of_an_unchanged_catalogue(catalogue):
+     before = catalogue_capture.counts()
+     capture = catalogue_capture.read(catalogue)
+     assert _read_source(catalogue) == (capture.data, list(capture.signature))
+     after = catalogue_capture.counts()
+-    assert after['reads'] - before['reads'] == 1 and after['reused'] - before['reused'] == 1
++    assert after[CaptureCount.READS] - before[CaptureCount.READS] == 1
++    assert after[CaptureCount.REUSED] - before[CaptureCount.REUSED] == 1
+ 
+ 
+ def test_a_changed_catalogue_is_read_again_even_with_the_same_size_and_time(catalogue):
+@@ -37,7 +46,7 @@ def test_a_changed_catalogue_is_read_again_even_with_the_same_size_and_time(cata
+     before = catalogue_capture.counts()
+     data, _ = _read_source(catalogue)
+     assert data == b'msgid "a"\nmsgstr "c"\n'
+-    assert catalogue_capture.counts()['reads'] - before['reads'] == 1
++    assert catalogue_capture.counts()[CaptureCount.READS] - before[CaptureCount.READS] == 1
+ 
+ 
+ def test_a_linked_catalogue_is_refused(catalogue, tmp_path):
+@@ -65,7 +74,7 @@ def test_a_capture_with_a_whole_second_time_inside_the_coarse_tick_is_read_again
+     catalogue_capture.read(catalogue)
+     before = catalogue_capture.counts()
+     _read_source(catalogue)
+-    assert catalogue_capture.counts()['reads'] - before['reads'] == 1
++    assert catalogue_capture.counts()[CaptureCount.READS] - before[CaptureCount.READS] == 1
+ 
+ 
+ def test_an_old_whole_second_time_is_not_racy(catalogue):
+@@ -75,7 +84,7 @@ def test_an_old_whole_second_time_is_not_racy(catalogue):
+     catalogue_capture.read(catalogue)
+     before = catalogue_capture.counts()
+     _read_source(catalogue)
+-    assert catalogue_capture.counts()['reused'] - before['reused'] == 1
++    assert catalogue_capture.counts()[CaptureCount.REUSED] - before[CaptureCount.REUSED] == 1
+ 
+ 
+ @pytest.mark.parametrize('stamp, tick', [
