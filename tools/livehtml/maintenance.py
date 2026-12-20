@@ -1,6 +1,9 @@
 """Bounded publication of deferred compiler and search work for LiveHTML."""
 from concurrent.futures import Future, ThreadPoolExecutor, wait
+import logging
 from typing import NamedTuple
+
+_logger = logging.getLogger(__name__)
 
 
 class ActivePublication(NamedTuple):
@@ -35,8 +38,8 @@ class SearchMaintenance:
 
         When the active publication has finished: if the pending update for its language is still
         the one it published (identity check), a success removes it from *pending*, a result of
-        ``False`` or an exception blocks the language until a retry; a superseded update is simply
-        left for the next publication. *retry* clears every blocked language first. With
+        ``False`` (logged as a WARNING) or an exception blocks the language until a retry; a superseded
+        update is simply left for the next publication. *retry* clears every blocked language first. With
         *schedule*, the first configured language that has a pending, unblocked update is
         submitted to the worker.
 
@@ -59,6 +62,12 @@ class SearchMaintenance:
                 is_still_pending = self.pending.get(language) is update
                 if is_still_pending:
                     if completed is False:
+                        # Not a failed batch (those raise), so no failed-batch line. publish_search returns False
+                        # when its input was superseded: the compiler cache's persist() no longer owns the receipt
+                        # or its PO changed, or the PO changed under the index. Only a compact-mode replay error is
+                        # a real failure; I/O errors raise (logging L3g, L3d review N3, L3g review S-1).
+                        _logger.warning('Search publication for %s did not complete (superseded or not current); its '
+                                        'update is held until the next batch retries it', language)
                         self.blocked.add(language)
                     else:
                         del self.pending[language]
