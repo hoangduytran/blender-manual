@@ -107,6 +107,46 @@ def test_anything_but_a_translation_edit_is_refused(po: Path, index, before, aft
         state.inspect(catalogue_bytes(*records))
 
 
+def test_a_change_inspected_before_a_newer_accepted_generation_is_refused(po: Path):
+    """Two saves of the same contextual message inspected against one generation: only the first is accepted.
+
+    Accepting the first makes its bytes the trusted source, so the second, inspected against the earlier
+    source, is refused by the baseline check in ``accept``, and the catalogue stays at the first save. The
+    message check is pinned by the A→B→A test below.
+    """
+    state = CatalogueState.load(po.read_bytes())
+    brush = RECORDS[2]
+    first = state.inspect(catalogue_bytes(*RECORDS[:2], brush.replace(b'C\xe1\xbb\x99ng', b'M\xe1\xbb\x99t'),
+                                          *RECORDS[3:]))
+    second = state.inspect(catalogue_bytes(*RECORDS[:2], brush.replace(b'C\xe1\xbb\x99ng', b'Hai'), *RECORDS[3:]))
+    state.accept(first)
+    with pytest.raises(Unsupported, match='stale'):
+        state.accept(second)
+    assert state.catalog.get('Add', context='Brush').string == 'Một'
+    assert state.source is first.source
+
+
+def test_a_stale_change_is_refused_when_its_generation_bytes_come_back(po: Path):
+    """A→B→A through the same ``bytes`` object: the baseline matches again, the trusted message does not.
+
+    A change inspected against generation A is refused after A→B and B→A were accepted, although the trusted
+    source is again the very object it was inspected against: its ``before`` is not the trusted message any
+    more, so only the message check in ``accept`` refuses it (review of C5i-d, B1).
+    """
+    original = po.read_bytes()
+    state = CatalogueState.load(original)
+    brush = RECORDS[2]
+    stale = state.inspect(catalogue_bytes(*RECORDS[:2], brush.replace(b'C\xe1\xbb\x99ng', b'Hai'), *RECORDS[3:]))
+    state.accept(state.inspect(catalogue_bytes(*RECORDS[:2], brush.replace(b'C\xe1\xbb\x99ng', b'M\xe1\xbb\x99t'),
+                                               *RECORDS[3:])))
+    state.accept(state.inspect(original))
+    assert state.source is stale.baseline
+    with pytest.raises(Unsupported, match='stale'):
+        state.accept(stale)
+    assert state.catalog.get('Add', context='Brush').string == 'Cộng'
+    assert state.source is original
+
+
 def test_detecting_a_change_never_writes_the_working_catalogue(po: Path):
     """Change detection reads captured bytes only."""
     before = po.stat()

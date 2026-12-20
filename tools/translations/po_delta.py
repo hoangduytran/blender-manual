@@ -231,8 +231,9 @@ class CatalogueState:
             raise Unsupported('plural slot layout changed')
         previous = self._parse_record(before)
         candidate = self._parse_record(after)
+        # Babel's own key (no public equivalent), for ``duplicates`` and ``Change.key``; same §15 exception.
         key = self.catalog._key_for(previous.id, previous.context)
-        accepted = self.catalog._messages.get(key)
+        accepted = self.catalog.get(previous.id, previous.context)
         is_unique_record = key not in self.catalog.duplicates and accepted is not None
         matches_accepted = is_unique_record and _signature(previous) == _signature(accepted)
         keeps_identity = (previous.id, previous.context) == (candidate.id, candidate.context)
@@ -267,10 +268,15 @@ class CatalogueState:
         the catalogue and the trusted bytes become ``delta.source``.
         """
         is_stale = self.source is not delta.baseline or any(
-            self.catalog._messages.get(change.key) is not change.before for change in delta.changes
+            self.catalog.get(change.before.id, change.before.context) is not change.before
+            for change in delta.changes
         )
         if is_stale:
             raise Unsupported('stale candidate after a newer accepted generation')
         for change in delta.changes:
+            # Replaced through Babel's message table: ``Catalog.__setitem__`` would merge locations, flags and
+            # comments into the old message and keep its old msgstr; ``delete`` then ``__setitem__`` would move
+            # the entry to the end and change the catalogue order. Recorded §15 exception (strict
+            # duplicate-preserving parsing and its catalogue, Hoang 2026-12-18).
             self.catalog._messages[change.key] = change.after
         self.source = delta.source
