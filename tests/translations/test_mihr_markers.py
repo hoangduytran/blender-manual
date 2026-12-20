@@ -4,9 +4,6 @@ Permanent requirement (Hoang, 2026-12-17): every accepted replacement target is
 identified unambiguously; missing, duplicate, unknown or stale markers are
 rejected; markers never reach published HTML.
 """
-import ast
-import hashlib
-import os
 from pathlib import Path
 import sys
 
@@ -17,36 +14,31 @@ from translations.mihr_markers import (  # pyright: ignore
     DuplicateMarker, Occurrence, Transaction, UnknownMarker, extract,
     make_token, mint_unique_token)
 
-FIND_REPLACE = Path(os.environ.get('FIND_REPLACE_ROOT', '/Volumes/1TB_BK/hoangduytran/Dev/programming/find-replace'))
+# The find-replace hex-mnemonic contract, frozen from find-replace's ``_make_token`` and
+# ``mint_unique_token`` (src/repl/refs/handler_base.py, find-replace commit
+# 1cf9e549e733488b1035545d71b03b2ecb084748). Owner 2026-12-20 02:25: copied, never read
+# from that project at test time. Tokens are written with find-replace's ``ZXRST_`` prefix.
+FIND_REPLACE_PREFIX = 'ZXRST_'
+FIND_REPLACE_TOKENS = (
+    ('', 'ZXRST_DA39A3EE_QXZ', 'ZXRST_DA39A3EE_QXZ_2'),
+    ('x', 'ZXRST_11F6AD8E_QXZ', 'ZXRST_11F6AD8E_QXZ_2'),
+    ('Chọn tất cả các điểm đỉnh.', 'ZXRST_711F49CD_QXZ', 'ZXRST_711F49CD_QXZ_2'),
+    ('["vi","a/b","m",0]', 'ZXRST_F41B50C3_QXZ', 'ZXRST_F41B50C3_QXZ_2'),
+    ('L’objet « x »', 'ZXRST_59C2EE55_QXZ', 'ZXRST_59C2EE55_QXZ_2'),
+)
 
 
 class Node:
     """Stand-in for a doctree node: identity is all a transaction uses."""
 
 
-def _find_replace_generator():
-    """``_make_token`` and ``mint_unique_token`` exactly as find-replace defines them."""
-    source = FIND_REPLACE / 'src' / 'repl' / 'refs' / 'handler_base.py'
-    if not source.is_file():
-        pytest.skip('find-replace checkout not available')
-    tree = ast.parse(source.read_text(encoding='utf-8'))
-    keep = [node for node in tree.body
-            if isinstance(node, ast.FunctionDef) and node.name in ('_make_token', 'mint_unique_token')
-            or isinstance(node, ast.Assign) and any(getattr(target, 'id', '') in ('TOKEN_PREFIX', 'TOKEN_SUFFIX')
-                                                    for target in node.targets)]
-    namespace = {'hashlib': hashlib, 'List': list}
-    exec(compile(ast.Module(body=keep, type_ignores=[]), str(source), 'exec'), namespace)
-    return namespace
-
-
 def test_generator_follows_the_find_replace_hex_mnemonic_contract():
-    original = _find_replace_generator()
-    swap = lambda token: token.replace('ZXRST_', markers.TOKEN_PREFIX, 1)  # noqa: E731
-    for payload in ('', 'x', 'Chọn tất cả các điểm đỉnh.', '["vi","a/b","m",0]', 'L’objet « x »'):
-        assert make_token(payload) == swap(original['_make_token'](payload))
+    """``make_token`` and ``mint_unique_token`` give find-replace's tokens with this project's prefix."""
+    swap = lambda token: token.replace(FIND_REPLACE_PREFIX, markers.TOKEN_PREFIX, 1)  # noqa: E731
+    for payload, token, next_unique in FIND_REPLACE_TOKENS:
+        assert make_token(payload) == swap(token)
         taken = [make_token(payload), make_token(payload) + '_1']
-        assert mint_unique_token(payload, taken) == swap(original['mint_unique_token'](
-            payload, [token.replace(markers.TOKEN_PREFIX, 'ZXRST_', 1) for token in taken]))
+        assert mint_unique_token(payload, taken) == swap(next_unique)
 
 
 def test_token_is_safe_in_an_attribute_and_a_selector():
