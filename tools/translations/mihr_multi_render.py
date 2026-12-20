@@ -20,9 +20,10 @@ from common.constants import (
     ENV_FLAG_ON, ENV_MIHR_DOM, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL,
 )
 from common.durability import FileVersion, previous_version, publish_staged, stage_file, sync_directory
-from livehtml.serving import ServingOperation, serving_call
+from common.serving_control import ServingOperation, serving_call
 from translations import environment_authority as authority
 from translations.compiler_keys import ChangeKey
+from translations.fragments import MAX_PROOF_BYTES
 from translations.mihr_authoritative import (
     baseline_current, index_terms, pickle_doctree, replace_leaves, repeat_unchanged,
     verified_repeat,
@@ -503,8 +504,6 @@ def _publish_to_serving(app, proof, prepared: _Prepared, endpoint: str, browser:
           f'({(time.perf_counter() - started) * 1000:.3f} ms)', flush=True)
     browser_fields = {}
     if browser:
-        from livehtml.fragments import MAX_PROOF_BYTES
-
         fits_proof = len(json.dumps(prepared.patches, ensure_ascii=True)) <= MAX_PROOF_BYTES
         if fits_proof:
             browser_fields[_PATCHES] = prepared.patches

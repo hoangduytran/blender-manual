@@ -179,14 +179,8 @@ ALLOWED_UNRESOLVED_DYNAMIC = {
 # Composition roots and entry points: no module below them may import them.
 ORCHESTRATORS = {'livehtml.watcher': {'launcher'}, 'launcher': set()}  # orchestrator -> importers allowed
 # (importer, imported) -> entry.
-LAYER_BASELINE = {
-    (T + 'mihr_multi_render', 'livehtml.serving'): Entry(
-        _MIHR, 'C5', 'serving_call, the control-socket client, lives in the server (cycle edge C7)'),
-    (T + 'mihr_multi_render', 'livehtml.fragments'): Entry(
-        _MIHR, 'C5', 'MAX_PROOF_BYTES of the browser patch builder; move livehtml.fragments below livehtml'),
-    (T + 'mihr_multi_occurrences', 'livehtml.fragments'): Entry(
-        _MIHR, 'C5', 'native_patches, the browser patch builder; move livehtml.fragments below livehtml'),
-}
+# Empty since CP8 C5e-2 (the control protocol in common.serving_control, the patch builder in translations).
+LAYER_BASELINE: dict[tuple[str, str], Entry] = {}
 # Import heads that name test code: tests/** module names (harnesses are imported flat) and the package.
 _TEST_PACKAGES = {'tests', 'conftest'}
 
@@ -437,6 +431,8 @@ RETIRED_SYMBOLS = {
         ('mihr_multi_render', '_sync', 'stage_file'))},
     # Review of C5h, N1: the one permission mask is the durability owner's (common cannot import translations).
     T + 'mihr_keys::PERMISSION_BITS': Entry(T + 'mihr_keys', _RETIRED, 'CP8 C5h: common.durability.PERMISSION_BITS'),
+    # CP8 C5e-2: the control-socket client moved below both of its users; the server module keeps only the server.
+    'livehtml.serving::serving_call': Entry('livehtml.serving', _RETIRED, 'CP8 C5e-2: common.serving_control.serving_call'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -453,7 +449,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 61
+RETIRED_SYMBOLS_FLOOR = 62
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -517,7 +513,7 @@ LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 1, 'CYCLE_EDGES': 2, 'ALLOWED_FORWARDING': 1, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 21, 'RENAMES': 21, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'LAYER_BASELINE': 0, 'PRIVATE_BASELINE': 21, 'RENAMES': 21, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 11, 'LOGGING_MAIN_EXEMPTIONS': 5,
     'LOGGING_CONFIG_EXCEPTIONS': 0,
 }
@@ -1688,11 +1684,14 @@ class ArchitectureTests(unittest.TestCase):
         self._assert_clean('logging')
 
     def test_i_the_sphinx_side_holds_the_extensions_and_the_dual_use_search_modules(self):
-        """A discovery bug must not empty the Sphinx side: the dual-use modules keep the Sphinx logger (LR-1)."""
+        """A discovery bug must not empty the Sphinx side: the dual-use modules keep the Sphinx logger (LR-1).
+
+        ``search.index_loader`` left it with CP8 C5e-2: only the upward import mihr_multi_render ->
+        livehtml.serving put it there, and it never ran inside Sphinx."""
         sphinx_side = sphinx_side_modules(self.graph)
-        self.assertLessEqual({'conf', 'ext.search_index_builder', 'ext.repeatable_builder', 'search.index_builder',
-                              'search.index_loader'}, sphinx_side)
-        self.assertNotIn('serve_docs', sphinx_side)
+        self.assertLessEqual({'conf', 'ext.search_index_builder', 'ext.repeatable_builder', 'search.index_builder'},
+                             sphinx_side)
+        self.assertFalse({'serve_docs', 'livehtml.serving', 'search.index_loader'} & sphinx_side)
 
     def test_every_entry_has_an_owner_a_retirement_and_a_reason(self):
         for name in CEILINGS:
@@ -2057,7 +2056,7 @@ class NegativeControls(unittest.TestCase):
                                    '_planted = _planted_get(__name__)\n',
             'tools/translations/prewarmed_sphinx.py': '+\ndef _planted():\n    from sphinx.util import logging as sl\n'
                                                       '    return sl.getLogger(__name__)\n',
-            'tools/search/index_loader.py': '+\nfrom sphinx.util import logging as _planted_sl\n'
+            'tools/search/index_builder.py': '+\nfrom sphinx.util import logging as _planted_sl\n'
                                             '_planted = _planted_sl.getLogger(__name__)\n',   # Sphinx side: allowed
             'tools/check_source/planted_sphinx.py': 'from sphinx.util.logging import getLogger as get\n'
                                                     '_log = get(__name__)\n'}, real=True)    # exempt: V5 only
@@ -2068,6 +2067,14 @@ class NegativeControls(unittest.TestCase):
         self.assertTrue(all('runs outside Sphinx' in p for p in sphinx), sphinx)
         self.assertEqual(['Logger obtained in check_source.planted_sphinx::<module>'],
                          [p.split(', lines')[0] for p in problems if 'check_source.planted_sphinx' in p])
+
+    def test_i_the_sphinx_logger_back_in_index_loader_fails(self):
+        """CP8 C5e-2 (Conductor ruling, option A): index_loader runs only in the LiveHTML server, so its old Sphinx
+        logger is refused there, and the plant also proves no import put it back on the Sphinx side."""
+        graph = self._tree({'tools/search/index_loader.py': '+\nfrom sphinx.util.logging import getLogger as _get\n'
+                                                             '_planted = _get(__name__)\n'}, real=True)
+        sphinx = [p for p in logging_violations(graph) if p.startswith('Sphinx logger in ')]
+        self.assertEqual(['search.index_loader::<module>'], [p.split()[3].rstrip(',') for p in sphinx], sphinx)
 
     def test_i_every_module_level_logging_function_is_a_root_call(self):
         """LOG-CHK review N1: each name of _LOGGING_ROOT_CALLS, through the module, configures."""

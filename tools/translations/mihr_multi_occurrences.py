@@ -14,6 +14,7 @@ from gettext import GNUTranslations
 from docutils import nodes
 from sphinx.util.nodes import extract_messages
 
+from translations.fragments import native_patches
 from translations.mihr_keys import TRANSLATED_ATTRIBUTE
 from translations.mihr_marker_render import marked_elements, render_marked
 from translations.mihr_markers import MarkerError, Occurrence, Transaction, extract
@@ -334,8 +335,6 @@ def prepare_document(app, doc, source_root, sources, page_path, mo_path, table, 
     body, updated = assembled
     patch = None
     if browser:
-        from livehtml.fragments import native_patches
-
         with profile.span('build_dom_patches', doc=doc):
             patch = native_patches(page, table, updated, fragments)
     return FragmentUpdate(tree, body, tuple(replacements), updated, patch)

@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from enum import StrEnum
 import json
 from hashlib import sha256
 from html import escape
 import os
 from pathlib import Path
 import shutil
-import socket
 import stat
 import sys
 from socketserver import StreamRequestHandler
@@ -23,24 +21,21 @@ from uuid import uuid4
 from common.constants import HTML_SUFFIX, MS_PER_SECOND, READING_HINTS_FILENAME, SEARCH_INDEX_FILENAME
 from common.durability import FileStamp, file_stamp
 from common.scratch import GROUP_OTHER_PERMISSIONS, OwnedScratch, discard_abandoned_scratch
+from common.serving_control import (
+    BYTES_PER_MIB, CONTROL_TIMEOUT_SECONDS, PROTOCOL_LIMIT, PROTOCOL_LINE_END, ControlField, ServingOperation,
+)
 from livehtml import serving_trace
-from livehtml.fragments import FragmentHistory, verified_patches
-from common.constants import COMPACT_JSON_SEPARATORS
+from translations.fragments import FragmentHistory, verified_patches
 from livehtml.http_names import DomPayloadKey, HttpHeader
 from resources.prepared_tree import MARKER as RESOURCE_ONLY_MARKER
 from search.search_keys import DeltaField, SearchAckField
 from translations.mihr_keys import ENVIRONMENT_STAGE_PREFIX
 
 
-BYTES_PER_MIB = 1024 * 1024
-PROTOCOL_LIMIT = 2 * BYTES_PER_MIB
 PAGE_LIMIT = 64 * BYTES_PER_MIB
 GENERATION_HEADER = HttpHeader.MANUAL_GENERATION
-# Seconds one control request may block on the private serving socket.
-CONTROL_TIMEOUT_SECONDS = 45
 # Seconds between shutdown checks of the control listener.
 CONTROL_POLL_SECONDS = 0.05
-PROTOCOL_LINE_END = b"\n"
 PAGE_GLOB = "*" + HTML_SUFFIX
 # Files beside the pages that a native render rewrites and that describe the
 # pages it publishes: kept in the native snapshot and switched with the HTML
@@ -57,28 +52,6 @@ DARWIN_PLATFORM = "darwin"
 # HTTP status of a DOM fragment reply.
 FRAGMENT_OK = 200
 FRAGMENT_CONFLICT = 409
-
-
-class ServingOperation(StrEnum):
-    """Operations of the private watch-session control socket."""
-
-    READY = "ready"
-    PREPARE = "prepare"
-    COMMIT = "commit"
-    SETTLE = "settle"
-    NATIVE_BEGIN = "native_begin"
-    NATIVE_COMMIT = "native_commit"
-    RESOURCE_VERSIONS = "resource_versions"
-    RESOURCE_COMMIT = "resource_commit"
-
-
-class ControlField(StrEnum):
-    """JSON keys of control requests and replies."""
-
-    OPERATION = "operation"
-    RESULT = "result"
-    ERROR = "error"
-    DIGESTS = "digests"
 
 
 class PreparedPublication(NamedTuple):
@@ -105,23 +78,6 @@ class PublishedResource(NamedTuple):
 
     stream: BinaryIO
     stamp: FileStamp
-
-
-def serving_call(endpoint, operation, **fields):
-    """Send a bounded control request over the private watch-session socket."""
-    request = json.dumps({ControlField.OPERATION: operation, **fields},
-                         separators=COMPACT_JSON_SEPARATORS).encode() + PROTOCOL_LINE_END
-    if len(request) > PROTOCOL_LIMIT:
-        raise ValueError("Serving generation request is too large")
-    with socket.socket(socket.AF_UNIX) as connection:
-        connection.settimeout(CONTROL_TIMEOUT_SECONDS)
-        connection.connect(endpoint)
-        connection.sendall(request)
-        with connection.makefile("rb") as stream:
-            reply = json.loads(stream.readline(PROTOCOL_LIMIT + 1))
-    if ControlField.ERROR in reply:
-        raise RuntimeError(reply[ControlField.ERROR])
-    return reply.get(ControlField.RESULT)
 
 
 @dataclass(frozen=True)

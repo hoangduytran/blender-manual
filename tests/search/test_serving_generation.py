@@ -719,7 +719,7 @@ def test_dom_events_use_the_published_html_find_generation_and_compose_bursts(tm
 
 
 def test_dom_fragment_proof_uses_native_ordinal_and_exact_staged_bytes():
-    from livehtml.fragments import native_patches, verified_patches
+    from translations.fragments import native_patches, verified_patches
 
     marker = b'<article role="main" id="furo-main-content">'
     old = b"<p>Old &amp; title.</p>\n"
@@ -741,7 +741,7 @@ def test_dom_fragment_proof_uses_native_ordinal_and_exact_staged_bytes():
 
 
 def test_dom_history_is_bounded_and_cannot_cross_a_native_transition():
-    from livehtml.fragments import FragmentHistory, MAX_TRANSITIONS
+    from translations.fragments import FragmentHistory, MAX_TRANSITIONS
 
     history = FragmentHistory()
     for number in range(MAX_TRANSITIONS + 1):

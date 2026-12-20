@@ -192,8 +192,8 @@ def test_po_watcher_reports_an_unresolvable_configuration_once_per_change_withou
 
 
 def test_index_loader_reports_a_missing_index_at_info(tmp_path, caplog):
-    with caplog.at_level(logging.DEBUG, logger='sphinx.search.index_loader'):
+    with caplog.at_level(logging.DEBUG, logger='search.index_loader'):
         index_loader.prewarm(tmp_path, 'xx')
-    records = [r for r in caplog.records if r.name == 'sphinx.search.index_loader']
+    records = [r for r in caplog.records if r.name == 'search.index_loader']
     assert [(r.levelno, r.msg % r.args) for r in records] == [
         (logging.INFO, 'Search index not found for lang=xx (run make search-index)')]

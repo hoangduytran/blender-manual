@@ -33,7 +33,8 @@ from common.constants import (
 )
 from incremental_build import warm_start
 from livehtml import english_edits
-from livehtml.serving import ServingOperation, render_settled, serving_call, verified_search_seed
+from common.serving_control import ServingOperation, serving_call
+from livehtml.serving import render_settled, verified_search_seed
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
 from translations import catalogue_capture, environment_authority
 from livehtml.source_snapshots import LiveSnapshots

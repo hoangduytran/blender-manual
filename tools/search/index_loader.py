@@ -12,6 +12,7 @@ in this module.
 from __future__ import annotations
 
 import gzip
+import logging
 import os
 import pickle
 import threading
@@ -26,10 +27,10 @@ from common.constants import (  # type: ignore[import-not-found]
     SEARCH_INDEX_FILENAME,
 )
 
-# Logging goes through Sphinx's logging wrapper.
-from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
-
-_logger = _get_logger(__name__)
+# Runs only in the LiveHTML server (serve_docs, livehtml.serving, the resident Find), never inside Sphinx: a
+# stdlib logger (LR-1). Until CP8 C5e-2 the upward import mihr_multi_render -> livehtml.serving put it in
+# Sphinx's import closure, so it was counted dual-use.
+_logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -189,5 +190,6 @@ def prewarm(
             lang, len(idx.records), len(idx.batches),
         )
     else:
-        # INFO, not WARNING: this module also runs inside Sphinx, where a WARNING fails -W (L3a ruling S1).
+        # INFO: a missing index is the normal state before `make search-index`, not a fault. (This module
+        # is outside Sphinx's import closure since C5e-2, so the level is a choice, not a -W constraint.)
         _logger.info("Search index not found for lang=%s (run make search-index)", lang)
