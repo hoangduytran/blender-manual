@@ -185,6 +185,8 @@ def _rebuild_index(
     build_dir: Path,
     lang: str,
     cfg=None,
+    *,
+    pass_fds: tuple[int, ...] = (),
 ) -> None:
     """Run ``index_builder.py`` as a child process (reads the PO directly).
 
@@ -198,6 +200,8 @@ def _rebuild_index(
         ``common.build_commands`` is importable), the command line and the
         child environment come from ``build_commands`` and the path arguments
         above are not used.
+    pass_fds
+        Descriptors the child inherits: the session lock of a managed root (M11-F2), empty otherwise.
 
     Blocks until the child exits. The exit status is not checked: a failed
     rebuild leaves the previous index in place and is not reported to the
@@ -216,7 +220,7 @@ def _rebuild_index(
             "--lang",  lang,
         ]
         env = None
-    subprocess.run(cmd, check=False, env=env)
+    subprocess.run(cmd, check=False, env=env, pass_fds=pass_fds)
 
 
 def _rebuild_html(
@@ -228,6 +232,7 @@ def _rebuild_html(
     changed_rst_paths: set[str] | None = None,
     *,
     lock: threading.Lock | None = None,
+    pass_fds: tuple[int, ...] = (),
 ) -> None:
     """Recompile MO shards then run a targeted (or full) Sphinx HTML build.
 
@@ -252,6 +257,8 @@ def _rebuild_html(
         Held for the whole rebuild when given: the watchers pass one lock per
         language, so two rebuilds never run ``sphinx-build`` on the same
         ``build/<lang>/`` at once (a later one waits for the earlier one).
+    pass_fds
+        Descriptors both children inherit: the session lock of a managed root (M11-F2), empty otherwise.
 
     Runs ``smart_mo_compile`` then ``sphinx-build`` with the commands and
     environment from ``common.build_commands``, blocking until each exits.
@@ -259,7 +266,7 @@ def _rebuild_html(
     """
     if lock is not None:
         with lock:
-            _rebuild_html(project_root, build_dir, lang, po_path, cfg, changed_rst_paths)
+            _rebuild_html(project_root, build_dir, lang, po_path, cfg, changed_rst_paths, pass_fds=pass_fds)
         return
     if not po_path.exists():
         _logger.debug("[POWatcher] PO file missing, skipping HTML rebuild: %s", po_path)
@@ -277,7 +284,7 @@ def _rebuild_html(
 
     # Step 1: recompile PO → per-document MO shards
     subprocess.run(
-        _commands.smart_mo_argv(cfg, lang), check=False, cwd=str(project_root), env=env,
+        _commands.smart_mo_argv(cfg, lang), check=False, cwd=str(project_root), env=env, pass_fds=pass_fds,
     )
 
     # Step 2: Sphinx HTML build — targeted when changed files are known
@@ -293,7 +300,7 @@ def _rebuild_html(
             ", ".join(Path(p).name for p in resolved),
         )
     cmd = _commands.sphinx_build_argv(cfg, lang, quiet=True, filenames=resolved)
-    subprocess.run(cmd, check=False, cwd=str(project_root), env=env)
+    subprocess.run(cmd, check=False, cwd=str(project_root), env=env, pass_fds=pass_fds)
 
 
 # ---------------------------------------------------------------------------
@@ -332,6 +339,8 @@ class MultiPOWatcher(threading.Thread):
                    where sphinx-autobuild already rebuilds HTML — leaving it
                    True there would double-build the same ``build/<lang>/``
                    output and doctrees.  The search-index rebuild always runs.
+    writer_fds   : descriptors every rebuild child inherits: the session lock a
+                   managed server inherited (M11-F2); empty when unmanaged.
 
     The watcher re-scans ``locale/`` on every poll, so languages added after
     startup are automatically included without restarting the server.
@@ -347,6 +356,7 @@ class MultiPOWatcher(threading.Thread):
         interval: int = 5,
         rebuild_html: bool = True,
         build_config=None,
+        writer_fds: tuple[int, ...] = (),
     ) -> None:
         """Store the settings (see the class docstring) and discover the languages present now.
 
@@ -360,6 +370,7 @@ class MultiPOWatcher(threading.Thread):
         self.invalidate = invalidate
         self.interval = interval
         self.rebuild_html = rebuild_html
+        self.writer_fds = writer_fds
         # The launcher's resolved configuration (serve_docs passes it through);
         # None means "resolve from the environment once, on first use".
         self.build_config = build_config
@@ -489,7 +500,7 @@ class MultiPOWatcher(threading.Thread):
         # 1. Rebuild search index first — no Sphinx run needed.
         _rebuild_index(
             state.po_path, self.rst_root,
-            self.build_dir / lang, lang, cfg,
+            self.build_dir / lang, lang, cfg, pass_fds=self.writer_fds,
         )
         self.invalidate(lang)
         _logger.debug("[MultiPOWatcher] search index hot-swapped for %s", lang)
@@ -509,7 +520,7 @@ class MultiPOWatcher(threading.Thread):
                 self.project_root, self.build_dir / lang,
                 lang, state.po_path, cfg, changed_rst,
             ),
-            kwargs={"lock": self._html_locks.setdefault(lang, threading.Lock())},
+            kwargs={"lock": self._html_locks.setdefault(lang, threading.Lock()), "pass_fds": self.writer_fds},
             name=f"MultiPOWatcher-html-{lang}",
             daemon=True,
         ).start()

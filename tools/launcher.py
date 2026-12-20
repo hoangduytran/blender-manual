@@ -379,13 +379,14 @@ def cmd_html(config: MultiLanguageBuildConfig, code: str, quiet: bool) -> None:
     print("To view, open:", config.for_language(code).output_dir / OUTPUT_INDEX_PAGE)
 
 
-def cmd_search_index(config: MultiLanguageBuildConfig, *, compiled: bool = False) -> None:
+def cmd_search_index(config: MultiLanguageBuildConfig, *, compiled: bool = False, pass_fds=()) -> None:
     """``search-index``: build the PO-driven search index of every translated language.
 
     English is skipped (Sphinx's ``search_index_builder`` extension builds it), as is
     any language with no output directory yet.
 
     :param compiled: Add the ``--compiled`` and ``--reconcile-headings`` options of the index builder.
+    :param pass_fds: File descriptors each index builder inherits (a managed session's lock).
     :raises SystemExit: When an index build fails.
     """
     for record in config.languages:
@@ -399,8 +400,7 @@ def cmd_search_index(config: MultiLanguageBuildConfig, *, compiled: bool = False
         argv = commands.index_builder_argv(config, record.language)
         if compiled:
             argv += [ToolOption.COMPILED, ToolOption.RECONCILE_HEADINGS]
-        run(argv,
-            commands.child_environment(config, record.language))
+        run(argv, commands.child_environment(config, record.language), pass_fds=pass_fds)
 
 
 def cmd_build(config: MultiLanguageBuildConfig, quiet: bool) -> None:
@@ -619,9 +619,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if managed_one_shot:
         try:
-            if args.command in PREPARING_COMMANDS:
-                with session(PROJECT_ROOT.resolve(), config.build_root):
-                    return run_managed(args, config, sys.modules[__name__])
+            # The root a one-shot writes holds its session lock (M11-F2), as in run_live: every child that
+            # writes it inherits the lock, so a child that outlives a killed launcher keeps the next session out
+            # until it exits. A preparing command creates and marks the root; search-index writes the indexes of
+            # an existing root only and creates none (C5k).
+            writes_root = args.command in PREPARING_COMMANDS or args.command == LauncherCommand.SEARCH_INDEX
+            if writes_root:
+                with session(PROJECT_ROOT.resolve(), config.build_root,
+                             create=args.command in PREPARING_COMMANDS) as (_, descriptor):
+                    held = () if descriptor is None else (descriptor,)
+                    return run_managed(args, config, sys.modules[__name__], pass_fds=held)
             return run_managed(args, config, sys.modules[__name__])
         except (OSError, ValueError, RuntimeError) as exc:
             print(f"managed build: {exc}", file=sys.stderr)

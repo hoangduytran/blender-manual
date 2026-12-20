@@ -154,6 +154,9 @@ ENV_BUILD_CONFIG: str = "BF_BUILD_CONFIG"          # child boundary: snapshot pa
 ENV_LANGUAGE: str = "BF_LANG"                      # child boundary: this child's language
 ENV_LANGUAGES: str = "BF_LANGS"                    # invocation input: requested languages
 ENV_BUILD_ROOT: str = "BUILDDIR"
+# Child boundary (M11-F2): the number of the session lock descriptor a managed one-shot server inherited, so the
+# server hands that same open file description to the children that write its root.
+ENV_SESSION_LOCK_FD: str = "BF_SESSION_LOCK_FD"
 ENV_NO_INTERSPHINX: str = "NO_INTERSPHINX"
 ENV_CHECK_REPEATABLE: str = "BF_CHECK_REPEATABLE"
 # Reading-hint pills, a browser presentation setting (default off). Resolved by

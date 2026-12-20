@@ -37,6 +37,7 @@ import incremental_build.warm_start as warm_start  # pyright: ignore
 from livehtml import english_edits, watcher  # pyright: ignore
 from common.constants import ENV_LIVEHTML_MIHR, HTML_BUILDER_NAME  # pyright: ignore
 from common.scratch import SCRATCH_OWNER, OwnedScratch  # pyright: ignore
+from resources.resource_names import SESSION_LOCK  # pyright: ignore
 from translations import incremental_compiler, prewarmed_sphinx, smart_mo_compile  # pyright: ignore
 
 # For each path in argv[2:], whether one of this process's inherited descriptors holds that file's lock.
@@ -122,7 +123,7 @@ def _session(monkeypatch, tmp_path, *, synchronized: bool, before=None) -> dict:
     seen = {}
 
     def locks(root, endpoint):
-        return [root / watcher.SESSION_LOCK, *([Path(endpoint).parent / SCRATCH_OWNER] if endpoint else [])]
+        return [root / SESSION_LOCK, *([Path(endpoint).parent / SCRATCH_OWNER] if endpoint else [])]
 
     class Renders:
         def __init__(self, *, root, endpoint, run_child, descriptors, **_):
@@ -178,7 +179,7 @@ def _session(monkeypatch, tmp_path, *, synchronized: bool, before=None) -> dict:
 
 def test_synchronized_children_hold_the_session_lock_and_the_control_folder_owner_lock(monkeypatch, tmp_path):
     seen = _session(monkeypatch, tmp_path, synchronized=True)
-    lock, owner = watcher.SESSION_LOCK, SCRATCH_OWNER
+    lock, owner = SESSION_LOCK, SCRATCH_OWNER
     # Both locks reach the renderers (and from there every warm worker), run_child's children and the server,
     # which exits when it loses the watcher (--serving-owner).
     assert len(seen['descriptors']) == 2
@@ -197,7 +198,7 @@ def test_every_mode_hands_the_session_lock_to_every_child(monkeypatch, tmp_path)
     The exception is the HTTP server: unsynchronized, it does not hold the lock. It exits once its watcher
     dies (``--serving-owner``, RC-1; tests/livehtml/test_shutdown_signals.py)."""
     seen = _session(monkeypatch, tmp_path, synchronized=False)
-    lock = watcher.SESSION_LOCK
+    lock = SESSION_LOCK
     assert seen['endpoint'] is None and len(seen['descriptors']) == 1
     assert seen['run_child'] == {lock: HOLDS}
     assert seen['server'] == {lock: NOTHING}

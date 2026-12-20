@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from collections.abc import Collection, Iterable, Mapping
@@ -327,7 +328,8 @@ def lock(path, *, shared=False, nonblocking=False):
         The lock file's descriptor.
 
     Raises:
-        RuntimeError: *nonblocking* and another process holds the lock.
+        RuntimeError: *nonblocking* and another process holds the lock; the message names the processes that
+            have the lock file open (:func:`lock_holders`) and how to stop them.
         OSError: the lock file cannot be opened (for example a symbolic link, ``ELOOP``).
 
     Side effects:
@@ -339,31 +341,94 @@ def lock(path, *, shared=False, nonblocking=False):
         try:
             fcntl.flock(file, mode)
         except BlockingIOError as exc:
-            raise RuntimeError('Another integrated build/live session is active') from exc
+            raise RuntimeError(_held_message(path)) from exc
         yield file.fileno()
 
 
+# Bound on the whole holder query (lsof and ps together); the refusal is reported without holders past it.
+_HOLDER_QUERY_SECONDS = 10
+_LSOF = ('/usr/sbin/lsof', '/usr/bin/lsof')
+# Each holder's command line, shown on one line.
+_HOLDER_COMMAND_CHARACTERS = 200
+
+
+def lock_holders(path) -> list[tuple[int, str]]:
+    """(pid, command) of every other process that has *path* open, as ``lsof`` reports it now.
+
+    Asked at the moment of the refusal, not recorded when the lock is taken: the lock passes to every child
+    that inherits its descriptor (M11-F2) and survives its taker, so only the processes holding the file open
+    now are the holders, and nothing can be stale after a crash. One ``lsof`` and one ``ps`` call, both within
+    one overall bound. Empty when ``lsof`` is missing, fails or runs out of time.
+    """
+    tool = next((candidate for candidate in _LSOF if os.access(candidate, os.X_OK)), None)
+    if tool is None:
+        return []
+    deadline = perf_counter() + _HOLDER_QUERY_SECONDS
+    try:
+        found = subprocess.run([tool, '-t', str(Path(path).resolve())], capture_output=True, text=True,
+                               timeout=_HOLDER_QUERY_SECONDS).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    pids = sorted({int(word) for word in found.split() if word.isdigit()} - {os.getpid()})
+    commands = {}
+    remaining = deadline - perf_counter()
+    if pids and remaining > 0:
+        try:
+            listing = subprocess.run(['/bin/ps', '-o', 'pid=,command=', '-p', ','.join(map(str, pids))],
+                                     capture_output=True, text=True, timeout=remaining).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            listing = ''
+        for line in listing.splitlines():
+            pid, _, command = line.strip().partition(' ')
+            if pid.isdigit():
+                commands[int(pid)] = ' '.join(command.split())[:_HOLDER_COMMAND_CHARACTERS]
+    return [(pid, commands.get(pid) or '?') for pid in pids]
+
+
+def _held_message(path) -> str:
+    holders = lock_holders(path)
+    if not holders:
+        return f'Another integrated build/live session is active ({path}); its holder could not be listed'
+    listed = '; '.join(f'pid {pid}: {command}' for pid, command in holders)
+    pids = ' '.join(str(pid) for pid, _ in holders)
+    return (f'Another integrated build/live session is active ({path}); processes with the lock file open: '
+            f'{listed}. Stop them with "kill {pids}" (a running session: its own stop command), or wait for them '
+            'to finish; the lock is released when every holder has exited')
+
+
 @contextlib.contextmanager
-def session(repo, build_root=None):
+def session(repo, build_root=None, *, create=True):
     """Hold the managed root's session lock: one integrated build or live session at a time.
+
+    The one owner of this lock (the launcher's one-shots, run_live, request_stop and the preparation CLIs).
+    Every child that writes the root must inherit the yielded descriptor (``pass_fds``, M11-F2): the lock then
+    stays held until the last holder exits, so a child that outlives its parent keeps the next session out.
 
     Parameters:
         repo: the checkout.
         build_root: the requested root; ``None``: the default (:func:`managed_root`).
+        create: create and mark a missing root (:func:`marked_root`). False for a command that writes only an
+            existing root (search-index, C5k): a missing root is not created, and nothing is held.
 
     Yields:
-        The managed build root.
+        (root, descriptor): the managed build root and the lock's descriptor; descriptor ``None`` when *create*
+        is false and the root does not exist.
 
     Raises:
-        ValueError: from :func:`marked_root` (an unsafe root).
-        RuntimeError: another session holds the lock (:func:`lock`, nonblocking).
+        ValueError: from :func:`managed_root` (an unsafe or unmarked root), also when checked again once the lock
+            is held (a root replaced meanwhile).
+        RuntimeError: another session holds the lock (:func:`lock`, nonblocking; the message names the holders).
 
     Side effects:
-        Creates the root, its marker (:func:`marked_root`) and the lock file.
+        Creates the root and its marker (*create*) and the lock file.
     """
-    root = marked_root(repo, build_root)
-    with lock(root/SESSION_LOCK, nonblocking=True):
-        yield root
+    root = marked_root(repo, build_root) if create else managed_root(repo, build_root)
+    if not root.is_dir():
+        yield root, None
+        return
+    with lock(root/SESSION_LOCK, nonblocking=True) as descriptor:
+        managed_root(repo, build_root)   # N2: still the marked root now that the lock is held
+        yield root, descriptor
 
 
 def owned_generated(out):

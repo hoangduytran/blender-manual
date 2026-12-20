@@ -22,7 +22,7 @@ Branch-added 38, classified:
 | Required user configuration | 7 | BF_MANAGED_BUILD, BF_LIVEHTML_MIHR, BF_LIVEHTML_ENVIRONMENT_GIT, BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE, BF_PATH_FOR_PRIVATE_GIT_LIVEHTML, BF_DURABILITY, BF_TEST_MODE |
 | Required compatibility control (owner: keep the sequential switch) | 1 | BF_LIVEHTML_PARALLEL_LANGUAGES (BF_LIVEHTML_MIHR_MARKERS was listed here; **retired in CP8 C3f, owner 01:23**: no disable switch, `BF_LIVEHTML_MIHR` is the only MIHR control) |
 | Required diagnostic control | 3 | BF_DURABILITY_TRACE, BF_LIVEHTML_SERVING_TRACE, BF_LIVEHTML_MIHR_PROFILE |
-| Internal parent→child protocol (not a user switch; required) | 12 | BLENDER_MANUAL_SERVING_SOCKET, BF_SPHINX_SOURCE_EVENTS, BF_SPHINX_TRACKED_DOCUMENTS, BF_RECONCILE_SHARD_SOURCES, BF_TARGETED_RENDER_RESOURCES, BF_TRACKED_ASSET_CHECKSUMS, BF_RENDER_PROOF_DIR, BF_PRIORITIZE_TRANSLATED_PAGE, BF_PREWARMED_SPHINX_RENDER, BF_MIHR_DURABLE_RENDER, BF_MIHR_GIT_NATIVE_SEED, BF_LIVEHTML_BACKGROUND_SEARCH |
+| Internal parent→child protocol (not a user switch; required) | 13 | BF_SESSION_LOCK_FD (M11-F2: a managed one-shot server's inherited session lock), BLENDER_MANUAL_SERVING_SOCKET, BF_SPHINX_SOURCE_EVENTS, BF_SPHINX_TRACKED_DOCUMENTS, BF_RECONCILE_SHARD_SOURCES, BF_TARGETED_RENDER_RESOURCES, BF_TRACKED_ASSET_CHECKSUMS, BF_RENDER_PROOF_DIR, BF_PRIORITIZE_TRANSLATED_PAGE, BF_PREWARMED_SPHINX_RENDER, BF_MIHR_DURABLE_RENDER, BF_MIHR_GIT_NATIVE_SEED, BF_LIVEHTML_BACKGROUND_SEARCH |
 | Temporary development switch | 10 | BF_LIVEHTML_MIHR_{FRAGMENT,AUTHORITATIVE,GROUPED,MULTIDOC,SYNC_FIND,DOM}, BF_LIVEHTML_INCREMENTAL_RECOVERY, BF_LIVEHTML_FAST, BF_LIVEHTML_MIHR_PARTITION, BF_LIVEHTML_MIHR_ENGLISH |
 | Obsolete experimental switch | 4 | BF_STAGE7_SECTION_DIRTY, BF_SHARED_STAGE5D, BF_SHARED_STAGE6, BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT |
 
@@ -72,7 +72,7 @@ Read/set sites are `file:line` at b78a2c8f8. "Setters" = who sets it outside the
 
 ### Internal protocol (required, not user switches)
 
-All 12 are set by the parent (watcher / prewarmed_sphinx / render_acknowledgement / build_commands) for a child Sphinx or index process and popped again: e.g. watcher.py:1092-1124, 1187-1201, 1222, 1276-1289; prewarmed_sphinx.py:205-237, 453-459, 946-947; render_acknowledgement.py:75-92; build_commands.py:129-134. Readers: i18n_shards.py:127-302, managed_sphinx_hook.py:313-345, tracked_documents.py:94-118, smart_mo_compile.py:2128-2177, document_removals.py:98, index_builder.py:472-477, environment_authority.py:378. No user should set them; none documented as user input. BF_LIVEHTML_BACKGROUND_SEARCH is defined twice (build_config.py:152 and watcher.py:125, F8). GIT_ALLOW_PROTOCOL: git_commands.py:40 denies all protocols in the base environment and mihr_repository.py:64 re-allows `file` for two commands (mihr_repository.py:268, environment_git.py:307) — a deliberate narrowing, not duplication.
+BF_SESSION_LOCK_FD (CP8 M11-F2, constants.py) is set by run_managed for the one-shot `serve` server only and read by serve_docs `inherited_session_lock`, which passes the named descriptor on to the PO watcher's rebuild children when it is this root's open lock file. The other 12 are set by the parent (watcher / prewarmed_sphinx / render_acknowledgement / build_commands) for a child Sphinx or index process and popped again: e.g. watcher.py:1092-1124, 1187-1201, 1222, 1276-1289; prewarmed_sphinx.py:205-237, 453-459, 946-947; render_acknowledgement.py:75-92; build_commands.py:129-134. Readers: i18n_shards.py:127-302, managed_sphinx_hook.py:313-345, tracked_documents.py:94-118, smart_mo_compile.py:2128-2177, document_removals.py:98, index_builder.py:472-477, environment_authority.py:378. No user should set them; none documented as user input. BF_LIVEHTML_BACKGROUND_SEARCH is defined twice (build_config.py:152 and watcher.py:125, F8). GIT_ALLOW_PROTOCOL: git_commands.py:40 denies all protocols in the base environment and mihr_repository.py:64 re-allows `file` for two commands (mihr_repository.py:268, environment_git.py:307) — a deliberate narrowing, not duplication.
 
 ### Temporary development switches (the MIHR staircase)
 
@@ -254,9 +254,9 @@ whole generation goes native.
 | Compatibility control (off by default) | 1 | BF_LIVEHTML_PARALLEL_LANGUAGES |
 | Opt-in until qualified | 1 | BF_LIVEHTML_MIHR_ENGLISH (English RST adapter) |
 | Diagnostic | 3 | BF_DURABILITY_TRACE, BF_LIVEHTML_SERVING_TRACE, BF_LIVEHTML_MIHR_PROFILE |
-| Internal parent-to-child protocol (not user input) | 11 | BLENDER_MANUAL_SERVING_SOCKET, BF_SPHINX_SOURCE_EVENTS, BF_SPHINX_TRACKED_DOCUMENTS, BF_RECONCILE_SHARD_SOURCES, BF_TARGETED_RENDER_RESOURCES, BF_TRACKED_ASSET_CHECKSUMS, BF_RENDER_PROOF_DIR, BF_PRIORITIZE_TRANSLATED_PAGE, BF_PREWARMED_SPHINX_RENDER, BF_MIHR_DURABLE_RENDER, BF_MIHR_GIT_NATIVE_SEED |
+| Internal parent-to-child protocol (not user input) | 12 | BF_SESSION_LOCK_FD (M11-F2), BLENDER_MANUAL_SERVING_SOCKET, BF_SPHINX_SOURCE_EVENTS, BF_SPHINX_TRACKED_DOCUMENTS, BF_RECONCILE_SHARD_SOURCES, BF_TARGETED_RENDER_RESOURCES, BF_TRACKED_ASSET_CHECKSUMS, BF_RENDER_PROOF_DIR, BF_PRIORITIZE_TRANSLATED_PAGE, BF_PREWARMED_SPHINX_RENDER, BF_MIHR_DURABLE_RENDER, BF_MIHR_GIT_NATIVE_SEED |
 
-Of the 38 switches the branch added, 23 remain. User-visible branch switches went from 26 to 12, one below the
+Of the 38 switches the branch added, 23 remain; M11-F2 later added one internal protocol variable (BF_SESSION_LOCK_FD), so 24 are in use. User-visible branch switches went from 26 to 12, one below the
 plan of 13 in section 4, because `BF_LIVEHTML_MIHR_MARKERS` was retired, not kept as a compatibility control.
 
 Retired, with the increment that retired each:

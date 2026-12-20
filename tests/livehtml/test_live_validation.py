@@ -12,7 +12,7 @@ into it too, and moved the configuration refusals into
    or a linked shard file inside it (review of CP8 C3 §5), with
    ``watcher.LINKED_SHARD_REFUSAL``.
 
-A configuration that passes reaches ``marked_root``, which the tests replace
+A configuration that passes reaches ``session`` (the session lock), which the tests replace
 with a sentinel, so nothing is opened or written.
 """
 
@@ -47,7 +47,7 @@ def _run(monkeypatch, tmp_path, switches, *, authoritative=False, shards=None):
     for name in switches:
         monkeypatch.setenv(name, '1')
     monkeypatch.setenv('BF_MANAGED_BUILD', '1')
-    monkeypatch.setattr(watcher, 'marked_root', _stop)
+    monkeypatch.setattr(watcher, 'session', _stop)
     if shards is None:
         shards = tmp_path / 'build' / '.i18n_shards' / 'locale' / 'vi' / 'LC_MESSAGES'
         shards.mkdir(parents=True)

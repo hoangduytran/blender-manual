@@ -43,10 +43,10 @@ from livehtml.source_snapshots import LiveSnapshots
 from translations.mihr_repository import MihrRepository
 from resources.prepared_tree import (
     ROOT, MARKER, STABLE_LAYOUT, STATIC_PUBLICATION, PreparationReport, is_english_preparation, lock,
-    managed_root, marked_root, refresh_shared_images, refresh_shared_static, reload_languages, session,
+    managed_root, refresh_shared_images, refresh_shared_static, reload_languages, session,
 )
 from resources.resource_names import (
-    IMAGES_DIR, LOCALE_IMAGE_DIRECTORIES, LOCK_FILENAME, MANUAL_IMAGES_DIR, SESSION_LOCK,
+    IMAGES_DIR, LOCALE_IMAGE_DIRECTORIES, LOCK_FILENAME, MANUAL_IMAGES_DIR,
 )
 from resources.image_geometry import (
     GEOMETRY, IMAGE_SUFFIXES, affected_documents, decode_geometry, image_delta,
@@ -1351,10 +1351,9 @@ def run_live(args,config,launcher):
             has_linked_shards = linked is not None
             if has_linked_shards:
                 raise ValueError(f'{LINKED_SHARD_REFUSAL}: {linked}')
-    root = marked_root(repo, config.build_root)
     # SIGINT and SIGTERM only request the stop (F1); the handlers cover the whole session, cleanup included.
     with (shutdown_requests() as (stop_requested, _),
-          lock(root/SESSION_LOCK, nonblocking=True) as descriptor, contextlib.ExitStack() as serving_stack):
+          session(repo, config.build_root) as (root, descriptor), contextlib.ExitStack() as serving_stack):
         # Let active writers and HTTP readers drain before another session or
         # one-shot build can open this root after an abrupt watcher exit.
         # Control-socket folders of killed sessions: their owner lock is free.
@@ -1375,13 +1374,13 @@ def run_live(args,config,launcher):
         # The steps whose child was ended by a signal once the stop was requested (F1, review S2): only a failure
         # that leaves through such a step is the stop's expected outcome (S2(a): not a later failure elsewhere, nor
         # one of a worker thread's children); any other failure after a stop request is not.
-        session = inspect.currentframe().f_code
+        session_code = inspect.currentframe().f_code
         stopped_steps: list[FrameType] = []
 
         def run_child(*args, **kwargs) -> int:
             status = launcher.run(*args, pass_fds=descriptors, stop=stop_requested, **kwargs)
             if status < 0 and stop_requested.is_set():
-                step = session_step(inspect.currentframe(), session)
+                step = session_step(inspect.currentframe(), session_code)
                 if step is not None:
                     stopped_steps.append(step)
             return status

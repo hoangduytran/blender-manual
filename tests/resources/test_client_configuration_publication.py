@@ -249,7 +249,7 @@ def test_a_fresh_root_search_index_then_a_session_is_accepted(project, monkeypat
                 pass
         return
     assert not config.build_root.exists()
-    with session(project, config.build_root) as root:
+    with session(project, config.build_root) as (root, _):
         assert root == config.build_root
         assert (root / MARKER).is_file()
 
@@ -327,7 +327,7 @@ def test_a_root_removed_while_search_index_announces_is_not_recreated(project, m
                 pass
         return
     assert not config.build_root.exists(), "the removed root was created again"
-    with session(project, config.build_root) as root:
+    with session(project, config.build_root) as (root, _):
         assert (root / MARKER).is_file()
 
 

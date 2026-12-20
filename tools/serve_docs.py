@@ -57,9 +57,11 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     QS_QUERY,
     QS_REGEX,
     QS_WHOLE_WORD,
+    ENV_SESSION_LOCK_FD,
     SEARCH_INDEX_FILENAME,
     SearchField,
 )
+from resources.resource_names import SESSION_LOCK  # type: ignore[import-not-found]  # noqa: E402
 
 from livehtml import serving_trace
 from livehtml.serving import ExpiredGeneration, GENERATION_HEADER, PublishedResource
@@ -1355,6 +1357,27 @@ FALLBACK_CPU_COUNT = 4
 # A state-file line is "<option> <value>".
 STATE_FIELDS = 2
 
+def inherited_session_lock(build_dir: Path) -> tuple[int, ...]:
+    """The session lock of *build_dir* this server inherited from a managed one-shot (M11-F2), as ``pass_fds``.
+
+    The launcher passes the descriptor itself (``pass_fds`` keeps its number) and names it in
+    ``ENV_SESSION_LOCK_FD``; the server hands that same open file description to every child that writes the
+    root, so the lock stays held until the last of them exits. It is never opened again: a new open would carry
+    no lock. Empty when unmanaged (no variable), and when the descriptor is not open or is not *build_dir*'s lock
+    file (a stale or foreign value), so nothing else is ever passed on.
+    """
+    value = os.environ.get(ENV_SESSION_LOCK_FD, "")
+    if not value.isdigit():
+        return ()
+    try:
+        held = os.fstat(int(value))
+        lock_file = (build_dir / SESSION_LOCK).stat()
+    except OSError:
+        return ()
+    is_this_lock = (held.st_dev, held.st_ino) == (lock_file.st_dev, lock_file.st_ino)
+    return (int(value),) if is_this_lock else ()
+
+
 def _find_pids(port: int) -> list[int]:
     try:
         r = subprocess.run(
@@ -1782,6 +1805,7 @@ def main() -> None:
                 invalidate=invalidate_cache,
                 rebuild_html=not args.no_search_html_rebuild,
                 build_config=build_config,
+                writer_fds=inherited_session_lock(build_dir_path),
             ).start()
             _logger.info("MultiPOWatcher started (watching all languages, rebuild_html=%s)",
                          not args.no_search_html_rebuild)

@@ -3,7 +3,7 @@ import json
 import os
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, SphinxOption, option_value
 from common.build_config import OUTPUT_INDEX_PAGE, SphinxSetting
-from common.constants import DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME
+from common.constants import DEFAULT_LANGUAGE, ENV_FLAG_ON, ENV_SESSION_LOCK_FD, HTML_BUILDER_NAME
 from common.launcher_command import PREPARING_COMMANDS, LauncherCommand
 from resources.image_geometry import publish_geometry, startup_geometry
 from resources.prepared_tree import MARKER, is_english_preparation, lock, managed_root
@@ -40,7 +40,19 @@ def select(args, repo, enabled):
     return True
 
 
-def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
+def run_managed(args, config, launcher, *, prepare_fn=prepare_actual, pass_fds=()):
+    """Run a managed one-shot *args.command*.
+
+    *pass_fds*: the session lock's descriptor, under a session (launcher.main). Every child that writes the
+    root inherits it (M11-F2): a child that outlives a killed launcher still holds the lock until it exits.
+    That includes the HTTP server of ``serve``: its PO watcher (serve_docs, ``rebuild_html``) rebuilds the
+    index, the MO files and the HTML into the root on a PO change and at start, through children of its own;
+    ``ENV_SESSION_LOCK_FD`` names the descriptor so that the server passes it on to them. The root stays in use as long
+    as the server runs, an orphaned one included; the next session's refusal names it (prepared_tree.lock).
+    """
+    def run_writer(argv, env, **kwargs):
+        return launcher.run(argv, env, pass_fds=pass_fds, **kwargs)
+
     repo = launcher.PROJECT_ROOT.resolve()
     root = managed_root(repo, config.build_root)
     if config.builder != HTML_BUILDER_NAME:
@@ -82,7 +94,7 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
     launcher.announce(config, write=args.command != LauncherCommand.SNAPSHOT, create_root=False)
     if args.command==LauncherCommand.SNAPSHOT: return 0
     if args.command==LauncherCommand.SEARCH_INDEX:
-        launcher.cmd_search_index(config); return 0
+        launcher.cmd_search_index(config, pass_fds=pass_fds); return 0
     from contextlib import nullcontext
     geometry = None
     image_docs = {}
@@ -100,18 +112,21 @@ def run_managed(args, config, launcher, *, prepare_fn=prepare_actual):
         env[ENV_RECONCILE_SHARD_SOURCES] = ENV_FLAG_ON
         with lock(root/LOCK_FILENAME,shared=True) if root.is_dir() else nullcontext():
             if record.is_translated:
-                launcher.run(launcher.commands.smart_mo_argv(config,code),env)
+                run_writer(launcher.commands.smart_mo_argv(config,code),env)
             argv=launcher.commands.sphinx_build_argv(config,code,quiet=args.quiet,tags=RENDER_TAGS)
-            status = run_sphinx(config, code, [*argv, SphinxOption.DEFINE, _LEGACY_SHARING_OFF], env, launcher.run)
+            status = run_sphinx(config, code, [*argv, SphinxOption.DEFINE, _LEGACY_SHARING_OFF], env, run_writer)
             if status:
                 raise SystemExit(status)
     if geometry is not None:
         publish_geometry(root, *geometry, keep_shared=requested is not None)
     config.publish_client_documents()   # into the outputs this build may have just created
     if args.command==LauncherCommand.BUILD:
-        launcher.cmd_search_index(config, compiled=True)
+        launcher.cmd_search_index(config, compiled=True, pass_fds=pass_fds)
         if source is not None and warm.inputs(config, codes, roots) == source:
             warm.store(config, codes, source)
     if args.command==LauncherCommand.SERVE:
-        return launcher.run(launcher.commands.serve_argv(config),dict(os.environ),check=False)
+        env = dict(os.environ)
+        if pass_fds:
+            env[ENV_SESSION_LOCK_FD] = str(pass_fds[0])   # serve_docs passes it on to its writers (M11-F2)
+        return run_writer(launcher.commands.serve_argv(config), env, check=False)
     return 0
