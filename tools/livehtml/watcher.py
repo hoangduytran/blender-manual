@@ -30,7 +30,7 @@ from common.constants import (
     COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
     MS_PER_SECOND, RST_SUFFIX,
     SEARCH_INDEX_FILENAME, SHARED_ASSETS_DIRNAME,
-    ENV_INCREMENTAL_RECOVERY, ENV_LIVEHTML_MIHR, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
+    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_DOM, ENV_MIHR_SYNC_FIND, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     MAX_MIHR_DOCUMENTS,
 )
 from incremental_build import warm_start
@@ -112,8 +112,6 @@ SUCCESS_STATUS = 0
 SERVING_SOCKET_PREFIX = 'manual-view-'
 SERVING_SOCKET_PARENT = '/tmp'
 SERVING_SOCKET_NAME = 'control'
-# Server options that could stop unrelated listeners.
-DESTRUCTIVE_SERVER_OPTIONS = frozenset({'--kill', '--restart', '--resume', '--reload'})
 SHARED_ASSETS_OFF = ('-D', 'shared_assets_enabled=0')
 SINGLE_JOB = '1'
 FAILED_BATCH_MESSAGE = 'STAGE6 failed batch; retained for next source event: '
@@ -1357,10 +1355,9 @@ def run_live(args,config,launcher):
     :param launcher: the launcher module (project root, language selection, child runner).
     :returns: the process exit status (``request_stop``'s result for ``stop``).
     :raises ValueError: when the configuration cannot run a managed live session
-        (not the HTML builder, ``no_touch_rst`` off, destructive server options,
-        or private environment Git without managed LiveHTML), or when a feature
-        lacks the one it needs: authoritative environment Git and synchronized
-        Find need managed MIHR (``BF_LIVEHTML_MIHR``); live DOM updates and
+        (not the HTML builder, ``no_touch_rst`` off, or a refusal of
+        ``ManagedBuildOptions.validate``), or when a feature lacks the one it
+        needs: synchronized Find needs managed MIHR (``BF_LIVEHTML_MIHR``); live DOM updates and
         incremental compiler recovery need synchronized Find; managed MIHR
         refuses a linked compiler shard directory or shard file
         (:data:`LINKED_SHARD_REFUSAL`).
@@ -1371,17 +1368,11 @@ def run_live(args,config,launcher):
     if config.builder!=HTML_BUILDER_NAME: raise ValueError('Managed resources require the HTML builder')
     if not config.translation.no_touch_rst:
         raise ValueError('Stage 6 requires no_touch_rst (i18n shard invalidation), to avoid translation feedback events')
-    # Do not accept extra server flags that could kill unrelated listeners.
-    if any(x in DESTRUCTIVE_SERVER_OPTIONS for x in config.server.extra_serve_opts):
-        raise ValueError('Destructive server options not allowed in live coordinator')
     options = ManagedBuildOptions.from_environment(os.environ)
-    if config.environment_git and not options.managed:
-        raise ValueError('Private environment Git requires managed LiveHTML')
-    mihr = options.managed and os.environ.get(ENV_LIVEHTML_MIHR) == ENV_FLAG_ON
+    options.validate(config)
+    mihr = options.mihr
     fast = options.managed and (mihr or options.fast)
     english = english_edits.enabled(os.environ, mihr=mihr, fast=fast)
-    if config.environment_git_authoritative and not mihr:
-        raise ValueError('Authoritative environment Git requires managed MIHR')
     synchronized = os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON
     dom = os.environ.get(ENV_MIHR_DOM) == ENV_FLAG_ON
     if dom and not synchronized:

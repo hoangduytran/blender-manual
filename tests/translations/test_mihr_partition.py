@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 import pytest
 
 from common.constants import (
-    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_PARTITION, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET,
+    ENV_INCREMENTAL_RECOVERY, ENV_MIHR_SYNC_FIND, ENV_SERVING_SOCKET,
 )
 from livehtml.serving import ServingState, serving_control
 from search.index_builder import _strip_tones, write_index
@@ -44,13 +44,13 @@ def store_records(workspace, values):
 
 @pytest.fixture
 def served(workspace, monkeypatch):  # noqa: F811  (fixture)
-    """The workspace behind a serving process, with per-document fallback on."""
+    """The workspace behind a serving process (per-document fallback is always on)."""
     store_records(workspace, BEFORE)
     state = ServingState(workspace.config.build_root, {'vi': workspace.record.output_dir})
     with TemporaryDirectory(prefix='test-serving-', dir='/tmp') as owner:
         endpoint = str(Path(owner) / 'control')
         with serving_control(endpoint, state):
-            for name in (ENV_MIHR_SYNC_FIND, ENV_INCREMENTAL_RECOVERY, ENV_MIHR_PARTITION):
+            for name in (ENV_MIHR_SYNC_FIND, ENV_INCREMENTAL_RECOVERY):
                 monkeypatch.setenv(name, '1')
             monkeypatch.setenv(ENV_SERVING_SOCKET, endpoint)
             yield workspace, state
@@ -96,13 +96,19 @@ def test_eligible_pages_wait_behind_the_view_until_native_renders_the_refused_on
             assert pickle.loads(path.read_bytes()).pformat() == pickle.loads(data).pformat(), path.name
 
 
-def test_without_the_switch_the_whole_generation_stays_native(served, monkeypatch):
-    workspace, state = served
-    monkeypatch.delenv(ENV_MIHR_PARTITION)
-    compiled = workspace.change(UPDATES)
+def test_without_a_serving_process_the_whole_generation_stays_native(served, monkeypatch):
+    """CP8 C5c: the partition switch is retired, so its structural precondition is the negative control.
+
+    Without a serving process to hold the eligible pages back, the first refusal declines the whole
+    generation: nothing is published and both pages stay pending for native Sphinx.
+    """
+    workspace, _ = served
+    workspace.change(UPDATES)
     original = workspace.artifacts()
-    state.prepare('vi', compiled.token[:3], compiled.changes)
+    monkeypatch.delenv(ENV_SERVING_SOCKET)
     workspace.render('apply', status=1)
+    # The first refusal declined the generation: no partition was decided, no page was published.
+    assert 'needs native processing in z' in workspace.log and 'MIHR partition' not in workspace.log
     assert workspace.artifacts() == original
     assert ticket(workspace.cfg).documents == ('y', 'z')
 

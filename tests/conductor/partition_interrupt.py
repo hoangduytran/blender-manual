@@ -2,7 +2,7 @@
 """Kill LiveHTML at each phase of a mixed (per-document fallback) generation, restart, check what is served.
 
 On the Reduced Manual (or another marked disposable checkout), with the soak
-harness's flags and ``BF_LIVEHTML_MIHR_PARTITION=1`` set by the caller:
+harness's flags set by the caller (the per-document fallback is always on):
 
 1. start LiveHTML; an edit and a restore of the selected pages seed MIHR's
    baseline (the first save after a start is native by design);
@@ -296,8 +296,6 @@ def main() -> None:
     opts = parser.parse_args()
     if not any((opts.checkout / name).is_file() for name in ('.conductor-soak-owned', '.reduced-manual-owned')):
         raise SystemExit('Refusing to run outside a marked disposable soak checkout')
-    if os.environ.get('BF_LIVEHTML_MIHR_PARTITION') != '1':
-        raise SystemExit('Set BF_LIVEHTML_MIHR_PARTITION=1: this checks the per-document fallback')
     opts.out.mkdir(parents=True, exist_ok=True)
     (opts.out / 'private').mkdir(exist_ok=True)
     tool = Interrupt(opts)

@@ -29,7 +29,7 @@ root = repo / "build-resource-preview-independent"
 assert (root / ".resource-only-v1").is_file()
 logfile = repo.parent / f"matrix-{suite}.log"
 po = repo / "locale/vi/LC_MESSAGES/blender_manual.po"
-env = {**os.environ, "BF_SHARED_STAGE6": "1"}
+env = {**os.environ, "BF_MANAGED_BUILD": "1"}
 launcher = [sys.executable, "tools/launcher.py"]
 originals = {}
 failures = []

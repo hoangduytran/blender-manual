@@ -17,7 +17,7 @@ from sphinx.search import js_index
 
 from common.constants import (
     MO_SUFFIX, MS_PER_SECOND,
-    ENV_FLAG_ON, ENV_MIHR_DOM, ENV_MIHR_PARTITION, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL,
+    ENV_FLAG_ON, ENV_MIHR_DOM, ENV_SERVING_SOCKET, MAX_MIHR_DOCUMENTS, MAX_MIHR_POOL,
 )
 from common.durability import FileVersion, previous_version, publish_staged, stage_file, sync_directory
 from common.serving_control import ServingOperation, serving_call
@@ -88,7 +88,8 @@ _PATCHES = 'patches'
 def partition_possible(endpoint: str | None, single_early_page: bool) -> bool:
     """Whether this generation may be split between MIHR and native Sphinx (decision 3).
 
-    It needs the switch, a serving process to hide the eligible pages until
+    Partition is mandatory (decision 3; its switch was retired in CP8 C5c). It
+    needs a serving process to hide the eligible pages until
     native Sphinx finishes, and the native index (the singleton early path
     has none, so the refused pages' search terms could not be left
     untouched). With the authoritative Git environment (increment 3) the
@@ -97,7 +98,7 @@ def partition_possible(endpoint: str | None, single_early_page: bool) -> bool:
     that pin for the refused pages, as for any native render. When it is not possible, the first refusal declines the generation
     before any further page is bound or prepared (no wasted work).
     """
-    return bool(endpoint and not single_early_page and os.environ.get(ENV_MIHR_PARTITION) == ENV_FLAG_ON)
+    return bool(endpoint and not single_early_page)
 
 
 def write_partition(directory: Path, ticket: RenderTicket) -> None:

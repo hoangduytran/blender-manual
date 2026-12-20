@@ -353,7 +353,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
 
     *out_path* must be exactly the configured output (absolute, not a symbolic
     link, not resolved elsewhere), otherwise :class:`ValueError` is raised.
-    For a managed build root (marker present) or a one-shot build, the managed
+    For a managed build root (marker present) or a managed build (``BF_MANAGED_BUILD``), the managed
     root is validated first. For a managed root, RST locations whose sources
     are no longer in the heading map are dropped (checked ownership, see
     :func:`~search.heading_cache.build_live_sections`).
@@ -396,7 +396,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
     marker = config.build_root / MARKER
     managed = marker.exists() or marker.is_symlink()
     options = ManagedBuildOptions.from_environment(os.environ)
-    if managed or options.one_shot:
+    if managed or options.managed:
         managed_root(config.project_root, config.build_root)
     ownership_version = CHECKED_OWNERSHIP_VERSION if managed else UNCHECKED_OWNERSHIP_VERSION
     path = receipt.receipt_path(cfg)

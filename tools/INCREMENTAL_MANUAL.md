@@ -54,11 +54,10 @@ native tests.
 ```bash
 cd "$BLENDER_DOC_EN" || exit 1
 BF_MANAGED_BUILD=1 python tools/launcher.py build --build-root build-managed --langs en,vi --local
-BF_SHARED_STAGE5D=1 python tools/launcher.py resources --lang vi --local
-BF_SHARED_STAGE5D=1 python tools/launcher.py build --langs en,vi --local
-BF_SHARED_STAGE6=1 python tools/launcher.py livehtml --lang vi --local
-BF_SHARED_STAGE6=1 python tools/launcher.py liveall --langs en,vi --local
-BF_SHARED_STAGE6=1 python tools/launcher.py stop
+BF_MANAGED_BUILD=1 python tools/launcher.py resources --build-root build-managed --lang vi --local
+BF_MANAGED_BUILD=1 python tools/launcher.py livehtml --build-root build-managed --lang vi --local
+BF_MANAGED_BUILD=1 python tools/launcher.py liveall --build-root build-managed --langs en,vi --local
+BF_MANAGED_BUILD=1 python tools/launcher.py stop --build-root build-managed
 ```
 
 Use `build` for one-shot HTML and search output, `livehtml` for one language,
@@ -66,8 +65,9 @@ and `liveall` for the selected languages. Start one live command per checkout.
 `--port` selects the local HTTP port, `--no-open` suppresses browser launch and
 `--jobs` sets Sphinx parallelism. `--local` disables online intersphinx refresh
 and enables verified warm startup. `BF_MANAGED_BUILD=1` selects the managed
-producer for one-shot and live commands. The old `BF_SHARED_STAGE5D` and
-`BF_SHARED_STAGE6` flags remain available. Live mode requires
+producer for one-shot and live commands; it is the only switch that selects it
+(the old `BF_SHARED_STAGE5D` and `BF_SHARED_STAGE6` flags were retired in CP8 C5c
+and are ignored). Live mode requires
 `BF_NO_TOUCH_RST=1`, which is the default.
 
 For a staged rollout, build into a new sibling output such as `build-managed`
@@ -119,8 +119,8 @@ dependencies outside the direct document list.
 ## Development and testing
 
 The shared resource launcher is an opt-in path on the feature branch.
-Use `BF_SHARED_STAGE5D=1` for a managed one-shot build and
-`BF_SHARED_STAGE6=1` for the live coordinator.
+Use `BF_MANAGED_BUILD=1` for a managed one-shot build and for the live
+coordinator.
 
 ### Utility entry points
 

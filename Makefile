@@ -217,7 +217,7 @@ stop:
 snapshot:
 	@$(LAUNCHER) snapshot $(LAUNCHER_ARGS)
 
-# BF_SHARED_STAGE6=1 enables the independent live coordinator for
+# BF_MANAGED_BUILD=1 enables the managed live coordinator for
 # livehtml/liveall/stop. Without it, existing targets behave as before.
 .PHONY: resources
 resources:

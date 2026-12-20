@@ -83,6 +83,7 @@ from common.constants import (  # type: ignore[import-not-found]
     ENV_FLAG_ON,
     ENV_LANGUAGES,
     ENV_LIVE,
+    ENV_LIVEHTML_MIHR,
     ENV_MIHR_PROFILE,
     ENV_NO_INTERSPHINX,
     ENV_NO_TOUCH_RST,
@@ -155,8 +156,6 @@ class BuildSwitchEnv(StrEnum):
     """Environment switches interpreted only by the resolvers of this module."""
 
     MANAGED_BUILD = "BF_MANAGED_BUILD"
-    SHARED_STAGE6 = "BF_SHARED_STAGE6"
-    SHARED_STAGE5D = "BF_SHARED_STAGE5D"
     LIVEHTML_FAST = "BF_LIVEHTML_FAST"
     LIVEHTML_BACKGROUND_SEARCH = "BF_LIVEHTML_BACKGROUND_SEARCH"
     ENVIRONMENT_GIT = "BF_LIVEHTML_ENVIRONMENT_GIT"
@@ -643,30 +642,51 @@ def normalize_languages(
 # Option groups
 # ---------------------------------------------------------------------------
 
+# Server options a managed live session refuses: each could stop or replace a listener it does not own.
+DESTRUCTIVE_SERVER_OPTIONS = frozenset({'--kill', '--restart', '--resume', '--reload'})
+
+
 @dataclass(frozen=True, slots=True)
 class ManagedBuildOptions:
-    """Runtime switches that do not change the serialized Sphinx configuration."""
+    """The managed build mode, resolved once from the environment (CP8 C5c).
+
+    ``managed`` is ``BF_MANAGED_BUILD=1``: the managed producer for one-shot and live commands.
+    ``mihr`` is ``BF_LIVEHTML_MIHR=1`` under a managed build: the MIHR LiveHTML lane. A process
+    resolving the same environment gets the same options. The other fields are runtime switches
+    that do not change the serialized Sphinx configuration.
+    """
 
     managed: bool
-    live: bool
-    one_shot: bool
+    mihr: bool
     fast: bool
     background_search: bool
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str]) -> "ManagedBuildOptions":
-        def is_on(switch: BuildSwitchEnv) -> bool:
+        def is_on(switch: str) -> bool:
             return environ.get(switch) == ENV_FLAG_ON
 
         managed = is_on(BuildSwitchEnv.MANAGED_BUILD)
-        live = managed or is_on(BuildSwitchEnv.SHARED_STAGE6)
         return cls(
             managed=managed,
-            live=live,
-            one_shot=live or is_on(BuildSwitchEnv.SHARED_STAGE5D),
+            mihr=managed and is_on(ENV_LIVEHTML_MIHR),
             fast=is_on(BuildSwitchEnv.LIVEHTML_FAST),
             background_search=is_on(BuildSwitchEnv.LIVEHTML_BACKGROUND_SEARCH),
         )
+
+    def validate(self, config: "MultiLanguageBuildConfig") -> None:
+        """Refuse a configuration a managed live session cannot run, before anything is opened.
+
+        :raises ValueError: in this order: destructive server options
+            (:data:`DESTRUCTIVE_SERVER_OPTIONS`); private environment Git
+            without a managed build; authoritative environment Git without MIHR.
+        """
+        if any(option in DESTRUCTIVE_SERVER_OPTIONS for option in config.server.extra_serve_opts):
+            raise ValueError('Destructive server options not allowed in live coordinator')
+        if config.environment_git and not self.managed:
+            raise ValueError('Private environment Git requires managed LiveHTML')
+        if config.environment_git_authoritative and not self.mihr:
+            raise ValueError('Authoritative environment Git requires managed MIHR')
 
 
 @dataclass(frozen=True, slots=True)

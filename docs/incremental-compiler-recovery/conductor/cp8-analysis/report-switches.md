@@ -129,6 +129,10 @@ Retired switches (production must not read them): BF_LIVEHTML_MIHR_{FRAGMENT,AUT
 
 Retired switches (production must not read them): BF_LIVEHTML_MIHR_MARKERS
 
+Retired switches (production must not read them): BF_SHARED_STAGE{5D,6}, BF_LIVEHTML_MIHR_PARTITION
+
+- CP8 C5c, M4-a (owner Q1 15:04; Conductor ruling D1): `ManagedBuildOptions` in `common.build_config` is the one resolver of the managed mode (`managed`, `mihr`) and its `validate(config)` holds the configuration refusals `run_live` made (destructive server options, environment Git without a managed build, authoritative environment Git without MIHR). F2: the aliases `BF_SHARED_STAGE5D`/`BF_SHARED_STAGE6` are retired; `BF_MANAGED_BUILD` alone selects the managed one-shot and live producer, and the aliases are ignored if set. F6: `BF_LIVEHTML_MIHR_PARTITION` is retired; the per-document fallback is mandatory (decision 3) wherever it is structurally possible (a serving process, not the singleton early page). Rows above that name these switches are history.
+
 - CP8 C3f (owner 01:23) retired the paragraph table and its switch `BF_LIVEHTML_MIHR_MARKERS`: markers are MIHR's only element locator, `BF_LIVEHTML_MIHR` its only control, and `MAX_MIHR_DOCUMENTS` (64) its one document limit (`MAX_MIHR_DOCUMENTS_MARKERS` and `mihr_document_limit()` went). Rows and findings below that name the switch are history. Migration: the variable is ignored; to turn in-place updates off, unset `BF_LIVEHTML_MIHR`. Saves of 13 to 64 pages, which went straight to a parallel native render under the old default limit of 12, now take the MIHR lane, which renders with one job (`SINGLE_JOB`): live, 47 pages took about 1.75 s; if MIHR refuses such a save, its native fallback is serial, about 11.5 s against about 7.3 s in parallel for 47 pages (P39). **Known limitation** (owner 04:01, option c): the serial fallback keeps its durable proof; no parallel proof mechanism is added in CP8.
 
 - Left for C5 (Conductor decision Q1): SYNC_FIND, DOM and INCREMENTAL_RECOVERY, which are serving and recovery features, not lane selectors; and FAST (below).

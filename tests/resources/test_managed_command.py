@@ -249,7 +249,7 @@ class IntegrationTests(unittest.TestCase):
             def run_live(args, config, module):
                 seen['build_root'] = args.build_root
                 return 0
-            options = NS(live=True, one_shot=False, managed=True)
+            options = NS(managed=True, mihr=False)
             with patch.object(launcher, 'PROJECT_ROOT', repo), \
                  patch.object(launcher.ManagedBuildOptions, 'from_environment', return_value=options), \
                  patch.object(launcher, 'resolve', return_value=NS()), \

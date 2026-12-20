@@ -225,8 +225,8 @@ of them are verified against the full current compiler ticket. Managed Find
 publishes through its own acknowledgement. HTTP readers can observe different
 revisions of individual pages during the brief publication loop. An
 unproved occurrence, untrusted dependency or mismatched output takes native
-processing for the complete generation (or, with `BF_LIVEHTML_MIHR_PARTITION=1`
-and a serving socket, for the refused pages only). Keep the pending receipt
+processing for the complete generation (or, with a serving socket, for the
+refused pages only: the per-document fallback is always on). Keep the pending receipt
 and build root in place if a publication was interrupted.
 
 Run the isolated native parity and recovery tests with the project's

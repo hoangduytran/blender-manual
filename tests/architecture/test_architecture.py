@@ -428,6 +428,17 @@ RETIRED_SYMBOLS = {
     # compiled on every call and replaced only when its bytes change.
     '_source_changed_ns': Entry(T + 'sphinx_ui', _RETIRED,
                                 'CP8 D-1: mtime reuse of sphinx.mo retired; always compile, replace on byte change'),
+    # CP8 C5c (M4-a): the managed mode is resolved once by common.build_config.ManagedBuildOptions; the stage
+    # aliases of BF_MANAGED_BUILD and the partition switch are retired (their names are on check g's list too).
+    # Qualified: SHARED_STAGE* are also Sphinx tag members (translations.sphinx_ui), one_shot is generic.
+    **{f'common.build_config::{name}': Entry('common.build_config', _RETIRED, 'CP8 C5c: BF_MANAGED_BUILD alone '
+                                             'selects the managed producer (ManagedBuildOptions.managed)')
+       for name in ('SHARED_STAGE5D', 'SHARED_STAGE6', 'one_shot')},
+    'ENV_MIHR_PARTITION': Entry('common.constants', _RETIRED, 'CP8 C5c: the per-document fallback is mandatory '
+                                '(decision 3); mihr_multi_render.partition_possible keeps its structural terms'),
+    'livehtml.watcher::DESTRUCTIVE_SERVER_OPTIONS': Entry(
+        'livehtml.watcher', _RETIRED, 'CP8 C5c: common.build_config.DESTRUCTIVE_SERVER_OPTIONS, checked by '
+        'ManagedBuildOptions.validate'),
     # CP8 D-2 (review D2-7): one owner of the Find time bound, search.index_searcher.REGEX_TIMEOUT_SECONDS.
     'search.resident_index::_REGEX_TIMEOUT': Entry('search.resident_index', _RETIRED,
                                                    'CP8 D-2: search.index_searcher.REGEX_TIMEOUT_SECONDS'),
@@ -464,7 +475,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 80
+RETIRED_SYMBOLS_FLOOR = 85
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -2182,6 +2193,15 @@ class NegativeControls(unittest.TestCase):
         graph = self._tree({'tools/translations/mihr_reconciliation.py':
                             "+\n\ndef _planted():\n    return 'BF_LIVEHTML_MIHR_MULTIDOC'\n"}, real=True)
         self.assertTrue(any('BF_LIVEHTML_MIHR_MULTIDOC' in p and 'retired' in p for p in switch_violations(graph)))
+
+    def test_g_the_c5c_managed_mode_switches_are_retired(self):
+        """CP8 C5c (M4-a): the stage aliases and the partition switch are listed as retired in the real inventory."""
+        names = {'BF_SHARED_STAGE5D', 'BF_SHARED_STAGE6', 'BF_LIVEHTML_MIHR_PARTITION'}
+        self.assertLessEqual(names, retired_switches(ROOT))
+        self.assertFalse(names & documented_switches(ROOT))
+        graph = self._tree({'tools/common/build_config.py': "+\n\ndef _planted():\n    return 'BF_SHARED_STAGE6'\n"},
+                           real=True)
+        self.assertTrue(any('BF_SHARED_STAGE6' in p and 'retired' in p for p in switch_violations(graph)))
 
     def test_h_a_retired_symbol_reintroduced_fails(self):
         """RET-2: a definition, an import, an attribute and a pattern match of a retired name each fail."""

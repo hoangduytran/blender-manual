@@ -174,9 +174,6 @@ ENV_LIVEHTML_MIHR: str = "BF_LIVEHTML_MIHR"
 ENV_MIHR_PROFILE: str = "BF_LIVEHTML_MIHR_PROFILE"
 ENV_MIHR_DOM: str = "BF_LIVEHTML_MIHR_DOM"
 ENV_MIHR_SYNC_FIND: str = "BF_LIVEHTML_MIHR_SYNC_FIND"
-# Per-document fallback (decision 3): MIHR publishes the eligible pages of a
-# generation and native Sphinx renders the refused ones, shown together.
-ENV_MIHR_PARTITION: str = "BF_LIVEHTML_MIHR_PARTITION"
 ENV_PARALLEL_LANGUAGES: str = "BF_LIVEHTML_PARALLEL_LANGUAGES"
 # English RST input adapter (owner 16:33 UTC): a writer's paragraph-text
 # edit published from a warm English Sphinx (ENGLISH-RST.md). Off until qualified.

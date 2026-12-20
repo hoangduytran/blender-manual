@@ -568,14 +568,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     from resources.prepared_tree import session
     try:
         managed_options = ManagedBuildOptions.from_environment(os.environ)
-        if managed_options.one_shot or args.command == LauncherCommand.RESOURCES:
+        if managed_options.managed or args.command == LauncherCommand.RESOURCES:
             requested = args.build_root or os.environ.get(ENV_BUILD_ROOT)
             is_default_root = requested in (DEFAULT_BUILD_ROOT, str(PROJECT_ROOT / DEFAULT_BUILD_ROOT))
             if not managed_options.managed and is_default_root:
                 requested = None
             args.build_root = requested
-        managed_live = managed_options.live and args.command in LIVE
-        managed_one_shot = not managed_live and select(args, PROJECT_ROOT, managed_options.one_shot)
+        managed_live = managed_options.managed and args.command in LIVE
+        managed_one_shot = not managed_live and select(args, PROJECT_ROOT, managed_options.managed)
         if managed_live:
             # A live session prepares its own resources: its build root is selected as for
             # ``resources`` (always managed), and only the resolved root is kept.
