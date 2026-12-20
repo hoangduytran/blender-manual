@@ -155,20 +155,36 @@ not a source message.
   `repeatable_builder` reports env_version 6. Measured in C4p-4 on the
   Reduced Manual (evidence `cp8-analysis/c4/c4p4/`): every language re-reads
   56 of 56 documents once (one-shot build ≈ 12 s for en, vi and fr; a
-  LiveHTML start ≈ 12.5–13 s longer than a warm start), in both directions
-  (upgrade and rollback). Older receipt pins stay in environment Git; the
+  LiveHTML start of 16.2–16.8 s, which is 12.4–13.0 s longer than the
+  3.81 s warm restart and 9.3–9.9 s longer than the other measured
+  restart, 6.92 s; n = 1 per case), in both directions (upgrade and
+  rollback). Older receipt pins stay in environment Git; the
   prewarmed and English renderers refuse them at start
   (`BuildEnvironmentError`), and native recovery materializes them and lets
-  Sphinx discard them. Retention is by count only (the newest 64 pin refs
-  per language), never by version.
-  **Pending generation over an older pin (fixed in C4p-4b):** a generation
-  still pending when LiveHTML first starts on the new version, over an older
-  receipt pin, used to fail its durable render (the fresh environment cannot
-  prove MIHR document state) and stop the start. Now the render records that
-  Sphinx discarded the materialized environment
-  (`render_acknowledgement.mark_seed_discarded`) and `run_sphinx`
-  acknowledges the generation natively, for any environment-version change.
-  Test: `tests/translations/test_mihr_older_env_version_pins.py`.
+  Sphinx discard them. LiveHTML startup deletes no completed receipt pin
+  (owner 2026-12-19 23:25; the former 64-pin window is withdrawn); it only
+  repacks and removes temporary pack files. Retention policy is a C5 item.
+  **Recovery seed not used (C4p-4b, corrected in C4p-4c after review-c4p4
+  S1–S3):** a generation still pending when LiveHTML first starts on the new
+  version, over an older receipt pin, used to fail its durable render (a
+  fresh environment cannot prove MIHR document state) and stop the start.
+  Now, whenever Sphinx does not use the environment native recovery
+  materialized, for any reason (an older environment version, a moved source
+  directory, an unpickling error, the recovery guard refusing a pickle that
+  is no longer the verified one, a missing file), the render stops before
+  reading anything (`render_acknowledgement.stop_if_seed_discarded`) and
+  `run_sphinx` runs the fresh native build that `prepare_native` selects for
+  an unusable pin: `-E -a`, every page, without filenames, the durable proof,
+  tracked documents or source events; the generation is then acknowledged
+  natively. Its log line names the reason
+  (`MIHR Git environment of <lang> not used (<reason>); rendering a fresh
+  native build`), recorded by `environment_authority.guard_sphinx`: either
+  "Sphinx discarded it: <error>" or "the native recovery guard refused it".
+  A valid seed keeps its durable MIHR recovery. The integrity checks of the
+  seed (`verify_authoritative`, `materialize`, the guard) are unchanged.
+  Tests: `tests/translations/test_mihr_older_env_version_pins.py` (every page
+  compared byte for byte with an independent `-E -a` build, including a
+  targeted render's untargeted pages, for the discarded and the valid seed).
 
 **English stored once (requirement 15).** The English file of a document has
 the same bytes in every language, so the languages' environment commits name

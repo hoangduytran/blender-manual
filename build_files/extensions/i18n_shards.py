@@ -272,12 +272,15 @@ def _start_render(app):
     Under the compiler's render lock it writes the pending ticket and limits
     Sphinx to the ticket's documents. A durable render (``MIHR_DURABLE_RENDER``)
     gets a :class:`MultiDocumentProof` for its documents, whatever their number:
-    the one MIHR proof, unless native recovery's seeded environment was
-    discarded by Sphinx (``render_acknowledgement.mark_seed_discarded``). A one-document ticket writes its page before the pages
+    the one MIHR proof. A one-document ticket writes its page before the pages
     Sphinx selects because of it when the render is durable or the coordinator
-    asked for the translated page first (``PRIORITIZE_TRANSLATED_PAGE``).
+    asked for the translated page first (``PRIORITIZE_TRANSLATED_PAGE``). A
+    native recovery render whose seeded environment Sphinx did not use stops
+    first (``render_acknowledgement.stop_if_seed_discarded``).
 
     Raises:
+        SystemExit: the native recovery seed was not used; the coordinator then
+            runs the fresh native build.
         RuntimeError: the builder is not a translated HTML builder, a
             prewarmed render finds the PO changed since its compilation, or
             :class:`MultiDocumentProof` refuses the durable render (an invalid
@@ -292,9 +295,8 @@ def _start_render(app):
     from common.build_config import MultiLanguageBuildConfig
     from common.constants import ENV_BUILD_CONFIG
     from translations.pending_invalidations import render_lock, render_snapshot_locked
-    from translations.environment_authority import NATIVE_SEED  # type: ignore[import-not-found]
     from translations.render_acknowledgement import (
-        MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, mark_seed_discarded,
+        MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, stop_if_seed_discarded,
         write_ticket,
     )
     from translations.smart_mo_compile import ShardRunConfig
@@ -305,6 +307,7 @@ def _start_render(app):
     is_translated_html = app.builder.name == HTML_BUILDER_NAME and _is_translated(app)
     if not is_translated_html:
         raise RuntimeError("Render acknowledgement requires a translated HTML builder")
+    stop_if_seed_discarded(app, directory)
     cfg = ShardRunConfig.from_build_config(config, app.config.language)
     with ExitStack() as stack:
         stack.enter_context(render_lock(cfg))
@@ -319,15 +322,7 @@ def _start_render(app):
         write_ticket(directory, ticket)
         setattr(app, RenderAppAttr.DOCUMENTS.value, ticket.documents)
         multi = None
-        # Native recovery seeded this render with a materialized environment
-        # that Sphinx discarded (an older environment version, for one): the
-        # fresh environment learns each document's dependencies only by
-        # reading it, so it cannot prove MIHR document state. Say so to the
-        # coordinator, which then acknowledges the generation natively.
-        is_seed_discarded = bool(os.environ.get(NATIVE_SEED)) and app.fresh_env_used
-        if is_seed_discarded:
-            mark_seed_discarded(directory)
-        if _env_flag(MIHR_DURABLE_RENDER) and not is_seed_discarded:
+        if _env_flag(MIHR_DURABLE_RENDER):
             from translations.mihr_multi_proof import MultiDocumentProof
 
             multi = MultiDocumentProof(app, cfg, directory, ticket, (receipt, ticket))

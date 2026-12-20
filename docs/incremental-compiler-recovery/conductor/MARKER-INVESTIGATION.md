@@ -334,8 +334,12 @@ decision exactly.
 `reading_hints.json`, so native HTML has no annotation for MIHR to match;
 REPEAT equality is still enforced by `repeat_unchanged`. C4p-4 measured the
 gain on the Reduced Manual: 174 vi and 13 fr messages became eligible on the
-marker path, and every counted save of them now publishes through MIHR
-(`cp8-analysis/c4/c4p4/`).
+marker path. The publications were measured on the oracle harness's subset
+of them, vi 119 of the 174 (27 pages) and fr 7 of the 13 (2 pages), with two
+counted saves per language, each editing all of the language's subset: before
+C4p-3 both saves of each language rendered natively, after it both published
+through MIHR, with identical oracle output. The other eligible messages were
+not driven (`cp8-analysis/c4/c4p4/`).
 
 Terms in practice: almost every term is a REPEAT message (short label). Its
 REPEAT records change with the translation, so the existing REPEAT check

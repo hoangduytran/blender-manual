@@ -36,9 +36,17 @@ Review: `audits/review-cp8-c4p3.md` (accept; S3 asked for this record). Qualifie
 ## 3. Recovery compatibility kept
 
 - Sphinx's environment version check (env_version 6) and the unpickling fallbacks.
-- Older receipt and completed pins and their commits in environment Git (count-based retention only).
-- **Fixed in C4p-4b (was the C4p-4 finding):** a generation pending at the first LiveHTML start over an older
-  receipt pin failed the durable native render (proof unavailable on a fresh environment, twice), and the start
-  exited. A render whose materialized environment Sphinx discards now records it
-  (`render_acknowledgement.mark_seed_discarded`, written by `i18n_shards._start_render`), and `run_sphinx`
-  acknowledges natively. Test: `test_a_pending_generation_over_an_older_pin_is_acknowledged_natively`.
+- Older receipt and completed pins and their commits in environment Git. LiveHTML startup deletes no completed
+  receipt pin (owner 2026-12-19 23:25; the former 64-pin window is withdrawn in 202ff3c7a); retention policy is a
+  C5 item.
+- **Fixed in C4p-4b, corrected in C4p-4c (was the C4p-4 finding; review-c4p4 S1–S3):** a generation pending at
+  the first LiveHTML start over an older receipt pin failed the durable native render (proof unavailable on a
+  fresh environment, twice), and the start exited. C4p-4b acknowledged it natively but left a targeted render's
+  other pages unwritten (S1). Now a render whose materialized seed Sphinx does not use, for any reason, stops at
+  `builder-inited` (`render_acknowledgement.stop_if_seed_discarded`, called by `i18n_shards._start_render`), and
+  `run_sphinx` runs the same fresh native build as `prepare_native`'s fresh branch (`_fresh_native_build`), then
+  acknowledges natively; `environment_authority.guard_sphinx` records the reason. Retired:
+  `mark_seed_discarded` and C4p-4b's native acknowledgement of the seeded render, and the
+  `i18n_shards → environment_authority` import. Tests in `test_mihr_older_env_version_pins.py`: the pending
+  generation, the targeted render over a discarded seed, the valid seed staying durable, the guard's refusal
+  (whole pages compared byte for byte with an independent `-E -a` build).

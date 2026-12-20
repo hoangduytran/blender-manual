@@ -22,7 +22,7 @@ from translations.environment_git import for_language
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_reconciliation import ReconciliationError
 from translations.pending_invalidations import FRAGMENT_BASE, ticket
-from translations.render_acknowledgement import MIHR_DURABLE_RENDER, run_sphinx
+from translations.render_acknowledgement import MIHR_DURABLE_RENDER, SEED_DISCARDED_STATUS, run_sphinx
 
 
 _WORKER = '''
@@ -166,25 +166,40 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         assert result is not None
         return result
 
-    def render(self, mode=None, *, status=0, durable=True, with_ticket=True, before_ack=None):
+    def render(self, mode=None, *, status=0, durable=True, with_ticket=True, before_ack=None, documents=(),
+               before_child=None):
+        """Render vi through run_sphinx (or the MIHR worker *mode*), as the watcher does.
+
+        *documents* target a native render (the watcher's filenames for a page edit);
+        *before_child* runs with each child's environment before the child starts.
+        """
         env = build_commands.child_environment(self.config, 'vi')
         if durable:
             env[MIHR_DURABLE_RENDER] = '1'
+        filenames = [str(self.src / f'{doc}.rst') for doc in documents]
         if mode is None:
-            argv = build_commands.sphinx_build_argv(self.config, 'vi', jobs='1')
+            argv = build_commands.sphinx_build_argv(self.config, 'vi', jobs='1', filenames=filenames)
             argv[:1] = [sys.executable, '-m', 'sphinx']
         else:
             argv = [sys.executable, '-B', '-c', _WORKER, mode]
 
+        self.log = ''
+
         def run(command, environment, *, check=False):
+            if before_child is not None:
+                before_child(environment)
             process = subprocess.run(command, env=environment, capture_output=True, text=True)
-            self.log = process.stdout + process.stderr
-            assert process.returncode == status, self.log
+            self.log += process.stdout + process.stderr
+            # A native recovery whose seed Sphinx did not use stops before
+            # reading; run_sphinx then runs the fresh native build.
+            is_stopped_recovery = (process.returncode == SEED_DISCARDED_STATUS
+                                   and authority.NATIVE_SEED in environment)
+            assert is_stopped_recovery or process.returncode == status, self.log
             return process.returncode
 
         if with_ticket:
             return run_sphinx(self.config, 'vi', argv, env, run, require_complete=True, before_ack=before_ack,
-                              prewarmed=mode is not None and mode.startswith('git-'))
+                              prewarmed=mode is not None and mode.startswith('git-'), filenames=filenames)
         return run(argv, env)
 
     def artifacts(self):

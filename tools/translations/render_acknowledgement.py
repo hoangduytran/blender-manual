@@ -5,6 +5,7 @@ from enum import StrEnum
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import os
 from typing import TYPE_CHECKING
 
 from common.constants import ENV_FLAG_ON, FILE_ENCODING, HTML_BUILDER_NAME
@@ -26,9 +27,18 @@ PARTIAL_RENDER_STATUS = 75
 TICKET_FILENAME = "ticket.json"
 # Suffix of a proof file recording a retired (removed) document of the ticket.
 RETIRED_PROOF_SUFFIX = ".retired"
-# File of the render proof directory written when Sphinx discarded the
-# environment native recovery seeded it with (``mark_seed_discarded``).
+# Exit status of a native recovery render that stopped before reading because
+# Sphinx did not use the environment recovery seeded it with
+# (``stop_if_seed_discarded``); ``run_sphinx`` then runs the fresh native build.
+SEED_DISCARDED_STATUS = 76
+# File of the render proof directory that holds why the seed was not used.
 SEED_DISCARDED_FILENAME = "seed-discarded"
+# Reason recorded when the guard gave none (no guard installed, the
+# environment file missing, or ``-E``).
+FRESH_ENVIRONMENT_REASON = "Sphinx created a fresh environment"
+# Renders of one run_sphinx call: the requested render and, when Sphinx did
+# not use the recovery seed, the fresh native build (which has no seed).
+_RENDER_ATTEMPTS = 2
 # Sphinx options of a native render that rebuilds the whole environment.
 FULL_REBUILD_OPTIONS = ('-E', '-a')
 
@@ -62,7 +72,6 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
     cfg = ShardRunConfig.from_build_config(config, code)
     recovering = not prewarmed and authority.needs_native_preparation(cfg)
     if recovering:
-        from common.build_commands import ENV_TRACKED_DOCUMENTS, ENV_SOURCE_EVENTS
         from translations.pending_invalidations import ticket as current_ticket
 
         before = set(current_ticket(cfg).documents)
@@ -79,56 +88,76 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
         if verified:
             env[authority.NATIVE_SEED] = verified
         else:
-            # A fresh environment knows no document's dependencies before it
-            # reads them, so it cannot prove MIHR document state; it renders
-            # every page and acknowledges natively.
-            env.pop(MIHR_DURABLE_RENDER, None)
-            env.pop(authority.NATIVE_SEED, None)
-            env.pop(ENV_TRACKED_DOCUMENTS, None)
-            env.pop(ENV_SOURCE_EVENTS, None)
-            argv = [arg for arg in argv if arg not in filenames] + list(FULL_REBUILD_OPTIONS)
+            argv, env = _fresh_native_build(argv, env, filenames)
 
-    with TemporaryDirectory(prefix="manual-render-proof-") as temporary:
-        directory = Path(temporary)
-        profile = RenderProfile(directory)
-        status = run(argv, {**env, RENDER_PROOF_ENV: temporary}, check=False)
-        # A recovery whose materialized environment Sphinx discarded (for any
-        # reason, such as an older environment version) read every page into
-        # a fresh environment, which cannot prove MIHR document state; like a
-        # recovery that selected a fresh build, it acknowledges natively.
-        is_seed_discarded = recovering and (directory / SEED_DISCARDED_FILENAME).is_file()
-        if is_seed_discarded:
-            print(f'MIHR Git environment of {code} discarded by Sphinx; acknowledged natively', flush=True)
-        is_durable_render = env.get(MIHR_DURABLE_RENDER) == ENV_FLAG_ON and not is_seed_discarded
-        is_partial_render = status == PARTIAL_RENDER_STATUS
-        if is_partial_render and is_durable_render and not recovering:
-            acknowledge_partition(cfg, directory, code, profile)
-        if status:
-            return status
-        if before_ack is not None:
-            before_ack()
-        receipt = directory / TICKET_FILENAME
-        if not receipt.is_file():
-            raise RuntimeError("Translated Sphinx build returned without a render ticket")
-        ticket = RenderTicket(**json.loads(receipt.read_text(encoding=FILE_ENCODING)))
-        ticket = replace(ticket, documents=tuple(ticket.documents))
-        completed = [doc for index, doc in enumerate(ticket.documents) if _has_render_proof(directory, index)]
-        left_documents_pending = len(completed) != len(ticket.documents)
-        if require_complete and left_documents_pending:
-            raise RuntimeError("Translated Sphinx build left requested documents pending")
-        with profile.span(ReceiptPhase.DURABLE_RECEIPT, generation=ticket.generation, language=code):
-            if is_durable_render:
-                from translations.mihr_multi_proof import acknowledge_reconciled
+    for _attempt in range(_RENDER_ATTEMPTS):
+        with TemporaryDirectory(prefix="manual-render-proof-") as temporary:
+            directory = Path(temporary)
+            profile = RenderProfile(directory)
+            status = run(argv, {**env, RENDER_PROOF_ENV: temporary}, check=False)
+            marker = directory / SEED_DISCARDED_FILENAME
+            is_seed_discarded = (authority.NATIVE_SEED in env and status == SEED_DISCARDED_STATUS
+                                 and marker.is_file())
+            if is_seed_discarded:
+                # Sphinx did not use the materialized seed and the render
+                # stopped before reading anything: render the fresh native
+                # build, exactly as when prepare_native selects one.
+                reason = marker.read_text(encoding=FILE_ENCODING)
+                print(f'MIHR Git environment of {code} not used ({reason}); rendering a fresh native build',
+                      flush=True)
+                argv, env = _fresh_native_build(argv, env, filenames)
+                continue
+            is_durable_render = env.get(MIHR_DURABLE_RENDER) == ENV_FLAG_ON
+            is_partial_render = status == PARTIAL_RENDER_STATUS
+            if is_partial_render and is_durable_render and not recovering:
+                acknowledge_partition(cfg, directory, code, profile)
+            if status:
+                return status
+            if before_ack is not None:
+                before_ack()
+            receipt = directory / TICKET_FILENAME
+            if not receipt.is_file():
+                raise RuntimeError("Translated Sphinx build returned without a render ticket")
+            ticket = RenderTicket(**json.loads(receipt.read_text(encoding=FILE_ENCODING)))
+            ticket = replace(ticket, documents=tuple(ticket.documents))
+            completed = [doc for index, doc in enumerate(ticket.documents) if _has_render_proof(directory, index)]
+            left_documents_pending = len(completed) != len(ticket.documents)
+            if require_complete and left_documents_pending:
+                raise RuntimeError("Translated Sphinx build left requested documents pending")
+            with profile.span(ReceiptPhase.DURABLE_RECEIPT, generation=ticket.generation, language=code):
+                if is_durable_render:
+                    from translations.mihr_multi_proof import acknowledge_reconciled
 
-                acknowledge_reconciled(cfg, directory, ticket, completed, native_environment=recovering)
-                print(f'MIHR durable document state acknowledged {code} generation {ticket.generation}', flush=True)
-            elif completed or recovering:
-                acknowledge(cfg, ticket, completed, success=True, native_environment=recovering)
-            if recovering:
-                guard_retired = authority.retire_native_guard(cfg)
-                if not guard_retired:
-                    raise RuntimeError('Native recovery did not acknowledge the complete environment')
-        return 0
+                    acknowledge_reconciled(cfg, directory, ticket, completed, native_environment=recovering)
+                    print(f'MIHR durable document state acknowledged {code} generation {ticket.generation}',
+                          flush=True)
+                elif completed or recovering:
+                    acknowledge(cfg, ticket, completed, success=True, native_environment=recovering)
+                if recovering:
+                    guard_retired = authority.retire_native_guard(cfg)
+                    if not guard_retired:
+                        raise RuntimeError('Native recovery did not acknowledge the complete environment')
+            return 0
+    raise RuntimeError('The fresh native build of a recovery stopped as if it had a seed')
+
+
+def _fresh_native_build(argv, env, filenames):
+    """Return the argv and environment of a native recovery that rebuilds the environment.
+
+    A fresh environment knows no document's dependencies before it reads
+    them, so it cannot prove MIHR document state: the render reads and writes
+    every page (``FULL_REBUILD_OPTIONS``, without *filenames*), without the
+    durable proof, the seed, tracked documents or source events, and the
+    generation is acknowledged natively. Used when ``prepare_native`` selects a
+    fresh build and when Sphinx did not use the seed it materialized.
+    """
+    from common.build_commands import ENV_TRACKED_DOCUMENTS, ENV_SOURCE_EVENTS
+    from translations.environment_authority import NATIVE_SEED
+
+    dropped = {MIHR_DURABLE_RENDER, NATIVE_SEED, ENV_TRACKED_DOCUMENTS, ENV_SOURCE_EVENTS}
+    fresh_env = {name: value for name, value in env.items() if name not in dropped}
+    fresh_argv = [arg for arg in argv if arg not in filenames] + list(FULL_REBUILD_OPTIONS)
+    return fresh_argv, fresh_env
 
 
 def acknowledge_partition(cfg: 'ShardRunConfig', directory: Path, code: str, profile: RenderProfile) -> None:
@@ -143,14 +172,28 @@ def acknowledge_partition(cfg: 'ShardRunConfig', directory: Path, code: str, pro
           f'{len(part.documents)} pages', flush=True)
 
 
-def mark_seed_discarded(directory) -> None:
-    """Record in the render proof *directory* that Sphinx did not use the seeded environment.
+def stop_if_seed_discarded(app, directory: str | Path) -> None:
+    """Stop a native recovery render whose seeded environment Sphinx did not use.
 
-    Written by the render (``i18n_shards._start_render``) when native recovery
-    materialized an environment (``environment_authority.NATIVE_SEED``) and
-    Sphinx started from a fresh one instead; read by :func:`run_sphinx`.
+    Runs in the Sphinx child at ``builder-inited`` (``i18n_shards._start_render``),
+    after Sphinx loaded or created the environment and before anything is read
+    or written. When native recovery materialized an environment
+    (``environment_authority.NATIVE_SEED``) and Sphinx started from a fresh one
+    instead, it writes the reason (``environment_authority.SEED_DISCARD_REASON_ATTR``,
+    recorded by ``guard_sphinx``) to the render proof *directory* and stops the
+    render; :func:`run_sphinx` then runs the fresh native build.
+
+    Raises:
+        SystemExit: with :data:`SEED_DISCARDED_STATUS` when the seed was not used.
     """
-    (Path(directory) / SEED_DISCARDED_FILENAME).touch()
+    from translations.environment_authority import NATIVE_SEED, SEED_DISCARD_REASON_ATTR
+
+    is_seed_discarded = bool(os.environ.get(NATIVE_SEED)) and app.fresh_env_used
+    if not is_seed_discarded:
+        return
+    reason = getattr(app, SEED_DISCARD_REASON_ATTR, FRESH_ENVIRONMENT_REASON)
+    (Path(directory) / SEED_DISCARDED_FILENAME).write_text(reason, encoding=FILE_ENCODING)
+    raise SystemExit(SEED_DISCARDED_STATUS)
 
 
 def write_ticket(directory, ticket):

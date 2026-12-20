@@ -39,6 +39,11 @@ f. Git: a Git command (``"git"``, a path ending in ``/git``, a string starting
 g. Configuration (§16): every ``BF_*`` name in production is in the switch
    inventory (:data:`SWITCH_INVENTORY`) and not on its retired list
    (:data:`RETIRED_SWITCHES`).
+h. Retired symbols: production code neither defines nor uses a name of
+   :data:`RETIRED_SYMBOLS` again (identifiers, attributes, definitions,
+   arguments, keywords, imported names, global/nonlocal, except-as and match
+   captures, read through the AST, and identifier-shaped string constants
+   outside docstrings: ``getattr``, ``__all__``, ``importlib`` keys).
 
 Every baseline and exception entry is an :class:`Entry`: owner, retirement
 (the increment that removes it, or ``permanent: <condition>`` for a different
@@ -348,6 +353,39 @@ _GIT_STRING = re.compile(r'git(\s.*)?|.*/git', re.DOTALL)
 
 _BF_NAME = re.compile(r'BF_[A-Z0-9_]+')
 _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)|(?![A-Z0-9_{]))')
+
+# ---------------------------------------------------------------- h. retired symbols
+# Names (full-match patterns) production code must not define or use again (skill code-retirement). A
+# string constant counts only when it is a Python identifier outside a docstring (getattr, __all__,
+# importlib keys): the hyphenated pill class values ("i18n-en-hint") are still the browser's live classes
+# (theme CSS, client JS), and prose in docstrings and comments keeps the history. Server-side pill markup
+# is checked on the output by the MIHR tests. The switches have their own list (check g).
+_RETIRED = PERMANENT + 'retired: never defined or used again'
+_SERVER_PILLS = 'CP8 C4p-3 (4f1512040): the server-side reading-hint mechanisms; the browser draws the pills'
+RETIRED_SYMBOLS = {
+    'gains_reading_hint': Entry(_MIHR, _RETIRED, _SERVER_PILLS + ' (the MIHR reading-hint gate)'),
+    r'PILL_(?:\w+_)?CSS_CLASS': Entry('common.constants', _RETIRED, _SERVER_PILLS + ' (server pill class names, '
+                                                                                 'PILL_CSS_CLASS included)'),
+    'i18n_en_hint': Entry('ext.repeatable_builder', _RETIRED, _SERVER_PILLS + ' (legacy pill node; R23-1, '
+                                                                            'env_version 6)'),
+    'i18n_native_hint': Entry('ext.repeatable_builder', _RETIRED, _SERVER_PILLS + ' (legacy pill node; R23-1, '
+                                                                                'env_version 6)'),
+    'is_reading_hints_document': Entry('ext.repeatable_json', _RETIRED,
+                                       'CP8 C4p-2b-2 (580345c7f) F4: no production caller left'),
+    'mark_seed_discarded': Entry(T + 'render_acknowledgement', _RETIRED,
+                                 'CP8 C4p-4c: replaced by stop_if_seed_discarded and the fresh native build'),
+    'UNBUILT_OUTPUT_FILES': Entry('incremental_build.warm_start', _RETIRED,
+                                  'CP8 C4p-2b-3 (5324400b4): client documents publish only into existing outputs'),
+    '_install_reading_hints': Entry(T + 'prewarmed_sphinx', _RETIRED, _SERVER_PILLS + ' (prewarmed hint setup)'),
+    'message_reading_hint': Entry('ext.repeatable_extract', _RETIRED, _SERVER_PILLS + ' (per-message hint)'),
+    'is_reading_label': Entry('ext.repeatable_extract', _RETIRED, _SERVER_PILLS + ' (label test of the hint)'),
+    **{name: Entry('ext.reading_hint_metadata', _RETIRED, _SERVER_PILLS + ' (the retired hint metadata module)')
+       for name in ('reset_navigation_cache', 'ReadingHintTranslator', 'ReadingHintAttr', 'ReadingHintSide')},
+}
+_RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS))
+# A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
+# allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
+RETIRED_SYMBOLS_FLOOR = 14
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
@@ -986,6 +1024,51 @@ def switch_violations(graph: Graph) -> list[str]:
             for name, where in sorted(used.items()) if name not in documented]
 
 
+def _names(node: ast.AST, docstrings: Collection[int] = ()) -> tuple[str, ...]:
+    """The names *node* defines, uses or imports (an attribute by its last part, a dotted import by each part).
+
+    A string constant outside *docstrings* (ids of docstring nodes) counts when it is a Python identifier:
+    the key of ``getattr``, ``__all__`` or ``importlib``.
+    """
+    if isinstance(node, ast.Name):
+        return (node.id,)
+    if isinstance(node, ast.Attribute):
+        return (node.attr,)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return (node.name,)
+    if isinstance(node, ast.arg):
+        return (node.arg,)
+    if isinstance(node, ast.alias):
+        return (*node.name.split('.'), *((node.asname,) if node.asname else ()))
+    if isinstance(node, (ast.Global, ast.Nonlocal)):
+        return tuple(node.names)
+    if isinstance(node, ast.MatchMapping):
+        return (node.rest,) if node.rest else ()
+    if isinstance(node, (ast.keyword, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        name = node.arg if isinstance(node, ast.keyword) else node.name
+        return (name,) if name else ()
+    is_identifier = (isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isidentifier()
+                     and id(node) not in docstrings)
+    return (node.value,) if is_identifier else ()
+
+
+def retired_list_violations(symbols=RETIRED_SYMBOLS, floor=RETIRED_SYMBOLS_FLOOR) -> list[str]:
+    """Check h: the retired list keeps at least *floor* entries, each with its :class:`Entry`."""
+    problems = [] if len(symbols) >= floor else [
+        f'RETIRED_SYMBOLS has {len(symbols)} entries, fewer than its floor {floor}: '
+        'letting a retired symbol back needs the owner\'s approval']
+    return problems + [f'Retired symbol {pattern} lacks an owner, a permanent retirement or a reason'
+                       for pattern, entry in symbols.items()
+                       if not (entry.owner and entry.reason and entry.retirement.startswith(PERMANENT))]
+
+
+def retired_symbol_violations(graph: Graph) -> list[str]:
+    """Check h: no production module defines, uses or imports a name of :data:`RETIRED_SYMBOLS`."""
+    return [f'Retired symbol {name} ({graph.modules[module].as_posix()}:{getattr(node, "lineno", "?")}): '
+            'it was retired; do not define or use it again'
+            for module, tree in sorted(graph.trees.items()) for docstrings in (_docstrings(tree),)
+            for node in ast.walk(tree) for name in _names(node, docstrings) if _RETIRED_SYMBOL.fullmatch(name)]
+
 
 def _absolute_import(graph: Graph, record: Import) -> str:
     """The absolute dotted name *record* imports (a relative import resolved against its module)."""
@@ -1039,10 +1122,10 @@ def missing_module_violations(graph: Graph) -> list[str]:
 
 
 def all_violations(graph: Graph) -> list[str]:
-    """Every failure of checks a to g."""
+    """Every failure of checks a to h."""
     return (cycle_violations(graph) + missing_module_violations(graph) + layer_violations(graph)
             + private_violations(graph) + infrastructure_violations(graph) + po_io_violations(graph)
-            + switch_violations(graph))
+            + switch_violations(graph) + retired_symbol_violations(graph))
 
 
 def _entries(name: str) -> list[Entry]:
@@ -1063,6 +1146,7 @@ class ArchitectureTests(unittest.TestCase):
             'layers': layer_violations(cls.graph),
             'private': private_violations(cls.graph), 'infrastructure': infrastructure_violations(cls.graph),
             'po_io': po_io_violations(cls.graph), 'switches': switch_violations(cls.graph),
+            'retired_symbols': retired_symbol_violations(cls.graph) + retired_list_violations(),
         }
         cls.elapsed = time.perf_counter() - started
 
@@ -1098,6 +1182,9 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_g_switches(self):
         self._assert_clean('switches')
+
+    def test_h_retired_symbols(self):
+        self._assert_clean('retired_symbols')
 
     def test_every_entry_has_an_owner_a_retirement_and_a_reason(self):
         for name in CEILINGS:
@@ -1336,6 +1423,68 @@ class NegativeControls(unittest.TestCase):
         graph = self._tree({'tools/translations/mihr_reconciliation.py':
                             "+\n\ndef _planted():\n    return 'BF_LIVEHTML_MIHR_MULTIDOC'\n"}, real=True)
         self.assertTrue(any('BF_LIVEHTML_MIHR_MULTIDOC' in p and 'retired' in p for p in switch_violations(graph)))
+
+    def test_h_a_retired_symbol_reintroduced_fails(self):
+        """RET-2: a definition, an import, an attribute and a pattern match of a retired name each fail."""
+        graph = self._tree({
+            'tools/pkg/gate.py': 'def gains_reading_hint(node):\n    return False\n',
+            'tools/pkg/user.py': 'from translations.render_acknowledgement import mark_seed_discarded as mark\n',
+            'tools/pkg/attr.py': 'import warm_start\nFILES = warm_start.UNBUILT_OUTPUT_FILES\n',
+            'tools/pkg/css.py': 'PILL_PLANTED_CSS_CLASS = "x"\n',
+            'tools/pkg/bare.py': 'PILL_CSS_CLASS = "x"\n',
+        })
+        problems = retired_symbol_violations(graph)
+        for name, where in (('gains_reading_hint', 'tools/pkg/gate.py:1'), ('mark_seed_discarded', 'user.py:1'),
+                            ('UNBUILT_OUTPUT_FILES', 'tools/pkg/attr.py:2'),
+                            ('PILL_PLANTED_CSS_CLASS', 'tools/pkg/css.py:1'), ('PILL_CSS_CLASS', 'tools/pkg/bare.py:1')):
+            self.assertEqual(1, sum(f'Retired symbol {name} (' in p and where in p for p in problems), problems)
+        self.assertEqual(5, len(problems), problems)
+
+    def test_h_every_binding_form_of_a_retired_name_fails(self):
+        """C2: keyword arguments, global/nonlocal, except-as and match captures are names too."""
+        planted = {
+            'keyword.py': 'f(gains_reading_hint=1)\n',
+            'global.py': 'def f():\n    global ReadingHintAttr\n',
+            'nonlocal.py': 'def f():\n    is_reading_label = 1\n    def g():\n        nonlocal is_reading_label\n',
+            'except.py': 'try:\n    pass\nexcept Exception as message_reading_hint:\n    pass\n',
+            'match_as.py': 'match x:\n    case [ReadingHintSide]:\n        pass\n',
+            'match_star.py': 'match x:\n    case [*reset_navigation_cache]:\n        pass\n',
+            'match_rest.py': 'match x:\n    case {**ReadingHintTranslator}:\n        pass\n',
+        }
+        graph = self._tree({f'tools/pkg/{name}': source for name, source in planted.items()})
+        problems = retired_symbol_violations(graph)
+        for name in planted:
+            self.assertTrue(any(f'tools/pkg/{name}:' in p for p in problems), (name, problems))
+
+    def test_h_an_identifier_string_naming_a_retired_symbol_fails(self):
+        """Strings: getattr, __all__ and importlib keys; docstrings and hyphenated class values do not count."""
+        graph = self._tree({
+            'tools/pkg/dyn.py': 'import translations.render_acknowledgement as ra\n'
+                                "mark = getattr(ra, 'mark_seed_discarded')\n",
+            'tools/pkg/api.py': "__all__ = ['gains_reading_hint']\n",
+            'tools/pkg/imp.py': "import importlib\nm = importlib.import_module('x')._install_reading_hints\n"
+                                "n = vars(m)['UNBUILT_OUTPUT_FILES']\n",
+        })
+        problems = retired_symbol_violations(graph)
+        for name, where in (('mark_seed_discarded', 'dyn.py:2'), ('gains_reading_hint', 'api.py:1'),
+                            ('_install_reading_hints', 'imp.py:2'), ('UNBUILT_OUTPUT_FILES', 'imp.py:3')):
+            self.assertEqual(1, sum(f'Retired symbol {name} (' in p and where in p for p in problems), problems)
+
+    def test_h_the_retired_list_never_shrinks(self):
+        """R37-1: removing an entry below the floor fails; so does an entry without its reason."""
+        fewer = dict(list(RETIRED_SYMBOLS.items())[1:])
+        self.assertEqual(1, len(retired_list_violations(fewer)), retired_list_violations(fewer))
+        unexplained = {**RETIRED_SYMBOLS, 'planted_name': Entry('owner', PERMANENT + 'x', '')}
+        self.assertEqual(1, len(retired_list_violations(unexplained)))
+        self.assertEqual([], retired_list_violations())
+
+    def test_h_history_in_strings_and_docstrings_is_not_a_symbol(self):
+        """Docstrings, prose and non-identifier values (the browser's live pill class) do not use a retired name."""
+        graph = self._tree({'tools/pkg/doc.py': '"""gains_reading_hint and i18n_en_hint were retired."""\n'
+                                                "CLASS = 'i18n-en-hint'  # was PILL_EN_CSS_CLASS\n"
+                                                "NOTE = 'mark_seed_discarded was retired'\n"
+                                                'def f():\n    """ReadingHintAttr"""\n'})  # an identifier-only docstring
+        self.assertEqual([], retired_symbol_violations(graph))
 
 
 def report(root: Path = ROOT) -> None:

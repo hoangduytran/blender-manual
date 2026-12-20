@@ -20,6 +20,9 @@ GUARD_FILE = '.mihr-environment-git'
 # The contents of the guard file.
 _GUARD_SCHEMA = {'schema': 1}
 NATIVE_SEED = 'BF_MIHR_GIT_NATIVE_SEED'
+# Attribute of the Sphinx application on which guard_sphinx records why the
+# recovery seed was not used (read by render_acknowledgement.stop_if_seed_discarded).
+SEED_DISCARD_REASON_ATTR = '_mihr_seed_discard_reason'
 # The fields that name a pin's commit for one compiler generation.
 _PIN_IDENTITY = (PinKey.PARENT, PinKey.REVISION, PinKey.COMPILER)
 
@@ -597,20 +600,43 @@ def _verify_sources(cfg, pin):
 
 
 def guard_sphinx(app, _config):
-    """Keep an unverified pickle out of the native loader during recovery."""
+    """Keep an unverified pickle out of the native loader during recovery.
+
+    When the seed is not used, records why on *app* (``SEED_DISCARD_REASON_ATTR``):
+    the guard refused a pickle that is not the materialized seed (it also
+    prints that), or Sphinx discarded the seed while loading it (an older
+    environment version, a moved source directory, an unpickling error),
+    which Sphinx itself only logs as "failed: <error>".
+    """
 
     if not guarded(Path(app.doctreedir)):
         return
 
     load = app._load_existing_env
+    create_fresh = app._create_fresh_env
+
+    def create_after_failed_load():
+        # Sphinx's loader calls this inside the ``except`` block of its failure.
+        error = sys.exception()
+        if error is not None:
+            setattr(app, SEED_DISCARD_REASON_ATTR, f'Sphinx discarded it: {type(error).__name__}: {error}')
+        return create_fresh()
 
     def load_verified(path):
         try:
-            if os.environ.get(NATIVE_SEED) == json.dumps(file_version(Path(path))):
-                return load(path)
-        except (OSError, RuntimeError, ValueError):
-            pass
-        return app._create_fresh_env()
+            is_seed = os.environ.get(NATIVE_SEED) == json.dumps(file_version(Path(path)))
+            refusal = 'the environment file is not the materialized seed'
+        except (OSError, RuntimeError, ValueError) as exc:
+            is_seed, refusal = False, f'the environment file could not be checked: {exc}'
+        if not is_seed:
+            print(f'MIHR native recovery guard refused {path}: {refusal}', flush=True)
+            setattr(app, SEED_DISCARD_REASON_ATTR, f'the native recovery guard refused it: {refusal}')
+            return create_fresh()
+        app._create_fresh_env = create_after_failed_load
+        try:
+            return load(path)
+        finally:
+            app._create_fresh_env = create_fresh
 
     app._load_existing_env = load_verified
 
