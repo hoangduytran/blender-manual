@@ -40,9 +40,8 @@ LEGACY_PIN = 'refs/mihr/pin-'
 PIN = 'pin-'
 PACK = re.compile(rb'pack-[0-9a-f]{40}\.pack(?=:)')
 SCHEMA = 1
-# Startup retention: receipt pins kept (None: every completed pin; owner 2026-12-19 23:25,
-# no deletion by count, age or environment version), and pack count that forces a rewrite.
-RETAINED_PINS = None
+# Startup retention keeps every pin (owner 2026-12-19 23:25: no deletion by count, age or
+# environment version). Pack count at which startup rewrites every pack into one.
 RETENTION_PACKS = 128
 # In-session compaction threshold (CP-2 Git policy comparison: every 16 saves kept the
 # per-save cost flat at ~100 ms over 1,200 saves; each run ~100 ms, max 133 ms).
@@ -101,8 +100,7 @@ class WorkMetric(StrEnum):
 class RetentionMetric(StrEnum):
     """Names in the report of :meth:`EnvironmentGit.retain` (with ``MaintenanceMetric``)."""
 
-    PINS_BEFORE = 'pins_before'
-    PINS_DROPPED = 'pins_dropped'
+    PINS = 'pins'
     DAMAGED_COPIES = 'damaged_copies'
 
 
@@ -364,6 +362,8 @@ class EnvironmentGit:
             self.store.salvage()
             return
         self._sync_refs(pins=True)
+        # Deleting a packed ref rewrites packed-refs (renamed into the repository directory).
+        fsync_path(self.repo, directory=True)
         print(f'LiveHTML set aside the {self.language} environment history under {aside}', flush=True)
 
     def _head(self):
@@ -783,40 +783,16 @@ class EnvironmentGit:
                 pins[name] = self._oid(revision)
         return pins
 
-    def _retention_needed(self, protected, keep, minimum_packs):
-        """Under the shared lock: check the protected commits; is there anything to retire or remove?"""
-        with self._locked():
-            pins = self._pins()
-            missing = {self._oid(revision) for revision in protected} - set(pins.values()) - {self._head()}
-            if missing:
-                raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
-            if keep is not None and len(pins) > keep:
-                return True
-            if len(self.store.pack_files()) >= minimum_packs:
-                return True
-            return any(path.is_file() for path in self.store.packs.glob(TEMPORARY_PACKS))
-
-    def _retire_pins(self, protected, keep):
-        """Delete all but the newest *keep* pin refs and the *protected* ones; the number deleted.
-
-        *keep* None deletes nothing.
-        """
+    def _retention_needed(self, protected, minimum_packs):
+        """Under the shared lock: check the protected commits; the pin count and whether to repack."""
         with self._locked():
             pins = self._pins()
             missing = protected - set(pins.values()) - {self._head()}
             if missing:
                 raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
-            if keep is None:
-                return len(pins), 0
-            ordered = sorted(pins.items(), key=lambda item: self._manifest(item[1])[ManifestKey.GENERATION], reverse=True)
-            kept = {name for name, _ in ordered[:keep]} | {name for name, revision in pins.items()
-                                                          if revision in protected}
-            dropped = [(name, revision) for name, revision in pins.items() if name not in kept]
-            for name, revision in dropped:
-                self._git('update-ref', '--no-deref', '-d', name, revision)
-            if dropped:
-                fsync_path(self.repo / self.ref_prefix, directory=True)
-            return len(pins), len(dropped)
+            repack = len(self.store.pack_files()) >= minimum_packs or any(
+                path.is_file() for path in self.store.packs.glob(TEMPORARY_PACKS))
+            return len(pins), repack
 
     def _verify_retained(self, revisions):
         """Every *revision* (and HEAD) still reads after maintenance rewrote the packs."""
@@ -825,34 +801,37 @@ class EnvironmentGit:
                 if revision != ZERO:
                     self._manifest(revision)
 
-    def retain(self, protected: tuple = (), *, keep: int | None = RETAINED_PINS,
-               minimum_packs: int = RETENTION_PACKS) -> dict | None:
-        """Repack the store at startup while keeping every completed receipt pin.
+    def retain(self, protected: tuple = (), *, minimum_packs: int = RETENTION_PACKS) -> dict | None:
+        """Maintain the store at startup while keeping every pin and all history.
 
-        With *keep* None (the default, :data:`RETAINED_PINS`) no pin ref is
-        deleted: every completed recovery point and its reachable history stay.
-        An integer *keep* keeps only the newest *keep* receipt pins by
-        environment generation, every revision in *protected* (the live receipt
-        pin) and HEAD; deleting completed pins needs the owner's approval
-        (2026-12-19 23:25) and no production caller passes it. The repository's
-        maintenance owner then repacks and drops only objects no ref reaches,
-        such as failed transactions (:meth:`MihrRepository.collect_unreachable`). Damaged
-        copies are reported, never deleted. Call only while no renderer reads
-        the store.
+        No pin ref is deleted (owner 2026-12-19 23:25: completed recovery
+        points are kept whatever their number, age or environment version).
+        Every revision in *protected* (the live receipt pin and the completed
+        pin) must still be retained; otherwise :class:`ValueError`. The
+        repository's maintenance owner then packs loose refs into Git's
+        ``packed-refs`` (:meth:`MihrRepository.pack_refs`) and, once there are
+        *minimum_packs* packs or temporary pack files are left, rewrites every
+        pack into one (:meth:`MihrRepository.collect_unreachable`), dropping
+        only objects no ref reaches, such as an interrupted transaction's.
+        Storage is not bounded: every pinned commit and its history stay.
+        Damaged copies are reported, never deleted. Call only while no
+        renderer reads the store. Returns ``None`` when there was nothing to
+        do, else the report (:class:`RetentionMetric`, ``MaintenanceMetric``).
 
         Whether there is work is decided first under the shared lock; the
         exclusive lock, which waits for every writer of the shared repository,
         is taken only when there is (sessions qualification: unconditional
         exclusive locking delayed startup by up to 1.9 s).
         """
-        if not self._retention_needed(protected, keep, minimum_packs):
-            return None
         protected = {self._oid(revision) for revision in protected}
-        pins, dropped = self._retire_pins(protected, keep)
-        collected = self.store.collect_unreachable()
+        pins, repack = self._retention_needed(protected, minimum_packs)
+        packed = self.store.pack_refs()
+        if not (packed or repack):
+            return None
+        collected = self.store.collect_unreachable() if repack else {}
         self._verify_retained(protected)
         damaged = sorted(self.checkout_dir.glob(f'.{self.repo.name}.damaged-*'))
-        return {RetentionMetric.PINS_BEFORE.value: pins, RetentionMetric.PINS_DROPPED.value: dropped,
+        return {RetentionMetric.PINS.value: pins, MaintenanceMetric.LOOSE_REFS_PACKED.value: packed,
                 RetentionMetric.DAMAGED_COPIES.value: len(damaged), **collected}
 
     def compact(self, *, minimum_packs: int = COMPACT_PACKS) -> dict | None:

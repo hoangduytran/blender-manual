@@ -353,6 +353,8 @@ _DOCUMENTED_BF = re.compile(r'\b(BF_[A-Z0-9_]*?)(?:\{([A-Z0-9_,]+)\}([A-Z0-9_]*)
 # A key ``module::pattern`` retires a generic name of one module only: the module must not define or use it
 # again, and no module may import it from there or read it through that module (alias, dotted path, getattr).
 _RETIRED = PERMANENT + 'retired: never defined or used again'
+_NO_PIN_DELETION = ('CP8 C5 L1: the count-based pin deletion (EnvironmentGit.retain keep, _retire_pins); '
+                    'startup maintenance keeps every pin and packs refs')
 _SERVER_PILLS = 'CP8 C4p-3 (4f1512040): the server-side reading-hint mechanisms; the browser draws the pills'
 RETIRED_SYMBOLS = {
     'gains_reading_hint': Entry(_MIHR, _RETIRED, _SERVER_PILLS + ' (the MIHR reading-hint gate)'),
@@ -378,6 +380,11 @@ RETIRED_SYMBOLS = {
         'resources.sphinx_static_assets', _RETIRED,
         'CP8 C5b: re-parsed the launcher command line inside resources (cycle edge C10); callers pass the '
         'configuration they resolved, derived for the scratch root by MultiLanguageBuildConfig.derive'),
+    # CP8 C5 L1 (RET-1, owner 2026-12-19 23:25 and 2026-12-20 02:03): pin refs are never deleted by count.
+    **{name: Entry(T + 'environment_git', _RETIRED, _NO_PIN_DELETION)
+       for name in ('_retire_pins', 'RETAINED_PINS', 'PINS_DROPPED')},
+    # Qualified: ``keep`` is generic; the retention count parameter of this module is retired.
+    T + 'environment_git::keep': Entry(T + 'environment_git', _RETIRED, _NO_PIN_DELETION + ' (the keep parameter)'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -394,7 +401,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 15
+RETIRED_SYMBOLS_FLOOR = 19
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
@@ -1482,6 +1489,23 @@ class NegativeControls(unittest.TestCase):
             self.assertEqual(1, sum(f'Retired symbol {name} (' in p and where in p for p in problems), problems)
         self.assertEqual(5, len(problems), problems)
 
+    def test_h_the_count_based_pin_deletion_cannot_come_back(self):
+        """CP8 C5 L1 (RET-1, auditor R45-2): the retention count, its helper, constant and report field.
+
+        ``keep`` is retired in ``translations.environment_git`` only (a parameter there, an import from it); a
+        ``keep=`` keyword in another module's call is not caught by check h, but ``EnvironmentGit.retain``
+        would then reject it with a ``TypeError``.
+        """
+        graph = self._tree({'tools/translations/environment_git.py':
+                            '+\n\ndef _planted(self, protected, keep=None):\n    return RETAINED_PINS, keep\n',
+                            'tools/pkg/user.py': 'from translations.environment_git import RetentionMetric\n'
+                                                'DROPPED = RetentionMetric.PINS_DROPPED\n'
+                                                'def _retire_pins():\n    pass\n'}, real=True)
+        problems = retired_symbol_violations(graph)
+        for name, where in (('keep', 'environment_git.py'), ('RETAINED_PINS', 'environment_git.py'),
+                            ('PINS_DROPPED', 'tools/pkg/user.py:2'), ('_retire_pins', 'tools/pkg/user.py:3')):
+            self.assertTrue(any(f'Retired symbol {name} (' in p and where in p for p in problems), (name, problems))
+
     def test_h_every_binding_form_of_a_retired_name_fails(self):
         """C2: keyword arguments, global/nonlocal, except-as and match captures are names too."""
         planted = {
@@ -1535,8 +1559,10 @@ class NegativeControls(unittest.TestCase):
         """S6: a moved or renamed owner would silently stop enforcing its qualified entry."""
         moved = self._tree({'tools/resources/other_assets.py': 'X = 1\n'})
         problems = retired_owner_violations(moved)
-        self.assertEqual(1, len(problems), problems)
-        self.assertIn('resources.sphinx_static_assets::configure', problems[0])
+        qualified = [key for key in RETIRED_SYMBOLS if '::' in key]
+        self.assertEqual(len(qualified), len(problems), problems)
+        for key in qualified:
+            self.assertTrue(any(key in problem for problem in problems), (key, problems))
         self.assertEqual([], retired_owner_violations(self._tree({}, real=True)))
 
     def test_b_resources_importing_the_launcher_again_fails(self):

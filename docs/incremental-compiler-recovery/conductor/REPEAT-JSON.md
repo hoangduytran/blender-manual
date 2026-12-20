@@ -161,9 +161,12 @@ not a source message.
   rollback). Older receipt pins stay in environment Git; the
   prewarmed and English renderers refuse them at start
   (`BuildEnvironmentError`), and native recovery materializes them and lets
-  Sphinx discard them. LiveHTML startup deletes no completed receipt pin
-  (owner 2026-12-19 23:25; the former 64-pin window is withdrawn); it only
-  repacks and removes temporary pack files. Retention policy is a C5 item.
+  Sphinx discard them. LiveHTML startup deletes no pin (owner 2026-12-19
+  23:25; the former 64-pin window and its count-based deletion were removed
+  in CP8 C5 L1): it packs loose refs with Git's `pack-refs` and removes
+  temporary pack files; it repacks only once the pack count reaches its
+  threshold (`RETENTION_PACKS`) or temporary pack files are left. Storage is
+  not bounded: every pinned commit and its history stay stored.
   **Recovery seed not used (C4p-4b, corrected in C4p-4c after review-c4p4
   S1–S3):** a generation still pending when LiveHTML first starts on the new
   version, over an older receipt pin, used to fail its durable render (a
@@ -227,7 +230,8 @@ Why inside the commit, and not a separate ref (review of 13f5c36f, point 1):
   - A test reads an earlier commit after a later one and gets the earlier
     records: the negative control for a stale generation.
 - **Reuse of everything else:**
-  - retention (pins and `_retire_pins`), compaction, history set-aside and
+  - pins and startup maintenance (`EnvironmentGit.retain`: no pin deleted,
+    refs packed, packs rewritten), compaction, history set-aside and
     repair, locks and staging refs are the environment's;
   - REPEAT has no ref, staging-ref namespace or retention of its own.
 - **MIHR commits** (`update`, `commit_authoritative`) build on their parent

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kill real environment-Git retention mid-repack and verify exact-SHA recovery.
 
-Usage: maintenance_interrupt.py PRIVATE_PARENT RECEIPTS OUT [--keep 16]
+Usage: maintenance_interrupt.py PRIVATE_PARENT RECEIPTS OUT [--fractions F,...] [--pin LANG=REVISION]
 
 PRIVATE_PARENT is a soak's ``BF_PATH_FOR_PRIVATE_GIT_LIVEHTML`` directory and
 RECEIPTS a directory of ``<lang>.compile-receipt.json`` copies whose
@@ -17,11 +17,13 @@ For each store:
    kill points) and recovers the receipt's pinned environment;
 2. for each kill point (fractions of that duration) a fresh clone runs
    ``retain()`` in its own process group, which is killed with SIGKILL while
-   ``git repack`` works; the clone must then pass ``git fsck --full``, keep
-   the receipt pin's exact SHA as a ref, verify it authoritatively and recover
-   an environment identical (all document timestamps) to the reference;
+   ``git pack-refs`` or ``git repack`` works; the clone must then pass
+   ``git fsck --full``, keep every pin it had (none is ever deleted: owner
+   2026-12-19 23:25) and the receipt pin's exact SHA as a ref, verify it
+   authoritatively and recover an environment identical (all document
+   timestamps) to the reference;
 3. a second ``retain()`` completes the interrupted maintenance, leaving one
-   pack and at most *keep* pins plus the protected pin.
+   pack and every pin.
 
 Results go to OUT/maintenance-interrupt.json. ``cleanup()`` kills only the
 process group this tool started if it is still running; the clones stay as
@@ -50,9 +52,9 @@ import json, sys
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from translations.environment_git import EnvironmentGit
-parent, checkout, build, language, revision, keep = sys.argv[2:8]
+parent, checkout, build, language, revision = sys.argv[2:7]
 store = EnvironmentGit(Path(parent), Path(checkout), Path(build), language)
-print(json.dumps(store.retain({revision}, keep=int(keep), minimum_packs=1)), flush=True)
+print(json.dumps(store.retain({revision}, minimum_packs=1)), flush=True)
 '''
 
 Identity = tuple[Path, Path, str]
@@ -101,11 +103,11 @@ def recovered_state(store: EnvironmentGit, pin: dict) -> dict:
     return dict(store.recover(pin['revision']).all_docs)
 
 
-def run_retain(parent: Path, identity: Identity, pin: dict, keep: int, kill_after: float | None = None) -> dict:
+def run_retain(parent: Path, identity: Identity, pin: dict, kill_after: float | None = None) -> dict:
     """Run retention in its own process group, optionally killed with SIGKILL after *kill_after* seconds."""
     checkout, build, language = identity
     process = subprocess.Popen([sys.executable, '-B', '-c', _RETAIN, str(TOOLS), str(parent), str(checkout), str(build),
-                                language, pin['revision'], str(keep)],
+                                language, pin['revision']],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     _LIVE.append(process)
     started = time.monotonic()
@@ -118,8 +120,13 @@ def run_retain(parent: Path, identity: Identity, pin: dict, keep: int, kill_afte
         if process.poll() is None:
             listed = subprocess.run(['ps', '-o', 'command=', '-g', str(process.pid)], capture_output=True, text=True,
                                     timeout=COMMAND_TIMEOUT_SECONDS, check=False).stdout
-            repacking = 'repack' in listed or 'pack-objects' in listed
-            os.killpg(process.pid, signal.SIGKILL)
+            repacking = any(command in listed for command in ('repack', 'pack-objects', 'pack-refs'))
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                # macOS refuses to signal a group whose leader has just exited (a zombie).
+                if process.poll() is None:
+                    raise
     out, err = process.communicate()
     _LIVE.remove(process)
     return dict(returncode=process.returncode, seconds=round(time.monotonic() - started, 3),
@@ -145,15 +152,14 @@ def protected_pin(parent: Path, receipt_path: Path, explicit: dict) -> tuple[Ide
     return identity, pin
 
 
-def interrupt_language(parent: Path, out: Path, identity: Identity, pin: dict, keep: int,
-                       fractions: list[float]) -> dict:
+def interrupt_language(parent: Path, out: Path, identity: Identity, pin: dict, fractions: list[float]) -> dict:
     """Reference retention, then one killed and completed retention per kill point, each on its own clone."""
     language = identity[2]
     reference_parent = out / f'{language}-reference'
     clone(parent, reference_parent)
     reference = store_at(reference_parent, identity)
     before = facts(reference, pin)
-    baseline = run_retain(reference_parent, identity, pin, keep)
+    baseline = run_retain(reference_parent, identity, pin)
     if baseline['returncode'] != 0:
         raise SystemExit(f'reference retention failed: {baseline}')
     expected = recovered_state(reference, pin)
@@ -163,11 +169,11 @@ def interrupt_language(parent: Path, out: Path, identity: Identity, pin: dict, k
         work_parent = out / f'{language}-kill-{fraction:g}'
         clone(parent, work_parent)
         store = store_at(work_parent, identity)
-        killed = run_retain(work_parent, identity, pin, keep, kill_after=baseline['seconds'] * fraction)
+        killed = run_retain(work_parent, identity, pin, kill_after=baseline['seconds'] * fraction)
         after_kill = facts(store, pin)
         fsck = store._git('fsck', '--full', '--no-dangling', check=False)
         same = recovered_state(store, pin) == expected
-        completed = run_retain(work_parent, identity, pin, keep)
+        completed = run_retain(work_parent, identity, pin)
         rows.append(dict(fraction=fraction, kill=killed, after_kill=after_kill, fsck_ok=fsck.returncode == 0,
                          recovered_identical=same, completion=completed, final=facts(store, pin),
                          recovered_identical_after_completion=recovered_state(store, pin) == expected))
@@ -175,12 +181,12 @@ def interrupt_language(parent: Path, out: Path, identity: Identity, pin: dict, k
                 reference=dict(retain=baseline, after=facts(reference, pin)), interrupted=rows)
 
 
-def passed(report: dict, keep: int) -> bool:
-    """Every interrupted retention kept the pin, passed fsck and recovered the identical environment."""
+def passed(report: dict) -> bool:
+    """Every interrupted retention kept every pin, passed fsck and recovered the identical environment."""
     return bool(report) and all(
         row['fsck_ok'] and row['recovered_identical'] and row['recovered_identical_after_completion']
         and row['after_kill']['receipt_pin_exact'] and row['final']['packs'] == 1
-        and row['final']['pins'] <= keep + 1
+        and row['after_kill']['pins'] == row['final']['pins'] == value['before']['pins']
         for value in report.values() for row in value['interrupted'])
 
 
@@ -190,7 +196,6 @@ def main() -> int:
     parser.add_argument('parent', type=Path)
     parser.add_argument('receipts', type=Path)
     parser.add_argument('out', type=Path)
-    parser.add_argument('--keep', type=int, default=16)
     parser.add_argument('--fractions', default='0.2,0.5,0.8,0.95')
     parser.add_argument('--pin', action='append', default=[], metavar='LANG=REVISION',
                         help='protect this retained commit instead of the receipt pin (for example the last '
@@ -205,10 +210,10 @@ def main() -> int:
         found = protected_pin(parent, receipt_path, explicit)
         if found is not None:
             identity, pin = found
-            report[identity[2]] = interrupt_language(parent, opts.out, identity, pin, opts.keep, fractions)
+            report[identity[2]] = interrupt_language(parent, opts.out, identity, pin, fractions)
     (opts.out / 'maintenance-interrupt.json').write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
-    return 0 if passed(report, opts.keep) else 1
+    return 0 if passed(report) else 1
 
 
 def cleanup() -> None:

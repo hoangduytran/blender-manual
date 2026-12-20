@@ -29,6 +29,7 @@ import fcntl
 import os
 from pathlib import Path
 import re
+from stat import S_ISREG
 import tempfile
 import time
 import uuid
@@ -81,6 +82,10 @@ PACK_GLOB = 'pack-*.pack'
 _PACK_INDEX_GLOB = 'pack-*.idx'
 # Temporary pack files Git leaves behind when a write is interrupted.
 TEMPORARY_PACKS = 'tmp_*'
+# Git's ref storage: one loose file per ref under refs/, or one packed-refs file
+# (written through packed-refs.lock).
+_REFS_FOLDER = 'refs'
+_PACKED_REFS_LOCK = 'packed-refs' + LOCK_SUFFIX
 _MULTI_PACK_INDEX = 'multi-pack-index'
 # A regular file in a Git tree.
 FILE_MODE = '100644'
@@ -110,6 +115,7 @@ class MaintenanceMetric(StrEnum):
     PACKS_AFTER = 'packs_after'
     SMALL_PACKS_MERGED = 'small_packs_merged'
     TEMPORARY_FILES_REMOVED = 'temporary_files_removed'
+    LOOSE_REFS_PACKED = 'loose_refs_packed'
 
 
 class SalvageReport(StrEnum):
@@ -581,8 +587,90 @@ class MihrRepository:
             fsync_path(self.packs, directory=True)
             return True
 
+    def _loose_refs(self) -> Iterator[Path]:
+        """Loose ref files under ``refs/`` that ``pack-refs`` packs: a regular file naming one object.
+
+        Anything else stays loose after ``pack-refs`` and must not make every
+        start take the exclusive lock: Git's ``.lock`` files, names Git refuses
+        as refs (a leading dot, such as ``.DS_Store``), symbolic or broken refs.
+        """
+        for folder, _, names in os.walk(self.repo / _REFS_FOLDER):
+            for name in names:
+                if name.startswith('.') or name.endswith(LOCK_SUFFIX):
+                    continue
+                path = Path(folder, name)
+                try:
+                    is_ref = path.is_file() and not path.is_symlink() and OID.fullmatch(
+                        path.read_bytes().strip().decode('ascii', 'replace')) is not None
+                except OSError:
+                    continue  # moved or packed meanwhile
+                if is_ref:
+                    yield path
+
+    def pack_refs(self) -> int:
+        """Move every loose ref into Git's ``packed-refs`` file; the number of loose ref files packed.
+
+        Every receipt pin is one loose ref file (4 KiB each, and listings slow
+        down with their number: C5 inventory ``measurements.md``). Git's own
+        ``pack-refs --all`` stores them in one file and deletes nothing: every
+        ref keeps its name and commit, so all history stays stored (packed
+        refs do not bound object storage). Run at startup by
+        ``EnvironmentGit.retain``.
+
+        Whether a loose ref exists is checked under the shared lock; the
+        exclusive lock is taken only when one does. Under it no Git command of
+        ours runs, but a Git child orphaned when only its Python parent was
+        killed, or an outside Git command, may still hold ``packed-refs.lock``.
+        So the lock is removed only when it is also older than any Git command
+        of ours may run (:data:`GIT_TIMEOUT_SECONDS`, the rule of
+        :meth:`stale_temporaries`); Git would otherwise refuse every later
+        ``pack-refs`` and every deletion of a packed ref. A younger lock skips
+        packing for this start (returns 0) and raises nothing: a failure here
+        would fail an authoritative startup.
+
+        Cost (C5 L1 independent review, same hour, n = 15 per arm, two rounds,
+        64 pins, shared machine): +62 to +117 ms per language on the startup
+        critical path after a session with saves (each save leaves its pin and
+        HEAD loose); no-op starts are unchanged.
+
+        Durability: Git syncs the ``packed-refs`` file (``core.fsync=all``) but
+        not the directory entry its rename makes, and then deletes the loose
+        refs. A first ``pack-refs --no-prune`` writes the packed copy and the
+        directory is synced before the second run prunes any loose file, so a
+        crash at any point leaves every ref loose, durably packed, or both
+        with the same commit (a loose file whose deletion is lost names the
+        same commit as its packed entry).
+        """
+        if not self.repo.is_dir():
+            return 0
+        with self.locked():
+            if next(self._loose_refs(), None) is None:
+                return 0
+        with self.locked(exclusive=True):
+            loose = sum(1 for _ in self._loose_refs())
+            if not loose:
+                return 0
+            held = self.repo / _PACKED_REFS_LOCK
+            try:
+                left = held.lstat()
+            except FileNotFoundError:
+                left = None
+            if left is not None:
+                is_stale_lock = S_ISREG(left.st_mode) and left.st_mtime < time.time() - GIT_TIMEOUT_SECONDS
+                if not is_stale_lock:
+                    return 0  # possibly held by a live Git process: a later start packs
+                held.unlink()
+            self._git('pack-refs', '--all', '--no-prune')
+            fsync_path(self.repo, directory=True)
+            self._git('pack-refs', '--all')
+            return loose
+
     def collect_unreachable(self) -> dict:
-        """Rewrite every pack into one, dropping objects no ref reaches (after refs were retired).
+        """Rewrite every pack into one, dropping only objects no ref reaches.
+
+        Objects of an interrupted save that no ref names yet are dropped. A
+        staging ref left by a killed process, and the pin of a transaction
+        whose receipt was never written, are refs: their objects are kept.
 
         Runs under the exclusive lock, where no Git process of ours runs, so
         every temporary pack file is debris and is removed. ``git repack -a -d``

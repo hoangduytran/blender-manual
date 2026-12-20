@@ -1,14 +1,18 @@
-"""Bounded retention of receipt pins and packs in the private environment store."""
+"""Startup maintenance of the private environment store: every pin kept, refs packed, packs rewritten."""
 
+import os
 from pathlib import Path
 import shutil
 import signal
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
 
 from translations.environment_git import LEGACY_HEAD, LEGACY_PIN, EnvironmentGit, _stamp
+from translations.git_commands import GIT_TIMEOUT_SECONDS
 from test_environment_git import workspace
 
 
@@ -37,94 +41,137 @@ def _exists(store, revision):
     return store._git('cat-file', '-e', revision + '^{commit}', check=False).returncode == 0
 
 
+def _loose_pins(store):
+    """Pin refs stored as loose files (one file each) rather than in ``packed-refs``."""
+    folder = store.repo / store.ref_prefix
+    return sorted(path.name for path in folder.glob('pin-*')) if folder.is_dir() else []
+
+
+def _packed(store):
+    """Refs listed in Git's ``packed-refs`` file."""
+    packed = store.repo / 'packed-refs'
+    lines = packed.read_text().splitlines() if packed.is_file() else []
+    return {line.split()[1] for line in lines if line and line[0] not in '#^'}
+
+
 def test_nothing_happens_below_the_thresholds(tmp_path):
     store, native = workspace(tmp_path)
     pins = _history(store, native, 3)
     packs = sorted((store.repo / 'objects' / 'pack').glob('pack-*.pack'))
-    assert store.retain({pins[0]['revision']}, keep=8, minimum_packs=100) is None
+    # The first startup packs the loose refs; it rewrites no pack below the pack threshold.
+    report = store.retain({pins[0]['revision']}, minimum_packs=100)
+    assert report['loose_refs_packed'] >= 3 and 'packs_after' not in report
     assert sorted((store.repo / 'objects' / 'pack').glob('pack-*.pack')) == packs
+    # With every ref packed and few packs there is nothing to do.
+    assert store.retain({pins[0]['revision']}, minimum_packs=100) is None
     assert _pin_refs(store) == {pin['revision'] for pin in pins}
 
 
-def test_keeps_newest_pins_protected_receipt_and_head(tmp_path):
+def test_maintenance_keeps_every_pin_packs_refs_and_repacks(tmp_path):
     store, native = workspace(tmp_path)
     pins = _history(store, native, 6)
     protected = pins[1]
-    report = store.retain({protected['revision']}, keep=2, minimum_packs=1000)
-    assert report == dict(pins_before=6, pins_dropped=3, packs_before=7, packs_after=1, damaged_copies=0,
-                       temporary_files_removed=0)
-    kept = {protected['revision'], pins[-1]['revision'], pins[-2]['revision']}
-    assert _pin_refs(store) == kept
+    report = store.retain({protected['revision']}, minimum_packs=1)
+    assert report['pins'] == 6 and report['packs_before'] == 7 and report['packs_after'] == 1
+    assert report['loose_refs_packed'] >= 6 and report['damaged_copies'] == 0
+    assert report['temporary_files_removed'] == 0 and 'pins_dropped' not in report
+    assert _pin_refs(store) == {pin['revision'] for pin in pins}
+    # Every pin is in packed-refs, none is a loose file any longer, and each still verifies exactly.
+    assert not _loose_pins(store)
+    assert {store.ref_prefix + 'pin-' + pin['revision'] for pin in pins} <= _packed(store)
     for pin in pins:
-        if pin['revision'] in kept:
-            store.verify_authoritative(pin)
-            assert store.recover(pin['revision']).all_docs['one'] == pin['compiler']['generation'] + 1
-        else:
-            with pytest.raises(RuntimeError):
-                store.verify_authoritative(pin)
-    # Dropped commits that are still ancestors of kept pins stay readable;
-    # the oldest dropped one is reachable only through history.
-    assert all(_exists(store, pin['revision']) for pin in pins)
+        store.verify_authoritative(pin)
+        assert store.recover(pin['revision']).all_docs['one'] == pin['compiler']['generation'] + 1
     store._git('fsck', '--full', '--no-dangling')
     # The maintenance owner rewrites the pack index with the packs (never a stale one).
     store._git('multi-pack-index', 'verify')
+    # Saves continue on packed refs: a new pin is loose again until the next startup packs it.
+    revision, _ = store.commit_authoritative(pins[-1], None, {'one': 30}, compiler={'generation': 29}, serving=None)
+    assert _loose_pins(store) == ['pin-' + revision]
+    assert store.retain({revision}, minimum_packs=100)['loose_refs_packed'] >= 1
+    assert not _loose_pins(store)
+    store.verify_authoritative(dict(revision=revision, compiler={'generation': 29}))
 
 
-def test_unreachable_side_commits_are_removed(tmp_path):
+def test_unreachable_objects_are_removed(tmp_path):
+    """Only objects no ref reaches are collected: a commit written by an interrupted transaction before
+    any ref named it. A pinned side commit (a transaction whose receipt was never written) keeps its pin."""
     store, native = workspace(tmp_path)
     pins = _history(store, native, 2)
     receipt = pins[1]
-    # A transaction that committed but never reached the receipt leaves a
-    # pinned commit; the next save again starts from the receipt pin.
     side, _ = store.commit_authoritative(receipt, None, {'one': 9}, compiler={'generation': 9}, serving=None)
     head, _ = store.commit_authoritative(receipt, None, {'one': 10}, compiler={'generation': 10}, serving=None)
-    assert store._head() == head and side != head
-    report = store.retain({receipt['revision']}, keep=0, minimum_packs=1)
-    assert report['pins_before'] == 4 and report['pins_dropped'] == 3
-    assert _pin_refs(store) == {receipt['revision']}
-    assert _exists(store, head) and _exists(store, receipt['revision']) and _exists(store, pins[0]['revision'])
-    assert not _exists(store, side)
+    tree = store._git('rev-parse', head + '^{tree}').stdout.decode().strip()
+    orphan = store._git('commit-tree', tree, '-p', head, '-m', 'interrupted').stdout.decode().strip()
+    # Packed, as an interrupted save's own pack is (loose objects are left to Git's prune).
+    store._git('pack-objects', '-q', str(store.repo / 'objects' / 'pack' / 'pack'), data=f'{orphan}\n'.encode())
+    store._git('prune-packed', '-q')
+    assert store._head() == head and side != head and _exists(store, orphan)
+    report = store.retain({receipt['revision']}, minimum_packs=1)
+    assert report['pins'] == 4
+    assert _pin_refs(store) == {pins[0]['revision'], receipt['revision'], side, head}
+    assert all(_exists(store, commit) for commit in (head, side, receipt['revision'], pins[0]['revision']))
+    assert not _exists(store, orphan)
     store._git('fsck', '--full', '--no-dangling')
 
 
-def test_refuses_to_drop_an_unretained_protected_commit(tmp_path):
+def test_completed_pins_off_head_survive_maintenance_after_a_receipt_rollback(tmp_path):
+    """C5 inventory ``non-ancestor.md``: completed pins p1 -> p2 -> p3; the receipt is rolled back to p1
+    (a restored build-root snapshot) and the next save commits from p1. p2 and p3 then leave HEAD's history
+    and only their own pin refs keep them; startup maintenance and a forced repack must keep both."""
+    store, native = workspace(tmp_path)
+    p1, p2, p3 = _history(store, native, 3)
+    after, _ = store.commit_authoritative(p1, None, {'one': 20}, compiler={'generation': 20}, serving=None)
+    for pin in (p2, p3):
+        is_ancestor = store._git('merge-base', '--is-ancestor', pin['revision'], after, check=False).returncode == 0
+        assert not is_ancestor
+    from translations import environment_authority
+    environment_authority.retain(store, 'vi', {after})
+    report = store.retain({after}, minimum_packs=1)
+    assert report['packs_after'] == 1
+    assert _pin_refs(store) >= {p1['revision'], p2['revision'], p3['revision'], after}
+    for pin in (p1, p2, p3):
+        assert _exists(store, pin['revision'])
+        store.verify_authoritative(pin)
+        assert store.recover(pin['revision']).all_docs['one'] == pin['compiler']['generation'] + 1
+    store._git('fsck', '--full', '--no-dangling')
+
+
+def test_refuses_to_maintain_with_an_unretained_protected_commit(tmp_path):
     store, native = workspace(tmp_path)
     pins = _history(store, native, 2)
     store._git('update-ref', '-d', store.ref_prefix + 'pin-' + pins[0]['revision'])
+    loose = _loose_pins(store)
     with pytest.raises(ValueError, match='not retained'):
-        store.retain({pins[0]['revision']}, keep=0, minimum_packs=1)
+        store.retain({pins[0]['revision']}, minimum_packs=1)
+    assert _loose_pins(store) == loose  # refused before any maintenance
 
 
-_KILL = '''
+_KILL = """
 import os, signal, sys
 from pathlib import Path
 sys.path[:0] = sys.argv[1:3]
 from test_environment_git import workspace
-from translations import environment_git
 store, native = workspace(Path(sys.argv[3]))
 boundary, protected = sys.argv[4], sys.argv[5]
 def git_of(run, *args, **kwargs):
-    selected = (boundary == 'before-repack' and args[0] == 'repack'
-                or boundary == 'after-ref-delete' and args[0] == 'update-ref' and '-d' in args)
-    if selected and boundary == 'before-repack':
+    step = ' '.join(args if args[0] == 'pack-refs' else args[:1])
+    if boundary == 'before ' + step:
         os.kill(os.getpid(), signal.SIGKILL)
     value = run(*args, **kwargs)
-    if selected or (boundary == 'after-repack' and args[0] == 'repack'):
+    if boundary == 'after ' + step:
         os.kill(os.getpid(), signal.SIGKILL)
     return value
-run = store._git
-def git(*args, **kwargs):
-    return git_of(run, *args, **kwargs)
-# Retention retires the refs; the repository's maintenance owner repacks.
-store._git = git
+# The repository's maintenance owner packs the refs and repacks.
 owner_run = store.store._git
 store.store._git = lambda *args, **kwargs: git_of(owner_run, *args, **kwargs)
-store.retain({protected}, keep=1, minimum_packs=1)
-'''
+store.retain({protected}, minimum_packs=1)
+"""
 
 
-@pytest.mark.parametrize('boundary', ['after-ref-delete', 'before-repack', 'after-repack'])
-def test_interrupted_retention_keeps_the_protected_and_newest_commits(tmp_path, boundary):
+@pytest.mark.parametrize('boundary', ['after pack-refs --all --no-prune', 'before pack-refs --all',
+                                      'after pack-refs --all', 'before repack', 'after repack'])
+def test_interrupted_maintenance_keeps_every_pin(tmp_path, boundary):
     store, native = workspace(tmp_path)
     pins = _history(store, native, 4)
     tests = Path(__file__).resolve().parents[1]
@@ -132,13 +179,78 @@ def test_interrupted_retention_keeps_the_protected_and_newest_commits(tmp_path, 
     process = subprocess.run([sys.executable, '-B', '-c', _KILL, *paths, str(tmp_path), boundary,
                               pins[0]['revision']], capture_output=True, text=True, timeout=60)
     assert process.returncode == -signal.SIGKILL, process.stdout + process.stderr
-    for pin in (pins[0], pins[-1]):
+    assert _pin_refs(store) == {pin['revision'] for pin in pins}
+    for pin in pins:
         store.verify_authoritative(pin)
         assert store.recover(pin['revision']).all_docs['one'] == pin['compiler']['generation'] + 1
     store._git('fsck', '--full', '--no-dangling')
-    # A later startup completes the interrupted retention.
-    assert store.retain({pins[0]['revision']}, keep=1, minimum_packs=1)['packs_after'] == 1
-    assert _pin_refs(store) == {pins[0]['revision'], pins[-1]['revision']}
+    # A later startup completes the interrupted maintenance.
+    assert store.retain({pins[0]['revision']}, minimum_packs=1)['packs_after'] == 1
+    assert _pin_refs(store) == {pin['revision'] for pin in pins} and not _loose_pins(store)
+
+
+def _left_lock(store, *, age):
+    """A ``packed-refs.lock`` last written *age* seconds ago, as a killed Git process leaves it."""
+    held = store.repo / 'packed-refs.lock'
+    held.write_text('')
+    stamp = time.time() - age
+    os.utime(held, (stamp, stamp))
+    return held
+
+
+def test_a_packed_refs_lock_left_by_a_killed_process_is_removed(tmp_path):
+    """Git refuses ``pack-refs`` and every deletion of a packed ref while ``packed-refs.lock`` exists. Under the
+    exclusive repository lock, one older than any Git command of ours may run is debris and is removed."""
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 2)
+    held = _left_lock(store, age=GIT_TIMEOUT_SECONDS + 60)
+    report = store.retain({pins[0]['revision']}, minimum_packs=100)
+    assert report['loose_refs_packed'] >= 2 and not held.exists()
+    assert not _loose_pins(store) and _pin_refs(store) == {pin['revision'] for pin in pins}
+
+
+def test_a_young_packed_refs_lock_skips_packing_without_failing(tmp_path):
+    """A younger ``packed-refs.lock`` may belong to a live Git process (a Git child orphaned when only its
+    Python parent was killed, or an outside command): it is left alone, and this start does not pack."""
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 2)
+    held = _left_lock(store, age=5)
+    loose = _loose_pins(store)
+    assert store.retain({pins[0]['revision']}, minimum_packs=100) is None
+    assert held.exists() and _loose_pins(store) == loose
+    for pin in pins:
+        store.verify_authoritative(pin)
+
+
+def test_packing_waits_for_writers_and_leaves_their_lock_alone(tmp_path):
+    """Review L1-S1: removing a left ``packed-refs.lock`` is safe only under the exclusive repository lock.
+    While a writer holds the shared lock (and Git's ``packed-refs.lock``, old as it may look), packing waits;
+    when the writer has released both, packing proceeds."""
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 2)
+    done = {}
+    with store.store.locked():  # a writer of another language or session
+        held = _left_lock(store, age=GIT_TIMEOUT_SECONDS + 60)
+        worker = threading.Thread(target=lambda: done.update(packed=store.store.pack_refs()))
+        worker.start()
+        worker.join(1.0)
+        assert worker.is_alive() and held.exists() and 'packed' not in done
+        held.unlink()  # the writer's Git command finishes
+    worker.join(30)
+    assert not worker.is_alive() and done['packed'] >= 2
+    assert not _loose_pins(store) and _pin_refs(store) == {pin['revision'] for pin in pins}
+
+
+def test_files_that_are_not_refs_do_not_force_packing(tmp_path):
+    """Review L1-N3: a stray file under ``refs/`` (``.DS_Store``) or a ref Git does not pack (symbolic) stays
+    loose; it must not make every start take the exclusive lock and run ``pack-refs``."""
+    store, native = workspace(tmp_path)
+    pins = _history(store, native, 2)
+    assert store.retain({pins[0]['revision']}, minimum_packs=100)['loose_refs_packed'] >= 2
+    (store.repo / 'refs' / '.DS_Store').write_bytes(b'\0\1finder')
+    (store.repo / 'refs' / 'heads' / 'pointer').write_text('ref: refs/heads/sources\n')
+    assert store.retain({pins[0]['revision']}, minimum_packs=100) is None
+    assert store.retain({pins[0]['revision']}, minimum_packs=100) is None
 
 
 def test_temporary_pack_files_of_an_interrupted_repack_are_removed(tmp_path):
@@ -150,16 +262,16 @@ def test_temporary_pack_files_of_an_interrupted_repack_are_removed(tmp_path):
     pack = next(packs.glob('pack-*.pack'))
     (packs / 'tmp_pack_X1').write_bytes(pack.read_bytes())
     (packs / 'tmp_idx_X1').write_bytes(b'partial')
-    report = store.retain({pins[0]['revision']}, keep=8, minimum_packs=1)
+    report = store.retain({pins[0]['revision']}, minimum_packs=1)
     assert report['temporary_files_removed'] == 2
     assert not list(packs.glob('tmp_*'))
     for pin in pins:
         store.verify_authoritative(pin)
     store._git('fsck', '--full', '--no-dangling')
-    # Below the thresholds retention still removes them and retires no pin.
+    # Below the pack threshold retention still removes them and deletes no pin.
     (packs / 'tmp_pack_X2').write_bytes(b'partial')
-    report = store.retain({pins[0]['revision']}, keep=8, minimum_packs=100)
-    assert report['temporary_files_removed'] == 1 and report['pins_dropped'] == 0
+    report = store.retain({pins[0]['revision']}, minimum_packs=100)
+    assert report['temporary_files_removed'] == 1 and report['pins'] == len(pins)
     assert not list(packs.glob('tmp_*')) and _pin_refs(store) == {pin['revision'] for pin in pins}
 
 
@@ -290,16 +402,17 @@ def test_startup_retention_keeps_every_completed_pin(tmp_path):
     """Owner 2026-12-19 23:25: a LiveHTML start deletes no completed receipt pin, however many there are.
 
     More pins than the former 64-pin window all survive the startup path
-    (``environment_authority.retain``) and a forced repack with the default
-    window, and stay readable.
+    (``environment_authority.retain``), which packs their refs, and a forced
+    repack, and stay readable.
     """
     from translations import environment_authority
     store, native = workspace(tmp_path)
     pins = _history(store, native, 70)
     environment_authority.retain(store, 'vi', {pins[-1]['revision']})
     assert _pin_refs(store) == {pin['revision'] for pin in pins}
+    assert not _loose_pins(store)  # the startup packed every pin ref
     report = store.retain({pins[-1]['revision']}, minimum_packs=1)
-    assert report['pins_before'] == 70 and report['pins_dropped'] == 0
+    assert report['pins'] == 70 and report['packs_after'] == 1
     assert _pin_refs(store) == {pin['revision'] for pin in pins}
     for pin in (pins[0], pins[35], pins[-1]):
         store.verify_authoritative(pin)

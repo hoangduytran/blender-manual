@@ -206,7 +206,7 @@ def test_retention_and_compaction_keep_the_partial_and_completed_pins(partial):
     pin = authority.read_pin(workspace.cfg)
     protected = authority.protected_revisions(workspace.cfg)
     assert protected == {pin['revision'], completed['revision']}
-    store.retain(tuple(protected), keep=0, minimum_packs=0)
+    store.retain(tuple(protected), minimum_packs=0)
     store.compact(minimum_packs=0)
     store.verify_authoritative(pin)
     store.verify_completed(completed)

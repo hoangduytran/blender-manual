@@ -329,7 +329,7 @@ def report_bootstrap_failure(config, code, exc, *, startup):
 
 
 def retain(store, code, protected):
-    """Bound *store*'s retained history at startup, keeping *protected*, then refresh its pack lookup.
+    """Maintain *store* at startup without deleting any pin, keeping *protected*, then refresh its pack lookup.
 
     *store* is the language's ``EnvironmentGit``, *code* the language named
     in the log lines, and *protected* the revisions retention must keep
@@ -393,8 +393,9 @@ def bootstrap(config, code, shard, *, startup):
       or the unchanged baseline is reused. Under authoritative environment
       Git a store that cannot be read is repaired, and the commit is
       recorded as the completed pin (:func:`record_completed`).
-    - At *startup*, retention bounds the store's history while keeping the
-      pinned revisions (:func:`retain`).
+    - At *startup*, the store is maintained (refs packed, packs rewritten)
+      without deleting any pin or history, after checking the pinned
+      revisions are retained (:func:`retain`).
 
     Any failure goes to :func:`report_bootstrap_failure`, which raises
     :class:`EnvironmentGitStartupError` only at *startup* under

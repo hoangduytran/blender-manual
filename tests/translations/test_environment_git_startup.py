@@ -109,7 +109,7 @@ def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys
 
 @_git_required
 def test_startup_retention_keeps_the_base_of_an_edit_pin(tmp_path, monkeypatch, capsys):
-    """An edit pin's base is older than the newest pins; startup retention must still keep it."""
+    """An edit pin's base is older than the newest pins; startup retention keeps it and every other pin."""
     config, store, native = _upkeep_config(tmp_path, authoritative=True)
     receipt = json.loads((_RECEIPTS / 'after.json').read_bytes())
     identity = receipt[RECEIPT_PIN]['compiler']
@@ -129,12 +129,11 @@ def test_startup_retention_keeps_the_base_of_an_edit_pin(tmp_path, monkeypatch, 
     receipt_path(shard).write_text(json.dumps(receipt))
     authority.mark(config.for_language('vi').doctree_dir)
     retain = EnvironmentGit.retain
-    monkeypatch.setattr(EnvironmentGit, 'retain',
-                        lambda self, protected: retain(self, protected, keep=1, minimum_packs=1))
+    monkeypatch.setattr(EnvironmentGit, 'retain', lambda self, protected: retain(self, protected, minimum_packs=1))
     authority.bootstrap(config, 'vi', shard, startup=True)
     assert 'LiveHTML environment Git retention vi' in capsys.readouterr().out
     pins = set(store._git('for-each-ref', '--format=%(objectname)', 'refs/mihr/').stdout.decode().split())
-    assert {base, edited} <= pins and middle not in pins
+    assert {base, middle, edited} <= pins
 
 
 def _compacted(monkeypatch):

@@ -53,8 +53,9 @@ def test_compaction_bounds_packs_and_keeps_every_pin(tmp_path):
         revision, _ = store.commit_authoritative(pin, None, {'one': generation + 1}, compiler=compiler, serving=None)
         pin = dict(revision=revision, compiler=compiler)
     store.verify_authoritative(pin)
-    assert store.retain({pins[0]['revision']}, keep=4, minimum_packs=1)['packs_after'] == 1
+    assert store.retain({pins[0]['revision']}, minimum_packs=1)['packs_after'] == 1
     store.verify_authoritative(pins[0])
+    store.verify_authoritative(pin)
 
 
 _KILL_GIT = '''

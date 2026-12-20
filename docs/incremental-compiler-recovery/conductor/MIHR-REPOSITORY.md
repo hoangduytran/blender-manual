@@ -71,8 +71,8 @@ difference never replaces it.
   record and publish at the same time. Object writes are safe in parallel.
   Refs move with `update-ref <ref> <new> <old>` (compare-and-swap).
 - One repository lock in two modes: shared for recording and publishing,
-  exclusive for retention and compaction (one policy for the whole
-  repository).
+  exclusive for startup maintenance (ref packing, repacking) and compaction
+  (one policy for the whole repository).
 - An interrupted commit leaves only unreachable objects; refs move last.
 - Git-disabled operation stays the default and keeps today's behaviour.
 
@@ -178,12 +178,17 @@ The environment histories and the source snapshots share one object
 database, so `MihrRepository` is the only component that packs, merges,
 indexes or deletes objects: `compact` (loose objects, geometric repack with a
 multi-pack index), `merge_small_packs` (in-session merge of the small
-environment packs), `refresh_pack_index`, `remove_stale_temporaries` and
-`collect_unreachable` (after retired refs; rewrites every pack and writes
-the multi-pack index, so the index is never deleted or left naming removed
-packs). `EnvironmentGit.retain`, `compact` and `maintain` keep their policy
-(which pins to keep, the thresholds) but retire only their own refs and
-delegate the object-store work. Before this change `retain` ran its own
+environment packs), `refresh_pack_index`, `remove_stale_temporaries`,
+`pack_refs` (Git's `pack-refs --all`: every loose ref into `packed-refs`,
+nothing deleted; CP8 C5 L1) and `collect_unreachable` (rewrites every pack
+and writes the multi-pack index, so the index is never deleted or left
+naming removed packs; drops only objects no ref reaches). `EnvironmentGit.retain`,
+`compact` and `maintain` keep their policy (the thresholds, the protected
+commits that must still be retained) and delegate the object-store work.
+No pin ref is ever deleted (owner 2026-12-19 23:25; the count-based
+deletion, `retain(keep=…)` and `_retire_pins`, was removed in CP8 C5 L1).
+Storage is not bounded: packed refs remove the per-ref file cost only, and
+every pinned commit and its history stay stored. Before this change `retain` ran its own
 `repack -a -d` and deleted the multi-pack index written by
 `MihrRepository.compact`. All Git commands go through one builder,
 `git_commands.run_git` (its own module, owner request 2026-12-18), and every
@@ -206,7 +211,22 @@ the way (`/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE
 
 Startup retention now repacks the whole repository (sources and catalogues
 included): 1.9–3.2 s against 0.7 s for a per-language store, and only when
-its thresholds are reached. An environment commit on its own costs the same
+its thresholds are reached. Since CP8 C5 L1 it also packs loose refs
+whenever any exist (files under `refs/` that are not ref-shaped, such as
+`.DS_Store` or a symbolic ref, do not count). It runs under the exclusive
+lock: `pack-refs --all --no-prune`, a directory sync, then `pack-refs --all`,
+so the packed copy is durable before any loose ref file is removed. That
+durability is argued from Git's ordering, not tested; power-loss validation
+is LEDGER P6. A `packed-refs.lock` found under the exclusive lock is removed
+only if it is older than `GIT_TIMEOUT_SECONDS` (the rule of
+`stale_temporaries`). A Git child orphaned when only its Python parent was
+killed, or an outside Git command, may still hold a younger one; that start
+then skips packing and raises nothing. Cost (independent review, same hour,
+n = 15 per arm, two rounds, 64 pins, shared machine): +62 to +117 ms per
+language on the startup critical path after a session with saves, because
+each save leaves its pin and HEAD loose. No-op starts are unchanged.
+`_set_aside_history` syncs the repository directory after it moves refs,
+because deleting a packed ref rewrites `packed-refs`. An environment commit on its own costs the same
 in either layout (about 87 ms median, `envbench` probe).
 
 ### 9.3 Recovery is scoped to what is damaged (owner review of P44, 2026-12-18)
