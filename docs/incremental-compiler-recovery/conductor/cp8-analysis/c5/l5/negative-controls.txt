@@ -1,0 +1,14 @@
+('N1 definition of write_gzip_pickle', 'FAILED', 'expected fail', 'OK', ['___________________ ArchitectureTests.test_h_retired_symbols ___________________', 'self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>'])
+('N2 import of REPEATABLE_PICKLE_FILENAME', 'FAILED', 'expected fail', 'OK', ['___________________ ArchitectureTests.test_h_retired_symbols ___________________', 'self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>'])
+('N3 conf key string repeatable_pickle_filename', 'FAILED', 'expected fail', 'OK', ['___________________ ArchitectureTests.test_h_retired_symbols ___________________', 'self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>'])
+('N4 qualified _write_fingerprint in its former module', 'FAILED', 'expected fail', 'OK', ['___________________ ArchitectureTests.test_h_retired_symbols ___________________', 'self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>'])
+('N5 PickleEnvelopeKey class', 'FAILED', 'expected fail', 'OK', ['___________________ ArchitectureTests.test_h_retired_symbols ___________________', 'self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>'])
+('N6 build_envelope imported from its former module', 'FAILED', 'expected fail', 'OK', ['___________________ ArchitectureTests.test_h_retired_symbols ___________________', 'self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>'])
+('N7 build_envelope read as an attribute of its former module', 'FAILED', 'expected fail', 'OK', ['___________________ ArchitectureTests.test_h_retired_symbols ___________________', 'self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>'])
+('N8 build_envelope read through the package spelling of its former module (review S2)', 'FAILED', 'expected fail', 'OK', ['___________________ ArchitectureTests.test_h_retired_symbols ___________________', 'self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>'])
+('C2 control: write_gzip_pickle outside its former module is allowed (review N3)', 'PASSED', 'expected pass', 'OK', [])
+('C1 control: the generic name _write_fingerprint elsewhere is allowed', 'PASSED', 'expected pass', 'OK', [])
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/README.md
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/filesystem-inventory.md
+ M tests/architecture/test_architecture.py
+

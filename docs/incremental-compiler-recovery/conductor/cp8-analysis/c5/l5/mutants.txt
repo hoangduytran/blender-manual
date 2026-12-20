@@ -1,0 +1,11 @@
+('R1 revert the N7 fix', 'KILLED', ['test_h_a_qualified_extension_symbol_read_through_a_flat_import_fails'])
+('R2 floor raised to 48', 'KILLED', ['test_h_retired_symbols', 'test_h_the_retired_list_never_shrinks'])
+('R3 drop the REPEATABLE_SCHEMA_VERSION entry', 'KILLED', ['test_h_retired_symbols', 'test_h_the_retired_list_never_shrinks'])
+('R4 alias guard replaced by `if target:` (N4)', 'KILLED', ['test_h_a_qualified_extension_symbol_read_through_a_flat_import_fails'])
+('S2 package spelling not normalised in owner_of', 'KILLED', ['test_h_a_qualified_extension_symbol_read_through_a_flat_import_fails'])
+('N3 qualified write_gzip_pickle entry dropped', 'KILLED', ['test_h_retired_symbols', 'test_h_the_retired_list_never_shrinks'])
+ .../conductor/cp8-analysis/c5/inventory/README.md  |  2 +-
+ .../c5/inventory/filesystem-inventory.md           |  6 +-
+ tests/architecture/test_architecture.py            | 66 ++++++++++++++++++++--
+ 3 files changed, 64 insertions(+), 10 deletions(-)
+

@@ -1,0 +1,19 @@
+ext.* retired entries checked: 15
+  ReadingHintAttr
+  ReadingHintSide
+  ReadingHintTranslator
+  ext.repeatable_builder::_artifacts_match
+  ext.repeatable_builder::_fingerprint_path
+  ext.repeatable_builder::_records_fingerprint
+  ext.repeatable_builder::_write_fingerprint
+  ext.repeatable_extract::build_envelope
+  i18n_en_hint
+  i18n_native_hint
+  is_reading_hints_document
+  is_reading_label
+  message_reading_hint
+  reset_navigation_cache
+  write_gzip_pickle
+module reads through ext.* modules today: 0
+check h violations today: []
+private violations today: []

@@ -1,0 +1,3 @@
+M	docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/README.md
+M	docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/filesystem-inventory.md
+M	tests/architecture/test_architecture.py

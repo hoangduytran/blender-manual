@@ -1,0 +1,37 @@
+CP8 C5 L5: the retired REPEAT PKZ names are enforced; the PKZ inventory is resolved
+
+Owner 2026-12-20 02:03 §3 ("Remove obsolete REPEAT PKZ production references"; expected outcome "no PKZ").
+No production reference was left. 32710d5d2 removed the writer, reader, fingerprint, envelope, constants and
+configuration, and the quarantine of ~02:12 (LEDGER P133; owner 02:03 §2) moved the production files. This
+commit makes that permanent at the symbol level and corrects the inventory. It adds no cleanup code and no
+sweeper.
+
+- Architecture check h (RETIRED_SYMBOLS) now rejects the PKZ names:
+  - everywhere: PickleEnvelopeKey, REPEATABLE_PICKLE_FILENAME, REPEATABLE_FINGERPRINT_FILENAME,
+    CONF_REPEATABLE_PICKLE_FILENAME, REPEATABLE_SCHEMA_VERSION and repeatable_pickle_filename;
+  - in their former modules only: write_gzip_pickle (ext._doctree_extract), build_envelope, _records_fingerprint,
+    _fingerprint_path, _artifacts_match and _write_fingerprint. write_gzip_pickle is a plausible future helper
+    name, so it is not retired everywhere.
+  The floor is raised to 47 (35 after L4, plus these 12).
+- Check h's attribute-read resolution now covers both spellings that escaped every ext.* qualified entry:
+  - a flat extension import (import repeatable_extract) binds its ext.* module;
+  - the package spelling (build_files.extensions.X.name) reads as ext.X, through the one normalisation
+    (_Resolver.ext_spelling) that the import resolver already applied.
+  A permanent test plants the flat, aliased, from-import and package forms (all fail), and two controls that must
+  pass: the generic name elsewhere, and the alias guard (import a.b does not bind a to a.b).
+  Today's tree has no attribute read through an ext.* module (287 reads, the same before and after), and checks h
+  and c report nothing new. Check h enforces identifiers; the file-name strings are not symbols.
+- C5 inventory: row 38, FS-2 and F-13 are marked resolved, with the quarantine time corrected, and the stale claim
+  that cache_inventory.py lists the pair is corrected.
+
+Introduced: 12 RETIRED_SYMBOLS entries; the flat-extension and package-spelling corrections and their test.
+Superseded: module_reads' alias rule that dropped flat extension imports; the resolver's inline prefix mapping,
+  now _Resolver.ext_spelling, which module_reads shares.
+Removed: nothing in code; stale inventory text.
+Remains, and why: historical documents. The inert pairs in the Reduced Manual master's fixture roots stay,
+  because they are outside the quarantine scope and moving them needs the owner's approval.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes.
+Unnecessary complexity or duplication: none.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,3 @@
+# N7 fix reverted on the rebased tree (dd3d91a77 + L5); the permanent test must fail
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_h_a_qualified_extension_symbol_read_through_a_flat_import_fails
+1 failed, 39 deselected in 0.93s
