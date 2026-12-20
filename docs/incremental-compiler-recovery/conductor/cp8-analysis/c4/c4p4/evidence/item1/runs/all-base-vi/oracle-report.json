@@ -1,0 +1,378 @@
+{
+  "pages": [
+    "addons/node_wrangler",
+    "animation/markers",
+    "files/linked_libraries/library_overrides",
+    "files/blend/open_save",
+    "scene_layout/scene/properties",
+    "interface/undo_redo",
+    "animation/actions",
+    "interface/selecting",
+    "addons/rigify/rig_features",
+    "scene_layout/collections/collections",
+    "addons/scene_gltf2",
+    "animation/armatures/bones/editing/bone_roll",
+    "addons/rigify/metarigs",
+    "interface/controls/nodes/types/layout/frame",
+    "modeling/curves/selecting",
+    "render/cameras",
+    "addons/rigify/basics",
+    "addons/rigify/index",
+    "addons/ui_translations",
+    "addons/vr_scene_inspection",
+    "animation/armatures/bones/editing/introduction",
+    "animation/armatures/bones/properties/bendy_bones",
+    "animation/armatures/properties/display",
+    "editors/preferences/addons",
+    "getting_started/configuration/hardware",
+    "modeling/curves_new/selecting",
+    "render/cycles/baking"
+  ],
+  "languages": {
+    "vi": {
+      "addons/node_wrangler": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 193864,
+          "native": 193864
+        }
+      },
+      "animation/markers": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 85491,
+          "native": 85491
+        }
+      },
+      "files/linked_libraries/library_overrides": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 108281,
+          "native": 108792
+        }
+      },
+      "files/blend/open_save": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 69748,
+          "native": 69748
+        }
+      },
+      "scene_layout/scene/properties": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 75955,
+          "native": 76981
+        }
+      },
+      "interface/undo_redo": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 48489,
+          "native": 50027
+        }
+      },
+      "animation/actions": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 75479,
+          "native": 75990
+        }
+      },
+      "interface/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 70913,
+          "native": 71428
+        }
+      },
+      "addons/rigify/rig_features": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 142112,
+          "native": 142623
+        }
+      },
+      "scene_layout/collections/collections": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 94228,
+          "native": 94228
+        }
+      },
+      "addons/scene_gltf2": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 336212,
+          "native": 336212
+        }
+      },
+      "animation/armatures/bones/editing/bone_roll": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 24808,
+          "native": 24808
+        }
+      },
+      "addons/rigify/metarigs": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 108214,
+          "native": 108214
+        }
+      },
+      "interface/controls/nodes/types/layout/frame": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 24407,
+          "native": 24918
+        }
+      },
+      "modeling/curves/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 84369,
+          "native": 84369
+        }
+      },
+      "render/cameras": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 123830,
+          "native": 124333
+        }
+      },
+      "addons/rigify/basics": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 70648,
+          "native": 70648
+        }
+      },
+      "addons/rigify/index": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 12867,
+          "native": 13405
+        }
+      },
+      "addons/ui_translations": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 13396,
+          "native": 13931
+        }
+      },
+      "addons/vr_scene_inspection": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 114833,
+          "native": 114833
+        }
+      },
+      "animation/armatures/bones/editing/introduction": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 19384,
+          "native": 19895
+        }
+      },
+      "animation/armatures/bones/properties/bendy_bones": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 75894,
+          "native": 76409
+        }
+      },
+      "animation/armatures/properties/display": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 43020,
+          "native": 44031
+        }
+      },
+      "editors/preferences/addons": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 30725,
+          "native": 31236
+        }
+      },
+      "getting_started/configuration/hardware": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 89149,
+          "native": 89664
+        }
+      },
+      "modeling/curves_new/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 46120,
+          "native": 46631
+        }
+      },
+      "render/cycles/baking": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 84920,
+          "native": 85431
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "vi": 9047.35
+      },
+      "native": {
+        "vi": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 9788.66
+      },
+      "native": {
+        "vi": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 9195.53
+      },
+      "native": {
+        "vi": true
+      }
+    }
+  ],
+  "find": {
+    "vi": {
+      "records_identical": true,
+      "records": {
+        "served": 4001,
+        "native": 4001,
+        "only_served": 0,
+        "only_native": 0
+      },
+      "sphinx_index_identical": true
+    }
+  },
+  "served_find": {
+    "vi": {
+      "identical": true,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 110
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 110
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    }
+  },
+  "ok": true,
+  "mihr_saves": 0,
+  "partition_saves": 2,
+  "refusals": [
+    "MIHR multi-document reconciliation requires native recovery: A new translation gains a reading hint in addons/node_wrangler",
+    "MIHR partition vi generation 7 eligible=[] refused={\"addons/node_wrangler\": \"A new translation gains a reading hint in addons/node_wrangler\", \"addons/rigify/basics\": \"A new translation gains a reading hint in addons/rigify/basics\", \"addons/rigify/index\": \"A new translation gains a reading hint in addons/rigify/index\", \"addons/rigify/metarigs\": \"A new translation gains a reading hint in addons/rigify/metarigs\", \"addons/rigify/rig_features\": \"A new translation gains a reading hint in addons/rigify/rig_features\", \"addons/scene_gltf2\": \"A new translation gains a reading hint in addons/scene_gltf2\", \"addons/ui_translations\": \"A new translation gains a reading hint in addons/ui_translations\", \"addons/vr_scene_inspection\": \"A new translation gains a reading hint in addons/vr_scene_inspection\", \"animation/actions\": \"A new translation gains a reading hint in animation/actions\", \"animation/armatures/bones/editing/bone_roll\": \"A new translation gains a reading hint in animation/armatures/bones/editing/bone_roll\", \"animation/armatures/bones/editing/introduction\": \"A new translation gains a reading hint in animation/armatures/bones/editing/introduction\", \"animation/armatures/bones/properties/bendy_bones\": \"A new translation gains a reading hint in animation/armatures/bones/properties/bendy_bones\", \"animation/armatures/properties/display\": \"A new translation gains a reading hint in animation/armatures/properties/display\", \"animation/markers\": \"A new translation gains a reading hint in animation/markers\", \"editors/preferences/addons\": \"A new translation gains a reading hint in editors/preferences/addons\", \"files/blend/open_save\": \"A new translation gains a reading hint in files/blend/open_save\", \"files/linked_libraries/library_overrides\": \"A new translation gains a reading hint in files/linked_libraries/library_overrides\", \"getting_started/configuration/hardware\": \"A new translation gains a reading hint in getting_started/configuration/hardware\", \"interface/controls/nodes/types/layout/frame\": \"A new translation gains a reading hint in interface/controls/nodes/types/layout/frame\", \"interface/selecting\": \"A new translation gains a reading hint in interface/selecting\", \"interface/undo_redo\": \"A new translation gains a reading hint in interface/undo_redo\", \"modeling/curves/selecting\": \"A new translation gains a reading hint in modeling/curves/selecting\", \"modeling/curves_new/selecting\": \"A new translation gains a reading hint in modeling/curves_new/selecting\", \"render/cameras\": \"A new translation gains a reading hint in render/cameras\", \"render/cycles/baking\": \"A new translation gains a reading hint in render/cycles/baking\", \"scene_layout/collections/collections\": \"A new translation gains a reading hint in scene_layout/collections/collections\", \"scene_layout/scene/properties\": \"A new translation gains a reading hint in scene_layout/scene/properties\"}",
+    "MIHR partition vi generation 8 eligible=[] refused={\"addons/node_wrangler\": \"A new translation gains a reading hint in addons/node_wrangler\", \"addons/rigify/basics\": \"A new translation gains a reading hint in addons/rigify/basics\", \"addons/rigify/index\": \"A new translation gains a reading hint in addons/rigify/index\", \"addons/rigify/metarigs\": \"A new translation gains a reading hint in addons/rigify/metarigs\", \"addons/rigify/rig_features\": \"A new translation gains a reading hint in addons/rigify/rig_features\", \"addons/scene_gltf2\": \"A new translation gains a reading hint in addons/scene_gltf2\", \"addons/ui_translations\": \"A new translation gains a reading hint in addons/ui_translations\", \"addons/vr_scene_inspection\": \"A new translation gains a reading hint in addons/vr_scene_inspection\", \"animation/actions\": \"A new translation gains a reading hint in animation/actions\", \"animation/armatures/bones/editing/bone_roll\": \"A new translation gains a reading hint in animation/armatures/bones/editing/bone_roll\", \"animation/armatures/bones/editing/introduction\": \"A new translation gains a reading hint in animation/armatures/bones/editing/introduction\", \"animation/armatures/bones/properties/bendy_bones\": \"A new translation gains a reading hint in animation/armatures/bones/properties/bendy_bones\", \"animation/armatures/properties/display\": \"A new translation gains a reading hint in animation/armatures/properties/display\", \"animation/markers\": \"A new translation gains a reading hint in animation/markers\", \"editors/preferences/addons\": \"A new translation gains a reading hint in editors/preferences/addons\", \"files/blend/open_save\": \"A new translation gains a reading hint in files/blend/open_save\", \"files/linked_libraries/library_overrides\": \"A new translation gains a reading hint in files/linked_libraries/library_overrides\", \"getting_started/configuration/hardware\": \"A new translation gains a reading hint in getting_started/configuration/hardware\", \"interface/controls/nodes/types/layout/frame\": \"A new translation gains a reading hint in interface/controls/nodes/types/layout/frame\", \"interface/selecting\": \"A new translation gains a reading hint in interface/selecting\", \"interface/undo_redo\": \"A new translation gains a reading hint in interface/undo_redo\", \"modeling/curves/selecting\": \"A new translation gains a reading hint in modeling/curves/selecting\", \"modeling/curves_new/selecting\": \"A new translation gains a reading hint in modeling/curves_new/selecting\", \"render/cameras\": \"A new translation gains a reading hint in render/cameras\", \"render/cycles/baking\": \"A new translation gains a reading hint in render/cycles/baking\", \"scene_layout/collections/collections\": \"A new translation gains a reading hint in scene_layout/collections/collections\", \"scene_layout/scene/properties\": \"A new translation gains a reading hint in scene_layout/scene/properties\"}"
+  ],
+  "gate_lines": 56,
+  "catalogue_restored": true
+}

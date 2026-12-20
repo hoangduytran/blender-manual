@@ -1,0 +1,18 @@
+  build_files/extensions/i18n_shards.py - error: "close" is not a known attribute of "None" (reportOptionalMemberAccess)
+  build_files/extensions/i18n_shards.py - error: Import "common.build_commands" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "common.build_config" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "common.constants" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.compiler_receipt" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.fragment_owners" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.fragment_owners" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.mihr_multi_proof" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.pending_invalidations" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.render_acknowledgement" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.render_acknowledgement" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.render_acknowledgement" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Import "translations.smart_mo_compile" could not be resolved (reportMissingImports)
+  build_files/extensions/i18n_shards.py - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  build_files/extensions/i18n_shards.py - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  build_files/extensions/i18n_shards.py - error: Type "(source: str | PathLike[str], /) -> int" is not assignable to declared type "(source: Unknown) -> int"
+  tools/translations/render_acknowledgement.py - error: Object of type "None" cannot be called (reportOptionalCall)
+17 errors, 0 warnings, 0 informations

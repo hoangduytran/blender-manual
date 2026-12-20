@@ -1,0 +1,110 @@
+{
+  "pages": [
+    "addons/node_wrangler",
+    "animation/markers",
+    "files/linked_libraries/library_overrides"
+  ],
+  "languages": {
+    "vi": {
+      "addons/node_wrangler": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 175333,
+          "native": 174359
+        }
+      },
+      "animation/markers": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 77129,
+          "native": 76609
+        }
+      },
+      "files/linked_libraries/library_overrides": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 97775,
+          "native": 97197
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "vi": 2261.91
+      },
+      "native": {
+        "vi": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 452.72
+      },
+      "native": {
+        "vi": false
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 462.87
+      },
+      "native": {
+        "vi": false
+      }
+    }
+  ],
+  "find": {
+    "vi": {
+      "records_identical": false,
+      "records": {
+        "served": 4001,
+        "native": 4001,
+        "only_served": 9,
+        "only_native": 9
+      },
+      "sphinx_index_identical": true
+    }
+  },
+  "served_find": {
+    "vi": {
+      "identical": true,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 7
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 7
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    }
+  },
+  "ok": true,
+  "mihr_saves": 2,
+  "partition_saves": 0,
+  "refusals": [],
+  "gate_lines": 0,
+  "catalogue_restored": true
+}

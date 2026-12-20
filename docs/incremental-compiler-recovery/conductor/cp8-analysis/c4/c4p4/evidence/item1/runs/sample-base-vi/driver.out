@@ -1,0 +1,36 @@
+{
+ "rounds": [
+  {
+   "ack_ms": {
+    "vi": 2446.02
+   },
+   "native": {
+    "vi": true
+   }
+  },
+  {
+   "ack_ms": {
+    "vi": 2780.47
+   },
+   "native": {
+    "vi": true
+   }
+  },
+  {
+   "ack_ms": {
+    "vi": 2872.42
+   },
+   "native": {
+    "vi": true
+   }
+  }
+ ],
+ "ok": true,
+ "mihr_saves": 0,
+ "gate_lines": 8,
+ "refusals": [
+  "MIHR multi-document reconciliation requires native recovery: A new translation gains a reading hint in addons/node_wrangler",
+  "MIHR partition vi generation 3 eligible=[] refused={\"addons/node_wrangler\": \"A new translation gains a reading hint in addons/node_wrangler\", \"animation/markers\": \"A new translation gains a reading hint in animation/markers\", \"files/linked_libraries/library_overrides\": \"A new translation gains a reading hint in files/linked_libraries/library_overrides\"}",
+  "MIHR partition vi generation 4 eligible=[] refused={\"addons/node_wrangler\": \"A new translation gains a reading hint in addons/node_wrangler\", \"animation/markers\": \"A new translation gains a reading hint in animation/markers\", \"files/linked_libraries/library_overrides\": \"A new translation gains a reading hint in files/linked_libraries/library_overrides\"}"
+ ]
+}

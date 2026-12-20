@@ -1,0 +1,58 @@
+CP8 C4p-4c: a recovery seed Sphinx does not use renders the fresh native build (review-c4p4 S1-S5, owner 23:25)
+
+When native recovery materialises an environment and Sphinx does not use it
+(older environment version, moved source directory, unpickling error, the
+recovery guard refusing a pickle that is not the verified seed, a missing
+file), the render now stops at builder-inited before reading or writing
+(render_acknowledgement.stop_if_seed_discarded, exit SEED_DISCARDED_STATUS)
+and run_sphinx runs the existing fresh native build (_fresh_native_build, the
+transformation prepare_native's fresh branch already used: -E -a, no
+filenames, no durable proof, seed, tracked documents or source events), then
+acknowledges natively. At most two renders (_RENDER_ATTEMPTS, R35-1). A valid
+seed keeps its durable MIHR recovery. environment_authority.guard_sphinx
+records why the seed was not used ("Sphinx discarded it: <error>" or "the
+native recovery guard refused it: ..."), printed in run_sphinx's line.
+C4p-4b's targeted render over a discarded seed left untargeted pages stale
+(review S1); fixed. Integrity checks unchanged.
+
+Architecture test check h: production must not define, use or import a
+retired symbol (RETIRED_SYMBOLS, 14 patterns, a floor, not a ceiling): AST
+names of every binding form (definitions, arguments, keywords, imports,
+global/nonlocal, except-as, match captures) and identifier-shaped string
+constants outside docstrings (getattr, __all__, importlib keys); the
+hyphenated pill class values stay the browser's live classes.
+
+Tests: targeted recovery over a discarded v5 seed, valid current seed stays
+durable, guard refusal, bounded retry; whole pages byte-equal to an
+independent -E -a build. RepeatWorkspace.render takes the targeted documents
+and a per-child hook, and one fixture builder records the older and the
+current pin (no duplicate helpers). 16 protection-off mutants killed in a
+disposable copy.
+Docs: REPEAT-JSON, MARKER-INVESTIGATION (measured subset), retirement record.
+
+Code-retirement summary (unpushed series 057cb039c, 59ff879ff, 202ff3c7a, this commit):
+Introduced: stop_if_seed_discarded, _fresh_native_build (extracted), SEED_DISCARDED_STATUS,
+  FRESH_ENVIRONMENT_REASON, _RENDER_ATTEMPTS, environment_authority.SEED_DISCARD_REASON_ATTR;
+  architecture check h (RETIRED_SYMBOLS, RETIRED_SYMBOLS_FLOOR = 14); tests for older-version pins
+  (057cb039c), the pending generation (59ff879ff), retention keeps every pin (202ff3c7a), S1-S3/R35
+  (this commit).
+Superseded: 59ff879ff's native acknowledgement of a seeded render that Sphinx discarded (replaced by
+  the fresh native build); the 64-pin startup retention window (202ff3c7a, owner 23:25).
+Removed: mark_seed_discarded; run_sphinx's is_seed_discarded acknowledgement path; the
+  i18n_shards -> environment_authority import (59ff879ff); the three unrelated type-ignore comments of
+  59ff879ff in test_repeatable_builder.py; is_sentence_like and explicit_reference_label renamed
+  private (057cb039c); the test helper _render (folded into RepeatWorkspace.render) and the
+  duplicate current_pin setup (one builder, _receipt_pin). RETIRED_SYMBOLS also pins the earlier
+  C4p removals: gains_reading_hint, PILL_CSS_CLASS / PILL_EN_CSS_CLASS / PILL_NATIVE_CSS_CLASS
+  (pattern PILL_(?:\w+_)?CSS_CLASS), i18n_en_hint, i18n_native_hint, is_reading_hints_document,
+  UNBUILT_OUTPUT_FILES, _install_reading_hints, message_reading_hint, is_reading_label,
+  reset_navigation_cache, ReadingHintTranslator, ReadingHintAttr, ReadingHintSide.
+Remains, and why: EnvironmentGit.retain's explicit keep count (tests only; RET-1: removed in the
+  first C5 retention commit); SEED_DISCARDED_FILENAME (the marker carrying the reason).
+Temporary or experimental code remaining: none in this series beyond RET-1 above.
+Permanent behavioural coverage preserved: yes; the C4p-4b pending-generation test kept and
+  strengthened; no test removed.
+Unnecessary complexity or duplication: none; the fresh-build transformation exists once, and the
+  duplicate test helpers found in review (review-c4p4c A1) were merged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

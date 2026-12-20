@@ -1,0 +1,1145 @@
+[
+ [
+  {
+   "language": "vi",
+   "doc": "addons/node_wrangler",
+   "count": 30,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn {token} (Merge Selected Nodes)`",
+     "line": 79,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Mix Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Hòa Trộn (Use Mix Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Hòa Trộn {token} (Use Mix Nodes)`",
+     "line": 127,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Hòa Trộn (Use Mix Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Math Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Toán (Use Math Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Toán {token} (Use Math Nodes)`",
+     "line": 143,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Toán (Use Math Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":guilabel:`Geometry Nodes`",
+     "before": ":guilabel:`Các Nút Hình Học (Geometry Nodes)`",
+     "edited": ":guilabel:`Các Nút Hình Học {token} (Geometry Nodes)`",
+     "line": 161,
+     "text": "Các Nút Hình Học (Geometry Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Geometry Nodes --> Use Geometry to Instance Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Hình Học (Use Geometry Nodes) --> Sử Dụng các Nút Hình Học thành Thực Thể (Use Geometry to Instance Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Hình Học (Use Geometry Nodes) --> Sử Dụng các Nút Hình Học thành Thực Thể {token} (Use Geometry to Instance Nodes)`",
+     "line": 162,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Hình Học (Use Geometry Nodes) ‣ Sử Dụng các Nút Hình Học thành Thực Thể (Use Geometry to Instance Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Z-Combine Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Kết Hợp Z (Use Z-Combine Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Kết Hợp Z {token} (Use Z-Combine Nodes)`",
+     "line": 180,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Kết Hợp Z (Use Z-Combine Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Alpha Over Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Chồng Alpha Lên (Use Alpha Over Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Chồng Alpha Lên {token} (Use Alpha Over Nodes)`",
+     "line": 194,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Chồng Alpha Lên (Use Alpha Over Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Batch Change`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Thay Đổi Hàng Loạt (Batch Change)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Thay Đổi Hàng Loạt {token} (Batch Change)`",
+     "line": 206,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Thay Đổi Hàng Loạt (Batch Change)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Delete Unused Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Xóa các Nút Không Sử Dụng (Delete Unused Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Xóa các Nút Không Sử Dụng {token} (Delete Unused Nodes)`",
+     "line": 244,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Xóa các Nút Không Sử Dụng (Delete Unused Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Swap Links`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hoán Đổi Kết Nối (Swap Links)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hoán Đổi Kết Nối {token} (Swap Links)`",
+     "line": 255,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hoán Đổi Kết Nối (Swap Links)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Reset Backdrop`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hoàn Lại Phông Nền (Reset Backdrop)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hoàn Lại Phông Nền {token} (Reset Backdrop)`",
+     "line": 277,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hoàn Lại Phông Nền (Reset Backdrop)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Header --> Add --> Input --> Attributes`",
+     "before": ":menuselection:`Tiêu Đề (Header) --> Thêm (Add) --> Đầu Vào (Input) --> Thuộc Tính (Attributes)`",
+     "edited": ":menuselection:`Tiêu Đề (Header) --> Thêm (Add) --> Đầu Vào (Input) --> Thuộc Tính {token} (Attributes)`",
+     "line": 289,
+     "text": "Tiêu Đề (Header) ‣ Thêm (Add) ‣ Đầu Vào (Input) ‣ Thuộc Tính (Attributes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":guilabel:`Shader` :guilabel:`Geometry Nodes`",
+     "before": ":guilabel:`Bộ Tô Bóng (Shader)` :guilabel:`Các Nút Hình Học (Geometry Nodes)`",
+     "edited": ":guilabel:`Bộ Tô Bóng (Shader)` :guilabel:`Các Nút Hình Học {token} (Geometry Nodes)`",
+     "line": 299,
+     "text": "Bộ Tô Bóng (Shader) Các Nút Hình Học (Geometry Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Join Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hội Nhập các Nút (Join Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hội Nhập các Nút {token} (Join Nodes)`",
+     "line": 325,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hội Nhập các Nút (Join Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":guilabel:`Compositor` :guilabel:`Shader` :guilabel:`Texture Nodes`",
+     "before": ":guilabel:`Trình Tổng Hợp (Compositor)` :guilabel:`Bộ Tô Bóng (Shader)` :guilabel:`Các Nút Chất Liệu (Texture Nodes)`",
+     "edited": ":guilabel:`Trình Tổng Hợp (Compositor)` :guilabel:`Bộ Tô Bóng (Shader)` :guilabel:`Các Nút Chất Liệu {token} (Texture Nodes)`",
+     "line": 336,
+     "text": "Trình Tổng Hợp (Compositor) Bộ Tô Bóng (Shader) Các Nút Chất Liệu (Texture Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Reload Images`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Tái Nạp Hình Ảnh (Reload Images)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Tái Nạp Hình Ảnh {token} (Reload Images)`",
+     "line": 337,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Tái Nạp Hình Ảnh (Reload Images)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Copy to Selected --> Settings from Active`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Sao Chép sang cái được Chọn (Copy to Selected) --> Sắp Đặt từ cái đang Hoạt Động (Settings from Active)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Sao Chép sang cái được Chọn (Copy to Selected) --> Sắp Đặt từ cái đang Hoạt Động {token} (Settings from Active)`",
+     "line": 349,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Sao Chép sang cái được Chọn (Copy to Selected) ‣ Sắp Đặt từ cái đang Hoạt Động (Settings from Active)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node --> Reset Nodes`",
+     "before": ":menuselection:`Nút (Node) --> Hoàn Lại Nút (Reset Nodes)`",
+     "edited": ":menuselection:`Nút (Node) --> Hoàn Lại Nút {token} (Reset Nodes)`",
+     "line": 362,
+     "text": "Nút (Node) ‣ Hoàn Lại Nút (Reset Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Copy to Selected --> Copy Label`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Sao Chép sang cái được Chọn (Copy to Selected) --> Sao Chép Nhãn Hiệu (Copy Label)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Sao Chép sang cái được Chọn (Copy to Selected) --> Sao Chép Nhãn Hiệu {token} (Copy Label)`",
+     "line": 373,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Sao Chép sang cái được Chọn (Copy to Selected) ‣ Sao Chép Nhãn Hiệu (Copy Label)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Clear Label`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Xóa Nhãn Hiệu (Clear Label)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Xóa Nhãn Hiệu {token} (Clear Label)`",
+     "line": 387,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Xóa Nhãn Hiệu (Clear Label)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Modify Labels`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Sửa Đổi Nhãn (Modify Labels)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Sửa Đổi Nhãn {token} (Modify Labels)`",
+     "line": 398,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Sửa Đổi Nhãn (Modify Labels)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Add Texture Setup`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Thêm Sắp Đặt Chất Liệu (Add Texture Setup)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Thêm Sắp Đặt Chất Liệu {token} (Add Texture Setup)`",
+     "line": 411,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Sắp Đặt Chất Liệu (Add Texture Setup)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Add Principled Setup`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Thêm Sắp Đặt Nguyên Tắc (Add Principled Setup)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Thêm Sắp Đặt Nguyên Tắc {token} (Add Principled Setup)`",
+     "line": 427,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Sắp Đặt Nguyên Tắc (Add Principled Setup)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Add Reroutes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Thêm Đổi Tuyến (Add Reroutes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Thêm Đổi Tuyến {token} (Add Reroutes)`",
+     "line": 449,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Đổi Tuyến (Add Reroutes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Link Active to Selected`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Kết Nối cái đang Hoạt Động với cái được Chọn (Link Active to Selected)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Kết Nối cái đang Hoạt Động với cái được Chọn {token} (Link Active to Selected)`",
+     "line": 460,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Kết Nối cái đang Hoạt Động với cái được Chọn (Link Active to Selected)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Align Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Căn Chỉnh các Nút (Align Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Căn Chỉnh các Nút {token} (Align Nodes)`",
+     "line": 484,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Căn Chỉnh các Nút (Align Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Sidebar --> Node Wrangler --> Center Nodes`",
+     "before": ":menuselection:`Thanh Bên (Sidebar) --> Trình Thao Tác Nút (Node Wrangler) --> Trung Tâm Hóa các Nút (Center Nodes)`",
+     "edited": ":menuselection:`Thanh Bên (Sidebar) --> Trình Thao Tác Nút (Node Wrangler) --> Trung Tâm Hóa các Nút {token} (Center Nodes)`",
+     "line": 498,
+     "text": "Thanh Bên (Sidebar) ‣ Trình Thao Tác Nút (Node Wrangler) ‣ Trung Tâm Hóa các Nút (Center Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Detach Outputs`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Ngắt Đầu Ra (Detach Outputs)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Ngắt Đầu Ra {token} (Detach Outputs)`",
+     "line": 515,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Ngắt Đầu Ra (Detach Outputs)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Add --> Input` for :guilabel:`Compositor`, or :menuselection:`Add --> Texture` for :guilabel:`Shader`",
+     "before": ":menuselection:`Thêm (Add) --> Đầu Vào (Input)` cho :guilabel:`Trình Tổng Hợp (Compositor)` hoặc :menuselection:`Thêm (Add) --> Chất Liệu (Texture)` cho :guilabel:`Bộ Tô Bóng (Shader)`",
+     "edited": ":menuselection:`Thêm (Add) --> Đầu Vào (Input)` cho :guilabel:`Trình Tổng Hợp (Compositor)` hoặc :menuselection:`Thêm (Add) --> Chất Liệu (Texture)` cho :guilabel:`Bộ Tô Bóng {token} (Shader)`",
+     "line": 529,
+     "text": "Thêm (Add) ‣ Đầu Vào (Input) cho Trình Tổng Hợp (Compositor) hoặc Thêm (Add) ‣ Chất Liệu (Texture) cho Bộ Tô Bóng (Shader)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Add --> Input Add Image Sequence` for :guilabel:`Compositor`, or :menuselection:`Add --> Texture Add Image Sequence` for :guilabel:`Shader`",
+     "before": ":menuselection:`Thêm (Add) --> Đầu Vào Thêm Trình Tự Hình Ảnh (Input Add Image Sequence)` dành cho :guilabel:`Trình Tổng Hợp (Compositor)` hoặc :menuselection:`Thêm (Add) --> Chất Liệu Thêm Trình Tự Hình Ảnh (Texture Add Image Sequence)` dành cho :guilabel:`Bộ Tô Bóng (Shader)`",
+     "edited": ":menuselection:`Thêm (Add) --> Đầu Vào Thêm Trình Tự Hình Ảnh (Input Add Image Sequence)` dành cho :guilabel:`Trình Tổng Hợp (Compositor)` hoặc :menuselection:`Thêm (Add) --> Chất Liệu Thêm Trình Tự Hình Ảnh (Texture Add Image Sequence)` dành cho :guilabel:`Bộ Tô Bóng {token} (Shader)`",
+     "line": 544,
+     "text": "Thêm (Add) ‣ Đầu Vào Thêm Trình Tự Hình Ảnh (Input Add Image Sequence) dành cho Trình Tổng Hợp (Compositor) hoặc Thêm (Add) ‣ Chất Liệu Thêm Trình Tự Hình Ảnh (Texture Add Image Sequence) dành cho Bộ Tô Bóng (Shader)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "animation/markers",
+   "count": 15,
+   "entries": [
+    {
+     "msgid": ":doc:`Graph Editor </editors/graph_editor/introduction>`",
+     "before": ":doc:`Trình Biên Soạn Đồ Thị (Graph Editor) </editors/graph_editor/introduction>`",
+     "edited": ":doc:`Trình Biên Soạn Đồ Thị {token} (Graph Editor) </editors/graph_editor/introduction>`",
+     "line": 19,
+     "text": "Trình Biên Soạn Đồ Thị (Graph Editor)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":doc:`Dope Sheet </editors/dope_sheet/introduction>`",
+     "before": ":doc:`Bảng Hành Động (Dope Sheet) </editors/dope_sheet/introduction>`",
+     "edited": ":doc:`Bảng Hành Động {token} (Dope Sheet) </editors/dope_sheet/introduction>`",
+     "line": 20,
+     "text": "Bảng Hành Động (Dope Sheet)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":doc:`NLA Editor </editors/nla/index>`",
+     "before": ":doc:`Trình Biên Soạn NLA (NLA Editor) </editors/nla/index>`",
+     "edited": ":doc:`Trình Biên Soạn NLA {token} (NLA Editor) </editors/nla/index>`",
+     "line": 21,
+     "text": "Trình Biên Soạn NLA (NLA Editor)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":doc:`Video Sequence Editor </video_editing/index>`",
+     "before": ":doc:`Trình Phối Hình Video (Video Sequence Editor) </video_editing/index>`",
+     "edited": ":doc:`Trình Phối Hình Video {token} (Video Sequence Editor) </video_editing/index>`",
+     "line": 22,
+     "text": "Trình Phối Hình Video (Video Sequence Editor)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Add Marker`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Thêm Dấu Mốc (Add Marker)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Thêm Dấu Mốc {token} (Add Marker)`",
+     "line": 113,
+     "text": "Dấu Mốc (Marker) ‣ Thêm Dấu Mốc (Add Marker)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Duplicate Marker`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Nhân Đôi Dấu Mốc (Duplicate Marker)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Nhân Đôi Dấu Mốc {token} (Duplicate Marker)`",
+     "line": 165,
+     "text": "Dấu Mốc (Marker) ‣ Nhân Đôi Dấu Mốc (Duplicate Marker)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Duplicate Marker to Scene...`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Nhân Đôi Dấu Mốc sang Cảnh... (Duplicate Marker to Scene...)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Nhân Đôi Dấu Mốc sang Cảnh... {token} (Duplicate Marker to Scene...)`",
+     "line": 186,
+     "text": "Dấu Mốc (Marker) ‣ Nhân Đôi Dấu Mốc sang Cảnh... (Duplicate Marker to Scene...)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Delete Marker`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Xóa Dấu Mốc (Delete Marker)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Xóa Dấu Mốc {token} (Delete Marker)`",
+     "line": 199,
+     "text": "Dấu Mốc (Marker) ‣ Xóa Dấu Mốc (Delete Marker)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Rename Marker`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Đổi Tên Dấu Mốc (Rename Marker)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Đổi Tên Dấu Mốc {token} (Rename Marker)`",
+     "line": 212,
+     "text": "Dấu Mốc (Marker) ‣ Đổi Tên Dấu Mốc (Rename Marker)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Move Marker`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Di Chuyển Dấu Mốc (Move Marker)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Di Chuyển Dấu Mốc {token} (Move Marker)`",
+     "line": 228,
+     "text": "Dấu Mốc (Marker) ‣ Di Chuyển Dấu Mốc (Move Marker)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Select`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Lựa Chọn (Select)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Lựa Chọn {token} (Select)`",
+     "line": 247,
+     "text": "Dấu Mốc (Marker) ‣ Lựa Chọn (Select)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Show Pose Markers`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Hiển Thị Dấu Mốc Tư Thế (Show Pose Markers)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Hiển Thị Dấu Mốc Tư Thế {token} (Show Pose Markers)`",
+     "line": 281,
+     "text": "Dấu Mốc (Marker) ‣ Hiển Thị Dấu Mốc Tư Thế (Show Pose Markers)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Convert to Pose Markers`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Chuyển Đổi thành Điểm Đánh Dấu Tư Thế (Convert to Pose Markers)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Chuyển Đổi thành Điểm Đánh Dấu Tư Thế {token} (Convert to Pose Markers)`",
+     "line": 294,
+     "text": "Dấu Mốc (Marker) ‣ Chuyển Đổi thành Điểm Đánh Dấu Tư Thế (Convert to Pose Markers)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Jump to Next/Previous Marker`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Nhảy đến Dấu Mốc Tiếp Theo/Trước Đây (Jump to Next/Previous Marker)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Nhảy đến Dấu Mốc Tiếp Theo/Trước Đây {token} (Jump to Next/Previous Marker)`",
+     "line": 311,
+     "text": "Dấu Mốc (Marker) ‣ Nhảy đến Dấu Mốc Tiếp Theo/Trước Đây (Jump to Next/Previous Marker)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Marker --> Bind Camera to Markers`",
+     "before": ":menuselection:`Dấu Mốc (Marker) --> Kết Buộc Máy Quay Phim vào Dấu Mốc (Bind Camera to Markers)`",
+     "edited": ":menuselection:`Dấu Mốc (Marker) --> Kết Buộc Máy Quay Phim vào Dấu Mốc {token} (Bind Camera to Markers)`",
+     "line": 324,
+     "text": "Dấu Mốc (Marker) ‣ Kết Buộc Máy Quay Phim vào Dấu Mốc (Bind Camera to Markers)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "files/linked_libraries/library_overrides",
+   "count": 11,
+   "entries": [
+    {
+     "msgid": ":menuselection:`3D Viewport --> Header --> Object --> Library Override --> Make` :menuselection:`Outliner --> Context Menu --> Library Override --> Make` :menuselection:`ID Widget --> Context Menu --> Library Override --> Make`",
+     "before": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)`",
+     "edited": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Tạo {token} (Make)`",
+     "line": 156,
+     "text": "Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make) Mục Lục (Outliner) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make) Thành Tố Điều Khiển ID (ID Widget) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "That same operation can also be used to make existing overrides user-editable, after they have been created, or :ref:`cleared <bpy.ops.ui.override_idtemplate_clear>`",
+     "before": "Chính thao tác đó cũng có thể được sử dụng để làm cho các phần vượt quyền hiện có có thể được người dùng chỉnh sửa, sau khi chúng được kiến tạo hoặc :ref:`đã xóa (cleared) <bpy.ops.ui.override_idtemplate_clear>`",
+     "edited": "Chính thao tác đó cũng có thể được sử dụng để làm cho các phần vượt quyền hiện có có thể được người dùng chỉnh sửa, sau khi chúng được kiến tạo hoặc :ref:`đã xóa {token} (cleared) <bpy.ops.ui.override_idtemplate_clear>`",
+     "line": 222,
+     "text": "Chính thao tác đó cũng có thể được sử dụng để làm cho các phần vượt quyền hiện có có thể được người dùng chỉnh sửa, sau khi chúng được kiến tạo hoặc đã xóa (cleared)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`3D Viewport --> Header --> Object --> Library Override --> Reset` :menuselection:`Outliner --> Context Menu --> Library Override --> Reset` :menuselection:`ID Widget --> Context Menu --> Library Override --> Reset`",
+     "before": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)`",
+     "edited": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại {token} (Reset)`",
+     "line": 236,
+     "text": "Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset) Mục Lục (Outliner) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset) Thành Tố Điều Khiển ID (ID Widget) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`3D Viewport --> Header --> Object --> Library Override --> Clear` :menuselection:`Outliner --> Context Menu --> Library Override --> Clear` :menuselection:`ID Widget --> Context Menu --> Library Override --> Clear`",
+     "before": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Xóa/Làm Sạch (Clear)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Xóa/Làm Sạch (Clear)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Xóa/Làm Sạch (Clear)`",
+     "edited": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Xóa/Làm Sạch (Clear)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Xóa/Làm Sạch (Clear)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Xóa/Làm Sạch {token} (Clear)`",
+     "line": 254,
+     "text": "Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Xóa/Làm Sạch (Clear) Mục Lục (Outliner) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Xóa/Làm Sạch (Clear) Thành Tố Điều Khiển ID (ID Widget) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Xóa/Làm Sạch (Clear)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Context Menu --> Add Single Override`",
+     "before": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Thêm Đơn Vượt Quyền (Add Single Override)`",
+     "edited": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Thêm Đơn Vượt Quyền {token} (Add Single Override)`",
+     "line": 301,
+     "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Thêm Đơn Vượt Quyền (Add Single Override)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Context Menu --> Remove`",
+     "before": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Xóa/Loại Bỏ (Remove)`",
+     "edited": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Xóa/Loại Bỏ {token} (Remove)`",
+     "line": 325,
+     "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Xóa/Loại Bỏ (Remove)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Context Menu --> Remove Single Override`",
+     "before": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Xóa Đơn Vượt Quyền (Remove Single Override)`",
+     "edited": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Xóa Đơn Vượt Quyền {token} (Remove Single Override)`",
+     "line": 337,
+     "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Xóa Đơn Vượt Quyền (Remove Single Override)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Context Menu --> Library Override --> Troubleshoot`",
+     "before": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Điều Tra và Xử Lý Sự Cố (Troubleshoot)`",
+     "edited": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Điều Tra và Xử Lý Sự Cố {token} (Troubleshoot)`",
+     "line": 353,
+     "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điều Tra và Xử Lý Sự Cố (Troubleshoot)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Context Menu --> Library Override --> Troubleshoot --> Resync`",
+     "before": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Điều Tra và Xử Lý Sự Cố (Troubleshoot) --> Tái Đồng Bộ Hóa (Resync)`",
+     "edited": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Điều Tra và Xử Lý Sự Cố (Troubleshoot) --> Tái Đồng Bộ Hóa {token} (Resync)`",
+     "line": 365,
+     "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điều Tra và Xử Lý Sự Cố (Troubleshoot) ‣ Tái Đồng Bộ Hóa (Resync)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Context Menu --> Library Override --> Troubleshoot --> Resync Enforce`",
+     "before": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Điều Tra và Xử Lý Sự Cố (Troubleshoot) --> Bắt Buộc Tái Đồng Bộ Hóa (Resync Enforce)`",
+     "edited": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Điều Tra và Xử Lý Sự Cố (Troubleshoot) --> Bắt Buộc Tái Đồng Bộ Hóa {token} (Resync Enforce)`",
+     "line": 391,
+     "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điều Tra và Xử Lý Sự Cố (Troubleshoot) ‣ Bắt Buộc Tái Đồng Bộ Hóa (Resync Enforce)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Context Menu --> Library Override --> Troubleshoot --> Delete`",
+     "before": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Điều Tra và Xử Lý Sự Cố (Troubleshoot) --> Xóa (Delete)`",
+     "edited": ":menuselection:`Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Điều Tra và Xử Lý Sự Cố (Troubleshoot) --> Xóa {token} (Delete)`",
+     "line": 409,
+     "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điều Tra và Xử Lý Sự Cố (Troubleshoot) ‣ Xóa (Delete)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "files/blend/open_save",
+   "count": 7,
+   "entries": [
+    {
+     "msgid": ":menuselection:`File --> Open...`",
+     "before": ":menuselection:`Tập Tin (File) --> Mở... (Open...)`",
+     "edited": ":menuselection:`Tập Tin (File) --> Mở... {token} (Open...)`",
+     "line": 29,
+     "text": "Tập Tin (File) ‣ Mở... (Open...)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`File --> Open Recent`",
+     "before": ":menuselection:`Tập Tin (File) --> Mở Tập Tin Gần Đây (Open Recent)`",
+     "edited": ":menuselection:`Tập Tin (File) --> Mở Tập Tin Gần Đây {token} (Open Recent)`",
+     "line": 69,
+     "text": "Tập Tin (File) ‣ Mở Tập Tin Gần Đây (Open Recent)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`File --> Recover --> Auto Save`",
+     "before": ":menuselection:`Tập Tin (File) --> Hồi Phục (Recover) --> Tự Động Lưu (Auto Save)`",
+     "edited": ":menuselection:`Tập Tin (File) --> Hồi Phục (Recover) --> Tự Động Lưu {token} (Auto Save)`",
+     "line": 116,
+     "text": "Tập Tin (File) ‣ Hồi Phục (Recover) ‣ Tự Động Lưu (Auto Save)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`File --> Save`",
+     "before": ":menuselection:`Tập Tin (File) --> Lưu (Save)`",
+     "edited": ":menuselection:`Tập Tin (File) --> Lưu {token} (Save)`",
+     "line": 146,
+     "text": "Tập Tin (File) ‣ Lưu (Save)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`File --> Save Incremental`",
+     "before": ":menuselection:`Tập Tin (File) --> Lưu Tịnh Tiến (Save Incremental)`",
+     "edited": ":menuselection:`Tập Tin (File) --> Lưu Tịnh Tiến {token} (Save Incremental)`",
+     "line": 168,
+     "text": "Tập Tin (File) ‣ Lưu Tịnh Tiến (Save Incremental)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`File --> Save As...`",
+     "before": ":menuselection:`Tập Tin (File) --> Lưu Thành... (Save As...)`",
+     "edited": ":menuselection:`Tập Tin (File) --> Lưu Thành... {token} (Save As...)`",
+     "line": 182,
+     "text": "Tập Tin (File) ‣ Lưu Thành... (Save As...)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`File --> Save Copy...`",
+     "before": ":menuselection:`Tập Tin (File) --> Lưu Bản Sao... (Save Copy...)`",
+     "edited": ":menuselection:`Tập Tin (File) --> Lưu Bản Sao... {token} (Save Copy...)`",
+     "line": 235,
+     "text": "Tập Tin (File) ‣ Lưu Bản Sao... (Save Copy...)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "scene_layout/scene/properties",
+   "count": 7,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Properties --> Scene --> Scene`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Cảnh (Scene)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Cảnh {token} (Scene)`",
+     "line": 11,
+     "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Cảnh (Scene)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Properties --> Scene --> Units`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Đơn Vị (Units)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Đơn Vị {token} (Units)`",
+     "line": 52,
+     "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Đơn Vị (Units)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Properties --> Scene --> Gravity`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Trọng Lực (Gravity)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Trọng Lực {token} (Gravity)`",
+     "line": 188,
+     "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Trọng Lực (Gravity)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Properties --> Scene --> Keying Sets`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Bộ Khóa (Keying Sets)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Bộ Khóa {token} (Keying Sets)`",
+     "line": 214,
+     "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Bộ Khóa (Keying Sets)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Properties --> Scene --> Audio`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Âm Thanh (Audio)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Âm Thanh {token} (Audio)`",
+     "line": 226,
+     "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Âm Thanh (Audio)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Properties --> Scene --> Rigid Body World`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Thế Giới Thân Cứng (Rigid Body World)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Thế Giới Thân Cứng {token} (Rigid Body World)`",
+     "line": 271,
+     "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Thế Giới Thân Cứng (Rigid Body World)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Properties --> Scene --> Animation`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Hoạt Họa (Animation)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Cảnh (Scene) --> Hoạt Họa {token} (Animation)`",
+     "line": 286,
+     "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Hoạt Họa (Animation)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "interface/undo_redo",
+   "count": 6,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Edit --> Undo`",
+     "before": ":menuselection:`Biên Soạn (Edit) --> Hoàn Tác (Undo)`",
+     "edited": ":menuselection:`Biên Soạn (Edit) --> Hoàn Tác {token} (Undo)`",
+     "line": 20,
+     "text": "Biên Soạn (Edit) ‣ Hoàn Tác (Undo)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Edit --> Redo`",
+     "before": ":menuselection:`Biên Soạn (Edit) --> Tái Tác (Redo)`",
+     "edited": ":menuselection:`Biên Soạn (Edit) --> Tái Tác {token} (Redo)`",
+     "line": 38,
+     "text": "Biên Soạn (Edit) ‣ Tái Tác (Redo)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Edit --> Adjust Last Operation...`",
+     "before": ":menuselection:`Biên Soạn (Edit) --> Điều Chỉnh Thao Tác Trước Đây... (Adjust Last Operation...)`",
+     "edited": ":menuselection:`Biên Soạn (Edit) --> Điều Chỉnh Thao Tác Trước Đây... {token} (Adjust Last Operation...)`",
+     "line": 52,
+     "text": "Biên Soạn (Edit) ‣ Điều Chỉnh Thao Tác Trước Đây... (Adjust Last Operation...)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Edit --> Undo History`",
+     "before": ":menuselection:`Biên Soạn (Edit) --> Lịch Sử Hoàn Tác (Undo History)`",
+     "edited": ":menuselection:`Biên Soạn (Edit) --> Lịch Sử Hoàn Tác {token} (Undo History)`",
+     "line": 109,
+     "text": "Biên Soạn (Edit) ‣ Lịch Sử Hoàn Tác (Undo History)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Edit --> Repeat Last`",
+     "before": ":menuselection:`Biên Soạn (Edit) --> Nhắc Lại Bước Sau Cùng (Repeat Last)`",
+     "edited": ":menuselection:`Biên Soạn (Edit) --> Nhắc Lại Bước Sau Cùng {token} (Repeat Last)`",
+     "line": 136,
+     "text": "Biên Soạn (Edit) ‣ Nhắc Lại Bước Sau Cùng (Repeat Last)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Edit --> Repeat History...`",
+     "before": ":menuselection:`Biên Soạn (Edit) --> Lịch Sử Nhắc Lại... (Repeat History...)`",
+     "edited": ":menuselection:`Biên Soạn (Edit) --> Lịch Sử Nhắc Lại... {token} (Repeat History...)`",
+     "line": 167,
+     "text": "Biên Soạn (Edit) ‣ Lịch Sử Nhắc Lại... (Repeat History...)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "animation/actions",
+   "count": 5,
+   "entries": [
+    {
+     "msgid": ":ref:`Scene Animation Panel <scene-properties-animation>`",
+     "before": ":ref:`Bảng Điều Khiển Hoạt Ảnh Cảnh (Scene Animation Panel) <scene-properties-animation>`",
+     "edited": ":ref:`Bảng Điều Khiển Hoạt Ảnh Cảnh {token} (Scene Animation Panel) <scene-properties-animation>`",
+     "line": 220,
+     "text": "Bảng Điều Khiển Hoạt Ảnh Cảnh (Scene Animation Panel)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":ref:`Speaker Animation Panel <object-speaker-properties-animation>`",
+     "before": ":ref:`Bảng Điều Khiển Hoạt Hình Loa (Speaker Animation Panel) <object-speaker-properties-animation>`",
+     "edited": ":ref:`Bảng Điều Khiển Hoạt Hình Loa {token} (Speaker Animation Panel) <object-speaker-properties-animation>`",
+     "line": 221,
+     "text": "Bảng Điều Khiển Hoạt Hình Loa (Speaker Animation Panel)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":ref:`Movie Clip Animation Panel <clip-properties-animation>`",
+     "before": ":ref:`Bảng Điều Khiển Hoạt Ảnh Clip Phim (Movie Clip Animation Panel) <clip-properties-animation>`",
+     "edited": ":ref:`Bảng Điều Khiển Hoạt Ảnh Clip Phim {token} (Movie Clip Animation Panel) <clip-properties-animation>`",
+     "line": 222,
+     "text": "Bảng Điều Khiển Hoạt Ảnh Clip Phim (Movie Clip Animation Panel)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":ref:`Mask Animation Panel <mask-properties-animation>`",
+     "before": ":ref:`Bảng Hoạt Họa của Màn Chắn Lọc (Mask Animation Panel) <mask-properties-animation>`",
+     "edited": ":ref:`Bảng Hoạt Họa của Màn Chắn Lọc {token} (Mask Animation Panel) <mask-properties-animation>`",
+     "line": 223,
+     "text": "Bảng Hoạt Họa của Màn Chắn Lọc (Mask Animation Panel)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":ref:`Node Group Animation Panel <node-group-properties-animation>`",
+     "before": ":ref:`Bảng Hoạt Họa của Nhóm Nút (Node Group Animation Panel) <node-group-properties-animation>`",
+     "edited": ":ref:`Bảng Hoạt Họa của Nhóm Nút {token} (Node Group Animation Panel) <node-group-properties-animation>`",
+     "line": 224,
+     "text": "Bảng Hoạt Họa của Nhóm Nút (Node Group Animation Panel)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "interface/selecting",
+   "count": 5,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Toolbar --> Tweak`",
+     "before": ":menuselection:`Thanh Công Cụ (Toolbar) --> Hiệu Chỉnh (Tweak)`",
+     "edited": ":menuselection:`Thanh Công Cụ (Toolbar) --> Hiệu Chỉnh {token} (Tweak)`",
+     "line": 44,
+     "text": "Thanh Công Cụ (Toolbar) ‣ Hiệu Chỉnh (Tweak)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Toolbar --> Select Box`",
+     "before": ":menuselection:`Thanh Công Cụ (Toolbar) --> Lựa Chọn bằng Khoanh Vùng Hình Hộp (Select Box)`",
+     "edited": ":menuselection:`Thanh Công Cụ (Toolbar) --> Lựa Chọn bằng Khoanh Vùng Hình Hộp {token} (Select Box)`",
+     "line": 57,
+     "text": "Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Khoanh Vùng Hình Hộp (Select Box)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Toolbar --> Select Circle`",
+     "before": ":menuselection:`Thanh Công Cụ (Toolbar) --> Lựa Chọn bằng Hình Tròn (Select Circle)`",
+     "edited": ":menuselection:`Thanh Công Cụ (Toolbar) --> Lựa Chọn bằng Hình Tròn {token} (Select Circle)`",
+     "line": 99,
+     "text": "Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Hình Tròn (Select Circle)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Toolbar --> Select Lasso`",
+     "before": ":menuselection:`Thanh Công Cụ (Toolbar) --> Lựa Chọn bằng Dây Thòng Lọng (Select Lasso)`",
+     "edited": ":menuselection:`Thanh Công Cụ (Toolbar) --> Lựa Chọn bằng Dây Thòng Lọng {token} (Select Lasso)`",
+     "line": 148,
+     "text": "Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Dây Thòng Lọng (Select Lasso)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Tool Settings --> Mode`",
+     "before": ":menuselection:`Các Sắp Đặt của Công Cụ (Tool Settings) --> Chế Độ (Mode)`",
+     "edited": ":menuselection:`Các Sắp Đặt của Công Cụ (Tool Settings) --> Chế Độ {token} (Mode)`",
+     "line": 188,
+     "text": "Các Sắp Đặt của Công Cụ (Tool Settings) ‣ Chế Độ (Mode)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "addons/rigify/rig_features",
+   "count": 4,
+   "entries": [
+    {
+     "msgid": ":ref:`Legs <rigify.rigs.limbs.leg>` have a more complicated setup, which has:",
+     "before": ":ref:`Chân (Legs) <rigify.rigs.limbs.leg>` có cấu hình phức tạp hơn, bao gồm:",
+     "edited": ":ref:`Chân {token} (Legs) <rigify.rigs.limbs.leg>` có cấu hình phức tạp hơn, bao gồm:",
+     "line": 214,
+     "text": "Chân (Legs) có cấu hình phức tạp hơn, bao gồm:",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "For fingers specifically, Rigify has a dedicated :ref:`finger <rigify.rigs.limbs.super_finger>` sub-rig type, which provides:",
+     "before": "Riêng với ngón tay, Rigify có kiểu giàn điều khiển phụ chuyên dụng :ref:`ngón tay (finger) <rigify.rigs.limbs.super_finger>`, gồm:",
+     "edited": "Riêng với ngón tay, Rigify có kiểu giàn điều khiển phụ chuyên dụng :ref:`ngón tay {token} (finger) <rigify.rigs.limbs.super_finger>`, gồm:",
+     "line": 266,
+     "text": "Riêng với ngón tay, Rigify có kiểu giàn điều khiển phụ chuyên dụng ngón tay (finger), gồm:",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "The :ref:`eyes <rigify.rigs.face.skin_eye>` have the following controls in addition to the eyelid chains:",
+     "before": "Ngoài các dây chuyền mí mắt, :ref:`mắt (eyes) <rigify.rigs.face.skin_eye>` còn có các bộ điều khiển sau đây:",
+     "edited": "Ngoài các dây chuyền mí mắt, :ref:`mắt {token} (eyes) <rigify.rigs.face.skin_eye>` còn có các bộ điều khiển sau đây:",
+     "line": 499,
+     "text": "Ngoài các dây chuyền mí mắt, mắt (eyes) còn có các bộ điều khiển sau đây:",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "The :ref:`mouth <rigify.rigs.face.skin_jaw>` has the following controls:",
+     "before": ":ref:`Miệng (mouth) <rigify.rigs.face.skin_jaw>` có các bộ điều khiển sau:",
+     "edited": ":ref:`Miệng {token} (mouth) <rigify.rigs.face.skin_jaw>` có các bộ điều khiển sau:",
+     "line": 535,
+     "text": "Miệng (mouth) có các bộ điều khiển sau:",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "scene_layout/collections/collections",
+   "count": 4,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Properties --> Collection Properties`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Tính Chất Bộ Sưu Tập (Collection Properties)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Tính Chất Bộ Sưu Tập {token} (Collection Properties)`",
+     "line": 23,
+     "text": "Tính Chất (Properties) ‣ Tính Chất Bộ Sưu Tập (Collection Properties)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":doc:`Holdout Shader Node </render/shader_nodes/shader/holdout>`",
+     "before": ":doc:`Nút Shader Giữ Chỗ (Holdout Shader Node) </render/shader_nodes/shader/holdout>`",
+     "edited": ":doc:`Nút Shader Giữ Chỗ {token} (Holdout Shader Node) </render/shader_nodes/shader/holdout>`",
+     "line": 78,
+     "text": "Nút Shader Giữ Chỗ (Holdout Shader Node)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Object --> Collection`",
+     "before": ":menuselection:`Đối Tượng (Object) --> Bộ Sưu Tập (Collection)`",
+     "edited": ":menuselection:`Đối Tượng (Object) --> Bộ Sưu Tập {token} (Collection)`",
+     "line": 257,
+     "text": "Đối Tượng (Object) ‣ Bộ Sưu Tập (Collection)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Object tab --> Collections`",
+     "before": ":menuselection:`Thẻ Đối Tượng (Object tab) --> Bộ Sưu Tập (Collections)`",
+     "edited": ":menuselection:`Thẻ Đối Tượng (Object tab) --> Bộ Sưu Tập {token} (Collections)`",
+     "line": 306,
+     "text": "Thẻ Đối Tượng (Object tab) ‣ Bộ Sưu Tập (Collections)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "addons/scene_gltf2",
+   "count": 3,
+   "entries": [
+    {
+     "msgid": ":menuselection:`File --> Import/Export --> glTF 2.0 (.glb/.gltf)`",
+     "before": ":menuselection:`Tập Tin (File) --> Nhập Khẩu/Xuất Khẩu (Import/Export) --> glTF 2.0 (.glb/.gltf)`",
+     "edited": ":menuselection:`Tập Tin (File) --> Nhập Khẩu/Xuất Khẩu (Import/Export) --> glTF 2.0 {token} (.glb/.gltf)`",
+     "line": 9,
+     "text": "Tập Tin (File) ‣ Nhập Khẩu/Xuất Khẩu (Import/Export) ‣ glTF 2.0 (.glb/.gltf)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "If you enable Shader Editor Add-ons in preferences, you will be able to add this custom node group from Menu: Add > Output > glTF Material Output",
+     "before": "Nếu bật :abbr:`Các Trình Bổ Sung cho Trình Biên Soạn Bộ Tô Bóng (Shader Editor Add-ons)` trong cài đặt sở thích thì bạn có thể thêm nhóm nút tùy chỉnh này từ trình đơn: Thêm (Add) > Đầu Ra (Output) > Đầu Ra Nguyên Vật Liệu glTF (glTF Material Output)",
+     "edited": "Nếu bật :abbr:`Các Trình Bổ Sung cho Trình Biên Soạn Bộ Tô Bóng (Shader Editor Add-ons)` trong cài đặt sở thích thì bạn có thể thêm nhóm nút tùy chỉnh này từ trình đơn: Thêm (Add) > Đầu Ra (Output) > Đầu Ra Nguyên Vật Liệu glTF {token} (glTF Material Output)",
+     "line": 196,
+     "text": "Nếu bật Các Trình Bổ Sung cho Trình Biên Soạn Bộ Tô Bóng trong cài đặt sở thích thì bạn có thể thêm nhóm nút tùy chỉnh này từ trình đơn: Thêm (Add) > Đầu Ra (Output) > Đầu Ra Nguyên Vật Liệu glTF (glTF Material Output)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "See: :doc:`Cycles Render Baking </render/cycles/baking>`",
+     "before": "Xin xem : :doc:`Nướng Kết Xuất Cycles (Cycles Render Baking) </render/cycles/baking>`",
+     "edited": "Xin xem : :doc:`Nướng Kết Xuất Cycles {token} (Cycles Render Baking) </render/cycles/baking>`",
+     "line": 244,
+     "text": "Xin xem : Nướng Kết Xuất Cycles (Cycles Render Baking)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "animation/armatures/bones/editing/bone_roll",
+   "count": 3,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Armature --> Bone Roll --> Recalculate Roll`",
+     "before": ":menuselection:`Khung Rối (Armature) --> Lăn Xương (Bone Roll) --> Tính Lại Độ Lăn (Recalculate Roll)`",
+     "edited": ":menuselection:`Khung Rối (Armature) --> Lăn Xương (Bone Roll) --> Tính Lại Độ Lăn {token} (Recalculate Roll)`",
+     "line": 18,
+     "text": "Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Tính Lại Độ Lăn (Recalculate Roll)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Armature --> Bone Roll --> Set Roll`",
+     "before": ":menuselection:`Khung Rối (Armature) --> Lăn Xương (Bone Roll) --> Đặt Lăn (Set Roll)`",
+     "edited": ":menuselection:`Khung Rối (Armature) --> Lăn Xương (Bone Roll) --> Đặt Lăn {token} (Set Roll)`",
+     "line": 54,
+     "text": "Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Đặt Lăn (Set Roll)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Armature --> Bone Roll --> Clear Roll`",
+     "before": ":menuselection:`Khung Rối (Armature) --> Lăn Xương (Bone Roll) --> Xóa Độ Lăn (Clear Roll)`",
+     "edited": ":menuselection:`Khung Rối (Armature) --> Lăn Xương (Bone Roll) --> Xóa Độ Lăn {token} (Clear Roll)`",
+     "line": 67,
+     "text": "Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Xóa Độ Lăn (Clear Roll)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "addons/rigify/metarigs",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Add --> Armature --> Single Bone`",
+     "before": ":menuselection:`Thêm (Add) --> Khung Rối (Armature) --> Xương Đơn (Single Bone)`",
+     "edited": ":menuselection:`Thêm (Add) --> Khung Rối (Armature) --> Xương Đơn {token} (Single Bone)`",
+     "line": 55,
+     "text": "Thêm (Add) ‣ Khung Rối (Armature) ‣ Xương Đơn (Single Bone)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Some rig types that generate many control bones have options that reference :ref:`Bone Collections <bpy.types.BoneCollection.rigify_ui_row>`. These reference lists have a standard UI with the following features:",
+     "before": "Một số kiểu giàn điều khiển sinh tạo nhiều xương điều khiển có các tùy chọn tham chiếu đến :ref:`Bộ Sưu Tập Xương (Bone Collections) <bpy.types.BoneCollection.rigify_ui_row>`. Các danh sách tham chiếu này có :abbr:`UI (User Interface: Giao Diện Người Dùng)` tiêu chuẩn với những chức năng sau:",
+     "edited": "Một số kiểu giàn điều khiển sinh tạo nhiều xương điều khiển có các tùy chọn tham chiếu đến :ref:`Bộ Sưu Tập Xương (Bone Collections) <bpy.types.BoneCollection.rigify_ui_row>`. Các danh sách tham chiếu này có :abbr:`UI {token} (User Interface: Giao Diện Người Dùng)` tiêu chuẩn với những chức năng sau:",
+     "line": 118,
+     "text": "Một số kiểu giàn điều khiển sinh tạo nhiều xương điều khiển có các tùy chọn tham chiếu đến Bộ Sưu Tập Xương (Bone Collections). Các danh sách tham chiếu này có UI tiêu chuẩn với những chức năng sau:",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "interface/controls/nodes/types/layout/frame",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Node --> Join in new Frame`",
+     "before": ":menuselection:`Nút (Node) --> Hội Nhập vào Nút Đóng Khung Mới (Join in new Frame)`",
+     "edited": ":menuselection:`Nút (Node) --> Hội Nhập vào Nút Đóng Khung Mới {token} (Join in new Frame)`",
+     "line": 56,
+     "text": "Nút (Node) ‣ Hội Nhập vào Nút Đóng Khung Mới (Join in new Frame)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node --> Remove from Frame`",
+     "before": ":menuselection:`Nút (Node) --> Xóa khỏi Nút Đóng Khung (Remove from Frame)`",
+     "edited": ":menuselection:`Nút (Node) --> Xóa khỏi Nút Đóng Khung {token} (Remove from Frame)`",
+     "line": 89,
+     "text": "Nút (Node) ‣ Xóa khỏi Nút Đóng Khung (Remove from Frame)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "modeling/curves/selecting",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Select --> Select Next`, :menuselection:`Select --> Select Previous`",
+     "before": ":menuselection:`Lựa Chọn (Select) --> Chọn Tiếp Theo (Select Next)`, :menuselection:`Lựa Chọn (Select) --> Chọn Đằng Trước (Select Previous)`",
+     "edited": ":menuselection:`Lựa Chọn (Select) --> Chọn Tiếp Theo (Select Next)`, :menuselection:`Lựa Chọn (Select) --> Chọn Đằng Trước {token} (Select Previous)`",
+     "line": 279,
+     "text": "Lựa Chọn (Select) ‣ Chọn Tiếp Theo (Select Next), Lựa Chọn (Select) ‣ Chọn Đằng Trước (Select Previous)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Menu Search --> Pick Shortest Path`",
+     "before": ":menuselection:`Tìm Kiếm Trình Đơn (Menu Search) --> Chọn Đường Ngắn Nhất bằng Con Trỏ (Pick Shortest Path)`",
+     "edited": ":menuselection:`Tìm Kiếm Trình Đơn (Menu Search) --> Chọn Đường Ngắn Nhất bằng Con Trỏ {token} (Pick Shortest Path)`",
+     "line": 293,
+     "text": "Tìm Kiếm Trình Đơn (Menu Search) ‣ Chọn Đường Ngắn Nhất bằng Con Trỏ (Pick Shortest Path)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "render/cameras",
+   "count": 2,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Properties --> Camera`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Máy Quay Phim (Camera)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Máy Quay Phim {token} (Camera)`",
+     "line": 27,
+     "text": "Tính Chất (Properties) ‣ Máy Quay Phim (Camera)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":doc:`3D Viewport clipping </editors/3dview/sidebar>`",
+     "before": ":doc:`Cắt xén Cổng Nhìn 3D (3D Viewport clipping) </editors/3dview/sidebar>`",
+     "edited": ":doc:`Cắt xén Cổng Nhìn 3D {token} (3D Viewport clipping) </editors/3dview/sidebar>`",
+     "line": 149,
+     "text": "Cắt xén Cổng Nhìn 3D (3D Viewport clipping)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "addons/rigify/basics",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Add --> Armature`",
+     "before": ":menuselection:`Thêm (Add) --> Khung Rối (Armature)`",
+     "edited": ":menuselection:`Thêm (Add) --> Khung Rối {token} (Armature)`",
+     "line": 22,
+     "text": "Thêm (Add) ‣ Khung Rối (Armature)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "addons/rigify/index",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Properties --> Armature, Bone`, :menuselection:`3D Viewport --> Tools panel`, :menuselection:`3D Viewport --> Add menu --> Armature`",
+     "before": ":menuselection:`Tính Chất (Properties) --> Khung Rối, Xương (Armature, Bone)`, :menuselection:`Cổng Nhìn 3D (3D Viewport) --> Bảng công cụ (Tools panel)`, :menuselection:`Cổng Nhìn 3D (3D Viewport) --> Trình đơn thêm (Add menu) --> Khung Rối (Armature)`",
+     "edited": ":menuselection:`Tính Chất (Properties) --> Khung Rối, Xương (Armature, Bone)`, :menuselection:`Cổng Nhìn 3D (3D Viewport) --> Bảng công cụ (Tools panel)`, :menuselection:`Cổng Nhìn 3D (3D Viewport) --> Trình đơn thêm (Add menu) --> Khung Rối {token} (Armature)`",
+     "line": 48,
+     "text": "Tính Chất (Properties) ‣ Khung Rối, Xương (Armature, Bone), Cổng Nhìn 3D (3D Viewport) ‣ Bảng công cụ (Tools panel), Cổng Nhìn 3D (3D Viewport) ‣ Trình đơn thêm (Add menu) ‣ Khung Rối (Armature)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "addons/ui_translations",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Topbar --> File menu`, Text editor, any UI control",
+     "before": ":menuselection:`Thanh Tiêu Đề (Topbar) --> Trình đơn tập tin (File menu)`, Trình biên soạn văn bản, bất cứ điều khiển Giao Diện Người Dùng nào",
+     "edited": ":menuselection:`Thanh Tiêu Đề (Topbar) --> Trình đơn tập tin {token} (File menu)`, Trình biên soạn văn bản, bất cứ điều khiển Giao Diện Người Dùng nào",
+     "line": 28,
+     "text": "Thanh Tiêu Đề (Topbar) ‣ Trình đơn tập tin (File menu), Trình biên soạn văn bản, bất cứ điều khiển Giao Diện Người Dùng nào",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "addons/vr_scene_inspection",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": ":menuselection:`3D Viewport --> Sidebar --> VR tab`",
+     "before": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Thanh Bên (Sidebar) --> thẻ Thực Tế Ảo (VR tab)`",
+     "edited": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Thanh Bên (Sidebar) --> thẻ Thực Tế Ảo {token} (VR tab)`",
+     "line": 349,
+     "text": "Cổng Nhìn 3D (3D Viewport) ‣ Thanh Bên (Sidebar) ‣ thẻ Thực Tế Ảo (VR tab)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "animation/armatures/bones/editing/introduction",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": "The different :doc:`poses </animation/armatures/posing/index>` you might create afterwards are based on this rest position. So if you modify it in *Edit Mode*, all the poses already existing will also be modified. Thus you should in general be sure that your armature is definitive before starting to :doc:`skin </animation/armatures/skinning/index>` and :doc:`pose </animation/armatures/posing/index>` it!",
+     "before": "Các :doc:`tư thế (poses) </animation/armatures/posing/index>` khác nhau mà bạn có thể kiến tạo sau đó đều dựa trên tư thế nghỉ này. Vì vậy, nếu bạn sửa đổi nó trong ':abbr:`Chế Độ Biên Soạn (Edit Mode)`' thì toàn bộ các tư thế vốn đã có cũng sẽ bị sửa đổi theo. Vì vậy, nói chung bạn nên chắc chắn rằng khung rối của bạn đã hoàn chỉnh trước khi bắt đầu bọc :doc:`da (skin) </animation/armatures/skinning/index>` và tạo :doc:`tư thế (pose) </animation/armatures/posing/index>` cho nó!",
+     "edited": "Các :doc:`tư thế (poses) </animation/armatures/posing/index>` khác nhau mà bạn có thể kiến tạo sau đó đều dựa trên tư thế nghỉ này. Vì vậy, nếu bạn sửa đổi nó trong ':abbr:`Chế Độ Biên Soạn (Edit Mode)`' thì toàn bộ các tư thế vốn đã có cũng sẽ bị sửa đổi theo. Vì vậy, nói chung bạn nên chắc chắn rằng khung rối của bạn đã hoàn chỉnh trước khi bắt đầu bọc :doc:`da (skin) </animation/armatures/skinning/index>` và tạo :doc:`tư thế {token} (pose) </animation/armatures/posing/index>` cho nó!",
+     "line": 17,
+     "text": "Các tư thế (poses) khác nhau mà bạn có thể kiến tạo sau đó đều dựa trên tư thế nghỉ này. Vì vậy, nếu bạn sửa đổi nó trong 'Chế Độ Biên Soạn' thì toàn bộ các tư thế vốn đã có cũng sẽ bị sửa đổi theo. Vì vậy, nói chung bạn nên chắc chắn rằng khung rối của bạn đã hoàn chỉnh trước khi bắt đầu bọc da (skin) và tạo tư thế (pose) cho nó!",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "animation/armatures/bones/properties/bendy_bones",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Bone --> Bendy Bones`",
+     "before": ":menuselection:`Xương (Bone) --> Xương Dẻo (Bendy Bones)`",
+     "edited": ":menuselection:`Xương (Bone) --> Xương Dẻo {token} (Bendy Bones)`",
+     "line": 13,
+     "text": "Xương (Bone) ‣ Xương Dẻo (Bendy Bones)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "animation/armatures/properties/display",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Armature --> Viewport Display`",
+     "before": ":menuselection:`Khung Rối (Armature) --> Hiển Thị Cổng Nhìn (Viewport Display)`",
+     "edited": ":menuselection:`Khung Rối (Armature) --> Hiển Thị Cổng Nhìn {token} (Viewport Display)`",
+     "line": 9,
+     "text": "Khung Rối (Armature) ‣ Hiển Thị Cổng Nhìn (Viewport Display)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "editors/preferences/addons",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": "While this screen doesn't allow installing a folder-based addon with loose ``.py`` files, you can still do so by adding it as a :ref:`Script Directory <bpy.types.ScriptDirectory>`:",
+     "before": "Mặc dù màn hình này không cho phép cài đặt trình bổ sung dựa trên thư mục với các tập tin ``.py`` rời, bạn vẫn có thể làm như vậy bằng cách thêm nó dưới dạng :ref:`Thư Mục Tập Lệnh (Script Directory) <bpy.types.ScriptDirectory>`:",
+     "edited": "Mặc dù màn hình này không cho phép cài đặt trình bổ sung dựa trên thư mục với các tập tin ``.py`` rời, bạn vẫn có thể làm như vậy bằng cách thêm nó dưới dạng :ref:`Thư Mục Tập Lệnh {token} (Script Directory) <bpy.types.ScriptDirectory>`:",
+     "line": 100,
+     "text": "Mặc dù màn hình này không cho phép cài đặt trình bổ sung dựa trên thư mục với các tập tin .py rời, bạn vẫn có thể làm như vậy bằng cách thêm nó dưới dạng Thư Mục Tập Lệnh (Script Directory):",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "getting_started/configuration/hardware",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": "Ubuntu (`Eoan, Focal <https://launchpad.net/~monado-xr/+archive/ubuntu/monado>`__)",
+     "before": "Ubuntu (`Eoan, Focal <https://launchpad.net/~monado-xr/+archive/ubuntu/monado>`__)",
+     "edited": "Ubuntu {token} (`Eoan, Focal <https://launchpad.net/~monado-xr/+archive/ubuntu/monado>`__)",
+     "line": 254,
+     "text": "Ubuntu (Eoan, Focal)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "modeling/curves_new/selecting",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Select --> Select Endpoints`",
+     "before": ":menuselection:`Lựa Chọn (Select) --> Chọn các Điểm Cuối (Select Endpoints)`",
+     "edited": ":menuselection:`Lựa Chọn (Select) --> Chọn các Điểm Cuối {token} (Select Endpoints)`",
+     "line": 162,
+     "text": "Lựa Chọn (Select) ‣ Chọn các Điểm Cuối (Select Endpoints)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "render/cycles/baking",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Render --> Bake`",
+     "before": ":menuselection:`Kết Xuất (Render) --> Nướng (Bake)`",
+     "edited": ":menuselection:`Kết Xuất (Render) --> Nướng {token} (Bake)`",
+     "line": 36,
+     "text": "Kết Xuất (Render) ‣ Nướng (Bake)",
+     "po_string_lines": 1
+    }
+   ]
+  }
+ ]
+]

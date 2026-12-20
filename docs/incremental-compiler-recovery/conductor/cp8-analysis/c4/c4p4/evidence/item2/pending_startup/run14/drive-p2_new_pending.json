@@ -1,0 +1,28 @@
+[
+ {
+  "action": "stop",
+  "returncode": 1,
+  "states": {
+   "vi": {
+    "pending": true,
+    "rendered": 39,
+    "pin": "7c9b774a6d258f8e241800e91c87396122cdc8fc",
+    "pin_kind": "complete",
+    "completed": "0a3ef077b675f28df22060e7cc23959357c9fec3"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "b26dc98a81f4d820b9e7b0e376239e1403cdea9c"
+   }
+  }
+ },
+ {
+  "action": "cleanup",
+  "files_left_edited": [
+   "vi"
+  ]
+ }
+]

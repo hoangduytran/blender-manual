@@ -1,0 +1,9 @@
+start 6.92  [] [] {'vi': ('None', None, '64792ece', 30), 'fr': ('None', None, 'fc9f4d37', 26)} 
+rst:restore 1.28 {'vi': True, 'fr': True} [] ['    8.367 MIHR English edit refused for en glossary/index: The cached doctree of glossary/index may not be the captured source', '    9.465 MIHR English edit refused for vi glossary/index: The cached doctree of glossary/index may not be the captured source', '   11.350 MIHR English edit refused for fr glossary/index: The cached doctree of glossary/index may not be the captured source'] {'vi': ('None', None, 'f228e09b', 30), 'fr': ('None', None, 'e7a76182', 26)} 
+po:vi:restore 2.74 {'vi': True, 'fr': False} ['   15.529 MIHR multi-document generation declined '] [] {'vi': ('None', None, '5212aab0', 31), 'fr': ('None', None, 'e7a76182', 26)} 
+po:fr:restore 2.03 {'vi': False, 'fr': True} ['   18.798 MIHR multi-document generation declined '] [] {'vi': ('None', None, '5212aab0', 31), 'fr': ('None', None, '4933f5b9', 27)} 
+po:vi:edit 0.48 {'vi': False, 'fr': False} ['   22.167 MIHR multi-document timings {"document_c'] [] {'vi': ('19aebf3b', 'complete', '5212aab0', 32), 'fr': ('None', None, '4933f5b9', 27)} 
+po:fr:edit 0.42 {'vi': False, 'fr': False} ['   23.769 MIHR multi-document timings {"document_c'] [] {'vi': ('19aebf3b', 'complete', '5212aab0', 32), 'fr': ('8d5ce6f5', 'complete', '4933f5b9', 28)} 
+rst:edit 0.57 {'vi': True, 'fr': True} [] [] {'vi': ('None', None, '8af1452f', 32), 'fr': ('None', None, 'd488e700', 28)} 
+stop 0  [] [] {'vi': ('None', None, '8af1452f', 32), 'fr': ('None', None, 'd488e700', 28)} 
+cleanup   [] [] {} ['vi', 'fr', 'rst']

@@ -1,0 +1,15 @@
+KILLED  S4-kbd: the :kbd: label keeps its trailing colon
+  unmutated: rc=0 1 passed in 0.11s
+  mutated:   rc=1 1 failed in 0.13s
+KILLED  S4-delim: _hint_row delimiter check removed
+  unmutated: rc=0 1 passed in 0.14s
+  mutated:   rc=1 1 failed in 0.14s
+KILLED  S2-version: repeatable_builder env_version kept at 5
+  unmutated: rc=0 3 passed, 1 xfailed in 11.92s
+  mutated:   rc=1 4 failed in 11.09s
+KILLED  S2-prewarmed: _work accepts an environment of another version
+  unmutated: rc=0 1 passed in 3.08s
+  mutated:   rc=1 1 failed in 3.15s
+KILLED  S2-english: _start_english accepts an environment of another version
+  unmutated: rc=0 1 passed in 3.16s
+  mutated:   rc=1 1 failed in 3.02s

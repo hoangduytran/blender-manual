@@ -1,0 +1,23 @@
+run14/watcher-p2_new_pending.log:42:    3.035 loading pickled environment... failed: build environment version not current
+run14/watcher-p2_new_pending.log:354:    6.543 MIHR Git environment complete pin materialized for vi
+run14/watcher-p2_new_pending.log:360:    6.859 loading pickled environment... failed: build environment version not current
+run14/watcher-p2_new_pending.log:762:   16.681 MIHR document state proof unavailable: PO, MO or source versions changed during multi-document MIHR
+run14/watcher-p2_new_pending.log:768:   16.880 MIHR retrying native document reconciliation for vi: Missing or invalid durable MIHR document state proof
+run14/watcher-p2_new_pending.log:769:   17.006 MIHR Git environment complete pin materialized for vi
+run14/watcher-p2_new_pending.log:775:   17.345 loading pickled environment... failed: build environment version not current
+run14/watcher-p2_new_pending.log:1177:   27.138 MIHR document state proof unavailable: PO, MO or source versions changed during multi-document MIHR
+run14/watcher-p2_new_pending.log:1183:   27.415 MIHR repository observed en f1b22a036c8c created=True; not published (render failed)
+run14/watcher-p2_new_pending.log:1184:   27.798 MIHR repository observed fr 02ef006586b0 created=True; not published (render failed)
+run14/watcher-p2_new_pending.log:1185:   27.964 MIHR repository observed vi cbbb9c0229d7 created=True; not published (render failed)
+run14/watcher-p2_new_pending.log:1186:   27.974 managed live: Missing or invalid durable MIHR document state proof
+run15/watcher-p3_new_pending_retry.log:58:    2.418 MIHR Git environment complete pin materialized for vi
+run15/watcher-p3_new_pending_retry.log:64:    2.747 loading pickled environment... failed: build environment version not current
+run15/watcher-p3_new_pending_retry.log:466:   12.960 MIHR document state proof unavailable: PO, MO or source versions changed during multi-document MIHR
+run15/watcher-p3_new_pending_retry.log:472:   13.253 MIHR retrying native document reconciliation for vi: Missing or invalid durable MIHR document state proof
+run15/watcher-p3_new_pending_retry.log:473:   13.392 MIHR Git environment complete pin materialized for vi
+run15/watcher-p3_new_pending_retry.log:479:   13.960 loading pickled environment... failed: build environment version not current
+run15/watcher-p3_new_pending_retry.log:881:   24.009 MIHR document state proof unavailable: PO, MO or source versions changed during multi-document MIHR
+run15/watcher-p3_new_pending_retry.log:887:   24.327 MIHR repository observed en f1b22a036c8c created=False; not published (render failed)
+run15/watcher-p3_new_pending_retry.log:888:   24.703 MIHR repository observed fr 02ef006586b0 created=False; not published (render failed)
+run15/watcher-p3_new_pending_retry.log:889:   24.707 MIHR repository observed vi cbbb9c0229d7 created=False; not published (render failed)
+run15/watcher-p3_new_pending_retry.log:890:   24.717 managed live: Missing or invalid durable MIHR document state proof

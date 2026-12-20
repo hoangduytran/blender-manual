@@ -1,0 +1,1575 @@
+{
+ "vi": {
+  "counts": {
+   "messages": 4226,
+   "methods_disagree": 0,
+   "gate_refused_any_shape": 1673,
+   "fragment_head": 818,
+   "fragment_base_shape": 816,
+   "fragment_base_after_gate": 816,
+   "newly_eligible_fragment": 2,
+   "marker_head": 3222,
+   "marker_base_shape": 3222,
+   "marker_base_after_gate": 2458,
+   "newly_eligible_marker": 764,
+   "marker_live_head": 2613,
+   "marker_live_base_shape": 2613,
+   "marker_live_base_after_gate": 2439,
+   "newly_eligible_marker_live": 174,
+   "shape_changed": 2,
+   "newly_paragraph/field_body": 140,
+   "newly_paragraph/tip": 5,
+   "newly_paragraph/section": 7,
+   "newly_paragraph/list_item": 15,
+   "newly_paragraph/definition": 1,
+   "newly_paragraph/entry": 5,
+   "newly_paragraph/seealso": 1
+  },
+  "percent": {
+   "fragment_head": 19.36,
+   "fragment_base_shape": 19.31,
+   "fragment_base_after_gate": 19.31,
+   "marker_head": 76.24,
+   "marker_base_shape": 76.24,
+   "marker_base_after_gate": 58.16,
+   "marker_live_head": 61.83,
+   "marker_live_base_shape": 61.83,
+   "marker_live_base_after_gate": 57.71
+  },
+  "newly_eligible_marker_live": [
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Mix Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Hòa Trộn (Use Mix Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Math Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Toán (Use Math Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":guilabel:`Geometry Nodes`",
+    "text": "Các Nút Hình Học (Geometry Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Geometry Nodes --> Use Geometry to Instance Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Hình Học (Use Geometry Nodes) ‣ Sử Dụng các Nút Hình Học thành Thực Thể (Use Geometry to Instance Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":guilabel:`Compositor`",
+    "text": "Trình Tổng Hợp (Compositor)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Z-Combine Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Kết Hợp Z (Use Z-Combine Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Alpha Over Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Chồng Alpha Lên (Use Alpha Over Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Batch Change`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Thay Đổi Hàng Loạt (Batch Change)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Delete Unused Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Xóa các Nút Không Sử Dụng (Delete Unused Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Swap Links`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hoán Đổi Kết Nối (Swap Links)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Reset Backdrop`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hoàn Lại Phông Nền (Reset Backdrop)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":guilabel:`Shader`",
+    "text": "Bộ Tô Bóng (Shader)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Header --> Add --> Input --> Attributes`",
+    "text": "Tiêu Đề (Header) ‣ Thêm (Add) ‣ Đầu Vào (Input) ‣ Thuộc Tính (Attributes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":guilabel:`Shader` :guilabel:`Geometry Nodes`",
+    "text": "Bộ Tô Bóng (Shader) Các Nút Hình Học (Geometry Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Join Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hội Nhập các Nút (Join Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":guilabel:`Compositor` :guilabel:`Shader` :guilabel:`Texture Nodes`",
+    "text": "Trình Tổng Hợp (Compositor) Bộ Tô Bóng (Shader) Các Nút Chất Liệu (Texture Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Reload Images`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Tái Nạp Hình Ảnh (Reload Images)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Copy to Selected --> Settings from Active`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Sao Chép sang cái được Chọn (Copy to Selected) ‣ Sắp Đặt từ cái đang Hoạt Động (Settings from Active)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node --> Reset Nodes`",
+    "text": "Nút (Node) ‣ Hoàn Lại Nút (Reset Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Copy to Selected --> Copy Label`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Sao Chép sang cái được Chọn (Copy to Selected) ‣ Sao Chép Nhãn Hiệu (Copy Label)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Clear Label`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Xóa Nhãn Hiệu (Clear Label)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Modify Labels`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Sửa Đổi Nhãn (Modify Labels)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Add Texture Setup`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Sắp Đặt Chất Liệu (Add Texture Setup)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Add Principled Setup`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Sắp Đặt Nguyên Tắc (Add Principled Setup)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Add Reroutes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Đổi Tuyến (Add Reroutes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Link Active to Selected`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Kết Nối cái đang Hoạt Động với cái được Chọn (Link Active to Selected)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Align Nodes`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Căn Chỉnh các Nút (Align Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Sidebar --> Node Wrangler --> Center Nodes`",
+    "text": "Thanh Bên (Sidebar) ‣ Trình Thao Tác Nút (Node Wrangler) ‣ Trung Tâm Hóa các Nút (Center Nodes)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Node Wrangler --> Detach Outputs`",
+    "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Ngắt Đầu Ra (Detach Outputs)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":guilabel:`Compositor` :guilabel:`Shader`",
+    "text": "Trình Tổng Hợp (Compositor) Bộ Tô Bóng (Shader)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Add --> Input` for :guilabel:`Compositor`, or :menuselection:`Add --> Texture` for :guilabel:`Shader`",
+    "text": "Thêm (Add) ‣ Đầu Vào (Input) cho Trình Tổng Hợp (Compositor) hoặc Thêm (Add) ‣ Chất Liệu (Texture) cho Bộ Tô Bóng (Shader)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/node_wrangler",
+    "msgid": ":menuselection:`Add --> Input Add Image Sequence` for :guilabel:`Compositor`, or :menuselection:`Add --> Texture Add Image Sequence` for :guilabel:`Shader`",
+    "text": "Thêm (Add) ‣ Đầu Vào Thêm Trình Tự Hình Ảnh (Input Add Image Sequence) dành cho Trình Tổng Hợp (Compositor) hoặc Thêm (Add) ‣ Chất Liệu Thêm Trình Tự Hình Ảnh (Texture Add Image Sequence) dành cho Bộ Tô Bóng (Shader)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/basics",
+    "msgid": "Object Mode",
+    "text": "Chế Độ Đối Tượng [Object Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/basics",
+    "msgid": ":menuselection:`Add --> Armature`",
+    "text": "Thêm (Add) ‣ Khung Rối (Armature)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/bone_positioning",
+    "msgid": "Bone Roll",
+    "text": "Lăn Xương [Bone Roll]",
+    "kind": "paragraph",
+    "parent": "tip",
+    "fragment": true
+   },
+   {
+    "doc": "addons/rigify/index",
+    "msgid": "Rigging",
+    "text": "Dàn Dựng [Rigging]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/index",
+    "msgid": ":menuselection:`Properties --> Armature, Bone`, :menuselection:`3D Viewport --> Tools panel`, :menuselection:`3D Viewport --> Add menu --> Armature`",
+    "text": "Tính Chất (Properties) ‣ Khung Rối, Xương (Armature, Bone), Cổng Nhìn 3D (3D Viewport) ‣ Bảng công cụ (Tools panel), Cổng Nhìn 3D (3D Viewport) ‣ Trình đơn thêm (Add menu) ‣ Khung Rối (Armature)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/metarigs",
+    "msgid": "Object Mode",
+    "text": "Chế Độ Đối Tượng [Object Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/metarigs",
+    "msgid": ":menuselection:`Add --> Armature --> Single Bone`",
+    "text": "Thêm (Add) ‣ Khung Rối (Armature) ‣ Xương Đơn (Single Bone)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/metarigs",
+    "msgid": "Some rig types that generate many control bones have options that reference :ref:`Bone Collections <bpy.types.BoneCollection.rigify_ui_row>`. These reference lists have a standard UI with the following features:",
+    "text": "Một số kiểu giàn điều khiển sinh tạo nhiều xương điều khiển có các tùy chọn tham chiếu đến Bộ Sưu Tập Xương (Bone Collections). Các danh sách tham chiếu này có UI tiêu chuẩn với những chức năng sau:",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/rig_features",
+    "msgid": ":ref:`Legs <rigify.rigs.limbs.leg>` have a more complicated setup, which has:",
+    "text": "Chân (Legs) có cấu hình phức tạp hơn, bao gồm:",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/rig_features",
+    "msgid": "For fingers specifically, Rigify has a dedicated :ref:`finger <rigify.rigs.limbs.super_finger>` sub-rig type, which provides:",
+    "text": "Riêng với ngón tay, Rigify có kiểu giàn điều khiển phụ chuyên dụng ngón tay (finger), gồm:",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/rig_features",
+    "msgid": "The :ref:`eyes <rigify.rigs.face.skin_eye>` have the following controls in addition to the eyelid chains:",
+    "text": "Ngoài các dây chuyền mí mắt, mắt (eyes) còn có các bộ điều khiển sau đây:",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/rig_features",
+    "msgid": "The :ref:`mouth <rigify.rigs.face.skin_jaw>` has the following controls:",
+    "text": "Miệng (mouth) có các bộ điều khiển sau:",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "Import-Export",
+    "text": "Nhập Khẩu-Xuất Khẩu [Import-Export]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": ":menuselection:`File --> Import/Export --> glTF 2.0 (.glb/.gltf)`",
+    "text": "Tập Tin (File) ‣ Nhập Khẩu/Xuất Khẩu (Import/Export) ‣ glTF 2.0 (.glb/.gltf)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "Metallic",
+    "text": "Kim Loại [Metallic]",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "Roughness",
+    "text": "Độ Thô Ráp [Roughness]",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "If you enable Shader Editor Add-ons in preferences, you will be able to add this custom node group from Menu: Add > Output > glTF Material Output",
+    "text": "Nếu bật Các Trình Bổ Sung cho Trình Biên Soạn Bộ Tô Bóng trong cài đặt sở thích thì bạn có thể thêm nhóm nút tùy chỉnh này từ trình đơn: Thêm (Add) > Đầu Ra (Output) > Đầu Ra Nguyên Vật Liệu glTF (glTF Material Output)",
+    "kind": "paragraph",
+    "parent": "tip",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "See: :doc:`Cycles Render Baking </render/cycles/baking>`",
+    "text": "Xin xem : Nướng Kết Xuất Cycles (Cycles Render Baking)",
+    "kind": "paragraph",
+    "parent": "tip",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "Optional backwards compatibility for non-standard render engines. Applies to lights. Standard: Physically-based glTF lighting units (cd, lx, nt). Unitless: Non-physical, unitless lighting. Useful when exposure controls are not available Raw (Deprecated): Blender lighting strengths with no conversion",
+    "text": "Tùy chọn cho phép khả tương thích ngược (về các bản cũ) cho các động cơ kết xuất phi chuẩn. Áp dụng cho các nguồn sáng. Tiêu Chuẩn: Đơn vị chiếu sáng glTF dựa trên vật lý (cd, lx, nt). Phi Đơn Vị: Ánh sáng phi vật lý, phi đơn vị. Hữu ích khi không có các điều khiển phơi sáng khả dụng Dạng Thô (Lỗi Thời): Cường độ chiếu sáng của Blender, không chuyển đổi",
+    "kind": "paragraph",
+    "parent": "definition",
+    "fragment": false
+   },
+   {
+    "doc": "addons/ui_translations",
+    "msgid": "System",
+    "text": "Hệ Thống [System]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/ui_translations",
+    "msgid": ":menuselection:`Topbar --> File menu`, Text editor, any UI control",
+    "text": "Thanh Tiêu Đề (Topbar) ‣ Trình đơn tập tin (File menu), Trình biên soạn văn bản, bất cứ điều khiển Giao Diện Người Dùng nào",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/vr_scene_inspection",
+    "msgid": "3D View",
+    "text": "Góc Nhìn 3D [3D View]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "addons/vr_scene_inspection",
+    "msgid": ":menuselection:`3D Viewport --> Sidebar --> VR tab`",
+    "text": "Cổng Nhìn 3D (3D Viewport) ‣ Thanh Bên (Sidebar) ‣ thẻ Thực Tế Ảo (VR tab)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/actions",
+    "msgid": ":ref:`Scene Animation Panel <scene-properties-animation>`",
+    "text": "Bảng Điều Khiển Hoạt Ảnh Cảnh (Scene Animation Panel)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/actions",
+    "msgid": ":ref:`Speaker Animation Panel <object-speaker-properties-animation>`",
+    "text": "Bảng Điều Khiển Hoạt Hình Loa (Speaker Animation Panel)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/actions",
+    "msgid": ":ref:`Movie Clip Animation Panel <clip-properties-animation>`",
+    "text": "Bảng Điều Khiển Hoạt Ảnh Clip Phim (Movie Clip Animation Panel)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/actions",
+    "msgid": ":ref:`Mask Animation Panel <mask-properties-animation>`",
+    "text": "Bảng Hoạt Họa của Màn Chắn Lọc (Mask Animation Panel)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/actions",
+    "msgid": ":ref:`Node Group Animation Panel <node-group-properties-animation>`",
+    "text": "Bảng Hoạt Họa của Nhóm Nút (Node Group Animation Panel)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/armatures/bones/editing/bone_roll",
+    "msgid": "Edit Mode",
+    "text": "Chế Độ Biên Soạn [Edit Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/armatures/bones/editing/bone_roll",
+    "msgid": ":menuselection:`Armature --> Bone Roll --> Recalculate Roll`",
+    "text": "Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Tính Lại Độ Lăn (Recalculate Roll)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/armatures/bones/editing/bone_roll",
+    "msgid": ":menuselection:`Armature --> Bone Roll --> Set Roll`",
+    "text": "Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Đặt Lăn (Set Roll)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/armatures/bones/editing/bone_roll",
+    "msgid": ":menuselection:`Armature --> Bone Roll --> Clear Roll`",
+    "text": "Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Xóa Độ Lăn (Clear Roll)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/armatures/bones/editing/introduction",
+    "msgid": "The different :doc:`poses </animation/armatures/posing/index>` you might create afterwards are based on this rest position. So if you modify it in *Edit Mode*, all the poses already existing will also be modified. Thus you should in general be sure that your armature is definitive before starting to :doc:`skin </animation/armatures/skinning/index>` and :doc:`pose </animation/armatures/posing/index>` it!",
+    "text": "Các tư thế (poses) khác nhau mà bạn có thể kiến tạo sau đó đều dựa trên tư thế nghỉ này. Vì vậy, nếu bạn sửa đổi nó trong 'Chế Độ Biên Soạn' thì toàn bộ các tư thế vốn đã có cũng sẽ bị sửa đổi theo. Vì vậy, nói chung bạn nên chắc chắn rằng khung rối của bạn đã hoàn chỉnh trước khi bắt đầu bọc da (skin) và tạo tư thế (pose) cho nó!",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": false
+   },
+   {
+    "doc": "animation/armatures/bones/editing/introduction",
+    "msgid": "Edit Mode",
+    "text": "Chế Độ Biên Soạn [Edit Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/armatures/bones/properties/bendy_bones",
+    "msgid": ":menuselection:`Bone --> Bendy Bones`",
+    "text": "Xương (Bone) ‣ Xương Dẻo (Bendy Bones)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/armatures/bones/properties/bendy_bones",
+    "msgid": "Keying Set",
+    "text": "Bộ Khóa [Keying Set]",
+    "kind": "paragraph",
+    "parent": "tip",
+    "fragment": true
+   },
+   {
+    "doc": "animation/armatures/properties/display",
+    "msgid": ":menuselection:`Armature --> Viewport Display`",
+    "text": "Khung Rối (Armature) ‣ Hiển Thị Cổng Nhìn (Viewport Display)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":doc:`Graph Editor </editors/graph_editor/introduction>`",
+    "text": "Trình Biên Soạn Đồ Thị (Graph Editor)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":doc:`Dope Sheet </editors/dope_sheet/introduction>`",
+    "text": "Bảng Hành Động (Dope Sheet)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":doc:`NLA Editor </editors/nla/index>`",
+    "text": "Trình Biên Soạn NLA (NLA Editor)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":doc:`Video Sequence Editor </video_editing/index>`",
+    "text": "Trình Phối Hình Video (Video Sequence Editor)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Add Marker`",
+    "text": "Dấu Mốc (Marker) ‣ Thêm Dấu Mốc (Add Marker)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Duplicate Marker`",
+    "text": "Dấu Mốc (Marker) ‣ Nhân Đôi Dấu Mốc (Duplicate Marker)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Duplicate Marker to Scene...`",
+    "text": "Dấu Mốc (Marker) ‣ Nhân Đôi Dấu Mốc sang Cảnh... (Duplicate Marker to Scene...)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Delete Marker`",
+    "text": "Dấu Mốc (Marker) ‣ Xóa Dấu Mốc (Delete Marker)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Rename Marker`",
+    "text": "Dấu Mốc (Marker) ‣ Đổi Tên Dấu Mốc (Rename Marker)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Move Marker`",
+    "text": "Dấu Mốc (Marker) ‣ Di Chuyển Dấu Mốc (Move Marker)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Select`",
+    "text": "Dấu Mốc (Marker) ‣ Lựa Chọn (Select)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": "Dope Sheet",
+    "text": "Bảng Hành Động [Dope Sheet]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Show Pose Markers`",
+    "text": "Dấu Mốc (Marker) ‣ Hiển Thị Dấu Mốc Tư Thế (Show Pose Markers)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Convert to Pose Markers`",
+    "text": "Dấu Mốc (Marker) ‣ Chuyển Đổi thành Điểm Đánh Dấu Tư Thế (Convert to Pose Markers)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Jump to Next/Previous Marker`",
+    "text": "Dấu Mốc (Marker) ‣ Nhảy đến Dấu Mốc Tiếp Theo/Trước Đây (Jump to Next/Previous Marker)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "animation/markers",
+    "msgid": ":menuselection:`Marker --> Bind Camera to Markers`",
+    "text": "Dấu Mốc (Marker) ‣ Kết Buộc Máy Quay Phim vào Dấu Mốc (Bind Camera to Markers)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "editors/preferences/addons",
+    "msgid": "While this screen doesn't allow installing a folder-based addon with loose ``.py`` files, you can still do so by adding it as a :ref:`Script Directory <bpy.types.ScriptDirectory>`:",
+    "text": "Mặc dù màn hình này không cho phép cài đặt trình bổ sung dựa trên thư mục với các tập tin .py rời, bạn vẫn có thể làm như vậy bằng cách thêm nó dưới dạng Thư Mục Tập Lệnh (Script Directory):",
+    "kind": "paragraph",
+    "parent": "tip",
+    "fragment": false
+   },
+   {
+    "doc": "files/blend/open_save",
+    "msgid": ":menuselection:`File --> Open...`",
+    "text": "Tập Tin (File) ‣ Mở... (Open...)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/blend/open_save",
+    "msgid": ":menuselection:`File --> Open Recent`",
+    "text": "Tập Tin (File) ‣ Mở Tập Tin Gần Đây (Open Recent)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/blend/open_save",
+    "msgid": ":menuselection:`File --> Recover --> Last Session`",
+    "text": "Tập Tin (File) ‣ Hồi Phục (Recover) ‣ Phiên Trước (Last Session)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/blend/open_save",
+    "msgid": ":menuselection:`File --> Recover --> Auto Save`",
+    "text": "Tập Tin (File) ‣ Hồi Phục (Recover) ‣ Tự Động Lưu (Auto Save)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/blend/open_save",
+    "msgid": ":menuselection:`File --> Save`",
+    "text": "Tập Tin (File) ‣ Lưu (Save)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/blend/open_save",
+    "msgid": ":menuselection:`File --> Save Incremental`",
+    "text": "Tập Tin (File) ‣ Lưu Tịnh Tiến (Save Incremental)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/blend/open_save",
+    "msgid": ":menuselection:`File --> Save As...`",
+    "text": "Tập Tin (File) ‣ Lưu Thành... (Save As...)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/blend/open_save",
+    "msgid": ":menuselection:`File --> Save Copy...`",
+    "text": "Tập Tin (File) ‣ Lưu Bản Sao... (Save Copy...)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": "Object Mode",
+    "text": "Chế Độ Đối Tượng [Object Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`3D Viewport --> Header --> Object --> Library Override --> Make` :menuselection:`Outliner --> Context Menu --> Library Override --> Make` :menuselection:`ID Widget --> Context Menu --> Library Override --> Make`",
+    "text": "Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make) Mục Lục (Outliner) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make) Thành Tố Điều Khiển ID (ID Widget) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": "That same operation can also be used to make existing overrides user-editable, after they have been created, or :ref:`cleared <bpy.ops.ui.override_idtemplate_clear>`",
+    "text": "Chính thao tác đó cũng có thể được sử dụng để làm cho các phần vượt quyền hiện có có thể được người dùng chỉnh sửa, sau khi chúng được kiến tạo hoặc đã xóa (cleared)",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`3D Viewport --> Header --> Object --> Library Override --> Reset` :menuselection:`Outliner --> Context Menu --> Library Override --> Reset` :menuselection:`ID Widget --> Context Menu --> Library Override --> Reset`",
+    "text": "Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset) Mục Lục (Outliner) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset) Thành Tố Điều Khiển ID (ID Widget) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`3D Viewport --> Header --> Object --> Library Override --> Clear` :menuselection:`Outliner --> Context Menu --> Library Override --> Clear` :menuselection:`ID Widget --> Context Menu --> Library Override --> Clear`",
+    "text": "Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Xóa/Làm Sạch (Clear) Mục Lục (Outliner) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Xóa/Làm Sạch (Clear) Thành Tố Điều Khiển ID (ID Widget) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Xóa/Làm Sạch (Clear)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": "Any",
+    "text": "Bất Cứ [Any]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Add Override(s)`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Thêm Vượt Quyền (Add Override[s])",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Add Single Override`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Thêm Đơn Vượt Quyền (Add Single Override)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Remove Override(s)`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Xóa [các] Vượt Quyền (Remove Override[s])",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Remove`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Xóa/Loại Bỏ (Remove)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Remove Single Override`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Xóa Đơn Vượt Quyền (Remove Single Override)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Library Override --> Troubleshoot`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điều Tra và Xử Lý Sự Cố (Troubleshoot)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Library Override --> Troubleshoot --> Resync`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điều Tra và Xử Lý Sự Cố (Troubleshoot) ‣ Tái Đồng Bộ Hóa (Resync)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Library Override --> Troubleshoot --> Resync Enforce`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điều Tra và Xử Lý Sự Cố (Troubleshoot) ‣ Bắt Buộc Tái Đồng Bộ Hóa (Resync Enforce)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": ":menuselection:`Context Menu --> Library Override --> Troubleshoot --> Delete`",
+    "text": "Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điều Tra và Xử Lý Sự Cố (Troubleshoot) ‣ Xóa (Delete)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "getting_started/configuration/hardware",
+    "msgid": "Effect",
+    "text": "Hiệu Ứng [Effect]",
+    "kind": "paragraph",
+    "parent": "entry",
+    "fragment": false
+   },
+   {
+    "doc": "getting_started/configuration/hardware",
+    "msgid": "Pan",
+    "text": "Lia [Pan]",
+    "kind": "paragraph",
+    "parent": "entry",
+    "fragment": false
+   },
+   {
+    "doc": "getting_started/configuration/hardware",
+    "msgid": "Zoom",
+    "text": "Thu-Phóng [Zoom]",
+    "kind": "paragraph",
+    "parent": "entry",
+    "fragment": false
+   },
+   {
+    "doc": "getting_started/configuration/hardware",
+    "msgid": "Orbit",
+    "text": "Quỹ Đạo [Orbit]",
+    "kind": "paragraph",
+    "parent": "entry",
+    "fragment": false
+   },
+   {
+    "doc": "getting_started/configuration/hardware",
+    "msgid": "Notes",
+    "text": "Ghi Chú [Notes]",
+    "kind": "paragraph",
+    "parent": "entry",
+    "fragment": false
+   },
+   {
+    "doc": "getting_started/configuration/hardware",
+    "msgid": "Ubuntu (`Eoan, Focal <https://launchpad.net/~monado-xr/+archive/ubuntu/monado>`__)",
+    "text": "Ubuntu (Eoan, Focal)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "glossary/index",
+    "msgid": ":ref:`Pixel Density support for image formats <files-media-image_formats>`",
+    "text": "Hỗ trợ Mật Độ Điểm Ảnh cho các định dạng hình ảnh (Pixel Density support for image formats)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "glossary/index",
+    "msgid": ":ref:`Pixel Density support for render output <render-output-pixel-density-panel>`",
+    "text": "Hỗ trợ Mật Độ Điểm Ảnh cho đầu ra kết xuất (Pixel Density support for render output)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "interface/controls/nodes/types/layout/frame",
+    "msgid": ":menuselection:`Node --> Join in new Frame`",
+    "text": "Nút (Node) ‣ Hội Nhập vào Nút Đóng Khung Mới (Join in new Frame)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/controls/nodes/types/layout/frame",
+    "msgid": ":menuselection:`Node --> Remove from Frame`",
+    "text": "Nút (Node) ‣ Xóa khỏi Nút Đóng Khung (Remove from Frame)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/selecting",
+    "msgid": ":menuselection:`Toolbar --> Tweak`",
+    "text": "Thanh Công Cụ (Toolbar) ‣ Hiệu Chỉnh (Tweak)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/selecting",
+    "msgid": ":menuselection:`Toolbar --> Select Box`",
+    "text": "Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Khoanh Vùng Hình Hộp (Select Box)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/selecting",
+    "msgid": ":menuselection:`Toolbar --> Select Circle`",
+    "text": "Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Hình Tròn (Select Circle)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/selecting",
+    "msgid": ":menuselection:`Toolbar --> Select Lasso`",
+    "text": "Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Dây Thòng Lọng (Select Lasso)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/selecting",
+    "msgid": ":menuselection:`Tool Settings --> Mode`",
+    "text": "Các Sắp Đặt của Công Cụ (Tool Settings) ‣ Chế Độ (Mode)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/selecting",
+    "msgid": ":menuselection:`Select --> Box Select`",
+    "text": "Lựa Chọn (Select) ‣ Khoanh Vùng Chọn Hình Hộp (Box Select)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/selecting",
+    "msgid": ":menuselection:`Select --> Circle Select`",
+    "text": "Lựa Chọn (Select) ‣ Lựa Chọn bằng Vòng Tròn (Circle Select)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/selecting",
+    "msgid": ":menuselection:`Select --> Lasso Select`",
+    "text": "Lựa Chọn (Select) ‣ Lựa Chọn bằng Dây Thòng Lọng (Lasso Select)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/undo_redo",
+    "msgid": ":menuselection:`Edit --> Undo`",
+    "text": "Biên Soạn (Edit) ‣ Hoàn Tác (Undo)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/undo_redo",
+    "msgid": ":menuselection:`Edit --> Redo`",
+    "text": "Biên Soạn (Edit) ‣ Tái Tác (Redo)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/undo_redo",
+    "msgid": ":menuselection:`Edit --> Adjust Last Operation...`",
+    "text": "Biên Soạn (Edit) ‣ Điều Chỉnh Thao Tác Trước Đây... (Adjust Last Operation...)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/undo_redo",
+    "msgid": ":menuselection:`Edit --> Undo History`",
+    "text": "Biên Soạn (Edit) ‣ Lịch Sử Hoàn Tác (Undo History)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/undo_redo",
+    "msgid": ":menuselection:`Edit --> Repeat Last`",
+    "text": "Biên Soạn (Edit) ‣ Nhắc Lại Bước Sau Cùng (Repeat Last)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "interface/undo_redo",
+    "msgid": ":menuselection:`Edit --> Repeat History...`",
+    "text": "Biên Soạn (Edit) ‣ Lịch Sử Nhắc Lại... (Repeat History...)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": "Edit Mode",
+    "text": "Chế Độ Biên Soạn [Edit Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> All`",
+    "text": "Lựa Chọn (Select) ‣ Toàn Bộ (All)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> None`",
+    "text": "Lựa Chọn (Select) ‣ Không Có (None)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Invert`",
+    "text": "Lựa Chọn (Select) ‣ Đảo Nghịch (Invert)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Box Select`",
+    "text": "Lựa Chọn (Select) ‣ Khoanh Vùng Chọn Hình Hộp (Box Select)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Circle Select`",
+    "text": "Lựa Chọn (Select) ‣ Lựa Chọn bằng Vòng Tròn (Circle Select)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Lasso Select`",
+    "text": "Lựa Chọn (Select) ‣ Lựa Chọn bằng Dây Thòng Lọng (Lasso Select)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Select Random`",
+    "text": "Lựa Chọn (Select) ‣ Chọn Ngẫu Nhiên (Select Random)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Checker Deselect`",
+    "text": "Lựa Chọn (Select) ‣ Hủy Chọn So Le (Checker Deselect)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> More/Less`",
+    "text": "Lựa Chọn (Select) ‣ Nhiều Hơn/Ít Hơn (More/Less)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Select Linked`",
+    "text": "Lựa Chọn (Select) ‣ Chọn cái Kết Nối (Select Linked)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Select Similar`",
+    "text": "Lựa Chọn (Select) ‣ Chọn Tương Tự (Select Similar)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> (De)select First`, :menuselection:`Select --> (De)select Last`",
+    "text": "Lựa Chọn (Select) ‣ Chọn/Hủy Chọn Phần Đầu Tiên ([De]select First), Lựa Chọn (Select) ‣ Chọn/Hủy Chọn Phần Cuối Cùng ([De]select Last)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Select --> Select Next`, :menuselection:`Select --> Select Previous`",
+    "text": "Lựa Chọn (Select) ‣ Chọn Tiếp Theo (Select Next), Lựa Chọn (Select) ‣ Chọn Đằng Trước (Select Previous)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves/selecting",
+    "msgid": ":menuselection:`Menu Search --> Pick Shortest Path`",
+    "text": "Tìm Kiếm Trình Đơn (Menu Search) ‣ Chọn Đường Ngắn Nhất bằng Con Trỏ (Pick Shortest Path)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": "Edit Mode",
+    "text": "Chế Độ Biên Soạn [Edit Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": ":menuselection:`3D Viewport Header --> Select Mode`",
+    "text": "Thanh Tiêu Đề Cổng Nhìn 3D (3D Viewport Header) ‣ Chế Độ Lựa Chọn (Select Mode)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": ":menuselection:`Select --> All`",
+    "text": "Lựa Chọn (Select) ‣ Toàn Bộ (All)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": ":menuselection:`Select --> None`",
+    "text": "Lựa Chọn (Select) ‣ Không Có (None)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": ":menuselection:`Select --> Invert`",
+    "text": "Lựa Chọn (Select) ‣ Đảo Nghịch (Invert)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": ":menuselection:`Select --> Select Random`",
+    "text": "Lựa Chọn (Select) ‣ Chọn Ngẫu Nhiên (Select Random)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": ":menuselection:`Select --> More/Less`",
+    "text": "Lựa Chọn (Select) ‣ Nhiều Hơn/Ít Hơn (More/Less)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": ":menuselection:`Select --> Select Linked`",
+    "text": "Lựa Chọn (Select) ‣ Chọn cái Kết Nối (Select Linked)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "modeling/curves_new/selecting",
+    "msgid": ":menuselection:`Select --> Select Endpoints`",
+    "text": "Lựa Chọn (Select) ‣ Chọn các Điểm Cuối (Select Endpoints)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "render/cameras",
+    "msgid": "Object Mode",
+    "text": "Chế Độ Đối Tượng [Object Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "render/cameras",
+    "msgid": ":menuselection:`Properties --> Camera`",
+    "text": "Tính Chất (Properties) ‣ Máy Quay Phim (Camera)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "render/cameras",
+    "msgid": ":doc:`3D Viewport clipping </editors/3dview/sidebar>`",
+    "text": "Cắt xén Cổng Nhìn 3D (3D Viewport clipping)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "render/cycles/baking",
+    "msgid": ":menuselection:`Render --> Bake`",
+    "text": "Kết Xuất (Render) ‣ Nướng (Bake)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/collections/collections",
+    "msgid": ":menuselection:`Properties --> Collection Properties`",
+    "text": "Tính Chất (Properties) ‣ Tính Chất Bộ Sưu Tập (Collection Properties)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/collections/collections",
+    "msgid": ":doc:`Holdout Shader Node </render/shader_nodes/shader/holdout>`",
+    "text": "Nút Shader Giữ Chỗ (Holdout Shader Node)",
+    "kind": "paragraph",
+    "parent": "seealso",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/collections/collections",
+    "msgid": "Object Mode",
+    "text": "Chế Độ Đối Tượng [Object Mode]",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/collections/collections",
+    "msgid": ":menuselection:`Object --> Collection`",
+    "text": "Đối Tượng (Object) ‣ Bộ Sưu Tập (Collection)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/collections/collections",
+    "msgid": ":menuselection:`Object tab --> Collections`",
+    "text": "Thẻ Đối Tượng (Object tab) ‣ Bộ Sưu Tập (Collections)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/scene/properties",
+    "msgid": ":menuselection:`Properties --> Scene --> Scene`",
+    "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Cảnh (Scene)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/scene/properties",
+    "msgid": ":menuselection:`Properties --> Scene --> Units`",
+    "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Đơn Vị (Units)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/scene/properties",
+    "msgid": ":menuselection:`Properties --> Scene --> Gravity`",
+    "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Trọng Lực (Gravity)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/scene/properties",
+    "msgid": ":menuselection:`Properties --> Scene --> Keying Sets`",
+    "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Bộ Khóa (Keying Sets)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/scene/properties",
+    "msgid": ":menuselection:`Properties --> Scene --> Audio`",
+    "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Âm Thanh (Audio)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/scene/properties",
+    "msgid": ":menuselection:`Properties --> Scene --> Rigid Body World`",
+    "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Thế Giới Thân Cứng (Rigid Body World)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   },
+   {
+    "doc": "scene_layout/scene/properties",
+    "msgid": ":menuselection:`Properties --> Scene --> Animation`",
+    "text": "Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Hoạt Họa (Animation)",
+    "kind": "paragraph",
+    "parent": "field_body",
+    "fragment": false
+   }
+  ]
+ },
+ "fr": {
+  "counts": {
+   "messages": 3982,
+   "methods_disagree": 0,
+   "gate_refused_any_shape": 184,
+   "fragment_head": 1019,
+   "fragment_base_shape": 1017,
+   "fragment_base_after_gate": 1017,
+   "newly_eligible_fragment": 2,
+   "marker_head": 3022,
+   "marker_base_shape": 3022,
+   "marker_base_after_gate": 2973,
+   "newly_eligible_marker": 49,
+   "marker_live_head": 2448,
+   "marker_live_base_shape": 2448,
+   "marker_live_base_after_gate": 2435,
+   "newly_eligible_marker_live": 13,
+   "shape_changed": 2,
+   "newly_paragraph/list_item": 9,
+   "newly_paragraph/definition": 1,
+   "newly_paragraph/section": 2,
+   "newly_paragraph/entry": 1
+  },
+  "percent": {
+   "fragment_head": 25.59,
+   "fragment_base_shape": 25.54,
+   "fragment_base_after_gate": 25.54,
+   "marker_head": 75.89,
+   "marker_base_shape": 75.89,
+   "marker_base_after_gate": 74.66,
+   "marker_live_head": 61.48,
+   "marker_live_base_shape": 61.48,
+   "marker_live_base_after_gate": 61.15
+  },
+  "newly_eligible_marker_live": [
+   {
+    "doc": "addons/rigify/basics",
+    "msgid": "Basic Quadruped",
+    "text": "Basic Quadruped (Quadrupède de base)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/basics",
+    "msgid": "Human",
+    "text": "Human (Humain)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/basics",
+    "msgid": "Cat",
+    "text": "Cat (Chat)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/basics",
+    "msgid": "Wolf",
+    "text": "Wolf (Loup)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/basics",
+    "msgid": "Horse",
+    "text": "Horse (Cheval)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/rigify/basics",
+    "msgid": "Shark",
+    "text": "Shark (Requin)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "Materials (Principled BSDF) and Shadeless (Unlit)",
+    "text": "Matériaux (Principled BSDF) et Shadeless (Unlit)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "Normal Map (tangent space, +Y up)",
+    "text": "Normal Map (tangent space, +Y up)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   },
+   {
+    "doc": "addons/scene_gltf2",
+    "msgid": "Optional backwards compatibility for non-standard render engines. Applies to lights. Standard: Physically-based glTF lighting units (cd, lx, nt). Unitless: Non-physical, unitless lighting. Useful when exposure controls are not available Raw (Deprecated): Blender lighting strengths with no conversion",
+    "text": "Compatibilité arrière en option pour les moteurs de rendu non standard. S’applique aux lumières. Standard : unités d’éclairage GLTF à base physique (CD, LX, NT). Sans unité : Éclairage non physique et sans unité. Utile lorsque les contrôles d’exposition ne sont pas disponibles bruts (obsolètes) : Forces d’éclairage de Blender sans conversion",
+    "kind": "paragraph",
+    "parent": "definition",
+    "fragment": true
+   },
+   {
+    "doc": "editors/nla/tracks",
+    "msgid": "The Action Track has one of the following buttons:",
+    "text": "La piste d’action (Action Track) possède l’un des boutons suivants :",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": true
+   },
+   {
+    "doc": "files/linked_libraries/library_overrides",
+    "msgid": "**Keyframes (a.k.a. F-Curves)**",
+    "text": "Keyframes (a.k.a. F-Curves)",
+    "kind": "paragraph",
+    "parent": "section",
+    "fragment": false
+   },
+   {
+    "doc": "getting_started/configuration/hardware",
+    "msgid": "Pan",
+    "text": "Pan (panoramique)",
+    "kind": "paragraph",
+    "parent": "entry",
+    "fragment": false
+   },
+   {
+    "doc": "getting_started/configuration/hardware",
+    "msgid": "Ubuntu (`Eoan, Focal <https://launchpad.net/~monado-xr/+archive/ubuntu/monado>`__)",
+    "text": "Ubuntu (Eoan, Focal)",
+    "kind": "paragraph",
+    "parent": "list_item",
+    "fragment": false
+   }
+  ]
+ }
+}

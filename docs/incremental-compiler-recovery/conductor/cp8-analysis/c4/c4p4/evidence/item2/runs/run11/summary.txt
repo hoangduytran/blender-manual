@@ -1,0 +1,5 @@
+start 6.86  [] [] {'vi': ('None', None, '8af1452f', 32), 'fr': ('None', None, 'd488e700', 28)} 
+rst:restore 1.28 {'vi': True, 'fr': True} [] ['    8.301 MIHR English edit refused for en glossary/index: The cached doctree of glossary/index may not be the captured source', '    9.423 MIHR English edit refused for vi glossary/index: A changed paragraph of glossary/index has a translation', '   11.338 MIHR English edit refused for fr glossary/index: A changed paragraph of glossary/index has a translation'] {'vi': ('None', None, 'c8ad51c5', 32), 'fr': ('None', None, 'd64f9cb0', 28)} 
+rst:edit 1.02 {'vi': True, 'fr': True} [] [] {'vi': ('c7c5c5bd', 'edit', 'c8ad51c5', 32), 'fr': ('f5cfeeda', 'edit', 'd64f9cb0', 28)} 
+stop 0  [] [] {'vi': ('c7c5c5bd', 'edit', 'c8ad51c5', 32), 'fr': ('f5cfeeda', 'edit', 'd64f9cb0', 28)} 
+cleanup   [] [] {} ['vi', 'fr', 'rst']

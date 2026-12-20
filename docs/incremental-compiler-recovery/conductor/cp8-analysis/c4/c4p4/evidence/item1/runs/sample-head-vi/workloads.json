@@ -1,0 +1,97 @@
+[
+ [
+  {
+   "language": "vi",
+   "doc": "addons/node_wrangler",
+   "count": 3,
+   "entries": [
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn {token} (Merge Selected Nodes)`",
+     "line": 79,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Mix Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Hòa Trộn (Use Mix Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Hòa Trộn {token} (Use Mix Nodes)`",
+     "line": 127,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Hòa Trộn (Use Mix Nodes)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`Node Wrangler --> Merge Selected Nodes --> Use Math Nodes`",
+     "before": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Toán (Use Math Nodes)`",
+     "edited": ":menuselection:`Trình Thao Tác Nút (Node Wrangler) --> Hợp Nhất các Nút được Chọn (Merge Selected Nodes) --> Sử Dụng các Nút Toán {token} (Use Math Nodes)`",
+     "line": 143,
+     "text": "Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected Nodes) ‣ Sử Dụng các Nút Toán (Use Math Nodes)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "animation/markers",
+   "count": 3,
+   "entries": [
+    {
+     "msgid": ":doc:`Graph Editor </editors/graph_editor/introduction>`",
+     "before": ":doc:`Trình Biên Soạn Đồ Thị (Graph Editor) </editors/graph_editor/introduction>`",
+     "edited": ":doc:`Trình Biên Soạn Đồ Thị {token} (Graph Editor) </editors/graph_editor/introduction>`",
+     "line": 19,
+     "text": "Trình Biên Soạn Đồ Thị (Graph Editor)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":doc:`Dope Sheet </editors/dope_sheet/introduction>`",
+     "before": ":doc:`Bảng Hành Động (Dope Sheet) </editors/dope_sheet/introduction>`",
+     "edited": ":doc:`Bảng Hành Động {token} (Dope Sheet) </editors/dope_sheet/introduction>`",
+     "line": 20,
+     "text": "Bảng Hành Động (Dope Sheet)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":doc:`NLA Editor </editors/nla/index>`",
+     "before": ":doc:`Trình Biên Soạn NLA (NLA Editor) </editors/nla/index>`",
+     "edited": ":doc:`Trình Biên Soạn NLA {token} (NLA Editor) </editors/nla/index>`",
+     "line": 21,
+     "text": "Trình Biên Soạn NLA (NLA Editor)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "vi",
+   "doc": "files/linked_libraries/library_overrides",
+   "count": 3,
+   "entries": [
+    {
+     "msgid": ":menuselection:`3D Viewport --> Header --> Object --> Library Override --> Make` :menuselection:`Outliner --> Context Menu --> Library Override --> Make` :menuselection:`ID Widget --> Context Menu --> Library Override --> Make`",
+     "before": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)`",
+     "edited": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Tạo (Make)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Tạo {token} (Make)`",
+     "line": 156,
+     "text": "Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make) Mục Lục (Outliner) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make) Thành Tố Điều Khiển ID (ID Widget) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Tạo (Make)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "That same operation can also be used to make existing overrides user-editable, after they have been created, or :ref:`cleared <bpy.ops.ui.override_idtemplate_clear>`",
+     "before": "Chính thao tác đó cũng có thể được sử dụng để làm cho các phần vượt quyền hiện có có thể được người dùng chỉnh sửa, sau khi chúng được kiến tạo hoặc :ref:`đã xóa (cleared) <bpy.ops.ui.override_idtemplate_clear>`",
+     "edited": "Chính thao tác đó cũng có thể được sử dụng để làm cho các phần vượt quyền hiện có có thể được người dùng chỉnh sửa, sau khi chúng được kiến tạo hoặc :ref:`đã xóa {token} (cleared) <bpy.ops.ui.override_idtemplate_clear>`",
+     "line": 222,
+     "text": "Chính thao tác đó cũng có thể được sử dụng để làm cho các phần vượt quyền hiện có có thể được người dùng chỉnh sửa, sau khi chúng được kiến tạo hoặc đã xóa (cleared)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": ":menuselection:`3D Viewport --> Header --> Object --> Library Override --> Reset` :menuselection:`Outliner --> Context Menu --> Library Override --> Reset` :menuselection:`ID Widget --> Context Menu --> Library Override --> Reset`",
+     "before": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)`",
+     "edited": ":menuselection:`Cổng Nhìn 3D (3D Viewport) --> Tiêu Đề (Header) --> Đối Tượng (Object) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)` :menuselection:`Mục Lục (Outliner) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại (Reset)` :menuselection:`Thành Tố Điều Khiển ID (ID Widget) --> Trình Đơn Ngữ Cảnh (Context Menu) --> Vượt Quyền Thư Viện (Library Override) --> Hoàn Lại {token} (Reset)`",
+     "line": 236,
+     "text": "Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset) Mục Lục (Outliner) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset) Thành Tố Điều Khiển ID (ID Widget) ‣ Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Hoàn Lại (Reset)",
+     "po_string_lines": 1
+    }
+   ]
+  }
+ ]
+]

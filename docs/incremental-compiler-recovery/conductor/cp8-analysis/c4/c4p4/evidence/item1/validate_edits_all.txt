@@ -1,0 +1,127 @@
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn R2Z (Merge Selec
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected 
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected 
+vi addons/node_wrangler True True Các Nút Hình Học R2Z (Geometry Nodes)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected 
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected 
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hợp Nhất các Nút được Chọn (Merge Selected 
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Thay Đổi Hàng Loạt R2Z (Batch Change)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Xóa các Nút Không Sử Dụng R2Z (Delete Unuse
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hoán Đổi Kết Nối R2Z (Swap Links)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hoàn Lại Phông Nền R2Z (Reset Backdrop)
+vi addons/node_wrangler True True Tiêu Đề (Header) ‣ Thêm (Add) ‣ Đầu Vào (Input) ‣ Thuộc Tính R2Z (Attributes)
+vi addons/node_wrangler True True Bộ Tô Bóng (Shader) Các Nút Hình Học R2Z (Geometry Nodes)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Hội Nhập các Nút R2Z (Join Nodes)
+vi addons/node_wrangler True True Trình Tổng Hợp (Compositor) Bộ Tô Bóng (Shader) Các Nút Chất Liệu R2Z (Texture N
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Tái Nạp Hình Ảnh R2Z (Reload Images)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Sao Chép sang cái được Chọn (Copy to Select
+vi addons/node_wrangler True True Nút (Node) ‣ Hoàn Lại Nút R2Z (Reset Nodes)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Sao Chép sang cái được Chọn (Copy to Select
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Xóa Nhãn Hiệu R2Z (Clear Label)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Sửa Đổi Nhãn R2Z (Modify Labels)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Sắp Đặt Chất Liệu R2Z (Add Texture Set
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Sắp Đặt Nguyên Tắc R2Z (Add Principled
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Thêm Đổi Tuyến R2Z (Add Reroutes)
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Kết Nối cái đang Hoạt Động với cái được Chọ
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Căn Chỉnh các Nút R2Z (Align Nodes)
+vi addons/node_wrangler True True Thanh Bên (Sidebar) ‣ Trình Thao Tác Nút (Node Wrangler) ‣ Trung Tâm Hóa các Nút
+vi addons/node_wrangler True True Trình Thao Tác Nút (Node Wrangler) ‣ Ngắt Đầu Ra R2Z (Detach Outputs)
+vi addons/node_wrangler True True Thêm (Add) ‣ Đầu Vào (Input) cho Trình Tổng Hợp (Compositor) hoặc Thêm (Add) ‣ C
+vi addons/node_wrangler True True Thêm (Add) ‣ Đầu Vào Thêm Trình Tự Hình Ảnh (Input Add Image Sequence) dành cho 
+vi animation/markers True True Trình Biên Soạn Đồ Thị R2Z (Graph Editor)
+vi animation/markers True True Bảng Hành Động R2Z (Dope Sheet)
+vi animation/markers True True Trình Biên Soạn NLA R2Z (NLA Editor)
+vi animation/markers True True Trình Phối Hình Video R2Z (Video Sequence Editor)
+vi animation/markers True True Dấu Mốc (Marker) ‣ Thêm Dấu Mốc R2Z (Add Marker)
+vi animation/markers True True Dấu Mốc (Marker) ‣ Nhân Đôi Dấu Mốc R2Z (Duplicate Marker)
+vi animation/markers True True Dấu Mốc (Marker) ‣ Nhân Đôi Dấu Mốc sang Cảnh... R2Z (Duplicate Marker to Scene.
+vi animation/markers True True Dấu Mốc (Marker) ‣ Xóa Dấu Mốc R2Z (Delete Marker)
+vi animation/markers True True Dấu Mốc (Marker) ‣ Đổi Tên Dấu Mốc R2Z (Rename Marker)
+vi animation/markers True True Dấu Mốc (Marker) ‣ Di Chuyển Dấu Mốc R2Z (Move Marker)
+vi animation/markers True True Dấu Mốc (Marker) ‣ Lựa Chọn R2Z (Select)
+vi animation/markers True True Dấu Mốc (Marker) ‣ Hiển Thị Dấu Mốc Tư Thế R2Z (Show Pose Markers)
+vi animation/markers True True Dấu Mốc (Marker) ‣ Chuyển Đổi thành Điểm Đánh Dấu Tư Thế R2Z (Convert to Pose Ma
+vi animation/markers True True Dấu Mốc (Marker) ‣ Nhảy đến Dấu Mốc Tiếp Theo/Trước Đây R2Z (Jump to Next/Previo
+vi animation/markers True True Dấu Mốc (Marker) ‣ Kết Buộc Máy Quay Phim vào Dấu Mốc R2Z (Bind Camera to Marker
+vi files/linked_libraries/library_overrides True True Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền 
+vi files/linked_libraries/library_overrides True True Chính thao tác đó cũng có thể được sử dụng để làm cho các phần vượt quyền hiện c
+vi files/linked_libraries/library_overrides True True Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền 
+vi files/linked_libraries/library_overrides True True Cổng Nhìn 3D (3D Viewport) ‣ Tiêu Đề (Header) ‣ Đối Tượng (Object) ‣ Vượt Quyền 
+vi files/linked_libraries/library_overrides True True Trình Đơn Ngữ Cảnh (Context Menu) ‣ Thêm Đơn Vượt Quyền R2Z (Add Single Override
+vi files/linked_libraries/library_overrides True True Trình Đơn Ngữ Cảnh (Context Menu) ‣ Xóa/Loại Bỏ R2Z (Remove)
+vi files/linked_libraries/library_overrides True True Trình Đơn Ngữ Cảnh (Context Menu) ‣ Xóa Đơn Vượt Quyền R2Z (Remove Single Overri
+vi files/linked_libraries/library_overrides True True Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điề
+vi files/linked_libraries/library_overrides True True Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điề
+vi files/linked_libraries/library_overrides True True Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điề
+vi files/linked_libraries/library_overrides True True Trình Đơn Ngữ Cảnh (Context Menu) ‣ Vượt Quyền Thư Viện (Library Override) ‣ Điề
+vi files/blend/open_save True True Tập Tin (File) ‣ Mở... R2Z (Open...)
+vi files/blend/open_save True True Tập Tin (File) ‣ Mở Tập Tin Gần Đây R2Z (Open Recent)
+vi files/blend/open_save True True Tập Tin (File) ‣ Hồi Phục (Recover) ‣ Tự Động Lưu R2Z (Auto Save)
+vi files/blend/open_save True True Tập Tin (File) ‣ Lưu R2Z (Save)
+vi files/blend/open_save True True Tập Tin (File) ‣ Lưu Tịnh Tiến R2Z (Save Incremental)
+vi files/blend/open_save True True Tập Tin (File) ‣ Lưu Thành... R2Z (Save As...)
+vi files/blend/open_save True True Tập Tin (File) ‣ Lưu Bản Sao... R2Z (Save Copy...)
+vi scene_layout/scene/properties True True Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Cảnh R2Z (Scene)
+vi scene_layout/scene/properties True True Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Đơn Vị R2Z (Units)
+vi scene_layout/scene/properties True True Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Trọng Lực R2Z (Gravity)
+vi scene_layout/scene/properties True True Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Bộ Khóa R2Z (Keying Sets)
+vi scene_layout/scene/properties True True Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Âm Thanh R2Z (Audio)
+vi scene_layout/scene/properties True True Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Thế Giới Thân Cứng R2Z (Rigid Body World
+vi scene_layout/scene/properties True True Tính Chất (Properties) ‣ Cảnh (Scene) ‣ Hoạt Họa R2Z (Animation)
+vi interface/undo_redo True True Biên Soạn (Edit) ‣ Hoàn Tác R2Z (Undo)
+vi interface/undo_redo True True Biên Soạn (Edit) ‣ Tái Tác R2Z (Redo)
+vi interface/undo_redo True True Biên Soạn (Edit) ‣ Điều Chỉnh Thao Tác Trước Đây... R2Z (Adjust Last Operation..
+vi interface/undo_redo True True Biên Soạn (Edit) ‣ Lịch Sử Hoàn Tác R2Z (Undo History)
+vi interface/undo_redo True True Biên Soạn (Edit) ‣ Nhắc Lại Bước Sau Cùng R2Z (Repeat Last)
+vi interface/undo_redo True True Biên Soạn (Edit) ‣ Lịch Sử Nhắc Lại... R2Z (Repeat History...)
+vi animation/actions True True Bảng Điều Khiển Hoạt Ảnh Cảnh R2Z (Scene Animation Panel)
+vi animation/actions True True Bảng Điều Khiển Hoạt Hình Loa R2Z (Speaker Animation Panel)
+vi animation/actions True True Bảng Điều Khiển Hoạt Ảnh Clip Phim R2Z (Movie Clip Animation Panel)
+vi animation/actions True True Bảng Hoạt Họa của Màn Chắn Lọc R2Z (Mask Animation Panel)
+vi animation/actions True True Bảng Hoạt Họa của Nhóm Nút R2Z (Node Group Animation Panel)
+vi interface/selecting True True Thanh Công Cụ (Toolbar) ‣ Hiệu Chỉnh R2Z (Tweak)
+vi interface/selecting True True Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Khoanh Vùng Hình Hộp R2Z (Select Box)
+vi interface/selecting True True Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Hình Tròn R2Z (Select Circle)
+vi interface/selecting True True Thanh Công Cụ (Toolbar) ‣ Lựa Chọn bằng Dây Thòng Lọng R2Z (Select Lasso)
+vi interface/selecting True True Các Sắp Đặt của Công Cụ (Tool Settings) ‣ Chế Độ R2Z (Mode)
+vi addons/rigify/rig_features True True Chân R2Z (Legs) có cấu hình phức tạp hơn, bao gồm:
+vi addons/rigify/rig_features True True Riêng với ngón tay, Rigify có kiểu giàn điều khiển phụ chuyên dụng ngón tay R2Z 
+vi addons/rigify/rig_features True True Ngoài các dây chuyền mí mắt, mắt R2Z (eyes) còn có các bộ điều khiển sau đây:
+vi addons/rigify/rig_features True True Miệng R2Z (mouth) có các bộ điều khiển sau:
+vi scene_layout/collections/collections True True Tính Chất (Properties) ‣ Tính Chất Bộ Sưu Tập R2Z (Collection Properties)
+vi scene_layout/collections/collections True True Nút Shader Giữ Chỗ R2Z (Holdout Shader Node)
+vi scene_layout/collections/collections True True Đối Tượng (Object) ‣ Bộ Sưu Tập R2Z (Collection)
+vi scene_layout/collections/collections True True Thẻ Đối Tượng (Object tab) ‣ Bộ Sưu Tập R2Z (Collections)
+vi addons/scene_gltf2 True True Tập Tin (File) ‣ Nhập Khẩu/Xuất Khẩu (Import/Export) ‣ glTF 2.0 R2Z (.glb/.gltf)
+vi addons/scene_gltf2 True True Nếu bật Các Trình Bổ Sung cho Trình Biên Soạn Bộ Tô Bóng trong cài đặt sở thích 
+vi addons/scene_gltf2 True True Xin xem : Nướng Kết Xuất Cycles R2Z (Cycles Render Baking)
+vi animation/armatures/bones/editing/bone_roll True True Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Tính Lại Độ Lăn R2Z (Recalculate 
+vi animation/armatures/bones/editing/bone_roll True True Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Đặt Lăn R2Z (Set Roll)
+vi animation/armatures/bones/editing/bone_roll True True Khung Rối (Armature) ‣ Lăn Xương (Bone Roll) ‣ Xóa Độ Lăn R2Z (Clear Roll)
+vi addons/rigify/metarigs True True Thêm (Add) ‣ Khung Rối (Armature) ‣ Xương Đơn R2Z (Single Bone)
+vi addons/rigify/metarigs True True Một số kiểu giàn điều khiển sinh tạo nhiều xương điều khiển có các tùy chọn tham
+vi interface/controls/nodes/types/layout/frame True True Nút (Node) ‣ Hội Nhập vào Nút Đóng Khung Mới R2Z (Join in new Frame)
+vi interface/controls/nodes/types/layout/frame True True Nút (Node) ‣ Xóa khỏi Nút Đóng Khung R2Z (Remove from Frame)
+vi modeling/curves/selecting True True Lựa Chọn (Select) ‣ Chọn Tiếp Theo (Select Next), Lựa Chọn (Select) ‣ Chọn Đằng 
+vi modeling/curves/selecting True True Tìm Kiếm Trình Đơn (Menu Search) ‣ Chọn Đường Ngắn Nhất bằng Con Trỏ R2Z (Pick S
+vi render/cameras True True Tính Chất (Properties) ‣ Máy Quay Phim R2Z (Camera)
+vi render/cameras True True Cắt xén Cổng Nhìn 3D R2Z (3D Viewport clipping)
+vi addons/rigify/basics True True Thêm (Add) ‣ Khung Rối R2Z (Armature)
+vi addons/rigify/index True True Tính Chất (Properties) ‣ Khung Rối, Xương (Armature, Bone), Cổng Nhìn 3D (3D Vie
+vi addons/ui_translations True True Thanh Tiêu Đề (Topbar) ‣ Trình đơn tập tin R2Z (File menu), Trình biên soạn văn 
+vi addons/vr_scene_inspection True True Cổng Nhìn 3D (3D Viewport) ‣ Thanh Bên (Sidebar) ‣ thẻ Thực Tế Ảo R2Z (VR tab)
+vi animation/armatures/bones/editing/introduction True True Các tư thế (poses) khác nhau mà bạn có thể kiến tạo sau đó đều dựa trên tư thế n
+vi animation/armatures/bones/properties/bendy_bones True True Xương (Bone) ‣ Xương Dẻo R2Z (Bendy Bones)
+vi animation/armatures/properties/display True True Khung Rối (Armature) ‣ Hiển Thị Cổng Nhìn R2Z (Viewport Display)
+vi editors/preferences/addons True True Mặc dù màn hình này không cho phép cài đặt trình bổ sung dựa trên thư mục với cá
+vi getting_started/configuration/hardware True True Ubuntu R2Z (Eoan, Focal)
+vi modeling/curves_new/selecting True True Lựa Chọn (Select) ‣ Chọn các Điểm Cuối R2Z (Select Endpoints)
+vi render/cycles/baking True True Kết Xuất (Render) ‣ Nướng R2Z (Bake)
+fr addons/rigify/basics True True Basic Quadruped R2Z (Quadrupède de base)
+fr addons/rigify/basics True True Human R2Z (Humain)
+fr addons/rigify/basics True True Cat R2Z (Chat)
+fr addons/rigify/basics True False Wolf R2Z (Loup)
+fr addons/rigify/basics True False Horse R2Z (Cheval)
+fr addons/rigify/basics True False Shark R2Z (Requin)
+fr editors/nla/tracks True True La piste d’action R2Z (Action Track) possède l’un des boutons suivants :
+SOME NOT GATED

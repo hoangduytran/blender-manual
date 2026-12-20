@@ -1,0 +1,14 @@
+Focused native-recovery and interruption tests (development evidence; the gate is full4.txt). Command: $PY -m pytest -q -n 4 -p no:cacheprovider -rf <files>
+tests/translations/test_mihr_authoritative_faults.py
+tests/translations/test_mihr_multidoc_native.py
+tests/translations/test_damaged_environment_native.py
+tests/translations/test_render_acknowledgement_native.py
+tests/translations/test_mihr_edit_pins.py
+tests/translations/test_mihr_partial_pins.py
+tests/translations/test_compiler_receipt_native.py
+tests/translations/test_pending_invalidations_native.py
+tests/translations/test_environment_git_retention.py
+tests/translations/test_mihr_older_env_version_pins.py
+........................................................................ [ 74%]
+.................................................                        [100%]
+193 passed in 156.63s (0:02:36)

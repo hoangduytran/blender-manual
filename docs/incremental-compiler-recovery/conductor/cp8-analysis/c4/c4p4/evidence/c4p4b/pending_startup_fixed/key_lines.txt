@@ -1,0 +1,7 @@
+42:    3.675 loading pickled environment... failed: build environment version not current
+354:    8.837 MIHR Git environment complete pin materialized for vi
+360:    9.279 loading pickled environment... failed: build environment version not current
+766:   24.640 MIHR Git environment of vi discarded by Sphinx; acknowledged natively
+778:   25.633 loading pickled environment... failed: build environment version not current
+1148:   37.673 MIHR multi-document generation declined vi generation 5
+1277:   42.217 MIHR multi-document state published vi generation 6

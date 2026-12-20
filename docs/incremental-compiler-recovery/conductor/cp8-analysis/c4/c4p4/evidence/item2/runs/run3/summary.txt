@@ -1,0 +1,3 @@
+start 8.18  [] [] {'vi': ('None', None, 'c87d2f4b', 14), 'fr': ('None', None, 'c40aaaee', 10)} 
+stop 0  [] [] {'vi': ('None', None, 'c87d2f4b', 14), 'fr': ('None', None, 'c40aaaee', 10)} 
+cleanup   [] [] {} ['vi', 'fr']

@@ -1,0 +1,11 @@
+start 16.38  [] [] {'vi': ('None', None, '46b91575', 16), 'fr': ('None', None, 'b5f27066', 12)} 
+po:vi:restore 2.27 {'vi': True, 'fr': False} ['MIHR multi-document generation declined vi generat'] [] {'vi': ('None', None, '2d33ce7a', 17), 'fr': ('None', None, 'b5f27066', 12)} 
+po:fr:restore 1.89 {'vi': False, 'fr': True} ['MIHR multi-document generation declined fr generat'] [] {'vi': ('None', None, '2d33ce7a', 17), 'fr': ('None', None, '8821cf57', 13)} 
+po:vi:edit 0.46 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('6d478fe2', 'complete', '2d33ce7a', 18), 'fr': ('None', None, '8821cf57', 13)} 
+po:fr:edit 0.44 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('6d478fe2', 'complete', '2d33ce7a', 18), 'fr': ('d323603c', 'complete', '8821cf57', 14)} 
+rst:edit 1.23 {'vi': True, 'fr': True} [] [] {'vi': ('None', None, 'f19b177f', 18), 'fr': ('None', None, '9cedf706', 14)} 
+rst:restore 1.51 {'vi': True, 'fr': True} [] [] {'vi': ('None', None, 'f849758c', 18), 'fr': ('None', None, 'b2e4d906', 14)} 
+po:vi:restore 2.76 {'vi': True, 'fr': False} ['MIHR multi-document generation declined vi generat'] [] {'vi': ('None', None, '4fcaddc6', 19), 'fr': ('None', None, 'b2e4d906', 14)} 
+po:fr:restore 1.99 {'vi': False, 'fr': True} ['MIHR multi-document generation declined fr generat'] [] {'vi': ('None', None, '4fcaddc6', 19), 'fr': ('None', None, '55fa2a39', 15)} 
+stop 0  [] [] {'vi': ('None', None, '4fcaddc6', 19), 'fr': ('None', None, '55fa2a39', 15)} 
+cleanup   [] [] {} []

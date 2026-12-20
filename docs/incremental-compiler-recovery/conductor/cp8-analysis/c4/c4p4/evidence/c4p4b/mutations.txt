@@ -1,0 +1,6 @@
+KILLED  C4p-4b run_sphinx: the seed-discarded record is ignored
+  unmutated: rc=0 1 passed in 5.32s
+  mutated:   rc=1 1 failed in 4.47s
+KILLED  C4p-4b _start_render: a discarded seed is not recorded
+  unmutated: rc=0 1 passed in 4.38s
+  mutated:   rc=1 1 failed in 4.81s

@@ -1,0 +1,26 @@
+{
+ "languages": [
+  {
+   "lang": "en",
+   "targets": 56,
+   "version_not_current": true,
+   "env_status": "failed: build environment version not current",
+   "seconds": 1.61
+  },
+  {
+   "lang": "vi",
+   "targets": 56,
+   "version_not_current": true,
+   "env_status": "failed: build environment version not current",
+   "seconds": 3.58
+  },
+  {
+   "lang": "fr",
+   "targets": 56,
+   "version_not_current": true,
+   "env_status": "failed: build environment version not current",
+   "seconds": 3.1
+  }
+ ],
+ "total": "12.068 real 12.09"
+}

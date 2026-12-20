@@ -1,0 +1,272 @@
+{
+ "vi": {
+  "totals": {
+   "messages": 4226,
+   "fragment": 816,
+   "marker": 3222,
+   "marker_live": 2613
+  },
+  "percent": {
+   "fragment": 19.31,
+   "marker": 76.24,
+   "marker_live": 61.83
+  },
+  "by_kind": {
+   "paragraph/definition": {
+    "messages": 935,
+    "fragment": 491,
+    "marker": 921,
+    "marker_live": 921
+   },
+   "term": {
+    "messages": 849,
+    "fragment": 0,
+    "marker": 604,
+    "marker_live": 0
+   },
+   "paragraph/section": {
+    "messages": 708,
+    "fragment": 266,
+    "marker": 692,
+    "marker_live": 692
+   },
+   "title": {
+    "messages": 542,
+    "fragment": 0,
+    "marker": 0,
+    "marker_live": 0
+   },
+   "paragraph/field_body": {
+    "messages": 324,
+    "fragment": 0,
+    "marker": 324,
+    "marker_live": 324
+   },
+   "paragraph/list_item": {
+    "messages": 306,
+    "fragment": 0,
+    "marker": 300,
+    "marker_live": 298
+   },
+   "field_name": {
+    "messages": 160,
+    "fragment": 0,
+    "marker": 0,
+    "marker_live": 0
+   },
+   "caption": {
+    "messages": 116,
+    "fragment": 0,
+    "marker": 108,
+    "marker_live": 105
+   },
+   "paragraph/entry": {
+    "messages": 94,
+    "fragment": 0,
+    "marker": 87,
+    "marker_live": 87
+   },
+   "paragraph/note": {
+    "messages": 76,
+    "fragment": 18,
+    "marker": 74,
+    "marker_live": 74
+   },
+   "paragraph/tip": {
+    "messages": 57,
+    "fragment": 19,
+    "marker": 57,
+    "marker_live": 57
+   },
+   "paragraph/warning": {
+    "messages": 18,
+    "fragment": 12,
+    "marker": 18,
+    "marker_live": 18
+   },
+   "paragraph/seealso": {
+    "messages": 16,
+    "fragment": 1,
+    "marker": 16,
+    "marker_live": 16
+   },
+   "paragraph/hint": {
+    "messages": 8,
+    "fragment": 2,
+    "marker": 8,
+    "marker_live": 8
+   },
+   "paragraph/admonition": {
+    "messages": 5,
+    "fragment": 4,
+    "marker": 5,
+    "marker_live": 5
+   },
+   "rubric": {
+    "messages": 4,
+    "fragment": 0,
+    "marker": 0,
+    "marker_live": 0
+   },
+   "paragraph/important": {
+    "messages": 4,
+    "fragment": 2,
+    "marker": 4,
+    "marker_live": 4
+   },
+   "paragraph/block_quote": {
+    "messages": 1,
+    "fragment": 0,
+    "marker": 1,
+    "marker_live": 1
+   },
+   "paragraph/todo_node": {
+    "messages": 1,
+    "fragment": 1,
+    "marker": 1,
+    "marker_live": 1
+   },
+   "paragraph/legend": {
+    "messages": 1,
+    "fragment": 0,
+    "marker": 1,
+    "marker_live": 1
+   }
+  }
+ },
+ "fr": {
+  "totals": {
+   "messages": 3982,
+   "fragment": 1017,
+   "marker": 3022,
+   "marker_live": 2448
+  },
+  "percent": {
+   "fragment": 25.54,
+   "marker": 75.89,
+   "marker_live": 61.48
+  },
+  "by_kind": {
+   "paragraph/definition": {
+    "messages": 875,
+    "fragment": 576,
+    "marker": 865,
+    "marker_live": 865
+   },
+   "term": {
+    "messages": 802,
+    "fragment": 0,
+    "marker": 570,
+    "marker_live": 0
+   },
+   "paragraph/section": {
+    "messages": 648,
+    "fragment": 348,
+    "marker": 633,
+    "marker_live": 633
+   },
+   "title": {
+    "messages": 520,
+    "fragment": 0,
+    "marker": 0,
+    "marker_live": 0
+   },
+   "paragraph/field_body": {
+    "messages": 311,
+    "fragment": 0,
+    "marker": 311,
+    "marker_live": 311
+   },
+   "paragraph/list_item": {
+    "messages": 288,
+    "fragment": 0,
+    "marker": 282,
+    "marker_live": 280
+   },
+   "field_name": {
+    "messages": 156,
+    "fragment": 0,
+    "marker": 0,
+    "marker_live": 0
+   },
+   "caption": {
+    "messages": 112,
+    "fragment": 0,
+    "marker": 104,
+    "marker_live": 102
+   },
+   "paragraph/entry": {
+    "messages": 84,
+    "fragment": 0,
+    "marker": 77,
+    "marker_live": 77
+   },
+   "paragraph/note": {
+    "messages": 74,
+    "fragment": 36,
+    "marker": 72,
+    "marker_live": 72
+   },
+   "paragraph/tip": {
+    "messages": 55,
+    "fragment": 33,
+    "marker": 55,
+    "marker_live": 55
+   },
+   "paragraph/warning": {
+    "messages": 18,
+    "fragment": 14,
+    "marker": 18,
+    "marker_live": 18
+   },
+   "paragraph/seealso": {
+    "messages": 16,
+    "fragment": 1,
+    "marker": 16,
+    "marker_live": 16
+   },
+   "paragraph/hint": {
+    "messages": 7,
+    "fragment": 1,
+    "marker": 7,
+    "marker_live": 7
+   },
+   "rubric": {
+    "messages": 4,
+    "fragment": 0,
+    "marker": 0,
+    "marker_live": 0
+   },
+   "paragraph/important": {
+    "messages": 4,
+    "fragment": 3,
+    "marker": 4,
+    "marker_live": 4
+   },
+   "paragraph/admonition": {
+    "messages": 4,
+    "fragment": 3,
+    "marker": 4,
+    "marker_live": 4
+   },
+   "paragraph/block_quote": {
+    "messages": 1,
+    "fragment": 0,
+    "marker": 1,
+    "marker_live": 1
+   },
+   "paragraph/todo_node": {
+    "messages": 1,
+    "fragment": 1,
+    "marker": 1,
+    "marker_live": 1
+   },
+   "paragraph/legend": {
+    "messages": 1,
+    "fragment": 0,
+    "marker": 1,
+    "marker_live": 1
+   }
+  }
+ }
+}

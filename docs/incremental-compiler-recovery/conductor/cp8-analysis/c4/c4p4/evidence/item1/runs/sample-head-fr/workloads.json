@@ -1,0 +1,50 @@
+[
+ [
+  {
+   "language": "fr",
+   "doc": "addons/rigify/basics",
+   "count": 3,
+   "entries": [
+    {
+     "msgid": "Basic Quadruped",
+     "before": "Basic Quadruped (Quadrupède de base)",
+     "edited": "Basic Quadruped {token} (Quadrupède de base)",
+     "line": 32,
+     "text": "Basic Quadruped (Quadrupède de base)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Human",
+     "before": "Human (Humain)",
+     "edited": "Human {token} (Humain)",
+     "line": 33,
+     "text": "Human (Humain)",
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Cat",
+     "before": "Cat (Chat)",
+     "edited": "Cat {token} (Chat)",
+     "line": 34,
+     "text": "Cat (Chat)",
+     "po_string_lines": 1
+    }
+   ]
+  },
+  {
+   "language": "fr",
+   "doc": "editors/nla/tracks",
+   "count": 1,
+   "entries": [
+    {
+     "msgid": "The Action Track has one of the following buttons:",
+     "before": "La piste d'action (Action Track) possède l'un des boutons suivants :",
+     "edited": "La piste d'action {token} (Action Track) possède l'un des boutons suivants :",
+     "line": 42,
+     "text": "La piste d’action (Action Track) possède l’un des boutons suivants :",
+     "po_string_lines": 1
+    }
+   ]
+  }
+ ]
+]

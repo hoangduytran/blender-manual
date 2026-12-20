@@ -1,0 +1,68 @@
+[
+ [
+  {
+   "language": "vi",
+   "doc": "addons/rigify/rig_features",
+   "count": 80,
+   "entries": [
+    {
+     "msgid": "When enabled, the operator computes and keyframes its result on every frame that has a key for any of the bones, as opposed to just relevant ones.",
+     "before": "Khi bật tùy chọn này thì thao tác tính kết quả và chèn khung khóa trên mọi khung hình có khung khóa của bất kỳ xương nào, thay vì chỉ trên các khung hình liên quan.",
+     "line": 34,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "When enabled, the operator is limited to a certain frame range.",
+     "before": "Khi bật tùy chọn này thì thao tác chỉ chạy trong phạm vi khung hình được chỉ định.",
+     "line": 37,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Specify the frame range to process.",
+     "before": "Xác định phạm vi khung hình cần xử lý.",
+     "line": 40,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Sets the baking frame range from the scene frame range.",
+     "before": "Thiết lập phạm vi khung hình nướng từ phạm vi khung hình của cảnh.",
+     "line": 42,
+     "po_string_lines": 1
+    }
+   ]
+  }
+ ],
+ [
+  {
+   "language": "fr",
+   "doc": "addons/rigify/rig_features",
+   "count": 80,
+   "entries": [
+    {
+     "msgid": "When enabled, the operator is limited to a certain frame range.",
+     "before": "Si activé, l'opérateur est limité à une certaine plage d'images.",
+     "line": 37,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Specify the frame range to process.",
+     "before": "Spécifier la plage d’images à traiter.",
+     "line": 40,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Switches the effective parent of the main IK control.",
+     "before": "Change le parent effectif du contrôle IK principal.",
+     "line": 193,
+     "po_string_lines": 1
+    },
+    {
+     "msgid": "Switches the effective parent of the classic IK Pole control.",
+     "before": "Commute le parent effectif du contrôle Pole IK classique.",
+     "line": 196,
+     "po_string_lines": 1
+    }
+   ]
+  }
+ ]
+]

@@ -1,0 +1,18 @@
+build_files/extensions/repeatable_extract.py
+  build_files/extensions/repeatable_extract.py:388:20 - error: Argument of type "str | None" cannot be assigned to parameter "source" of type "str" in function "__init__"
+    Type "str | None" is not assignable to type "str"
+      "None" is not assignable to "str" (reportArgumentType)
+  build_files/extensions/repeatable_extract.py:547:21 - error: "bracket" is not a known attribute of "None" (reportOptionalMemberAccess)
+  build_files/extensions/repeatable_extract.py:547:37 - error: "side" is not a known attribute of "None" (reportOptionalMemberAccess)
+  build_files/extensions/repeatable_extract.py:547:80 - error: "lead" is not a known attribute of "None" (reportOptionalMemberAccess)
+  build_files/extensions/repeatable_extract.py:550:20 - error: "source" is not a known attribute of "None" (reportOptionalMemberAccess)
+  build_files/extensions/repeatable_extract.py:552:19 - error: "side" is not a known attribute of "None" (reportOptionalMemberAccess)
+  build_files/extensions/repeatable_extract.py:553:41 - error: "source" is not a known attribute of "None" (reportOptionalMemberAccess)
+tests/repeatable/test_repeatable_builder.py
+  tests/repeatable/test_repeatable_builder.py:32:8 - error: Import "repeatable_extract" could not be resolved (reportMissingImports)
+  tests/repeatable/test_repeatable_builder.py:33:6 - error: Import "_doctree_extract" could not be resolved (reportMissingImports)
+  tests/repeatable/test_repeatable_builder.py:34:6 - error: Import "repeatable_record" could not be resolved (reportMissingImports)
+10 errors, 0 warnings, 0 informations
+WARNING: there is a new pyright version available (v1.1.411 -> v1.1.414).
+Please install the new version or set PYRIGHT_PYTHON_FORCE_VERSION to `latest`
+

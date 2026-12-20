@@ -1,0 +1,52 @@
+Disposable copy (every mutant ran here; the main checkout was only read): /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/mutcopy-1797726710
+Copied from: /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual (tools/, build_files/, tests/ and the pytest configuration of the working tree at HEAD 202ff3c7a plus patch5)
+After the run cleanup() moved the copy to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/trash/mutcopy-1797726710
+
+KILLED  review M1: stop whenever a seed is set (fresh_env_used dropped)
+  unmutated: rc=0 1 passed in 3.61s
+  mutated:   rc=1 1 failed in 3.53s
+KILLED  review M3: every seeded recovery re-rendered as the fresh build
+  unmutated: rc=0 1 passed in 3.45s
+  mutated:   rc=1 1 failed in 2.99s
+KILLED  S1: the discarded-seed render keeps its filenames (no -a), as in C4p-4b
+  unmutated: rc=0 1 passed in 3.70s
+  mutated:   rc=1 1 failed in 3.73s
+KILLED  S1: the child does not stop over a discarded seed
+  unmutated: rc=0 2 passed in 6.73s
+  mutated:   rc=1 2 failed in 5.75s
+KILLED  S1: the fresh build keeps the durable proof
+  unmutated: rc=0 1 passed in 3.69s
+  mutated:   rc=1 1 failed in 3.34s
+KILLED  S3: the guard records no reason for its refusal
+  unmutated: rc=0 1 passed in 3.67s
+  mutated:   rc=1 1 failed in 3.29s
+KILLED  S3: Sphinx's load error is not recorded
+  unmutated: rc=0 1 passed in 3.70s
+  mutated:   rc=1 1 failed in 3.32s
+KILLED  R35-2: Sphinx's load error is not recorded (pending-generation test)
+  unmutated: rc=0 1 passed in 3.31s
+  mutated:   rc=1 1 failed in 3.32s
+KILLED  R35-1: no bound on the renders
+  unmutated: rc=0 1 passed in 2.58s
+  mutated:   rc=1 1 failed in 2.60s
+KILLED  RET-2: the retired-symbol check finds nothing
+  unmutated: rc=0 1 passed in 0.13s
+  mutated:   rc=1 1 failed in 0.16s
+KILLED  R37-1: the retired-list floor is not enforced
+  unmutated: rc=0 1 passed in 0.13s
+  mutated:   rc=1 1 failed in 0.15s
+KILLED  C1: the PILL pattern needs a middle part again
+  unmutated: rc=0 1 passed in 0.13s
+  mutated:   rc=1 1 failed in 0.16s
+KILLED  C2: keyword argument names are not read
+  unmutated: rc=0 1 passed in 0.14s
+  mutated:   rc=1 1 failed in 0.16s
+KILLED  C2: global and nonlocal names are not read
+  unmutated: rc=0 1 passed in 0.13s
+  mutated:   rc=1 1 failed in 0.16s
+KILLED  strings: identifier string constants are not read
+  unmutated: rc=0 1 passed in 0.13s
+  mutated:   rc=1 1 failed in 0.16s
+KILLED  strings: docstrings are not excluded
+  unmutated: rc=0 1 passed in 0.13s
+  mutated:   rc=1 1 failed in 0.16s

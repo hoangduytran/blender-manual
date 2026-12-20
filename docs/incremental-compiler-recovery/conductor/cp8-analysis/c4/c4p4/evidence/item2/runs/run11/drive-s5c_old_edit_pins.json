@@ -1,0 +1,108 @@
+[
+ {
+  "action": "start",
+  "startup_s": 6.86,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 32,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "8af1452f7adfb5ac36f6d5d36e82aa463352ed84"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 28,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "d488e700f188f5abf42b9a9d414796bd7b3bc137"
+   }
+  }
+ },
+ {
+  "action": "rst:restore",
+  "token": "T1Z",
+  "ack_s": 1.28,
+  "native": {
+   "vi": true,
+   "fr": true
+  },
+  "mihr_lines": [],
+  "refusals": [
+   "    8.301 MIHR English edit refused for en glossary/index: The cached doctree of glossary/index may not be the captured source",
+   "    9.423 MIHR English edit refused for vi glossary/index: A changed paragraph of glossary/index has a translation",
+   "   11.338 MIHR English edit refused for fr glossary/index: A changed paragraph of glossary/index has a translation"
+  ],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 32,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "c8ad51c548ccd1a1870a66fad53d862c76bd6332"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 28,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "d64f9cb04cf93efce6cfc02b43ddcc9d7653abcb"
+   }
+  }
+ },
+ {
+  "action": "rst:edit",
+  "token": "T2Z",
+  "ack_s": 1.02,
+  "native": {
+   "vi": true,
+   "fr": true
+  },
+  "mihr_lines": [],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 32,
+    "pin": "c7c5c5bd16d0e3e9b85531f4a2dbe6dda996d092",
+    "pin_kind": "edit",
+    "completed": "c8ad51c548ccd1a1870a66fad53d862c76bd6332"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 28,
+    "pin": "f5cfeeda5c53a3646472b10358a76bd803f83d25",
+    "pin_kind": "edit",
+    "completed": "d64f9cb04cf93efce6cfc02b43ddcc9d7653abcb"
+   }
+  }
+ },
+ {
+  "action": "stop",
+  "returncode": 0,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 32,
+    "pin": "c7c5c5bd16d0e3e9b85531f4a2dbe6dda996d092",
+    "pin_kind": "edit",
+    "completed": "c8ad51c548ccd1a1870a66fad53d862c76bd6332"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 28,
+    "pin": "f5cfeeda5c53a3646472b10358a76bd803f83d25",
+    "pin_kind": "edit",
+    "completed": "d64f9cb04cf93efce6cfc02b43ddcc9d7653abcb"
+   }
+  }
+ },
+ {
+  "action": "cleanup",
+  "files_left_edited": [
+   "vi",
+   "fr",
+   "rst"
+  ]
+ }
+]

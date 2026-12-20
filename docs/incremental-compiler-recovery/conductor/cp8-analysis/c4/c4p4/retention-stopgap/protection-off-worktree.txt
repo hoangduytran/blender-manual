@@ -1,0 +1,30 @@
+Protection-off proof for 202ff3c7a (RETAINED_PINS = None), run in a disposable detached worktree (RET-4).
+Worktree: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/retention-stopgap/wt-202ff3c7a
+Commit: 202ff3c7a3d1f8e35dd646eb9487db19eb2aa4d9
+Date: 2026-12-20T00:10:19Z
+
+## Unmutated (RETAINED_PINS = None)
+.                                                                        [100%]
+1 passed in 10.72s
+rc=0
+
+## Mutated: 45:RETAINED_PINS = 64
+ tools/translations/environment_git.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+E       AssertionError: assert {'015697dc36e...8443d9e', ...} == {'015697dc36e...8443d9e', ...}
+E         
+E         Extra items in the right set:
+E         '1d286162d39d2a96aee9cb3e821765d9524e2250'
+E         '5f1c3a406e8ef993b89cfad466e2fb0e1826a3c5'
+E         '37ce1ef6a3d4ef4a8aa84e577ac2fd8ce6843e45'
+E         'c8ad4dcb7b74fcf29dd0665a53626b2d60b92a06'
+E         '8fede062a3adf80120cfea52a6c29e00cda29941'
+
+## Mutated run, summary line
+1 failed in 10.75s
+rc=1
+
+## Verdict
+KILLED: with RETAINED_PINS = 64 the test fails (completed pin refs deleted); with 202ff3c7a's RETAINED_PINS = None it passes.
+The mutation was reverted with git checkout, and the worktree was removed with:
+git worktree remove /private/tmp/claude-501/s/796286061145/scratchpad/cp8/retention-stopgap/wt-202ff3c7a

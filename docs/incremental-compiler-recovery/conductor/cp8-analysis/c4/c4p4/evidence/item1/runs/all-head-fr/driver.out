@@ -1,0 +1,32 @@
+{
+ "rounds": [
+  {
+   "ack_ms": {
+    "fr": 1418.43
+   },
+   "native": {
+    "fr": true
+   }
+  },
+  {
+   "ack_ms": {
+    "fr": 415.28
+   },
+   "native": {
+    "fr": false
+   }
+  },
+  {
+   "ack_ms": {
+    "fr": 401.0
+   },
+   "native": {
+    "fr": false
+   }
+  }
+ ],
+ "ok": true,
+ "mihr_saves": 2,
+ "gate_lines": 0,
+ "refusals": []
+}

@@ -1,0 +1,3 @@
+/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/private/checkout-dc4dac16dca28b04/author-preview-c1b8c07c09221a88/vi.git pin_refs=64 reachable_commits=259
+/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/private/checkout-dc4dac16dca28b04/author-preview-c1b8c07c09221a88/en.git pin_refs=0 reachable_commits=1
+/Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-SOAK.dp2XGt/private/checkout-dc4dac16dca28b04/author-preview-c1b8c07c09221a88/fr.git pin_refs=64 reachable_commits=257

@@ -1,0 +1,36 @@
+{
+ "rounds": [
+  {
+   "ack_ms": {
+    "vi": 9047.35
+   },
+   "native": {
+    "vi": true
+   }
+  },
+  {
+   "ack_ms": {
+    "vi": 9788.66
+   },
+   "native": {
+    "vi": true
+   }
+  },
+  {
+   "ack_ms": {
+    "vi": 9195.53
+   },
+   "native": {
+    "vi": true
+   }
+  }
+ ],
+ "ok": true,
+ "mihr_saves": 0,
+ "gate_lines": 56,
+ "refusals": [
+  "MIHR multi-document reconciliation requires native recovery: A new translation gains a reading hint in addons/node_wrangler",
+  "MIHR partition vi generation 7 eligible=[] refused={\"addons/node_wrangler\": \"A new translation gains a reading hint in addons/node_wrangler\", \"addons/rigify/basics\": \"A new translation gains a reading hint in addons/rigify/basics\", \"addons/rigify/index\": \"A new translation gains a reading hint in addons/rigify/index\", \"addons/rigify/metarigs\": \"A new translation gains a reading hint in addons/rigify/metarigs\", \"addons/rigify/rig_features\": \"A new translation gains a reading hint in addons/rigify/rig_features\", \"addons/scene_gltf2\": \"A new translation gains a reading hint in addons/scene_gltf2\", \"addons/ui_translations\": \"A new translation gains a reading hint in addons/ui_translations\", \"addons/vr_scene_inspection\": \"A new translation gains a reading hint in addons/vr_scene_inspection\", \"animation/actions\": \"A new translation gains a reading hint in animation/actions\", \"animation/armatures/bones/editing/bone_roll\": \"A new translation gains a reading hint in animation/armatures/bones/editing/bone_roll\", \"animation/armatures/bones/editing/introduction\": \"A new translation gains a reading hint in animation/armatures/bones/editing/introduction\", \"animation/armatures/bones/properties/bendy_bones\": \"A new translation gains a reading hint in animation/armatures/bones/properties/bendy_bones\", \"animation/armatures/properties/display\": \"A new translation gains a reading hint in animation/armatures/properties/display\", \"animation/markers\": \"A new translation gains a reading hint in animation/markers\", \"editors/preferences/addons\": \"A new translation gains a reading hint in editors/preferences/addons\", \"files/blend/open_save\": \"A new translation gains a reading hint in files/blend/open_save\", \"files/linked_libraries/library_overrides\": \"A new translation gains a reading hint in files/linked_libraries/library_overrides\", \"getting_started/configuration/hardware\": \"A new translation gains a reading hint in getting_started/configuration/hardware\", \"interface/controls/nodes/types/layout/frame\": \"A new translation gains a reading hint in interface/controls/nodes/types/layout/frame\", \"interface/selecting\": \"A new translation gains a reading hint in interface/selecting\", \"interface/undo_redo\": \"A new translation gains a reading hint in interface/undo_redo\", \"modeling/curves/selecting\": \"A new translation gains a reading hint in modeling/curves/selecting\", \"modeling/curves_new/selecting\": \"A new translation gains a reading hint in modeling/curves_new/selecting\", \"render/cameras\": \"A new translation gains a reading hint in render/cameras\", \"render/cycles/baking\": \"A new translation gains a reading hint in render/cycles/baking\", \"scene_layout/collections/collections\": \"A new translation gains a reading hint in scene_layout/collections/collections\", \"scene_layout/scene/properties\": \"A new translation gains a reading hint in scene_layout/scene/properties\"}",
+  "MIHR partition vi generation 8 eligible=[] refused={\"addons/node_wrangler\": \"A new translation gains a reading hint in addons/node_wrangler\", \"addons/rigify/basics\": \"A new translation gains a reading hint in addons/rigify/basics\", \"addons/rigify/index\": \"A new translation gains a reading hint in addons/rigify/index\", \"addons/rigify/metarigs\": \"A new translation gains a reading hint in addons/rigify/metarigs\", \"addons/rigify/rig_features\": \"A new translation gains a reading hint in addons/rigify/rig_features\", \"addons/scene_gltf2\": \"A new translation gains a reading hint in addons/scene_gltf2\", \"addons/ui_translations\": \"A new translation gains a reading hint in addons/ui_translations\", \"addons/vr_scene_inspection\": \"A new translation gains a reading hint in addons/vr_scene_inspection\", \"animation/actions\": \"A new translation gains a reading hint in animation/actions\", \"animation/armatures/bones/editing/bone_roll\": \"A new translation gains a reading hint in animation/armatures/bones/editing/bone_roll\", \"animation/armatures/bones/editing/introduction\": \"A new translation gains a reading hint in animation/armatures/bones/editing/introduction\", \"animation/armatures/bones/properties/bendy_bones\": \"A new translation gains a reading hint in animation/armatures/bones/properties/bendy_bones\", \"animation/armatures/properties/display\": \"A new translation gains a reading hint in animation/armatures/properties/display\", \"animation/markers\": \"A new translation gains a reading hint in animation/markers\", \"editors/preferences/addons\": \"A new translation gains a reading hint in editors/preferences/addons\", \"files/blend/open_save\": \"A new translation gains a reading hint in files/blend/open_save\", \"files/linked_libraries/library_overrides\": \"A new translation gains a reading hint in files/linked_libraries/library_overrides\", \"getting_started/configuration/hardware\": \"A new translation gains a reading hint in getting_started/configuration/hardware\", \"interface/controls/nodes/types/layout/frame\": \"A new translation gains a reading hint in interface/controls/nodes/types/layout/frame\", \"interface/selecting\": \"A new translation gains a reading hint in interface/selecting\", \"interface/undo_redo\": \"A new translation gains a reading hint in interface/undo_redo\", \"modeling/curves/selecting\": \"A new translation gains a reading hint in modeling/curves/selecting\", \"modeling/curves_new/selecting\": \"A new translation gains a reading hint in modeling/curves_new/selecting\", \"render/cameras\": \"A new translation gains a reading hint in render/cameras\", \"render/cycles/baking\": \"A new translation gains a reading hint in render/cycles/baking\", \"scene_layout/collections/collections\": \"A new translation gains a reading hint in scene_layout/collections/collections\", \"scene_layout/scene/properties\": \"A new translation gains a reading hint in scene_layout/scene/properties\"}"
+ ]
+}

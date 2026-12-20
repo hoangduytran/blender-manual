@@ -1,0 +1,165 @@
+[
+ {
+  "action": "start",
+  "startup_s": 17.67,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 35,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "3202ca0d51170214b8ae2930cb5c2f7644bb900a"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "b26dc98a81f4d820b9e7b0e376239e1403cdea9c"
+   }
+  }
+ },
+ {
+  "action": "po:vi:edit",
+  "token": "T1Z",
+  "ack_s": 2.33,
+  "native": {
+   "vi": true,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   19.250 MIHR multi-document generation declined vi generation 36"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 36,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "0a3ef077b675f28df22060e7cc23959357c9fec3"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "b26dc98a81f4d820b9e7b0e376239e1403cdea9c"
+   }
+  }
+ },
+ {
+  "action": "po:vi:restore",
+  "token": "T2Z",
+  "ack_s": 0.39,
+  "native": {
+   "vi": false,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   22.718 MIHR multi-document timings {\"document_count\": 1, \"fragment_count\": 2, \"node_update_count\": 2, \"html_publication_count\": 1, \"doctree_write_count\": 1, \"environment_serialization_count\": 0, \"environment_git_count\": 1, \"environment_git_bytes\": 3378, \"environment_git_cpu_ms\": 73.5, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 121.1, \"elapsed_ms\": 172.2, \"cpu_ms\": 66.6, \"peak_rss_os_units\": 60801024}",
+   "   22.718 MIHR multi-document state published vi generation 37"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 37,
+    "pin": "7c9a81dd54434c5dbed02d3c27e13dd32a302dbb",
+    "pin_kind": "complete",
+    "completed": "0a3ef077b675f28df22060e7cc23959357c9fec3"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "b26dc98a81f4d820b9e7b0e376239e1403cdea9c"
+   }
+  }
+ },
+ {
+  "action": "po:vi:edit",
+  "token": "T3Z",
+  "ack_s": 0.46,
+  "native": {
+   "vi": false,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   24.413 MIHR multi-document timings {\"document_count\": 1, \"fragment_count\": 2, \"node_update_count\": 2, \"html_publication_count\": 1, \"doctree_write_count\": 1, \"environment_serialization_count\": 0, \"environment_git_count\": 1, \"environment_git_bytes\": 3380, \"environment_git_cpu_ms\": 84.1, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 137.2, \"elapsed_ms\": 190.8, \"cpu_ms\": 72.2, \"peak_rss_os_units\": 60866560}",
+   "   24.413 MIHR multi-document state published vi generation 38"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 38,
+    "pin": "693b3abebff8c1fe5f31aec489b5fa9fac4d58d3",
+    "pin_kind": "complete",
+    "completed": "0a3ef077b675f28df22060e7cc23959357c9fec3"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "b26dc98a81f4d820b9e7b0e376239e1403cdea9c"
+   }
+  }
+ },
+ {
+  "action": "po:vi:restore",
+  "token": "T4Z",
+  "ack_s": 0.32,
+  "native": {
+   "vi": false,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   25.938 MIHR multi-document timings {\"document_count\": 1, \"fragment_count\": 2, \"node_update_count\": 2, \"html_publication_count\": 1, \"doctree_write_count\": 1, \"environment_serialization_count\": 0, \"environment_git_count\": 1, \"environment_git_bytes\": 3377, \"environment_git_cpu_ms\": 66.6, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 111.1, \"elapsed_ms\": 158.9, \"cpu_ms\": 63.3, \"peak_rss_os_units\": 60751872}",
+   "   25.938 MIHR multi-document state published vi generation 39"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 39,
+    "pin": "7c9b774a6d258f8e241800e91c87396122cdc8fc",
+    "pin_kind": "complete",
+    "completed": "0a3ef077b675f28df22060e7cc23959357c9fec3"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "b26dc98a81f4d820b9e7b0e376239e1403cdea9c"
+   }
+  }
+ },
+ {
+  "action": "stop",
+  "returncode": 0,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 39,
+    "pin": "7c9b774a6d258f8e241800e91c87396122cdc8fc",
+    "pin_kind": "complete",
+    "completed": "0a3ef077b675f28df22060e7cc23959357c9fec3"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "b26dc98a81f4d820b9e7b0e376239e1403cdea9c"
+   }
+  }
+ },
+ {
+  "action": "cleanup",
+  "files_left_edited": []
+ }
+]

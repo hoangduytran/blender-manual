@@ -1,0 +1,107 @@
+[
+ {
+  "action": "start",
+  "startup_s": 12.06,
+  "idle": true,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 43,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "20ca81c76ef0b9421223db72a4923bc0d8665e8e"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "949af92453e1e08e9867c9679df4eb12b6634e60"
+   }
+  }
+ },
+ {
+  "action": "po:vi:edit",
+  "token": "T1Z",
+  "ack_s": 0.57,
+  "native": {
+   "vi": false,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   13.790 MIHR multi-document timings {\"document_count\": 1, \"fragment_count\": 3, \"node_update_count\": 3, \"html_publication_count\": 1, \"doctree_write_count\": 1, \"environment_serialization_count\": 0, \"environment_git_count\": 1, \"environment_git_bytes\": 3375, \"environment_git_cpu_ms\": 63.3, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 109.3, \"elapsed_ms\": 158.2, \"cpu_ms\": 63.7, \"peak_rss_os_units\": 59703296}",
+   "   13.791 MIHR multi-document state published vi generation 44"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 44,
+    "pin": "6d89a2fd146cc234f6e7aaef41d9fb502f853041",
+    "pin_kind": "complete",
+    "completed": "20ca81c76ef0b9421223db72a4923bc0d8665e8e"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "949af92453e1e08e9867c9679df4eb12b6634e60"
+   }
+  }
+ },
+ {
+  "action": "po:vi:restore",
+  "token": "T2Z",
+  "ack_s": 0.33,
+  "native": {
+   "vi": false,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   15.305 MIHR multi-document timings {\"document_count\": 1, \"fragment_count\": 2, \"node_update_count\": 2, \"html_publication_count\": 1, \"doctree_write_count\": 1, \"environment_serialization_count\": 0, \"environment_git_count\": 1, \"environment_git_bytes\": 3375, \"environment_git_cpu_ms\": 64.6, \"native_index_load_count\": 1, \"native_index_update_count\": 1, \"environment_ms\": 109.6, \"elapsed_ms\": 155.0, \"cpu_ms\": 61.0, \"peak_rss_os_units\": 59473920}",
+   "   15.305 MIHR multi-document state published vi generation 45"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 45,
+    "pin": "b7dba418f0a3bc18ecf812b233efcf8aef421dc7",
+    "pin_kind": "complete",
+    "completed": "20ca81c76ef0b9421223db72a4923bc0d8665e8e"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "949af92453e1e08e9867c9679df4eb12b6634e60"
+   }
+  }
+ },
+ {
+  "action": "stop",
+  "returncode": 0,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 45,
+    "pin": "b7dba418f0a3bc18ecf812b233efcf8aef421dc7",
+    "pin_kind": "complete",
+    "completed": "20ca81c76ef0b9421223db72a4923bc0d8665e8e"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 31,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "949af92453e1e08e9867c9679df4eb12b6634e60"
+   }
+  }
+ },
+ {
+  "action": "cleanup",
+  "files_left_edited": []
+ }
+]

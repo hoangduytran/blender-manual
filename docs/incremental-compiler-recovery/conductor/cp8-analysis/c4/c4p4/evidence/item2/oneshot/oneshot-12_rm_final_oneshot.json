@@ -1,0 +1,26 @@
+{
+ "languages": [
+  {
+   "lang": "en",
+   "targets": 0,
+   "version_not_current": false,
+   "env_status": "The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_",
+   "seconds": 0.43
+  },
+  {
+   "lang": "vi",
+   "targets": 0,
+   "version_not_current": false,
+   "env_status": "The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_",
+   "seconds": 0.41
+  },
+  {
+   "lang": "fr",
+   "targets": 0,
+   "version_not_current": false,
+   "env_status": "The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_",
+   "seconds": 0.43
+  }
+ ],
+ "total": "3.216 real 3.22"
+}

@@ -1,0 +1,7 @@
+start 3.26  [] [] {'vi': ('None', None, 'c87d2f4b', 14), 'fr': ('None', None, 'c40aaaee', 10)} 
+po:vi:restore 2.11 {'vi': True, 'fr': False} ['MIHR multi-document generation declined vi generat'] [] {'vi': ('None', None, '102a9558', 15), 'fr': ('None', None, 'c40aaaee', 10)} 
+po:fr:restore 1.88 {'vi': False, 'fr': True} ['MIHR multi-document generation declined fr generat'] [] {'vi': ('None', None, '102a9558', 15), 'fr': ('None', None, '4ead7b15', 11)} 
+po:vi:edit 0.45 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('187c8bdd', 'complete', '102a9558', 16), 'fr': ('None', None, '4ead7b15', 11)} 
+po:fr:edit 0.42 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('187c8bdd', 'complete', '102a9558', 16), 'fr': ('a7e19a58', 'complete', '4ead7b15', 12)} 
+stop 0  [] [] {'vi': ('187c8bdd', 'complete', '102a9558', 16), 'fr': ('a7e19a58', 'complete', '4ead7b15', 12)} 
+cleanup   [] [] {} ['vi', 'fr']

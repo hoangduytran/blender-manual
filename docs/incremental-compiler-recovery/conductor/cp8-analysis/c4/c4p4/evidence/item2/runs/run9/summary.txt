@@ -1,0 +1,12 @@
+start 16.25  [] [] {'vi': ('None', None, '5266a5f1', 27), 'fr': ('None', None, '90d2ead3', 23)} 
+po:vi:edit 2.43 {'vi': True, 'fr': False} ['   18.043 MIHR multi-document generation declined '] [] {'vi': ('None', None, 'bf80d3f6', 28), 'fr': ('None', None, '90d2ead3', 23)} 
+po:fr:edit 2.21 {'vi': False, 'fr': True} ['   21.430 MIHR multi-document generation declined '] [] {'vi': ('None', None, 'bf80d3f6', 28), 'fr': ('None', None, '2d468e20', 24)} 
+rst:edit 0.58 {'vi': True, 'fr': True} [] [] {'vi': ('89290566', 'edit', 'bf80d3f6', 28), 'fr': ('a41cbfa2', 'edit', '2d468e20', 24)} 
+rst:restore 0.94 {'vi': True, 'fr': True} [] ['   28.272 MIHR English edit refused for vi glossary/index: A changed paragraph of glossary/index has a translation', '   30.410 MIHR English edit refused for fr glossary/index: A changed paragraph of glossary/index has a translation'] {'vi': ('None', None, '44adb503', 28), 'fr': ('None', None, 'c8623553', 24)} 
+po:vi:restore 3.07 {'vi': True, 'fr': False} ['   35.161 MIHR multi-document generation declined '] [] {'vi': ('None', None, 'fc9a753b', 29), 'fr': ('None', None, 'c8623553', 24)} 
+po:fr:restore 1.87 {'vi': False, 'fr': True} ['   38.546 MIHR multi-document generation declined '] [] {'vi': ('None', None, 'fc9a753b', 29), 'fr': ('None', None, '5f342a5e', 25)} 
+rst:edit 0.57 {'vi': True, 'fr': True} [] [] {'vi': ('4dd3312b', 'edit', 'fc9a753b', 29), 'fr': ('c4ca5a39', 'edit', '5f342a5e', 25)} 
+po:vi:edit 3.48 {'vi': True, 'fr': False} ['   45.611 MIHR multi-document generation declined '] [] {'vi': ('None', None, '64792ece', 30), 'fr': ('c4ca5a39', 'edit', '5f342a5e', 25)} 
+po:fr:edit 2.12 {'vi': False, 'fr': True} ['   49.292 MIHR multi-document generation declined '] [] {'vi': ('None', None, '64792ece', 30), 'fr': ('None', None, 'fc9f4d37', 26)} 
+stop 0  [] [] {'vi': ('None', None, '64792ece', 30), 'fr': ('None', None, 'fc9f4d37', 26)} 
+cleanup   [] [] {} ['vi', 'fr', 'rst']

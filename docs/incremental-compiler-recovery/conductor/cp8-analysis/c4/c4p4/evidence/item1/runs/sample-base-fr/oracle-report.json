@@ -1,0 +1,103 @@
+{
+  "pages": [
+    "addons/rigify/basics",
+    "editors/nla/tracks"
+  ],
+  "languages": {
+    "fr": {
+      "addons/rigify/basics": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 61971,
+          "native": 61971
+        }
+      },
+      "editors/nla/tracks": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 18466,
+          "native": 18944
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "fr": 1432.83
+      },
+      "native": {
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "fr": 1152.98
+      },
+      "native": {
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "fr": 1098.27
+      },
+      "native": {
+        "fr": true
+      }
+    }
+  ],
+  "find": {
+    "fr": {
+      "records_identical": true,
+      "records": {
+        "served": 3824,
+        "native": 3824,
+        "only_served": 0,
+        "only_native": 0
+      },
+      "sphinx_index_identical": true
+    }
+  },
+  "served_find": {
+    "fr": {
+      "identical": true,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 2
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 2
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    }
+  },
+  "ok": true,
+  "mihr_saves": 0,
+  "partition_saves": 2,
+  "refusals": [
+    "MIHR multi-document reconciliation requires native recovery: A new translation gains a reading hint in addons/rigify/basics",
+    "MIHR partition fr generation 3 eligible=[] refused={\"addons/rigify/basics\": \"A new translation gains a reading hint in addons/rigify/basics\", \"editors/nla/tracks\": \"A new translation gains a reading hint in editors/nla/tracks\"}",
+    "MIHR partition fr generation 4 eligible=[] refused={\"addons/rigify/basics\": \"A new translation gains a reading hint in addons/rigify/basics\", \"editors/nla/tracks\": \"A new translation gains a reading hint in editors/nla/tracks\"}"
+  ],
+  "gate_lines": 6,
+  "catalogue_restored": true
+}

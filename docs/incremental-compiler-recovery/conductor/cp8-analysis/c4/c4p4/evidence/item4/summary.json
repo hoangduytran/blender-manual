@@ -1,0 +1,71 @@
+{
+ "cold": {
+  "startup_seconds": 26.77,
+  "changed": null,
+  "work": {
+   "sphinx_reading": 36,
+   "sphinx_writing": 30,
+   "sphinx_build_cmd": 3,
+   "stage6_batch": 0,
+   "mihr_render": 0,
+   "native_snapshot": 0,
+   "mo_compile": 4,
+   "repeat_extract": 4,
+   "build_verified": 0
+  },
+  "stop": {
+   "launcher_rc": 0,
+   "liveall_exit": 0,
+   "seconds": 0.48
+  },
+  "stray": [
+   "83213 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/evidence/item4/cold_live.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item4/rm /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item4/run1 18433"
+  ]
+ },
+ "pills-on": {
+  "startup_seconds": 3.06,
+  "changed": [],
+  "work": {
+   "sphinx_reading": 0,
+   "sphinx_writing": 0,
+   "sphinx_build_cmd": 0,
+   "stage6_batch": 0,
+   "mihr_render": 0,
+   "native_snapshot": 0,
+   "mo_compile": 0,
+   "repeat_extract": 0,
+   "build_verified": 0
+  },
+  "stop": {
+   "launcher_rc": 0,
+   "liveall_exit": 0,
+   "seconds": 0.44
+  },
+  "stray": [
+   "83213 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/evidence/item4/cold_live.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item4/rm /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item4/run1 18433"
+  ]
+ },
+ "pills-off": {
+  "startup_seconds": 3.06,
+  "changed": [],
+  "work": {
+   "sphinx_reading": 0,
+   "sphinx_writing": 0,
+   "sphinx_build_cmd": 0,
+   "stage6_batch": 0,
+   "mihr_render": 0,
+   "native_snapshot": 0,
+   "mo_compile": 0,
+   "repeat_extract": 0,
+   "build_verified": 0
+  },
+  "stop": {
+   "launcher_rc": 0,
+   "liveall_exit": 0,
+   "seconds": 0.54
+  },
+  "stray": [
+   "83213 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/evidence/item4/cold_live.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item4/rm /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c4p4/work/item4/run1 18433"
+  ]
+ }
+}

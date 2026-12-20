@@ -1,0 +1,49 @@
+[
+ {
+  "action": "start",
+  "startup_s": 8.18,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 14,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "c87d2f4bc817030ac8cb91cf25688e15b49d914b"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 10,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "c40aaaee2c721294c2e52f1ae62cfac03914508d"
+   }
+  }
+ },
+ {
+  "action": "stop",
+  "returncode": 0,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 14,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "c87d2f4bc817030ac8cb91cf25688e15b49d914b"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 10,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "c40aaaee2c721294c2e52f1ae62cfac03914508d"
+   }
+  }
+ },
+ {
+  "action": "cleanup",
+  "files_left_edited": [
+   "vi",
+   "fr"
+  ]
+ }
+]

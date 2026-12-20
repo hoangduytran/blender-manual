@@ -1,0 +1,15 @@
+start 12.5  [] [] {'vi': ('None', None, '42e571ea', 9), 'fr': ('None', None, 'f1f95fd5', 5)} 
+po:vi:edit 0.66 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('eacfcd2c', 'complete', '42e571ea', 10), 'fr': ('None', None, 'f1f95fd5', 5)} 
+po:fr:edit 2.41 {'vi': False, 'fr': True} ['MIHR multi-document generation declined fr generat'] [] {'vi': ('eacfcd2c', 'complete', '42e571ea', 10), 'fr': ('None', None, '0d780c10', 6)} 
+po:vi:restore 0.4 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('69bf5402', 'complete', '42e571ea', 11), 'fr': ('None', None, '0d780c10', 6)} 
+po:fr:restore 0.4 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('69bf5402', 'complete', '42e571ea', 11), 'fr': ('84791232', 'complete', '0d780c10', 7)} 
+po:vi:edit 0.45 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('da5980d6', 'complete', '42e571ea', 12), 'fr': ('84791232', 'complete', '0d780c10', 7)} 
+po:fr:edit 0.42 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('da5980d6', 'complete', '42e571ea', 12), 'fr': ('fd616062', 'complete', '0d780c10', 8)} 
+rst:edit 1.33 {'vi': True, 'fr': True} [] [] {'vi': ('None', None, '721ff463', 12), 'fr': ('None', None, '724cc36e', 8)} 
+rst:restore 1.79 {'vi': True, 'fr': True} [] [] {'vi': ('None', None, '7d53793b', 12), 'fr': ('None', None, '24b8d23c', 8)} 
+po:vi:restore 2.99 {'vi': True, 'fr': False} ['MIHR multi-document generation declined vi generat'] [] {'vi': ('None', None, 'f5660266', 13), 'fr': ('None', None, '24b8d23c', 8)} 
+po:fr:restore 2.14 {'vi': False, 'fr': True} ['MIHR multi-document generation declined fr generat'] [] {'vi': ('None', None, 'f5660266', 13), 'fr': ('None', None, '3810e162', 9)} 
+po:vi:edit 0.46 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('bb1e2c57', 'complete', 'f5660266', 14), 'fr': ('None', None, '3810e162', 9)} 
+po:fr:edit 0.49 {'vi': False, 'fr': False} ['MIHR multi-document timings {"document_count": 1, '] [] {'vi': ('bb1e2c57', 'complete', 'f5660266', 14), 'fr': ('07986df0', 'complete', '3810e162', 10)} 
+stop -9  [] [] {'vi': ('bb1e2c57', 'complete', 'f5660266', 14), 'fr': ('07986df0', 'complete', '3810e162', 10)} 
+cleanup   [] [] {} ['vi', 'fr']

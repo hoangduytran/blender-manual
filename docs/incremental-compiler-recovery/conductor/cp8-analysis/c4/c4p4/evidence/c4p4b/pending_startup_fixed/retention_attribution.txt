@@ -1,0 +1,11 @@
+Source: evidence/item2/runs/*/drive-*.json and watcher logs (first startup line "environment Git prepared|reused vi ... completed pin").
+Rule observed: a startup creates one new completed pin per translated language when it renders natively
+(a receipt pin was present, or the native pickle changed since the last completed pin); otherwise "reused" (no new pin).
+vi startups: prepared (new pin) in runs 2,3,5,6,7,8,9,12,13,16,17,18,19; reused in runs 4,10,11.
+Switch startups with a receipt pin (5,7,8,12,18) would have made a pin anyway (same as non-switch runs 3,17,19).
+Pins attributable to the env_version switch only: run9, run13 (switch, no receipt pin -> version-refused rebuild),
+run6 (after switch one-shots 3a-3d), run16 (after the recovery one-shot forced by the v5-pending failure) = 4 vi pins.
+Retention drops (pins_before): run16 65->1, run17 67->3, run18 67->3, run19 67->3 = 10.
+Without the 4 switch-attributable pins: run16 61, run17 64 (no drop, needs >64), run18 67 (3), run19 67 (3) = 6.
+So 4 of the 10 dropped vi pin refs are attributable to the version switches; 6 to session volume (count-based, version-blind).
+No commit was lost; all dropped revisions remain reachable through the environment history.

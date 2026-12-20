@@ -1,0 +1,308 @@
+[
+ {
+  "action": "start",
+  "startup_s": 16.25,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 27,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "5266a5f1f9d3e6890af2273b4cc757b034a77aa8"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 23,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "90d2ead3de13f6033d3fe9f4fdbf3bbb61ff8b57"
+   }
+  }
+ },
+ {
+  "action": "po:vi:edit",
+  "token": "T1Z",
+  "ack_s": 2.43,
+  "native": {
+   "vi": true,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   18.043 MIHR multi-document generation declined vi generation 28"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 28,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "bf80d3f68c232a52a3eb99223cf6c78102544028"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 23,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "90d2ead3de13f6033d3fe9f4fdbf3bbb61ff8b57"
+   }
+  }
+ },
+ {
+  "action": "po:fr:edit",
+  "token": "T2Z",
+  "ack_s": 2.21,
+  "native": {
+   "vi": false,
+   "fr": true
+  },
+  "mihr_lines": [
+   "   21.430 MIHR multi-document generation declined fr generation 24"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 28,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "bf80d3f68c232a52a3eb99223cf6c78102544028"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 24,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "2d468e20c52f96c8923a5fc0572913f581adf23b"
+   }
+  }
+ },
+ {
+  "action": "rst:edit",
+  "token": "T3Z",
+  "ack_s": 0.58,
+  "native": {
+   "vi": true,
+   "fr": true
+  },
+  "mihr_lines": [],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 28,
+    "pin": "89290566ff5e949627c2d7ad3d9a4d8515ea7fd0",
+    "pin_kind": "edit",
+    "completed": "bf80d3f68c232a52a3eb99223cf6c78102544028"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 24,
+    "pin": "a41cbfa2d17c746f68d1454e615ae9786fb1bcc2",
+    "pin_kind": "edit",
+    "completed": "2d468e20c52f96c8923a5fc0572913f581adf23b"
+   }
+  }
+ },
+ {
+  "action": "rst:restore",
+  "token": "T4Z",
+  "ack_s": 0.94,
+  "native": {
+   "vi": true,
+   "fr": true
+  },
+  "mihr_lines": [],
+  "refusals": [
+   "   28.272 MIHR English edit refused for vi glossary/index: A changed paragraph of glossary/index has a translation",
+   "   30.410 MIHR English edit refused for fr glossary/index: A changed paragraph of glossary/index has a translation"
+  ],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 28,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "44adb5032186da603d90aedc153c76849fd8e221"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 24,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "c8623553a552f42e2eaaebbc9ed345030b33fdc7"
+   }
+  }
+ },
+ {
+  "action": "po:vi:restore",
+  "token": "T5Z",
+  "ack_s": 3.07,
+  "native": {
+   "vi": true,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   35.161 MIHR multi-document generation declined vi generation 29"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 29,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "fc9a753b690f766366804f1a8480bca59282d393"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 24,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "c8623553a552f42e2eaaebbc9ed345030b33fdc7"
+   }
+  }
+ },
+ {
+  "action": "po:fr:restore",
+  "token": "T6Z",
+  "ack_s": 1.87,
+  "native": {
+   "vi": false,
+   "fr": true
+  },
+  "mihr_lines": [
+   "   38.546 MIHR multi-document generation declined fr generation 25"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 29,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "fc9a753b690f766366804f1a8480bca59282d393"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 25,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "5f342a5e1307896db7b91fbd78dbcf4dcf6dd7d8"
+   }
+  }
+ },
+ {
+  "action": "rst:edit",
+  "token": "T7Z",
+  "ack_s": 0.57,
+  "native": {
+   "vi": true,
+   "fr": true
+  },
+  "mihr_lines": [],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 29,
+    "pin": "4dd3312be91d37aa8936c4b1ced73d7d04990c38",
+    "pin_kind": "edit",
+    "completed": "fc9a753b690f766366804f1a8480bca59282d393"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 25,
+    "pin": "c4ca5a39a1ca492084e01d8e98261338f57169b3",
+    "pin_kind": "edit",
+    "completed": "5f342a5e1307896db7b91fbd78dbcf4dcf6dd7d8"
+   }
+  }
+ },
+ {
+  "action": "po:vi:edit",
+  "token": "T8Z",
+  "ack_s": 3.48,
+  "native": {
+   "vi": true,
+   "fr": false
+  },
+  "mihr_lines": [
+   "   45.611 MIHR multi-document generation declined vi generation 30"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 30,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "64792ececc2ddbf7e9c9ed0af766a87d928fd3c6"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 25,
+    "pin": "c4ca5a39a1ca492084e01d8e98261338f57169b3",
+    "pin_kind": "edit",
+    "completed": "5f342a5e1307896db7b91fbd78dbcf4dcf6dd7d8"
+   }
+  }
+ },
+ {
+  "action": "po:fr:edit",
+  "token": "T9Z",
+  "ack_s": 2.12,
+  "native": {
+   "vi": false,
+   "fr": true
+  },
+  "mihr_lines": [
+   "   49.292 MIHR multi-document generation declined fr generation 26"
+  ],
+  "refusals": [],
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 30,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "64792ececc2ddbf7e9c9ed0af766a87d928fd3c6"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 26,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "fc9f4d377185c18ac7e72cbdf1f0cee67a434d24"
+   }
+  }
+ },
+ {
+  "action": "stop",
+  "returncode": 0,
+  "states": {
+   "vi": {
+    "pending": false,
+    "rendered": 30,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "64792ececc2ddbf7e9c9ed0af766a87d928fd3c6"
+   },
+   "fr": {
+    "pending": false,
+    "rendered": 26,
+    "pin": null,
+    "pin_kind": null,
+    "completed": "fc9f4d377185c18ac7e72cbdf1f0cee67a434d24"
+   }
+  }
+ },
+ {
+  "action": "cleanup",
+  "files_left_edited": [
+   "vi",
+   "fr",
+   "rst"
+  ]
+ }
+]

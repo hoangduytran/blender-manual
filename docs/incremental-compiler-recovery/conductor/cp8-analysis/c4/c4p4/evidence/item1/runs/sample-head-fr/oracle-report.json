@@ -1,0 +1,99 @@
+{
+  "pages": [
+    "addons/rigify/basics",
+    "editors/nla/tracks"
+  ],
+  "languages": {
+    "fr": {
+      "addons/rigify/basics": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 61448,
+          "native": 61127
+        }
+      },
+      "editors/nla/tracks": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 18369,
+          "native": 18672
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "fr": 1300.8
+      },
+      "native": {
+        "fr": true
+      }
+    },
+    {
+      "ack_ms": {
+        "fr": 415.12
+      },
+      "native": {
+        "fr": false
+      }
+    },
+    {
+      "ack_ms": {
+        "fr": 323.22
+      },
+      "native": {
+        "fr": false
+      }
+    }
+  ],
+  "find": {
+    "fr": {
+      "records_identical": false,
+      "records": {
+        "served": 3824,
+        "native": 3824,
+        "only_served": 4,
+        "only_native": 4
+      },
+      "sphinx_index_identical": true
+    }
+  },
+  "served_find": {
+    "fr": {
+      "identical": true,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 2
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 2
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    }
+  },
+  "ok": true,
+  "mihr_saves": 2,
+  "partition_saves": 0,
+  "refusals": [],
+  "gate_lines": 0,
+  "catalogue_restored": true
+}

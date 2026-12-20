@@ -1,0 +1,374 @@
+{
+  "pages": [
+    "addons/node_wrangler",
+    "animation/markers",
+    "files/linked_libraries/library_overrides",
+    "files/blend/open_save",
+    "scene_layout/scene/properties",
+    "interface/undo_redo",
+    "animation/actions",
+    "interface/selecting",
+    "addons/rigify/rig_features",
+    "scene_layout/collections/collections",
+    "addons/scene_gltf2",
+    "animation/armatures/bones/editing/bone_roll",
+    "addons/rigify/metarigs",
+    "interface/controls/nodes/types/layout/frame",
+    "modeling/curves/selecting",
+    "render/cameras",
+    "addons/rigify/basics",
+    "addons/rigify/index",
+    "addons/ui_translations",
+    "addons/vr_scene_inspection",
+    "animation/armatures/bones/editing/introduction",
+    "animation/armatures/bones/properties/bendy_bones",
+    "animation/armatures/properties/display",
+    "editors/preferences/addons",
+    "getting_started/configuration/hardware",
+    "modeling/curves_new/selecting",
+    "render/cycles/baking"
+  ],
+  "languages": {
+    "vi": {
+      "addons/node_wrangler": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 176758,
+          "native": 175089
+        }
+      },
+      "animation/markers": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 77411,
+          "native": 76705
+        }
+      },
+      "files/linked_libraries/library_overrides": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 98169,
+          "native": 97772
+        }
+      },
+      "files/blend/open_save": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 64936,
+          "native": 64425
+        }
+      },
+      "scene_layout/scene/properties": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 70060,
+          "native": 70352
+        }
+      },
+      "interface/undo_redo": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 45279,
+          "native": 46223
+        }
+      },
+      "animation/actions": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 73552,
+          "native": 73396
+        }
+      },
+      "interface/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 66297,
+          "native": 66378
+        }
+      },
+      "addons/rigify/rig_features": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 133090,
+          "native": 132862
+        }
+      },
+      "scene_layout/collections/collections": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 87937,
+          "native": 87464
+        }
+      },
+      "addons/scene_gltf2": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 313905,
+          "native": 312781
+        }
+      },
+      "animation/armatures/bones/editing/bone_roll": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 21920,
+          "native": 21518
+        }
+      },
+      "addons/rigify/metarigs": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 102898,
+          "native": 102427
+        }
+      },
+      "interface/controls/nodes/types/layout/frame": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 22572,
+          "native": 22762
+        }
+      },
+      "modeling/curves/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 72703,
+          "native": 72320
+        }
+      },
+      "render/cameras": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 116338,
+          "native": 116297
+        }
+      },
+      "addons/rigify/basics": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 67938,
+          "native": 67563
+        }
+      },
+      "addons/rigify/index": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 11557,
+          "native": 11794
+        }
+      },
+      "addons/ui_translations": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 12112,
+          "native": 12421
+        }
+      },
+      "addons/vr_scene_inspection": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 105401,
+          "native": 104593
+        }
+      },
+      "animation/armatures/bones/editing/introduction": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 18761,
+          "native": 18839
+        }
+      },
+      "animation/armatures/bones/properties/bendy_bones": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 72745,
+          "native": 72729
+        }
+      },
+      "animation/armatures/properties/display": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 41042,
+          "native": 41644
+        }
+      },
+      "editors/preferences/addons": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 29392,
+          "native": 29548
+        }
+      },
+      "getting_started/configuration/hardware": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 86144,
+          "native": 86372
+        }
+      },
+      "modeling/curves_new/selecting": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 39670,
+          "native": 39621
+        }
+      },
+      "render/cycles/baking": {
+        "body_identical": true,
+        "edited_text_in_native": true,
+        "doctree_identical": true,
+        "doctree_self_contained": true,
+        "doctree_bytes": {
+          "mihr": 78679,
+          "native": 78911
+        }
+      }
+    }
+  },
+  "rounds": [
+    {
+      "ack_ms": {
+        "vi": 9729.53
+      },
+      "native": {
+        "vi": true
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 1547.22
+      },
+      "native": {
+        "vi": false
+      }
+    },
+    {
+      "ack_ms": {
+        "vi": 1599.48
+      },
+      "native": {
+        "vi": false
+      }
+    }
+  ],
+  "find": {
+    "vi": {
+      "records_identical": false,
+      "records": {
+        "served": 4001,
+        "native": 4001,
+        "only_served": 119,
+        "only_native": 119
+      },
+      "sphinx_index_identical": true
+    }
+  },
+  "served_find": {
+    "vi": {
+      "identical": true,
+      "served": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 110
+      },
+      "native": {
+        "R0Z": 0,
+        "R1Z": 0,
+        "R2Z": 110
+      },
+      "only_native": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      },
+      "only_served": {
+        "R0Z": [],
+        "R1Z": [],
+        "R2Z": []
+      }
+    }
+  },
+  "ok": true,
+  "mihr_saves": 2,
+  "partition_saves": 0,
+  "refusals": [],
+  "gate_lines": 0,
+  "catalogue_restored": true
+}

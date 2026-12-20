@@ -1,0 +1,36 @@
+{
+ "rounds": [
+  {
+   "ack_ms": {
+    "fr": 1432.83
+   },
+   "native": {
+    "fr": true
+   }
+  },
+  {
+   "ack_ms": {
+    "fr": 1152.98
+   },
+   "native": {
+    "fr": true
+   }
+  },
+  {
+   "ack_ms": {
+    "fr": 1098.27
+   },
+   "native": {
+    "fr": true
+   }
+  }
+ ],
+ "ok": true,
+ "mihr_saves": 0,
+ "gate_lines": 6,
+ "refusals": [
+  "MIHR multi-document reconciliation requires native recovery: A new translation gains a reading hint in addons/rigify/basics",
+  "MIHR partition fr generation 3 eligible=[] refused={\"addons/rigify/basics\": \"A new translation gains a reading hint in addons/rigify/basics\", \"editors/nla/tracks\": \"A new translation gains a reading hint in editors/nla/tracks\"}",
+  "MIHR partition fr generation 4 eligible=[] refused={\"addons/rigify/basics\": \"A new translation gains a reading hint in addons/rigify/basics\", \"editors/nla/tracks\": \"A new translation gains a reading hint in editors/nla/tracks\"}"
+ ]
+}

@@ -1,0 +1,54 @@
+/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:44:36 - error: Type "(source: str | PathLike[str], /) -> int" is not assignable to declared type "(source: Unknown) -> int"
+    Type "(source: str | PathLike[str], /) -> int" is not assignable to type "(source: Unknown) -> int"
+      Missing keyword parameter "source"
+        Position-only parameter mismatch; parameter "source" is not position-only
+        Position-only parameter mismatch; expected 1 but received 0 (reportAssignmentType)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:130:10 - error: Import "common.build_commands" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:139:10 - error: Import "translations.fragment_owners" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:295:10 - error: Import "common.build_config" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:296:10 - error: Import "common.constants" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:297:10 - error: Import "translations.pending_invalidations" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:298:10 - error: Import "translations.render_acknowledgement" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:302:10 - error: Import "translations.smart_mo_compile" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:316:18 - error: Import "translations.compiler_receipt" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:326:18 - error: Import "translations.mihr_multi_proof" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:353:10 - error: Import "translations.render_acknowledgement" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:360:18 - error: Import "translations.fragment_owners" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:361:18 - error: Import "translations.render_acknowledgement" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:383:19 - error: "close" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:415:38 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/build_files/extensions/i18n_shards.py:416:98 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/repeatable/test_repeatable_builder.py
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/repeatable/test_repeatable_builder.py:32:8 - error: Import "repeatable_extract" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/repeatable/test_repeatable_builder.py:33:6 - error: Import "_doctree_extract" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/repeatable/test_repeatable_builder.py:34:6 - error: Import "repeatable_record" could not be resolved (reportMissingImports)
+/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:15:6 - error: Import "common" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:16:6 - error: Import "common.constants" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:17:6 - error: Import "resources.prepared_tree" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:18:26 - error: "environment_authority" is unknown import symbol (reportAttributeAccessIssue)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:19:6 - error: Import "translations.compiler_keys" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:20:6 - error: Import "translations.compiler_receipt" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:21:6 - error: Import "translations.environment_git" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:22:6 - error: Import "translations.incremental_compiler" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:23:6 - error: Import "translations.mihr_reconciliation" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:24:6 - error: Import "translations.pending_invalidations" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:25:6 - error: Import "translations.render_acknowledgement" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:163:35 - error: "string" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:467:10 - error: Import "common.constants" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:468:10 - error: Import "search.index_builder" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:469:10 - error: Import "search.searchable_record" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:470:10 - error: Import "livehtml.serving" could not be resolved (reportMissingImports)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_multidoc_native.py:701:10 - error: Import "common" could not be resolved (reportMissingImports)
+/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tools/translations/environment_authority.py
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tools/translations/environment_authority.py:131:35 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tools/translations/environment_authority.py:133:43 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tools/translations/environment_authority.py:136:25 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tools/translations/environment_authority.py:558:19 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+/Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tools/translations/render_acknowledgement.py
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tools/translations/render_acknowledgement.py:63:13 - error: Object of type "None" cannot be called (reportOptionalCall)
+41 errors, 0 warnings, 0 informations
+WARNING: there is a new pyright version available (v1.1.411 -> v1.1.414).
+Please install the new version or set PYRIGHT_PYTHON_FORCE_VERSION to `latest`
+

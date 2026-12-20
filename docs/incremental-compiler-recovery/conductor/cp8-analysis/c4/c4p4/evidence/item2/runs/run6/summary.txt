@@ -1,0 +1,9 @@
+start 3.81  [] [] {'vi': ('None', None, 'b20a1233', 19), 'fr': ('None', None, '76b96f95', 15)} 
+po:vi:edit 2.1 {'vi': True, 'fr': False} ['    5.404 MIHR multi-document generation declined '] [] {'vi': ('None', None, '39105aec', 20), 'fr': ('None', None, '76b96f95', 15)} 
+po:fr:edit 2.14 {'vi': False, 'fr': True} ['    8.712 MIHR multi-document generation declined '] [] {'vi': ('None', None, '39105aec', 20), 'fr': ('None', None, '25c7a1f2', 16)} 
+po:vi:restore 0.33 {'vi': False, 'fr': False} ['   11.951 MIHR multi-document timings {"document_c'] [] {'vi': ('49c49187', 'complete', '39105aec', 21), 'fr': ('None', None, '25c7a1f2', 16)} 
+po:fr:restore 0.4 {'vi': False, 'fr': False} ['   13.522 MIHR multi-document timings {"document_c'] [] {'vi': ('49c49187', 'complete', '39105aec', 21), 'fr': ('e97e780d', 'complete', '25c7a1f2', 17)} 
+po:vi:edit 0.42 {'vi': False, 'fr': False} ['   15.177 MIHR multi-document timings {"document_c'] [] {'vi': ('0fca9a64', 'complete', '39105aec', 22), 'fr': ('e97e780d', 'complete', '25c7a1f2', 17)} 
+po:fr:edit 0.43 {'vi': False, 'fr': False} ['   16.817 MIHR multi-document timings {"document_c'] [] {'vi': ('0fca9a64', 'complete', '39105aec', 22), 'fr': ('b2096a13', 'complete', '25c7a1f2', 18)} 
+stop 0  [] [] {'vi': ('0fca9a64', 'complete', '39105aec', 22), 'fr': ('b2096a13', 'complete', '25c7a1f2', 18)} 
+cleanup   [] [] {} ['vi', 'fr']
