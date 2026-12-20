@@ -99,7 +99,7 @@ from __future__ import annotations
 
 import ast
 from collections import defaultdict
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 import re
@@ -571,6 +571,11 @@ class Graph:
     imports: list[Import] = field(default_factory=list)
     unresolved_dynamic: list[tuple[str, str, int]] = field(default_factory=list)
     defined: dict[str, set[str]] = field(default_factory=dict)
+    # Every node of each module in ``ast.walk`` order, and the ids of its docstring constants: one walk per
+    # module per run, read by every check instead of walking the tree again (R66-1).
+    nodes: dict[str, list[ast.AST]] = field(default_factory=dict)
+    docstrings: dict[str, set[int]] = field(default_factory=dict)
+    reads: list[tuple[str, int, str, str]] | None = None   # module_reads, computed on first use
 
     def pairs(self, kinds: Collection[str] = RUNTIME_KINDS) -> dict[tuple[str, str], set[str]]:
         """Module edges of *kinds*, each with the kinds that make it."""
@@ -709,6 +714,8 @@ def build_graph(root: Path = ROOT) -> Graph:
     for current, rel in graph.modules.items():
         source = (root / rel).read_text(encoding='utf-8')
         tree = graph.trees[current] = ast.parse(source, filename=str(rel))
+        nodes = graph.nodes[current] = list(ast.walk(tree))
+        graph.docstrings[current] = _docstrings(nodes)
         graph.defined[current] = _top_level_names(tree)
 
         def add(dst, kind, line, symbol=None):
@@ -936,12 +943,18 @@ def private_uses(graph: Graph) -> list[tuple[str, int, str, str]]:
 
 def module_reads(graph: Graph) -> list[tuple[str, int, str, str]]:
     """Every name read through a module, as (reader, line, module, name): an attribute of an import alias or of
-    a dotted module path, or a constant ``getattr`` key (checks c and h)."""
+    a dotted module path, or a constant ``getattr`` key (checks c and h). Computed once per graph (R66-1)."""
+    if graph.reads is None:
+        graph.reads = _module_reads(graph)
+    return graph.reads
+
+
+def _module_reads(graph: Graph) -> list[tuple[str, int, str, str]]:
     resolve = _Resolver(graph.modules)
     reads = []
-    for current, tree in graph.trees.items():
+    for current, nodes in graph.nodes.items():
         aliases = {}
-        for node in ast.walk(tree):
+        for node in nodes:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     target = resolve(current, alias.name)
@@ -963,7 +976,7 @@ def module_reads(graph: Graph) -> list[tuple[str, int, str, str]]:
             dotted = resolve.ext_spelling(ast.unparse(value)) if isinstance(value, ast.Attribute) else None
             return dotted if dotted in graph.modules else None
 
-        for node in ast.walk(tree):
+        for node in nodes:
             if isinstance(node, ast.Attribute):
                 value, name = node.value, node.attr
             elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'getattr'
@@ -1072,9 +1085,10 @@ def _is_git_command(node: ast.AST, docstrings: set[int]) -> bool:
     return False
 
 
-def _docstrings(tree: ast.Module) -> set[int]:
+def _docstrings(nodes: Iterable[ast.AST]) -> set[int]:
+    """The ids of the docstring constants among *nodes* (a module's nodes, :attr:`Graph.nodes`)."""
     found = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         body = getattr(node, 'body', None)
         if isinstance(body, list) and body and isinstance(body[0], ast.Expr) \
                 and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
@@ -1086,8 +1100,8 @@ def infrastructure_sites(graph: Graph) -> dict[str, dict[str, object]]:
     """Checks d and f: ``module::Qualified.name`` of each rename (and whether it syncs), lock and Git command."""
     sites: dict[str, dict[str, object]] = {'rename': {}, 'lock': {}, 'git': {}}
     for module, tree in graph.trees.items():
-        docstrings = _docstrings(tree)
-        bare = {alias.asname or alias.name for node in ast.walk(tree)
+        docstrings = graph.docstrings[module]
+        bare = {alias.asname or alias.name for node in graph.nodes[module]
                 if isinstance(node, ast.ImportFrom) and node.module in {'os', 'shutil'}
                 for alias in node.names if alias.name in {'replace', 'rename', 'move'}}
         for name, node, calls in _functions(tree):
@@ -1177,8 +1191,8 @@ def documented_switches(root: Path) -> set[str]:
 def switch_violations(graph: Graph) -> list[str]:
     """Check g: every ``BF_*`` name in production code is in the documented inventory (§16), and none is retired."""
     used = defaultdict(list)
-    for module, tree in graph.trees.items():
-        for node in ast.walk(tree):
+    for module, nodes in graph.nodes.items():
+        for node in nodes:
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and _BF_NAME.fullmatch(node.value):
                 used[node.value].append(f'{graph.modules[module].as_posix()}:{node.lineno}')
     documented, retired = documented_switches(graph.root), retired_switches(graph.root)
@@ -1248,8 +1262,8 @@ def retired_symbol_violations(graph: Graph) -> list[str]:
                 'it was retired; do not define or use it again')
 
     found = [problem(name, module, getattr(node, 'lineno', '?'))
-             for module, tree in sorted(graph.trees.items()) for docstrings in (_docstrings(tree),)
-             for node in ast.walk(tree) for name in _names(node, docstrings) if is_retired(module, name)]
+             for module, nodes in sorted(graph.nodes.items()) for docstrings in (graph.docstrings[module],)
+             for node in nodes for name in _names(node, docstrings) if is_retired(module, name)]
     elsewhere = {(e.src, e.line, e.dst, e.symbol) for e in graph.edges if e.symbol} | set(module_reads(graph))
     return found + [problem(f'{owner}{_QUALIFIER}{name}', reader, line)
                     for reader, line, owner, name in sorted(elsewhere)
@@ -1289,10 +1303,10 @@ class _LoggingNames:
       sphinx.util.logging`` binds ``sphinx``.
     """
 
-    def __init__(self, tree: ast.Module):
+    def __init__(self, nodes: list[ast.AST]):
         self.modules, self.calls, self.get_logger, self.loggers = set(), set(), set(), set()
         self.sphinx_modules, self.sphinx_get_logger, self.sphinx_root = set(), set(), False
-        for node in ast.walk(tree):
+        for node in nodes:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name in ('logging', 'logging.config'):
@@ -1317,7 +1331,7 @@ class _LoggingNames:
                         self.get_logger.add(bound)
                     elif alias.name == 'config':
                         self.modules.add(bound)
-        for node in ast.walk(tree):
+        for node in nodes:
             targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(
                 node, ast.AnnAssign) and node.value else []
             if targets and self.is_logger(node.value):
@@ -1411,9 +1425,10 @@ def logging_sites(graph: Graph) -> dict[str, dict[str, list[int]]]:
         'configure', 'called', 'initializer', 'config', 'stdlib_logger', 'exempt_logger')}
     sphinx_side = sphinx_side_modules(graph)
     for module, tree in graph.trees.items():
-        names = _LoggingNames(tree)
-        initializers = {id(k.value) for k in ast.walk(tree) if isinstance(k, ast.keyword) and k.arg == 'initializer'}
-        callees = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        nodes = graph.nodes[module]
+        names = _LoggingNames(nodes)
+        initializers = {id(k.value) for k in nodes if isinstance(k, ast.keyword) and k.arg == 'initializer'}
+        callees = {id(n.func) for n in nodes if isinstance(n, ast.Call)}
         for scope, node in _scoped_nodes(tree):
             key = f'{module}{_QUALIFIER}{scope}'
             named = (node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute)
@@ -1467,8 +1482,8 @@ def main_module_violations(graph: Graph) -> list[str]:
 def _named_namespaces(graph: Graph) -> dict[str, tuple[int, set[str] | None]]:
     """Module -> (line, constant strings) of each assignment to :data:`LOGGING_NAMESPACES_NAME`."""
     found = {}
-    for module, tree in graph.trees.items():
-        for node in ast.walk(tree):
+    for module, nodes in graph.nodes.items():
+        for node in nodes:
             targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(
                 node, ast.AnnAssign) else []
             if any(isinstance(t, ast.Name) and t.id == LOGGING_NAMESPACES_NAME for t in targets):
