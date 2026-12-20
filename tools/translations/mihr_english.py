@@ -53,6 +53,7 @@ from translations.mihr_keys import NATIVE_INDEX, NS_PER_US, PERMISSION_BITS, TRA
 from translations.mihr_multi_render import NativeIndexUpdate
 from translations.mihr_rst_edit import Refused, paragraph_patches
 from translations.mihr_rst_index import resolve
+from translations.private_git import fsync_path
 
 S = EnglishStage
 
@@ -468,6 +469,8 @@ def publish_edit(app, doc: str, old: catalogue_capture.Capture, new: catalogue_c
     _stage(stage / S.TREE, targets[S.TREE], lambda stream: pickle_doctree(tree, stream))
     serialized = (stage / S.TREE).read_bytes()
     _write_page(app, doc, pickle.loads(serialized), stage / S.PAGE)
+    # Sphinx writes the staged page by path, unsynced: sync its data before the rename (C5h-0).
+    fsync_path(stage / S.PAGE)
     index = None
     if app.builder.search and before[S.INDEX] is not None:
         index = NativeIndexUpdate(targets[S.INDEX], before[S.INDEX], {doc})

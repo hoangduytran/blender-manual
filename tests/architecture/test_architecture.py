@@ -284,7 +284,8 @@ RENAMES = {
     # Durable, with the directory synced by the caller (reviews of 8cf1ce807 and 2b59f799b).
     T + 'mihr_english::_replace': (NOT_SYNCED_HERE, Entry(
         _MIHR, PERMANENT + 'while edits publish as one batch',
-        'data synced by _stage; publish_edit syncs each directory after the renames')),
+        'data synced before the rename: by _stage, and the page Sphinx writes by path by fsync_path; '
+        'publish_edit syncs each directory after the renames')),
     T + 'mihr_multi_render::_publish': (NOT_SYNCED_HERE, Entry(
         _MIHR, PERMANENT + 'while pages publish as one batch',
         'data synced by _write_stage/_sync; the caller syncs each directory (sync_directory)')),

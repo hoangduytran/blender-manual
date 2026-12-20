@@ -13,6 +13,7 @@ native Sphinx:
   native build, which reads the page again.
 """
 
+import os
 from pathlib import Path
 import tempfile
 
@@ -605,3 +606,49 @@ def test_a_paragraph_edit_of_a_page_with_index_entries_keeps_them_as_a_native_bu
     published = (root / 'html' / 'searchindex.js').read_bytes()
     assert published == (native / 'searchindex.js').read_bytes()
     assert b'"sprocket"' in published and b'"widget"' in published
+
+
+@pytest.mark.parametrize('protected', [True, False], ids=['fix', 'negative-control'])
+def test_the_staged_page_is_synced_before_its_rename(built, monkeypatch, tmp_path, protected):
+    """C5h-0: Sphinx writes the staged page by path, unsynced; its data is synced before the rename publishes it.
+
+    The trace records the file of every data sync (``durability.sync_fd``, whoever imported it) and
+    every rename; the staged page's file must be synced before the rename onto
+    the page. This shows the order "data synced, then renamed", not durability
+    across a power loss. With ``BF_DURABILITY_TRACE`` set, the page sync is also
+    in the project's own trace, from ``mihr_english``. The negative control
+    removes the page sync.
+    """
+    import common.durability as durability  # pyright: ignore
+
+    root, source, before = built
+    after = edit(source, 'Last paragraph.', 'Last paragraph, edited.')
+    if not protected:
+        monkeypatch.setattr(mihr_english, 'fsync_path', lambda path, **kwargs: None)
+    events = []
+    real_sync, real_replace = durability._sync, os.replace
+
+    def traced_sync(fd, selected):
+        info = os.fstat(fd)
+        events.append(('sync', (info.st_dev, info.st_ino)))
+        real_sync(fd, selected)
+
+    def traced_replace(staged, target):
+        info = os.lstat(staged)
+        events.append(('rename', (info.st_dev, info.st_ino), Path(target).name))
+        real_replace(staged, target)
+
+    trace = tmp_path / 'durability.trace'
+    monkeypatch.setenv(durability.ENV_DURABILITY_TRACE, str(trace))
+    monkeypatch.setattr(durability, '_sync', traced_sync)   # under every sync_fd binding
+    monkeypatch.setattr(os, 'replace', traced_replace)
+    publish(root, before, after)
+    page = next(i for i, event in enumerate(events) if event[0] == 'rename' and event[2] == 'page.html')
+    synced = {event[1] for event in events[:page] if event[0] == 'sync'}
+    assert (events[page][1] in synced) is protected, 'the staged page was renamed before its data was synced'
+    lines = Path(mihr_english.__file__).read_text(encoding='utf-8').splitlines()
+    calls = [n for n, line in enumerate(lines, 1) if line.strip() == 'fsync_path(stage / S.PAGE)']
+    assert len(calls) == 1, f'expected one page-sync call in mihr_english.py, found lines {calls}'
+    call = calls[0]
+    sites = trace.read_text(encoding='utf-8') if trace.exists() else ''
+    assert (f'mihr_english.py:{call}' in sites) is protected, 'the project trace does not show the page sync'
