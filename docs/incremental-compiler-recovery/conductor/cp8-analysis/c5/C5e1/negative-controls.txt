@@ -1,0 +1,25 @@
+== C1 unlink_artifact without its directory sync: KILLED (1 failed, 4 passed in 7.41s)
+    FAILED tests/incremental/test_document_removals.py::DocumentRemovalTests::test_a_removal_syncs_the_directory_it_unlinks_from
+== C2 unlink_artifact follows a link in a directory part: KILLED (1 failed, 4 passed in 6.49s)
+    FAILED tests/incremental/test_document_removals.py::DocumentRemovalTests::test_symlink_ancestor_and_traversal_are_refused
+== C3 _stage_owner_alive back to str.isdigit() and int(): KILLED (1 failed, 9 passed in 0.79s)
+    FAILED tests/translations/test_prewarmed_sphinx.py::test_a_stale_english_edit_stage_is_removed_and_nothing_else
+== P1 parse_process_id without the ASCII test (str.isdigit, then int): KILLED (3 failed, 43 passed in 1.51s)
+    FAILED tests/test_common_scratch.py::test_a_process_id_is_ascii_digits_within_pid_t[\u0663-None]
+    FAILED tests/test_common_scratch.py::test_a_process_id_is_ascii_digits_within_pid_t[\u0661\u0662\u0663-None]
+    FAILED tests/translations/test_prewarmed_sphinx.py::test_a_stale_english_edit_stage_is_removed_and_nothing_else
+== P2 parse_process_id without the range: KILLED (6 failed, 61 passed in 1.29s)
+    FAILED tests/test_common_scratch.py::test_a_process_id_is_ascii_digits_within_pid_t[2147483648-None]
+    FAILED tests/test_common_scratch.py::test_a_process_id_is_ascii_digits_within_pid_t[0-None]
+    FAILED tests/search/test_reload_marker_lifecycle.py::test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[huge-fix]
+    FAILED tests/search/test_reload_marker_lifecycle.py::test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[zero-fix]
+    FAILED tests/search/test_reload_marker_lifecycle.py::test_t8_a_staged_name_whose_writer_is_no_process_id_is_kept_and_reported[0-fix]
+    FAILED tests/search/test_reload_marker_lifecycle.py::test_t8_a_staged_name_whose_writer_is_no_process_id_is_kept_and_reported[999999999999999999999999999999-fix]
+== P3 mihr_repository back to int() of the name: SURVIVED (45 passed in 6.00s)
+== P4 serve_docs keeps its own copy of the parse (retired name): KILLED (1 failed, 14 passed in 1.33s)
+    FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+== C4 document_removals imports from i18n_shards again (back edge): KILLED (2 failed, 13 passed in 1.26s)
+    FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_a_no_unjustified_cycles
+    FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_c_private_names
+== C5 i18n_shards keeps MIHR_DURABLE_RENDER through render_acknowledgement (forwarding): KILLED (1 failed, 14 passed in 1.25s)
+    FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_a_no_unjustified_cycles

@@ -1,0 +1,17 @@
+build_files/extensions/i18n_shards.py
+tests/architecture/test_architecture.py
+tests/incremental/test_document_removals.py
+tests/search/test_reload_marker_lifecycle.py
+tests/test_common_scratch.py
+tests/translations/test_mihr_authoritative_faults.py
+tests/translations/test_mihr_multidoc_native.py
+tests/translations/test_mihr_one_document_native.py
+tests/translations/test_mihr_reconciliation_native.py
+tests/translations/test_prewarmed_sphinx.py
+tools/common/durability.py
+tools/common/scratch.py
+tools/incremental_build/document_removals.py
+tools/serve_docs.py
+tools/translations/mihr_repository.py
+tools/translations/prewarmed_sphinx.py
+tools/translations/smart_mo_compile.py

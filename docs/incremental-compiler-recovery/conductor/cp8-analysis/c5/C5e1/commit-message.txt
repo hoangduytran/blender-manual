@@ -1,0 +1,59 @@
+CP8 C5e-1: two ownership moves dissolve the 14-module MIHR/extension knot; one pid parse
+
+C5e review §2: of the four planned moves, E1 + E2 are enough; the runtime graph keeps only the 2-module
+compiler knot (C5d).
+
+- E1: safe_parts and unlink_artifact, the no-follow durable unlink and its name rule, move unchanged
+  from incremental_build.document_removals into common.durability, beside sync_directory. Messages are
+  byte-identical. smart_mo_compile calls durability.unlink_artifact; its function-level import of
+  document_removals goes (feedback edge C8).
+- E2: _record_page_writes (with _output_version and the page-context constants) moves unchanged from
+  ext.i18n_shards into document_removals as the public record_page_writes. document_removals logs through
+  the Sphinx logger (it runs inside Sphinx). Its fallback import of i18n_shards goes (feedback edge C6);
+  i18n_shards imports the recorder downward. _record_page_writes joins RETIRED_SYMBOLS.
+- MIHR_DURABLE_RENDER is imported from its owner mihr_reconciliation in i18n_shards and prewarmed_sphinx,
+  and in four tests.
+- E4 is dropped (Conductor Q1): managed_sphinx_hook.install uses tracked_documents.install's result in
+  the same listener; after E1 + E2 that is an ordinary downward edge.
+- One owner for the process-id parse (auditor R71-1, PE-1 review): serve_docs._process_id's rule (ASCII
+  digits only, 1..2**31-1) moves into common.scratch as parse_process_id. serve_docs keeps its behaviour;
+  prewarmed_sphinx._stage_owner_alive used str.isdigit() and int(), so a superscript two stopped the
+  stage sweep (ValueError) and an ARABIC-INDIC THREE was read as process 3; mihr_repository's index-copy
+  parse uses it too. serve_docs::_process_id joins RETIRED_SYMBOLS. serve_docs's own other two parses
+  use it as well (review-c5e1 S1): the reload reader (int() of the marker, which the stale-marker sweep
+  already read strictly) and the lsof listener list (isdigit() then int(), where a superscript two raised
+  into a broad except and reported no listener).
+
+Baselines: ALLOWED_FEEDBACK_EDGES 5 -> 1, CYCLE_EDGES 25 -> 2, ALLOWED_FORWARDING 3 -> 1,
+PRIVATE_BASELINE 22 -> 21, ceilings lowered to match; RETIRED_SYMBOLS floor 51 -> 53. LAYER_BASELINE (3)
+stays for C5e-2.
+
+Evidence: runtime SCCs [2, 14] -> [2]; the architecture report has no PROBLEM line. New planted back
+edges (document_removals -> i18n_shards, smart_mo_compile -> document_removals) each report an unlisted
+cycle; they replace the plant that assumed the knot. Negative controls (controls.py): no directory sync
+in unlink_artifact, links followed, isdigit()/int() back in the stage sweep, the parse without its ASCII
+test or its range, serve_docs keeping its own parse, a back edge, the forwarding import back: all fail.
+mihr_repository back to int() is an equivalent mutant (its regex is ASCII, process_exists keeps the rest).
+parse_process_id is tested with ARABIC-INDIC THREE, SUPERSCRIPT TWO, signs, spaces, underscores, 0, 2**31.
+The reload reader and the lsof listener list are tested with ' 3 ', '+3', '3_0', '0', '-3' and
+'12 ² 34 ٣ 0'; both reverted parses fail them. A new test pins that unlink_artifact syncs the directory it unlinks from (the review's control survived
+before it). The lifecycle, multi-document, render-acknowledgement and prewarmed tests pass unchanged.
+
+Introduced: common.durability.safe_parts / unlink_artifact (moved); document_removals.record_page_writes
+  (moved, public); a Sphinx logger in document_removals; test_a_removal_syncs_the_directory_it_unlinks_from;
+  common.scratch.parse_process_id (moved from serve_docs); non-ASCII stages in the stage-sweep test;
+  two planted back edges; the reload-reader and listener-list tests.
+Superseded: the private _record_page_writes; serve_docs._process_id; the re-exported MIHR_DURABLE_RENDER
+  imports; the isdigit/int parses in prewarmed_sphinx, mihr_repository and serve_docs (reload reader, lsof list).
+Removed: the old definitions (moved, not copied) and serve_docs._PID_MAX; document_removals'
+  two-spelling fallback import and _I18N_SHARDS_MODULE; smart_mo_compile's function-level import;
+  30 baseline entries (4 feedback, 23 cycle, 2 forwarding, 1 private) and _KNOT; the stale plant.
+  No parallel path.
+Remains, and why: LAYER_BASELINE (serving protocol and livehtml.fragments) is C5e-2; the compiler knot is
+  C5d; mihr_authoritative's extract_repeatable_records forwarding is C4p; document_removals' print of
+  retired documents is a logging-lane item.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes.
+Unnecessary complexity or duplication: none; moves of identical bodies.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
