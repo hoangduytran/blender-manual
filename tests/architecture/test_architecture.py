@@ -383,6 +383,8 @@ _SERVER_PILLS = 'CP8 C4p-3 (4f1512040): the server-side reading-hint mechanisms;
 _PARAGRAPH_TABLE = 'CP8 C3f (owner 01:23): the paragraph table; markers are the only MIHR element locator'
 _PO_SNAPSHOT_RETIRED = ('CP8 C5 L4: the <lang>.po.snapshot catalogue copy and its writers, reader and fields; '
                         'retire_po_snapshot only removes copies an earlier build left')
+_PKZ_RETIRED = ('CP8 C5 L5 (32710d5d2; owner 2026-12-20 02:03 §3): the REPEAT PKZ package has no writer or '
+                'reader; REPEAT records are JSON in the MIHR environment commits')
 RETIRED_SYMBOLS = {
     'gains_reading_hint': Entry(_MIHR, _RETIRED, _SERVER_PILLS + ' (the MIHR reading-hint gate)'),
     r'PILL_(?:\w+_)?CSS_CLASS': Entry('common.constants', _RETIRED, _SERVER_PILLS + ' (server pill class names, '
@@ -414,6 +416,23 @@ RETIRED_SYMBOLS = {
         '_msgid_to_translation', 'catalogue_in_git')},
     # Generic: retired as the translation record's field only (MultiLanguageBuildConfig.snapshot_path is live).
     'common.build_config::SNAPSHOT_PATH': Entry('common.build_config', _RETIRED, _PO_SNAPSHOT_RETIRED),
+    # CP8 C5 L5 (owner 2026-12-20 02:03 §3, "no PKZ"): the REPEAT records package (repeatable.pkl.gz and its
+    # fingerprint) was retired in 32710d5d2; REPEAT records are JSON in the MIHR environment commits.
+    **{name: Entry(owner, _RETIRED, _PKZ_RETIRED) for name, owner in (
+        ('PickleEnvelopeKey', 'common.constants'),
+        ('REPEATABLE_PICKLE_FILENAME', 'common.constants'),
+        ('REPEATABLE_FINGERPRINT_FILENAME', 'common.constants'),
+        ('CONF_REPEATABLE_PICKLE_FILENAME', 'common.constants'),
+        ('REPEATABLE_SCHEMA_VERSION', 'common.constants'),
+        ('repeatable_pickle_filename', 'manual/conf.py and common.build_config'),
+    )},
+    # Generic names: retired in their former module only. write_gzip_pickle is a plausible future helper name
+    # (search writes gzip pickles), so it is retired in its former module (32710d5d2^:
+    # build_files/extensions/_doctree_extract.py:101; review of L5, N3).
+    'ext._doctree_extract::write_gzip_pickle': Entry('ext._doctree_extract', _RETIRED, _PKZ_RETIRED),
+    'ext.repeatable_extract::build_envelope': Entry('ext.repeatable_extract', _RETIRED, _PKZ_RETIRED),
+    **{f'ext.repeatable_builder::{name}': Entry('ext.repeatable_builder', _RETIRED, _PKZ_RETIRED)
+       for name in ('_records_fingerprint', '_fingerprint_path', '_artifacts_match', '_write_fingerprint')},
     # CP8 C5 L1 (RET-1, owner 2026-12-19 23:25 and 2026-12-20 02:03): pin refs are never deleted by count.
     **{name: Entry(T + 'environment_git', _RETIRED, _NO_PIN_DELETION)
        for name in ('_retire_pins', 'RETAINED_PINS', 'PINS_DROPPED')},
@@ -448,7 +467,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 35
+RETIRED_SYMBOLS_FLOOR = 47
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -592,6 +611,13 @@ def discover(root: Path) -> dict[str, Path]:
 class _Resolver:
     """Maps an import as written to an internal module, or ``None`` (external)."""
 
+    EXT_PACKAGE = 'build_files.extensions.'
+
+    @classmethod
+    def ext_spelling(cls, dotted: str) -> str:
+        """*dotted* with the package spelling of an extension (``build_files.extensions.X``) as ``ext.X``."""
+        return 'ext.' + dotted[len(cls.EXT_PACKAGE):] if dotted.startswith(cls.EXT_PACKAGE) else dotted
+
     def __init__(self, modules):
         self.modules = modules
         # Extensions are imported flat (sys.path holds build_files/extensions) or as build_files.extensions.X.
@@ -605,8 +631,7 @@ class _Resolver:
             dotted = '.'.join(base + ([dotted] if dotted else []))
         if not dotted:
             return None
-        if dotted.startswith('build_files.extensions.'):
-            dotted = 'ext.' + dotted[len('build_files.extensions.'):]
+        dotted = self.ext_spelling(dotted)
         if dotted in self.modules:
             return dotted
         head = dotted.split('.')[0]
@@ -914,8 +939,11 @@ def module_reads(graph: Graph) -> list[tuple[str, int, str, str]]:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     target = resolve(current, alias.name)
-                    if target and (alias.asname or target == alias.name.split('.')[0]):
-                        aliases[alias.asname or alias.name.split('.')[0]] = target
+                    head = alias.name.split('.')[0]
+                    # ``import X`` binds X; a flat extension import (``import repeatable_extract``) binds
+                    # the extension ``ext.repeatable_extract`` (CP8 C5 L5, N7).
+                    if target and (alias.asname or target == head or target == resolve.flat_ext.get(head)):
+                        aliases[alias.asname or head] = target
             elif isinstance(node, ast.ImportFrom):
                 for alias in node.names:
                     dotted = f'{node.module}.{alias.name}' if node.module else alias.name
@@ -925,7 +953,8 @@ def module_reads(graph: Graph) -> list[tuple[str, int, str, str]]:
         def owner_of(value: ast.expr) -> str | None:   # an alias, or a dotted module path
             if isinstance(value, ast.Name):
                 return aliases.get(value.id)
-            dotted = ast.unparse(value) if isinstance(value, ast.Attribute) else None
+            # The package spelling of an extension reads the same module (review of L5, S2).
+            dotted = resolve.ext_spelling(ast.unparse(value)) if isinstance(value, ast.Attribute) else None
             return dotted if dotted in graph.modules else None
 
         for node in ast.walk(tree):
@@ -2036,6 +2065,31 @@ class NegativeControls(unittest.TestCase):
         self.assertFalse(any('tools/pkg/other.py' in p for p in problems), problems)
         alone = self._tree({'tools/pkg/other.py': 'def configure():\n    pass\n'})
         self.assertEqual([], retired_symbol_violations(alone))
+
+    def test_h_a_qualified_extension_symbol_read_through_a_flat_import_fails(self):
+        """CP8 C5 L5 N7: an extension imported by its bare name (``import repeatable_extract``) is ``ext.*``."""
+        for planted in ('    import repeatable_extract\n    return repeatable_extract.build_envelope\n',
+                        '    import repeatable_builder as rb\n    return rb._write_fingerprint\n',
+                        '    from repeatable_extract import build_envelope\n    return build_envelope\n',
+                        # S2: the package spelling of the same extension.
+                        '    import build_files.extensions.repeatable_extract\n'
+                        '    return build_files.extensions.repeatable_extract.build_envelope\n'):
+            graph = self._tree({'tools/translations/mihr_authoritative.py': '+\n\ndef _planted():\n' + planted},
+                               real=True)
+            problems = retired_symbol_violations(graph)
+            self.assertTrue(any('mihr_authoritative.py' in p and 'ext.repeatable_' in p for p in problems),
+                            (planted, problems))
+        # Control C1: the generic name outside its former module is not retired.
+        other = self._tree({'tools/common/scratch.py': '+\n\ndef _write_fingerprint(app, fingerprint):\n'
+                                                      '    return None\n'}, real=True)
+        self.assertEqual([], retired_symbol_violations(other))
+        # Control N4: ``import a.b`` binds ``a``, not ``a.b``, so ``a.x`` is no read of ``a.b``.
+        dotted = self._tree({'tools/translations/mihr_authoritative.py':
+                             '+\n\ndef _planted():\n    import common.durability\n    return common.scratch\n'},
+                            real=True)
+        misread = [r for r in module_reads(dotted)
+                   if r[0] == 'translations.mihr_authoritative' and r[2:] == ('common.durability', 'scratch')]
+        self.assertEqual([], misread)
 
     def test_h_a_qualified_entry_whose_module_is_gone_fails(self):
         """S6: a moved or renamed owner would silently stop enforcing its qualified entry."""

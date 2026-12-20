@@ -5,7 +5,7 @@ The inventory is read-only. It answers the owner's requirements of 23:25 (pin re
 ## Documents
 - **`filesystem-inventory.md`:** 61 file and directory types in the managed root and the private MIHR home. For each type it gives the writer, the readers, the class, the lifecycle, how it is recovered, kill and recovery behaviour, and growth.
   - **FS-1, FS-3:** the stale `.serve_docs_reload.<port>` markers and `.manual-warm-benchmark.lock` came from `tests/manual_warm_benchmark.py`, whose `--build-root` defaults to `build-managed`. It ran 12 times on 2026-12-15, before `serve_docs` gained its SIGTERM handler (9f51a7d83).
-  - **FS-2:** the REPEAT PKZ pair is obsolete; nothing has written it since 32710d5d2, and nothing reads it.
+  - **FS-2:** the REPEAT PKZ pair is obsolete; nothing has written it since 32710d5d2, and nothing reads it. The production pairs were quarantined; L5 enforces the retired names through architecture check h.
   - **FS-4:** `.po.snapshot` is redundant, not a second authority. It was retired by L4 in every mode.
   - Unswept staging and temporary types are listed in the document.
 - **`mihr-git-inventory.md` and `raw-listings/`:** the ref namespaces, mapped to the code that creates and deletes them. There is no production store, because Git persistence is off. Evidence stores were surveyed with read-only commands.
