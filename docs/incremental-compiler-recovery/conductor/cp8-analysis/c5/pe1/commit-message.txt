@@ -1,0 +1,32 @@
+CP8 C5 PE-1: process_exists keeps a temporary whose process id kill cannot test
+
+Conductor item from the L3c-1 review. process_exists(pid) is the liveness half of the mihr_repository
+index-copy sweep and the prewarmed_sphinx stage sweep. Probed on Darwin with Python 3.14: an id too large
+for kill (2**31 and up) raised OverflowError, which stopped the caller's whole sweep (retain's
+temporaries; discard_stale_stages at renderer start). The callers parse [0-9]+ and isdigit() with no
+upper bound, so a file named with a 20-digit id was enough. A negative id was read as a dead process,
+because kill(-N, 0) looks up a process group (ProcessLookupError for a missing group). No caller can pass
+one today, but the contract "True when it cannot be told" was wrong for it.
+
+- An id of 0 or below returns True before kill: such ids name process groups, not a process.
+- OverflowError joins PermissionError as "cannot be told", so True.
+- No caller changes. serve_docs already bounds its ids to 1..2**31-1 (L3c-1).
+
+Evidence: process_exists is True for 0, -1 and -2 000 000 000, and for 2**31, 2**63 and 10**30. The
+index-copy sweep and the English stage sweep each keep an entry named with 2**63 and still remove the
+dead process's entry. Negative controls: without the guard, -2 000 000 000 fails; without OverflowError,
+the three large ids and both caller sweeps fail; the base function fails all six.
+
+Introduced: two tests in test_common_scratch.py; one kept entry in each of the two existing sweep tests.
+Superseded: none.
+Removed: none; the function keeps its one body.
+Remains, and why: prewarmed_sphinx._stage_owner_alive accepts str.isdigit() digits such as a superscript
+  two, which int() refuses (ValueError). That is a parse fix in the caller, proposed for C5e-1, which
+  edits prewarmed_sphinx anyway. It also accepts Unicode decimal digits such as '\u0663', which int()
+  reads as 3, so a leftover stage could be removed on another PID's absence (review F-2); one ASCII-digit
+  parse fixes both.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the existing process_exists and sweep tests pass unchanged.
+Unnecessary complexity or duplication: none; two lines in the one liveness function.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

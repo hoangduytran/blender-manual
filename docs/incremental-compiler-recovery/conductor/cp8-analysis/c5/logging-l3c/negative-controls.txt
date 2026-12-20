@@ -1,0 +1,1005 @@
+Negative controls of C5 logging L3c, run in the disposable worktree $S/cp8/logimpl/l3c2nc (a57f6de0c + L3/L3c/patch.patch). Each mutation is reverted from l3c2. Full pytest output kept per control.
+
+== NC1 po_shortcuts: basicConfig instead of the owner
+236c236
+<     configure_process_logging()
+---
+>     logging.basicConfig(level=logging.DEBUG, format="%(message)s")
+run: pytest tests/test_logging_cli_and_search.py tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FFF.....F                                                                [100%]
+=================================== FAILURES ===================================
+_____ test_po_shortcuts_reports_its_changes_at_info_in_the_process_format ______
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3418/test_po_shortcuts_reports_its_0')
+
+    def test_po_shortcuts_reports_its_changes_at_info_in_the_process_format(tmp_path):
+        script = _shortcuts_tree(tmp_path)
+        result = _shortcuts(script, 'xx')
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == ''
+        records = _records(result.stderr)
+>       assert [(level, name) for level, name, _ in records] == [('INFO', '__main__')] * 3, result.stderr
+E       AssertionError: Loaded shortcut table for xx: 1 entr(y/ies)
+E         Compiled 1 shortcut pattern(s) for xx
+E         Scanning /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3418/test_po_shortcuts_reports_its_0/locale/xx/LC_MESSAGES/blender_manual.po
+E         /blender_manual.po: 1 shortcut change(s) in 1 message(s); serialization also reformats the file (formatting only).
+E         
+E       assert [] == [('INFO', '__..., '__main__')]
+E         
+E         Right contains 3 more items, first extra item: ('INFO', '__main__')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:79: AssertionError
+_______ test_po_shortcuts_shows_its_per_file_scan_only_under_bf_verbose ________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3418/test_po_shortcuts_shows_its_pe0')
+
+    def test_po_shortcuts_shows_its_per_file_scan_only_under_bf_verbose(tmp_path):
+        script = _shortcuts_tree(tmp_path)
+        result = _shortcuts(script, 'xx', bf_verbose='1')
+        assert result.returncode == 0, result.stderr
+        scans = [text for level, _, text in _records(result.stderr) if level == 'DEBUG']
+>       assert len(scans) == 1 and scans[0].startswith('Scanning ') and scans[0].endswith('blender_manual.po'), scans
+E       AssertionError: []
+E       assert (0 == 1)
+E        +  where 0 = len([])
+
+tests/test_logging_cli_and_search.py:92: AssertionError
+____________________ test_po_shortcuts_failures_are_errors _____________________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3418/test_po_shortcuts_failures_are0')
+
+    def test_po_shortcuts_failures_are_errors(tmp_path):
+        script = _shortcuts_tree(tmp_path)
+        usage = _shortcuts(script)
+        assert usage.returncode == 2
+>       assert [(level, text.split()[0]) for level, _, text in _records(usage.stderr)] == [('ERROR', 'Usage:')]
+E       AssertionError: assert [] == [('ERROR', 'Usage:')]
+E         
+E         Right contains one more item: ('ERROR', 'Usage:')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:99: AssertionError
+_______________________ ArchitectureTests.test_i_logging _______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_i_logging>
+
+    def test_i_logging(self):
+>       self._assert_clean('logging')
+
+tests/architecture/test_architecture.py:1672: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1636: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ['Logging configured outside common.proces[318 chars]ne)']
+E   
+E   Second list contains 2 additional elements.
+E   First extra element 0:
+E   'Logging configured outside common.process_logging in translations.po_shortcuts::<main>, lines [236]: call configure_process_logging at the process entry point'
+E   
+E   - []
+E   + ['Logging configured outside common.process_logging in '
+E   +  'translations.po_shortcuts::<main>, lines [236]: call '
+E   +  'configure_process_logging at the process entry point',
+E   +  'LOGGING_ENTRY_POINTS entry translations.po_shortcuts::<main> no longer '
+E   +  'configures logging: every process entry point calls '
+E   +  'configure_process_logging first (or delete the entry if the process is gone)'] : Logging configured outside common.process_logging in translations.po_shortcuts::<main>, lines [236]: call configure_process_logging at the process entry point
+E   
+E   LOGGING_ENTRY_POINTS entry translations.po_shortcuts::<main> no longer configures logging: every process entry point calls configure_process_logging first (or delete the entry if the process is gone)
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_shortcuts_reports_its_changes_at_info_in_the_process_format
+FAILED tests/test_logging_cli_and_search.py::test_po_shortcuts_shows_its_per_file_scan_only_under_bf_verbose
+FAILED tests/test_logging_cli_and_search.py::test_po_shortcuts_failures_are_errors
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+4 failed, 5 passed in 7.28s
+
+== NC2 po_shortcuts: report lines at DEBUG
+130c130
+<     _logger.info("Loaded shortcut table for %s: %d entr(y/ies)", lang, len(table))
+---
+>     _logger.debug("Loaded shortcut table for %s: %d entr(y/ies)", lang, len(table))
+run: pytest tests/test_logging_cli_and_search.py::test_po_shortcuts_reports_its_changes_at_info_in_the_process_format
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_po_shortcuts_reports_its_changes_at_info_in_the_process_format ______
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3419/test_po_shortcuts_reports_its_0')
+
+    def test_po_shortcuts_reports_its_changes_at_info_in_the_process_format(tmp_path):
+        script = _shortcuts_tree(tmp_path)
+        result = _shortcuts(script, 'xx')
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == ''
+        records = _records(result.stderr)
+>       assert [(level, name) for level, name, _ in records] == [('INFO', '__main__')] * 3, result.stderr
+E       AssertionError: 2026-12-20 08:57:14,806 INFO MainProcess[1923] __main__: Compiled 1 shortcut pattern(s) for xx
+E         2026-12-20 08:57:14,811 INFO MainProcess[1923] __main__: /blender_manual.po: 1 shortcut change(s) in 1 message(s); serialization also reformats the file (formatting only).
+E         
+E       assert [('INFO', '__..., '__main__')] == [('INFO', '__..., '__main__')]
+E         
+E         Right contains one more item: ('INFO', '__main__')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:79: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_shortcuts_reports_its_changes_at_info_in_the_process_format
+1 failed in 0.56s
+
+== NC3 po_shortcuts: the per-file scan at INFO
+226c226
+<         _logger.debug("Scanning %s", filename)
+---
+>         _logger.info("Scanning %s", filename)
+run: pytest tests/test_logging_cli_and_search.py::test_po_shortcuts_reports_its_changes_at_info_in_the_process_format
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_po_shortcuts_reports_its_changes_at_info_in_the_process_format ______
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3420/test_po_shortcuts_reports_its_0')
+
+    def test_po_shortcuts_reports_its_changes_at_info_in_the_process_format(tmp_path):
+        script = _shortcuts_tree(tmp_path)
+        result = _shortcuts(script, 'xx')
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == ''
+        records = _records(result.stderr)
+>       assert [(level, name) for level, name, _ in records] == [('INFO', '__main__')] * 3, result.stderr
+E       AssertionError: 2026-12-20 08:57:16,244 INFO MainProcess[1993] __main__: Loaded shortcut table for xx: 1 entr(y/ies)
+E         2026-12-20 08:57:16,244 INFO MainProcess[1993] __main__: Compiled 1 shortcut pattern(s) for xx
+E         2026-12-20 08:57:16,244 INFO MainProcess[1993] __main__: Scanning /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3420/test_po_shortcuts_reports_its_0/locale/xx/LC_MESSAGES/blender_manual.po
+E         2026-12-20 08:57:16,252 INFO MainProcess[1993] __main__: /blender_manual.po: 1 shortcut change(s) in 1 message(s); serialization also reformats the file (formatting only).
+E         
+E       assert [('INFO', '__..., '__main__')] == [('INFO', '__..., '__main__')]
+E         
+E         Left contains one more item: ('INFO', '__main__')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:79: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_shortcuts_reports_its_changes_at_info_in_the_process_format
+1 failed in 0.47s
+
+== NC4 po_shortcuts: a missing language folder at DEBUG
+215c215
+<         _logger.error("Language folder not found: %s", lang)
+---
+>         _logger.debug("Language folder not found: %s", lang)
+run: pytest tests/test_logging_cli_and_search.py::test_po_shortcuts_failures_are_errors
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________ test_po_shortcuts_failures_are_errors _____________________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3421/test_po_shortcuts_failures_are0')
+
+    def test_po_shortcuts_failures_are_errors(tmp_path):
+        script = _shortcuts_tree(tmp_path)
+        usage = _shortcuts(script)
+        assert usage.returncode == 2
+        assert [(level, text.split()[0]) for level, _, text in _records(usage.stderr)] == [('ERROR', 'Usage:')]
+        missing = _shortcuts(script, 'zz')
+        assert missing.returncode == 0
+>       assert _records(missing.stderr) == [('ERROR', '__main__', 'Language folder not found: zz')]
+E       AssertionError: assert [] == [('ERROR', '_...t found: zz')]
+E         
+E         Right contains one more item: ('ERROR', '__main__', 'Language folder not found: zz')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:102: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_shortcuts_failures_are_errors
+1 failed in 0.51s
+
+== NC5 update_po: the configure call removed
+264c264
+<     configure_process_logging()
+---
+>     pass
+run: pytest tests/test_logging_cli_and_search.py::test_update_po_configures_its_process_before_main tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______________ test_update_po_configures_its_process_before_main _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3422/test_update_po_configures_its_0')
+
+    def test_update_po_configures_its_process_before_main(tmp_path):
+        """``main()`` needs sphinx-intl and Git in the real checkout, so the ``__main__`` block runs with ``main``
+        replaced by a probe of the logging state it leaves."""
+        script = TOOLS / 'translations' / 'update_po.py'
+        source = script.read_text(encoding='utf-8')
+        call = '\n    main()\n'
+        assert source.count(call) == 1
+        probe = ('\n    import logging as _l\n'
+                 '    from common.process_logging import is_process_handler\n'
+                 '    _owned = [h for h in _l.getLogger().handlers if is_process_handler(h)]\n'
+                 '    assert len(_owned) == 1, _l.getLogger().handlers\n'
+                 '    _logger.info("probe info")\n'
+                 '    _logger.debug("probe debug")\n')
+        code = (f'import sys\nsys.argv = [{str(script)!r}]\n__file__ = {str(script)!r}\n'
+                f'exec(compile({source.replace(call, probe)!r}, __file__, "exec"))\n')
+        result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=tmp_path,
+                                timeout=TIMEOUT_SECONDS, env=_env(None), check=False)
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: Traceback (most recent call last):
+E           File "<string>", line 4, in <module>
+E             exec(compile('#!/usr/bin/env python3\n# Apache License, Version 2.0\n\n# This script is to reduce tedious steps involved when updating PO files\n# for multiple languages.\n# It looks more complex then it really is, since we do multi-processing\n# to update the PO files, to save some time.\n\nimport os\nimport sys\nimport shutil\nimport subprocess\nimport multiprocessing\nfrom shlex import quote, split as shlex_split\nimport re\nimport logging\n\n# The tools directory, for the project\'s logging owner (common.process_logging).\n_TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\nif _TOOLS_DIR not in sys.path:\n    sys.path.insert(0, _TOOLS_DIR)\n\nfrom common.process_logging import configure_process_logging  # noqa: E402\n\n# Output goes through the logging module rather than print(), with a plain\n# stdlib logger: this script never runs inside Sphinx. __main__ configures the\n# process through the project\'s logging owner (common.process_logging).\n_logger = logging.getLogger(__name__)\n\n\nVERBOSE = False\nUSE_MULTI_PROCESS = True\n\n# Fallback if manual/conf.py cannot be read or omits the setting (see\n# read_sphinx_intl_command); mirrors the conf.py default.\nSPHINX_INTL_COMMAND_DEFAULT = "sphinx-intl"\n\n# Regex scraping `sphinx_intl_command = "..."` out of manual/conf.py.  Same\n# shape as smart_mo_compile.ConfPattern\'s conf.py scrapers: an anchored\n# assignment whose quoted value is captured in the named group `value`.\nSPHINX_INTL_COMMAND_RE = r\'^sphinx_intl_command\\s*=\\s*["\\\'](?P<value>[^"\\\']+)["\\\']\'\n\n\ndef read_sphinx_intl_command(conf_py_path):\n    """Return the sphinx-intl invocation as an argv list, read from conf.py.\n\n    The command name lives in manual/conf.py (``sphinx_intl_command``) so a\n    rename — or a switch to the interpreter-pinned ``"python -m sphinx_intl"``\n    form — is a one-line edit there rather than three literals here. Scraped by\n    regex (not import) so Sphinx-only globals in conf.py are never evaluated,\n    matching how smart_mo_compile.py reads the same file. Falls back to\n    :data:`SPHINX_INTL_COMMAND_DEFAULT` when the file or setting is absent.\n    """\n    command = SPHINX_INTL_COMMAND_DEFAULT\n    try:\n        text = open(conf_py_path, encoding="utf-8").read()\n    except OSError:\n        text = ""\n    m = re.search(SPHINX_INTL_COMMAND_RE, text, re.MULTILINE)\n    if m:\n        command = m.group("value")\n    # shlex so multi-word forms like "python -m sphinx_intl" split correctly.\n    return shlex_split(command)\n\n\ndef run_git(args, with_output=False):\n    cmd = ["git", *args]\n    if VERBOSE:\n        _logger.debug(">>>  %s", cmd)\n\n    if not with_output:\n        subprocess.check_call(\n            cmd,\n        )\n    else:\n        return subprocess.check_output(\n            cmd,\n        )\n\n\ndef run_multiprocess__single(arg_list):\n    return_codes = [None] * len(arg_list)\n    # Single process.\n    for args_index, args in enumerate(arg_list):\n        proc = subprocess.Popen([*SPHINX_INTL_CMD, *args])\n        proc.wait()\n        return_codes[args_index] = proc.returncode\n\n    return return_codes\n\n\ndef run_multiprocess__multi(arg_list, job_total=1):\n    return_codes = [None] * len(arg_list)\n\n    # Real multi-processing.\n    import time\n    processes = []\n\n    def processes_clear_finished():\n        for proc_index in reversed(range(len(processes))):\n            proc_cmd_index, proc = processes[proc_index]\n            if proc.poll() is not None:\n                del processes[proc_index]\n                return_codes[proc_cmd_index] = proc.returncode\n\n    for args_index, args in enumerate(arg_list):\n        while True:\n            processes_clear_finished()\n            if len(processes) <= job_total:\n                break\n            else:\n                time.sleep(0.1)\n\n        sys.stdout.flush()\n        sys.stderr.flush()\n\n        processes.append(\n            (args_index, subprocess.Popen([*SPHINX_INTL_CMD, *args])))\n\n    while processes:\n        processes_clear_finished()\n        time.sleep(0.1)\n\n    return return_codes\n\n\ndef run_multiprocess(arg_list, job_total=1):\n    if job_total <= 1:\n        return run_multiprocess__single(arg_list)\n    else:\n        return run_multiprocess__multi(arg_list, job_total)\n\n\n# -----------------------------------------------------------------------------\n# Setup Global State\n\n\nif USE_MULTI_PROCESS:\n    CPU_COUNT = multiprocessing.cpu_count()\nelse:\n    CPU_COUNT = 1\n\n# --- Environment, directory, and filename literals (declared once) ---\nLANG_ENV_VAR = "LANG"              # env var Python/gettext read for the locale\nUTF8_LOCALE = "en_US.UTF-8"        # value forced into LANG so output is utf-8\nPARENT_DIR = os.pardir             # ".." — portable parent-directory marker\nBUILD_SUBDIR = "build"             # top-level build output directory\nGETTEXT_SUBDIR = "gettext"         # \'make gettext\' .pot output under build/\nLOCALE_SUBDIR = "locale"           # per-language .po tree at the repo root\nMANUAL_SUBDIR = "manual"           # RST source root (holds conf.py)\nCONF_PY_FILENAME = "conf.py"       # Sphinx config scraped for settings\nPOT_FILENAME = "blender_manual.pot"  # gettext template merged into each .po\n\n# Python needs utf-8.\nos.environ[LANG_ENV_VAR] = UTF8_LOCALE\n\n# Ensure we\'re in the repo\'s base:\nROOT_DIR = os.path.normpath(os.path.join(\n    os.path.abspath(os.path.dirname(__file__)), PARENT_DIR, PARENT_DIR))\nos.chdir(ROOT_DIR)\nLOCALE_BUILD_DIR = os.path.join(ROOT_DIR, BUILD_SUBDIR, GETTEXT_SUBDIR)\n\nLOCALE_DIR = os.path.join(ROOT_DIR, LOCALE_SUBDIR)\n\nPOT_FILE = os.path.join(LOCALE_DIR, POT_FILENAME)\n\n# sphinx-intl invocation as an argv list, sourced from manual/conf.py so the\n# tool name is declared in one place (see read_sphinx_intl_command).\nSPHINX_INTL_CMD = read_sphinx_intl_command(\n    os.path.join(ROOT_DIR, MANUAL_SUBDIR, CONF_PY_FILENAME))\n\n\n# -----------------------------------------------------------------------------\n# Main Function\n\ndef main():\n\n    # ---------------------\n    # Update the Locale Dir\n    status = run_git(["-C", LOCALE_DIR, "status"], True)\n\n    if b"nothing to commit, working tree clean" not in status:\n        sys.exit(\n            "Locale directory has uncommitted changes, please stash or comment them")\n\n    run_git(["-C", LOCALE_DIR, "pull", "--rebase"])\n\n    # ---------------\n    # Create PO Files\n\n    if os.path.exists(LOCALE_BUILD_DIR):\n        shutil.rmtree(LOCALE_BUILD_DIR)\n\n    # Same as \'make gettext\'.\n    subprocess.check_call([\n        "sphinx-build",\n        "-t", "builder_html",\n        "-b", "gettext",\n        "-j", str(CPU_COUNT),\n        # Source.\n        MANUAL_SUBDIR,\n        # Destination.\n        LOCALE_BUILD_DIR,\n    ])\n\n    # -------------\n    # Copy POT File\n\n    shutil.copy(os.path.join(LOCALE_BUILD_DIR,\n                POT_FILENAME), LOCALE_DIR)\n\n    # ---------------\n    # Update PO Files\n    #\n    # Note, this can be slow so (multi-process).\n\n    po_lang_all = []\n    for po_lang in os.listdir(LOCALE_DIR):\n        if (not po_lang.startswith((".", "_")) and\n                os.path.isdir(os.path.join(LOCALE_DIR, po_lang))):\n            po_lang_all.append(po_lang)\n    # Only for reproducible execution.\n    po_lang_all.sort()\n\n    sphinx_intl_arg_list = []\n    for po_lang in po_lang_all:\n        sphinx_intl_arg_list.append([\n            "--config=" + os.path.join(MANUAL_SUBDIR, CONF_PY_FILENAME),\n            "update",\n            "--pot-dir=" + LOCALE_BUILD_DIR,\n            "--language=" + po_lang,\n        ])\n\n    sphinx_intl_return_codes = run_multiprocess(\n        sphinx_intl_arg_list,\n        job_total=CPU_COUNT,\n    )\n\n    if set(sphinx_intl_return_codes) - {0}:\n        _logger.warning("Warning, the following commands returned non-zero exit codes:")\n        for returncode, arg in zip(sphinx_intl_return_codes, sphinx_intl_arg_list):\n            if returncode != 0:\n                _logger.warning(\n                    "returncode: %s from command: %s %s",\n                    returncode, " ".join(SPHINX_INTL_CMD), arg,\n                )\n        _logger.warning("Some manual corrections might need to be done.")\n    del sphinx_intl_return_codes, sphinx_intl_arg_list\n\n    # ---------------------\n    # Print Commit Messages\n    #\n    # Use space prefix as shell\'s (bash/zsh/fish) uses this as a hint not to store in the users history.\n    revision = run_git(["-C", ROOT_DIR, "rev-parse",\n                       "--short", "HEAD"], True).decode(\'utf8\').strip()\n    revision = revision if revision else "Unknown"\n    _logger.info("\\nPo files updated, commit files using the following commands:")\n    _logger.info("cd locale")\n    _logger.info("git add -A")\n    _logger.info("git commit -m \\"Update po-files (%s)\\"", revision)\n\n\nif __name__ == "__main__":\n    pass\n    import logging as _l\n    from common.process_logging import is_process_handler\n    _owned = [h for h in _l.getLogger().handlers if is_process_handler(h)]\n    assert len(_owned) == 1, _l.getLogger().handlers\n    _logger.info("probe info")\n    _logger.debug("probe debug")\n', __file__, "exec"))
+E             ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3c2nc/tools/translations/update_po.py", line 268, in <module>
+E         AssertionError: []
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', 'import sys\nsys.argv = [\'/pr...286061145/scratchpad/cp8/logimpl/l3c2nc/tools/translations/update_po.py", line 268, in <module>\nAssertionError: []\n').returncode
+
+tests/test_logging_cli_and_search.py:131: AssertionError
+_______________________ ArchitectureTests.test_i_logging _______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_i_logging>
+
+    def test_i_logging(self):
+>       self._assert_clean('logging')
+
+tests/architecture/test_architecture.py:1672: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1636: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ['LOGGING_ENTRY_POINTS entry translations.[153 chars]ne)']
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   'LOGGING_ENTRY_POINTS entry translations.update_po::<main> no longer configures logging: every process entry point calls configure_process_logging first (or delete the entry if the process is gone)'
+E   
+E   - []
+E   + ['LOGGING_ENTRY_POINTS entry translations.update_po::<main> no longer '
+E   +  'configures logging: every process entry point calls '
+E   +  'configure_process_logging first (or delete the entry if the process is gone)'] : LOGGING_ENTRY_POINTS entry translations.update_po::<main> no longer configures logging: every process entry point calls configure_process_logging first (or delete the entry if the process is gone)
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_update_po_configures_its_process_before_main
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+2 failed in 6.66s
+
+== NC6 index_builder: a missing PO at DEBUG
+565c565
+<         _logger.error("PO file not found: %s", po_path)
+---
+>         _logger.debug("PO file not found: %s", po_path)
+run: pytest tests/test_logging_cli_and_search.py::test_index_builder_cli_reports_a_missing_input_as_an_error
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_index_builder_cli_reports_a_missing_input_as_an_error __________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3423/test_index_builder_cli_reports0')
+
+    def test_index_builder_cli_reports_a_missing_input_as_an_error(tmp_path):
+        result = subprocess.run(
+            [sys.executable, str(TOOLS / 'search' / 'index_builder.py'), '--po', str(tmp_path / 'missing.po'),
+             '--rst', str(tmp_path), '--build', str(tmp_path / 'build'), '--lang', 'xx'],
+            capture_output=True, text=True, timeout=TIMEOUT_SECONDS, env=_env(None), check=False)
+        assert result.returncode == 1, result.stderr
+>       assert _records(result.stderr) == [('ERROR', 'sphinx.__main__', f'PO file not found: {tmp_path / "missing.po"}')]
+E       AssertionError: assert [] == [('ERROR', 's.../missing.po')]
+E         
+E         Right contains one more item: ('ERROR', 'sphinx.__main__', 'PO file not found: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3423/test_index_builder_cli_reports0/missing.po')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:141: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_index_builder_cli_reports_a_missing_input_as_an_error
+1 failed in 0.52s
+
+== NC7 po_watcher: exc_info dropped
+113c113
+<         _logger.warning("[POWatcher] snapshot load failed for %s: %s", po_path.name, exc, exc_info=exc)
+---
+>         _logger.warning("[POWatcher] snapshot load failed for %s: %s", po_path.name, exc)
+run: pytest tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unreadable_catalogue_as_a_warning_with_its_traceback
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_po_watcher_reports_an_unreadable_catalogue_as_a_warning_with_its_traceback _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3424/test_po_watcher_reports_an_unr0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x109f09160>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x109e52190>
+
+    def test_po_watcher_reports_an_unreadable_catalogue_as_a_warning_with_its_traceback(tmp_path, caplog, monkeypatch):
+        po = tmp_path / 'broken.po'
+        po.write_text('x', encoding='utf-8')
+    
+        def unreadable(path):
+            raise ValueError(f'cannot parse {path}')
+    
+        monkeypatch.setattr(po_watcher, '_HAS_PO_PARSER', True)
+        monkeypatch.setattr(po_watcher, '_read_po_file', unreadable)
+        with caplog.at_level(logging.DEBUG, logger='search.po_watcher'):
+            assert po_watcher._load_po_snapshot(po) == {}
+        (record,) = [r for r in caplog.records if r.name == 'search.po_watcher']
+>       assert record.levelno == logging.WARNING and isinstance(record.exc_info[1], ValueError)
+                                                                ^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+tests/test_logging_cli_and_search.py:165: TypeError
+------------------------------ Captured log call -------------------------------
+WARNING  search.po_watcher:po_watcher.py:113 [POWatcher] snapshot load failed for broken.po: cannot parse /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3424/test_po_watcher_reports_an_unr0/broken.po
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unreadable_catalogue_as_a_warning_with_its_traceback
+1 failed in 0.46s
+
+== NC8 po_watcher: the Sphinx adapter kept
+86c86,87
+< _logger = logging.getLogger(__name__)
+---
+> from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
+> _logger = _get_logger(__name__)
+run: pytest tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unreadable_catalogue_as_a_warning_with_its_traceback tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_po_watcher_reports_an_unreadable_catalogue_as_a_warning_with_its_traceback _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3425/test_po_watcher_reports_an_unr0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x1078fd160>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1077ee190>
+
+    def test_po_watcher_reports_an_unreadable_catalogue_as_a_warning_with_its_traceback(tmp_path, caplog, monkeypatch):
+        po = tmp_path / 'broken.po'
+        po.write_text('x', encoding='utf-8')
+    
+        def unreadable(path):
+            raise ValueError(f'cannot parse {path}')
+    
+        monkeypatch.setattr(po_watcher, '_HAS_PO_PARSER', True)
+        monkeypatch.setattr(po_watcher, '_read_po_file', unreadable)
+        with caplog.at_level(logging.DEBUG, logger='search.po_watcher'):
+            assert po_watcher._load_po_snapshot(po) == {}
+>       (record,) = [r for r in caplog.records if r.name == 'search.po_watcher']
+        ^^^^^^^^^
+E       ValueError: not enough values to unpack (expected 1, got 0)
+
+tests/test_logging_cli_and_search.py:164: ValueError
+------------------------------ Captured log call -------------------------------
+WARNING  sphinx.search.po_watcher:logging.py:138 [POWatcher] snapshot load failed for broken.po: cannot parse /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3425/test_po_watcher_reports_an_unr0/broken.po
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3c2nc/tools/search/po_watcher.py", line 111, in _load_po_snapshot
+    entries = _read_po_file(po_path)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3c2nc/tests/test_logging_cli_and_search.py", line 158, in unreadable
+    raise ValueError(f'cannot parse {path}')
+ValueError: cannot parse /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3425/test_po_watcher_reports_an_unr0/broken.po
+_ test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3425/test_po_watcher_reports_an_unr1')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x107929d10>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1077ab100>
+
+    def test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback(tmp_path, caplog,
+                                                                                                  monkeypatch):
+        """One save resolves up to twice (``_poll``, then ``_rebuild_html``): an unchanged error is reported once."""
+        errors = ['no configuration']
+    
+        class _Failing:
+            @staticmethod
+            def from_environment(environ, root):
+                raise po_watcher._BuildConfigError(errors[0])
+    
+        monkeypatch.setattr(po_watcher, '_BuildConfig', _Failing)
+        monkeypatch.setattr(po_watcher, '_HAS_BUILD_CONFIG', True)
+        monkeypatch.setattr(po_watcher, '_CONFIG_FAILURES', {})
+        with caplog.at_level(logging.DEBUG, logger='search.po_watcher'):
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            errors[0] = 'another configuration error'
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+        records = [r for r in caplog.records if r.name == 'search.po_watcher']
+>       assert [(r.levelno, r.getMessage(), r.exc_info) for r in records] == [
+            (logging.WARNING, '[POWatcher] cannot resolve the build configuration: no configuration', None),
+            (logging.WARNING, '[POWatcher] cannot resolve the build configuration: another configuration error', None)]
+E       AssertionError: assert [] == [(30, '[POWat...error', None)]
+E         
+E         Right contains 2 more items, first extra item: (30, '[POWatcher] cannot resolve the build configuration: no configuration', None)
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:189: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  sphinx.search.po_watcher:logging.py:138 [POWatcher] cannot resolve the build configuration: no configuration
+WARNING  sphinx.search.po_watcher:logging.py:138 [POWatcher] cannot resolve the build configuration: another configuration error
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unreadable_catalogue_as_a_warning_with_its_traceback
+FAILED tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback
+2 failed in 0.55s
+
+== NC9 po_watcher: configuration failure at DEBUG
+167c167
+<                     _logger.warning("[POWatcher] cannot resolve the build configuration: %s", exc)
+---
+>                     _logger.debug("[POWatcher] cannot resolve the build configuration: %s", exc)
+run: pytest tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3426/test_po_watcher_reports_an_unr0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x109c25160>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x109b76190>
+
+    def test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback(tmp_path, caplog,
+                                                                                                  monkeypatch):
+        """One save resolves up to twice (``_poll``, then ``_rebuild_html``): an unchanged error is reported once."""
+        errors = ['no configuration']
+    
+        class _Failing:
+            @staticmethod
+            def from_environment(environ, root):
+                raise po_watcher._BuildConfigError(errors[0])
+    
+        monkeypatch.setattr(po_watcher, '_BuildConfig', _Failing)
+        monkeypatch.setattr(po_watcher, '_HAS_BUILD_CONFIG', True)
+        monkeypatch.setattr(po_watcher, '_CONFIG_FAILURES', {})
+        with caplog.at_level(logging.DEBUG, logger='search.po_watcher'):
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            errors[0] = 'another configuration error'
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+        records = [r for r in caplog.records if r.name == 'search.po_watcher']
+>       assert [(r.levelno, r.getMessage(), r.exc_info) for r in records] == [
+            (logging.WARNING, '[POWatcher] cannot resolve the build configuration: no configuration', None),
+            (logging.WARNING, '[POWatcher] cannot resolve the build configuration: another configuration error', None)]
+E       AssertionError: assert [(10, '[POWat...error', None)] == [(30, '[POWat...error', None)]
+E         
+E         At index 0 diff: (10, '[POWatcher] cannot resolve the build configuration: no configuration', None) != (30, '[POWatcher] cannot resolve the build configuration: no configuration', None)
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:189: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    search.po_watcher:po_watcher.py:167 [POWatcher] cannot resolve the build configuration: no configuration
+DEBUG    search.po_watcher:po_watcher.py:167 [POWatcher] cannot resolve the build configuration: another configuration error
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback
+1 failed in 0.53s
+
+== NC10 index_loader: a missing index at WARNING (S1: -W hazard in a Sphinx-side module)
+193c193
+<         _logger.info("Search index not found for lang=%s (run make search-index)", lang)
+---
+>         _logger.warning("Search index not found for lang=%s (run make search-index)", lang)
+run: pytest tests/test_logging_cli_and_search.py::test_index_loader_reports_a_missing_index_at_info
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_index_loader_reports_a_missing_index_at_info _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3427/test_index_loader_reports_a_mi0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x107b95160>
+
+    def test_index_loader_reports_a_missing_index_at_info(tmp_path, caplog):
+        with caplog.at_level(logging.DEBUG, logger='sphinx.search.index_loader'):
+            index_loader.prewarm(tmp_path, 'xx')
+        records = [r for r in caplog.records if r.name == 'sphinx.search.index_loader']
+>       assert [(r.levelno, r.msg % r.args) for r in records] == [
+            (logging.INFO, 'Search index not found for lang=xx (run make search-index)')]
+E       AssertionError: assert [(30, 'Search...arch-index)')] == [(20, 'Search...arch-index)')]
+E         
+E         At index 0 diff: (30, 'Search index not found for lang=xx (run make search-index)') != (20, 'Search index not found for lang=xx (run make search-index)')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:198: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  sphinx.search.index_loader:logging.py:138 Search index not found for lang=xx (run make search-index)
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_index_loader_reports_a_missing_index_at_info
+1 failed in 0.57s
+
+== NC11 index_loader: a missing index at DEBUG
+193c193
+<         _logger.info("Search index not found for lang=%s (run make search-index)", lang)
+---
+>         _logger.debug("Search index not found for lang=%s (run make search-index)", lang)
+run: pytest tests/test_logging_cli_and_search.py::test_index_loader_reports_a_missing_index_at_info
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_index_loader_reports_a_missing_index_at_info _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3428/test_index_loader_reports_a_mi0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10b93d160>
+
+    def test_index_loader_reports_a_missing_index_at_info(tmp_path, caplog):
+        with caplog.at_level(logging.DEBUG, logger='sphinx.search.index_loader'):
+            index_loader.prewarm(tmp_path, 'xx')
+        records = [r for r in caplog.records if r.name == 'sphinx.search.index_loader']
+>       assert [(r.levelno, r.msg % r.args) for r in records] == [
+            (logging.INFO, 'Search index not found for lang=xx (run make search-index)')]
+E       AssertionError: assert [(10, 'Search...arch-index)')] == [(20, 'Search...arch-index)')]
+E         
+E         At index 0 diff: (10, 'Search index not found for lang=xx (run make search-index)') != (20, 'Search index not found for lang=xx (run make search-index)')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:198: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    sphinx.search.index_loader:logging.py:138 Search index not found for lang=xx (run make search-index)
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_index_loader_reports_a_missing_index_at_info
+1 failed in 0.48s
+
+== NC12 the po_watcher shim restored (retired symbol)
+86a87,90
+> 
+> 
+> def debug_log(message, *args):
+>     _logger.debug(message, *args)
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests
+..........F...F                                                          [100%]
+=================================== FAILURES ===================================
+___________________ ArchitectureTests.test_h_retired_symbols ___________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>
+
+    def test_h_retired_symbols(self):
+>       self._assert_clean('retired_symbols')
+
+tests/architecture/test_architecture.py:1669: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1636: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ['Retired symbol debug_log (tools/search/p[60 chars]ain']
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   'Retired symbol debug_log (tools/search/po_watcher.py:89): it was retired; do not define or use it again'
+E   
+E   - []
+E   + ['Retired symbol debug_log (tools/search/po_watcher.py:89): it was retired; do '
+E   +  'not define or use it again'] : Retired symbol debug_log (tools/search/po_watcher.py:89): it was retired; do not define or use it again
+_____________________ ArchitectureTests.test_runs_quickly ______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_runs_quickly>
+
+    def test_runs_quickly(self):
+>       self.assertLess(self.elapsed, TIME_LIMIT_SECONDS)
+E       AssertionError: 5.764962750021368 not less than 5.0
+
+tests/architecture/test_architecture.py:1639: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_runs_quickly
+2 failed, 13 passed in 6.52s
+
+== NC13 a retired-list entry dropped below the floor
+463c463
+<         'search.index_builder', 'search.index_loader', 'search.po_watcher', T + 'po_shortcuts')},
+---
+>         'search.index_builder', 'search.index_loader', 'search.po_watcher')},
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests
+..........F...F                                                          [100%]
+=================================== FAILURES ===================================
+___________________ ArchitectureTests.test_h_retired_symbols ___________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>
+
+    def test_h_retired_symbols(self):
+>       self._assert_clean('retired_symbols')
+
+tests/architecture/test_architecture.py:1669: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1636: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ["RETIRED_SYMBOLS has 50 entries, fewer th[70 chars]val"]
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   "RETIRED_SYMBOLS has 50 entries, fewer than its floor 51: letting a retired symbol back needs the owner's approval"
+E   
+E   - []
+E   + ['RETIRED_SYMBOLS has 50 entries, fewer than its floor 51: letting a retired '
+E   +  "symbol back needs the owner's approval"] : RETIRED_SYMBOLS has 50 entries, fewer than its floor 51: letting a retired symbol back needs the owner's approval
+_____________________ ArchitectureTests.test_runs_quickly ______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_runs_quickly>
+
+    def test_runs_quickly(self):
+>       self.assertLess(self.elapsed, TIME_LIMIT_SECONDS)
+E       AssertionError: 5.664523791987449 not less than 5.0
+
+tests/architecture/test_architecture.py:1639: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_runs_quickly
+2 failed, 13 passed in 6.51s
+
+== NC14 a stale config exception re-added
+536c536
+< LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
+---
+> LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {T + "po_shortcuts::" + MAIN_BLOCK: Entry(T + "po_shortcuts", "C5", "x")}
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests
+...........F.FF                                                          [100%]
+=================================== FAILURES ===================================
+_______________________ ArchitectureTests.test_i_logging _______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_i_logging>
+
+    def test_i_logging(self):
+>       self._assert_clean('logging')
+
+tests/architecture/test_architecture.py:1672: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1636: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ["LOGGING_CONFIG_EXCEPTIONS entry 'transla[53 chars] it"]
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   "LOGGING_CONFIG_EXCEPTIONS entry 'translations.po_shortcuts::<main>' no longer matches: delete it"
+E   
+E   - []
+E   + ["LOGGING_CONFIG_EXCEPTIONS entry 'translations.po_shortcuts::<main>' no "
+E   +  'longer matches: delete it'] : LOGGING_CONFIG_EXCEPTIONS entry 'translations.po_shortcuts::<main>' no longer matches: delete it
+__________________ ArchitectureTests.test_no_collection_grows __________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_no_collection_grows>
+
+    def test_no_collection_grows(self):
+        """CEILINGS pins each size: lower it when an entry goes; raising it is a visible, reasoned edit."""
+        for name, ceiling in CEILINGS.items():
+>           self.assertLessEqual(len(globals()[name]), ceiling, name)
+E           AssertionError: 1 not less than or equal to 0 : LOGGING_CONFIG_EXCEPTIONS
+
+tests/architecture/test_architecture.py:1696: AssertionError
+_____________________ ArchitectureTests.test_runs_quickly ______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_runs_quickly>
+
+    def test_runs_quickly(self):
+>       self.assertLess(self.elapsed, TIME_LIMIT_SECONDS)
+E       AssertionError: 5.753735417034477 not less than 5.0
+
+tests/architecture/test_architecture.py:1639: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_no_collection_grows
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_runs_quickly
+3 failed, 12 passed in 6.59s
+
+== NC15 review N3: the root level not restored
+50d49
+<     root.setLevel(saved['root_level'])
+run: pytest tests/test_logging_isolation.py
+F...                                                                     [100%]
+=================================== FAILURES ===================================
+_______ test_an_entry_point_configuration_and_a_sphinx_setup_are_undone ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1079c62c0>
+
+    def test_an_entry_point_configuration_and_a_sphinx_setup_are_undone(monkeypatch):
+        monkeypatch.setenv('BF_VERBOSE', '1')
+        names = ('sphinx', 'search', 'sphinx.search', 'translations', 'sphinx.common')
+        before = {name: _state(name) for name in names}
+        root = logging.getLogger()
+        root_before = (root.level, list(root.handlers))
+        saved = logging_isolation.snapshot()
+    
+        root_handlers, root.handlers[:] = list(root.handlers), []   # no handler: the owner installs its own
+        try:
+            configure_process_logging()
+            owned = [h for h in root.handlers if is_process_handler(h)]
+        finally:
+            root.handlers[:] = root_handlers + owned
+        sphinx_logging.setup(_App(), io.StringIO(), io.StringIO())
+        logging.getLogger('sphinx').addFilter(logging.Filter('planted'))
+        logging.getLogger('sphinx.common').disabled = True
+        root.setLevel(logging.ERROR if root.level != logging.ERROR else logging.CRITICAL)   # review N3: root level too
+        changed = {name: _state(name) for name in names}
+        assert owned and all(changed[name] != before[name] for name in ('sphinx', 'search', 'sphinx.search'))
+        assert root.level != root_before[0]
+    
+        logging_isolation.restore(saved)
+        assert {name: _state(name) for name in names} == before
+>       assert (root.level, list(root.handlers)) == root_before
+E       assert (40, [<_LiveL...er (NOTSET)>]) == (30, [<_LiveL...er (NOTSET)>])
+E         
+E         At index 0 diff: 40 != 30
+E         Use -v to get more diff
+
+tests/test_logging_isolation.py:56: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_isolation.py::test_an_entry_point_configuration_and_a_sphinx_setup_are_undone
+1 failed, 3 passed in 0.44s
+
+== NC16 review N4: is_process_handler recognises nothing
+53c53
+<     return bool(getattr(handler, _OWNED, False))
+---
+>     return False
+run: pytest tests/test_logging_isolation.py tests/test_logging_setup.py::test_a_second_call_changes_nothing
+F...F                                                                    [100%]
+=================================== FAILURES ===================================
+_______ test_an_entry_point_configuration_and_a_sphinx_setup_are_undone ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10c16a520>
+
+    def test_an_entry_point_configuration_and_a_sphinx_setup_are_undone(monkeypatch):
+        monkeypatch.setenv('BF_VERBOSE', '1')
+        names = ('sphinx', 'search', 'sphinx.search', 'translations', 'sphinx.common')
+        before = {name: _state(name) for name in names}
+        root = logging.getLogger()
+        root_before = (root.level, list(root.handlers))
+        saved = logging_isolation.snapshot()
+    
+        root_handlers, root.handlers[:] = list(root.handlers), []   # no handler: the owner installs its own
+        try:
+            configure_process_logging()
+            owned = [h for h in root.handlers if is_process_handler(h)]
+        finally:
+            root.handlers[:] = root_handlers + owned
+        sphinx_logging.setup(_App(), io.StringIO(), io.StringIO())
+        logging.getLogger('sphinx').addFilter(logging.Filter('planted'))
+        logging.getLogger('sphinx.common').disabled = True
+        root.setLevel(logging.ERROR if root.level != logging.ERROR else logging.CRITICAL)   # review N3: root level too
+        changed = {name: _state(name) for name in names}
+>       assert owned and all(changed[name] != before[name] for name in ('sphinx', 'search', 'sphinx.search'))
+E       assert ([])
+
+tests/test_logging_isolation.py:51: AssertionError
+______________________ test_a_second_call_changes_nothing ______________________
+
+    def test_a_second_call_changes_nothing():
+        result = _run("""
+            import os
+            from common.process_logging import configure_process_logging
+            configure_process_logging()
+            os.environ["BF_VERBOSE"] = "1"
+            configure_process_logging()
+            assert len(logging.getLogger().handlers) == 1, logging.getLogger().handlers
+            logging.getLogger("search.probe").debug("hidden")
+            logging.getLogger("search.probe").info("shown once")
+        """)
+        assert result.returncode == 0, result.stderr
+>       assert [r["text"] for r in _records(result.stderr)] == ["shown once"]
+E       AssertionError: assert ['hidden', 'shown once'] == ['shown once']
+E         
+E         At index 0 diff: 'hidden' != 'shown once'
+E         Left contains one more item: 'shown once'
+E         Use -v to get more diff
+
+tests/test_logging_setup.py:107: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_isolation.py::test_an_entry_point_configuration_and_a_sphinx_setup_are_undone
+FAILED tests/test_logging_setup.py::test_a_second_call_changes_nothing - Asse...
+2 failed, 3 passed in 0.52s
+
+== NC17 review S1: the update_po tools-path bootstrap removed (mutant R3)
+21c21
+<     sys.path.insert(0, _TOOLS_DIR)
+---
+>     pass
+run: pytest tests/test_logging_cli_and_search.py::test_update_po_configures_its_process_before_main
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_update_po_configures_its_process_before_main _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3434/test_update_po_configures_its_0')
+
+    def test_update_po_configures_its_process_before_main(tmp_path):
+        """``main()`` needs sphinx-intl and Git in the real checkout, so the ``__main__`` block runs with ``main``
+        replaced by a probe of the logging state it leaves."""
+        script = TOOLS / 'translations' / 'update_po.py'
+        source = script.read_text(encoding='utf-8')
+        call = '\n    main()\n'
+        assert source.count(call) == 1
+        probe = ('\n    import logging as _l\n'
+                 '    from common.process_logging import is_process_handler\n'
+                 '    _owned = [h for h in _l.getLogger().handlers if is_process_handler(h)]\n'
+                 '    assert len(_owned) == 1, _l.getLogger().handlers\n'
+                 '    _logger.info("probe info")\n'
+                 '    _logger.debug("probe debug")\n')
+        code = (f'import sys\nsys.argv = [{str(script)!r}]\n__file__ = {str(script)!r}\n'
+                f'exec(compile({source.replace(call, probe)!r}, __file__, "exec"))\n')
+        result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=tmp_path,
+                                timeout=TIMEOUT_SECONDS, env=_env(None), check=False)
+>       assert result.returncode == 0, result.stderr
+E       AssertionError: Traceback (most recent call last):
+E           File "<string>", line 4, in <module>
+E             exec(compile('#!/usr/bin/env python3\n# Apache License, Version 2.0\n\n# This script is to reduce tedious steps involved when updating PO files\n# for multiple languages.\n# It looks more complex then it really is, since we do multi-processing\n# to update the PO files, to save some time.\n\nimport os\nimport sys\nimport shutil\nimport subprocess\nimport multiprocessing\nfrom shlex import quote, split as shlex_split\nimport re\nimport logging\n\n# The tools directory, for the project\'s logging owner (common.process_logging).\n_TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\nif _TOOLS_DIR not in sys.path:\n    pass\n\nfrom common.process_logging import configure_process_logging  # noqa: E402\n\n# Output goes through the logging module rather than print(), with a plain\n# stdlib logger: this script never runs inside Sphinx. __main__ configures the\n# process through the project\'s logging owner (common.process_logging).\n_logger = logging.getLogger(__name__)\n\n\nVERBOSE = False\nUSE_MULTI_PROCESS = True\n\n# Fallback if manual/conf.py cannot be read or omits the setting (see\n# read_sphinx_intl_command); mirrors the conf.py default.\nSPHINX_INTL_COMMAND_DEFAULT = "sphinx-intl"\n\n# Regex scraping `sphinx_intl_command = "..."` out of manual/conf.py.  Same\n# shape as smart_mo_compile.ConfPattern\'s conf.py scrapers: an anchored\n# assignment whose quoted value is captured in the named group `value`.\nSPHINX_INTL_COMMAND_RE = r\'^sphinx_intl_command\\s*=\\s*["\\\'](?P<value>[^"\\\']+)["\\\']\'\n\n\ndef read_sphinx_intl_command(conf_py_path):\n    """Return the sphinx-intl invocation as an argv list, read from conf.py.\n\n    The command name lives in manual/conf.py (``sphinx_intl_command``) so a\n    rename — or a switch to the interpreter-pinned ``"python -m sphinx_intl"``\n    form — is a one-line edit there rather than three literals here. Scraped by\n    regex (not import) so Sphinx-only globals in conf.py are never evaluated,\n    matching how smart_mo_compile.py reads the same file. Falls back to\n    :data:`SPHINX_INTL_COMMAND_DEFAULT` when the file or setting is absent.\n    """\n    command = SPHINX_INTL_COMMAND_DEFAULT\n    try:\n        text = open(conf_py_path, encoding="utf-8").read()\n    except OSError:\n        text = ""\n    m = re.search(SPHINX_INTL_COMMAND_RE, text, re.MULTILINE)\n    if m:\n        command = m.group("value")\n    # shlex so multi-word forms like "python -m sphinx_intl" split correctly.\n    return shlex_split(command)\n\n\ndef run_git(args, with_output=False):\n    cmd = ["git", *args]\n    if VERBOSE:\n        _logger.debug(">>>  %s", cmd)\n\n    if not with_output:\n        subprocess.check_call(\n            cmd,\n        )\n    else:\n        return subprocess.check_output(\n            cmd,\n        )\n\n\ndef run_multiprocess__single(arg_list):\n    return_codes = [None] * len(arg_list)\n    # Single process.\n    for args_index, args in enumerate(arg_list):\n        proc = subprocess.Popen([*SPHINX_INTL_CMD, *args])\n        proc.wait()\n        return_codes[args_index] = proc.returncode\n\n    return return_codes\n\n\ndef run_multiprocess__multi(arg_list, job_total=1):\n    return_codes = [None] * len(arg_list)\n\n    # Real multi-processing.\n    import time\n    processes = []\n\n    def processes_clear_finished():\n        for proc_index in reversed(range(len(processes))):\n            proc_cmd_index, proc = processes[proc_index]\n            if proc.poll() is not None:\n                del processes[proc_index]\n                return_codes[proc_cmd_index] = proc.returncode\n\n    for args_index, args in enumerate(arg_list):\n        while True:\n            processes_clear_finished()\n            if len(processes) <= job_total:\n                break\n            else:\n                time.sleep(0.1)\n\n        sys.stdout.flush()\n        sys.stderr.flush()\n\n        processes.append(\n            (args_index, subprocess.Popen([*SPHINX_INTL_CMD, *args])))\n\n    while processes:\n        processes_clear_finished()\n        time.sleep(0.1)\n\n    return return_codes\n\n\ndef run_multiprocess(arg_list, job_total=1):\n    if job_total <= 1:\n        return run_multiprocess__single(arg_list)\n    else:\n        return run_multiprocess__multi(arg_list, job_total)\n\n\n# -----------------------------------------------------------------------------\n# Setup Global State\n\n\nif USE_MULTI_PROCESS:\n    CPU_COUNT = multiprocessing.cpu_count()\nelse:\n    CPU_COUNT = 1\n\n# --- Environment, directory, and filename literals (declared once) ---\nLANG_ENV_VAR = "LANG"              # env var Python/gettext read for the locale\nUTF8_LOCALE = "en_US.UTF-8"        # value forced into LANG so output is utf-8\nPARENT_DIR = os.pardir             # ".." — portable parent-directory marker\nBUILD_SUBDIR = "build"             # top-level build output directory\nGETTEXT_SUBDIR = "gettext"         # \'make gettext\' .pot output under build/\nLOCALE_SUBDIR = "locale"           # per-language .po tree at the repo root\nMANUAL_SUBDIR = "manual"           # RST source root (holds conf.py)\nCONF_PY_FILENAME = "conf.py"       # Sphinx config scraped for settings\nPOT_FILENAME = "blender_manual.pot"  # gettext template merged into each .po\n\n# Python needs utf-8.\nos.environ[LANG_ENV_VAR] = UTF8_LOCALE\n\n# Ensure we\'re in the repo\'s base:\nROOT_DIR = os.path.normpath(os.path.join(\n    os.path.abspath(os.path.dirname(__file__)), PARENT_DIR, PARENT_DIR))\nos.chdir(ROOT_DIR)\nLOCALE_BUILD_DIR = os.path.join(ROOT_DIR, BUILD_SUBDIR, GETTEXT_SUBDIR)\n\nLOCALE_DIR = os.path.join(ROOT_DIR, LOCALE_SUBDIR)\n\nPOT_FILE = os.path.join(LOCALE_DIR, POT_FILENAME)\n\n# sphinx-intl invocation as an argv list, sourced from manual/conf.py so the\n# tool name is declared in one place (see read_sphinx_intl_command).\nSPHINX_INTL_CMD = read_sphinx_intl_command(\n    os.path.join(ROOT_DIR, MANUAL_SUBDIR, CONF_PY_FILENAME))\n\n\n# -----------------------------------------------------------------------------\n# Main Function\n\ndef main():\n\n    # ---------------------\n    # Update the Locale Dir\n    status = run_git(["-C", LOCALE_DIR, "status"], True)\n\n    if b"nothing to commit, working tree clean" not in status:\n        sys.exit(\n            "Locale directory has uncommitted changes, please stash or comment them")\n\n    run_git(["-C", LOCALE_DIR, "pull", "--rebase"])\n\n    # ---------------\n    # Create PO Files\n\n    if os.path.exists(LOCALE_BUILD_DIR):\n        shutil.rmtree(LOCALE_BUILD_DIR)\n\n    # Same as \'make gettext\'.\n    subprocess.check_call([\n        "sphinx-build",\n        "-t", "builder_html",\n        "-b", "gettext",\n        "-j", str(CPU_COUNT),\n        # Source.\n        MANUAL_SUBDIR,\n        # Destination.\n        LOCALE_BUILD_DIR,\n    ])\n\n    # -------------\n    # Copy POT File\n\n    shutil.copy(os.path.join(LOCALE_BUILD_DIR,\n                POT_FILENAME), LOCALE_DIR)\n\n    # ---------------\n    # Update PO Files\n    #\n    # Note, this can be slow so (multi-process).\n\n    po_lang_all = []\n    for po_lang in os.listdir(LOCALE_DIR):\n        if (not po_lang.startswith((".", "_")) and\n                os.path.isdir(os.path.join(LOCALE_DIR, po_lang))):\n            po_lang_all.append(po_lang)\n    # Only for reproducible execution.\n    po_lang_all.sort()\n\n    sphinx_intl_arg_list = []\n    for po_lang in po_lang_all:\n        sphinx_intl_arg_list.append([\n            "--config=" + os.path.join(MANUAL_SUBDIR, CONF_PY_FILENAME),\n            "update",\n            "--pot-dir=" + LOCALE_BUILD_DIR,\n            "--language=" + po_lang,\n        ])\n\n    sphinx_intl_return_codes = run_multiprocess(\n        sphinx_intl_arg_list,\n        job_total=CPU_COUNT,\n    )\n\n    if set(sphinx_intl_return_codes) - {0}:\n        _logger.warning("Warning, the following commands returned non-zero exit codes:")\n        for returncode, arg in zip(sphinx_intl_return_codes, sphinx_intl_arg_list):\n            if returncode != 0:\n                _logger.warning(\n                    "returncode: %s from command: %s %s",\n                    returncode, " ".join(SPHINX_INTL_CMD), arg,\n                )\n        _logger.warning("Some manual corrections might need to be done.")\n    del sphinx_intl_return_codes, sphinx_intl_arg_list\n\n    # ---------------------\n    # Print Commit Messages\n    #\n    # Use space prefix as shell\'s (bash/zsh/fish) uses this as a hint not to store in the users history.\n    revision = run_git(["-C", ROOT_DIR, "rev-parse",\n                       "--short", "HEAD"], True).decode(\'utf8\').strip()\n    revision = revision if revision else "Unknown"\n    _logger.info("\\nPo files updated, commit files using the following commands:")\n    _logger.info("cd locale")\n    _logger.info("git add -A")\n    _logger.info("git commit -m \\"Update po-files (%s)\\"", revision)\n\n\nif __name__ == "__main__":\n    configure_process_logging()\n    import logging as _l\n    from common.process_logging import is_process_handler\n    _owned = [h for h in _l.getLogger().handlers if is_process_handler(h)]\n    assert len(_owned) == 1, _l.getLogger().handlers\n    _logger.info("probe info")\n    _logger.debug("probe debug")\n', __file__, "exec"))
+E             ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3c2nc/tools/translations/update_po.py", line 23, in <module>
+E             from common.process_logging import configure_process_logging  # noqa: E402
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'common'
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', 'import sys\nsys.argv = [\'/pr...\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named \'common\'\n').returncode
+
+tests/test_logging_cli_and_search.py:131: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_update_po_configures_its_process_before_main
+1 failed in 0.47s
+
+== NC18 review S2: the configuration failure reported on every resolution
+165c165
+<                 if _CONFIG_FAILURES.get(project_root) != str(exc):
+---
+>                 if True:
+run: pytest tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3435/test_po_watcher_reports_an_unr0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10a2dd160>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a226190>
+
+    def test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback(tmp_path, caplog,
+                                                                                                  monkeypatch):
+        """One save resolves up to twice (``_poll``, then ``_rebuild_html``): an unchanged error is reported once."""
+        errors = ['no configuration']
+    
+        class _Failing:
+            @staticmethod
+            def from_environment(environ, root):
+                raise po_watcher._BuildConfigError(errors[0])
+    
+        monkeypatch.setattr(po_watcher, '_BuildConfig', _Failing)
+        monkeypatch.setattr(po_watcher, '_HAS_BUILD_CONFIG', True)
+        monkeypatch.setattr(po_watcher, '_CONFIG_FAILURES', {})
+        with caplog.at_level(logging.DEBUG, logger='search.po_watcher'):
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            errors[0] = 'another configuration error'
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+        records = [r for r in caplog.records if r.name == 'search.po_watcher']
+>       assert [(r.levelno, r.getMessage(), r.exc_info) for r in records] == [
+            (logging.WARNING, '[POWatcher] cannot resolve the build configuration: no configuration', None),
+            (logging.WARNING, '[POWatcher] cannot resolve the build configuration: another configuration error', None)]
+E       AssertionError: assert [(30, '[POWat...error', None)] == [(30, '[POWat...error', None)]
+E         
+E         At index 1 diff: (30, '[POWatcher] cannot resolve the build configuration: no configuration', None) != (30, '[POWatcher] cannot resolve the build configuration: another configuration error', None)
+E         Left contains 2 more items, first extra item: (30, '[POWatcher] cannot resolve the build configuration: another configuration error', None)
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:189: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  search.po_watcher:po_watcher.py:167 [POWatcher] cannot resolve the build configuration: no configuration
+WARNING  search.po_watcher:po_watcher.py:167 [POWatcher] cannot resolve the build configuration: no configuration
+WARNING  search.po_watcher:po_watcher.py:167 [POWatcher] cannot resolve the build configuration: another configuration error
+WARNING  search.po_watcher:po_watcher.py:167 [POWatcher] cannot resolve the build configuration: another configuration error
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback
+1 failed in 0.46s
+
+== NC19 review S2: the configuration failure with its traceback again
+167c167
+<                     _logger.warning("[POWatcher] cannot resolve the build configuration: %s", exc)
+---
+>                     _logger.warning("[POWatcher] cannot resolve the build configuration: %s", exc, exc_info=exc)
+run: pytest tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3436/test_po_watcher_reports_an_unr0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10b655160>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b5aa190>
+
+    def test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback(tmp_path, caplog,
+                                                                                                  monkeypatch):
+        """One save resolves up to twice (``_poll``, then ``_rebuild_html``): an unchanged error is reported once."""
+        errors = ['no configuration']
+    
+        class _Failing:
+            @staticmethod
+            def from_environment(environ, root):
+                raise po_watcher._BuildConfigError(errors[0])
+    
+        monkeypatch.setattr(po_watcher, '_BuildConfig', _Failing)
+        monkeypatch.setattr(po_watcher, '_HAS_BUILD_CONFIG', True)
+        monkeypatch.setattr(po_watcher, '_CONFIG_FAILURES', {})
+        with caplog.at_level(logging.DEBUG, logger='search.po_watcher'):
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            errors[0] = 'another configuration error'
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+            assert po_watcher._config_for(tmp_path, 'xx') is None
+        records = [r for r in caplog.records if r.name == 'search.po_watcher']
+>       assert [(r.levelno, r.getMessage(), r.exc_info) for r in records] == [
+            (logging.WARNING, '[POWatcher] cannot resolve the build configuration: no configuration', None),
+            (logging.WARNING, '[POWatcher] cannot resolve the build configuration: another configuration error', None)]
+E       AssertionError: assert [(30, '[POWat...x10b27a300>))] == [(30, '[POWat...error', None)]
+E         
+E         At index 0 diff: (30, '[POWatcher] cannot resolve the build configuration: no configuration', (<class 'common.build_config.BuildConfigError'>, BuildConfigError('no configuration'), <traceback object at 0x10b5eaf80>)) != (30, '[POWatcher] cannot resolve the build configuration: no configuration', None)
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:189: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  search.po_watcher:po_watcher.py:167 [POWatcher] cannot resolve the build configuration: no configuration
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3c2nc/tools/search/po_watcher.py", line 163, in _config_for
+    cfg = _BuildConfig.from_environment(os.environ, project_root)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3c2nc/tests/test_logging_cli_and_search.py", line 177, in from_environment
+    raise po_watcher._BuildConfigError(errors[0])
+common.build_config.BuildConfigError: no configuration
+WARNING  search.po_watcher:po_watcher.py:167 [POWatcher] cannot resolve the build configuration: another configuration error
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3c2nc/tools/search/po_watcher.py", line 163, in _config_for
+    cfg = _BuildConfig.from_environment(os.environ, project_root)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3c2nc/tests/test_logging_cli_and_search.py", line 177, in from_environment
+    raise po_watcher._BuildConfigError(errors[0])
+common.build_config.BuildConfigError: another configuration error
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_watcher_reports_an_unresolvable_configuration_once_per_change_without_a_traceback
+1 failed in 0.30s
+
+== NC20 review N2: a missing RST root at DEBUG (mutant R1)
+568c568
+<         _logger.error("RST root not found: %s", rst_root)
+---
+>         _logger.debug("RST root not found: %s", rst_root)
+run: pytest tests/test_logging_cli_and_search.py::test_index_builder_cli_reports_a_missing_input_as_an_error
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_index_builder_cli_reports_a_missing_input_as_an_error __________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3437/test_index_builder_cli_reports0')
+
+    def test_index_builder_cli_reports_a_missing_input_as_an_error(tmp_path):
+        result = subprocess.run(
+            [sys.executable, str(TOOLS / 'search' / 'index_builder.py'), '--po', str(tmp_path / 'missing.po'),
+             '--rst', str(tmp_path), '--build', str(tmp_path / 'build'), '--lang', 'xx'],
+            capture_output=True, text=True, timeout=TIMEOUT_SECONDS, env=_env(None), check=False)
+        assert result.returncode == 1, result.stderr
+        assert _records(result.stderr) == [('ERROR', 'sphinx.__main__', f'PO file not found: {tmp_path / "missing.po"}')]
+        po = tmp_path / 'present.po'
+        po.write_text(_PO, encoding='utf-8')
+        missing_rst = tmp_path / 'no-rst'
+        result = subprocess.run(
+            [sys.executable, str(TOOLS / 'search' / 'index_builder.py'), '--po', str(po), '--rst', str(missing_rst),
+             '--build', str(tmp_path / 'build'), '--lang', 'xx'],
+            capture_output=True, text=True, timeout=TIMEOUT_SECONDS, env=_env(None), check=False)
+        assert result.returncode == 1, result.stderr
+>       assert _records(result.stderr) == [('ERROR', 'sphinx.__main__', f'RST root not found: {missing_rst}')]
+E       AssertionError: assert [] == [('ERROR', 's...rts0/no-rst')]
+E         
+E         Right contains one more item: ('ERROR', 'sphinx.__main__', 'RST root not found: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3437/test_index_builder_cli_reports0/no-rst')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:150: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_index_builder_cli_reports_a_missing_input_as_an_error
+1 failed in 0.64s
+
+== NC21 review N2: an undecodable table at DEBUG (mutant R2)
+124c124
+<         _logger.error("%s: cannot decode data file: %s", TABLE_FILE, err)
+---
+>         _logger.debug("%s: cannot decode data file: %s", TABLE_FILE, err)
+run: pytest tests/test_logging_cli_and_search.py::test_po_shortcuts_failures_are_errors
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________ test_po_shortcuts_failures_are_errors _____________________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3438/test_po_shortcuts_failures_are0')
+
+    def test_po_shortcuts_failures_are_errors(tmp_path):
+        script = _shortcuts_tree(tmp_path)
+        usage = _shortcuts(script)
+        assert usage.returncode == 2
+        assert [(level, text.split()[0]) for level, _, text in _records(usage.stderr)] == [('ERROR', 'Usage:')]
+        missing = _shortcuts(script, 'zz')
+        assert missing.returncode == 0
+        assert _records(missing.stderr) == [('ERROR', '__main__', 'Language folder not found: zz')]
+        (tmp_path / 'locale' / 'zz').mkdir()
+        no_table = _shortcuts(script, 'zz')
+        assert [(level, text) for level, _, text in _records(no_table.stderr)] == [
+            ('ERROR', f'{script.parent / "po_shortcuts_tables.json"}: table not found')]
+        table = script.parent / 'po_shortcuts_tables.json'
+        table.write_text('{not json', encoding='utf-8')
+        undecodable = _shortcuts(script, 'xx')
+>       assert [(level, text.split(': cannot decode data file: ')[0]) for level, _, text in
+                _records(undecodable.stderr)] == [('ERROR', str(table))], undecodable.stderr
+E       AssertionError: 
+E       assert [] == [('ERROR', '/...tables.json')]
+E         
+E         Right contains one more item: ('ERROR', '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3438/test_po_shortcuts_failures_are0/tools/translations/po_shortcuts_tables.json')
+E         Use -v to get more diff
+
+tests/test_logging_cli_and_search.py:110: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_logging_cli_and_search.py::test_po_shortcuts_failures_are_errors
+1 failed in 0.96s
+
+All mutations reverted (l3c2nc equals l3c2 on every changed file).

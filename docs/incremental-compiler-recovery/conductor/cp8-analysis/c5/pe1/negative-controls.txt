@@ -1,0 +1,19 @@
+== N1: no 'pid <= 0' guard
+1
+FAILED tests/test_common_scratch.py::test_an_id_of_zero_or_below_counts_as_running[-2000000000]
+1 failed, 42 passed in 7.51s
+== N2: OverflowError not caught
+FAILED tests/test_common_scratch.py::test_an_id_too_large_for_kill_counts_as_running[2147483648]
+FAILED tests/test_common_scratch.py::test_an_id_too_large_for_kill_counts_as_running[9223372036854775808]
+FAILED tests/test_common_scratch.py::test_an_id_too_large_for_kill_counts_as_running[1000000000000000000000000000000]
+FAILED tests/translations/test_prewarmed_sphinx.py::test_a_stale_english_edit_stage_is_removed_and_nothing_else
+FAILED tests/translations/test_environment_git_abandoned.py::test_index_copies_of_dead_processes_are_removed_and_others_kept
+5 failed, 38 passed in 7.60s
+== N3: base d8c2bdacb process_exists
+FAILED tests/test_common_scratch.py::test_an_id_of_zero_or_below_counts_as_running[-2000000000]
+FAILED tests/test_common_scratch.py::test_an_id_too_large_for_kill_counts_as_running[2147483648]
+FAILED tests/test_common_scratch.py::test_an_id_too_large_for_kill_counts_as_running[9223372036854775808]
+FAILED tests/test_common_scratch.py::test_an_id_too_large_for_kill_counts_as_running[1000000000000000000000000000000]
+FAILED tests/translations/test_prewarmed_sphinx.py::test_a_stale_english_edit_stage_is_removed_and_nothing_else
+FAILED tests/translations/test_environment_git_abandoned.py::test_index_copies_of_dead_processes_are_removed_and_others_kept
+6 failed, 37 passed in 7.20s

@@ -1,0 +1,47 @@
+CP8 C5 logging L3c: the search and CLI debug_log shims are retired; both CLIs configure through the owner
+
+index_builder, index_loader, po_watcher and po_shortcuts each had a debug_log
+shim that logged every message at DEBUG, so failures were invisible (review
+LOG-1, D1). Their 38 calls now go to the module's own logger at the level each
+message needs. Routine progress stays DEBUG. index_builder's CLI reports a
+missing PO or RST root as an ERROR before it exits 1. index_loader reports a
+missing search index at INFO: visible, and never a -W failure, because the
+module also runs inside Sphinx (L3a ruling S1). po_watcher (serve_docs process,
+a stdlib logger) reports an unreadable catalogue as a WARNING with its
+traceback, and an unresolvable build configuration as a WARNING without one,
+once per change of its text, since one save may resolve twice. po_shortcuts reports its changes
+at INFO and its failures at ERROR, and its per-file scan only under BF_VERBOSE.
+
+update_po and po_shortcuts no longer call basicConfig: their __main__ blocks
+call configure_process_logging() first, so their output takes the process
+format on stderr, INFO by default and DEBUG under BF_VERBOSE.
+LOGGING_CONFIG_EXCEPTIONS is now empty, and both are entry points.
+
+From the L3b review: common.process_logging exposes is_process_handler, so the
+tests no longer import its private marker (N4), and the isolation test now
+changes the root level that it expects to be restored (N3).
+
+The CLI tests run without conftest's PYTHONPATH, as make runs the scripts, so
+update_po's own tools-path bootstrap is tested.
+
+Introduced: the stdlib loggers of po_watcher, po_shortcuts and update_po; the
+  failure levels above; both CLI entry points; is_process_handler;
+  tests/test_logging_cli_and_search.py (8 tests); the module-scoped debug_log
+  retirements (RETIRED_SYMBOLS floor 51); po_watcher's once-per-change
+  configuration report.
+Superseded: the four debug_log shims; the two CLI basicConfig calls and their
+  configuration exceptions; the tests' use of _OWNED.
+Removed: 4 shims (38 calls rewritten), 2 basicConfig calls, _CLI_BASIC_CONFIG,
+  logging_isolation's _is_owned.
+Remains, and why: serve_docs's shim and its 24 calls (logging L3e, built on
+  L3c-1); the watcher's lost tracebacks (L3d); LOG-2 by ruling (b) (L3f).
+  update_po's four commit-instruction lines stay INFO records. index_builder's
+  four print() calls are decided at L3f/L7.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. Added: both CLIs' process
+  logging and update_po's bootstrap, the failure levels, the configuration
+  report's repeat suppression, and the root-level restore.
+Unnecessary complexity or duplication: none. The four shims duplicated one
+  another.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

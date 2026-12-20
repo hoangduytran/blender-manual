@@ -1,0 +1,7 @@
+M	tests/architecture/test_architecture.py
+A	tests/test_logging_cli_and_search.py
+M	tools/search/index_builder.py
+M	tools/search/index_loader.py
+M	tools/search/po_watcher.py
+M	tools/translations/po_shortcuts.py
+M	tools/translations/update_po.py

@@ -1,0 +1,10 @@
+M	tests/architecture/test_architecture.py
+M	tests/logging_isolation.py
+A	tests/test_logging_cli_and_search.py
+M	tests/test_logging_isolation.py
+M	tools/common/process_logging.py
+M	tools/search/index_builder.py
+M	tools/search/index_loader.py
+M	tools/search/po_watcher.py
+M	tools/translations/po_shortcuts.py
+M	tools/translations/update_po.py
