@@ -1,0 +1,56 @@
+CP8 C5 L3: what a killed process leaves is removed by ownership and liveness (F-10, F-11)
+
+Owner 2026-12-20 02:03 §3: one rule for abandoned temporary state, through the existing owners, never by age
+or name alone. Includes the independent review's fixes (L3 B1, S1-S6, N3-N5) and the L3b review's B2,
+whose descriptor plumbing is L3's.
+
+- common.scratch (new): OwnedScratch, a temporary folder whose creator holds an owner-file lock for its life
+  and may pass that descriptor to child processes; discard_abandoned_scratch removes a folder only when it is a
+  private folder of this user, holds a regular owner file, nobody holds that lock, and the folder and its owner
+  file are still the ones it locked; a failed removal is reported and kept, never raised; process_exists, the
+  PID probe; GROUP_OTHER_PERMISSIONS, the one home of the private-mode mask (serving imports it). Moved from
+  serving (Find native snapshots) and prewarmed_sphinx (English edit stages), which now use it.
+- /tmp/manual-view-* leak: a SIGTERM (no handler) or SIGKILL of a synchronized watcher skipped the
+  TemporaryDirectory cleanup; the conductor harnesses kill watchers this way. The folder is now an OwnedScratch,
+  and every run_live start removes abandoned ones. Legacy folders without an owner file are left alone.
+- Session lock in every mode (L3b review B2): every child that works in the root holds the session lock,
+  synchronized or not: run_child's children, the prewarmed translation renderers and the English edit
+  renderers (english_edits.start and EnglishRenderer take pass_fds). With synchronized Find these children and
+  the HTTP server also hold the control folder's owner lock. An unsynchronized HTTP server gets neither: it
+  has no --serving-owner, so an orphan would never exit and would keep every later session out.
+- Private MIHR home: MihrRepository.remove_stale_temporaries (in-session and, now, first at startup retain)
+  also removes refs/**.lock and packed-refs.lock older than GIT_TIMEOUT_SECONDS under the exclusive lock, index
+  copies whose creating process is gone (copies are now named .<lang>.<pid>-*.idx), and .mihr-init-* stages.
+  It is the only remover of temporary packs: collect_unreachable no longer removes young ones. EnvironmentGit.retain
+  removes the language's staging-* refs and the build's .environment-pack-* folders under the exclusive lock (a
+  save holds the shared lock for their whole life). A removal that fails is reported and kept for the next
+  start; it never fails the start.
+- Qualified: SIGINT, SIGTERM, SIGKILL then restart of a synchronized en/vi/fr session on a disposable Reduced
+  Manual; interrupted maintenance (4 kills, 41/41 pins, fsck ok, leftovers removed); concurrent languages;
+  the L3b fix-round rows (an unsynchronized watcher killed alone: its orphaned worker held the session lock).
+  No-op startup retain 22.9 -> 23.6 ms median.
+
+Introduced: common.scratch (OwnedScratch, discard_abandoned_scratch, process_exists, SCRATCH_OWNER,
+  GROUP_OTHER_PERMISSIONS); the extended repository sweeper; EnvironmentGit._discard_abandoned, _language_refs,
+  _pack_edge_folders, STAGING, ENVIRONMENT_PACK_PREFIX, RetentionMetric.ABANDONED_REMOVED; pass_fds on
+  english_edits.start and EnglishRenderer; 32 permanent tests (a real run_live up to its HTTP server's start,
+  synchronized and not, whose real children prove which locks they hold).
+Superseded: serving's owner flock and abandoned-snapshot probe; _stage_owner_alive's os.kill probe; the
+  control socket's TemporaryDirectory; descriptors only with synchronized Find (now the session lock always);
+  MihrRepository.pack_refs's own removal of an old packed-refs.lock (0eede759c): pack_refs now only skips while
+  one is present, and stale_temporaries removes it under the same exclusive-lock and age rule (R49-1);
+  collect_unreachable's removal of every tmp_* pack of any age, and a young one as a reason to repack: the
+  sweeper's age rule is the only one (review S5).
+Removed: NATIVE_SNAPSHOT_OWNER, serving._is_private_to_user and its GROUP_OTHER_PERMISSIONS copy, the flock
+  body of _cleanup_abandoned_snapshots, pack_refs's lock removal block, collect_unreachable's temporary-pack
+  loop and its temporary_files_removed entry, retain's sum of the two counts, EnvironmentGit._pins; LOCKS entries
+  moved from livehtml.serving to common.scratch.
+Remains, and why: _cleanup_abandoned_snapshots (managed-root check) and _stage_owner_alive (name parse) call
+  the shared code; legacy leftovers without ownership proof stay (the owner-approved quarantine moved 142 and
+  skipped 3); the evidence scripts that call the retired _pins stay unchanged as records of runs before L3.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the L1 packed-refs.lock tests and the interrupted-repack test
+  migrated (old removed, young kept, pack_refs skips while present).
+Unnecessary complexity or duplication: none; one liveness mechanism, one process probe, one private-mode mask.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

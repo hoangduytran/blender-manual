@@ -1,0 +1,112 @@
+{
+  "a_killed_after_s": 1.589,
+  "a_after_kill": {
+    "publication": [
+      ".shared-publication-cmugt2bt"
+    ],
+    "shared_tmp": [],
+    "static_tmp": [],
+    "link_staging": [],
+    "actual_static": [],
+    "environment_stages": []
+  },
+  "a_orphans_exit_s": 0.0,
+  "b_killed_after_s": 1.377,
+  "b_after_kill": {
+    "publication": [],
+    "shared_tmp": [],
+    "static_tmp": [],
+    "link_staging": [],
+    "actual_static": [
+      ".actual-static-3_1lx2_i"
+    ],
+    "environment_stages": []
+  },
+  "b_orphans_exit_s": 0.0,
+  "b2_killed_after_s": 0.012,
+  "b2_orphans": {},
+  "b2_scratch_after_kill": [
+    ".actual-static-3_1lx2_i"
+  ],
+  "b2_owner_lock_held_by_orphan": [
+    false
+  ],
+  "b2_owner_lock_free_after_s": [
+    0.0
+  ],
+  "b2_after_orphan_exit": {
+    "publication": [],
+    "shared_tmp": [],
+    "static_tmp": [],
+    "link_staging": [],
+    "actual_static": [
+      ".actual-static-3_1lx2_i"
+    ],
+    "environment_stages": []
+  },
+  "b2_leftover_processes": {},
+  "b2_session_free_s": 0.0,
+  "c_ready": {
+    "publication": [],
+    "shared_tmp": [],
+    "static_tmp": [],
+    "link_staging": [],
+    "actual_static": [],
+    "environment_stages": []
+  },
+  "c_session_free_s": 0.0,
+  "d_doc": "addons/node_wrangler",
+  "d_killed_after_s": 0.298,
+  "d_orphans": {
+    "29081": "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/P",
+    "29085": "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/P",
+    "29086": "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/P"
+  },
+  "d_after_kill": {
+    "publication": [],
+    "shared_tmp": [],
+    "static_tmp": [],
+    "link_staging": [],
+    "actual_static": [],
+    "environment_stages": [
+      ".doctrees/vi/.prewarmed-environment-29042-zs7sbfgi"
+    ]
+  },
+  "d_session_lock_held_by_orphan": true,
+  "d_session_free_after_s": 0.11,
+  "d_after_orphan_exit": {
+    "publication": [],
+    "shared_tmp": [],
+    "static_tmp": [],
+    "link_staging": [],
+    "actual_static": [],
+    "environment_stages": [
+      ".doctrees/vi/.prewarmed-environment-29042-zs7sbfgi"
+    ]
+  },
+  "d_leftover_processes": {
+    "29086": "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /private/tmp/claude-501/s/79628606"
+  },
+  "e_served_edit": true,
+  "e_after_render": {
+    "publication": [],
+    "shared_tmp": [],
+    "static_tmp": [],
+    "link_staging": [],
+    "actual_static": [],
+    "environment_stages": []
+  },
+  "e_log_removed_lines": [
+    "Prewarmed renderer removed 1 abandoned environment stage(s)"
+  ],
+  "e_session_free_s": 0.0,
+  "e_after_stop": {
+    "publication": [],
+    "shared_tmp": [],
+    "static_tmp": [],
+    "link_staging": [],
+    "actual_static": [],
+    "environment_stages": []
+  }
+}
+exit 0

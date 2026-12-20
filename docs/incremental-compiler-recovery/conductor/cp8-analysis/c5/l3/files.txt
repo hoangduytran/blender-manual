@@ -1,0 +1,15 @@
+docs/incremental-compiler-recovery/conductor/MIHR-REPOSITORY.md
+docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/README.md
+tests/architecture/test_architecture.py
+tests/livehtml/test_live_session_ownership.py
+tests/test_common_scratch.py
+tests/translations/test_environment_git_abandoned.py
+tests/translations/test_environment_git_retention.py
+tests/translations/test_prewarmed_sphinx.py
+tools/common/scratch.py
+tools/livehtml/english_edits.py
+tools/livehtml/serving.py
+tools/livehtml/watcher.py
+tools/translations/environment_git.py
+tools/translations/mihr_repository.py
+tools/translations/prewarmed_sphinx.py

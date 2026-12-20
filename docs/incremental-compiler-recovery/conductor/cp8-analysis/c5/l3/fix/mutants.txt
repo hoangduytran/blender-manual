@@ -1,0 +1,17 @@
+R1 renderers without descriptors: KILLED (1 failed, 48 passed in 4.87s)
+R2 server without descriptors: KILLED (1 failed, 45 passed in 3.63s)
+F9 unsynchronized server holds the session lock (orphan would block every later session): KILLED (1 failed, 46 passed in 3.84s)
+R3 no sweep at run_live start: KILLED (1 failed, 47 passed in 3.77s)
+R4 PermissionError means dead: KILLED (1 failed, 12 passed in 0.52s)
+R5 no uid check: KILLED (1 failed, 13 passed in 0.57s)
+R9 git lock files without S_ISREG: KILLED (1 failed, 7 passed in 4.77s)
+F1 (L3b B2) no session lock without synchronized Find: KILLED (1 failed, 46 passed in 3.74s)
+F2 English edit renderer without descriptors: KILLED (1 failed, 48 passed in 3.91s)
+F3 English worker drops its descriptors: KILLED (1 failed, 161 passed, 5 subtests passed in 24.15s)
+F4 (S5) collect_unreachable removes every tmp pack again: KILLED (1 failed, 23 passed in 17.42s)
+F5 (S3) scratch removal error propagates: KILLED (1 failed, 10 passed in 0.37s)
+F6 (S3) repository removal error propagates: KILLED (1 failed, 8 passed in 5.30s)
+F7 (S3) pack-edge removal error propagates: KILLED (1 failed, 8 passed in 5.23s)
+F8 (S3) a vanished entry stops the scratch sweep: KILLED (1 failed, 10 passed in 0.32s)
+worktree vs index after restore: clean
+R13 (verification V1) english_edits.start drops pass_fds: KILLED (1 failed, 49 passed in 4.96s); restored, tree clean

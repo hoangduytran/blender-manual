@@ -1,0 +1,5 @@
+head n 15 median 22.88 p90 23.83 min 20.06 max 25.32
+patch n 15 median 23.56 p90 24.25 min 20.5 max 25.35
+Sun Dec 20 03:33:23 UTC 2026
+sess-head stale_temporaries us: median 82.0 p90 85.2 n 200
+sess-patch stale_temporaries us: median 261.0 p90 265.6 n 200

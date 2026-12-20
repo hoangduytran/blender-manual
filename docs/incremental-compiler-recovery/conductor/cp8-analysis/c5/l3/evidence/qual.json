@@ -1,0 +1,45 @@
+[
+  {
+    "stop": "SIGTERM",
+    "created": [
+      "manual-view-d7v8awge"
+    ],
+    "group_gone": true,
+    "orphans_exited_after_s": 0.0,
+    "after_sigterm": {
+      "children": 0,
+      "folder_kept": true
+    },
+    "left_after_stop": [
+      "manual-view-d7v8awge"
+    ],
+    "removed_by_restart": [
+      "manual-view-d7v8awge"
+    ],
+    "restart_session_removed_on_sigint": true,
+    "owned_after": 0,
+    "legacy_before": 146,
+    "legacy_after": 146,
+    "legacy_unchanged": true
+  },
+  {
+    "stop": "SIGKILL",
+    "created": [
+      "manual-view-hkdthlmz"
+    ],
+    "group_gone": true,
+    "orphans_exited_after_s": 0.5,
+    "after_sigterm": null,
+    "left_after_stop": [
+      "manual-view-hkdthlmz"
+    ],
+    "removed_by_restart": [
+      "manual-view-hkdthlmz"
+    ],
+    "restart_session_removed_on_sigint": true,
+    "owned_after": 0,
+    "legacy_before": 146,
+    "legacy_after": 146,
+    "legacy_unchanged": true
+  }
+]

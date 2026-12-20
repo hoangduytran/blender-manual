@@ -1,0 +1,31 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/l3bfix2
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/l3bfix2/en   doctrees build/l3bfix2/.doctrees/en
+                  translations: none
+Language vi:      output build/l3bfix2/vi   doctrees build/l3bfix2/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/l3bfix2/.i18n_shards/locale/vi/LC_MESSAGES   cache build/l3bfix2/.translation_cache/vi.pkl
+Language fr:      output build/l3bfix2/fr   doctrees build/l3bfix2/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/l3bfix2/.i18n_shards/locale/fr/LC_MESSAGES   cache build/l3bfix2/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION fingerprint: unchanged
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 51671 -> 51725
+  CLIENT fingerprint: unchanged
+

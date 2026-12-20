@@ -1,0 +1,9 @@
+tests/resources/test_prepared_tree.py
+tests/resources/test_resource_temporaries.py
+tests/resources/test_sphinx_static_assets.py
+tests/translations/test_prewarmed_sphinx.py
+tools/common/scratch.py
+tools/resources/images.py
+tools/resources/prepared_tree.py
+tools/resources/sphinx_static_assets.py
+tools/translations/prewarmed_sphinx.py

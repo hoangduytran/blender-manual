@@ -1,0 +1,5 @@
+KILLED  R5a renderer start does not sweep: 1 failed, 8 passed in 1.07s
+KILLED  R5b owner liveness ignored: 1 failed, 8 passed in 0.96s
+KILLED  R5c no real-directory check: 1 failed, 8 passed in 1.10s
+KILLED  R5d prefix without the creator pid: 1 failed, 8 passed in 1.06s
+restored: 9 passed in 1.03s

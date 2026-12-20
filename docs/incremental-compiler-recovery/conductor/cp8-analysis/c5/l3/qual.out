@@ -1,0 +1,7 @@
+{"stop": "SIGINT", "created": ["manual-view-mb82__cf"], "group_gone": true, "left_after_stop": [], "removed_by_restart": [], "restart_session_removed_on_sigint": true, "owned_after": 0, "legacy_before": 141, "legacy_after": 143, "legacy_unchanged": true}
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3/qual.py", line 83, in <module>
+    proc = start(f'{stop}-restart', langs)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3/qual.py", line 44, in start
+    raise RuntimeError(f'{label}: LiveHTML exited {proc.returncode}')
+RuntimeError: SIGTERM-restart: LiveHTML exited 1

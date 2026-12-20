@@ -1,0 +1,11 @@
+KILLED  OM1 run_live omits the owner descriptor: 1 failed, 1 passed in 0.59s
+KILLED  B1 no publication sweep in prepare: 3 failed, 2 passed in 1.37s
+KILLED  B1b no publication sweep in _refresh_shared: 1 failed, 4 passed in 0.93s
+KILLED  B2 sync_shared stages in the published folder: 1 failed, 4 passed in 0.95s
+KILLED  B3 publish stages in _static: 1 failed, 4 passed in 0.98s
+KILLED  B4 no link-staging sweep: 1 failed, 4 passed in 0.96s
+KILLED  B5 link staging of any shape removed: 1 failed, 4 passed in 0.95s
+KILLED  B6 actual-static scratch without owner file: 1 failed, 4 passed in 0.96s
+KILLED  B7 no actual-static sweep: 1 failed, 4 passed in 0.90s
+KILLED  B8 publication sweep follows links/files: 1 failed, 4 passed in 0.96s
+restored: 7 passed in 1.12s

@@ -1,0 +1,47 @@
+CP8 C5 L3b: resource and environment-stage temporaries of a killed process are removed by their owner
+
+Owner 2026-12-20 02:03 §3 and 04:01: the L3 rule (ownership plus liveness, never by age or name alone),
+applied to five families that a SIGKILL (or a SIGTERM without unwinding) left behind. Includes the
+independent review's fixes (B1, S1-S4, M7); its B2 is fixed in L3, which owns the descriptor plumbing.
+
+- R1 .shared-publication-* and R4 tmp* copies: every copy made under the managed root's exclusive .lock now
+  stages in one root-level publication folder (prepared_tree.publication_scratch), including sync_shared and
+  the generated-static publish; atomic_copy's staging folder is required. A killed copy no longer leaves an
+  unmanaged file in shared/ or <lang>/_static, which used to block the next preparation ("Unmanaged shared
+  file" / "Unexpected real output file"). The next exclusive holder (prepare, _refresh_shared) removes
+  abandoned staging folders (discard_publications).
+- R2 .link-*: a killed collapsed-link replacement staged in <lang>/, which reconcile never visits. prepare now
+  removes those under the exclusive lock, by shape (empty, or a single `link` symlink).
+- R3 .actual-static-*: the checkout is shared by every build root, so the native worker's scratch is an
+  OwnedScratch (owner-file lock), and the worker inherits that lock: a worker orphaned by a killed preparation
+  keeps its folder until it exits. prepare_actual removes the folders whose owner lock is free. Folders without
+  an owner file are left alone.
+- R5 .prewarmed-environment-*: stage names carry the creating watcher's PID (stage_prefix, shared with the
+  English edit stages). A renderer removes stages of dead watchers when it starts. Every prewarmed worker holds
+  the session lock (L3), so an orphaned one cannot still be writing once a new session runs.
+- One ownership scan (common.scratch.own_folders) and one stage sweep (prewarmed_sphinx._discard_stages) serve
+  every family above.
+- Qualified on a disposable Reduced Manual (liveall en,vi,fr, MIHR, authoritative Git): SIGKILL of every
+  process during shared publication and during the actual-static worker; SIGKILL of the watcher alone during
+  the actual-static worker (the orphaned worker kept its folder until it exited); SIGKILL of an unsynchronized
+  watcher alone during a prewarmed vi render (the orphaned worker held the session lock until it exited); each
+  restart recovers with zero leftovers and no manual deletion.
+
+Introduced: publication_scratch, discard_publications, discard_link_staging, common.scratch.own_folders,
+  prewarmed_sphinx.stage_prefix and _discard_stages, discard_abandoned_environment_stages; OwnedScratch for
+  .actual-static-* and run_native's owner descriptor; 10 permanent tests.
+Superseded: in-place atomic_copy staging in sync_shared and publish; _refresh_shared's inline
+  TemporaryDirectory; TemporaryDirectory for .actual-static-*; environment stages named without their creator;
+  english_stage_prefix (now stage_prefix); discard_stale_stages' own loop (now _discard_stages).
+Removed: atomic_copy's in-place branch (scratch optional, staging beside the destination); sphinx_static_assets'
+  tempfile import; the stat imports and scandir loops of images and prepared_tree; prewarmed_sphinx's
+  function-level shutil import and its S_ISDIR import.
+Remains, and why: cleanup(scratch) (existing hook); reconcile's own removal of undesired folders (covers every
+  managed folder); discard_abandoned_scratch's own scan (it needs the stat result for the same-inode check and
+  the private mode); legacy folders without ownership proof stay by design; shared_assets.
+  _sync_shared_theme_static's non-atomic publication into shared/_static is out of scope (L3c).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes.
+Unnecessary complexity or duplication: none; one ownership scan, one stage sweep, one stage prefix rule.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
