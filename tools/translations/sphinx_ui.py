@@ -48,23 +48,19 @@ def _source_version(source):
     return file_stamp(source.stat())
 
 
-def _source_changed_ns(source_version):
-    """The later of the modification and change times of a :func:`_source_version`."""
-    _device, _inode, _size, modified_ns, changed_ns = source_version
-    return max(modified_ns, changed_ns)
-
-
 def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
-    """Compile Sphinx's interface PO *source* to the MO file *target* if needed; return its SHA-256.
+    """Compile Sphinx's interface PO *source* to the MO file *target*; return its SHA-256.
 
-    *target* is reused as it is when its modification time is not older than
-    the later of the source's modification and change times. The currency
-    check uses times only: a change of *fuzzy* or *language* alone does not
-    recompile. Otherwise the PO is loaded for the Babel locale of *language*
-    (``-`` becomes ``_``) and compiled, with fuzzy messages when *fuzzy* is
-    true. The file is replaced only when the bytes differ, atomically and
-    durably (:func:`~common.durability.replace_file`), creating the parent
-    directory if needed.
+    The PO is compiled on every call: it is loaded for the Babel locale of
+    *language* (``-`` becomes ``_``) and compiled, with fuzzy messages when
+    *fuzzy* is true. The bytes therefore always follow the source, the
+    language and the fuzzy setting (``gettext_allow_fuzzy_translations``);
+    a reuse decided by modification times alone kept a catalogue compiled
+    under the other fuzzy setting (CP8 D-1). *target* is replaced only when
+    the bytes differ, atomically and durably
+    (:func:`~common.durability.replace_file`), creating the parent directory
+    if needed, so an unchanged catalogue and setting leave the file, its
+    inode and modification time as they are.
 
     Returns the hex SHA-256 of the MO bytes in effect.
 
@@ -81,10 +77,6 @@ def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
     if target.parent.resolve() != target.parent:
         raise ValueError(f"Linked Sphinx interface catalog directory: {target.parent}")
     previous = target.read_bytes() if target.is_file() else None
-    is_current = previous is not None and target.stat().st_mtime_ns >= _source_changed_ns(source_version)
-    if is_current:
-        return sha256(previous).hexdigest()
-
     catalog = load_po(str(source), locale=language.replace(LANGUAGE_SEPARATOR, LOCALE_SEPARATOR))
     output = BytesIO()
     write_mo(output, catalog, use_fuzzy=fuzzy)
@@ -93,8 +85,7 @@ def _prepare(source: Path, target: Path, language: str, fuzzy: bool) -> str:
         raise RuntimeError(f"Sphinx interface catalog changed while compiling: {source}")
     if payload != previous:
         target.parent.mkdir(parents=True, exist_ok=True)
-        # Reused by modification time alone, so its bytes must be on storage
-        # before the name points at them.
+        # Atomic and durable: a reader sees the old catalogue or the new one, never a torn file.
         replace_file(target, payload)
     return sha256(payload).hexdigest()
 

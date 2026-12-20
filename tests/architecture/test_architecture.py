@@ -433,6 +433,10 @@ RETIRED_SYMBOLS = {
     T + 'mihr_keys::PERMISSION_BITS': Entry(T + 'mihr_keys', _RETIRED, 'CP8 C5h: common.durability.PERMISSION_BITS'),
     # CP8 C5e-2: the control-socket client moved below both of its users; the server module keeps only the server.
     'livehtml.serving::serving_call': Entry('livehtml.serving', _RETIRED, 'CP8 C5e-2: common.serving_control.serving_call'),
+    # CP8 D-1 (review D1-1): the mtime reuse of sphinx.mo hid a changed fuzzy setting; the interface catalogue is
+    # compiled on every call and replaced only when its bytes change.
+    '_source_changed_ns': Entry(T + 'sphinx_ui', _RETIRED,
+                                'CP8 D-1: mtime reuse of sphinx.mo retired; always compile, replace on byte change'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -449,7 +453,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 62
+RETIRED_SYMBOLS_FLOOR = 63
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
