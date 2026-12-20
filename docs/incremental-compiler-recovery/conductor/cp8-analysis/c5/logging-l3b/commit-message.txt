@@ -1,0 +1,34 @@
+CP8 C5 logging L3b: tests leave no logging state behind; check i enforces the exemptions' no-logger condition
+
+A test that runs a process entry point in-process leaves the project
+namespaces and their sphinx.<namespace> twins at INFO or DEBUG. A test that
+runs a Sphinx application in-process leaves the sphinx logger at DEBUG, not
+propagating, with handlers bound to that finished application. A later
+test's sphinx.* record then went through that application's warning
+translator (found in logging L3a). tests/logging_isolation.py saves and
+restores exactly that state: levels, propagation, the disabled flag, handlers
+and filters of sphinx, of the project namespaces and of their twins, and the
+root level and the owned root handler. pytest's own handlers are left alone.
+An autouse fixture in tests/conftest.py applies it to every test (review V4).
+
+Check i now enforces the condition of every LOGGING_MAIN_EXEMPTIONS entry,
+"permanent while it obtains no logger": a module the exemption covers may
+not obtain a stdlib logger or a Sphinx logger, in any of the import forms
+(review V5). No exempted module obtains one today.
+
+Introduced: tests/logging_isolation.py; the autouse fixture
+  _isolated_logging_state; tests/test_logging_isolation.py (4 tests); the
+  check i obtained-logger rule for exemptions, recognising
+  sphinx.util.logging's getLogger, with its negative-control test.
+Superseded: none.
+Removed: none.
+Remains, and why: logging L3c (search and CLI shims), L3d (watcher
+  tracebacks), L3e (serve_docs, after the lifecycle lane's L3c-1) and L3f
+  (LOG-2, ruling (b)).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. Added: logging-state
+  isolation between tests, and the exemption condition is enforced.
+Unnecessary complexity or duplication: none. The Sphinx import forms extend
+  the existing _LoggingNames.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

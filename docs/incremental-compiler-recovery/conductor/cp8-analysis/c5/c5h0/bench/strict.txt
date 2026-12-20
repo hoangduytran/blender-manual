@@ -1,0 +1,5 @@
+policy=strict rounds=30 page.html=15121 bytes root=/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/c5h0-bench-qbd_m3hw
+base : publish_edit ms p50 113.90 p90 180.47 max 370.15 mean 132.71
+after: publish_edit ms p50 115.41 p90 172.60 max 272.38 mean 123.29
+page sync alone (fsync_path): p50 4.336 p90 5.774 max 9.778 ms
+difference of medians: +1.51 ms

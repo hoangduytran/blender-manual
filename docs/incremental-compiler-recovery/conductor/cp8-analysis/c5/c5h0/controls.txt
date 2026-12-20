@@ -1,0 +1,7 @@
+('W1 fsync_path a no-op in mihr_english (line kept)', 'KILLED', ['test_the_staged_page_is_synced_before_its_rename[fix]'], 'by the order assertion', 'lookup ok')
+('W2 the page synced only after its rename (line kept)', 'KILLED', ['test_the_staged_page_is_synced_before_its_rename[fix]'], 'by the order assertion', 'lookup ok')
+('W3 another staged file synced at the page line (line kept, other path synced)', 'KILLED', ['test_the_staged_page_is_synced_before_its_rename[fix]'], 'by the order assertion', 'lookup ok')
+ M tests/architecture/test_architecture.py
+ M tests/translations/test_mihr_english.py
+ M tools/translations/mihr_english.py
+

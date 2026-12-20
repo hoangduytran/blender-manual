@@ -1,0 +1,31 @@
+CP8 C5h-0: the staged English page is synced before its rename
+
+Conductor decision on the C5h record (D6, finding 2), as its own increment before the C5h refactor.
+publish_edit stages the doctree, index, Find and environment through writers that sync their data before
+the rename. The page is written by Sphinx's own handle_page into the stage, by path, and nothing synced it
+before _replace renamed it onto the published page; the directories were synced after the renames. The
+RENAMES reason for mihr_english::_replace ("data synced by _stage") did not hold for the page.
+
+- publish_edit syncs the staged page with private_git.fsync_path (O_RDONLY|O_NOFOLLOW, durability.sync_fd)
+  right after Sphinx writes it, before any rename. durable_version was tried and rejected: file_version
+  refuses a stage reached through a link (/var -> /private/var), which would fail English saves under a
+  linked path; this is recorded as evidence for the C5h refactor's D3 precondition.
+- The RENAMES reason now names both syncs.
+- Permanent test, with a negative control: every data sync (at durability's one primitive) and every rename
+  is traced by file identity; the staged page's file is synced before its rename onto page.html, and with
+  BF_DURABILITY_TRACE the project's trace shows the page-sync call site. This shows "data synced, then
+  renamed"; it is not a test of durability across a power loss.
+- Latency (indicative, same hour, A/B alternating): the page sync alone costs p50 0.04 ms under the default
+  policy and 4.3 ms under strict per English save; the end-to-end difference is within the noise.
+
+Introduced: one call (fsync_path) and one comment in publish_edit; the edge mihr_english ->
+  translations.private_git (downward); one test with a negative control.
+Superseded: the unsynced publication of the staged English page.
+Removed: nothing else; no parallel path.
+Remains, and why: the C5h refactor (one stage-and-publish mechanism) is a separate increment after L5 and
+  C5e, gated on the D3 canonical-target proof.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the existing English MIHR tests pass unchanged.
+Unnecessary complexity or duplication: none; reuses fsync_path and sync_fd, with no new mechanism.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,15 @@
+Combined tree $S/cp8/logimpl/l3ab = 06bb78140 + L3a + L3b, with L3a's summary assertion put back to getMessage() (the form that failed in L3a/full-run0-failed.txt). Evidence only; l3wt untouched.
+
+== with the L3b fixture: test_mihr_paragraph_parents.py then the scratch test, one process
+21 passed in 2.04s
+
+== the same, with the L3b fixture made non-autouse
+_________ test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on _________
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3126/test_a_failed_removal_is_repor0')
+    def test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on(tmp_path, monkeypatch, caplog):
+E       AssertionError: assert 'WARNING: 1 a...ot be removed' == '1 abandoned ...ot be removed'
+E         + WARNING: 1 abandoned temporary folder(s) could not be removed
+WARNING  sphinx.common.scratch:logging.py:138 WARNING: Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3126/test_a_failed_removal_is_repor0/manual-view-1-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3126/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+PermissionError: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3126/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+FAILED tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on
+1 failed, 20 passed in 2.45s

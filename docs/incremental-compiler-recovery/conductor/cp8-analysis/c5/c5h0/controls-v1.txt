@@ -1,0 +1,7 @@
+('C1 page sync removed', 'KILLED', ['test_the_staged_page_is_synced_before_its_rename[fix]', 'test_the_staged_page_is_synced_before_its_rename[negative-control]'])
+('C2 page synced after its rename', 'KILLED', ['test_the_staged_page_is_synced_before_its_rename[fix]', 'test_the_staged_page_is_synced_before_its_rename[negative-control]'])
+('C3 another staged file synced instead', 'KILLED', ['test_the_staged_page_is_synced_before_its_rename[fix]', 'test_the_staged_page_is_synced_before_its_rename[negative-control]'])
+ M tests/architecture/test_architecture.py
+ M tests/translations/test_mihr_english.py
+ M tools/translations/mihr_english.py
+

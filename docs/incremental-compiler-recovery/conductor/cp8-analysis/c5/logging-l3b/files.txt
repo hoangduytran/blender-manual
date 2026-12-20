@@ -1,0 +1,4 @@
+M	tests/architecture/test_architecture.py
+M	tests/conftest.py
+A	tests/logging_isolation.py
+A	tests/test_logging_isolation.py

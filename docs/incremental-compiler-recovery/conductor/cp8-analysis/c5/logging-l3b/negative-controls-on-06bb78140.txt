@@ -1,0 +1,65 @@
+Negative controls of C5 logging L3b, run in the disposable worktree $S/cp8/logimpl/l3bnc (06bb78140 + L3/L3b/patch.patch). Each mutation is reverted from l3b.
+
+== NC1 handlers not restored
+48d47
+<         logger.handlers[:] = handlers
+run: pytest tests/test_logging_isolation.py
+FAILED tests/test_logging_isolation.py::test_an_entry_point_configuration_and_a_sphinx_setup_are_undone
+FAILED tests/test_logging_isolation.py::test_a_sphinx_namespace_record_after_an_in_process_sphinx_setup_is_not_translated
+2 failed, 2 passed in 1.03s
+
+== NC2 the sphinx logger not in the snapshot
+23c23
+< LOGGER_NAMES = (SPHINX_NAMESPACE, *PROJECT_LOGGER_NAMESPACES,
+---
+> LOGGER_NAMES = (*PROJECT_LOGGER_NAMESPACES,
+run: pytest tests/test_logging_isolation.py
+FAILED tests/test_logging_isolation.py::test_an_entry_point_configuration_and_a_sphinx_setup_are_undone
+FAILED tests/test_logging_isolation.py::test_a_sphinx_namespace_record_after_an_in_process_sphinx_setup_is_not_translated
+2 failed, 2 passed in 0.67s
+
+== NC3 owned root handler not removed
+52c52
+<         root.removeHandler(handler)
+---
+>         pass
+run: pytest tests/test_logging_isolation.py
+FAILED tests/test_logging_isolation.py::test_an_entry_point_configuration_and_a_sphinx_setup_are_undone
+1 failed, 3 passed in 0.51s
+
+== NC4 propagate not restored
+47c47
+<         logger.propagate, logger.disabled = propagate, disabled
+---
+>         logger.disabled = disabled
+run: pytest tests/test_logging_isolation.py
+FAILED tests/test_logging_isolation.py::test_an_entry_point_configuration_and_a_sphinx_setup_are_undone
+1 failed, 3 passed in 0.54s
+
+== NC5 the fixture is not autouse
+70c70
+< @pytest.fixture(autouse=True)
+---
+> @pytest.fixture()
+run: pytest tests/test_logging_isolation.py::test_every_test_runs_with_the_isolation_fixture
+FAILED tests/test_logging_isolation.py::test_every_test_runs_with_the_isolation_fixture
+1 failed in 0.50s
+
+== NC6 the exemption rule removed (V5)
+1404,1405d1403
+<             if names.obtains_logger(node.func) and _exemption(module) is not None:
+<                 sites['exempt_logger'][key].append(node.lineno)
+run: pytest tests/architecture/test_architecture.py::NegativeControls::test_i_an_exempted_module_that_obtains_a_logger_fails
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_an_exempted_module_that_obtains_a_logger_fails
+1 failed in 4.15s
+
+== NC7 Sphinx getLogger forms not recognised (V5)
+1317c1317
+<         return self.is_get_logger(func) or self.is_sphinx_get_logger(func)
+---
+>         return self.is_get_logger(func)
+run: pytest tests/architecture/test_architecture.py::NegativeControls::test_i_an_exempted_module_that_obtains_a_logger_fails
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_an_exempted_module_that_obtains_a_logger_fails
+1 failed in 4.27s
+
+All mutations reverted (l3bnc equals l3b on every changed file).

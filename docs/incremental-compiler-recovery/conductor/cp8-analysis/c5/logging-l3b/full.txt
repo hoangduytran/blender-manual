@@ -1,0 +1,12 @@
+## C5 logging L3b (V4 isolation fixture, V5 exemption rule) on 7d5993e13, worktree $S/cp8/logimpl/l3b2, 2026-12-20 07:41:48
+$ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -m pytest -q -n 4 -p no:cacheprovider -rf -rs
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3b2/tests/conductor/marker_probe.py:162: RemovedInSphinx11Warning: 'tags' will become a required keyword argument for global_toctree_for_doc() in Sphinx 11.0.
+    tree = app.env.get_and_resolve_doctree(doc, app.builder)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/build_config/test_incremental_matrix.py:118: integration matrix runs real Sphinx builds (~5 min); set BLENDER_MANUAL_BUILD_TESTS=1 to enable
+SKIPPED [1] tests/translations/test_mihr_english_translated.py:235: A re-wrap keeps the words: the index is not replaced
+1559 passed, 2 skipped, 24 warnings, 48 subtests passed in 289.10s (0:04:49)
+$ pytest --collect-only -q | tail -1
+1561 tests collected in 1.93s

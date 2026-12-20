@@ -1,0 +1,3 @@
+>       assert len(calls) == 1, f'expected one page-sync call in mihr_english.py, found lines {calls}'
+E       AssertionError: expected one page-sync call in mihr_english.py, found lines []
+2 failed, 32 deselected in 0.91s
