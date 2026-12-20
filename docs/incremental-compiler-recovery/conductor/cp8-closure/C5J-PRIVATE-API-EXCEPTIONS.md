@@ -126,3 +126,38 @@ The resulting count is 11 `_COMPILER_INTERNALS` entries, plus the separate `sear
   in the right receipt.
 
 If the code step changes any of O1–O4, that change is a recovery change and needs independent review.
+
+## 7. Recorded in `PRIVATE_BASELINE`, and reassessed after M3 (origin `fe6558890`)
+
+- **Recorded.** Each Group B and C name has its own `PRIVATE_BASELINE` entry. The entry gives the justification
+  from §2, the owning module (`translations.smart_mo_compile`) and its production consumers, and it is marked
+  "accepted, not permanent (C5j Option 1)". The search reader `_read_cache` keeps a separate entry, with
+  `search.index_builder` as its consumer. Tests and string patch targets that also use these names are the ones
+  listed in §4; they are checked before any retirement, not repeated in the entries.
+- **The MIHR entry (review C5jb-S1, owner-proxy answer).** `translations.mihr_authoritative` (`:318-323`, the
+  REPEAT check) reuses `repeatable_builder._build_context`, the extraction context of REPEAT records. It is
+  recorded as an accepted, existing exception owned by `ext.repeatable_builder`, under the same principle; it no
+  longer asks for a public name. Check c's failure message now says that the fix for a new private cross-module
+  use is to move the responsibility to its owner, and that neither a rename nor a `PRIVATE_BASELINE` entry is a
+  fix. Wording only: the baseline keeps its 21 keys.
+- **The `_SEARCH` reason.** It no longer says "make them public". It now says: a helper shared by sibling search
+  modules and owned once (no copy); it goes when its responsibility moves, not by a rename.
+- **No growth.** `PRIVATE_BASELINE_DECIDED` writes out the keys the owner accepted. A test fails if
+  `PRIVATE_BASELINE` holds a key outside that set, so a swap at the same count is caught as well as growth.
+  `CEILINGS` still bounds the count. A second test requires every Group B/C and search entry to be marked accepted
+  and every compiler entry to name its consumers.
+- **Group A.** It keeps a "retired by the C5j Group A step" entry until that step lands. The step edits
+  `incremental_compiler.py`, which M4-b also edits (`DeferredCache`), so it waits for M4-b.
+- **Reassessment after M3 (C5d).** All 14 compiler uses still exist: check c finds each one, and none is stale.
+  C5d moved the pending-state model into `compiler_receipt` but changed none of these calls, so no exception has
+  become unnecessary. The next reassessment is after M4.
+
+## 8. Rules conflict to confirm (review C5jb-N1)
+
+`.cursor/rules/architecture.mdc` principle 6 (and `architecture-technique-guidelines.md:201-208`) says that a
+helper used by another module gets a documented public name in its owning module. The owner's 13:25 decision
+(Option 1, "consolidate responsibilities, not names") accepts the names above as documented private exceptions
+instead. Until the owner confirms an amendment, **the 13:25 decision governs** for these names. Suggested
+amendment of principle 6, for the owner: "...gets a documented public name in its owning module, unless the owner
+has accepted it as a documented private exception (`PRIVATE_BASELINE_DECIDED`); never rename only to satisfy the
+checker." `.cursor/` is not edited by this lane.

@@ -176,25 +176,87 @@ LAYER_BASELINE: dict[tuple[str, str], Entry] = {}
 _TEST_PACKAGES = {'tests', 'conftest'}
 
 # ---------------------------------------------------------------- c. private names
-# (importer, owner module, name) -> entry. Fix: a public, documented name in the owner.
-_COMPILER_INTERNALS = Entry('compiler (smart_mo_compile)', 'C5',
-                            'incremental_compiler reuses the full compiler internals; publish them as its API')
-_SEARCH = Entry('search', 'C5', 'search helpers shared between search modules; make them public in their owner')
-_MIHR_PRIVATE = Entry(_MIHR, 'C5', 'helper of another MIHR or extension module; give it a public name')
+# (importer, owner module, name) -> entry. An entry is an accepted exception, not a permanent one (owner 13:25,
+# C5j Option 1, "consolidate responsibilities, not names"): it names its justification, owning module and known
+# consumers. It goes when a real consolidation removes the use; renaming the name public only to satisfy this
+# check is not one (LN-4), and a new private use is not admitted by adding an entry here (see
+# PRIVATE_BASELINE_DECIDED). The list: docs/incremental-compiler-recovery/conductor/cp8-closure/
+# C5J-PRIVATE-API-EXCEPTIONS.md. An entry names its production consumers only; the tests and string patch targets
+# (sitecustomize profilers) that also use these names are listed in that document's §4, checked before a retirement.
+_ACCEPTED = 'accepted, not permanent (C5j Option 1): '
+_SMC = T + 'smart_mo_compile'
+_IC = 'incremental_compiler'
+
+
+def _compiler_internal(justification: str, consumers: str) -> Entry:
+    """A compiler internal the warm tier shares so its shards stay byte-identical to tier-4's (C5j §1)."""
+    return Entry(_SMC, 'C5', f'{_ACCEPTED}{justification}; production consumers: {consumers}')
+
+
+# Group A (C5j §2 rows 1-3): one-line forwarders over common.semantic_identity, retired by the C5j Group A step.
+_FORWARDER = Entry(_SMC, 'C5', 'C5j Group A: a forwarder over common.semantic_identity; the caller uses the owner '
+                               'and the forwarder is retired')
+# The search package shares private helpers between sibling modules of one subsystem; each has one owner and
+# no copy. They go when the responsibility moves (for example the resident index owning its worker count), not by
+# renaming.
+_SEARCH = Entry('search', 'C5', _ACCEPTED + 'a helper shared by sibling search modules, owned once (no copy); it '
+                'goes when its responsibility moves, not by a rename')
+# An existing exception accepted under the same principle (owner-proxy answer to review C5jb-S1): the MIHR
+# authoritative check rebuilds a page's REPEAT records with the repeatable builder's own extraction context.
+_MIHR_PRIVATE = Entry('ext.repeatable_builder', 'C5', _ACCEPTED + 'the extraction context of REPEAT records, owned by '
+                      'the repeatable builder and reused so the check compares like with like; production consumers: '
+                      'translations.mihr_authoritative (mihr_authoritative.py:318-323, the REPEAT check)')
 PRIVATE_BASELINE = {
     ('ext.search_index_builder', 'search.index_builder', '_strip_tones'): _SEARCH,
     ('search.heading_cache', 'search.section_map', '_scan_rst'): _SEARCH,
-    ('search.index_builder', T + 'smart_mo_compile', '_read_cache'): Entry(
-        'search', 'C5', 'search reads the compiler tier cache; give the reader a public name'),
+    ('search.index_builder', _SMC, '_read_cache'): Entry(
+        _SMC, 'C5', _ACCEPTED + 'search reads the compiler tier cache through the one validating reader (C5j §2 '
+                    'row 14); production consumers: search.index_builder (build_compiled_index)'),
     ('search.index_searcher', 'search.index_builder', '_PRECOMPOSED'): _SEARCH,
     ('search.resident_index', 'search.index_builder', '_strip_tones'): _SEARCH,
     ('search.resident_index', 'search.index_loader', '_n_workers'): _SEARCH,
-    **{(T + 'incremental_compiler', T + 'smart_mo_compile', name): _COMPILER_INTERNALS for name in (
-        '_partial_cache_inputs', '_msgstr_of', '_existing_shard_slugs', '_read_cache', '_index_messages_by_id',
-        '_build_msgid_to_docs', '_is_effective_translation', '_msgid_of', '_shard_target_path', '_build_doc_shard',
-        '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_write_shard_if_changed', '_rst_path_for_slug')},
+    **{(T + _IC, _SMC, name): _FORWARDER for name in ('_msgid_of', '_msgstr_of', '_is_effective_translation')},
+    # Group B (C5j §2 rows 4-12): the shard projection and publication of the tier-4 commit sequence.
+    **{(T + _IC, _SMC, name): _compiler_internal(justification, consumers) for name, justification, consumers in (
+        ('_index_messages_by_id', 'the {identity: message} projection of effective translations tier-4 builds',
+         f'{_IC} (warm start, IncrementalCompiler.prime)'),
+        ('_build_msgid_to_docs', 'document ownership from #: locations and included_sources, compared with the '
+         'cached MSGID_TO_DOCS', f'{_IC} (changed-identity check)'),
+        ('_build_doc_shard', "one document's sub-catalogue in tier-4's message order",
+         f'{_IC} (shard rebuild and byte check)'),
+        ('_serialize_catalog_to_bytes', 'the canonical MO bytes tier-4 writes', f'{_IC} (shard byte check)'),
+        ('_hash_sub_catalog', 'the DOC_HASHES value (the alias of _hash_catalog, a profiling patch target)',
+         f'{_IC} (DOC_HASHES update)'),
+        ('_shard_target_path', 'the shard path geometry <shard_lc_dir>/<slug>.mo', f'{_IC} (shard target)'),
+        ('_rst_path_for_slug', 'the source path of a shard slug (a live document)', f'{_IC} (orphan shard test)'),
+        ('_write_shard_if_changed', 'the atomic, receipt-recorded shard replace that skips identical bytes '
+         '(durable=True, sync_parent=False; the caller syncs each directory once)', f'{_IC} (shard publication)'),
+        ('_existing_shard_slugs', 'the shard slugs on disk, checked against the cached DOC_HASHES keys',
+         f'{_IC} (cache validation)'),
+        # Group C (C5j §2 rows 13-14): the tier-cache schema.
+        ('_partial_cache_inputs', 'the validation of the four cache indexes', f'{_IC} (cache validation)'),
+        ('_read_cache', 'the one validating reader of the pickled tier cache (never raises)',
+         f'{_IC} (warm start); search.index_builder has its own entry'),
+    )},
     (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'): _MIHR_PRIVATE,
 }
+# The keys the owner accepted (13:25, C5j Option 1), written out on purpose: PRIVATE_BASELINE may only lose keys,
+# so a new private use is not admitted by adding an entry, even in place of one that went (condition 3; CEILINGS
+# bounds only the count). Delete a key here when its entry goes; adding one needs the owner's decision.
+PRIVATE_BASELINE_DECIDED = frozenset({
+    ('ext.search_index_builder', 'search.index_builder', '_strip_tones'),
+    ('search.heading_cache', 'search.section_map', '_scan_rst'),
+    ('search.index_builder', T + 'smart_mo_compile', '_read_cache'),
+    ('search.index_searcher', 'search.index_builder', '_PRECOMPOSED'),
+    ('search.resident_index', 'search.index_builder', '_strip_tones'),
+    ('search.resident_index', 'search.index_loader', '_n_workers'),
+    *((T + 'incremental_compiler', T + 'smart_mo_compile', name) for name in (
+        '_msgid_of', '_msgstr_of', '_is_effective_translation', '_index_messages_by_id', '_build_msgid_to_docs',
+        '_build_doc_shard', '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_shard_target_path',
+        '_rst_path_for_slug', '_write_shard_if_changed', '_existing_shard_slugs', '_partial_cache_inputs',
+        '_read_cache')),
+    (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'),
+})
 
 # ---------------------------------------------------------------- d. durability and locking
 # The owner of atomic replacement and of syncing: its functions are not catalogued.
@@ -1000,7 +1062,8 @@ def _module_reads(graph: Graph) -> list[tuple[str, int, str, str]]:
 def private_violations(graph: Graph, baseline=PRIVATE_BASELINE) -> list[str]:
     """Check c failures: a private name used across modules without an entry, or a stale entry."""
     found = {(src, dst, name): line for src, line, dst, name in private_uses(graph)}
-    return ([f'Private name {name} of {dst} used by {src} (line {line}): give it a public, documented name'
+    return ([f'Private name {name} of {dst} used by {src} (line {line}): move the responsibility to its owner '
+             f'module; neither a rename nor a PRIVATE_BASELINE entry is a fix'
              for (src, dst, name), line in sorted(found.items()) if (src, dst, name) not in baseline]
             + _stale(baseline, found, 'PRIVATE_BASELINE'))
 
@@ -1730,6 +1793,20 @@ class ArchitectureTests(unittest.TestCase):
         for name in ('ALLOWED_FEEDBACK_EDGES', 'CYCLE_EDGES', 'ALLOWED_FORWARDING', 'LAYER_BASELINE',
                      'PRIVATE_BASELINE'):
             self.assertTrue(all(entry.retirement in INCREMENTS for entry in _entries(name)), name)
+
+    def test_private_baseline_admits_no_key_beyond_the_owner_decision(self):
+        """C5j Option 1, condition 3: PRIVATE_BASELINE only loses keys; a swap at the same count fails too."""
+        self.assertEqual(set(), set(PRIVATE_BASELINE) - PRIVATE_BASELINE_DECIDED)
+
+    def test_private_exceptions_are_accepted_with_their_consumers(self):
+        """Every entry but a retiring forwarder says it is accepted, not permanent; all but the search family name
+        their production consumers."""
+        for (_, owner, name), entry in PRIVATE_BASELINE.items():
+            if entry is _FORWARDER:
+                continue
+            self.assertTrue(entry.reason.startswith(_ACCEPTED), name)
+            self.assertTrue(entry is _SEARCH or 'production consumers: ' in entry.reason, name)
+            self.assertEqual(entry.owner, 'search' if entry is _SEARCH else owner, name)
 
     def test_no_collection_grows(self):
         """CEILINGS pins each size: lower it when an entry goes; raising it is a visible, reasoned edit."""
