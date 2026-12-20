@@ -28,8 +28,11 @@ import os
 from pathlib import Path
 import shutil
 import stat
-import sys
 import tempfile
+
+# common.scratch runs inside Sphinx too (via resources.prepared_tree), so it logs through the Sphinx logger
+# (LR-1, Conductor R1 dual-use rule); in a configured project process the record goes to the process log.
+from sphinx.util.logging import getLogger as _get_logger
 
 from common.constants import LOCK_FILE_MODE
 
@@ -40,6 +43,8 @@ SCRATCH_OWNER = '.serving-owner'
 GROUP_OTHER_PERMISSIONS = 0o077
 # ``os.kill`` signal 0: does the process exist?
 _PROCESS_PROBE = 0
+
+_logger = _get_logger(__name__)
 
 
 def process_exists(pid: int) -> bool:
@@ -185,8 +190,11 @@ def discard_abandoned_scratch(directory: str | os.PathLike[str], prefix: str) ->
     without an owner file) is left alone.
 
     A folder proven abandoned whose removal fails (an ``OSError``) is
-    reported on standard error and kept for the next sweep: cleanup never
-    fails its caller's start.
+    reported as an INFO record, with the exception, and kept for the next
+    sweep: cleanup never fails its caller's start. INFO, not WARNING: a
+    folder kept for the next sweep is no defect of a build, so the report
+    never fails a ``-W`` Sphinx build when the sweep runs inside one
+    (Conductor ruling on review S1, logging L3a).
 
     Returns:
         The removed folders.
@@ -222,10 +230,9 @@ def discard_abandoned_scratch(directory: str | os.PathLike[str], prefix: str) ->
                 _remove_owner_last(folder)
             except OSError as exc:
                 failed.append(folder)
-                print(f'Abandoned temporary folder kept, removal failed: {folder}: {exc}',
-                      file=sys.stderr, flush=True)
+                _logger.info('Abandoned temporary folder kept, removal failed: %s: %s', folder, exc, exc_info=exc)
                 continue
             removed.append(folder)
     if failed:
-        print(f'{len(failed)} abandoned temporary folder(s) could not be removed', file=sys.stderr, flush=True)
+        _logger.info('%d abandoned temporary folder(s) could not be removed', len(failed))
     return removed
