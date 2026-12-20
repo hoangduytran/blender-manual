@@ -427,6 +427,10 @@ RETIRED_SYMBOLS = {
     # CP8 C5 L3c-3: the theme refresh's stage prefix, now the stage of every shared_assets copy.
     'SHARED_THEME_STAGE_PREFIX': Entry('ext.shared_assets', _RETIRED,
                                        'CP8 C5 L3c-3: SHARED_ASSETS_STAGE_PREFIX (theme, seed and override stages)'),
+    # CP8 C5 logging L3e: serve_docs's shim, the last one, is gone, so the name is retired everywhere: a debug_log
+    # shim is not copied into any production module again (owner 03:06).
+    'debug_log': Entry('serve_docs', _RETIRED, 'CP8 C5 logging L3e: the last debug_log shim (serve_docs); every '
+                       'module logs through its own logger under common.process_logging'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -443,7 +447,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 54
+RETIRED_SYMBOLS_FLOOR = 55
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'

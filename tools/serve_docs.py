@@ -23,6 +23,7 @@ Usage:
 import argparse
 import dataclasses
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -62,8 +63,6 @@ from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     SearchField,
 )
 
-# Logging goes through Sphinx's logging wrapper.
-from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
 from livehtml import serving_trace
 from livehtml.serving import ExpiredGeneration, GENERATION_HEADER, PublishedResource
 from livehtml.browser_http import ALL_LANGUAGES, DomStreams, EVENTS_PATH, FRAGMENT_PATH, SCRIPT_PATH, WORKER_PATH
@@ -78,11 +77,9 @@ from common.process_logging import configure_process_logging  # type: ignore[imp
 from common.scratch import parse_process_id, process_exists  # type: ignore[import-not-found]
 from common.utils import canonical_json  # type: ignore[import-not-found]
 
-_logger = _get_logger(__name__)
-
-
-def debug_log(message: str, *args: object, **_kw: object) -> None:
-    _logger.debug(message, *args)
+# A stdlib logger: serve_docs is its own process, never inside Sphinx (check i, LR-1). As a script it is __main__,
+# a project namespace, so the process owner (common.process_logging) shows INFO by default (C5 logging L3e).
+_logger = logging.getLogger(__name__)
 
 # PO-based search engine (tools/search/)
 try:
@@ -91,9 +88,11 @@ try:
     from search.po_watcher import MultiPOWatcher
     from search.searchable_record import SearchRequest
     _SEARCH_AVAILABLE = True
+    _SEARCH_IMPORT_ERROR: ImportError | None = None
 except ImportError as _e:
-    debug_log("PO search engine not available: %s", _e)
+    # Reported by main() once logging is configured: at import there is no handler yet.
     _SEARCH_AVAILABLE = False
+    _SEARCH_IMPORT_ERROR = _e
 
 
 # ---------------------------------------------------------------------------
@@ -1129,8 +1128,8 @@ class DocsHandler(BaseHTTPRequestHandler):
                 return
             batches = run_parallel_search(idx, req)
 
-        debug_log("api/search query=%r lang=%s regex=%s cs=%s ww=%s",
-                  req.query, req.lang, req.regex, req.case_sensitive, req.whole_word)
+        _logger.debug("api/search query=%r lang=%s regex=%s cs=%s ww=%s",
+                      req.query, req.lang, req.regex, req.case_sensitive, req.whole_word)
         total = 0
         try:
             # Collect all hits so we can sort by score (exact-phrase / msgstr first).
@@ -1179,7 +1178,7 @@ class DocsHandler(BaseHTTPRequestHandler):
                     return
             total = len(deduped)
         except Exception as exc:
-            debug_log("api/search error: %s", exc)
+            _logger.error("api/search error: %s", exc, exc_info=exc)
             send({FindEventKey.ERROR: str(exc), FindEventKey.DONE: True, FindEventKey.TOTAL: total})
             return
 
@@ -1374,7 +1373,7 @@ def _kill_pids(pids: list[int]) -> None:
     for pid in pids:
         try:
             os.kill(pid, signal.SIGTERM)
-            debug_log("Terminated pid %s", pid)
+            _logger.info("Terminated pid %s", pid)
         except ProcessLookupError:
             pass
 
@@ -1505,7 +1504,7 @@ def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool, *
                 # Restart the serving loop without losing the committed view.
                 _write_reload_marker(marker)
     except KeyboardInterrupt:
-        debug_log("\nShutting down.")
+        _logger.info("Shutting down.")
     finally:
         try:
             server.server_close()
@@ -1547,6 +1546,8 @@ def main() -> None:
         freed or the server fails, ``ExitCode.OK`` after ``--kill``.
     """
     configure_process_logging()
+    if _SEARCH_IMPORT_ERROR is not None:
+        _logger.warning("PO search engine not available: %s", _SEARCH_IMPORT_ERROR)
     # Resolve project root (two levels up from this script: tools/ → project/)
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -1626,7 +1627,7 @@ def main() -> None:
             if ToolOption.HOST in _saved:
                 args.host = _saved[ToolOption.HOST]
         else:
-            debug_log("No state file found at %s; using current defaults.", _default_state)
+            _logger.warning("No state file found at %s; using current defaults.", _default_state)
         args.restart = True
         args.resume = False
 
@@ -1647,7 +1648,7 @@ def main() -> None:
                 os.environ, project_root, **overrides
             )
     except BuildConfigError as exc:
-        debug_log("serve_docs: %s", exc)
+        _logger.error("serve_docs: %s", exc)
         sys.exit(ExitCode.CONFIGURATION_ERROR)
     args.build_dir = str(build_config.build_root)
     if args.port is None:
@@ -1669,24 +1670,24 @@ def main() -> None:
         if args.kill:
             _kill_pids(existing)
             if not _wait_for_port_release(args.port):
-                debug_log("Port %s still in use; aborting.", args.port)
+                _logger.error("Port %s still in use; aborting.", args.port)
                 sys.exit(ExitCode.FAILURE)
             if not args.quiet:
-                debug_log("Killed. Exiting.")
+                _logger.info("Killed. Exiting.")
             sys.exit(ExitCode.OK)
         if args.restart:
             _kill_pids(existing)
             if not _wait_for_port_release(args.port):
-                debug_log("Port %s still in use; aborting.", args.port)
+                _logger.error("Port %s still in use; aborting.", args.port)
                 sys.exit(ExitCode.FAILURE)
         else:
-            debug_log(
+            _logger.error(
                 "Port %s is already in use. Use --kill or --restart.", args.port
             )
             sys.exit(ExitCode.FAILURE)
     elif args.kill:
         if not args.quiet:
-            debug_log("No process listening on %s:%s", args.host, args.port)
+            _logger.info("No process listening on %s:%s", args.host, args.port)
         sys.exit(ExitCode.OK)
 
     # Build per-language directory map
@@ -1699,7 +1700,7 @@ def main() -> None:
             lang_dirs[lang] = dedicated
         elif lang == default_lang and os.path.isdir(html_fallback):
             lang_dirs[lang] = html_fallback
-            debug_log(
+            _logger.info(
                 "No build/%s/ found; falling back to build/html/ for /%s/"
                 " — run 'make build' for full multi-lang support.",
                 lang, lang,
@@ -1708,7 +1709,7 @@ def main() -> None:
             lang_dirs[lang] = dedicated  # will 404; listed in warning below
             truly_missing.append(lang)
     if truly_missing:
-        debug_log(
+        _logger.warning(
             "Missing build output for: %s — run 'make build' first.",
             " ".join(truly_missing),
         )
@@ -1728,9 +1729,9 @@ def main() -> None:
         server = ThreadedHTTPServer((args.host, args.port), DocsHandler,
                                     max_workers=workers, serving_owner=args.serving_owner)
     except OSError as exc:
-        debug_log("Cannot bind to %s:%s — %s", args.host, args.port, exc)
+        _logger.error("Cannot bind to %s:%s — %s", args.host, args.port, exc)
         sys.exit(ExitCode.FAILURE)
-    debug_log("Thread pool: %d workers (cpu_count - 2)", workers)
+    _logger.info("Thread pool: %d workers (cpu_count - 2)", workers)
 
     # Persist effective options so 'make restart' can replay them without
     # the caller needing to repeat --langs / --port / --host / --build-dir.
@@ -1785,19 +1786,19 @@ def main() -> None:
                 rebuild_html=not args.no_search_html_rebuild,
                 build_config=build_config,
             ).start()
-            debug_log("MultiPOWatcher started (watching all languages, rebuild_html=%s)",
-                      not args.no_search_html_rebuild)
+            _logger.info("MultiPOWatcher started (watching all languages, rebuild_html=%s)",
+                         not args.no_search_html_rebuild)
         else:
-            debug_log("Stage 6: PO watcher disabled; live coordinator owns events")
+            _logger.info("Stage 6: PO watcher disabled; live coordinator owns events")
 
     base_url = f"http://{args.host}:{args.port}"
-    debug_log("\nServing Blender manual at %s", base_url)
+    _logger.info("Serving Blender manual at %s", base_url)
     for lang in available:
-        debug_log("  %s  →  %s/%s/", LANG_NAMES.get(lang, lang), base_url, lang)
+        _logger.info("  %s  →  %s/%s/", LANG_NAMES.get(lang, lang), base_url, lang)
     if _SEARCH_AVAILABLE:
-        debug_log("  Search: %s/api/search?q=…&lang=vi&mode=regex", base_url)
-    debug_log("Live-reload on: edited pages refresh automatically after rebuild.")
-    debug_log("Press Ctrl-C to stop.\n")
+        _logger.info("  Search: %s/api/search?q=…&lang=vi&mode=regex", base_url)
+    _logger.info("Live-reload on: edited pages refresh automatically after rebuild.")
+    _logger.info("Press Ctrl-C to stop.")
 
     if args.open:
         webbrowser.open(f"{base_url}/{default_lang}/")
