@@ -43,6 +43,13 @@ class OldCompilerPickleTests(unittest.TestCase):
         for path in paths:
             self.assertEqual(0, _non_plain(pickle.loads(path.read_bytes())), path.name)
 
+    def test_cache_keys_are_their_plain_spellings(self):
+        """C5i-h: ``CacheKey`` is a StrEnum: equal, hashed and printed as the plain key an old pickle holds."""
+        for member in CacheKey:
+            self.assertEqual((member.value, hash(member.value), member.value), (member, hash(member), str(member)))
+            self.assertEqual(member.value, f'{member}')
+        self.assertEqual({'version': 1}[CacheKey.VERSION], 1)
+
     def test_the_current_cache_reader_accepts_the_old_tier_cache(self):
         cache = compiler._read_cache(FIXTURES / f'{LANGUAGE}.pkl')
         if cache is None:

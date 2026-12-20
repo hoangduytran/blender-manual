@@ -12,7 +12,6 @@ member as its plain value. Anything that is pickled (the tier cache) stores
 ``member.value``, so a pickle never references a class of this module.
 """
 
-import enum
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -52,10 +51,10 @@ their sources are newer than the base's read times.
 CACHE_VERSION = 4
 
 
-class CacheKey(str, enum.Enum):
+class CacheKey(StrEnum):
     """Field names of the per-language tier-cache pickle (`<cache_dir>/<lang>.pkl`).
 
-    A str-enum so members double as the dict keys themselves: `cache[CacheKey.VERSION]`
+    A StrEnum, like every vocabulary of this module, so members double as the dict keys themselves: `cache[CacheKey.VERSION]`
     and `cache.get(CacheKey.VERSION)` need no `.value`, and because
     `CacheKey.VERSION == "version"` (with an identical hash), a pickle written
     with plain-string keys by an older build still validates and reads back
