@@ -30,13 +30,14 @@ from common.constants import (
     COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
     MS_PER_SECOND, RST_SUFFIX,
     SEARCH_INDEX_FILENAME, SHARED_ASSETS_DIRNAME,
-    ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
+    ENV_LIVEHTML_MIHR, ENV_MIHR_ENGLISH, ENV_MIHR_PROFILE, ENV_PARALLEL_LANGUAGES, ENV_SERVING_SOCKET,
     MAX_MIHR_DOCUMENTS,
 )
 from incremental_build import warm_start
 from livehtml import english_edits
 from common.serving_control import ServingOperation, serving_call
 from livehtml.serving import render_settled, verified_search_seed
+from livehtml.serving_trace import ENV_SERVING_TRACE
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
 from translations import catalogue_capture, environment_authority
 from livehtml.source_snapshots import LiveSnapshots
@@ -66,6 +67,60 @@ _logger = logging.getLogger(__name__)
 
 # Launcher commands served by this coordinator.
 LIVE = {LauncherCommand.LIVEHTML, LauncherCommand.LIVEALL, LauncherCommand.STOP}
+
+
+class UnmanagedEffect(StrEnum):
+    """What an unmanaged (legacy) live session does with a switch set for run_live (CP8 M11-F1)."""
+    APPLIED = 'applied'
+    NOT_APPLIED = 'is not applied'
+    MO_RECEIPT_ONLY = "applies only to the MO compile's receipt (pending-MO stamps), not to rendering"
+    ENSURE_ONLY = 'applies only when the initial ensure builds a missing translated language, not to the live rebuilds'
+
+
+# Every BF_LIVEHTML_* switch run_live acts on, by what an unmanaged livehtml and liveall do with it; the launcher
+# warns of each set one that is not fully applied (environment Git is refused instead:
+# ManagedBuildOptions.validate_environment_git). Readers, direct and through the functions named, as
+# tests/resources/test_managed_command.py pins them:
+# - MIHR: ManagedBuildOptions (managed only); incremental_compiler and prewarmed_sphinx (run_live only);
+#   compiler_receipt (raw, ReceiptState.track_pending_mo), which the legacy autobuild's pre-build MO compile runs
+#   (build_commands.autobuild_argv -> smart_mo_compile).
+# - MIHR English: english_edits.enabled, called by run_live only.
+# - MIHR profile: build_config.mihr_profiling_enabled, read only by mihr_profile.RenderProfile, built by
+#   render_acknowledgement.run_sphinx, prewarmed_sphinx and mihr_multi_render. run_sphinx is reached by the
+#   managed renders, and by liveall's initial cmd_ensure -> build_language for a language with no output yet:
+#   liveall applies the profile there only; livehtml (sphinx-autobuild alone) never.
+# - Parallel languages: Coordinator only.
+# - Serving trace: serving_trace, imported by serve_docs, which liveall's unified server runs; livehtml's
+#   sphinx-autobuild serves itself.
+_NOT_APPLIED = {LauncherCommand.LIVEHTML: UnmanagedEffect.NOT_APPLIED,
+                LauncherCommand.LIVEALL: UnmanagedEffect.NOT_APPLIED}
+UNMANAGED_LIVE_SWITCHES = {
+    ENV_LIVEHTML_MIHR: {LauncherCommand.LIVEHTML: UnmanagedEffect.MO_RECEIPT_ONLY,
+                        LauncherCommand.LIVEALL: UnmanagedEffect.MO_RECEIPT_ONLY},
+    ENV_MIHR_ENGLISH: _NOT_APPLIED,
+    ENV_MIHR_PROFILE: {LauncherCommand.LIVEHTML: UnmanagedEffect.NOT_APPLIED,
+                       LauncherCommand.LIVEALL: UnmanagedEffect.ENSURE_ONLY},
+    ENV_PARALLEL_LANGUAGES: _NOT_APPLIED,
+    ENV_SERVING_TRACE: {LauncherCommand.LIVEHTML: UnmanagedEffect.NOT_APPLIED,
+                        LauncherCommand.LIVEALL: UnmanagedEffect.APPLIED},
+}
+# The switch whose value is a path (serving_trace: any non-empty value); the others are on only at ENV_FLAG_ON.
+_PATH_SWITCHES = {ENV_SERVING_TRACE}
+
+
+def unapplied_switches(command, environ) -> list[str]:
+    """'<switch> <effect>' for each switch set in *environ* that an unmanaged *command* does not apply.
+
+    Set means on for its reader: ``ENV_FLAG_ON`` for a flag; for a path, any value but empty or ``0`` (``0``
+    is taken as unset here, although serving_trace would take it as a file name).
+    """
+    def is_set(switch):
+        value = environ.get(switch, '')
+        return value not in ('', '0') if switch in _PATH_SWITCHES else value == ENV_FLAG_ON
+    return [f'{switch} {effects[command]}' for switch, effects in UNMANAGED_LIVE_SWITCHES.items()
+            if is_set(switch) and effects[command] != UnmanagedEffect.APPLIED]
+
+
 CONTROL = '.stage6-control'
 # Idle gap after which warm renderers discarded by a batch are primed again.
 PRIME_GAP_SECONDS = 0.25

@@ -51,6 +51,7 @@ from common.build_commands import ServeAction, ToolOption  # noqa: E402
 from common.build_config import (  # noqa: E402
     OUTPUT_INDEX_PAGE,
     BuildConfigError,
+    BuildSwitchEnv,
     ConfigInput,
     ManagedBuildOptions,
     MultiLanguageBuildConfig,
@@ -564,7 +565,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_process_logging()
     args = _parse(argv)
     from resources.managed_command import select, run_managed
-    from livehtml.watcher import LIVE, run_live
+    from livehtml.watcher import LIVE, run_live, unapplied_switches
     from resources.prepared_tree import session
     try:
         managed_options = ManagedBuildOptions.from_environment(os.environ)
@@ -607,6 +608,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         except ValueError as exc:
             print(f"launcher: {exc}", file=sys.stderr)
             return LauncherExit.USAGE
+        unapplied = unapplied_switches(args.command, os.environ)
+        if unapplied:
+            print(f"launcher: WARNING: without {BuildSwitchEnv.MANAGED_BUILD}=1, {'; '.join(unapplied)}",
+                  file=sys.stderr)
 
     if managed_live:
         try:

@@ -256,11 +256,15 @@ class IntegrationTests(unittest.TestCase):
                  patch('livehtml.watcher.run_live', side_effect=run_live):
                 self.assertEqual(launcher.main(['livehtml', '--build-root', 'live-root']), 0)
             self.assertEqual(seen['build_root'], str(repo / 'live-root'))
-    def _live(self, command, *, managed, git):
+    def _live(self, command, *, managed, git, switches=None):
         """launcher.main(command) with environment Git on or off: (exit, stderr, legacy calls, run_live calls).
 
         The legacy calls include ``announce`` (the snapshot write), in the order they happen.
+        *switches*: the run_live switches set in the environment (all others unset).
         """
+        from livehtml.watcher import UNMANAGED_LIVE_SWITCHES
+        environ = {name: value for name, value in os.environ.items() if name not in UNMANAGED_LIVE_SWITCHES}
+        environ.update(switches or {})
         legacy, live = [], []
         with tempfile.TemporaryDirectory() as t:
             config = NS(build_root=Path(t) / 'build', environment_git=git, environment_git_authoritative=False)
@@ -271,8 +275,11 @@ class IntegrationTests(unittest.TestCase):
                  patch('resources.managed_command.select', return_value=False), \
                  patch.object(launcher, 'announce', side_effect=lambda *a, **k: legacy.append('announce')), \
                  patch.object(launcher, 'cmd_liveall', side_effect=lambda *a: legacy.append('liveall')), \
+                 patch.object(launcher, 'cmd_livehtml', side_effect=lambda *a: legacy.append('livehtml')), \
+                 patch.object(launcher, 'single_language', return_value='vi'), \
                  patch.object(launcher, 'cmd_stop', side_effect=lambda *a: legacy.append('stop')), \
                  patch('livehtml.watcher.run_live', side_effect=lambda *a: live.append(command) or 0), \
+                 patch.dict(os.environ, environ, clear=True), \
                  contextlib.redirect_stderr(stderr):
                 status = launcher.main([command])
         return status, stderr.getvalue(), legacy, live
@@ -292,6 +299,101 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(self._live('liveall', managed=True, git=True), (0, '', [], ['liveall']))
         self.assertEqual(self._live('stop', managed=False, git=True),
                          (launcher.LauncherExit.OK, '', ['announce', 'stop'], []))
+    EVERY_SWITCH = {'BF_LIVEHTML_MIHR': '1', 'BF_LIVEHTML_MIHR_ENGLISH': '1', 'BF_LIVEHTML_MIHR_PROFILE': '1',
+                    'BF_LIVEHTML_PARALLEL_LANGUAGES': '1', 'BF_LIVEHTML_SERVING_TRACE': '/tmp/trace.jsonl'}
+    NOT_APPLIED = ("BF_LIVEHTML_MIHR applies only to the MO compile's receipt (pending-MO stamps), not to rendering; "
+                   'BF_LIVEHTML_MIHR_ENGLISH is not applied; BF_LIVEHTML_MIHR_PROFILE {profile}; '
+                   'BF_LIVEHTML_PARALLEL_LANGUAGES is not applied')
+    ENSURE_ONLY = 'applies only when the initial ensure builds a missing translated language, not to the live rebuilds'
+    def test_an_unmanaged_live_session_warns_once_of_what_it_does_not_apply(self):
+        """M11-F1 option (1): one WARNING, true for each switch named; the session still starts.
+
+        liveall's unified server (serve_docs) applies the serving trace, so it is not named there; livehtml's
+        sphinx-autobuild does not, so it is. liveall's initial ensure profiles a language it builds; livehtml never.
+        """
+        prefix = 'launcher: WARNING: without BF_MANAGED_BUILD=1, '
+        status, stderr, legacy, live = self._live('liveall', managed=False, git=False, switches=self.EVERY_SWITCH)
+        self.assertEqual((status, stderr, legacy, live),
+                         (launcher.LauncherExit.OK, prefix + self.NOT_APPLIED.format(profile=self.ENSURE_ONLY) + '\n',
+                          ['announce', 'liveall'], []))
+        status, stderr, legacy, live = self._live('livehtml', managed=False, git=False, switches=self.EVERY_SWITCH)
+        self.assertEqual((status, stderr, legacy, live), (
+            launcher.LauncherExit.OK,
+            prefix + self.NOT_APPLIED.format(profile='is not applied') + '; BF_LIVEHTML_SERVING_TRACE is not applied\n',
+            ['announce', 'livehtml'], []))
+    def test_no_warning_when_unset_off_managed_or_for_stop(self):
+        """Off is what the readers take as off: a flag other than 1; for the trace path, empty or 0 (N1)."""
+        off = {'BF_LIVEHTML_MIHR': '0', 'BF_LIVEHTML_MIHR_ENGLISH': '', 'BF_LIVEHTML_MIHR_PROFILE': 'yes',
+               'BF_LIVEHTML_PARALLEL_LANGUAGES': '0', 'BF_LIVEHTML_SERVING_TRACE': '0'}
+        for switches in (None, off):
+            self.assertEqual(self._live('livehtml', managed=False, git=False, switches=switches),
+                             (launcher.LauncherExit.OK, '', ['announce', 'livehtml'], []))
+        self.assertEqual(self._live('liveall', managed=True, git=False, switches=self.EVERY_SWITCH),
+                         (0, '', [], ['liveall']))
+        self.assertEqual(self._live('stop', managed=False, git=False, switches=self.EVERY_SWITCH),
+                         (launcher.LauncherExit.OK, '', ['announce', 'stop'], []))
+    # Every module that reads a run_live switch (by its constant, or the trace's own module), as the
+    # UNMANAGED_LIVE_SWITCHES comment in livehtml/watcher.py states them. A new reader changes this pin, and the
+    # classification must be checked again.
+    READERS = {
+        'ENV_LIVEHTML_MIHR': {'common/build_config.py', 'translations/compiler_receipt.py',
+                              'translations/incremental_compiler.py', 'translations/prewarmed_sphinx.py'},
+        'ENV_MIHR_ENGLISH': {'livehtml/english_edits.py'},
+        'ENV_MIHR_PROFILE': {'common/build_config.py'},
+        'ENV_PARALLEL_LANGUAGES': {'livehtml/watcher.py'},
+        'ENV_SERVING_TRACE': {'livehtml/serving_trace.py'},
+    }
+    # The functions through which a switch is read (r2-S1): every module naming one. A new caller (a module that
+    # could reach the switch another way) fails until the classification is checked.
+    INDIRECT = {
+        'mihr_profiling_enabled': {'translations/mihr_profile.py'},
+        'RenderProfile': {'translations/mihr_multi_render.py', 'translations/prewarmed_sphinx.py',
+                          'translations/render_acknowledgement.py'},
+        'run_sphinx': {'launcher.py', 'livehtml/watcher.py', 'resources/managed_command.py'},
+        'english_edits.enabled': {'livehtml/watcher.py'},
+    }
+    def test_every_livehtml_switch_is_classified_and_its_readers_are_the_documented_ones(self):
+        """Pin: a new BF_LIVEHTML_* switch is classified (UNMANAGED_LIVE_SWITCHES) or refused (environment Git);
+        a new reader of a classified switch fails until its classification is checked."""
+        import ast
+        from common import constants
+        from common.build_config import BuildSwitchEnv
+        from livehtml import serving_trace
+        from livehtml.watcher import UNMANAGED_LIVE_SWITCHES
+        tools = Path(launcher.__file__).resolve().parent
+        trees = {path.relative_to(tools).as_posix(): ast.parse(path.read_text(encoding='utf-8'))
+                 for path in tools.rglob('*.py')}
+        defined = {node.value for tree in trees.values() for node in ast.walk(tree)
+                   if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                   and node.value.startswith('BF_LIVEHTML_') and node.value.isidentifier()}
+        refused = {BuildSwitchEnv.ENVIRONMENT_GIT, BuildSwitchEnv.ENVIRONMENT_GIT_AUTHORITATIVE}
+        self.assertEqual(defined, set(UNMANAGED_LIVE_SWITCHES) | refused)
+        self.assertTrue(all(set(effects) == {'livehtml', 'liveall'} for effects in UNMANAGED_LIVE_SWITCHES.values()))
+        values = {name: getattr(constants, name, None) or getattr(serving_trace, name) for name in self.READERS}
+        self.assertEqual(set(values.values()), set(UNMANAGED_LIVE_SWITCHES))
+        # Where the constants are defined, and the classification tables themselves, are not reads.
+        tables = {'UNMANAGED_LIVE_SWITCHES', '_PATH_SWITCHES'}
+        def names(tree):
+            statements = [node for node in tree.body if not (isinstance(node, ast.Assign) and any(
+                isinstance(target, ast.Name) and target.id in tables for target in node.targets))]
+            return {node.id for statement in statements for node in ast.walk(statement) if isinstance(node, ast.Name)}
+        read = {module: names(tree) for module, tree in trees.items() if module != 'common/constants.py'}
+        readers = {name: {module for module, found in read.items() if name in found} for name in self.READERS}
+        self.assertEqual(readers, self.READERS)
+
+        def mentions(tree, name):
+            owner, _, attribute = name.rpartition('.')
+            for node in ast.walk(tree):
+                if owner:
+                    if (isinstance(node, ast.Attribute) and node.attr == attribute
+                            and isinstance(node.value, ast.Name) and node.value.id == owner):
+                        return True
+                elif (isinstance(node, ast.Name) and node.id == name) or (
+                        isinstance(node, ast.Attribute) and node.attr == name):
+                    return True
+            return False
+        indirect = {name: {module for module, tree in trees.items() if mentions(tree, name)} for name in self.INDIRECT}
+        self.assertEqual(indirect, self.INDIRECT)
     def test_single_language_build_keeps_the_shared_geometry_record(self):
         """A one-language build saves its own geometry but leaves shared records for the other languages."""
         from unittest.mock import patch
