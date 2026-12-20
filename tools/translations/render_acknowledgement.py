@@ -2,13 +2,15 @@
 
 from dataclasses import asdict, replace
 from enum import StrEnum
+from functools import cache
 from pathlib import Path
-from tempfile import TemporaryDirectory
 import json
 import os
+import tempfile
 from typing import TYPE_CHECKING
 
 from common.constants import ENV_FLAG_ON, FILE_ENCODING, HTML_BUILDER_NAME
+from common.scratch import OwnedScratch, discard_abandoned_scratch
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER
 from translations.mihr_profile import RenderProfile
 from translations.pending_invalidations import RenderTicket, acknowledge
@@ -18,6 +20,9 @@ if TYPE_CHECKING:  # annotation only; imported lazily at runtime like the other 
 
 
 RENDER_PROOF_ENV = "BF_RENDER_PROOF_DIR"
+# Prefix of a render's proof folder in the system temporary directory (an
+# owned scratch folder: a killed render's folder is removed by the next process).
+RENDER_PROOF_PREFIX = "manual-render-proof-"
 PRIORITIZE_TRANSLATED_PAGE = "BF_PRIORITIZE_TRANSLATED_PAGE"
 PREWARMED_RENDER = "BF_PREWARMED_SPHINX_RENDER"
 # Exit status of a render that published only the eligible pages of its
@@ -48,6 +53,19 @@ class ReceiptPhase(StrEnum):
 
     DURABLE_RECEIPT = 'durable_receipt'
     PARTITION = 'durable_receipt_partition'
+
+
+@cache
+def discard_abandoned_render_proofs() -> list[Path]:
+    """Remove, once per process, the proof folders of killed renders (RC-2).
+
+    The owner lock of an :class:`OwnedScratch` folder is free once its
+    creator has exited, so only a killed render's folder goes. Once per
+    process: a watcher renders on every save, and listing a crowded system
+    temporary directory must not land on each one. Folders without an owner
+    file (made before the folder had an owner) are left alone.
+    """
+    return discard_abandoned_scratch(tempfile.gettempdir(), RENDER_PROOF_PREFIX)
 
 
 def _has_render_proof(directory: Path, index: int) -> bool:
@@ -90,11 +108,16 @@ def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_a
         else:
             argv, env = _fresh_native_build(argv, env, filenames)
 
+    discard_abandoned_render_proofs()
     for _attempt in range(_RENDER_ATTEMPTS):
-        with TemporaryDirectory(prefix="manual-render-proof-") as temporary:
-            directory = Path(temporary)
+        # The Sphinx child writes the proofs; only this process reads them and
+        # acknowledges, so it alone holds the owner lock. A sweep after this
+        # process dies can only fail a surviving child's proof write: nothing
+        # is acknowledged, and the generation stays pending.
+        with OwnedScratch(tempfile.gettempdir(), RENDER_PROOF_PREFIX) as scratch:
+            directory = scratch.path
             profile = RenderProfile(directory)
-            status = run(argv, {**env, RENDER_PROOF_ENV: temporary}, check=False)
+            status = run(argv, {**env, RENDER_PROOF_ENV: str(directory)}, check=False)
             marker = directory / SEED_DISCARDED_FILENAME
             is_seed_discarded = (authority.NATIVE_SEED in env and status == SEED_DISCARDED_STATUS
                                  and marker.is_file())
