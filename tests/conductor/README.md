@@ -9,7 +9,7 @@ Retirement, when justified, goes through the `code-retirement` skill; this index
 
 Columns:
 - Lines: physical lines at the time of writing.
-- Purpose: the module docstring's first line.
+- Purpose: the module docstring's first sentence.
 - LEDGER: entries whose row names the file.
 - rp-scripts: the number of `reviewer-pack/scripts` files that call it.
 
@@ -30,7 +30,7 @@ cite it, so a dash is **never** a reason to delete a harness.
 | `conductor/legacy_view_quarantine.py` | 438 | One-time, reversible quarantine of legacy /tmp/manual-view-* folders (owner approval 2026-12-20 04:05). | — | — |
 | `conductor/maintenance_interrupt.py` | 231 | Kill real environment-Git retention mid-repack and verify exact-SHA recovery. | P4 | 1 |
 | `conductor/marker_coverage.py` | 80 | CP-3: how many translated messages each MIHR path can render live (Reduced Manual). | — | — |
-| `conductor/marker_probe.py` | 244 | CP-3 investigation: can Sphinx's own HTML translator carry an internal marker? **Imported by a collected test: never retire.** | — | — |
+| `conductor/marker_probe.py` | 244 | CP-3 investigation: can Sphinx's own HTML translator carry an internal marker? **Imported by a collected test: retire only together with that test (code-retirement §4).** | — | — |
 | `conductor/marker_scan.py` | 202 | CP-3 investigation: markers across a whole translated build, through Sphinx's own pipeline. | — | — |
 | `conductor/marker_workloads.py` | 104 | CP-3: soak workloads of messages the marker path can render live (Reduced Manual). | — | — |
 | `conductor/oracle_check.py` | 238 | Compare MIHR's output for an edited catalogue with conventional Sphinx. | P20, P22, P23, P28 | 12 |
@@ -45,14 +45,14 @@ cite it, so a dash is **never** a reason to delete a harness.
 | `conductor/soak.py` | 621 | Sustained LiveHTML soak with authoritative Git persistence (disposable root only). | P156, P57 | 1 |
 | `conductor/soak.sh` | 98 | Prepare a disposable Full Manual checkout and run tests/conductor/soak.py. | — | — |
 | `conductor/soak_sampler.py` | 126 | Sample resource use of a running LiveHTML soak until a stop file appears. | — | 1 |
-| `conductor/upgrade_rollback_rehearsal.sh` | 77 | Rehearse upgrading an existing Full Manual managed cache from one revision | P11 | — |
+| `conductor/upgrade_rollback_rehearsal.sh` | 77 | Rehearse upgrading an existing Full Manual managed cache from one revision to another and rolling it back, in a disposable detached checkout. | P11 | — |
 | `conductor/verify_matched_evidence.py` | 120 | Independently re-derive the matched Full Manual MIHR evidence from raw cases. | — | — |
 | `manual_acceptance_metrics.py` | 64 | Filesystem identity snapshots and watcher receipts for Manual acceptance. | — | — |
 | `manual_livehtml_browser.py` | 146 | Verify browser-driven PO update and restoration on a disposable warm Manual. | — | — |
 | `manual_livehtml_lifecycle.py` | 414 | Exercise the native watcher lifecycle in a marked, warm full Manual fixture. | L2 | — |
 | `manual_removal_matrix.py` | 120 | Reference removal and physical removal checks for the warm Manual benchmark. | L2 | — |
 | `manual_shared_acceptance.py` | 344 | Run measured live acceptance scenarios in a disposable Manual checkout. | R2 | — |
-| `manual_warm_benchmark.py` | 1624 | Benchmark multilingual warm HTTP publication using the managed launcher. **Imported by collected tests: never retire.** | P133, P135 | — |
+| `manual_warm_benchmark.py` | 1624 | Benchmark multilingual warm HTTP publication using the managed launcher. **Imported by collected tests: retire only together with those tests (code-retirement §4).** | P133, P135 | — |
 | `benchmark_environment_git.py` | 168 | Compare warm full-pickle and Git persistence on a trusted Manual environment. | — | — |
 
 Total: 36 harnesses, 8391 physical lines.
