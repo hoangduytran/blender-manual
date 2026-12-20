@@ -1,0 +1,28 @@
+{
+  "planted": {
+    "exists": true,
+    "bytes": 19621618,
+    "mtime_ns": 1797746696637478589
+  },
+  "ready_s": 18.2,
+  "copy_after_start": {
+    "exists": false,
+    "bytes": null,
+    "mtime_ns": null
+  },
+  "doc": "addons/node_wrangler",
+  "served_s": 2.08,
+  "copy_after_save": {
+    "exists": false,
+    "bytes": null,
+    "mtime_ns": null
+  },
+  "log": [
+    "MIHR synchronized native snapshot vi: 59 pages in 12.4 ms"
+  ],
+  "copy_after_stop": {
+    "exists": false,
+    "bytes": null,
+    "mtime_ns": null
+  }
+}

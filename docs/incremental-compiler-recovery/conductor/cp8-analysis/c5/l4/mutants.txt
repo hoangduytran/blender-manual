@@ -1,0 +1,27 @@
+('M1 fallback touches nothing', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_changed_translation_touches_only_its_document_without_a_cache', '1 failed, 21 passed, 5 subtests passed in 1.71s'])
+('M2 deleted shards not counted', 'SURVIVED', ['114 passed, 21 subtests passed in 2.38s'])
+('M3 a document without a shard on disk is touched', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_first_run_touches_nothing', '1 failed, 23 passed, 5 subtests passed in 1.01s'])
+('M4 comparison inverted', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_changed_translation_touches_only_its_document_without_a_cache', '1 failed, 21 passed, 5 subtests passed in 1.04s'])
+('M5 fallback not called', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_changed_translation_touches_only_its_document_without_a_cache', '1 failed, 21 passed, 5 subtests passed in 1.23s'])
+('M6 retire is a no-op', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired', '1 failed, 44 passed, 21 subtests passed in 2.48s'])
+('M7 retire follows a link', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_a_linked_legacy_copy_is_left_alone', '1 failed, 32 passed, 5 subtests passed in 1.17s'])
+('M8 compile does not retire', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired', '1 failed, 44 passed, 21 subtests passed in 2.43s'])
+('M9 prime does not retire', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired', '1 failed, 44 passed, 21 subtests passed in 2.51s'])
+('M10 emit ignores the touch step bytes for a wrong shard', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_changed_translation_touches_only_its_document_without_a_cache', '1 failed, 21 passed, 5 subtests passed in 1.13s'])
+('M11 persist installs nothing', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_old_pending_mo_signatures_lead_to_recovery_not_failure', 'FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired'])
+('M12 touch step uses retained shards too (retained skip removed)', 'SURVIVED', ['114 passed, 21 subtests passed in 2.52s'])
+ M docs/incremental-compiler-recovery/conductor/MIHR-REPOSITORY.md
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/README.md
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/filesystem-inventory.md
+ M tests/architecture/test_architecture.py
+ M tests/build_config/test_build_config.py
+ M tests/manual_phase_profile/sitecustomize.py
+ M tests/manual_read_audit/sitecustomize.py
+ M tests/smart_mo_compile_docstring_concise.md
+ M tests/translations/test_gettext_identity_native.py
+ M tests/translations/test_incremental_compiler_native.py
+ M tools/common/build_config.py
+ M tools/translations/incremental_compiler.py
+ M tools/translations/smart_mo_compile.py
+?? tests/translations/test_touch_recovery_native.py
+

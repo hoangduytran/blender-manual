@@ -1,0 +1,23 @@
+('S2-1 _publish_po_snapshot defined again', 'FAILED', 'OK', ["E   AssertionError: Lists differ: [] != ['Retired symbol _publish_po_snapshot (too[85 chars]ain']"])
+('S2-2 _write_po_snapshot defined again', 'FAILED', 'OK', ["E   AssertionError: Lists differ: [] != ['Retired symbol _write_po_snapshot (tools[83 chars]ain']"])
+('S2-3 _touch_rsts_for_snapshot_diff called', 'FAILED', 'OK', ["E   AssertionError: Lists differ: [] != ['Retired symbol _touch_rsts_for_snapshot_[97 chars]ain']"])
+('S2-4 _changed_msgids_vs_snapshot defined', 'FAILED', 'OK', ["E   AssertionError: Lists differ: [] != ['Retired symbol _changed_msgids_vs_snapsh[92 chars]ain']"])
+('S2-5 _msgid_to_translation defined', 'FAILED', 'OK', ["E   AssertionError: Lists differ: [] != ['Retired symbol _msgid_to_translation (to[86 chars]ain']"])
+('S2-6 catalogue_in_git read', 'FAILED', 'OK', ["E   AssertionError: Lists differ: [] != ['Retired symbol catalogue_in_git (tools/t[84 chars]ain']"])
+('S2-7 SNAPSHOT_PATH in build_config', 'FAILED', 'OK', ["E   AssertionError: Lists differ: [] != ['Retired symbol SNAPSHOT_PATH (tools/comm[68 chars]ain']"])
+('C-1 control: SNAPSHOT_PATH in another module is allowed', 'PASSED', 'OK', [])
+ M docs/incremental-compiler-recovery/conductor/MIHR-REPOSITORY.md
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/README.md
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/filesystem-inventory.md
+ M tests/architecture/test_architecture.py
+ M tests/build_config/test_build_config.py
+ M tests/manual_phase_profile/sitecustomize.py
+ M tests/manual_read_audit/sitecustomize.py
+ M tests/smart_mo_compile_docstring_concise.md
+ M tests/translations/test_gettext_identity_native.py
+ M tests/translations/test_incremental_compiler_native.py
+ M tools/common/build_config.py
+ M tools/translations/incremental_compiler.py
+ M tools/translations/smart_mo_compile.py
+?? tests/translations/test_touch_recovery_native.py
+

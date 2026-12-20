@@ -1,0 +1,45 @@
+CP8 C5 L4: the full catalogue copy is retired; the touch fallback reads the shards on disk
+
+C5 FS-4 (owner 02:03, Conductor approval of R-A with R-B): <lang>.po.snapshot was a complete normalized copy
+of the catalogue (19.6 MB vi on the Reduced Manual), rewritten after every accepted generation. Its only
+reader was the conventional compile's RST-touch fallback, used when the cached per-document hashes are
+unavailable; LiveHTML (no_touch_rst) wrote it and never read it unless private Git was on (P49).
+
+- The fallback now compares each new shard's bytes with the shard on disk, the previous compile's output
+  (_touch_rsts_for_changed_shards). Every source document has a shard, empty when untranslated, so the
+  documents whose shards change are exactly those the cached hashes would have named; a removed document is
+  reported as the hash path reports it. The bytes it serializes are the ones _emit_shards writes.
+- No mode writes the copy. retire_po_snapshot removes one an earlier build left, at each compile under the
+  language lock and when LiveHTML primes its compiler; a link at that name is left alone.
+- build_config: translation.snapshot_path removed. Configuration snapshots of earlier builds are still read
+  (from_json rebuilds from inputs; the launcher's diff reports the field once).
+- A shard on disk that cannot be read counts as changed (it is rewritten and its document touched), as
+  _write_shard_if_changed already treats it; the compile does not fail.
+- Permanent tests of the case the copy covered, for each way the cache becomes unusable while a previous
+  compilation is recorded (identity migration, deleted cache, corrupt cache): a document that lost every
+  translation is touched, an unchanged catalogue touches nothing, an unreadable shard counts as changed.
+- The retired names are enforced by architecture check h (RETIRED_SYMBOLS; floor 35).
+- Qualified on a disposable Reduced Manual: Git-off touching builds after a cache deletion, a semantic identity
+  migration with every single-line translation referencing one document cleared, and a rejected recovery replay
+  touch exactly the documents whose shards changed (1, 23 of 23 expected, 1); an unchanged rebuild touches none; a legacy copy
+  left by the base tools is retired by the first conventional and the first LiveHTML run; Git-off and Git-on
+  LiveHTML serve saves and write no copy (the base wrote 19.6 MB; its write and parse cost 227-252 and
+  300-330 ms). These managed rows qualify the touched set; the page outcome rests on the unit tests plus
+  Sphinx's mtime rule and i18n_shards (with no usable cache the receipt plans every document anyway).
+
+Introduced: _touch_rsts_for_changed_shards, _emit_shards(serialized=), LEGACY_PO_SNAPSHOT_SUFFIX;
+  tests/translations/test_touch_recovery_native.py (7 tests x 3 causes) and three tests; 7 RETIRED_SYMBOLS entries.
+Superseded: the catalogue copy as the touch baseline; P49's Git-only skip, now the rule in every mode.
+Removed: _write_po_snapshot, _publish_po_snapshot, _touch_rsts_for_snapshot_diff, _changed_msgids_vs_snapshot,
+  _msgid_to_translation, the compile's source_bytes plumbing, DeferredCache.source and its staged copy,
+  ShardRunConfig.catalogue_in_git and .snapshot_path, build_config snapshot_path, TranslationField.SNAPSHOT_PATH,
+  TranslationCacheSuffix.SNAPSHOT, the snapshot_contexts and write_po_atomic imports of the compiler,
+  _write_po_snapshot in DIRECTORY_SYNCS, and the snapshot profiling labels.
+Remains, and why: retire_po_snapshot, only to remove a copy an earlier build left. Retire it once every build
+  root written before L4 has run one compile with L4 (owner: smart_mo_compile; trigger: no <lang>.po.snapshot
+  in any production or Reduced Manual root).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes.
+Unnecessary complexity or duplication: none.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

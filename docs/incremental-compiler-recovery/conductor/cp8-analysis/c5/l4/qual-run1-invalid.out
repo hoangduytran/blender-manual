@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L4/qual.py", line 203, in <module>
+    report['LB'] = live_row('lb-base-live-git-off', 'l4b', LIVE_OFF, ' L4-LB')
+                   ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L4/qual.py", line 174, in live_row
+    proc = start(label, root, env)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L4/qual.py", line 148, in start
+    time.sleep(1)
+    ~~~~~~~~~~^^^
+KeyboardInterrupt
+exit 130

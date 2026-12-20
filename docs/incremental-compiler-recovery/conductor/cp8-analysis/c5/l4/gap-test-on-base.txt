@@ -1,0 +1,4 @@
+tests/translations/test_touch_recovery_native.py:142: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_removed_document_is_reported_like_the_hash_comparison_does
+1 failed, 5 passed in 0.23s

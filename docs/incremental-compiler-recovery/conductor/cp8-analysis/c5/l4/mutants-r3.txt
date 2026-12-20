@@ -1,0 +1,28 @@
+('M1 fallback touches nothing', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_changed_translation_touches_only_its_document_without_a_cache', 'FAILED tests/translations/test_touch_recovery_native.py::CorruptCacheTouchRecoveryTests::test_a_moved_translation_touches_both_documents_without_a_cache'])
+('M2 deleted shards not counted (round 2: removed-document test)', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::CorruptCacheTouchRecoveryTests::test_a_removed_document_is_reported_like_the_hash_comparison_does', 'FAILED tests/translations/test_touch_recovery_native.py::DeletedCacheTouchRecoveryTests::test_a_removed_document_is_reported_like_the_hash_comparison_does'])
+('M3 a document without a shard on disk is touched', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::CorruptCacheTouchRecoveryTests::test_a_first_run_touches_nothing', 'FAILED tests/translations/test_touch_recovery_native.py::DeletedCacheTouchRecoveryTests::test_a_first_run_touches_nothing'])
+('M4 comparison inverted', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_changed_translation_touches_only_its_document_without_a_cache', 'FAILED tests/translations/test_touch_recovery_native.py::DeletedCacheTouchRecoveryTests::test_a_document_that_lost_every_translation_is_touched_without_a_cache'])
+('M5 fallback not called', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_changed_translation_touches_only_its_document_without_a_cache', 'FAILED tests/translations/test_touch_recovery_native.py::CorruptCacheTouchRecoveryTests::test_a_moved_translation_touches_both_documents_without_a_cache'])
+('M6 retire is a no-op', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired', '1 failed, 61 passed, 18 subtests passed in 3.44s'])
+('M7 retire follows a link', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_a_linked_legacy_copy_is_left_alone', '1 failed, 43 passed, 8 subtests passed in 1.58s'])
+('M8 compile does not retire', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired', '1 failed, 61 passed, 18 subtests passed in 3.22s'])
+('M9 prime does not retire', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired', '1 failed, 61 passed, 18 subtests passed in 3.52s'])
+('M10 emit ignores the touch step bytes for a wrong shard', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::CorruptCacheTouchRecoveryTests::test_a_moved_translation_touches_both_documents_without_a_cache', 'FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_a_changed_translation_touches_only_its_document_without_a_cache'])
+('M11 persist installs nothing', 'KILLED', ['FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired', '2 failed, 54 passed, 15 subtests passed in 3.48s'])
+('M13 an unreadable shard aborts the compile (S1)', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::CorruptCacheTouchRecoveryTests::test_an_unreadable_shard_on_disk_counts_as_changed', 'FAILED tests/translations/test_touch_recovery_native.py::TouchRecoveryTests::test_an_unreadable_shard_on_disk_counts_as_changed'])
+('M14 an unreadable shard is not touched (S1)', 'KILLED', ['FAILED tests/translations/test_touch_recovery_native.py::DeletedCacheTouchRecoveryTests::test_an_unreadable_shard_on_disk_counts_as_changed', 'FAILED tests/translations/test_touch_recovery_native.py::CorruptCacheTouchRecoveryTests::test_an_unreadable_shard_on_disk_counts_as_changed'])
+ M docs/incremental-compiler-recovery/conductor/MIHR-REPOSITORY.md
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/README.md
+ M docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/filesystem-inventory.md
+ M tests/architecture/test_architecture.py
+ M tests/build_config/test_build_config.py
+ M tests/manual_phase_profile/sitecustomize.py
+ M tests/manual_read_audit/sitecustomize.py
+ M tests/smart_mo_compile_docstring_concise.md
+ M tests/translations/test_gettext_identity_native.py
+ M tests/translations/test_incremental_compiler_native.py
+ M tools/common/build_config.py
+ M tools/translations/incremental_compiler.py
+ M tools/translations/smart_mo_compile.py
+?? tests/translations/test_touch_recovery_native.py
+

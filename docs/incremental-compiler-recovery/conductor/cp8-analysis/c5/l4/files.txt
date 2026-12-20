@@ -1,0 +1,14 @@
+M	docs/incremental-compiler-recovery/conductor/MIHR-REPOSITORY.md
+M	docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/README.md
+M	docs/incremental-compiler-recovery/conductor/cp8-analysis/c5/inventory/filesystem-inventory.md
+M	tests/architecture/test_architecture.py
+M	tests/build_config/test_build_config.py
+M	tests/manual_phase_profile/sitecustomize.py
+M	tests/manual_read_audit/sitecustomize.py
+M	tests/smart_mo_compile_docstring_concise.md
+M	tests/translations/test_gettext_identity_native.py
+M	tests/translations/test_incremental_compiler_native.py
+A	tests/translations/test_touch_recovery_native.py
+M	tools/common/build_config.py
+M	tools/translations/incremental_compiler.py
+M	tools/translations/smart_mo_compile.py

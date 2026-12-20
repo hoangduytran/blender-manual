@@ -1,0 +1,593 @@
+Build invocation:
+  languages: en, vi
+  build root: build/l4b
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/l4b/en   doctrees build/l4b/.doctrees/en
+                  translations: none
+Language vi:      output build/l4b/vi   doctrees build/l4b/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/l4b/.i18n_shards/locale/vi/LC_MESSAGES   cache build/l4b/.translation_cache/vi.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION:
+      po_stat.mtime_ns: 1797746411067211881 -> 1797746521221101214
+      po_stat.size: 19621618 -> 19604641
+      snapshot_path: 'build/l4b/.translation_cache/vi.po.snapshot' -> '<absent>'
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 57587 -> 58592
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup resources {"generated_static": {"en": {"files": 8, "generated_writes": 0, "initializations": 1, "physical_paths_skipped": 40, "reference": {"available": false}, "worker": {"configuration": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/conf.py", "html_use_opensearch": "https://docs.blender.org/manual/en/latest", "manual_html_written": 0, "manual_rst_read": 0, "sphinx_build_calls": 0, "sphinx_version": "9.1.0", "theme": "furo"}}, "vi": {"files": 9, "generated_writes": 0, "initializations": 1, "physical_paths_skipped": 40, "reference": {"available": false}, "worker": {"configuration": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/conf.py", "html_use_opensearch": "https://docs.blender.org/manual/vi/latest", "manual_html_written": 0, "manual_rst_read": 0, "sphinx_build_calls": 0, "sphinx_version": "9.1.0", "theme": "furo"}}}, "languages": ["en", "vi"], "manual_html_written": 0, "manual_rst_read": 0, "per_language": {"en": {"direct_common": 224, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "vi": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}}, "producer": "en", "seconds": 0.982, "shared": {"_images": {"copied": 0, "files": 184, "removed": 0, "reused": 184}, "_static": {"copied": 0, "files": 40, "removed": 0, "reused": 40}}, "sphinx_build_calls": 0, "sphinx_invocations": 2}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/en -j auto -D language=en -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [en]... locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 23 source files that are out of date
+updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../../build/l4b/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+0 added, 23 changed, 0 removed
+reading sources... [  8%] addons/node_wrangler .. addons/rigify/basics
+reading sources... [ 17%] addons/rigify/index .. addons/rigify/metarigs
+reading sources... [ 25%] addons/scene_gltf2 .. addons/ui_translations
+reading sources... [ 33%] addons/vr_scene_inspection .. animation/armatures/bones/editing/bone_roll
+reading sources... [ 42%] animation/armatures/bones/editing/introduction .. animation/armatures/bones/properties/bendy_bones
+reading sources... [ 50%] animation/armatures/properties/display .. animation/markers
+reading sources... [ 58%] files/blend/open_save .. files/linked_libraries/library_overrides
+reading sources... [ 67%] interface/controls/nodes/types/layout/frame .. interface/selecting
+reading sources... [ 75%] interface/undo_redo .. modeling/curves/selecting
+reading sources... [ 83%] modeling/curves_new/selecting .. render/cameras
+reading sources... [ 92%] render/cycles/baking .. scene_layout/collections/collections
+reading sources... [100%] scene_layout/scene/properties
+
+looking for now-outdated files... none found
+pickling environment... done
+checking consistency... /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['editors/preferences/index', 'index'], selecting: index <- editors/preferences/addons
+Environment serialization en: 25.4 ms, 6130782 bytes
+done
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [  8%] addons/node_wrangler .. addons/rigify/basics
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [ 17%] addons/rigify/index .. addons/rigify/metarigs
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:8: WARNING: unknown document: '/modeling/meshes/editing/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17: WARNING: unknown document: '/animation/armatures/posing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17: WARNING: unknown document: '/animation/armatures/skinning/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17: WARNING: unknown document: '/animation/armatures/posing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:38: WARNING: unknown document: '/animation/armatures/bones/add_bones' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:32: WARNING: undefined label: 'ui-data-id' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:171: WARNING: undefined label: 'curve-handle-type-auto' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:171: WARNING: undefined label: 'bpy.types.editbone.length' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:248: WARNING: unknown document: '/animation/keyframes/keying_sets' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:18: WARNING: undefined label: 'bpy.types.bone.display_type' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:109: WARNING: unknown document: '/animation/armatures/bones/properties/display' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:113: WARNING: undefined label: 'bpy.types.bone.color' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:135: WARNING: undefined label: 'bpy.types.view3doverlay.show_relationship_lines' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:19: WARNING: unknown document: '/editors/graph_editor/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:20: WARNING: unknown document: '/editors/dope_sheet/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:21: WARNING: unknown document: '/editors/nla/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:22: WARNING: unknown document: '/video_editing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [ 25%] addons/scene_gltf2 .. addons/ui_translations
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:6: WARNING: unknown document: '/editors/file_browser' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:10: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:18: WARNING: undefined label: 'prefs-save-load' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:46: WARNING: unknown document: '/interface/window_system/workspaces' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:56: WARNING: unknown document: '/advanced/scripting/security' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:121: WARNING: undefined label: 'temp-dir' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:125: WARNING: undefined label: 'bpy.types.preferencesfilepaths.use_auto_save_temporary_files' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:158: WARNING: undefined label: 'bpy.types.preferencesfilepaths.save_modified_images' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:158: WARNING: undefined label: 'files-images-saving-modified' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:205: WARNING: undefined label: 'files-linked_libraries-known_limitations-compression' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:264: WARNING: unknown document: '/editors/preferences/file_paths' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:5: WARNING: unknown document: '/files/linked_libraries/link_append' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:85: WARNING: unknown document: '/animation/keyframes/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:96: WARNING: unknown document: '/animation/drivers/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:107: WARNING: unknown document: '/editors/nla/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:132: WARNING: unknown document: '/editors/preferences/experimental' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:380: WARNING: unknown document: '/editors/preferences/experimental' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [ 33%] addons/vr_scene_inspection .. animation/armatures/bones/editing/bone_roll
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/controls/nodes/types/layout/frame.rst:63: WARNING: undefined label: 'bpy.types.node.label' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [ 42%] animation/armatures/bones/editing/introduction .. animation/armatures/bones/properties/bendy_bones
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:6: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:13: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:13: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:108: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:114: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:114: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:27: WARNING: undefined label: 'prefs-system-memory-and-limits' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:55: WARNING: unknown document: '/interface/operators' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:189: WARNING: unknown document: '/troubleshooting/recover' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [ 50%] animation/armatures/properties/display .. animation/markers
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [ 58%] files/blend/open_save .. files/linked_libraries/library_overrides
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:17: WARNING: unknown document: '/editors/3dview/navigate/camera_view' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:95: WARNING: undefined label: 'bpy.types.camera.panorama_type' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:98: WARNING: undefined label: 'eevee-limitations-panoramic' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:102: WARNING: unknown document: '/render/cycles/osl/camera' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:209: WARNING: undefined label: 'ui-presets' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:218: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:221: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:224: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:231: WARNING: unknown document: '/movie_clip/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:328: WARNING: undefined label: 'bpy.types.movieclipproxy' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:335: WARNING: undefined label: 'render-post-color-management' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:372: WARNING: undefined label: 'bpy.types.rendersettings.film_transparent' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:372: WARNING: undefined label: 'bpy.types.view3dshading.use_scene_world' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:399: WARNING: undefined label: 'bpy.types.spaceview3d.show_gizmo_camera_dof_distance' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:404: WARNING: undefined label: 'bpy.types.worldmistsettings' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:19: WARNING: unknown document: '/render/shader_nodes/textures/image' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:19: WARNING: unknown document: '/sculpt_paint/vertex_paint/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:46: WARNING: unknown document: '/modeling/modifiers/generate/multiresolution' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:60: WARNING: undefined label: 'multrires-bake-types' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:258: WARNING: unknown document: '/render/shader_nodes/textures/image' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:268: WARNING: unknown document: '/sculpt_paint/vertex_paint/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [ 67%] index .. interface/controls/nodes/types/layout/frame
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:54: WARNING: unknown document: '/render/layers/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:78: WARNING: unknown document: '/render/shader_nodes/shader/holdout' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:114: WARNING: unknown document: '/files/import_export/usd' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:159: WARNING: unknown document: '/files/import_export/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:167: WARNING: unknown document: '/files/import_export/alembic' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:168: WARNING: unknown document: '/files/import_export/usd' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:169: WARNING: unknown document: '/files/import_export/obj' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:170: WARNING: unknown document: '/files/import_export/ply' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:171: WARNING: unknown document: '/files/import_export/fbx_legacy' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:208: WARNING: undefined label: 'bpy.types.objectlineart.usage' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:227: WARNING: undefined label: 'bpy.types.greasepencillineartmodifier.use_intersection_mask' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:247: WARNING: undefined label: 'files-data_blocks-custom-properties' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:332: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:338: WARNING: undefined label: 'bpy.ops.object.select_grouped' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:35: WARNING: undefined label: 'bpy.ops.object.make_links_scene' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:41: WARNING: undefined label: 'bpy.types.movieclip' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:41: WARNING: unknown document: '/animation/constraints/motion_tracking/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:192: WARNING: unknown document: '/physics/forces/gravity' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:201: WARNING: unknown document: '/modeling/geometry_nodes/simulation/simulation_zone' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:216: WARNING: unknown document: '/animation/keyframes/keying_sets' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:228: WARNING: undefined label: 'prefs-system-sound' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:276: WARNING: unknown document: '/physics/rigid_body/world' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:300: WARNING: undefined label: 'files-data_blocks-custom-properties' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [ 75%] interface/selecting .. interface/undo_redo
+writing output... [ 83%] modeling/curves/selecting .. modeling/curves_new/selecting
+writing output... [ 92%] render/cameras .. render/cycles/baking
+writing output... [100%] scene_layout/collections/collections .. scene_layout/scene/properties
+
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[search_index_builder] wrote 3938 records → /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/en/searchindex.pkl.gz
+STAGE5D: prepared resource metadata unchanged
+build succeeded, 113 warnings.
+
+The HTML pages are in build/l4b/en.
+STAGE6 render acknowledged en
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.build_config.3cf68d387d98.json --language=vi
+smart_mo_compile: tier 4 (shard): wrote=23 skipped=34 deleted=0 orphans=44376 elapsed=4.90s
+COMPILER_RECEIPT {"affected_document_count": 23, "input_fingerprint": "22a42684455cc0d8564249829d190b6c3bc0193c29e4f8874b61c7b0bc863d43", "language": "vi", "mutations": {"created": 0, "modified": 23, "removed": 0}, "path": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 9473186, "written_bytes": 9473186}}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 23 source files that are out of date
+updating environment: 0 added, 23 changed, 0 removed
+reading sources... [  4%] addons/node_wrangler
+reading sources... [  9%] addons/rigify/basics
+reading sources... [ 13%] addons/rigify/index
+reading sources... [ 17%] addons/rigify/metarigs
+reading sources... [ 22%] addons/scene_gltf2
+reading sources... [ 26%] addons/ui_translations
+reading sources... [ 30%] addons/vr_scene_inspection
+reading sources... [ 35%] animation/armatures/bones/editing/bone_roll
+reading sources... [ 39%] animation/armatures/bones/editing/introduction
+reading sources... [ 43%] animation/armatures/bones/properties/bendy_bones
+reading sources... [ 48%] animation/armatures/properties/display
+reading sources... [ 52%] animation/markers
+reading sources... [ 57%] files/blend/open_save
+reading sources... [ 61%] files/linked_libraries/library_overrides
+reading sources... [ 65%] interface/controls/nodes/types/layout/frame
+reading sources... [ 70%] interface/selecting
+reading sources... [ 74%] interface/undo_redo
+reading sources... [ 78%] modeling/curves/selecting
+reading sources... [ 83%] modeling/curves_new/selecting
+reading sources... [ 87%] render/cameras
+reading sources... [ 91%] render/cycles/baking
+reading sources... [ 96%] scene_layout/collections/collections
+reading sources... [100%] scene_layout/scene/properties
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/addons/vr_scene_inspection.rst:313: WARNING: inconsistent references in translated message. original: ['`Use Controller Actions <VR Session_>`_'], translated: ['`Sử Dụng các Hành Động của Bộ Điều Khiển (Use Controller Actions) <VR Session_>`_'] [i18n.inconsistent_references]
+looking for now-outdated files... none found
+pickling environment... done
+checking consistency... /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['editors/preferences/index', 'index'], selecting: index <- editors/preferences/addons
+Environment serialization vi: 25.6 ms, 5776378 bytes
+done
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [  4%] addons/index
+writing output... [  8%] addons/node_wrangler
+writing output... [ 12%] addons/rigify/basics
+writing output... [ 16%] addons/rigify/index
+writing output... [ 20%] addons/rigify/metarigs
+writing output... [ 24%] addons/scene_gltf2
+writing output... [ 28%] addons/ui_translations
+writing output... [ 32%] addons/vr_scene_inspection
+writing output... [ 36%] animation/armatures/bones/editing/bone_roll
+writing output... [ 40%] animation/armatures/bones/editing/introduction
+writing output... [ 44%] animation/armatures/bones/properties/bendy_bones
+writing output... [ 48%] animation/armatures/properties/display
+writing output... [ 52%] animation/markers
+writing output... [ 56%] files/blend/open_save
+writing output... [ 60%] files/linked_libraries/library_overrides
+writing output... [ 64%] index
+writing output... [ 68%] interface/controls/nodes/types/layout/frame
+writing output... [ 72%] interface/selecting
+writing output... [ 76%] interface/undo_redo
+writing output... [ 80%] modeling/curves/selecting
+writing output... [ 84%] modeling/curves_new/selecting
+writing output... [ 88%] render/cameras
+writing output... [ 92%] render/cycles/baking
+writing output... [ 96%] scene_layout/collections/collections
+writing output... [100%] scene_layout/scene/properties
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:8:<translated>:1: WARNING: unknown document: '/modeling/meshes/editing/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17:<translated>:1: WARNING: unknown document: '/animation/armatures/posing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17:<translated>:1: WARNING: unknown document: '/animation/armatures/skinning/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17:<translated>:1: WARNING: unknown document: '/animation/armatures/posing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:38:<translated>:1: WARNING: unknown document: '/animation/armatures/bones/add_bones' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:8:<translated>:1: WARNING: unknown document: '/modeling/meshes/editing/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17:<translated>:1: WARNING: unknown document: '/animation/armatures/posing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17:<translated>:1: WARNING: unknown document: '/animation/armatures/skinning/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:17:<translated>:1: WARNING: unknown document: '/animation/armatures/posing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/editing/introduction.rst:38:<translated>:1: WARNING: unknown document: '/animation/armatures/bones/add_bones' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:32:<translated>:1: WARNING: undefined label: 'ui-data-id' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:171:<translated>:1: WARNING: undefined label: 'curve-handle-type-auto' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:171:<translated>:1: WARNING: undefined label: 'bpy.types.editbone.length' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:248:<translated>:1: WARNING: unknown document: '/animation/keyframes/keying_sets' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:32:<translated>:1: WARNING: undefined label: 'ui-data-id' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:171:<translated>:1: WARNING: undefined label: 'curve-handle-type-auto' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:171:<translated>:1: WARNING: undefined label: 'bpy.types.editbone.length' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/bones/properties/bendy_bones.rst:248:<translated>:1: WARNING: unknown document: '/animation/keyframes/keying_sets' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:18:<translated>:1: WARNING: undefined label: 'bpy.types.bone.display_type' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:109:<translated>:1: WARNING: unknown document: '/animation/armatures/bones/properties/display' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:113:<translated>:1: WARNING: undefined label: 'bpy.types.bone.color' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:135:<translated>:1: WARNING: undefined label: 'bpy.types.view3doverlay.show_relationship_lines' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:18:<translated>:1: WARNING: undefined label: 'bpy.types.bone.display_type' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:109:<translated>:1: WARNING: unknown document: '/animation/armatures/bones/properties/display' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:113:<translated>:1: WARNING: undefined label: 'bpy.types.bone.color' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/armatures/properties/display.rst:135:<translated>:1: WARNING: undefined label: 'bpy.types.view3doverlay.show_relationship_lines' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:19:<translated>:1: WARNING: unknown document: '/editors/graph_editor/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:20:<translated>:1: WARNING: unknown document: '/editors/dope_sheet/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:21:<translated>:1: WARNING: unknown document: '/editors/nla/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:22:<translated>:1: WARNING: unknown document: '/video_editing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:19:<translated>:1: WARNING: unknown document: '/editors/graph_editor/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:20:<translated>:1: WARNING: unknown document: '/editors/dope_sheet/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:21:<translated>:1: WARNING: unknown document: '/editors/nla/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/animation/markers.rst:22:<translated>:1: WARNING: unknown document: '/video_editing/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:6:<translated>:1: WARNING: unknown document: '/editors/file_browser' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:10:<translated>:1: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:18:<translated>:1: WARNING: undefined label: 'prefs-save-load' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:46:<translated>:1: WARNING: unknown document: '/interface/window_system/workspaces' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:56:<translated>:1: WARNING: unknown document: '/advanced/scripting/security' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:121:<translated>:1: WARNING: undefined label: 'temp-dir' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:125:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.use_auto_save_temporary_files' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.save_modified_images' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'files-images-saving-modified' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:205:<translated>:1: WARNING: undefined label: 'files-linked_libraries-known_limitations-compression' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:264:<translated>:1: WARNING: unknown document: '/editors/preferences/file_paths' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:6:<translated>:1: WARNING: unknown document: '/editors/file_browser' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:10:<translated>:1: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:18:<translated>:1: WARNING: undefined label: 'prefs-save-load' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:46:<translated>:1: WARNING: unknown document: '/interface/window_system/workspaces' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:56:<translated>:1: WARNING: unknown document: '/advanced/scripting/security' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:121:<translated>:1: WARNING: undefined label: 'temp-dir' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:125:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.use_auto_save_temporary_files' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.save_modified_images' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'files-images-saving-modified' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:205:<translated>:1: WARNING: undefined label: 'files-linked_libraries-known_limitations-compression' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/blend/open_save.rst:264:<translated>:1: WARNING: unknown document: '/editors/preferences/file_paths' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:5:<translated>:1: WARNING: unknown document: '/files/linked_libraries/link_append' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:85:<translated>:1: WARNING: unknown document: '/animation/keyframes/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:96:<translated>:1: WARNING: unknown document: '/animation/drivers/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:107:<translated>:1: WARNING: unknown document: '/editors/nla/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:132:<translated>:1: WARNING: unknown document: '/editors/preferences/experimental' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:380:<translated>:1: WARNING: unknown document: '/editors/preferences/experimental' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:5:<translated>:1: WARNING: unknown document: '/files/linked_libraries/link_append' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:85:<translated>:1: WARNING: unknown document: '/animation/keyframes/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:96:<translated>:1: WARNING: unknown document: '/animation/drivers/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:107:<translated>:1: WARNING: unknown document: '/editors/nla/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:132:<translated>:1: WARNING: unknown document: '/editors/preferences/experimental' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/files/linked_libraries/library_overrides.rst:380:<translated>:1: WARNING: unknown document: '/editors/preferences/experimental' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/controls/nodes/types/layout/frame.rst:63:<translated>:1: WARNING: undefined label: 'bpy.types.node.label' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/controls/nodes/types/layout/frame.rst:63:<translated>:1: WARNING: undefined label: 'bpy.types.node.label' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:27:<translated>:1: WARNING: undefined label: 'prefs-system-memory-and-limits' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:55:<translated>:1: WARNING: unknown document: '/interface/operators' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:189:<translated>:1: WARNING: unknown document: '/troubleshooting/recover' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:27:<translated>:1: WARNING: undefined label: 'prefs-system-memory-and-limits' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:55:<translated>:1: WARNING: unknown document: '/interface/operators' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/interface/undo_redo.rst:189:<translated>:1: WARNING: unknown document: '/troubleshooting/recover' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:17:<translated>:1: WARNING: unknown document: '/editors/3dview/navigate/camera_view' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:95:<translated>:1: WARNING: undefined label: 'bpy.types.camera.panorama_type' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:98:<translated>:1: WARNING: undefined label: 'eevee-limitations-panoramic' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:102:<translated>:1: WARNING: unknown document: '/render/cycles/osl/camera' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:209:<translated>:1: WARNING: undefined label: 'ui-presets' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:218:<translated>:1: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:221:<translated>:1: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:224:<translated>:1: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:231:<translated>:1: WARNING: unknown document: '/movie_clip/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:328:<translated>:1: WARNING: undefined label: 'bpy.types.movieclipproxy' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:335:<translated>:1: WARNING: undefined label: 'render-post-color-management' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:372:<translated>:1: WARNING: undefined label: 'bpy.types.rendersettings.film_transparent' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:372:<translated>:1: WARNING: undefined label: 'bpy.types.view3dshading.use_scene_world' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:399:<translated>:1: WARNING: undefined label: 'bpy.types.spaceview3d.show_gizmo_camera_dof_distance' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:404:<translated>:1: WARNING: undefined label: 'bpy.types.worldmistsettings' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:17:<translated>:1: WARNING: unknown document: '/editors/3dview/navigate/camera_view' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:95:<translated>:1: WARNING: undefined label: 'bpy.types.camera.panorama_type' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:98:<translated>:1: WARNING: undefined label: 'eevee-limitations-panoramic' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:102:<translated>:1: WARNING: unknown document: '/render/cycles/osl/camera' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:209:<translated>:1: WARNING: undefined label: 'ui-presets' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:218:<translated>:1: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:221:<translated>:1: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:224:<translated>:1: WARNING: undefined label: 'bpy.types.rendersettings.resolution_y' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:231:<translated>:1: WARNING: unknown document: '/movie_clip/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:328:<translated>:1: WARNING: undefined label: 'bpy.types.movieclipproxy' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:335:<translated>:1: WARNING: undefined label: 'render-post-color-management' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:372:<translated>:1: WARNING: undefined label: 'bpy.types.rendersettings.film_transparent' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:372:<translated>:1: WARNING: undefined label: 'bpy.types.view3dshading.use_scene_world' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:399:<translated>:1: WARNING: undefined label: 'bpy.types.spaceview3d.show_gizmo_camera_dof_distance' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cameras.rst:404:<translated>:1: WARNING: undefined label: 'bpy.types.worldmistsettings' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:19:<translated>:1: WARNING: unknown document: '/render/shader_nodes/textures/image' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:19:<translated>:1: WARNING: unknown document: '/sculpt_paint/vertex_paint/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:46:<translated>:1: WARNING: unknown document: '/modeling/modifiers/generate/multiresolution' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:60:<translated>:1: WARNING: undefined label: 'multrires-bake-types' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:258:<translated>:1: WARNING: unknown document: '/render/shader_nodes/textures/image' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:268:<translated>:1: WARNING: unknown document: '/sculpt_paint/vertex_paint/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:19:<translated>:1: WARNING: unknown document: '/render/shader_nodes/textures/image' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:19:<translated>:1: WARNING: unknown document: '/sculpt_paint/vertex_paint/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:46:<translated>:1: WARNING: unknown document: '/modeling/modifiers/generate/multiresolution' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:60:<translated>:1: WARNING: undefined label: 'multrires-bake-types' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:258:<translated>:1: WARNING: unknown document: '/render/shader_nodes/textures/image' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/render/cycles/baking.rst:268:<translated>:1: WARNING: unknown document: '/sculpt_paint/vertex_paint/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:54:<translated>:1: WARNING: unknown document: '/render/layers/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:78:<translated>:1: WARNING: unknown document: '/render/shader_nodes/shader/holdout' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:114: WARNING: unknown document: '/files/import_export/usd' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:159:<translated>:1: WARNING: unknown document: '/files/import_export/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:167: WARNING: unknown document: '/files/import_export/alembic' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:168: WARNING: unknown document: '/files/import_export/usd' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:169: WARNING: unknown document: '/files/import_export/obj' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:170: WARNING: unknown document: '/files/import_export/ply' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:171: WARNING: unknown document: '/files/import_export/fbx_legacy' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:208:<translated>:1: WARNING: undefined label: 'bpy.types.objectlineart.usage' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:227:<translated>:1: WARNING: undefined label: 'bpy.types.greasepencillineartmodifier.use_intersection_mask' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:247:<translated>:1: WARNING: undefined label: 'files-data_blocks-custom-properties' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:332:<translated>:1: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:338:<translated>:1: WARNING: undefined label: 'bpy.ops.object.select_grouped' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:54:<translated>:1: WARNING: unknown document: '/render/layers/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:78:<translated>:1: WARNING: unknown document: '/render/shader_nodes/shader/holdout' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:114: WARNING: unknown document: '/files/import_export/usd' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:159:<translated>:1: WARNING: unknown document: '/files/import_export/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:167: WARNING: unknown document: '/files/import_export/alembic' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:168: WARNING: unknown document: '/files/import_export/usd' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:169: WARNING: unknown document: '/files/import_export/obj' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:170: WARNING: unknown document: '/files/import_export/ply' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:171: WARNING: unknown document: '/files/import_export/fbx_legacy' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:208:<translated>:1: WARNING: undefined label: 'bpy.types.objectlineart.usage' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:227:<translated>:1: WARNING: undefined label: 'bpy.types.greasepencillineartmodifier.use_intersection_mask' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:247:<translated>:1: WARNING: undefined label: 'files-data_blocks-custom-properties' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:332:<translated>:1: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/collections/collections.rst:338:<translated>:1: WARNING: undefined label: 'bpy.ops.object.select_grouped' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:35:<translated>:1: WARNING: undefined label: 'bpy.ops.object.make_links_scene' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:41:<translated>:1: WARNING: undefined label: 'bpy.types.movieclip' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:41:<translated>:1: WARNING: unknown document: '/animation/constraints/motion_tracking/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:192:<translated>:1: WARNING: unknown document: '/physics/forces/gravity' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:201:<translated>:1: WARNING: unknown document: '/modeling/geometry_nodes/simulation/simulation_zone' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:216:<translated>:1: WARNING: unknown document: '/animation/keyframes/keying_sets' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:228:<translated>:1: WARNING: undefined label: 'prefs-system-sound' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:276:<translated>:1: WARNING: unknown document: '/physics/rigid_body/world' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:300:<translated>:1: WARNING: undefined label: 'files-data_blocks-custom-properties' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:35:<translated>:1: WARNING: undefined label: 'bpy.ops.object.make_links_scene' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:41:<translated>:1: WARNING: undefined label: 'bpy.types.movieclip' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:41:<translated>:1: WARNING: unknown document: '/animation/constraints/motion_tracking/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:192:<translated>:1: WARNING: unknown document: '/physics/forces/gravity' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:201:<translated>:1: WARNING: unknown document: '/modeling/geometry_nodes/simulation/simulation_zone' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:216:<translated>:1: WARNING: unknown document: '/animation/keyframes/keying_sets' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:228:<translated>:1: WARNING: undefined label: 'prefs-system-sound' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:276:<translated>:1: WARNING: unknown document: '/physics/rigid_body/world' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/scene_layout/scene/properties.rst:300:<translated>:1: WARNING: undefined label: 'files-data_blocks-custom-properties' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[repeatable_builder] wrote reading_hints.json (152508 bytes)
+[repeatable_builder] regenerating repeatable.po: PoRewrite.RECORDS_CHANGED|STALE (records: RecordChange.READ)
+[repeatable_builder] wrote 1955 records across 56 docs → repeatable.po
+STAGE5D: prepared resource metadata unchanged
+build succeeded, 225 warnings.
+
+The HTML pages are in build/l4b/vi.
+MIHR durable document state acknowledged vi generation 3
+STAGE6 render acknowledged vi
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/vi --lang vi --index-filename=searchindex.pkl.gz --compiled --reconcile-headings
+STAGE7 search_sections {"scanned": 23, "reused": 33, "files": 56, "full_metadata_scan": true}
+SEARCH inputs reused from compiler
+STAGE6 opted-in fast translation path ready
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/serve_docs.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.build_config.3cf68d387d98.json --no-search-html-rebuild --stage6-external-watch --serving-socket /tmp/manual-view-sbn_nf3q/control --serving-owner 61247 &
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+127.0.0.1 - - [20/Dec/2026 06:02:34] "GET /vi/index.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 06:02:40] "GET /vi/addons/node_wrangler.html HTTP/1.1" 200 -
+STAGE6 batch started
+COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "94a567f22d3acf1d67ee3002eba20663975ebdfffc36b492e746acd4619e1f93", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 9473186, "serialized_bytes": 9473186, "written_bytes": 0}}
+STAGE6 incremental compiler vi 4
+MIHR synchronized Find prepared vi compiler generation 4 at 674970502395291 (0.114 ms)
++ Prewarmed Sphinx -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+STAGE6 reused Sphinx inventory for 1 document(s)
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc][39;49;00m
+MIHR multi-document reconciliation requires native recovery: At least one occurrence needs native processing in addons/node_wrangler
+MIHR synchronized native snapshot vi: 59 pages in 14.3 ms
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 1 changed, 0 removed
+reading sources... [100%] addons/node_wrangler
+
+looking for now-outdated files... none found
+pickling environment... done
+checking consistency... /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['editors/preferences/index', 'index'], selecting: index <- editors/preferences/addons
+Environment serialization vi: 27.6 ms, 5778475 bytes
+done
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [100%] addons/node_wrangler
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [100%] addons/index
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[repeatable_builder] wrote reading_hints.json (152513 bytes)
+[repeatable_builder] regenerating repeatable.po: PoRewrite.RECORDS_CHANGED|STALE (records: RecordChange.READ)
+[repeatable_builder] wrote 1955 records across 56 docs → repeatable.po
+STAGE5D: prepared resource metadata unchanged
+build succeeded, 3 warnings.
+
+The HTML pages are in build/l4b/vi.
+MIHR durable document state acknowledged vi generation 4
+STAGE6 render acknowledged vi
+STAGE6 deferred cache installed vi 4
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/vi --lang vi --index-filename=searchindex.pkl.gz --compiled
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": false}
+SEARCH inputs reused from compiler
+MIHR synchronized native publication vi generation 8dbe6efcf5044285b10c63e1c290a276-3
+STAGE6 batch complete
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done

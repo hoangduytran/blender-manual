@@ -1,0 +1,320 @@
+{
+  "sync_base": {
+    "catalogues": "untouched",
+    "implementation_changed": [],
+    "moved_aside": [],
+    "sources_changed": []
+  },
+  "G0": {
+    "exit": 0,
+    "seconds": 15.6,
+    "touched": [],
+    "compiler": [
+      "+ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4c/.build_config.a07907eeff92.json --language=vi",
+      "smart_mo_compile: no snapshot yet, skipping RST touch (snapshot will be created at the end of this run)",
+      "smart_mo_compile: tier 4 (shard): wrote=57 skipped=0 deleted=0 orphans=44376 elapsed=5.58s"
+    ],
+    "sphinx": [
+      "updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../../build/l4c/.i18n_shards/locale/en/LC_MESSAGES does not exist",
+      "reading sources... [  8%] addons/index .. addons/rigify/feature_sets",
+      "reading sources... [ 17%] addons/rigify/index .. addons/rigify/rig_types/basic",
+      "reading sources... [ 25%] addons/rigify/rig_types/face .. addons/rigify/rig_types/skin",
+      "reading sources... [ 33%] addons/rigify/rig_types/spines .. animation/actions",
+      "reading sources... [ 42%] animation/armatures/bones/bone_collections .. animation/armatures/bones/structure",
+      "reading sources... [ 50%] animation/armatures/properties/display .. copyright",
+      "reading sources... [ 58%] editors/3dview/sidebar .. editors/preferences/addons"
+    ],
+    "copy": {
+      "exists": true,
+      "bytes": 19621185,
+      "mtime_ns": 1797746453975194193
+    }
+  },
+  "LB": {
+    "ready_s": 35.3,
+    "copy_after_start": {
+      "exists": true,
+      "bytes": 19621618,
+      "mtime_ns": 1797746469339384601
+    },
+    "doc": "addons/node_wrangler",
+    "served_s": 2.08,
+    "copy_after_save": {
+      "exists": true,
+      "bytes": 19621618,
+      "mtime_ns": 1797746469339384601
+    },
+    "log": [
+      "Configuration: no previous snapshot (first run in this build root).",
+      "MIHR synchronized native snapshot vi: 59 pages in 12.6 ms"
+    ],
+    "copy_after_stop": {
+      "exists": true,
+      "bytes": 19621618,
+      "mtime_ns": 1797746469339384601
+    }
+  },
+  "MB": {
+    "load_po": [
+      295,
+      324,
+      331
+    ],
+    "write_copy": [
+      252,
+      252,
+      227
+    ],
+    "parse_copy": [
+      308,
+      300,
+      330
+    ],
+    "copy_bytes": 19621191
+  },
+  "sync_l4": {
+    "catalogues": "untouched",
+    "implementation_changed": [
+      "tools/common/build_config.py",
+      "tools/translations/incremental_compiler.py",
+      "tools/translations/smart_mo_compile.py"
+    ],
+    "moved_aside": [],
+    "sources_changed": []
+  },
+  "G1": {
+    "doc": "addons/node_wrangler",
+    "exit": 0,
+    "seconds": 12.0,
+    "touched": [
+      "addons/node_wrangler"
+    ],
+    "compiler": [
+      "+ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4c/.build_config.a07907eeff92.json --language=vi",
+      "smart_mo_compile: touched 1 RST file(s) for 1 changed doc shard(s) [first: manual/addons/node_wrangler.rst]",
+      "smart_mo_compile: tier 4 (shard): wrote=1 skipped=56 deleted=0 orphans=44376 elapsed=4.62s"
+    ],
+    "sphinx": [
+      "updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../../build/l4c/.i18n_shards/locale/en/LC_MESSAGES does not exist",
+      "looking for now-outdated files... none found",
+      "build succeeded.",
+      "updating environment: 0 added, 56 changed, 0 removed",
+      "reading sources... [  8%] addons/index .. addons/rigify/feature_sets",
+      "reading sources... [ 17%] addons/rigify/index .. addons/rigify/rig_types/basic",
+      "reading sources... [ 25%] addons/rigify/rig_types/face .. addons/rigify/rig_types/skin",
+      "reading sources... [ 33%] addons/rigify/rig_types/spines .. animation/actions"
+    ],
+    "copy": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "served_marker": true
+  },
+  "G2_cache_version_before": 4,
+  "G2": {
+    "doc": "addons/rigify/basics",
+    "cleared_entries": 91,
+    "expected_touched": [
+      "addons/node_wrangler",
+      "addons/rigify/basics",
+      "addons/rigify/index",
+      "addons/rigify/metarigs",
+      "addons/scene_gltf2",
+      "addons/ui_translations",
+      "addons/vr_scene_inspection",
+      "animation/armatures/bones/editing/bone_roll",
+      "animation/armatures/bones/editing/introduction",
+      "animation/armatures/bones/properties/bendy_bones",
+      "animation/armatures/properties/display",
+      "animation/markers",
+      "files/blend/open_save",
+      "files/linked_libraries/library_overrides",
+      "interface/controls/nodes/types/layout/frame",
+      "interface/selecting",
+      "interface/undo_redo",
+      "modeling/curves/selecting",
+      "modeling/curves_new/selecting",
+      "render/cameras",
+      "render/cycles/baking",
+      "scene_layout/collections/collections",
+      "scene_layout/scene/properties"
+    ],
+    "exit": 0,
+    "seconds": 11.5,
+    "touched": [
+      "addons/node_wrangler",
+      "addons/rigify/basics",
+      "addons/rigify/index",
+      "addons/rigify/metarigs",
+      "addons/scene_gltf2",
+      "addons/ui_translations",
+      "addons/vr_scene_inspection",
+      "animation/armatures/bones/editing/bone_roll",
+      "animation/armatures/bones/editing/introduction",
+      "animation/armatures/bones/properties/bendy_bones",
+      "animation/armatures/properties/display",
+      "animation/markers",
+      "files/blend/open_save",
+      "files/linked_libraries/library_overrides",
+      "interface/controls/nodes/types/layout/frame",
+      "interface/selecting",
+      "interface/undo_redo",
+      "modeling/curves/selecting",
+      "modeling/curves_new/selecting",
+      "render/cameras",
+      "render/cycles/baking",
+      "scene_layout/collections/collections",
+      "scene_layout/scene/properties"
+    ],
+    "compiler": [
+      "+ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4c/.build_config.a07907eeff92.json --language=vi",
+      "smart_mo_compile: semantic identity migration; reconciling all shards",
+      "smart_mo_compile: touched 23 RST file(s) for 23 changed doc shard(s) [first: manual/addons/node_wrangler.rst]",
+      "smart_mo_compile: tier 4 (shard): wrote=23 skipped=34 deleted=0 orphans=44376 elapsed=4.95s"
+    ],
+    "sphinx": [
+      "updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../../build/l4c/.i18n_shards/locale/en/LC_MESSAGES does not exist",
+      "reading sources... [100%] addons/node_wrangler",
+      "looking for now-outdated files... none found",
+      "build succeeded, 2 warnings.",
+      "updating environment: 0 added, 56 changed, 0 removed",
+      "reading sources... [  8%] addons/index .. addons/rigify/feature_sets",
+      "reading sources... [ 17%] addons/rigify/index .. addons/rigify/rig_types/basic",
+      "reading sources... [ 25%] addons/rigify/rig_types/face .. addons/rigify/rig_types/skin"
+    ],
+    "cleared_translations_absent": true,
+    "touched_equals_expected": true
+  },
+  "G3": {
+    "exit": 0,
+    "seconds": 3.0,
+    "touched": [],
+    "compiler": [
+      "+ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4c/.build_config.a07907eeff92.json --language=vi",
+      "smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)"
+    ],
+    "sphinx": [
+      "updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../../build/l4c/.i18n_shards/locale/en/LC_MESSAGES does not exist",
+      "reading sources... [  8%] addons/node_wrangler .. addons/rigify/basics",
+      "reading sources... [ 17%] addons/rigify/index .. addons/rigify/metarigs",
+      "reading sources... [ 25%] addons/scene_gltf2 .. addons/ui_translations",
+      "reading sources... [ 33%] addons/vr_scene_inspection .. animation/armatures/bones/editing/bone_roll",
+      "reading sources... [ 42%] animation/armatures/bones/editing/introduction .. animation/armatures/bones/properties/bendy_bones",
+      "reading sources... [ 50%] animation/armatures/properties/display .. animation/markers",
+      "reading sources... [ 58%] files/blend/open_save .. files/linked_libraries/library_overrides"
+    ]
+  },
+  "L": {
+    "ready_s": 19.2,
+    "copy_after_start": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "doc": "addons/node_wrangler",
+    "served_s": 0.0,
+    "copy_after_save": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "log": [
+      "snapshot_path: 'build/l4b/.translation_cache/vi.po.snapshot' -> '<absent>'",
+      "MIHR synchronized native snapshot vi: 59 pages in 14.3 ms"
+    ],
+    "copy_after_stop": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "baselines": [
+      "vi.recovery-baseline-56daf16e2c5eb57375b9fb10bfec8e3707f8f0b8410a865f359b4029149a8349.pkl"
+    ]
+  },
+  "LG": {
+    "ready_s": 35.3,
+    "copy_after_start": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "doc": "addons/node_wrangler",
+    "served_s": 2.35,
+    "copy_after_save": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "log": [
+      "Configuration: no previous snapshot (first run in this build root).",
+      "MIHR synchronized native snapshot vi: 59 pages in 12.7 ms"
+    ],
+    "copy_after_stop": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    }
+  },
+  "R1_spoiled": [
+    "vi.recovery-baseline-56daf16e2c5eb57375b9fb10bfec8e3707f8f0b8410a865f359b4029149a8349.pkl"
+  ],
+  "R1": {
+    "ready_s": 20.2,
+    "copy_after_start": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "doc": "addons/node_wrangler",
+    "served_s": 2.08,
+    "copy_after_save": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "log": [
+      "smart_mo_compile: compiler recovery rejected: Compiler recovery baseline file changed",
+      "MIHR synchronized native snapshot vi: 59 pages in 13.2 ms"
+    ],
+    "copy_after_stop": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    }
+  },
+  "R2_spoiled": [
+    "vi.recovery-baseline-98ebde6053f87de5787ef78156cb94efcfc118fdc4ae0e0fd07b030fadfdcd3e.pkl"
+  ],
+  "R2": {
+    "doc": "addons/node_wrangler",
+    "exit": 0,
+    "seconds": 11.5,
+    "touched": [
+      "addons/node_wrangler"
+    ],
+    "compiler": [
+      "+ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l4b/.build_config.3cf68d387d98.json --language=vi",
+      "smart_mo_compile: compiler recovery rejected: Compiler recovery baseline file changed",
+      "smart_mo_compile: touched 1 RST file(s) for 1 changed doc shard(s) [first: manual/addons/node_wrangler.rst]",
+      "smart_mo_compile: tier 4 (shard): wrote=1 skipped=56 deleted=0 orphans=44376 elapsed=4.92s"
+    ],
+    "sphinx": [
+      "updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/tests/manual/../../build/l4b/.i18n_shards/locale/en/LC_MESSAGES does not exist",
+      "looking for now-outdated files... none found",
+      "build succeeded.",
+      "updating environment: 0 added, 56 changed, 0 removed",
+      "reading sources... [  8%] addons/index .. addons/rigify/feature_sets",
+      "reading sources... [ 17%] addons/rigify/index .. addons/rigify/rig_types/basic",
+      "reading sources... [ 25%] addons/rigify/rig_types/face .. addons/rigify/rig_types/skin",
+      "reading sources... [ 33%] addons/rigify/rig_types/spines .. animation/actions"
+    ],
+    "copy": {
+      "exists": false,
+      "bytes": null,
+      "mtime_ns": null
+    },
+    "served_marker": true
+  }
+}
+exit 0
