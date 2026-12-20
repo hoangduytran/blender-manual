@@ -18,7 +18,7 @@ from common.build_config import DESTRUCTIVE_SERVER_OPTIONS, ManagedBuildOptions 
 
 MANAGED, MIHR = 'BF_MANAGED_BUILD', 'BF_LIVEHTML_MIHR'
 DESTRUCTIVE = 'Destructive server options not allowed in live coordinator'
-GIT_MANAGED = 'Private environment Git requires managed LiveHTML'
+GIT_MANAGED = 'Private environment Git requires managed LiveHTML (BF_MANAGED_BUILD=1)'
 AUTHORITATIVE_MIHR = 'Authoritative environment Git requires managed MIHR'
 TOOLS = Path(__file__).resolve().parents[2] / 'tools'
 
@@ -84,6 +84,23 @@ def test_destructive_server_options_are_refused(option):
 def test_private_environment_git_needs_a_managed_build():
     assert _refusal(ManagedBuildOptions.from_environment({}), _config(git=True)) == GIT_MANAGED
     assert _refusal(ManagedBuildOptions.from_environment({MANAGED: '1'}), _config(git=True)) is None
+
+
+def test_the_launcher_check_is_the_validate_rule():
+    """M11-F1: validate_environment_git is the environment-Git part of validate, not a second list."""
+    def refusal(options, config):
+        try:
+            options.validate_environment_git(config)
+        except ValueError as exc:
+            return str(exc)
+        return None
+    unmanaged, managed = ManagedBuildOptions.from_environment({}), ManagedBuildOptions.from_environment({MANAGED: '1'})
+    for options in (unmanaged, managed):
+        configs = (_config(), _config(git=True), _config(git=True, authoritative=True), _config(authoritative=True))
+        for config in configs:
+            assert refusal(options, config) == _refusal(options, config)
+    assert refusal(unmanaged, _config(git=True)) == GIT_MANAGED
+    assert refusal(unmanaged, _config(serve_opts=('--kill',))) is None   # server options are validate's alone
 
 
 def test_authoritative_environment_git_needs_mihr():

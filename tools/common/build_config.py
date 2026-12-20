@@ -673,13 +673,23 @@ class ManagedBuildOptions:
         """Refuse a configuration a managed live session cannot run, before anything is opened.
 
         :raises ValueError: in this order: destructive server options
-            (:data:`DESTRUCTIVE_SERVER_OPTIONS`); private environment Git
-            without a managed build; authoritative environment Git without MIHR.
+            (:data:`DESTRUCTIVE_SERVER_OPTIONS`); then :meth:`validate_environment_git`.
         """
         if any(option in DESTRUCTIVE_SERVER_OPTIONS for option in config.server.extra_serve_opts):
             raise ValueError('Destructive server options not allowed in live coordinator')
+        self.validate_environment_git(config)
+
+    def validate_environment_git(self, config: "MultiLanguageBuildConfig") -> None:
+        """Refuse environment Git this mode does not honour, instead of ignoring it.
+
+        Only a managed live session opens the private environment Git. The launcher checks every live
+        session with this, unmanaged ones included (CP8 M11-F1), so the switches are refused, not ignored.
+
+        :raises ValueError: in this order: private environment Git without a managed build;
+            authoritative environment Git without MIHR.
+        """
         if config.environment_git and not self.managed:
-            raise ValueError('Private environment Git requires managed LiveHTML')
+            raise ValueError(f'Private environment Git requires managed LiveHTML ({BuildSwitchEnv.MANAGED_BUILD}=1)')
         if config.environment_git_authoritative and not self.mihr:
             raise ValueError('Authoritative environment Git requires managed MIHR')
 

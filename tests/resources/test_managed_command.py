@@ -256,6 +256,42 @@ class IntegrationTests(unittest.TestCase):
                  patch('livehtml.watcher.run_live', side_effect=run_live):
                 self.assertEqual(launcher.main(['livehtml', '--build-root', 'live-root']), 0)
             self.assertEqual(seen['build_root'], str(repo / 'live-root'))
+    def _live(self, command, *, managed, git):
+        """launcher.main(command) with environment Git on or off: (exit, stderr, legacy calls, run_live calls).
+
+        The legacy calls include ``announce`` (the snapshot write), in the order they happen.
+        """
+        legacy, live = [], []
+        with tempfile.TemporaryDirectory() as t:
+            config = NS(build_root=Path(t) / 'build', environment_git=git, environment_git_authoritative=False)
+            options = launcher.ManagedBuildOptions(managed=managed, mihr=False)
+            stderr = io.StringIO()
+            with patch.object(launcher.ManagedBuildOptions, 'from_environment', return_value=options), \
+                 patch.object(launcher, 'resolve', return_value=config), \
+                 patch('resources.managed_command.select', return_value=False), \
+                 patch.object(launcher, 'announce', side_effect=lambda *a, **k: legacy.append('announce')), \
+                 patch.object(launcher, 'cmd_liveall', side_effect=lambda *a: legacy.append('liveall')), \
+                 patch.object(launcher, 'cmd_stop', side_effect=lambda *a: legacy.append('stop')), \
+                 patch('livehtml.watcher.run_live', side_effect=lambda *a: live.append(command) or 0), \
+                 contextlib.redirect_stderr(stderr):
+                status = launcher.main([command])
+        return status, stderr.getvalue(), legacy, live
+    def test_an_unmanaged_live_session_refuses_environment_git(self):
+        """M11-F1: the legacy live path would ignore BF_LIVEHTML_ENVIRONMENT_GIT; refused before anything starts.
+
+        Nothing is called: not the snapshot write (announce), not the legacy servers, not run_live.
+        """
+        status, stderr, legacy, live = self._live('liveall', managed=False, git=True)
+        self.assertEqual(status, launcher.LauncherExit.USAGE)
+        self.assertIn('launcher: Private environment Git requires managed LiveHTML (BF_MANAGED_BUILD=1)', stderr)
+        self.assertEqual((legacy, live), ([], []))
+    def test_live_sessions_without_the_refusal_are_unchanged(self):
+        """Unmanaged without environment Git, managed with it, and stop: as before M11-F1."""
+        unmanaged = self._live('liveall', managed=False, git=False)
+        self.assertEqual(unmanaged, (launcher.LauncherExit.OK, '', ['announce', 'liveall'], []))
+        self.assertEqual(self._live('liveall', managed=True, git=True), (0, '', [], ['liveall']))
+        self.assertEqual(self._live('stop', managed=False, git=True),
+                         (launcher.LauncherExit.OK, '', ['announce', 'stop'], []))
     def test_single_language_build_keeps_the_shared_geometry_record(self):
         """A one-language build saves its own geometry but leaves shared records for the other languages."""
         from unittest.mock import patch

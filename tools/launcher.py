@@ -599,6 +599,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("launcher: managed build root requires BF_MANAGED_BUILD=1", file=sys.stderr)
             return LauncherExit.USAGE
 
+    starts_unmanaged_session = not managed_live and args.command in LIVE and args.command != LauncherCommand.STOP
+    if starts_unmanaged_session:
+        # The legacy live path would ignore these switches; refuse them, as a managed session does (M11-F1).
+        try:
+            managed_options.validate_environment_git(config)
+        except ValueError as exc:
+            print(f"launcher: {exc}", file=sys.stderr)
+            return LauncherExit.USAGE
+
     if managed_live:
         try:
             return run_live(args, config, sys.modules[__name__])
