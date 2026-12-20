@@ -1,0 +1,13 @@
+2026-12-20 15:36:37,744 WARNING MainProcess[67769] __main__: Missing build output for: fr — run 'make build' first.
+2026-12-20 15:36:37,747 INFO MainProcess[67769] __main__: Thread pool: 8 workers (cpu_count - 2)
+2026-12-20 15:36:37,748 INFO MainProcess[67769] __main__: MultiPOWatcher started (watching all languages, rebuild_html=False)
+2026-12-20 15:36:37,748 INFO MainProcess[67769] __main__: Serving Blender manual at http://127.0.0.1:62606
+2026-12-20 15:36:37,749 INFO MainProcess[67769] __main__:   English  →  http://127.0.0.1:62606/en/
+2026-12-20 15:36:37,749 INFO MainProcess[67769] __main__:   Tiếng Việt  →  http://127.0.0.1:62606/vi/
+2026-12-20 15:36:37,749 INFO MainProcess[67769] __main__:   Français  →  http://127.0.0.1:62606/fr/
+2026-12-20 15:36:37,749 INFO MainProcess[67769] __main__:   Search: http://127.0.0.1:62606/api/search?q=…&lang=vi&mode=regex
+2026-12-20 15:36:37,749 INFO MainProcess[67769] __main__: Live-reload on: edited pages refresh automatically after rebuild.
+2026-12-20 15:36:37,749 INFO MainProcess[67769] __main__: Press Ctrl-C to stop.
+2026-12-20 15:36:37,748 INFO MainProcess[67769] search.index_loader: Search index not found for lang=fr (run make search-index)
+2026-12-20 15:36:37,751 INFO MainProcess[67769] __main__: Removed 1 stale reload marker(s) in /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4
+2026-12-20 15:36:38,472 INFO MainProcess[67769] __main__: Shutting down.

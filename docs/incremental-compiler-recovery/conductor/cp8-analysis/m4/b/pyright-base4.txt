@@ -1,0 +1,204 @@
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py:369:26 - error: Argument of type "str | None" cannot be assigned to parameter "raw" of type "str" in function "_is_true_word"
+    Type "str | None" is not assignable to type "str"
+      "None" is not assignable to "str" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py:381:16 - error: "strip" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py:511:16 - error: Type "dict[ProjectSetting, Unknown]" is not assignable to return type "dict[str, Any]"
+    "dict[ProjectSetting, Unknown]" is not assignable to "dict[str, Any]"
+      Type parameter "_KT@dict" is invariant, but "ProjectSetting" is not the same as "str" (reportReturnType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py:519:21 - error: Cannot access attribute "targets" for class "stmt"
+    Attribute "targets" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py:519:32 - error: Cannot access attribute "id" for class "expr"
+    Attribute "id" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py:521:43 - error: Cannot access attribute "value" for class "stmt"
+    Attribute "value" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py:523:12 - error: Type "dict[ProjectSetting, Unknown]" is not assignable to return type "dict[str, Any]"
+    "dict[ProjectSetting, Unknown]" is not assignable to "dict[str, Any]"
+      Type parameter "_KT@dict" is invariant, but "ProjectSetting" is not the same as "str" (reportReturnType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/common/build_config.py:548:79 - error: Argument of type "str | None" cannot be assigned to parameter "raw" of type "str" in function "_is_true_word"
+    Type "str | None" is not assignable to type "str"
+      "None" is not assignable to "str" (reportArgumentType)
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:219:27 - error: "parts" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:221:37 - error: Index 0 is out of range for type tuple[()] (reportGeneralTypeIssues)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:221:44 - error: "parts" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:223:30 - error: Index 0 is out of range for type tuple[()] (reportGeneralTypeIssues)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:223:37 - error: "parts" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:227:38 - error: "as_posix" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:236:38 - error: "as_posix" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:246:38 - error: "as_posix" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:498:70 - error: "classify" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:559:42 - error: "parts" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:665:36 - error: "source_events" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:669:50 - error: Argument of type "tuple[str, ...] | None" cannot be assigned to parameter "iterable" of type "Iterable[_T@set]" in function "__init__"
+    Type "tuple[str, ...] | None" is not assignable to type "Iterable[str]"
+      "None" is incompatible with protocol "Iterable[str]"
+        "__iter__" is not present (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:669:67 - error: Argument of type "Unknown | None" cannot be assigned to parameter "iterable" of type "Iterable[_T@set]" in function "__init__"
+    Type "Unknown | None" is not assignable to type "Iterable[_T@set]"
+      "None" is incompatible with protocol "Iterable[_T@set]"
+        "__iter__" is not present (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:671:73 - error: "cache" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:671:87 - error: "resident" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:715:37 - error: Object of type "None" cannot be called (reportOptionalCall)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:898:32 - error: "exact_startup" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:1130:46 - error: "startup_source" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:1152:86 - error: "changes" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:1156:51 - error: "token" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:1156:79 - error: "changes" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:1168:110 - error: "token" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:1426:42 - error: "f_code" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:1474:13 - error: Argument of type "Thread" cannot be assigned to parameter "value" of type "None" in function "__setitem__"
+    "Thread" is not assignable to "None" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/livehtml/watcher.py:1598:31 - error: "published" is not a known attribute of "None" (reportOptionalMemberAccess)
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/search/index_builder.py
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/search/index_builder.py:102:42 - error: Argument of type "Literal[UnicodeNormForm.NFD]" cannot be assigned to parameter "form" of type "_NormalizationForm" in function "normalize"
+    Type "Literal[UnicodeNormForm.NFD]" is not assignable to type "_NormalizationForm"
+      "Literal[UnicodeNormForm.NFD]" is not assignable to "Literal['NFC']"
+      "Literal[UnicodeNormForm.NFD]" is not assignable to "Literal['NFD']"
+      "Literal[UnicodeNormForm.NFD]" is not assignable to "Literal['NFKC']"
+      "Literal[UnicodeNormForm.NFD]" is not assignable to "Literal['NFKD']" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/search/index_builder.py:411:18 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/search/index_builder.py:414:25 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/search/index_builder.py:416:40 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/search/index_builder.py:416:72 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/search/index_builder.py:504:43 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:873:41 - error: Argument of type "str | None" cannot be assigned to parameter "url" of type "StrPath" in function "guess_type"
+    Type "str | None" is not assignable to type "StrPath"
+      Type "None" is not assignable to type "StrPath"
+        "None" is not assignable to "str"
+        "None" is incompatible with protocol "PathLike[str]"
+          "__fspath__" is not present (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:891:31 - error: Argument of type "str | None" cannot be assigned to parameter "path" of type "FileDescriptorOrPath" in function "isfile"
+    Type "str | None" is not assignable to type "FileDescriptorOrPath"
+      Type "None" is not assignable to type "FileDescriptorOrPath"
+        "None" is not assignable to "int"
+        "None" is not assignable to "str"
+        "None" is not assignable to "bytes"
+        "None" is incompatible with protocol "PathLike[str]"
+          "__fspath__" is not present
+        "None" is incompatible with protocol "PathLike[bytes]"
+    ... (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:896:30 - error: Argument of type "str | None" cannot be assigned to parameter "fs_path" of type "str" in function "_serve_html"
+    Type "str | None" is not assignable to type "str"
+      "None" is not assignable to "str" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:925:51 - error: Cannot access attribute "page" for class "None"
+    Attribute "page" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:925:105 - error: Argument of type "None" cannot be assigned to parameter "default" of type "str" in function "_first"
+    "None" is not assignable to "str" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:949:60 - error: Cannot access attribute "dom_script" for class "BaseServer"
+    Attribute "dom_script" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:952:60 - error: Cannot access attribute "dom_worker" for class "BaseServer"
+    Attribute "dom_worker" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:956:41 - error: Cannot access attribute "languages" for class "None"
+    Attribute "languages" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:961:45 - error: Cannot access attribute "dom_streams" for class "BaseServer"
+    Attribute "dom_streams" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:970:41 - error: Cannot access attribute "dom_fragment" for class "None"
+    Attribute "dom_fragment" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1090:93 - error: Argument of type "None" cannot be assigned to parameter "default" of type "str" in function "_first"
+    "None" is not assignable to "str" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1231:64 - error: Cannot access attribute "dom" for class "None"
+    Attribute "dom" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1235:78 - error: Argument of type "Unknown | None" cannot be assigned to parameter "s" of type "str" in function "escape"
+    Type "Unknown | None" is not assignable to type "str"
+      "None" is not assignable to "str" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1318:21 - error: Cannot access attribute "close" for class "object"
+    Attribute "close" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1412:13 - error: Argument of type "int | None" cannot be assigned to parameter "pid" of type "int" in function "kill"
+    Type "int | None" is not assignable to type "int"
+      "None" is not assignable to "int" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1723:17 - error: Cannot assign to attribute "stage6_external_watch" for class "type[DocsHandler]"
+    Attribute "stage6_external_watch" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1813:21 - error: Cannot assign to attribute "serving" for class "type[DocsHandler]"
+    Expression of type "ServingState" cannot be assigned to attribute "serving" of class "DocsHandler"
+      "ServingState" is not assignable to "None" (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1815:20 - error: Cannot assign to attribute "dom_script" for class "ThreadedHTTPServer"
+    Attribute "dom_script" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1816:20 - error: Cannot assign to attribute "dom_worker" for class "ThreadedHTTPServer"
+    Attribute "dom_worker" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/serve_docs.py:1817:20 - error: Cannot assign to attribute "dom_streams" for class "ThreadedHTTPServer"
+    Expression of type "DomStreams" cannot be assigned to attribute "dom_streams" of class "ThreadedHTTPServer"
+      "DomStreams" is not assignable to "None" (reportAttributeAccessIssue)
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:62:26 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:147:38 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:154:32 - error: "copy" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:167:28 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:175:13 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:176:13 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:177:17 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:207:42 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:209:43 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:210:68 - error: Operator "in" not supported for types "Literal['compiler_recovery_format']" and "Any | None"
+    Operator "in" not supported for types "Literal['compiler_recovery_format']" and "None" (reportOperatorIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:292:50 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:297:32 - error: "inspect" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:313:20 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:314:48 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:327:17 - error: Argument of type "list[Unknown | Any]" cannot be assigned to parameter "value" of type "str" in function "__setitem__"
+    "list[Unknown | Any]" is not assignable to "str" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:340:55 - error: Argument of type "dict[str, object] | None" cannot be assigned to parameter "maps" of type "MutableMapping[_KT@ChainMap, _VT@ChainMap]" in function "__init__"
+    Type "dict[str, object] | None" is not assignable to type "MutableMapping[str, object]"
+      "None" is not assignable to "MutableMapping[str, object]" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:343:19 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:346:61 - error: "catalog" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:346:75 - error: Argument of type "dict[str, object] | None" cannot be assigned to parameter "msg_by_id" of type "dict[str, object]" in function "_build_doc_shard"
+    Type "dict[str, object] | None" is not assignable to type "dict[str, object]"
+      "None" is not assignable to "dict[str, object]" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:349:60 - error: "catalog" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:349:74 - error: Argument of type "ChainMap[str, object]" cannot be assigned to parameter "msg_by_id" of type "dict[str, object]" in function "_build_doc_shard"
+    "ChainMap[str, object]" is not assignable to "dict[str, object]" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:387:20 - error: "accept" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:388:23 - error: "update" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:422:22 - error: Expected mapping for dictionary unpack operator (reportGeneralTypeIssues)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:422:55 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:423:49 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:424:47 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:426:13 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:426:44 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:427:9 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:428:9 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:433:19 - error: "setdefault" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/incremental_compiler.py:435:17 - error: Expected mapping for dictionary unpack operator (reportGeneralTypeIssues)
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:147:20 - error: Object of type "None" cannot be used as iterable value (reportOptionalIterable)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:340:29 - error: "get" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:341:39 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:427:13 - error: Argument of type "str | None" cannot be assigned to parameter "value" of type "str" in function "__setitem__"
+    Type "str | None" is not assignable to type "str"
+      "None" is not assignable to "str" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:543:30 - error: Argument of type "defaultdict[Unknown, dict[Unknown, Unknown]] | None" cannot be assigned to parameter "changes" of type "dict[Unknown, Unknown]" in function "_plan"
+    Type "defaultdict[Unknown, dict[Unknown, Unknown]] | None" is not assignable to type "dict[Unknown, Unknown]"
+      "None" is not assignable to "dict[Unknown, Unknown]" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:549:51 - error: Object of type "None" is not subscriptable (reportOptionalSubscript)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:564:61 - error: Argument of type "NativeIndexUpdate | None" cannot be assigned to parameter "index" of type "NativeIndexUpdate" in function "_begin_partition"
+    Type "NativeIndexUpdate | None" is not assignable to type "NativeIndexUpdate"
+      "None" is not assignable to "NativeIndexUpdate" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:564:68 - error: Argument of type "str | None" cannot be assigned to parameter "endpoint" of type "str" in function "_begin_partition"
+    Type "str | None" is not assignable to type "str"
+      "None" is not assignable to "str" (reportArgumentType)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:609:25 - error: "stage" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:610:27 - error: "frozen" is not a known attribute of "None" (reportOptionalMemberAccess)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:669:50 - error: Cannot access attribute "work" for class "object"
+    Attribute "work" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/mihr_multi_render.py:691:42 - error: Cannot access attribute "commit_authoritative" for class "object"
+    Attribute "commit_authoritative" is unknown (reportAttributeAccessIssue)
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:348:28 - error: "pickle" is not exported from module "sphinx.builders" (reportPrivateImportUsage)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:414:12 - error: "open" is not a known attribute of module "sphinx.builders" (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:415:12 - error: "pickle" is not exported from module "sphinx.builders" (reportPrivateImportUsage)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:438:16 - error: "pickle" is not exported from module "sphinx.builders" (reportPrivateImportUsage)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:440:24 - error: "open" is not a known attribute of module "sphinx.builders" (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:442:20 - error: "open" is not a known attribute of module "sphinx.builders" (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:508:30 - error: "_translations" is not a known attribute of module "gettext" (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:510:25 - error: "_translations" is not a known attribute of module "gettext" (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:611:23 - error: Cannot access attribute "setup" for class "object"
+    Attribute "setup" is unknown (reportAttributeAccessIssue)
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/base4/tools/translations/prewarmed_sphinx.py:929:23 - error: Cannot access attribute "setup" for class "object"
+    Attribute "setup" is unknown (reportAttributeAccessIssue)
+114 errors, 0 warnings, 0 informations
+WARNING: there is a new pyright version available (v1.1.411 -> v1.1.414).
+Please install the new version or set PYRIGHT_PYTHON_FORCE_VERSION to `latest`
+

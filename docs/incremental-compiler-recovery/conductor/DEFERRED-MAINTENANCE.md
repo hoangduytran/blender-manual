@@ -57,3 +57,10 @@ Each entry gives its source and why it is safe to defer.
 | C5J-r2-N3 | C5j-b r2 review | The "No growth" bullet in C5J §7 still describes the second test as covering only the Group B/C and search entries | Record wording |
 | C5J-A | C5j lane | The three Group A forwarders are retired after M4-b; the consumer inventory is kept | `incremental_compiler.py` is an M4-b file |
 | C5I-H-N1 | C5i-h review | A legacy cache fixture keyed by members, generated from `b78a2c8f8~1` | Optional |
+| M4B-N5 | M4-b Q2/Q5 (auditor rule) | In the native lane, a Ctrl-C that kills a running search-index child is logged at ERROR as "Search index failed"; it should be logged as a stop, at WARNING | Exit is 0 and nothing is acknowledged or published (F1 L11 case c). This predates M4-b |
+| M4B-NB1 | M4-b review | No test pins `render_lock` around `build_compiled_index`, now the only path | Mutant R5 also survives on base |
+| M4B-NB2 | M4-b review | Nothing pins that a non-MIHR index child that failed counts as a failure rather than as superseded | Mutant R7 also survives on base |
+| M4B-NB3 | M4-b review | No test reaches the `prewarmed_sphinx._child` fallback (`return _FAILED`) | Also survives on base |
+| M4B-NB5 | M4-b review | `soak.py` `Soak.stop()` should record the watcher's exit status | Harness |
+| M4B-N3 | M4-b author | `write_index` could use `durability.replace_file` | Reassess |
+| M4B-DOC | M4-b author | STAGE7 and GIT_COMPACT are still listed as "documented" switches | M10 docs reconciliation |

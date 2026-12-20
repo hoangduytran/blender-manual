@@ -1,0 +1,127 @@
+Build invocation:
+  languages: en, vi
+  build root: build/static-m4
+  live: no   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/static-m4/en   doctrees build/static-m4/.doctrees/en
+                  translations: none
+Language vi:      output build/static-m4/vi   doctrees build/static-m4/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/static-m4/.i18n_shards/locale/vi/LC_MESSAGES   cache build/static-m4/.translation_cache/vi.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION:
+      po_stat.mtime_ns: 1797749811419919277 -> 1797780567534381367
+  POST-BUILD fingerprint: unchanged
+  RUNTIME fingerprint: unchanged
+  CLIENT fingerprint: unchanged
+
+Building languages: en, vi
+=== Building: en ===
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/en -j auto -D language=en -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/.doctrees/en -v
+Running Sphinx v9.1.0
+loading translations [en]... locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/../../build/static-m4/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/../../build/static-m4/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+shared_assets: _images sharing configured; timing armed until HTML finish copy/link phase: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/en/_images -> /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/shared/_images
+shared_assets: next phase is READING sources (parallel -j auto workers run quietly here); progress resumes at the image copy/link phase near the end
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/../../build/static-m4/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+building [html]: targets for 0 source files that are out of date
+updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/../../build/static-m4/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+0 added, 0 changed, 0 removed
+shared_assets: READING phase — 0 of 56 documents need (re)reading (quiet under -j auto); +32.9ms since start
+
+shared_assets: READING done in 0.1ms; resolving references next
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+copying static files... 
+Writing evaluated template result to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/en/_static/basic.css
+Writing evaluated template result to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/en/_static/language_data.js
+Writing evaluated template result to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/en/_static/documentation_options.js
+Writing evaluated template result to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/en/_static/copybutton.js
+copying static files: done
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch done
+@timing start: shared_assets: _images copy/link phase
+shared_assets: _images copy phase skipped (no images)
+@timing done: shared_assets: _images copy/link phase elapsed=0.0ms images=0 copied=0 already-shared=0 linked=0
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[search_index_builder] wrote 3938 records → /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/en/searchindex.pkl.gz
+shared_assets: build-finished reconciliation starting for _images, _static
+shared_assets: _images share (linked=0, per-language=0, force_shared=False)
+shared_assets: _static share (linked=0, per-language=0, force_shared=True)
+build succeeded.
+
+The HTML pages are in build/static-m4/en.
+=== Building: vi ===
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/.build_config.f4f931bf5deb.json --language=vi
+smart_mo_compile: PO unchanged (tier 2: raw hash, shard)
+COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "9e4533ba7f72caaa12b0a7e46ebfcba5d30fb2048681a3d12dc70581a824a4bf", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 9618120, "serialized_bytes": 9618120, "written_bytes": 0}}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi -j auto -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/.doctrees/vi -v
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+shared_assets: _images sharing configured; timing armed until HTML finish copy/link phase: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi/_images -> /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/shared/_images
+shared_assets: next phase is READING sources (parallel -j auto workers run quietly here); progress resumes at the image copy/link phase near the end
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 0 changed, 0 removed
+shared_assets: READING phase — 0 of 56 documents need (re)reading (quiet under -j auto); +17.5ms since start
+
+shared_assets: READING done in 0.1ms; resolving references next
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+copying static files... 
+Writing evaluated template result to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi/_static/basic.css
+Writing evaluated template result to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi/_static/language_data.js
+Writing evaluated template result to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi/_static/documentation_options.js
+Writing evaluated template result to /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi/_static/copybutton.js
+copying static files: done
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch done
+@timing start: shared_assets: _images copy/link phase
+shared_assets: _images copy phase skipped (no images)
+@timing done: shared_assets: _images copy/link phase elapsed=0.0ms images=0 copied=0 already-shared=0 linked=0
+dumping search index in English (code: en)... done
+dumping object inventory... done
+shared_assets: build-finished reconciliation starting for _images, _static
+shared_assets: _images share (linked=0, per-language=0, force_shared=False)
+shared_assets: _static share (linked=0, per-language=0, force_shared=True)
+build succeeded.
+
+The HTML pages are in build/static-m4/vi.
+  [search-index] en: built by Sphinx (search_index_builder), skipping.
+  [search-index] Building search index: vi …
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi --lang vi --index-filename=searchindex.pkl.gz
+
+Done. Serve with: make serve
+  open /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/en/index.html
+  open /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi/index.html

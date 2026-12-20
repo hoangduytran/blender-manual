@@ -1,0 +1,13 @@
+KILLED   B1 a retired switch read again in tools (check g): rc=1 1 failed in 1.41s
+KILLED   B2a the warm-native writer defined again (check h): rc=1 1 failed in 1.34s
+KILLED   B2b the background Find defined again (check h): rc=1 1 failed in 1.56s
+KILLED   B3 the authoritative-Git rule removed: rc=1 1 failed, 3 passed in 0.19s
+KILLED   B4a no browser patches built for a served generation: rc=1 1 failed in 1.75s
+KILLED   B4b no partition with a serving process: rc=1 1 failed in 1.56s
+KILLED   B5 MIHR writes no compact recovery record: rc=1 1 failed in 0.21s
+KILLED   B6 the locked index publication no longer re-checks the PO: rc=1 1 failed in 0.19s
+KILLED   B7 the index temporary is not synced before the rename: rc=1 1 failed in 0.15s
+KILLED   B8 a superseded publication is dropped: rc=1 1 failed in 0.22s
+KILLED   B9 serving without live DOM: rc=1 1 failed in 0.42s
+KILLED   B10 the original search exception is dropped: rc=1 1 failed in 0.22s
+KILLED   B11 only the first language keeps its original exception: rc=1 1 failed in 0.22s

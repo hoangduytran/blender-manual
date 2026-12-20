@@ -1,0 +1,9 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/m4b.zsh q1-static
+15:36  up 8 days,  5:03, 7 users, load averages: 3.88 4.65 4.90
+15:36:28 clone tools/ and build_files/ equal /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/wtb4
+15:36:28 start q1-static
+15:36:48 end q1-static rc=0
+15:36:48 matrix finished
+exit 0
+15:36  up 8 days,  5:04, 7 users, load averages: 3.40 4.49 4.84

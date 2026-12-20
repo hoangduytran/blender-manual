@@ -1,0 +1,107 @@
+CP8 C5c + C5g2 (M4-b): one MIHR switch; the warm-native writer and the background Find retired
+
+Owner Q1 (15:04), Conductor ruling D1. Three modes remain: static/offline, LiveHTML without MIHR and
+LiveHTML with MIHR (BF_LIVEHTML_MIHR, opt-in, resolved once by ManagedBuildOptions).
+
+Fold (C5c). Synchronized Find, live DOM updates, incremental compiler recovery and the warm renderers
+are part of BF_LIVEHTML_MIHR:
+- run_live: the SYNC_FIND/DOM/RECOVERY chain and its three refusals go (they existed only between the
+  folded switches); a MIHR session always has a serving socket, and the Coordinator always gets it as
+  its browser endpoint. LanguageRenders loses its fast parameter: its warm branches read self.mihr.
+- incremental_compiler: recovery records and the synchronized change locations follow MIHR.
+- serve_docs: a serving socket always loads the live DOM scripts (ServingState(dom=True); the dom
+  parameter stays for tests, ruling D3).
+- mihr_multi_render: browser patches are built for every served page and offered when they fit.
+- english_edits.enabled(environ, *, mihr).
+- BF_LIVEHTML_MIHR_SYNC_FIND, BF_LIVEHTML_MIHR_DOM, BF_LIVEHTML_INCREMENTAL_RECOVERY, BF_LIVEHTML_FAST
+  and BF_LIVEHTML_BACKGROUND_SEARCH are retired and ignored if set.
+
+Retirement (C5g2). Folding FAST into MIHR (which always has a serving socket) leaves two paths without a
+caller, and they go:
+- the warm-native single-document writer: translations/sidebar_cache.py, prewarmed_sphinx
+  _environment_snapshot, _atomic_target_page, the single-document branch of _child (a render with no
+  MIHR durable request now returns to a separate native process, as it already did under a serving
+  socket) and the SidebarCache set-up of _work;
+- the background Find: livehtml/maintenance.py, the Coordinator's maintenance, poll_maintenance and
+  close, the idle loop's maintenance wait, and index_builder's unlocked preparation with its
+  guarded_publish and the publish= hook of write_index/build_index. Search publishes in the
+  foreground batch under the render lock, as it already did for every MIHR session.
+Native search for unmanaged, offline and non-MIHR builds is unchanged (run_parallel_search).
+A failed foreground publication now keeps the original exception as the cause of the batch's error
+(an ExceptionGroup when several languages fail), as the retired background path logged it; the
+contract line is unchanged.
+
+Contracts: every STAGE5D/STAGE6/MIHR line is printed as before, except the background route's second
+print site of "STAGE6 batch complete". No persisted format changes.
+
+Tests: deleted with their code: test_sidebar_cache_native.py, test_maintenance_logging.py, three
+prewarmed_sphinx tests (four cases) and the background coalescing test. Transferred: "a PO change during index
+preparation keeps the accepted index" to the locked managed path (permanent recovery test); the
+idle-loop no-I/O test without maintenance; the failed publication's contract line and original
+exception, with new superseded-publication and several-languages tests, to the foreground batch; the
+index stage test to the default rename. New: a served MIHR generation builds and offers live DOM
+patches; the serving listener answers the live DOM script. test_live_validation ported to the
+remaining rules and the retired names;
+test_live_session_ownership uses MIHR on/off. test_shutdown_signals (F1): its synchronized
+phases run under MIHR (the unsynchronized ones without it), and its clean-exit check no longer
+expects the coordinator's close, which only drained the background Find.
+test_incremental_compiler_native: MIHR alone now writes
+compact recovery records, so two tests read the compiler's in-memory projection. Harnesses (soak,
+repository_sessions, oracle_check, soak.sh, partition_interrupt, manual_warm_benchmark,
+manual_livehtml_lifecycle, manual_phase_profile) drop the retired names. test_architecture: check g
+pins the five names; RETIRED_SYMBOLS +16, floor 85 -> 101; RENAMES -3, ceiling 21 -> 18.
+Collected: 1821 -> 1796.
+
+Introduced: the original exceptions as the cause of a failed publication; three tests (live DOM
+  patches offered, superseded publication, several failed languages), one assertion in the serving
+  listener test.
+Superseded: the five switches, LanguageRenders(fast=), english_edits(fast=), the chain's refusals.
+Removed: sidebar_cache.py, livehtml/maintenance.py, _environment_snapshot, _atomic_target_page,
+  _TARGET_PAGE_PROOF, the single-document branch, Coordinator maintenance and close(),
+  MAINTENANCE_POLL_SECONDS, guarded_publish and the publish= hook, BuildSwitchEnv.LIVEHTML_FAST/
+  BACKGROUND_SEARCH, ManagedBuildOptions.fast/background_search, ENV_MIHR_SYNC_FIND, ENV_MIHR_DOM,
+  ENV_INCREMENTAL_RECOVERY.
+  Removed tests (38 collected items; 25 net after renamed transfers), each with what it covered:
+  - test_sidebar_cache_native.py, 11 items (the warm-native writer's navigation reuse, FAST lane):
+    test_reloaded_native_navigation_matches_or_falls_back[body, created, heading, hierarchy,
+    language, removed, rename, theme, title, unlisted] and test_warm_leaves_the_root_doctree_uncached.
+    Nothing survives: navigation is rendered by native Sphinx.
+  - test_maintenance_logging.py, 4 items (background Find, maintenance polling):
+    test_a_pending_publication_that_returns_false_is_one_warning_and_held,
+    test_a_superseded_publication_that_returns_false_is_silent,
+    test_a_successful_publication_is_silent_and_leaves_nothing_pending,
+    test_the_publication_logger_is_the_modules_own_project_logger. Surviving behaviour (a superseded
+    publication is kept and its PO recompiled; success leaves nothing pending; the batch logger) is
+    covered in the foreground batch by test_watcher BatchFailureLoggingTests::
+    test_a_superseded_search_publication_keeps_its_update_and_recompiles_the_po and
+    test_a_failed_batch_logs_its_traceback, and the Stage6Tests publication tests.
+  - test_prewarmed_sphinx.py, 3 tests / 4 items (the warm-native writer, FAST lane):
+    test_translated_page_is_replaced_only_after_native_write_proof,
+    test_environment_publish_waits_for_success, test_forked_serializer_waits_for_publication[False,
+    True]. Nothing survives (the MIHR publication keeps its own tests).
+  - test_live_validation.py: the 16 rows of test_validation_chain_order_and_messages (the
+    SYNC/DOM/RECOVERY chain) are replaced by 7 rows of test_validation_refusals_and_retired_switches
+    (net -9). The 9 dropped rows are the chain's refusals: [DOM-False], [DOM,RECOVERY-False],
+    [DOM,RECOVERY-True], [FIND-False], [FIND,DOM,RECOVERY-False], [MIHR,DOM-False],
+    [MIHR,DOM,RECOVERY-False], [MIHR,RECOVERY-False], [RECOVERY-False]; the authoritative-Git rows
+    and the MIHR rows survive in the new test ([-False], [-True], [MIHR-False], [MIHR-True], and
+    [MIHR,FIND,DOM,RECOVERY-True] becomes [MIHR,FIND,DOM,RECOVERY,FAST,SEARCH-True]; the old
+    [MIHR,FIND-False] and [FIND,DOM,RECOVERY-True] become the retired-names rows).
+  - test_watcher.py, 3 items: Stage6Tests::test_background_search_coalesces_rapid_po_events (background
+    Find; nothing survives); BatchFailureLoggingTests::
+    test_a_failed_background_publication_logs_the_original_exception (background Find) and
+    test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find (SYNC chain), which
+    survive as test_a_failed_search_publication_logs_the_original_exception and
+    test_a_failed_batch_logs_its_traceback.
+  Count: on 53baa7465, 1821 - 38 + 13 = 1796 collected (added: 7 validation rows, 4 watcher tests,
+  1 architecture, 1 mihr_partition); net, 1821 - 28 + 3 = 1796 (28 = 11 + 4 + 4 + 9; 3 = check g,
+  watcher +1, live DOM patches).
+Remains, and why: the three child reads of BF_LIVEHTML_MIHR (ruling D2, ledger F9); ServingState(dom)
+  for tests (D3); the Routing layout (D4); write_index keeps its own rename (owned stage folder).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the recovery guarantee of the background test, the
+  idle no-I/O check, the failed and superseded publication and the index stage durability are
+  transferred to the remaining paths.
+Unnecessary complexity or duplication: none added; about 880 production lines removed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,466 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION fingerprint: unchanged
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      environment_git: '/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/runs/q4-mihr-auth/private' -> '<absent>'
+      environment_git_authoritative: True -> '<absent>'
+      server.port: 59030 -> 59306
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup verified; build stages skipped
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+STAGE6 opted-in fast translation path ready
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tools/serve_docs.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/.build_config.ca09a9446195.json --no-search-html-rebuild --stage6-external-watch --serving-owner 55782 --serving-socket /tmp/manual-view-_pcf3kri/control &
+2026-12-20 15:27:50,282 INFO MainProcess[55785] __main__: Thread pool: 8 workers (cpu_count - 2)
+2026-12-20 15:27:50,283 INFO MainProcess[55785] __main__: Stage 6: PO watcher disabled; live coordinator owns events
+2026-12-20 15:27:50,283 INFO MainProcess[55785] __main__: Serving Blender manual at http://127.0.0.1:59306
+2026-12-20 15:27:50,283 INFO MainProcess[55785] __main__:   English  →  http://127.0.0.1:59306/en/
+2026-12-20 15:27:50,283 INFO MainProcess[55785] __main__:   Tiếng Việt  →  http://127.0.0.1:59306/vi/
+2026-12-20 15:27:50,283 INFO MainProcess[55785] __main__:   Français  →  http://127.0.0.1:59306/fr/
+2026-12-20 15:27:50,283 INFO MainProcess[55785] __main__:   Search: http://127.0.0.1:59306/api/search?q=…&lang=vi&mode=regex
+2026-12-20 15:27:50,283 INFO MainProcess[55785] __main__: Live-reload on: edited pages refresh automatically after rebuild.
+2026-12-20 15:27:50,283 INFO MainProcess[55785] __main__: Press Ctrl-C to stop.
+[01mRunning Sphinx v9.1.0[39;49;00m
+127.0.0.1 - - [20/Dec/2026 15:27:50] "GET /vi/index.html HTTP/1.1" 200 -
+[01mloading translations [fr]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+STAGE6 batch started
+COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "107ae2a7db628082b8b49989d902f58829274be6400d926c060cd2e4a7665de5", "language": "vi", "mutations": {"created": 0, "modified": 3, "removed": 0}, "path": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 9618120, "serialized_bytes": 9618120, "written_bytes": 0}}
+STAGE6 incremental compiler vi 5026
+MIHR synchronized Find prepared vi compiler generation 5026 at 708881972004666 (0.294 ms)
++ Prewarmed Sphinx -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "worker_received", "pid": 55783, "start_ns": 708881982021750}
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "fork_requested", "pid": 55783, "start_ns": 708881982043666}
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "child_started", "pid": 55791, "start_ns": 708881984047041}
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "freeze_inherited_gc", "pid": 55791, "start_ns": 708881984292041, "wall_ns": 6209, "cpu_ns": 6000, "minor_faults": 9, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 8060928}
+STAGE6 reused Sphinx inventory for 3 document(s)
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "builder_inited", "pid": 55791, "start_ns": 708881985162416, "wall_ns": 16042125, "cpu_ns": 16065000, "minor_faults": 2489, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 5, "block_reads": 0, "block_writes": 0, "peak_rss": 38699008}
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "reconcile_started", "pid": 55791, "start_ns": 708882007457000, "generation": 5026, "language": "vi", "documents": 3}
+MIHR multi-document generation declined vi generation 5026
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "worker_wait_child", "pid": 55783, "start_ns": 708881983607875, "wall_ns": 30225000, "cpu_ns": 223000, "minor_faults": 30, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 118505472, "child": 55791}
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "worker_replied", "pid": 55783, "start_ns": 708882014027708}
+MIHR phase profile {"request": "manual-render-proof-hdkr5pn_", "phase": "coordinator_worker_request", "pid": 55782, "start_ns": 708881981209541, "wall_ns": 32833917, "cpu_ns": 85000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 3, "block_reads": 0, "block_writes": 0, "peak_rss": 494829568}
+MIHR synchronized native snapshot vi: 59 pages in 12.0 ms
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 3 changed, 0 removed
+reading sources... [ 33%] files/blend/open_save
+reading sources... [ 67%] interface/selecting
+reading sources... [100%] interface/undo_redo
+
+looking for now-outdated files... none found
+pickling environment... done
+checking consistency... /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['index', 'editors/preferences/index'], selecting: index <- editors/preferences/addons
+Environment serialization vi: 24.9 ms, 5789139 bytes
+done
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [ 25%] files/blend/open_save
+writing output... [ 50%] index
+writing output... [ 75%] interface/selecting
+writing output... [100%] interface/undo_redo
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:6:<translated>:1: WARNING: unknown document: '/editors/file_browser' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:10:<translated>:1: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:18:<translated>:1: WARNING: undefined label: 'prefs-save-load' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:46:<translated>:1: WARNING: unknown document: '/interface/window_system/workspaces' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:56:<translated>:1: WARNING: unknown document: '/advanced/scripting/security' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:121:<translated>:1: WARNING: undefined label: 'temp-dir' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:125:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.use_auto_save_temporary_files' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.save_modified_images' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'files-images-saving-modified' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:205:<translated>:1: WARNING: undefined label: 'files-linked_libraries-known_limitations-compression' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:264:<translated>:1: WARNING: unknown document: '/editors/preferences/file_paths' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:6:<translated>:1: WARNING: unknown document: '/editors/file_browser' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:10:<translated>:1: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:18:<translated>:1: WARNING: undefined label: 'prefs-save-load' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:46:<translated>:1: WARNING: unknown document: '/interface/window_system/workspaces' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:56:<translated>:1: WARNING: unknown document: '/advanced/scripting/security' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:121:<translated>:1: WARNING: undefined label: 'temp-dir' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:125:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.use_auto_save_temporary_files' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.save_modified_images' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'files-images-saving-modified' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:205:<translated>:1: WARNING: undefined label: 'files-linked_libraries-known_limitations-compression' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:264:<translated>:1: WARNING: unknown document: '/editors/preferences/file_paths' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:27:<translated>:1: WARNING: undefined label: 'prefs-system-memory-and-limits' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:55:<translated>:1: WARNING: unknown document: '/interface/operators' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:189:<translated>:1: WARNING: unknown document: '/troubleshooting/recover' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:27:<translated>:1: WARNING: undefined label: 'prefs-system-memory-and-limits' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:55:<translated>:1: WARNING: unknown document: '/interface/operators' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:189:<translated>:1: WARNING: unknown document: '/troubleshooting/recover' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+STAGE5D: prepared resource metadata unchanged
+build succeeded, 47 warnings.
+
+The HTML pages are in build/tests/vi.
+MIHR durable document state acknowledged vi generation 5026
+MIHR phase profile {"request": "manual-render-proof-lsjoz29k", "phase": "durable_receipt", "pid": 55782, "start_ns": 708883253187416, "wall_ns": 13100417, "cpu_ns": 12909000, "minor_faults": 848, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 4, "block_reads": 0, "block_writes": 0, "peak_rss": 494829568, "generation": 5026, "language": "vi"}
+STAGE6 render acknowledged vi
+STAGE6 deferred cache installed vi 5026
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/vi --lang vi --index-filename=searchindex.pkl.gz --compiled
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": false}
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+2026-12-20 15:27:53,203 INFO MainProcess[55793] sphinx.__main__: SEARCH inputs reused from compiler
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+MIHR synchronized native publication vi generation 6e34450780bf408a854d0bc7e3f4bc12-4
+STAGE6 batch complete
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:53] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+STAGE6 batch started
+COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "9e4533ba7f72caaa12b0a7e46ebfcba5d30fb2048681a3d12dc70581a824a4bf", "language": "vi", "mutations": {"created": 0, "modified": 3, "removed": 0}, "path": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 0, "written_bytes": 0}}
+STAGE6 incremental compiler vi 5027
+MIHR synchronized Find prepared vi compiler generation 5027 at 708884818996541 (0.388 ms)
++ Prewarmed Sphinx -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "worker_received", "pid": 55794, "start_ns": 708884820613833}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "fork_requested", "pid": 55794, "start_ns": 708884820638250}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "child_started", "pid": 55795, "start_ns": 708884822934208}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "freeze_inherited_gc", "pid": 55795, "start_ns": 708884823173333, "wall_ns": 5708, "cpu_ns": 7000, "minor_faults": 6, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 8044544}
+STAGE6 reused Sphinx inventory for 3 document(s)
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "builder_inited", "pid": 55795, "start_ns": 708884824111000, "wall_ns": 18848166, "cpu_ns": 18860000, "minor_faults": 2525, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 9, "block_reads": 0, "block_writes": 0, "peak_rss": 39010304}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884848352541, "wall_ns": 198709, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "reconcile_started", "pid": 55795, "start_ns": 708884850006208, "generation": 5027, "language": "vi", "documents": 3}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884851057708, "wall_ns": 86083, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884854116833, "wall_ns": 115000, "generation": 0, "collected": 79}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884854447791, "wall_ns": 36584, "generation": 0, "collected": 0}
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:27:<translated>:1: WARNING: undefined label: 'prefs-system-memory-and-limits' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:55:<translated>:1: WARNING: unknown document: '/interface/operators' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:189:<translated>:1: WARNING: unknown document: '/troubleshooting/recover' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc][39;49;00m
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "bind_published", "pid": 55795, "start_ns": 708884850624333, "wall_ns": 12105875, "cpu_ns": 12101000, "minor_faults": 1076, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 2, "block_reads": 0, "block_writes": 0, "peak_rss": 53608448, "doc": "interface/undo_redo"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884864232916, "wall_ns": 289167, "generation": 0, "collected": 493}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "load_native_index", "pid": 55795, "start_ns": 708884862853208, "wall_ns": 1864792, "cpu_ns": 1865000, "minor_faults": 58, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 54558720}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "validate_occurrence_table", "pid": 55795, "start_ns": 708884864838666, "wall_ns": 42584, "cpu_ns": 43000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 54558720, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "load_mo", "pid": 55795, "start_ns": 708884864899416, "wall_ns": 198792, "cpu_ns": 200000, "minor_faults": 10, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 54657024, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884865437875, "wall_ns": 69125, "generation": 0, "collected": 2}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "load_doctree", "pid": 55795, "start_ns": 708884865112291, "wall_ns": 643375, "cpu_ns": 644000, "minor_faults": 30, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 55132160, "doc": "files/blend/open_save", "byte_cache": false}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "discover_occurrences", "pid": 55795, "start_ns": 708884865770583, "wall_ns": 555333, "cpu_ns": 556000, "minor_faults": 3, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 55181312, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884871576375, "wall_ns": 90750, "generation": 0, "collected": 117}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884872530041, "wall_ns": 88417, "generation": 0, "collected": 1388}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "validate_and_render_fragments", "pid": 55795, "start_ns": 708884866343041, "wall_ns": 6995584, "cpu_ns": 6992000, "minor_faults": 302, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 1, "block_reads": 0, "block_writes": 0, "peak_rss": 57540608, "doc": "files/blend/open_save", "messages": 2}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "read_html", "pid": 55795, "start_ns": 708884873357625, "wall_ns": 43166, "cpu_ns": 43000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 57540608, "doc": "files/blend/open_save", "bytes": 53690}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884873506958, "wall_ns": 110458, "generation": 0, "collected": 1644}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884873817375, "wall_ns": 42125, "generation": 0, "collected": 0}
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:6:<translated>:1: WARNING: unknown document: '/editors/file_browser' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:10:<translated>:1: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:18:<translated>:1: WARNING: undefined label: 'prefs-save-load' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:46:<translated>:1: WARNING: unknown document: '/interface/window_system/workspaces' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:56:<translated>:1: WARNING: unknown document: '/advanced/scripting/security' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:121:<translated>:1: WARNING: undefined label: 'temp-dir' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:125:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.use_auto_save_temporary_files' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.save_modified_images' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'files-images-saving-modified' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:205:<translated>:1: WARNING: undefined label: 'files-linked_libraries-known_limitations-compression' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:264:<translated>:1: WARNING: unknown document: '/editors/preferences/file_paths' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc][39;49;00m
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "marker_render", "pid": 55795, "start_ns": 708884873415125, "wall_ns": 6237291, "cpu_ns": 6238000, "minor_faults": 55, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58245120, "doc": "files/blend/open_save", "messages": 2}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "splice_html", "pid": 55795, "start_ns": 708884879673416, "wall_ns": 27334, "cpu_ns": 27000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58261504, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "build_dom_patches", "pid": 55795, "start_ns": 708884879712708, "wall_ns": 44083, "cpu_ns": 44000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58261504, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "replace_doctree_leaves", "pid": 55795, "start_ns": 708884879774625, "wall_ns": 9125, "cpu_ns": 10000, "minor_faults": 1, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58261504, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "verify_repeat", "pid": 55795, "start_ns": 708884879793458, "wall_ns": 994125, "cpu_ns": 995000, "minor_faults": 17, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58376192, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_file", "pid": 55795, "start_ns": 708884880809916, "wall_ns": 242959, "cpu_ns": 193000, "minor_faults": 1, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58376192, "kind": "page", "bytes": 53666}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_html", "pid": 55795, "start_ns": 708884880799875, "wall_ns": 265208, "cpu_ns": 216000, "minor_faults": 1, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58376192, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_file", "pid": 55795, "start_ns": 708884881081875, "wall_ns": 763916, "cpu_ns": 718000, "minor_faults": 10, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58474496, "kind": "tree", "bytes": 65267}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_doctree", "pid": 55795, "start_ns": 708884881074875, "wall_ns": 785416, "cpu_ns": 741000, "minor_faults": 10, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 58474496, "doc": "files/blend/open_save"}
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:6:<translated>:1: WARNING: unknown document: '/editors/file_browser' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:10:<translated>:1: WARNING: unknown document: '/files/linked_libraries/index' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:18:<translated>:1: WARNING: undefined label: 'prefs-save-load' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:46:<translated>:1: WARNING: unknown document: '/interface/window_system/workspaces' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:56:<translated>:1: WARNING: unknown document: '/advanced/scripting/security' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:121:<translated>:1: WARNING: undefined label: 'temp-dir' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:125:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.use_auto_save_temporary_files' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'bpy.types.preferencesfilepaths.save_modified_images' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:158:<translated>:1: WARNING: undefined label: 'files-images-saving-modified' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:205:<translated>:1: WARNING: undefined label: 'files-linked_libraries-known_limitations-compression' [ref.ref][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/files/blend/open_save.rst:264:<translated>:1: WARNING: unknown document: '/editors/preferences/file_paths' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc][39;49;00m
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884887680041, "wall_ns": 145542, "generation": 0, "collected": 523}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "calculate_native_index_terms", "pid": 55795, "start_ns": 708884881869833, "wall_ns": 8366583, "cpu_ns": 8366000, "minor_faults": 90, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59342848, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "prepare_document", "pid": 55795, "start_ns": 708884864830208, "wall_ns": 25445792, "cpu_ns": 25347000, "minor_faults": 523, "major_faults": 0, "voluntary_switches": 2, "involuntary_switches": 1, "block_reads": 0, "block_writes": 0, "peak_rss": 59375616, "doc": "files/blend/open_save"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "validate_occurrence_table", "pid": 55795, "start_ns": 708884890346916, "wall_ns": 35167, "cpu_ns": 35000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59375616, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "load_mo", "pid": 55795, "start_ns": 708884890394583, "wall_ns": 173917, "cpu_ns": 173000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59375616, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884890799458, "wall_ns": 1607333, "generation": 1, "collected": 12972}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884892580416, "wall_ns": 44875, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "load_doctree", "pid": 55795, "start_ns": 708884890580041, "wall_ns": 2183209, "cpu_ns": 2183000, "minor_faults": 8, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59506688, "doc": "interface/selecting", "byte_cache": false}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "discover_occurrences", "pid": 55795, "start_ns": 708884892777708, "wall_ns": 547875, "cpu_ns": 548000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59506688, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884894289708, "wall_ns": 210125, "generation": 0, "collected": 1711}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "validate_and_render_fragments", "pid": 55795, "start_ns": 708884893337833, "wall_ns": 2140583, "cpu_ns": 2134000, "minor_faults": 7, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 3, "block_reads": 0, "block_writes": 0, "peak_rss": 59572224, "doc": "interface/selecting", "messages": 2}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "read_html", "pid": 55795, "start_ns": 708884895499750, "wall_ns": 31375, "cpu_ns": 31000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59572224, "doc": "interface/selecting", "bytes": 56556}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884895610916, "wall_ns": 135917, "generation": 0, "collected": 1644}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884895925916, "wall_ns": 53709, "generation": 0, "collected": 0}
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc][39;49;00m
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884901951875, "wall_ns": 115083, "generation": 0, "collected": 602}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "marker_render", "pid": 55795, "start_ns": 708884895543625, "wall_ns": 7475000, "cpu_ns": 7476000, "minor_faults": 13, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59752448, "doc": "interface/selecting", "messages": 2}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "splice_html", "pid": 55795, "start_ns": 708884903036208, "wall_ns": 28875, "cpu_ns": 30000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59752448, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "build_dom_patches", "pid": 55795, "start_ns": 708884903080666, "wall_ns": 48417, "cpu_ns": 48000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59752448, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "replace_doctree_leaves", "pid": 55795, "start_ns": 708884903148125, "wall_ns": 6708, "cpu_ns": 7000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59752448, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "verify_repeat", "pid": 55795, "start_ns": 708884903164666, "wall_ns": 992250, "cpu_ns": 993000, "minor_faults": 4, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59785216, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_file", "pid": 55795, "start_ns": 708884904177875, "wall_ns": 181791, "cpu_ns": 150000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59785216, "kind": "page", "bytes": 56532}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_html", "pid": 55795, "start_ns": 708884904169250, "wall_ns": 207333, "cpu_ns": 174000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 59785216, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_file", "pid": 55795, "start_ns": 708884904398750, "wall_ns": 847666, "cpu_ns": 815000, "minor_faults": 31, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 60293120, "kind": "tree", "bytes": 67670}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_doctree", "pid": 55795, "start_ns": 708884904389041, "wall_ns": 872334, "cpu_ns": 840000, "minor_faults": 31, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 60293120, "doc": "interface/selecting"}
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc][39;49;00m
+[91m/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc][39;49;00m
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "calculate_native_index_terms", "pid": 55795, "start_ns": 708884905270833, "wall_ns": 5451125, "cpu_ns": 5451000, "minor_faults": 6, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 60375040, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "prepare_document", "pid": 55795, "start_ns": 708884890339458, "wall_ns": 20420708, "cpu_ns": 20348000, "minor_faults": 69, "major_faults": 0, "voluntary_switches": 2, "involuntary_switches": 3, "block_reads": 0, "block_writes": 0, "peak_rss": 60375040, "doc": "interface/selecting"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "validate_occurrence_table", "pid": 55795, "start_ns": 708884910827583, "wall_ns": 21125, "cpu_ns": 21000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 60375040, "doc": "interface/undo_redo"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "replace_doctree_leaves", "pid": 55795, "start_ns": 708884910859000, "wall_ns": 2208, "cpu_ns": 3000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 60375040, "doc": "interface/undo_redo"}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "prepare_document", "pid": 55795, "start_ns": 708884910821625, "wall_ns": 51541, "cpu_ns": 52000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 60375040, "doc": "interface/undo_redo"}
+MIHR partition vi generation 5027 eligible=["files/blend/open_save", "interface/selecting"] refused={"interface/undo_redo": "At least one occurrence needs native processing in interface/undo_redo"}
+MIHR synchronized native snapshot vi: 59 pages in 9.6 ms
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_native_index", "pid": 55795, "start_ns": 708884920971875, "wall_ns": 2252416, "cpu_ns": 2207000, "minor_faults": 3, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 60506112}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884927872833, "wall_ns": 759708, "generation": 0, "collected": 109}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884929544166, "wall_ns": 834, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884930455791, "wall_ns": 709, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884931415958, "wall_ns": 583, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884932386083, "wall_ns": 500, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884933357541, "wall_ns": 417, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884934334583, "wall_ns": 2474625, "generation": 1, "collected": 5388}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884938821500, "wall_ns": 1416, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884939823708, "wall_ns": 792, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884940832666, "wall_ns": 584, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884941817458, "wall_ns": 583, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884942823541, "wall_ns": 459, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884943878708, "wall_ns": 458, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "gc", "pid": 55795, "start_ns": 708884947081750, "wall_ns": 32666, "generation": 0, "collected": 0}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "stage_file", "pid": 55795, "start_ns": 708884923259625, "wall_ns": 28568458, "cpu_ns": 27376000, "minor_faults": 1815, "major_faults": 0, "voluntary_switches": 7, "involuntary_switches": 3, "block_reads": 0, "block_writes": 0, "peak_rss": 80134144, "kind": "environment", "bytes": 5789412}
+MIHR multi-document timings {"document_count": 2, "fragment_count": 4, "node_update_count": 4, "html_publication_count": 2, "doctree_write_count": 2, "environment_serialization_count": 1, "environment_git_count": 0, "environment_git_bytes": 0, "environment_git_cpu_ms": 0.0, "native_index_load_count": 1, "native_index_update_count": 1, "environment_ms": 28.6, "elapsed_ms": 106.7, "cpu_ms": 95.4, "peak_rss_os_units": 80281600}
+MIHR multi-document eligible pages published vi generation 5027
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "worker_wait_child", "pid": 55794, "start_ns": 708884822387500, "wall_ns": 141724541, "cpu_ns": 210000, "minor_faults": 32, "major_faults": 0, "voluntary_switches": 5, "involuntary_switches": 1, "block_reads": 0, "block_writes": 0, "peak_rss": 118554624, "child": 55795}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "worker_replied", "pid": 55794, "start_ns": 708884964345708}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "coordinator_worker_request", "pid": 55782, "start_ns": 708884819585125, "wall_ns": 144774666, "cpu_ns": 104000, "minor_faults": 0, "major_faults": 0, "voluntary_switches": 0, "involuntary_switches": 7, "block_reads": 0, "block_writes": 0, "peak_rss": 494829568}
+MIHR phase profile {"request": "manual-render-proof-b4cru0q7", "phase": "durable_receipt_partition", "pid": 55782, "start_ns": 708884969444958, "wall_ns": 3121792, "cpu_ns": 3083000, "minor_faults": 12, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 494829568, "generation": 5027, "language": "vi"}
+MIHR durable eligible pages acknowledged vi generation 5027: 2 pages
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 1 changed, 0 removed
+reading sources... [100%] interface/undo_redo
+
+looking for now-outdated files... none found
+pickling environment... done
+checking consistency... /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['index', 'editors/preferences/index'], selecting: index <- editors/preferences/addons
+Environment serialization vi: 24.2 ms, 5789384 bytes
+done
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [100%] interface/undo_redo
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:27:<translated>:1: WARNING: undefined label: 'prefs-system-memory-and-limits' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:55:<translated>:1: WARNING: unknown document: '/interface/operators' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:189:<translated>:1: WARNING: unknown document: '/troubleshooting/recover' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:27:<translated>:1: WARNING: undefined label: 'prefs-system-memory-and-limits' [ref.ref]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:55:<translated>:1: WARNING: unknown document: '/interface/operators' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual/interface/undo_redo.rst:189:<translated>:1: WARNING: unknown document: '/troubleshooting/recover' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [100%] index
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+STAGE5D: prepared resource metadata unchanged
+build succeeded, 9 warnings.
+
+The HTML pages are in build/tests/vi.
+MIHR durable document state acknowledged vi generation 5027
+MIHR phase profile {"request": "manual-render-proof-tzq7al48", "phase": "durable_receipt", "pid": 55782, "start_ns": 708885778287250, "wall_ns": 2654333, "cpu_ns": 2419000, "minor_faults": 294, "major_faults": 0, "voluntary_switches": 1, "involuntary_switches": 0, "block_reads": 0, "block_writes": 0, "peak_rss": 494829568, "generation": 5027, "language": "vi"}
+STAGE6 render acknowledged vi
+STAGE6 deferred cache installed vi 5027
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/tests/vi --lang vi --index-filename=searchindex.pkl.gz --compiled
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": false}
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+2026-12-20 15:27:55,719 INFO MainProcess[55797] sphinx.__main__: SEARCH inputs reused from compiler
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+MIHR synchronized native publication vi generation 6e34450780bf408a854d0bc7e3f4bc12-5
+STAGE6 batch complete
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/files/blend/open_save.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/selecting.html HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 15:27:55] "GET /vi/interface/undo_redo.html HTTP/1.1" 200 -
+2026-12-20 15:27:55,944 INFO MainProcess[55785] __main__: Shutting down.
+2026-12-20 15:27:56,266 INFO MainProcess[55782] livehtml.shutdown_signals: LiveHTML stop requested by SIGINT x1; session cleanup finished, previous signal handlers restored

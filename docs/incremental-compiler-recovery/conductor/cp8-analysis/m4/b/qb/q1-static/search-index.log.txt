@@ -1,0 +1,17 @@
+Build invocation:
+  languages: en, vi
+  build root: build/static-m4
+  live: no   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/static-m4/en   doctrees build/static-m4/.doctrees/en
+                  translations: none
+Language vi:      output build/static-m4/vi   doctrees build/static-m4/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/static-m4/.i18n_shards/locale/vi/LC_MESSAGES   cache build/static-m4/.translation_cache/vi.pkl
+
+Configuration: unchanged since the previous invocation (all fingerprints identical).
+
+  [search-index] en: built by Sphinx (search_index_builder), skipping.
+  [search-index] Building search index: vi …
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m4/qb/rm/build/static-m4/vi --lang vi --index-filename=searchindex.pkl.gz
