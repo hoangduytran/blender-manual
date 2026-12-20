@@ -1,0 +1,35 @@
+CP8 C5 logging L3d: every failed LiveHTML batch logs its traceback; after-batch upkeep failures are warnings
+
+A failed batch printed only its contract line, "STAGE6 failed batch; retained
+for next source event: <error>". Its traceback was printed only under
+synchronized Find (BF_LIVEHTML_MIHR_SYNC_FIND), and a background search
+publication lost its exception altogether: SearchMaintenance kept only
+str(exc). Every failed batch, foreground or background, now goes through one
+report: the contract line stays byte-identical on stdout, and an ERROR record
+on livehtml.watcher carries the original exception and its traceback (owner
+03:06: complete exception information). The record repeats none of the
+contract text, so the merged-log parsers (manual_warm_benchmark's
+watcher_failures, the shared acceptance check) count each failure once. An
+after-batch upkeep failure, a diagnostic with no consumer, was printed on
+stdout as a STAGE6 line. It is now a WARNING record with its traceback, and the
+batch still completes. The failure counter keeps its order: a failure is still
+counted when abandoning its snapshots raises.
+
+Introduced: the livehtml.watcher logger; BATCH_TRACEBACK_MESSAGE; the ERROR and
+  WARNING records with exc_info; SearchMaintenance.step returning exceptions;
+  _print_failed_batch, used by both failure paths; 5 tests.
+Superseded: the flag-gated traceback.print_exc; the batch handler's own
+  contract print; the stdout upkeep line; maintenance's str(exc).
+Removed: traceback.print_exc and its import; the duplicated contract print;
+  the upkeep print.
+Remains, and why: serve_docs (logging L3e, built on L3c-1); LOG-2 (L3f, ruling
+  (b)); the watcher's other non-contract prints (per-component migration with
+  a parser grep); contract markers and constants (L7).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. The existing failure tests pass
+  unchanged; added: the traceback in every mode, the original exception
+  through maintenance, the upkeep record, the parser count, and the counter
+  order when abandoning snapshots raises.
+Unnecessary complexity or duplication: reduced to one print-and-log routine.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

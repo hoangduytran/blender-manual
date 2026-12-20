@@ -1,0 +1,496 @@
+Negative controls of C5 logging L3d, run in the disposable worktree $S/cp8/logimpl/l3dnc (d8c2bdacb + L3/L3d/patch.patch). Each mutation is reverted from l3d. Full pytest output kept per control.
+
+== NC1 the traceback gated on synchronized Find again
+431c431
+<         _logger.error(BATCH_TRACEBACK_MESSAGE, type(error).__name__, exc_info=error)
+---
+>         if os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON: _logger.error(BATCH_TRACEBACK_MESSAGE, type(error).__name__, exc_info=error)
+run: pytest tests/livehtml/test_watcher.py::BatchFailureLoggingTests
+F...F                                                                  [100%]
+=================================== FAILURES ===================================
+_ BatchFailureLoggingTests.test_a_failed_background_publication_logs_the_original_exception _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_background_publication_logs_the_original_exception>
+
+    def test_a_failed_background_publication_logs_the_original_exception(self):
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        failure = RuntimeError('Search index failed: vi')
+    
+        def build(code, _docs, _po, sources):
+            return SearchUpdate(tuple(sources))
+    
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=Mock(side_effect=failure),
+                                  background_search=True)
+        self.addCleanup(coordinator.close)
+        out = io.StringIO()
+>       with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/livehtml/test_watcher.py:979: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/_log.py:84: in __exit__
+    self._raiseFailure(
+E   AssertionError: no logs of level DEBUG or higher triggered on livehtml.watcher
+_ BatchFailureLoggingTests.test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find (sync_find=None) _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find>
+
+    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
+        from common.constants import ENV_MIHR_SYNC_FIND
+        from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
+        for flag in (None, '1'):
+            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
+                environ.pop(ENV_MIHR_SYNC_FIND, None)
+                if flag:
+                    environ[ENV_MIHR_SYNC_FIND] = flag
+                failure = RuntimeError('fixture failure')
+                self.c.prepare = Mock(side_effect=failure)
+>               out, records = self._process(self.c, self.a, self.rst)
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/livehtml/test_watcher.py:961: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livehtml/test_watcher.py:947: in _process
+    with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/_log.py:84: in __exit__
+    self._raiseFailure(
+E   AssertionError: no logs of level DEBUG or higher triggered on livehtml.watcher
+_ BatchFailureLoggingTests.test_the_merged_log_parser_still_counts_each_failure_once _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_the_merged_log_parser_still_counts_each_failure_once>
+
+    def test_the_merged_log_parser_still_counts_each_failure_once(self):
+        """The record lands in the same merged log as the contract line (tests/manual_warm_benchmark.py)."""
+        from manual_warm_benchmark import watcher_failures
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        self.c.prepare = Mock(side_effect=RuntimeError('fixture failure'))
+>       out, records = self._process(self.c, self.a, self.rst)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/livehtml/test_watcher.py:1006: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livehtml/test_watcher.py:947: in _process
+    with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/_log.py:84: in __exit__
+    self._raiseFailure(
+E   AssertionError: no logs of level DEBUG or higher triggered on livehtml.watcher
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_background_publication_logs_the_original_exception
+SUBFAILED(sync_find=None) tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_the_merged_log_parser_still_counts_each_failure_once
+3 failed, 3 passed, 1 subtests passed in 0.40s
+
+== NC2 exc_info dropped from the batch record
+431c431
+<         _logger.error(BATCH_TRACEBACK_MESSAGE, type(error).__name__, exc_info=error)
+---
+>         _logger.error(BATCH_TRACEBACK_MESSAGE, type(error).__name__)
+run: pytest tests/livehtml/test_watcher.py::BatchFailureLoggingTests
+F....                                                                  [100%]
+=================================== FAILURES ===================================
+_ BatchFailureLoggingTests.test_a_failed_background_publication_logs_the_original_exception _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_background_publication_logs_the_original_exception>
+
+    def test_a_failed_background_publication_logs_the_original_exception(self):
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        failure = RuntimeError('Search index failed: vi')
+    
+        def build(code, _docs, _po, sources):
+            return SearchUpdate(tuple(sources))
+    
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=Mock(side_effect=failure),
+                                  background_search=True)
+        self.addCleanup(coordinator.close)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+            coordinator.process({self.po})
+            deadline = time.monotonic() + 5
+            while not coordinator.counters['failed_batches'] and time.monotonic() < deadline:
+                coordinator.poll_maintenance()
+                time.sleep(0.01)
+        self.assertIn(f'{FAILED_BATCH_MESSAGE}Search index failed: vi\n', out.getvalue())
+        (record,) = logs.records
+        self.assertEqual(record.levelno, logging.ERROR)
+>       self.assertIs(record.exc_info[1], failure)
+                      ^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+tests/livehtml/test_watcher.py:988: TypeError
+_ BatchFailureLoggingTests.test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find (sync_find=None) _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find>
+
+    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
+        from common.constants import ENV_MIHR_SYNC_FIND
+        from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
+        for flag in (None, '1'):
+            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
+                environ.pop(ENV_MIHR_SYNC_FIND, None)
+                if flag:
+                    environ[ENV_MIHR_SYNC_FIND] = flag
+                failure = RuntimeError('fixture failure')
+                self.c.prepare = Mock(side_effect=failure)
+                out, records = self._process(self.c, self.a, self.rst)
+                self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
+                (record,) = records
+                self.assertEqual((record.levelno, record.msg), (logging.ERROR, BATCH_TRACEBACK_MESSAGE))
+>               self.assertIs(record.exc_info[1], failure)
+                              ^^^^^^^^^^^^^^^^^^
+E               TypeError: 'NoneType' object is not subscriptable
+
+tests/livehtml/test_watcher.py:965: TypeError
+_ BatchFailureLoggingTests.test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find (sync_find='1') _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find>
+
+    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
+        from common.constants import ENV_MIHR_SYNC_FIND
+        from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
+        for flag in (None, '1'):
+            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
+                environ.pop(ENV_MIHR_SYNC_FIND, None)
+                if flag:
+                    environ[ENV_MIHR_SYNC_FIND] = flag
+                failure = RuntimeError('fixture failure')
+                self.c.prepare = Mock(side_effect=failure)
+                out, records = self._process(self.c, self.a, self.rst)
+                self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
+                (record,) = records
+                self.assertEqual((record.levelno, record.msg), (logging.ERROR, BATCH_TRACEBACK_MESSAGE))
+>               self.assertIs(record.exc_info[1], failure)
+                              ^^^^^^^^^^^^^^^^^^
+E               TypeError: 'NoneType' object is not subscriptable
+
+tests/livehtml/test_watcher.py:965: TypeError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_background_publication_logs_the_original_exception
+SUBFAILED(sync_find=None) tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find
+SUBFAILED(sync_find='1') tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find
+3 failed, 4 passed in 0.40s
+
+== NC3 maintenance returns the message string again
+56c56
+<                     errors.append(exc)
+---
+>                     errors.append(str(exc))
+run: pytest tests/livehtml/test_watcher.py::BatchFailureLoggingTests
+F....                                                                  [100%]
+=================================== FAILURES ===================================
+_ BatchFailureLoggingTests.test_a_failed_background_publication_logs_the_original_exception _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_background_publication_logs_the_original_exception>
+
+    def test_a_failed_background_publication_logs_the_original_exception(self):
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        failure = RuntimeError('Search index failed: vi')
+    
+        def build(code, _docs, _po, sources):
+            return SearchUpdate(tuple(sources))
+    
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=Mock(side_effect=failure),
+                                  background_search=True)
+        self.addCleanup(coordinator.close)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+            coordinator.process({self.po})
+            deadline = time.monotonic() + 5
+            while not coordinator.counters['failed_batches'] and time.monotonic() < deadline:
+                coordinator.poll_maintenance()
+                time.sleep(0.01)
+        self.assertIn(f'{FAILED_BATCH_MESSAGE}Search index failed: vi\n', out.getvalue())
+        (record,) = logs.records
+        self.assertEqual(record.levelno, logging.ERROR)
+>       self.assertIs(record.exc_info[1], failure)
+E       AssertionError: None is not RuntimeError('Search index failed: vi')
+
+tests/livehtml/test_watcher.py:988: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_background_publication_logs_the_original_exception
+1 failed, 4 passed, 2 subtests passed in 0.35s
+
+== NC4 after-batch upkeep back to a stdout protocol line
+736c736
+<                     _logger.warning('After-batch upkeep failed (the batch completed): %s', exc, exc_info=exc)
+---
+>                     print(f'STAGE6 after-batch upkeep failed: {exc}', flush=True)
+run: pytest tests/livehtml/test_watcher.py::BatchFailureLoggingTests
+...F.                                                                  [100%]
+=================================== FAILURES ===================================
+_ BatchFailureLoggingTests.test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line>
+
+    def test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line(self):
+        failure = OSError('compaction failed')
+        coordinator = Coordinator(self.router, self.prepare, self.build, after_batch=Mock(side_effect=failure))
+>       out, records = self._process(coordinator, self.rst)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/livehtml/test_watcher.py:993: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livehtml/test_watcher.py:947: in _process
+    with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/_log.py:84: in __exit__
+    self._raiseFailure(
+E   AssertionError: no logs of level DEBUG or higher triggered on livehtml.watcher
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line
+1 failed, 4 passed, 2 subtests passed in 0.38s
+
+== NC5 after-batch upkeep at DEBUG
+736c736
+<                     _logger.warning('After-batch upkeep failed (the batch completed): %s', exc, exc_info=exc)
+---
+>                     _logger.debug('After-batch upkeep failed (the batch completed): %s', exc, exc_info=exc)
+run: pytest tests/livehtml/test_watcher.py::BatchFailureLoggingTests
+...F.                                                                  [100%]
+=================================== FAILURES ===================================
+_ BatchFailureLoggingTests.test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line>
+
+    def test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line(self):
+        failure = OSError('compaction failed')
+        coordinator = Coordinator(self.router, self.prepare, self.build, after_batch=Mock(side_effect=failure))
+        out, records = self._process(coordinator, self.rst)
+        self.assertIn('STAGE6 batch complete\n', out)
+        self.assertNotIn('upkeep', out)
+        (record,) = records
+>       self.assertEqual(record.levelno, logging.WARNING)
+E       AssertionError: 10 != 30
+
+tests/livehtml/test_watcher.py:997: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line
+1 failed, 4 passed, 2 subtests passed in 0.36s
+
+== NC6 the record repeats the contract text
+118c118
+< BATCH_TRACEBACK_MESSAGE = 'Batch error traceback (%s)'
+---
+> BATCH_TRACEBACK_MESSAGE = 'STAGE6 failed batch traceback (%s)'
+run: pytest tests/livehtml/test_watcher.py::BatchFailureLoggingTests tests/test_manual_warm_benchmark.py
+....F.....................                                         [100%]
+=================================== FAILURES ===================================
+_ BatchFailureLoggingTests.test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find (sync_find=None) _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find>
+
+    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
+        from common.constants import ENV_MIHR_SYNC_FIND
+        from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
+        for flag in (None, '1'):
+            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
+                environ.pop(ENV_MIHR_SYNC_FIND, None)
+                if flag:
+                    environ[ENV_MIHR_SYNC_FIND] = flag
+                failure = RuntimeError('fixture failure')
+                self.c.prepare = Mock(side_effect=failure)
+                out, records = self._process(self.c, self.a, self.rst)
+                self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
+                (record,) = records
+                self.assertEqual((record.levelno, record.msg), (logging.ERROR, BATCH_TRACEBACK_MESSAGE))
+                self.assertIs(record.exc_info[1], failure)
+>               self.assertNotIn('failed batch', record.getMessage().lower())
+E               AssertionError: 'failed batch' unexpectedly found in 'stage6 failed batch traceback (runtimeerror)'
+
+tests/livehtml/test_watcher.py:966: AssertionError
+_ BatchFailureLoggingTests.test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find (sync_find='1') _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find>
+
+    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
+        from common.constants import ENV_MIHR_SYNC_FIND
+        from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
+        for flag in (None, '1'):
+            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
+                environ.pop(ENV_MIHR_SYNC_FIND, None)
+                if flag:
+                    environ[ENV_MIHR_SYNC_FIND] = flag
+                failure = RuntimeError('fixture failure')
+                self.c.prepare = Mock(side_effect=failure)
+                out, records = self._process(self.c, self.a, self.rst)
+                self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
+                (record,) = records
+                self.assertEqual((record.levelno, record.msg), (logging.ERROR, BATCH_TRACEBACK_MESSAGE))
+                self.assertIs(record.exc_info[1], failure)
+>               self.assertNotIn('failed batch', record.getMessage().lower())
+E               AssertionError: 'failed batch' unexpectedly found in 'stage6 failed batch traceback (runtimeerror)'
+
+tests/livehtml/test_watcher.py:966: AssertionError
+_ BatchFailureLoggingTests.test_the_merged_log_parser_still_counts_each_failure_once _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_the_merged_log_parser_still_counts_each_failure_once>
+
+    def test_the_merged_log_parser_still_counts_each_failure_once(self):
+        """The record lands in the same merged log as the contract line (tests/manual_warm_benchmark.py)."""
+        from manual_warm_benchmark import watcher_failures
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        self.c.prepare = Mock(side_effect=RuntimeError('fixture failure'))
+        out, records = self._process(self.c, self.a, self.rst)
+        formatted = '\n'.join(logging.Formatter('%(levelname)s %(name)s: %(message)s').format(r) for r in records)
+>       self.assertEqual(watcher_failures(out + formatted), [f'{FAILED_BATCH_MESSAGE}fixture failure'])
+E       AssertionError: Lists differ: ['STA[61 chars]lure', 'ERROR livehtml.watcher: STAGE6 failed [27 chars]or)'] != ['STA[61 chars]lure']
+E       
+E       First list contains 1 additional elements.
+E       First extra element 1:
+E       'ERROR livehtml.watcher: STAGE6 failed batch traceback (RuntimeError)'
+E       
+E       - ['STAGE6 failed batch; retained for next source event: fixture failure',
+E       ?                                                                        ^
+E       
+E       + ['STAGE6 failed batch; retained for next source event: fixture failure']
+E       ?                                                                        ^
+E       
+E       -  'ERROR livehtml.watcher: STAGE6 failed batch traceback (RuntimeError)']
+
+tests/livehtml/test_watcher.py:1008: AssertionError
+=========================== short test summary info ============================
+SUBFAILED(sync_find=None) tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find
+SUBFAILED(sync_find='1') tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_the_merged_log_parser_still_counts_each_failure_once
+3 failed, 25 passed, 4 subtests passed in 0.52s
+
+== NC7 the contract line dropped (record only)
+430d429
+<         print(f'{FAILED_BATCH_MESSAGE}{error}', flush=True)
+run: pytest tests/livehtml/test_watcher.py::BatchFailureLoggingTests tests/livehtml/test_watcher.py
+................................................F...F             [100%]
+=================================== FAILURES ===================================
+_ BatchFailureLoggingTests.test_a_failed_background_publication_logs_the_original_exception _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_background_publication_logs_the_original_exception>
+
+    def test_a_failed_background_publication_logs_the_original_exception(self):
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        failure = RuntimeError('Search index failed: vi')
+    
+        def build(code, _docs, _po, sources):
+            return SearchUpdate(tuple(sources))
+    
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=Mock(side_effect=failure),
+                                  background_search=True)
+        self.addCleanup(coordinator.close)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+            coordinator.process({self.po})
+            deadline = time.monotonic() + 5
+            while not coordinator.counters['failed_batches'] and time.monotonic() < deadline:
+                coordinator.poll_maintenance()
+                time.sleep(0.01)
+>       self.assertIn(f'{FAILED_BATCH_MESSAGE}Search index failed: vi\n', out.getvalue())
+E       AssertionError: 'STAGE6 failed batch; retained for next source event: Search index failed: vi\n' not found in 'STAGE6 batch started\n'
+
+tests/livehtml/test_watcher.py:985: AssertionError
+_ BatchFailureLoggingTests.test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find (sync_find=None) _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find>
+
+    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
+        from common.constants import ENV_MIHR_SYNC_FIND
+        from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
+        for flag in (None, '1'):
+            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
+                environ.pop(ENV_MIHR_SYNC_FIND, None)
+                if flag:
+                    environ[ENV_MIHR_SYNC_FIND] = flag
+                failure = RuntimeError('fixture failure')
+                self.c.prepare = Mock(side_effect=failure)
+                out, records = self._process(self.c, self.a, self.rst)
+>               self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
+E               AssertionError: 'STAGE6 failed batch; retained for next source event: fixture failure\n' not found in 'STAGE6 batch started\n'
+
+tests/livehtml/test_watcher.py:962: AssertionError
+_ BatchFailureLoggingTests.test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find (sync_find='1') _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find>
+
+    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
+        from common.constants import ENV_MIHR_SYNC_FIND
+        from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
+        for flag in (None, '1'):
+            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
+                environ.pop(ENV_MIHR_SYNC_FIND, None)
+                if flag:
+                    environ[ENV_MIHR_SYNC_FIND] = flag
+                failure = RuntimeError('fixture failure')
+                self.c.prepare = Mock(side_effect=failure)
+                out, records = self._process(self.c, self.a, self.rst)
+>               self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
+E               AssertionError: 'STAGE6 failed batch; retained for next source event: fixture failure\n' not found in ''
+
+tests/livehtml/test_watcher.py:962: AssertionError
+_ BatchFailureLoggingTests.test_the_merged_log_parser_still_counts_each_failure_once _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_the_merged_log_parser_still_counts_each_failure_once>
+
+    def test_the_merged_log_parser_still_counts_each_failure_once(self):
+        """The record lands in the same merged log as the contract line (tests/manual_warm_benchmark.py)."""
+        from manual_warm_benchmark import watcher_failures
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        self.c.prepare = Mock(side_effect=RuntimeError('fixture failure'))
+        out, records = self._process(self.c, self.a, self.rst)
+        formatted = '\n'.join(logging.Formatter('%(levelname)s %(name)s: %(message)s').format(r) for r in records)
+>       self.assertEqual(watcher_failures(out + formatted), [f'{FAILED_BATCH_MESSAGE}fixture failure'])
+E       AssertionError: Lists differ: [] != ['STAGE6 failed batch; retained for next source event: fixture failure']
+E       
+E       Second list contains 1 additional elements.
+E       First extra element 0:
+E       'STAGE6 failed batch; retained for next source event: fixture failure'
+E       
+E       - []
+E       + ['STAGE6 failed batch; retained for next source event: fixture failure']
+
+tests/livehtml/test_watcher.py:1008: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_background_publication_logs_the_original_exception
+SUBFAILED(sync_find=None) tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find
+SUBFAILED(sync_find='1') tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_the_merged_log_parser_still_counts_each_failure_once
+4 failed, 51 passed, 5 subtests passed in 10.10s
+
+== NC8 the counter moved after the abandon (the earlier L3d order)
+739d738
+<             self.counters[BatchCounter.FAILED_BATCHES]+=1
+742c741
+<             self._print_failed_batch(exc)
+---
+>             self._report_failed_batch(exc)
+run: pytest tests/livehtml/test_watcher.py::BatchFailureLoggingTests
+..F..                                                                  [100%]
+=================================== FAILURES ===================================
+_ BatchFailureLoggingTests.test_a_failure_is_counted_even_when_abandoning_its_snapshots_raises _
+
+self = <test_watcher.BatchFailureLoggingTests testMethod=test_a_failure_is_counted_even_when_abandoning_its_snapshots_raises>
+
+    def test_a_failure_is_counted_even_when_abandoning_its_snapshots_raises(self):
+        """The counter order of the base is kept: the failure is counted before the snapshots are abandoned, so a
+        raising abandon (which propagates, as before) leaves the failure counted."""
+        abandoned = OSError('abandon failed')
+    
+        class _RaisingSnapshots(Stage6Tests._Snapshots):
+            def abandon(self, handles):
+                super().abandon(handles)
+                raise abandoned
+    
+        def build(*args, **kwargs):
+            raise RuntimeError('fixture failure')
+    
+        coordinator = Coordinator(self.router, self.prepare, build, initial_images=self.c.images,
+                                  snapshots=_RaisingSnapshots())
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(OSError) as raised:
+            coordinator.process({self.po})
+        self.assertIs(raised.exception, abandoned)
+>       self.assertEqual(coordinator.counters['failed_batches'], 1)
+E       AssertionError: 0 != 1
+
+tests/livehtml/test_watcher.py:1028: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_watcher.py::BatchFailureLoggingTests::test_a_failure_is_counted_even_when_abandoning_its_snapshots_raises
+1 failed, 4 passed, 2 subtests passed in 0.32s
+
+All mutations reverted (l3dnc equals l3d on every changed file).

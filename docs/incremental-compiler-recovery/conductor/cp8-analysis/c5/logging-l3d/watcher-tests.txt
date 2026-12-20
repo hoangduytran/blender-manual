@@ -1,0 +1,7 @@
+## L3d watcher tests after the counter-order fix, 2026-12-20 08:53:28
+$ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -m pytest -q -p no:cacheprovider tests/livehtml/ tests/test_manual_warm_benchmark.py
+........................................................................ [ 39%]
+................................................................... [ 76%]
+...........................................                        [100%]
+182 passed, 11 subtests passed in 26.18s
+exit 0
