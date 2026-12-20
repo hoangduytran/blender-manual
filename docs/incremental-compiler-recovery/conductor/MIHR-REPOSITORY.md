@@ -217,17 +217,37 @@ whenever any exist (files under `refs/` that are not ref-shaped, such as
 lock: `pack-refs --all --no-prune`, a directory sync, then `pack-refs --all`,
 so the packed copy is durable before any loose ref file is removed. That
 durability is argued from Git's ordering, not tested; power-loss validation
-is LEDGER P6. A `packed-refs.lock` found under the exclusive lock is removed
-only if it is older than `GIT_TIMEOUT_SECONDS` (the rule of
-`stale_temporaries`). A Git child orphaned when only its Python parent was
-killed, or an outside Git command, may still hold a younger one; that start
-then skips packing and raises nothing. Cost (independent review, same hour,
+is LEDGER P6. A `packed-refs.lock` left by a killed process is removed
+beforehand by `remove_stale_temporaries` (below); one still present may be
+held by a Git child orphaned when only its Python parent was killed, or an
+outside Git command, and that start then skips packing and raises nothing. Cost (independent review, same hour,
 n = 15 per arm, two rounds, 64 pins, shared machine): +62 to +117 ms per
 language on the startup critical path after a session with saves, because
 each save leaves its pin and HEAD loose. No-op starts are unchanged.
 `_set_aside_history` syncs the repository directory after it moves refs,
 because deleting a packed ref rewrites `packed-refs`. An environment commit on its own costs the same
 in either layout (about 87 ms median, `envbench` probe).
+
+What a killed process leaves in the repository home (CP8 C5 L3) is removed by
+ownership and liveness, never by age or name alone. `remove_stale_temporaries`
+(in-session compaction and every startup `retain`) takes the exclusive lock only
+when it finds work, and removes: Git's temporary packs and lock files
+(`objects/pack/tmp_*`, `packed-refs.lock`, `refs/**.lock` of a killed
+`update-ref`) older than `GIT_TIMEOUT_SECONDS`; index copies whose creating
+process no longer exists (`index/.<lang>.<pid>-*.idx`: a copy lives from
+`stage` to `commit_snapshot` across a render, outside every lock; copies named
+before L3 carry no process id and are left); and `.mihr-init-*` creation stages.
+`EnvironmentGit.retain` then removes, under the exclusive lock, the language's
+`staging-*` refs and the build's `.environment-pack-*` folders: a save holds
+the shared lock for their whole life, so under the exclusive lock any found is
+a killed save's. The startup report counts them (`temporary_files_removed`,
+`abandoned_removed`). `collect_unreachable` no longer removes temporary packs of
+any age: the one age rule above is the only remover, so a young one an
+orphaned Git child may still write is kept, and alone it is no reason to
+rewrite the packs. A removal that fails is reported and left for the next
+start; it never fails the start. Cost: no-op startup retention 22.9 → 23.6 ms median
+(n = 15 per arm, alternated, 64 pins); the in-session check 82 → 261 µs
+(microbenchmark, n = 200).
 
 ### 9.3 Recovery is scoped to what is damaged (owner review of P44, 2026-12-18)
 

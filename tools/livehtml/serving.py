@@ -15,7 +15,6 @@ import socket
 import stat
 import sys
 from socketserver import StreamRequestHandler
-from tempfile import TemporaryDirectory
 from threading import Condition, RLock, Thread
 from time import monotonic_ns, perf_counter, time
 from typing import BinaryIO, NamedTuple
@@ -23,6 +22,7 @@ from uuid import uuid4
 
 from common.constants import HTML_SUFFIX, MS_PER_SECOND, READING_HINTS_FILENAME, SEARCH_INDEX_FILENAME
 from common.durability import FileStamp, file_stamp
+from common.scratch import GROUP_OTHER_PERMISSIONS, OwnedScratch, discard_abandoned_scratch
 from livehtml import serving_trace
 from livehtml.fragments import FragmentHistory, verified_patches
 from common.constants import COMPACT_JSON_SEPARATORS
@@ -40,8 +40,6 @@ GENERATION_HEADER = HttpHeader.MANUAL_GENERATION
 CONTROL_TIMEOUT_SECONDS = 45
 # Seconds between shutdown checks of the control listener.
 CONTROL_POLL_SECONDS = 0.05
-# Permission bits for group and others: a private path has none of them.
-GROUP_OTHER_PERMISSIONS = 0o077
 PROTOCOL_LINE_END = b"\n"
 PAGE_GLOB = "*" + HTML_SUFFIX
 # Files beside the pages that a native render rewrites and that describe the
@@ -50,9 +48,8 @@ PAGE_GLOB = "*" + HTML_SUFFIX
 # record changes), so only the native path needs them.
 GENERATION_RESOURCES = (READING_HINTS_FILENAME,)
 PARENT_DIRECTORY = ".."
-# Native backups and their owner lock (cleanup of abandoned sessions).
+# Native backups (owned scratch folders: common.scratch removes abandoned ones).
 NATIVE_SNAPSHOT_PREFIX = ".find-native-"
-NATIVE_SNAPSHOT_OWNER = ".serving-owner"
 # Private staged pages written by the prewarmed renderer.
 DOCTREES_DIRECTORY = ".doctrees"
 STAGED_PAGE_NAME = "page"
@@ -183,11 +180,6 @@ def _is_real_file(path):
     return path.is_file() and path.resolve() == path
 
 
-def _is_private_to_user(info):
-    """Owned by this user, with no group or other permission bits."""
-    return info.st_uid == os.getuid() and not info.st_mode & GROUP_OTHER_PERMISSIONS
-
-
 def _page_copy():
     if sys.platform != DARWIN_PLATFORM:
         return shutil.copy2
@@ -219,19 +211,12 @@ class NativeSnapshot:
     """
 
     def __init__(self, root):
-        import fcntl
-
-        self.directory = TemporaryDirectory(prefix=NATIVE_SNAPSHOT_PREFIX, dir=root)
-        self.name = self.directory.name
-        self.owner = open(Path(self.name) / NATIVE_SNAPSHOT_OWNER, "xb")
-        fcntl.flock(self.owner, fcntl.LOCK_EX)
+        self.scratch = OwnedScratch(root, NATIVE_SNAPSHOT_PREFIX)
+        self.name = str(self.scratch.path)
         self.resources: dict[str, FileStamp | None] = {}
 
     def cleanup(self):
-        try:
-            self.directory.cleanup()
-        finally:
-            self.owner.close()
+        self.scratch.cleanup()
 
 
 def _snapshot_resource(live: Path, copy: Path, copy_file) -> FileStamp | None:
@@ -274,35 +259,11 @@ def _anchor_marker(anchor):
 
 
 def _cleanup_abandoned_snapshots(root):
-    import fcntl
-
+    """Remove the native snapshots of killed serving processes, in a managed root only."""
     marker = root / RESOURCE_ONLY_MARKER
     is_managed_root = marker.is_file() and not marker.is_symlink()
-    if not is_managed_root:
-        return
-    for directory in root.glob(NATIVE_SNAPSHOT_PREFIX + "*"):
-        is_real_directory = directory.is_dir() and not directory.is_symlink()
-        if not is_real_directory:
-            continue
-        info = directory.stat()
-        if not _is_private_to_user(info):
-            continue
-        owner = directory / NATIVE_SNAPSHOT_OWNER
-        try:
-            fd = os.open(owner, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        except OSError:
-            continue
-        with os.fdopen(fd, "rb") as stream:
-            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                continue
-            try:
-                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                continue
-            current = directory.lstat()
-            is_same_directory = (current.st_dev, current.st_ino) == (info.st_dev, info.st_ino)
-            if is_same_directory:
-                shutil.rmtree(directory)
+    if is_managed_root:
+        discard_abandoned_scratch(root, NATIVE_SNAPSHOT_PREFIX)
 
 
 class ServingState:

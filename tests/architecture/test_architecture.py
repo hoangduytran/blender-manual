@@ -303,10 +303,10 @@ LOCKS = {
     'search.heading_cache::cached_sections': Entry('search', PERMANENT + 'the owner', 'the section-cache lock'),
     T + 'private_git::timed_flock': Entry('translations.private_git', PERMANENT + 'the owner',
                                           'the private repository lock (private_git owns the lock order)'),
-    'livehtml.serving::NativeSnapshot.__init__': Entry(
-        'livehtml.serving', PERMANENT + 'the owner', 'the snapshot owner lock: one serving process per snapshot'),
-    'livehtml.serving::_cleanup_abandoned_snapshots': Entry(
-        'livehtml.serving', PERMANENT + 'the owner', 'nonblocking probe of a snapshot owner lock before removal'),
+    'common.scratch::OwnedScratch.__init__': Entry(
+        'common.scratch', PERMANENT + 'the owner', 'the owner lock of a temporary folder, held for its life (C5 L3)'),
+    'common.scratch::discard_abandoned_scratch': Entry(
+        'common.scratch', PERMANENT + 'the owner', 'nonblocking probe of a folder owner lock before removal'),
 }
 
 # ---------------------------------------------------------------- e. PO I/O

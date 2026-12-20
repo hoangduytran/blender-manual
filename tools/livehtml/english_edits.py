@@ -56,8 +56,10 @@ def enabled(environ, *, mihr: bool, fast: bool) -> bool:
     return mihr and fast and is_switched_on
 
 
-def start(config, launcher, code: str):
+def start(config, launcher, code: str, *, pass_fds=()):
     """A warm renderer of English edits for *code*, or None after reporting why not.
+
+    *pass_fds* (the session's lock descriptors) are held by its worker for its whole life.
 
     For a translated language it publishes into the pickled environment
     (increment T1 of ``ENGLISH-RST.md`` §6h) or, under authoritative
@@ -74,7 +76,7 @@ def start(config, launcher, code: str):
         # serving connection: the watcher holds and commits the served view.
         for name in (MIHR_DURABLE_RENDER, ENV_SERVING_SOCKET):
             environment.pop(name, None)
-        return EnglishRenderer(config, environment, code)
+        return EnglishRenderer(config, environment, code, pass_fds=pass_fds)
     except Exception as exc:
         print(f'STAGE6 English renderer unavailable for {code}: {exc}', flush=True)
         return None

@@ -163,6 +163,30 @@ def test_a_stale_english_edit_stage_is_removed_and_nothing_else(tmp_path):
     assert live.is_dir() and unnamed.is_dir()
 
 
+def test_both_warm_workers_hold_the_descriptors_they_are_given(tmp_path, monkeypatch):
+    """The session's lock descriptors reach each worker beside its private channel (L3 review B1, L3b B2)."""
+    import translations.prewarmed_sphinx as prewarmed
+
+    given = []
+
+    def worker(argv, **kwargs):
+        given.append(kwargs['pass_fds'][1:])
+        raise RuntimeError('no worker in this test')
+
+    monkeypatch.setattr(prewarmed.build_commands, 'sphinx_build_argv', lambda *a, **k: [sys.executable])
+    monkeypatch.setattr(prewarmed, '_is_local_managed_build', lambda config: True)
+    monkeypatch.setattr(prewarmed, '_uses_this_python', lambda executable: True)
+    monkeypatch.setattr(prewarmed.subprocess, 'Popen', worker)
+    languages = {'vi': SimpleNamespace(is_translated=True, doctree_dir=tmp_path),
+                 'en': SimpleNamespace(is_translated=False, doctree_dir=tmp_path)}
+    config = SimpleNamespace(for_language=languages.__getitem__, project_root=tmp_path)
+    for start in (lambda: prewarmed.PrewarmedRenderer(config, 'vi', {}, pass_fds=(7, 9)),
+                  lambda: prewarmed.EnglishRenderer(config, {}, 'en', pass_fds=(7, 9))):
+        with pytest.raises(RuntimeError, match='no worker'):
+            start()
+    assert given == [(7, 9), (7, 9)]
+
+
 def test_the_benchmark_counts_the_mihr_outcome_lines_the_renderer_prints():
     """Review of CP8 C3 §7: the four MIHR outcome lines are one ``MihrOutcome`` for producer and counter.
 

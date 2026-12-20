@@ -15,13 +15,13 @@ import threading
 import time
 from functools import partial
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
 from enum import StrEnum
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
 from common.build_config import BuildSwitchEnv, ManagedBuildOptions, project_layout
 from common.launcher_command import LauncherCommand
 from common.utils import touches_any
+from common.scratch import OwnedScratch, discard_abandoned_scratch
 from common.constants import (
     DOCTREE_SUFFIX,
     COMPACT_JSON_SEPARATORS, DEFAULT_LANGUAGE, ENV_FLAG_ON, HTML_BUILDER_NAME, LC_MESSAGES, MO_SUFFIX, PO_SUFFIX,
@@ -940,13 +940,13 @@ class LanguageRenders:
         is_translated = self.config.for_language(code).is_translated
         needs_edit_renderer = self.english and code not in self.edit_renderers and is_translated
         if needs_edit_renderer:
-            renderer = english_edits.start(self.config, self.launcher, code)
+            renderer = english_edits.start(self.config, self.launcher, code, pass_fds=self.descriptors)
             if renderer:
                 self.edit_renderers[code] = renderer
         if not is_translated:
             needs_english_renderer = self.english and code not in self.renderers
             if needs_english_renderer:
-                renderer = english_edits.start(self.config, self.launcher, code)
+                renderer = english_edits.start(self.config, self.launcher, code, pass_fds=self.descriptors)
                 if renderer:
                     self.renderers[code] = renderer
             return
@@ -1399,13 +1399,20 @@ def run_live(args,config,launcher):
     with lock(root/SESSION_LOCK, nonblocking=True) as descriptor, contextlib.ExitStack() as serving_stack:
         # Let active writers and HTTP readers drain before another session or
         # one-shot build can open this root after an abrupt watcher exit.
-        descriptors = (descriptor,) if synchronized else ()
-        run_child = partial(launcher.run, pass_fds=descriptors) if synchronized else launcher.run
+        # Control-socket folders of killed sessions: their owner lock is free.
+        discard_abandoned_scratch(SERVING_SOCKET_PARENT, SERVING_SOCKET_PREFIX)
+        # Every child that works in this root holds the session lock, in every
+        # mode: one that outlives a killed watcher (a prewarmed worker in its
+        # own session) keeps a new session out of the stages and outputs it
+        # still writes. The HTTP server is the exception noted at its start.
+        descriptors = (descriptor,)
         endpoint = None
         if synchronized:
-            socket_dir = serving_stack.enter_context(
-                TemporaryDirectory(prefix=SERVING_SOCKET_PREFIX, dir=SERVING_SOCKET_PARENT))
-            endpoint = str(Path(socket_dir) / SERVING_SOCKET_NAME)
+            # Every child that may use the socket holds its folder's owner lock too.
+            socket_dir = serving_stack.enter_context(OwnedScratch(SERVING_SOCKET_PARENT, SERVING_SOCKET_PREFIX))
+            descriptors = (descriptor, socket_dir.owner)
+            endpoint = str(socket_dir.path / SERVING_SOCKET_NAME)
+        run_child = partial(launcher.run, pass_fds=descriptors)
         control=root/CONTROL
         if control.is_symlink(): raise ValueError('Linked control directory')
         control.mkdir(exist_ok=True)
@@ -1594,6 +1601,9 @@ def run_live(args,config,launcher):
                         raise RuntimeError('Managed outputs changed while preparing the serving baseline')
                     argv.extend((ServeOption.SERVING_SOCKET.value, endpoint,
                                  ServeOption.SERVING_OWNER.value, str(os.getpid())))
+                # Only a synchronized server exits when it loses the watcher (--serving-owner), so
+                # only it may hold the session lock: an orphaned unsynchronized server would keep
+                # every later session out.
                 server = (launcher.spawn(argv, dict(os.environ), pass_fds=descriptors) if endpoint
                           else launcher.spawn(argv, dict(os.environ)))
                 if endpoint:

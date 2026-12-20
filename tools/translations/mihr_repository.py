@@ -29,12 +29,14 @@ import fcntl
 import os
 from pathlib import Path
 import re
-from stat import S_ISREG
+import shutil
+from stat import S_ISDIR, S_ISREG
 import tempfile
 import time
 import uuid
 
 from common.constants import LOCK_SUFFIX, MS_PER_SECOND
+from common.scratch import process_exists
 from translations.git_commands import GIT_TIMEOUT_SECONDS, run_git
 from translations.private_git import (
     KEY, OID, PRIVATE_DIRECTORY_MODE, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory,
@@ -73,6 +75,9 @@ _INIT_LOCK_NAME = '.mihr.init.lock'
 _MAINTENANCE_LOCK_NAME = '.mihr.maintenance.lock'
 _INIT_STAGE_PREFIX = '.mihr-init-'
 _INDEX_COPY_SUFFIX = '.idx'
+# An index copy is named for its language and the process that made it:
+# .<language>.<pid>-<random>.idx (the copy outlives every lock, see stale_temporaries).
+_INDEX_COPY_NAME = re.compile(r'\.[^.]+\.(?P<pid>[0-9]+)-[^/]+' + re.escape(_INDEX_COPY_SUFFIX))
 # Object alternates would let another repository's objects into this one.
 ALTERNATES = Path('objects', 'info', 'alternates')
 _REPOSITORY_FILES = ('HEAD', 'config')
@@ -365,7 +370,8 @@ class MihrRepository:
 
         The caller holds the repository lock (which creates the folder).
         """
-        fd, name = tempfile.mkstemp(prefix=f'.{language}.', suffix=_INDEX_COPY_SUFFIX, dir=self.indexes)
+        fd, name = tempfile.mkstemp(prefix=f'.{language}.{os.getpid()}-', suffix=_INDEX_COPY_SUFFIX,
+                                    dir=self.indexes)
         with os.fdopen(fd, 'wb') as stream:
             stream.write(data)
         return Path(name)
@@ -488,34 +494,91 @@ class MihrRepository:
                       if smaller_than is None or path.stat().st_size < smaller_than)
 
     def stale_temporaries(self) -> list[Path]:
-        """Temporary pack files older than any Git process of ours may run (left by a killed run).
+        """What killed processes left in the repository home; removed by :meth:`remove_stale_temporaries`.
 
-        A running writer's temporary pack looks the same, so a younger file is
-        never treated as debris (P44 run 3: one made a run wait 1.4 s).
+        Each kind is matched by its owner's rule, never by age or name alone:
+
+        * Git's temporary pack files and lock files (``objects/pack/tmp_*``,
+          ``packed-refs.lock``, ``refs/**.lock``): regular files older than any
+          Git process of ours may run (:data:`GIT_TIMEOUT_SECONDS`). They are
+          removed under the exclusive lock, where no Git process of ours runs,
+          but a Git child orphaned when only its Python parent was killed, or
+          an outside Git command, may still hold a younger one (P44 run 3: a
+          running writer's temporary pack made a run wait 1.4 s).
+        * Index copies (``index/.<lang>.<pid>-*.idx``): the process that made
+          the copy no longer exists. A copy lives from :meth:`stage` to
+          :meth:`commit_snapshot` across a render, outside every lock.
+        * Repository creation stages (``.mihr-init-*``): real folders.
+          :meth:`initialize` runs inside the shared or the exclusive lock, so
+          under the exclusive lock any stage is a killed creation's.
         """
         limit = time.time() - GIT_TIMEOUT_SECONDS
         found = []
-        for path in self.packs.glob(TEMPORARY_PACKS):
+        git_files = [*self.packs.glob(TEMPORARY_PACKS), self.repo / _PACKED_REFS_LOCK, *self._ref_locks()]
+        for path in git_files:
             try:
-                is_stale = path.is_file() and path.stat().st_mtime < limit
-                if is_stale:
-                    found.append(path)
+                info = path.lstat()
             except FileNotFoundError:
                 continue  # its writer finished meanwhile
+            if S_ISREG(info.st_mode) and info.st_mtime < limit:
+                found.append(path)
+        for path in self.indexes.glob('.*' + _INDEX_COPY_SUFFIX):
+            named = _INDEX_COPY_NAME.fullmatch(path.name)
+            if named is None or process_exists(int(named['pid'])):
+                continue
+            try:
+                is_regular = S_ISREG(path.lstat().st_mode)
+            except FileNotFoundError:
+                continue
+            if is_regular:
+                found.append(path)
+        for path in self.home.glob(_INIT_STAGE_PREFIX + '*'):
+            try:
+                is_folder = S_ISDIR(path.lstat().st_mode)
+            except FileNotFoundError:
+                continue
+            if is_folder:
+                found.append(path)
         return found
 
+    def _ref_locks(self) -> Iterator[Path]:
+        """Git's lock files under ``refs/`` (``<ref>.lock``, left by a killed ``update-ref``)."""
+        for folder, _, names in os.walk(self.repo / _REFS_FOLDER):
+            yield from (Path(folder, name) for name in names if name.endswith(LOCK_SUFFIX))
+
     def remove_stale_temporaries(self) -> int:
-        """Delete stale temporary pack files under the exclusive lock; the count removed."""
+        """Delete :meth:`stale_temporaries` under the exclusive lock; the count removed.
+
+        Detected first without the lock, which is taken only when there is
+        work; every entry is checked again under it. An entry already gone
+        (removed by its own process meanwhile) is skipped; one whose removal
+        fails otherwise is reported and kept for the next run: cleanup never
+        fails an authoritative startup.
+        """
         if not self.repo.is_dir():
             return 0
         if not self.stale_temporaries():
             return 0
         with self.locked(exclusive=True):
-            temporary = self.stale_temporaries()
-            for path in temporary:
-                path.unlink()
-            fsync_path(self.packs, directory=True)
-            return len(temporary)
+            removed, failed = [], []
+            for path in self.stale_temporaries():
+                try:
+                    if S_ISDIR(path.lstat().st_mode):
+                        shutil.rmtree(path)
+                    else:
+                        path.unlink()
+                except FileNotFoundError:
+                    continue
+                except OSError as exc:
+                    failed.append(f'{path}: {exc}')
+                    continue
+                removed.append(path)
+            for folder in {path.parent for path in removed}:
+                fsync_path(folder, directory=True)
+            if failed:
+                print(f'MIHR repository kept {len(failed)} stale temporaries it could not remove: '
+                      + '; '.join(failed), flush=True)
+            return len(removed)
 
     def compact(self, *, minimum_loose: int = COMPACT_LOOSE) -> dict | None:
         """Pack loose snapshot objects for every language (one policy).
@@ -618,15 +681,13 @@ class MihrRepository:
         ``EnvironmentGit.retain``.
 
         Whether a loose ref exists is checked under the shared lock; the
-        exclusive lock is taken only when one does. Under it no Git command of
-        ours runs, but a Git child orphaned when only its Python parent was
-        killed, or an outside Git command, may still hold ``packed-refs.lock``.
-        So the lock is removed only when it is also older than any Git command
-        of ours may run (:data:`GIT_TIMEOUT_SECONDS`, the rule of
-        :meth:`stale_temporaries`); Git would otherwise refuse every later
-        ``pack-refs`` and every deletion of a packed ref. A younger lock skips
-        packing for this start (returns 0) and raises nothing: a failure here
-        would fail an authoritative startup.
+        exclusive lock is taken only when one does. A ``packed-refs.lock``
+        left by a killed process is removed beforehand by
+        :meth:`remove_stale_temporaries` (``EnvironmentGit.retain`` calls it
+        first). A lock still present is possibly held by a live Git process
+        (an orphaned child, an outside command): packing is skipped for this
+        start (returns 0) and nothing is raised, since a failure here would
+        fail an authoritative startup.
 
         Cost (C5 L1 independent review, same hour, n = 15 per arm, two rounds,
         64 pins, shared machine): +62 to +117 ms per language on the startup
@@ -650,16 +711,8 @@ class MihrRepository:
             loose = sum(1 for _ in self._loose_refs())
             if not loose:
                 return 0
-            held = self.repo / _PACKED_REFS_LOCK
-            try:
-                left = held.lstat()
-            except FileNotFoundError:
-                left = None
-            if left is not None:
-                is_stale_lock = S_ISREG(left.st_mode) and left.st_mtime < time.time() - GIT_TIMEOUT_SECONDS
-                if not is_stale_lock:
-                    return 0  # possibly held by a live Git process: a later start packs
-                held.unlink()
+            if os.path.lexists(self.repo / _PACKED_REFS_LOCK):
+                return 0  # possibly held by a live Git process: a later start packs
             self._git('pack-refs', '--all', '--no-prune')
             fsync_path(self.repo, directory=True)
             self._git('pack-refs', '--all')
@@ -672,18 +725,16 @@ class MihrRepository:
         staging ref left by a killed process, and the pin of a transaction
         whose receipt was never written, are refs: their objects are kept.
 
-        Runs under the exclusive lock, where no Git process of ours runs, so
-        every temporary pack file is debris and is removed. ``git repack -a -d``
-        writes and syncs the new pack before it deletes the old ones, so an
-        interruption leaves either set readable; it also writes the
-        multi-pack index, so the index never names deleted packs.
+        Runs under the exclusive lock. Temporary pack files are not this
+        method's: :meth:`remove_stale_temporaries` removes them by the one
+        age rule, since an orphaned Git child may still write a young one.
+        ``git repack -a -d`` writes and syncs the new pack before it deletes
+        the old ones, so an interruption leaves either set readable; it also
+        writes the multi-pack index, so the index never names deleted packs.
         """
         with self.locked(exclusive=True):
-            temporary = [path for path in self.packs.glob(TEMPORARY_PACKS) if path.is_file()]
-            for path in temporary:
-                path.unlink()
             before = len(self.pack_files())
             self._git('repack', '-a', '-d', '-q', '--write-midx', '--no-write-bitmap-index')
             fsync_path(self.packs, directory=True)
-            return {MaintenanceMetric.PACKS_BEFORE.value: before, MaintenanceMetric.PACKS_AFTER.value: len(self.pack_files()),
-                    MaintenanceMetric.TEMPORARY_FILES_REMOVED.value: len(temporary)}
+            return {MaintenanceMetric.PACKS_BEFORE.value: before,
+                    MaintenanceMetric.PACKS_AFTER.value: len(self.pack_files())}

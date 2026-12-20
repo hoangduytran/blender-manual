@@ -31,6 +31,7 @@ from common.constants import (
     RenderAppAttr, SphinxEvent,
 )
 from common.durability import file_stamp, sync_directory, sync_fd
+from common.scratch import process_exists
 from translations.catalogue_capture import Capture, IdentityField
 from translations.compiler_keys import PIN_PARTIAL
 from translations.mihr_keys import (
@@ -733,15 +734,7 @@ def english_stage_prefix() -> str:
 def _stage_owner_alive(name: str) -> bool:
     """Whether the process named in a stage's name still exists; True when it cannot be told."""
     owner = name[len(ENGLISH_STAGE_PREFIX):].split(_PID_SEPARATOR, 1)[0]
-    if not owner.isdigit():
-        return True
-    try:
-        os.kill(int(owner), 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return not owner.isdigit() or process_exists(int(owner))
 
 
 def _is_staged_file(entry: Path) -> bool:
@@ -799,7 +792,7 @@ class EnglishRenderer:
     renderer receives it.
     """
 
-    def __init__(self, config, env, code=DEFAULT_LANGUAGE):
+    def __init__(self, config, env, code=DEFAULT_LANGUAGE, *, pass_fds=()):
         is_english_source = not config.for_language(DEFAULT_LANGUAGE).is_translated
         if not (_is_local_managed_build(config) and is_english_source):
             raise RuntimeError('The English renderer requires a local managed build')
@@ -812,7 +805,7 @@ class EnglishRenderer:
         with caller, worker:
             self.process = subprocess.Popen(
                 [sys.executable, '-B', str(Path(__file__).resolve()), _ENGLISH_FLAG, str(worker.fileno()), code],
-                cwd=config.project_root, env=dict(env), pass_fds=(worker.fileno(),), start_new_session=True,
+                cwd=config.project_root, env=dict(env), pass_fds=(worker.fileno(), *pass_fds), start_new_session=True,
             )
             self.socket = caller.dup()
         self.socket.settimeout(RENDERER_TIMEOUT_SECONDS)

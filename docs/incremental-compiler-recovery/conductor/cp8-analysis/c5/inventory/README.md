@@ -24,3 +24,4 @@ The inventory is read-only. It answers the owner's requirements of 23:25 (pin re
 
   All 136 `/tmp/manual-view-*` directories were skipped. A move across devices would destroy their socket nodes, and the count grows while tests run, so the test suite leaks them. They go to the C5 lifecycle fix.
 - **`scripts/`:** the read-only collection and qualification scripts.
+  - `scripts/measure_startup.py` (lines 28, 33, 36) and `../l1/evidence/measure_pack_refs.py` (lines 26, 28) call `EnvironmentGit._pins`, which C5 L3 retired. They ran against the code before L3 (and before L1) and are kept unchanged as the evidence of those runs; they do not run against later code.

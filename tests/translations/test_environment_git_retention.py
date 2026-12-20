@@ -200,12 +200,16 @@ def _left_lock(store, *, age):
 
 def test_a_packed_refs_lock_left_by_a_killed_process_is_removed(tmp_path):
     """Git refuses ``pack-refs`` and every deletion of a packed ref while ``packed-refs.lock`` exists. Under the
-    exclusive repository lock, one older than any Git command of ours may run is debris and is removed."""
+    exclusive repository lock, one older than any Git command of ours may run is debris. Since C5 L3 the one
+    sweeper (``remove_stale_temporaries``, run first by ``retain``) removes it; ``pack_refs`` itself only skips
+    while any lock is present (R49-1)."""
     store, native = workspace(tmp_path)
     pins = _history(store, native, 2)
     held = _left_lock(store, age=GIT_TIMEOUT_SECONDS + 60)
+    loose = _loose_pins(store)
+    assert store.store.pack_refs() == 0 and held.exists() and _loose_pins(store) == loose
     report = store.retain({pins[0]['revision']}, minimum_packs=100)
-    assert report['loose_refs_packed'] >= 2 and not held.exists()
+    assert report['loose_refs_packed'] >= 2 and report['temporary_files_removed'] == 1 and not held.exists()
     assert not _loose_pins(store) and _pin_refs(store) == {pin['revision'] for pin in pins}
 
 
@@ -216,6 +220,7 @@ def test_a_young_packed_refs_lock_skips_packing_without_failing(tmp_path):
     pins = _history(store, native, 2)
     held = _left_lock(store, age=5)
     loose = _loose_pins(store)
+    assert store.store.remove_stale_temporaries() == 0 and store.store.pack_refs() == 0
     assert store.retain({pins[0]['revision']}, minimum_packs=100) is None
     assert held.exists() and _loose_pins(store) == loose
     for pin in pins:
@@ -255,24 +260,35 @@ def test_files_that_are_not_refs_do_not_force_packing(tmp_path):
 
 def test_temporary_pack_files_of_an_interrupted_repack_are_removed(tmp_path):
     """A repack killed while writing leaves a tmp_pack_* as large as the new pack;
-    the next retention removes it (the soak measured up to 35 MB per store)."""
+    the next retention removes it (the soak measured up to 35 MB per store), by the
+    one sweeper's age rule (C5 L3 review S5): a young one may be an orphaned Git
+    child's, still writing, and is kept, also when the packs are rewritten."""
     store, native = workspace(tmp_path)
     pins = _history(store, native, 3)
     packs = store.repo / 'objects' / 'pack'
     pack = next(packs.glob('pack-*.pack'))
+    old = time.time() - GIT_TIMEOUT_SECONDS - 60
     (packs / 'tmp_pack_X1').write_bytes(pack.read_bytes())
     (packs / 'tmp_idx_X1').write_bytes(b'partial')
+    for name in ('tmp_pack_X1', 'tmp_idx_X1'):
+        os.utime(packs / name, (old, old))
+    young = packs / 'tmp_pack_Y1'
+    young.write_bytes(b'still being written')
     report = store.retain({pins[0]['revision']}, minimum_packs=1)
-    assert report['temporary_files_removed'] == 2
-    assert not list(packs.glob('tmp_*'))
+    assert report['temporary_files_removed'] == 2 and report['packs_after'] == 1
+    assert [path.name for path in packs.glob('tmp_*')] == [young.name]
     for pin in pins:
         store.verify_authoritative(pin)
     store._git('fsck', '--full', '--no-dangling')
-    # Below the pack threshold retention still removes them and deletes no pin.
+    # Below the pack threshold retention still removes an old one and deletes no pin.
     (packs / 'tmp_pack_X2').write_bytes(b'partial')
+    os.utime(packs / 'tmp_pack_X2', (old, old))
     report = store.retain({pins[0]['revision']}, minimum_packs=100)
     assert report['temporary_files_removed'] == 1 and report['pins'] == len(pins)
-    assert not list(packs.glob('tmp_*')) and _pin_refs(store) == {pin['revision'] for pin in pins}
+    assert [path.name for path in packs.glob('tmp_*')] == [young.name]
+    assert _pin_refs(store) == {pin['revision'] for pin in pins}
+    # A young one alone is no work: nothing is rewritten for it.
+    assert store.retain({pins[0]['revision']}, minimum_packs=100) is None and young.exists()
 
 
 def _make_legacy_store(store):

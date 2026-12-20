@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import pickle
 import re
+import shutil
 import stat
 import sys
 import tempfile
@@ -23,7 +24,7 @@ from translations.git_commands import run_git
 from common.constants import MS_PER_SECOND
 from translations.mihr_keys import MASTER_DOCTREE_CACHE, TIMING_DECIMALS, PinKey
 from translations.mihr_repository import (
-    ALTERNATES, FILE_MODE, FILE_PROTOCOL_ENV, TEMPORARY_PACKS, MaintenanceMetric, MihrRepository, build_key,
+    ALTERNATES, FILE_MODE, FILE_PROTOCOL_ENV, MaintenanceMetric, MihrRepository, build_key,
     valid_language,
 )
 from translations.private_git import (
@@ -38,6 +39,10 @@ LEGACY_HEAD = 'refs/heads/environment'
 LEGACY_PIN = 'refs/mihr/pin-'
 # A receipt pin ref is <ref_prefix><PIN><commit>.
 PIN = 'pin-'
+# A save names its commit <ref_prefix><STAGING><random> while it runs, and
+# writes Git's pack edges into a <build_dir>/<ENVIRONMENT_PACK_PREFIX>* folder.
+STAGING = 'staging-'
+ENVIRONMENT_PACK_PREFIX = '.environment-pack-'
 PACK = re.compile(rb'pack-[0-9a-f]{40}\.pack(?=:)')
 SCHEMA = 1
 # Startup retention keeps every pin (owner 2026-12-19 23:25: no deletion by count, age or
@@ -102,6 +107,7 @@ class RetentionMetric(StrEnum):
 
     PINS = 'pins'
     DAMAGED_COPIES = 'damaged_copies'
+    ABANDONED_REMOVED = 'abandoned_removed'
 
 
 class ManifestKey(StrEnum):
@@ -444,7 +450,7 @@ class EnvironmentGit:
 
     def _commit(self, parent, manifest, records, *, replace=False, expected_head=None, retain=False, reused=(),
                 removed=()):
-        staging_ref = f'{self.ref_prefix}staging-{uuid.uuid4().hex}'
+        staging_ref = f'{self.ref_prefix}{STAGING}{uuid.uuid4().hex}'
         title = f"Environment generation {manifest[ManifestKey.GENERATION]}".encode()
         body = [
             f'commit {staging_ref}\nmark :1\ncommitter Manual LiveHTML <livehtml@localhost> '
@@ -463,7 +469,7 @@ class EnvironmentGit:
 
         stream = b''.join(body)
         self.work.update({WorkMetric.LOGICAL_BYTES: len(stream), WorkMetric.RECORDS: len(records) + 1})
-        with tempfile.TemporaryDirectory(prefix='.environment-pack-', dir=self.build_dir) as tmp:
+        with tempfile.TemporaryDirectory(prefix=ENVIRONMENT_PACK_PREFIX, dir=self.build_dir) as tmp:
             edges = Path(tmp) / 'edges'
             try:
                 started = time.perf_counter()
@@ -774,25 +780,69 @@ class EnvironmentGit:
         with self._locked():
             write_native_environment(self.recover(revision), target)
 
-    def _pins(self):
+    def _language_refs(self, kind: str = '') -> dict[str, str]:
+        """This language's refs named ``<ref_prefix><kind>...``: ``{name: commit}``."""
         listed = self._git('for-each-ref', '--format=%(refname) %(objectname)', self.ref_prefix).stdout.decode()
-        pins = {}
+        refs = {}
         for line in listed.splitlines():
             name, revision = line.split()
-            if name.startswith(self.ref_prefix + PIN):
-                pins[name] = self._oid(revision)
-        return pins
+            if name.startswith(self.ref_prefix + kind):
+                refs[name] = self._oid(revision)
+        return refs
 
     def _retention_needed(self, protected, minimum_packs):
-        """Under the shared lock: check the protected commits; the pin count and whether to repack."""
+        """Under the shared lock: check the protected commits; the pin count, whether to repack, staging refs."""
         with self._locked():
-            pins = self._pins()
+            refs = self._language_refs()
+            pins = {name: commit for name, commit in refs.items() if name.startswith(self.ref_prefix + PIN)}
             missing = protected - set(pins.values()) - {self._head()}
             if missing:
                 raise ValueError(f'Protected environment commits are not retained: {sorted(missing)}')
-            repack = len(self.store.pack_files()) >= minimum_packs or any(
-                path.is_file() for path in self.store.packs.glob(TEMPORARY_PACKS))
-            return len(pins), repack
+            repack = len(self.store.pack_files()) >= minimum_packs
+            has_staging = any(name.startswith(self.ref_prefix + STAGING) for name in refs)
+            return len(pins), repack, has_staging
+
+    def _pack_edge_folders(self) -> list[Path]:
+        """The real folders named :data:`ENVIRONMENT_PACK_PREFIX` in this build's private folder."""
+        return [path for path in self.build_dir.glob(ENVIRONMENT_PACK_PREFIX + '*')
+                if path.is_dir() and not path.is_symlink()]
+
+    def _discard_abandoned(self, has_staging: bool) -> int:
+        """Remove the staging refs and pack-edge folders of killed saves; the count removed.
+
+        Ownership: this language's ``<ref_prefix>staging-*`` refs, and
+        ``.environment-pack-*`` folders in this build's private folder.
+        Liveness: a save holds the shared repository lock for the whole life
+        of both (:meth:`_commit`), so under the exclusive lock no save runs
+        and every one found is abandoned. A staging ref keeps its objects
+        until then (``MihrRepository.collect_unreachable``). Detected under
+        the shared lock (:meth:`_retention_needed`) and by a listing; the
+        exclusive lock is taken only when there is something to remove.
+        """
+        if not (has_staging or self._pack_edge_folders()):
+            return 0
+        with self._locked(exclusive=True):
+            staging = self._language_refs(STAGING)
+            if staging:
+                self._git('update-ref', '--no-deref', '--stdin',
+                          data=''.join(f'delete {name} {commit}\n' for name, commit in staging.items()).encode())
+                self._sync_refs(pins=True)
+            removed, failed = 0, []
+            for folder in self._pack_edge_folders():
+                try:
+                    shutil.rmtree(folder)
+                except FileNotFoundError:
+                    continue
+                except OSError as exc:   # kept for the next startup; never fails the startup
+                    failed.append(f'{folder}: {exc}')
+                    continue
+                removed += 1
+            if removed:
+                fsync_path(self.build_dir, directory=True)
+            if failed:
+                print(f'LiveHTML environment Git kept {len(failed)} abandoned pack folder(s) it could not remove: '
+                      + '; '.join(failed), flush=True)
+            return len(staging) + removed
 
     def _verify_retained(self, revisions):
         """Every *revision* (and HEAD) still reads after maintenance rewrote the packs."""
@@ -810,7 +860,7 @@ class EnvironmentGit:
         pin) must still be retained; otherwise :class:`ValueError`. The
         repository's maintenance owner then packs loose refs into Git's
         ``packed-refs`` (:meth:`MihrRepository.pack_refs`) and, once there are
-        *minimum_packs* packs or temporary pack files are left, rewrites every
+        *minimum_packs* packs, rewrites every
         pack into one (:meth:`MihrRepository.collect_unreachable`), dropping
         only objects no ref reaches, such as an interrupted transaction's.
         Storage is not bounded: every pinned commit and its history stay.
@@ -824,15 +874,21 @@ class EnvironmentGit:
         exclusive locking delayed startup by up to 1.9 s).
         """
         protected = {self._oid(revision) for revision in protected}
-        pins, repack = self._retention_needed(protected, minimum_packs)
+        pins, repack, has_staging = self._retention_needed(protected, minimum_packs)
+        # Stale Git lock files first: one on packed-refs would block deleting a packed staging ref.
+        temporary = self.store.remove_stale_temporaries()
+        abandoned = self._discard_abandoned(has_staging)
         packed = self.store.pack_refs()
-        if not (packed or repack):
+        if not (packed or repack or temporary or abandoned):
             return None
         collected = self.store.collect_unreachable() if repack else {}
         self._verify_retained(protected)
         damaged = sorted(self.checkout_dir.glob(f'.{self.repo.name}.damaged-*'))
+        removed = MaintenanceMetric.TEMPORARY_FILES_REMOVED.value
         return {RetentionMetric.PINS.value: pins, MaintenanceMetric.LOOSE_REFS_PACKED.value: packed,
-                RetentionMetric.DAMAGED_COPIES.value: len(damaged), **collected}
+                RetentionMetric.ABANDONED_REMOVED.value: abandoned,
+                RetentionMetric.DAMAGED_COPIES.value: len(damaged),
+                **collected, removed: temporary}
 
     def compact(self, *, minimum_packs: int = COMPACT_PACKS) -> dict | None:
         """Bound the pack count during a session without retiring history.
