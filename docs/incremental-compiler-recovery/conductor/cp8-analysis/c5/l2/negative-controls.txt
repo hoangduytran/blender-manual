@@ -1,0 +1,7 @@
+M1 existing roots accepted without the benchmark marker: KILLED: 3 failed, 5 passed in 0.31s
+M2 cleanup ignores the session and build locks: KILLED: 1 failed, 7 passed in 1.63s
+M3 default build root back to build-managed: KILLED: 1 failed, 7 passed in 0.22s
+M4 cleanup ignores a running watcher: KILLED: 1 failed, 7 passed in 0.26s
+M6 interruption stops only the build leader, not its group: KILLED: 1 failed, 7 passed in 10.46s
+M5 cleanup ignores ownership: KILLED: 1 failed, 7 passed in 0.55s
+restored: 8 passed in 0.45s

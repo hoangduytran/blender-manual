@@ -1,0 +1,66 @@
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -m pytest -q -n 4 -p no:cacheprovider -rf -rs  (repository root, no path arguments; checkout = HEAD 70e7c3016 + L1 + L2 uncommitted)
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  4%]
+........................................................................ [  9%]
+............................u.u.................s....................... [ 13%]
+........................................................................ [ 18%]
+........................................................................ [ 23%]
+........................................................................ [ 27%]
+........................................................................ [ 32%]
+.............................................uuuu..uuuuuuu....uuuuu..... [ 36%]
+........................................................................ [ 40%]
+...................................uuuuu................................ [ 45%]
+.............................uuuu....................................... [ 49%]
+........................................................................ [ 54%]
+.............................................uu..................uuu.uu. [ 58%]
+.............uuu...uuuuu..uu.u.uu.u..................................... [ 62%]
+........................................................................ [ 66%]
+.......................................................................s [ 71%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 85%]
+........................................................................ [ 90%]
+........................................................................ [ 94%]
+........................................................................ [ 99%]
+.........                                                                [100%]
+=============================== warnings summary ===============================
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-index]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-environment]
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_english_translated.py:244: DeprecationWarning: This process (pid=94555) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_markers.py: 10 warnings
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/conductor/marker_probe.py:162: RemovedInSphinx11Warning: 'tags' will become a required keyword argument for global_toctree_for_doc() in Sphinx 11.0.
+    tree = app.env.get_and_resolve_doctree(doc, app.builder)
+
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_english.py:322: DeprecationWarning: This process (pid=94553) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[page]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[index]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[find]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[environment]
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_english.py:375: DeprecationWarning: This process (pid=94553) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-environment]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-page]
+  /Volumes/1TB_BK/hoangduytran/Dev/tran/blender-git/en-manual/blender-manual/tests/translations/test_mihr_english_translated.py:244: DeprecationWarning: This process (pid=94553) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/build_config/test_incremental_matrix.py:118: integration matrix runs real Sphinx builds (~5 min); set BLENDER_MANUAL_BUILD_TESTS=1 to enable
+SKIPPED [1] tests/translations/test_mihr_english_translated.py:235: A re-wrap keeps the words: the index is not replaced
+1543 passed, 2 skipped, 24 warnings, 48 subtests passed in 272.91s (0:04:32)
+exit=0
+collect: python3 -m pytest --collect-only -q -p no:cacheprovider | tail -1
+1545 tests collected in 1.44s

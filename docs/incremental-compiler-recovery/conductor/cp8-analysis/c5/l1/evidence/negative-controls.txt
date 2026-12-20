@@ -1,0 +1,9 @@
+M1 retain deletes every unprotected pin ref (count-based deletion back, keep=0): exit 1 -> KILLED: 4 failed in 10.47s
+M2 retain no longer packs refs: exit 1 -> KILLED: 3 failed in 8.11s
+M3 a stale packed-refs.lock is never removed (always skip): exit 1 -> KILLED: 1 failed in 0.59s
+M5 protected-commit refusal removed: exit 1 -> KILLED: 1 failed in 0.60s
+R1 pack_refs under the shared lock instead of the exclusive one (review L1-S1): exit 1 -> KILLED: 1 failed in 0.53s
+S2 no age guard: any regular packed-refs.lock is removed (review L1-S2): exit 1 -> KILLED: 1 failed in 0.58s
+N3 every file under refs/ counts as a loose ref (review L1-N3): exit 1 -> KILLED: 1 failed in 0.62s
+restored: 22 passed in 24.20s
+Not testable here: the directory sync between the two pack-refs runs and after _set_aside_history (durability is argued, not tested; review R2 survives; power-loss validation is LEDGER P6).
