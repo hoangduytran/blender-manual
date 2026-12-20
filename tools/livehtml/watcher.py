@@ -9,6 +9,7 @@ import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
+import logging
 import os
 import queue
 import threading
@@ -55,6 +56,9 @@ from translations.compiler_receipt import SOURCE_SUFFIXES
 from translations.sphinx_ui import RENDER_TAGS
 from livehtml.reload_response import touch_reload_markers
 from livehtml.source_inventory import RECORD_VERSION, SourceInventory
+
+# A stdlib logger: the watcher runs in the launcher process, never inside Sphinx (check i, LR-1).
+_logger = logging.getLogger(__name__)
 
 # Launcher commands served by this coordinator.
 LIVE = {LauncherCommand.LIVEHTML, LauncherCommand.LIVEALL, LauncherCommand.STOP}
@@ -109,6 +113,9 @@ DESTRUCTIVE_SERVER_OPTIONS = frozenset({'--kill', '--restart', '--resume', '--re
 SHARED_ASSETS_OFF = ('-D', 'shared_assets_enabled=0')
 SINGLE_JOB = '1'
 FAILED_BATCH_MESSAGE = 'STAGE6 failed batch; retained for next source event: '
+# The diagnostic record beside that contract line: it carries the traceback, and none of the contract's text, so
+# parsers of the merged log (tests/manual_warm_benchmark.py watcher_failures) count each failure once.
+BATCH_TRACEBACK_MESSAGE = 'Batch error traceback (%s)'
 # ``run_live``'s refusal of a linked shard directory or shard file under MIHR, followed by ``: <path>``.
 LINKED_SHARD_REFUSAL = 'Managed MIHR refuses a linked compiler shard'
 
@@ -413,8 +420,15 @@ class Coordinator:
             print('STAGE6 batch complete', flush=True)
 
     def _report_failed_batch(self, error):
+        """Count a failed batch and report it."""
         self.counters[BatchCounter.FAILED_BATCHES] += 1
+        self._print_failed_batch(error)
+
+    @staticmethod
+    def _print_failed_batch(error):
+        """Print a failed batch's contract line and log its traceback (owner 03:06, logging L3d)."""
         print(f'{FAILED_BATCH_MESSAGE}{error}', flush=True)
+        _logger.error(BATCH_TRACEBACK_MESSAGE, type(error).__name__, exc_info=error)
 
     def _has_pending_renders(self):
         """A language still owes a full, catalogue, document or source render."""
@@ -719,17 +733,13 @@ class Coordinator:
                 try:
                     self.after_batch()
                 except Exception as exc:  # noqa: BLE001
-                    print(f'STAGE6 after-batch upkeep failed: {exc}', flush=True)
+                    _logger.warning('After-batch upkeep failed (the batch completed): %s', exc, exc_info=exc)
             return True
         except Exception as exc:
             self.counters[BatchCounter.FAILED_BATCHES]+=1
             if self.snapshots is not None and snapshot_handles:
                 self.snapshots.abandon(snapshot_handles)
-            print(f'{FAILED_BATCH_MESSAGE}{exc}',flush=True)
-            if os.environ.get(ENV_MIHR_SYNC_FIND) == ENV_FLAG_ON:
-                import traceback
-
-                traceback.print_exc()
+            self._print_failed_batch(exc)
             return True
 
 

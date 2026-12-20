@@ -40,8 +40,8 @@ class SearchMaintenance:
         *schedule*, the first configured language that has a pending, unblocked update is
         submitted to the worker.
 
-        Returns the error messages of failed publications collected by this call (an exception
-        of a superseded update is dropped).
+        Returns the exceptions of failed publications collected by this call, so that the caller
+        can report them with their tracebacks (an exception of a superseded update is dropped).
         """
         errors = []
         if self.active is not None:
@@ -53,7 +53,7 @@ class SearchMaintenance:
                 completed = future.result()
             except Exception as exc:
                 if self.pending.get(language) is update:
-                    errors.append(str(exc))
+                    errors.append(exc)
                     self.blocked.add(language)
             else:
                 is_still_pending = self.pending.get(language) is update

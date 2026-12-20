@@ -2,6 +2,7 @@ import ast
 import contextlib
 import io
 import json
+import logging
 import queue
 import sys
 import tempfile
@@ -933,3 +934,96 @@ class LiveStartupPublicationTests(unittest.TestCase):
         source = ('def run_live(args, config, launcher):\n'
                   '    publish_geometry(root, *geometry)\n')
         self.assertNotIn('publish_client_documents', startup_publication_order(source))
+
+
+class BatchFailureLoggingTests(unittest.TestCase):
+    """Logging L3d (owner 03:06: complete exception information): every failed batch keeps its stdout contract line
+    and logs its traceback, in every mode; after-batch upkeep failures are WARNING records, not protocol lines."""
+
+    setUp, prepare, build = Stage6Tests.setUp, Stage6Tests.prepare, Stage6Tests.build
+
+    def _process(self, coordinator, *paths):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+            self.assertTrue(coordinator.process(set(paths)))
+        return out.getvalue(), logs.records
+
+    def test_a_failed_batch_logs_its_traceback_with_and_without_synchronized_find(self):
+        from common.constants import ENV_MIHR_SYNC_FIND
+        from livehtml.watcher import BATCH_TRACEBACK_MESSAGE, FAILED_BATCH_MESSAGE
+        for flag in (None, '1'):
+            with self.subTest(sync_find=flag), patch.dict('os.environ', {}, clear=False) as environ:
+                environ.pop(ENV_MIHR_SYNC_FIND, None)
+                if flag:
+                    environ[ENV_MIHR_SYNC_FIND] = flag
+                failure = RuntimeError('fixture failure')
+                self.c.prepare = Mock(side_effect=failure)
+                out, records = self._process(self.c, self.a, self.rst)
+                self.assertIn(f'{FAILED_BATCH_MESSAGE}fixture failure\n', out)
+                (record,) = records
+                self.assertEqual((record.levelno, record.msg), (logging.ERROR, BATCH_TRACEBACK_MESSAGE))
+                self.assertIs(record.exc_info[1], failure)
+                self.assertNotIn('failed batch', record.getMessage().lower())
+
+    def test_a_failed_background_publication_logs_the_original_exception(self):
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        failure = RuntimeError('Search index failed: vi')
+
+        def build(code, _docs, _po, sources):
+            return SearchUpdate(tuple(sources))
+
+        coordinator = Coordinator(self.router, self.prepare, build, publish_search=Mock(side_effect=failure),
+                                  background_search=True)
+        self.addCleanup(coordinator.close)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertLogs('livehtml.watcher', 'DEBUG') as logs:
+            coordinator.process({self.po})
+            deadline = time.monotonic() + 5
+            while not coordinator.counters['failed_batches'] and time.monotonic() < deadline:
+                coordinator.poll_maintenance()
+                time.sleep(0.01)
+        self.assertIn(f'{FAILED_BATCH_MESSAGE}Search index failed: vi\n', out.getvalue())
+        (record,) = logs.records
+        self.assertEqual(record.levelno, logging.ERROR)
+        self.assertIs(record.exc_info[1], failure)
+
+    def test_an_after_batch_upkeep_failure_is_a_warning_record_not_a_protocol_line(self):
+        failure = OSError('compaction failed')
+        coordinator = Coordinator(self.router, self.prepare, self.build, after_batch=Mock(side_effect=failure))
+        out, records = self._process(coordinator, self.rst)
+        self.assertIn('STAGE6 batch complete\n', out)
+        self.assertNotIn('upkeep', out)
+        (record,) = records
+        self.assertEqual(record.levelno, logging.WARNING)
+        self.assertIs(record.exc_info[1], failure)
+        self.assertEqual(record.getMessage(), 'After-batch upkeep failed (the batch completed): compaction failed')
+
+    def test_the_merged_log_parser_still_counts_each_failure_once(self):
+        """The record lands in the same merged log as the contract line (tests/manual_warm_benchmark.py)."""
+        from manual_warm_benchmark import watcher_failures
+        from livehtml.watcher import FAILED_BATCH_MESSAGE
+        self.c.prepare = Mock(side_effect=RuntimeError('fixture failure'))
+        out, records = self._process(self.c, self.a, self.rst)
+        formatted = '\n'.join(logging.Formatter('%(levelname)s %(name)s: %(message)s').format(r) for r in records)
+        self.assertEqual(watcher_failures(out + formatted), [f'{FAILED_BATCH_MESSAGE}fixture failure'])
+
+    def test_a_failure_is_counted_even_when_abandoning_its_snapshots_raises(self):
+        """The counter order of the base is kept: the failure is counted before the snapshots are abandoned, so a
+        raising abandon (which propagates, as before) leaves the failure counted."""
+        abandoned = OSError('abandon failed')
+
+        class _RaisingSnapshots(Stage6Tests._Snapshots):
+            def abandon(self, handles):
+                super().abandon(handles)
+                raise abandoned
+
+        def build(*args, **kwargs):
+            raise RuntimeError('fixture failure')
+
+        coordinator = Coordinator(self.router, self.prepare, build, initial_images=self.c.images,
+                                  snapshots=_RaisingSnapshots())
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(OSError) as raised:
+            coordinator.process({self.po})
+        self.assertIs(raised.exception, abandoned)
+        self.assertEqual(coordinator.counters['failed_batches'], 1)
+        self.assertNotIn('STAGE6 failed batch', out.getvalue())
