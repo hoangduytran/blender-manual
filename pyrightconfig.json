@@ -1,0 +1,8 @@
+{
+  "include": ["tools", "build_files/extensions", "tests", "manual/conf.py"],
+  "exclude": ["**/__pycache__", "**/.*", "tools/git/sha1_to_rev.py"],
+  "extraPaths": ["tools", "build_files/extensions", "tests"],
+  "pythonVersion": "3.14",
+  "typeCheckingMode": "basic",
+  "reportMissingModuleSource": "none"
+}
