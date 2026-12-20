@@ -149,6 +149,30 @@ def _remove_owner_last(folder: Path) -> None:
         pass
 
 
+def own_folders(directory: str | os.PathLike[str], prefix: str) -> list[Path]:
+    """The real folders *prefix*``*`` in *directory* that belong to this user, in name order.
+
+    The ownership half of every sweep of temporary folders: a link, a file
+    and another user's folder are never returned. A missing *directory*
+    holds none. Liveness is the caller's own rule.
+    """
+    try:
+        with os.scandir(directory) as entries:
+            names = sorted(entry.name for entry in entries if entry.name.startswith(prefix))
+    except FileNotFoundError:
+        return []
+    found = []
+    for name in names:
+        path = Path(directory, name)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid():
+            found.append(path)
+    return found
+
+
 def discard_abandoned_scratch(directory: str | os.PathLike[str], prefix: str) -> list[Path]:
     """Remove the :class:`OwnedScratch` folders *prefix*``*`` in *directory* whose owner lock nobody holds.
 

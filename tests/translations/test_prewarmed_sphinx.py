@@ -163,6 +163,66 @@ def test_a_stale_english_edit_stage_is_removed_and_nothing_else(tmp_path):
     assert live.is_dir() and unnamed.is_dir()
 
 
+def test_an_abandoned_environment_stage_is_removed_and_nothing_else(tmp_path):
+    """CP8 C5 L3b: a watcher killed during a prewarmed render leaves its environment stage; the next renderer
+    removes it. Its orphaned worker cannot still write there: it holds the session lock the new session took
+    (in every mode since the L3b review, B2)."""
+    from translations.prewarmed_sphinx import (ENGLISH_STAGE_PREFIX, ENVIRONMENT_STAGE_PREFIX,
+                                               discard_abandoned_environment_stages, stage_prefix)
+
+    gone = subprocess.Popen([sys.executable, '-c', 'pass'])
+    gone.wait()  # a process id that no longer exists
+    dead = f'{ENVIRONMENT_STAGE_PREFIX}{gone.pid}-'
+    stale = tmp_path / (dead + 'killed')
+    (stale / 'index' / 'page').mkdir(parents=True)
+    (stale / ENV_PICKLE_FILENAME).write_bytes(b'staged environment')
+    (stale / 'index' / 'page' / 'page.html').write_bytes(b'staged page')
+    live = tmp_path / (stage_prefix(ENVIRONMENT_STAGE_PREFIX) + 'busy')   # this process: a render in progress
+    live.mkdir()
+    unnamed = tmp_path / (ENVIRONMENT_STAGE_PREFIX + 'noowner')   # a legacy name: the owner cannot be told
+    unnamed.mkdir()
+    plain = tmp_path / (dead + 'file')
+    plain.write_text('not a stage')
+    elsewhere = tmp_path / 'other'
+    elsewhere.mkdir()
+    (elsewhere / 'kept').write_text('kept')
+    linked = tmp_path / (dead + 'link')
+    linked.symlink_to(elsewhere, target_is_directory=True)
+
+    assert discard_abandoned_environment_stages(tmp_path) == [stale]
+    assert not stale.exists()
+    assert live.is_dir() and unnamed.is_dir() and plain.is_file() and linked.is_symlink()
+    assert (elsewhere / 'kept').read_text() == 'kept'
+    for kind in (ENGLISH_STAGE_PREFIX, ENVIRONMENT_STAGE_PREFIX):   # one prefix rule for both stage kinds
+        assert stage_prefix(kind) == f'{kind}{os.getpid()}-'
+    assert discard_abandoned_environment_stages(tmp_path / 'missing') == []
+
+
+def test_a_starting_renderer_removes_abandoned_stages_before_its_worker(tmp_path, monkeypatch):
+    """The sweep is the renderer's own: it runs when a renderer starts, before its worker is spawned."""
+    import translations.prewarmed_sphinx as prewarmed
+
+    gone = subprocess.Popen([sys.executable, '-c', 'pass'])
+    gone.wait()
+    stale = tmp_path / f'{prewarmed.ENVIRONMENT_STAGE_PREFIX}{gone.pid}-killed'
+    stale.mkdir()
+    seen = []
+
+    def no_worker(*args, **kwargs):
+        seen.append(stale.exists())
+        raise RuntimeError('no worker in this test')
+
+    monkeypatch.setattr(prewarmed.build_commands, 'sphinx_build_argv', lambda *a, **k: [sys.executable])
+    monkeypatch.setattr(prewarmed, '_is_local_managed_build', lambda config: True)
+    monkeypatch.setattr(prewarmed, '_uses_this_python', lambda executable: True)
+    monkeypatch.setattr(prewarmed.subprocess, 'Popen', no_worker)
+    language = SimpleNamespace(is_translated=True, doctree_dir=tmp_path)
+    config = SimpleNamespace(for_language=lambda code: language, project_root=tmp_path)
+    with pytest.raises(RuntimeError, match='no worker'):
+        prewarmed.PrewarmedRenderer(config, 'vi', {})
+    assert seen == [False]
+
+
 def test_both_warm_workers_hold_the_descriptors_they_are_given(tmp_path, monkeypatch):
     """The session's lock descriptors reach each worker beside its private channel (L3 review B1, L3b B2)."""
     import translations.prewarmed_sphinx as prewarmed

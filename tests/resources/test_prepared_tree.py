@@ -280,10 +280,13 @@ class SharedCopyRecoveryTests(unittest.TestCase):
         self.shared=base/'shared'; (self.shared/'sub').mkdir(parents=True)
         self.source=base/'source.png'; self.source.write_bytes(b'version 1')
         self.sources={'sub/a.png':self.source}
+        self.staging=base/'staging'; self.staging.mkdir()
 
     def test_a_lost_rename_or_a_lost_file_is_copied_again(self):
-        from resources.prepared_tree import sync_shared
+        from functools import partial
+        from resources.prepared_tree import sync_shared as sync
         import os
+        sync_shared=partial(sync,scratch=self.staging)
         target=self.shared/'sub/a.png'
         first,_=sync_shared(self.shared,self.sources,{})
         kept=self.shared.parent/'old-inode'; os.link(target,kept)   # the directory entry before the next rename

@@ -12,6 +12,7 @@ import shutil
 import tempfile
 from common.constants import FILE_ENCODING
 from common.durability import file_stamp, replace_file, sync_fd
+from common.scratch import own_folders
 from resources.resource_names import JSON_INDENT
 
 _STAGING_LINK_NAME = 'link'
@@ -61,8 +62,12 @@ def signature(path: Path) -> list[int]:
     return list(file_stamp(path.stat()))
 
 
-def atomic_copy(src: Path, dst: Path, *, scratch: Path | None = None) -> None:
+def atomic_copy(src: Path, dst: Path, *, scratch: Path) -> None:
     """Copy *src* to *dst* atomically, its data durable before the rename.
+
+    The copy is staged in *scratch*, a folder outside the published tree on
+    the same file system, so a killed copy never leaves an unmanaged file
+    beside the published ones (``prepared_tree.publication_scratch``).
 
     A copy is reused later by its signature alone (the shared manifest), so
     its bytes must be on storage before the name points at them. The
@@ -74,7 +79,7 @@ def atomic_copy(src: Path, dst: Path, *, scratch: Path | None = None) -> None:
     again (``SharedCopyRecoveryTests``).
     """
     dst.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=dst.parent if scratch is None else scratch, delete=False) as f:
+    with tempfile.NamedTemporaryFile(dir=scratch, delete=False) as f:
         tmp = Path(f.name)
     try:
         shutil.copy2(src, tmp)
@@ -121,3 +126,25 @@ def set_link(dst: Path, src: Path) -> int:
         dst.symlink_to(os.path.relpath(src, dst.parent), target_is_directory=src.is_dir())
     return 1
 
+
+def discard_link_staging(directory: Path) -> list[Path]:
+    """Remove the staging folders a killed :func:`set_link` left in *directory*; return them.
+
+    The caller holds the managed root's ``.lock`` exclusively: every
+    :func:`set_link` runs under it (``prepared_tree.prepare``), so no staging
+    folder of a live process can exist. Only the shape ``set_link`` creates is
+    removed: a real directory of this user holding nothing or one symbolic link
+    named ``link``. Anything else under the prefix is left alone.
+    """
+    removed = []
+    for folder in own_folders(directory, _STAGING_LINK_PREFIX):
+        content = os.listdir(folder)
+        link = folder / _STAGING_LINK_NAME
+        is_staging_shape = not content or (content == [_STAGING_LINK_NAME] and link.is_symlink())
+        if not is_staging_shape:
+            continue
+        if content:
+            link.unlink()
+        folder.rmdir()
+        removed.append(folder)
+    return removed

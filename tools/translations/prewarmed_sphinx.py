@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import select
+import shutil
 import signal
 import socket
 from stat import S_ISLNK
@@ -31,7 +32,7 @@ from common.constants import (
     RenderAppAttr, SphinxEvent,
 )
 from common.durability import file_stamp, sync_directory, sync_fd
-from common.scratch import process_exists
+from common.scratch import own_folders, process_exists
 from translations.catalogue_capture import Capture, IdentityField
 from translations.compiler_keys import PIN_PARTIAL
 from translations.mihr_keys import (
@@ -241,6 +242,7 @@ class PrewarmedRenderer:
         base_env[TARGETED_RESOURCES] = ENV_FLAG_ON
         self.environment = base_env
         self.doctree_dir = config.for_language(code).doctree_dir
+        discard_abandoned_environment_stages(self.doctree_dir)
         self.closed = False
         self.ready = False
         caller, worker = socket.socketpair()
@@ -276,7 +278,7 @@ class PrewarmedRenderer:
             self.ready = True
         print('+ Prewarmed Sphinx', *argv[1:], flush=True)
         profile = RenderProfile(env[RENDER_PROOF_ENV])
-        with TemporaryDirectory(prefix=ENVIRONMENT_STAGE_PREFIX, dir=self.doctree_dir) as stage:
+        with TemporaryDirectory(prefix=stage_prefix(ENVIRONMENT_STAGE_PREFIX), dir=self.doctree_dir) as stage:
             try:
                 with profile.span('coordinator_worker_request'):
                     _send(self.socket, [env[RENDER_PROOF_ENV], stage, tracked, reconcile])
@@ -726,15 +728,42 @@ _TICKET_DOCUMENTS = 'documents'
 _PID_SEPARATOR = '-'
 
 
-def english_stage_prefix() -> str:
-    """The stage prefix of this process (the watcher that asks the English renderer)."""
-    return f'{ENGLISH_STAGE_PREFIX}{os.getpid()}-'
+def stage_prefix(kind: str) -> str:
+    """The name prefix of a stage this process makes: *kind* then this process's id.
+
+    *kind* is :data:`ENGLISH_STAGE_PREFIX` (the English renderer's edit
+    stages) or ``ENVIRONMENT_STAGE_PREFIX`` (the prewarmed renderer's
+    environment stages). The id is the watcher's, which asks for the stage.
+    """
+    return f'{kind}{os.getpid()}{_PID_SEPARATOR}'
 
 
-def _stage_owner_alive(name: str) -> bool:
+def _stage_owner_alive(name: str, kind: str) -> bool:
     """Whether the process named in a stage's name still exists; True when it cannot be told."""
-    owner = name[len(ENGLISH_STAGE_PREFIX):].split(_PID_SEPARATOR, 1)[0]
+    owner = name[len(kind):].split(_PID_SEPARATOR, 1)[0]
     return not owner.isdigit() or process_exists(int(owner))
+
+
+def _discard_stages(directory: Path, kind: str, is_leftover, removed_message: str) -> list[Path]:
+    """Remove the stages *kind* in *directory* whose watcher no longer runs and that *is_leftover*; them.
+
+    The one sweep of both stage kinds. Ownership: a real folder of this user
+    (``common.scratch.own_folders``). Liveness: the watcher whose id the name
+    carries no longer exists (a name without an id stays). Every worker
+    writing into a stage holds the session lock of the watcher that asked
+    for it (``watcher.run_live`` passes it in every mode), and the session
+    starting this sweep holds that lock, so no orphaned worker still writes
+    into a stage it removes. *removed_message* is printed with ``{count}``.
+    """
+    removed = []
+    for path in own_folders(directory, kind):
+        if _stage_owner_alive(path.name, kind) or not is_leftover(path):
+            continue
+        shutil.rmtree(path)
+        removed.append(path)
+    if removed:
+        print(removed_message.format(count=len(removed)), flush=True)
+    return removed
 
 
 def _is_staged_file(entry: Path) -> bool:
@@ -750,24 +779,26 @@ def discard_stale_stages(directory: Path) -> list[Path]:
     Called when an English renderer starts. A stage's name carries the
     process id of the watcher that made it (``.english-edit-<pid>-...``), so
     another LiveHTML on the same build folder keeps its stage in progress:
-    a stage is stale only when that process no longer exists. A directory
-    is removed only if, besides, it is a real directory that holds nothing
-    but regular files with staged names; anything else is left in place.
+    a stage is stale only when that process no longer exists. A folder is
+    removed only if, besides, it holds nothing but regular files with
+    staged names; anything else is left in place (:func:`_discard_stages`).
     """
-    import shutil
+    return _discard_stages(directory, ENGLISH_STAGE_PREFIX,
+                           lambda path: all(_is_staged_file(entry) for entry in path.iterdir()),
+                           'MIHR English renderer removed {count} stale edit stage(s)')
 
-    removed = []
-    for path in sorted(Path(directory).glob(ENGLISH_STAGE_PREFIX + '*')):
-        is_real_directory = not path.is_symlink() and path.is_dir()
-        if not is_real_directory or _stage_owner_alive(path.name):
-            continue
-        entries = list(path.iterdir())
-        if all(_is_staged_file(entry) for entry in entries):
-            shutil.rmtree(path)
-            removed.append(path)
-    if removed:
-        print(f'MIHR English renderer removed {len(removed)} stale edit stage(s)', flush=True)
-    return removed
+
+def discard_abandoned_environment_stages(directory: Path) -> list[Path]:
+    """Remove the environment stages a killed watcher left in *directory*; the removed paths.
+
+    Called when a prewarmed renderer starts, before its worker. A stage's name
+    carries the process id of the watcher that made it
+    (``.prewarmed-environment-<pid>-...``); it is abandoned when that process
+    no longer exists (:func:`_discard_stages`). Its contents are the worker's
+    own environment files, so there is no content rule.
+    """
+    return _discard_stages(directory, ENVIRONMENT_STAGE_PREFIX, lambda path: True,
+                           'Prewarmed renderer removed {count} abandoned environment stage(s)')
 
 
 class EnglishRenderer:
@@ -825,7 +856,7 @@ class EnglishRenderer:
             self.ready = True
         request = {_Message.DOC: doc, _Message.PROOF: proof, _Message.OLD: _encode_capture(old),
                    _Message.NEW: _encode_capture(new), _Message.OLD_PUBLISHED: old_published}
-        with TemporaryDirectory(prefix=english_stage_prefix(), dir=self.doctree_dir) as stage:
+        with TemporaryDirectory(prefix=stage_prefix(ENGLISH_STAGE_PREFIX), dir=self.doctree_dir) as stage:
             try:
                 _send(self.socket, {**request, _Message.STAGE: stage})
                 return _receive(self.stream)[_Message.STATUS]

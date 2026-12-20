@@ -26,7 +26,7 @@ class ActualStaticTests(unittest.TestCase):
         self.values={c:{'language':c,'html_use_opensearch':'https://example.invalid/'+c} for c in ('en','vi')}
         self.config=SimpleNamespace(project_root=self.repo,sphinx_values=lambda code:dict(self.values[code]))
         self.calls=[]
-    def runner(self,repo,code,codes,physical,scratch,config):
+    def runner(self,repo,code,codes,physical,scratch,config,*,owner):
         self.calls.append(code)
         static=scratch/code/'_static';static.mkdir(parents=True)
         names=REQUIRED|{'opensearch.xml','base-stemmer.js'}|({'translations.js'} if code=='vi' else set())
@@ -92,7 +92,7 @@ class ActualStaticTests(unittest.TestCase):
             self.go(shared_readonly=True)
         self.assertFalse(canonical.exists())
     def test_english_failure_stops_foreign(self):
-        def bad(*args): raise RuntimeError('English failed')
+        def bad(*args, **kwargs): raise RuntimeError('English failed')
         with self.assertRaises(RuntimeError):
             prepare_actual(self.repo,['vi'],self.config,roots=self.roots,runner=bad)
         self.assertFalse((self.repo/ROOT/'vi').exists())
@@ -239,15 +239,17 @@ class ScratchConfigurationEquivalenceTests(unittest.TestCase):
         scratch = Path(tempfile.mkdtemp(prefix=assets.SCRATCH_PREFIX, dir=self.repo)).resolve()
         seen = {}
 
-        def run(argv, *, env, **kwargs):
+        def run(argv, *, env, pass_fds, **kwargs):
+            self.assertEqual(pass_fds, (owner,))   # the worker holds the scratch's owner lock
             path = Path(env[ENV_BUILD_CONFIG])
             self.assertTrue(path.is_relative_to(scratch), path)
             seen['raw'] = json.loads(path.read_text())
             seen['config'] = MultiLanguageBuildConfig.from_json(path)
             receipt = {k: 0 for k in assets.WorkerReceipt}
             return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(receipt), stderr='')
+        owner = 1023   # never opened: the patched run only checks that it is passed on
         with patch.object(assets.subprocess, 'run', run):
-            assets.run_native(self.repo, codes[-1], codes, {}, scratch, config)
+            assets.run_native(self.repo, codes[-1], codes, {}, scratch, config, owner=owner)
         return scratch, seen['raw'], seen['config']
 
     def assert_equivalent(self, caller, codes):

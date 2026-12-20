@@ -15,7 +15,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 from types import MappingProxyType
 from unittest.mock import patch
 
@@ -25,12 +24,13 @@ from resources.generated_assets import language_codes, validate_language
 from resources.images import atomic_copy, repository_of_tools, signature
 from resources.prepared_tree import (ACTUAL_MANIFEST, ACTUAL_GENERATED, ActualManifestKey,
     GeneratedStaticReport, PreparationReport, generated_names, native_stemmers, owned_generated, prepare,
-    managed_root, load_manifest, save_manifest, session)
+    managed_root, load_manifest, publication_scratch, save_manifest, session)
 from resources.static_assets import THEME_STATIC_SOURCE, package_roots
 from resources.resource_names import (
     DOCUMENTATION_OPTIONS_JS, JSON_INDENT, OPENSEARCH_PAGENAME, OPENSEARCH_XML, PYGMENTS_CSS, STATIC_DIR,
     TEMPLATE_NAME_SUFFIX, TRANSLATIONS_JS, split_languages,
 )
+from common.scratch import OwnedScratch, discard_abandoned_scratch
 from common.build_config import ConfigInput, MultiLanguageBuildConfig, SphinxSetting, project_layout
 from common.constants import (
     ENVIRONMENT_PICKLE,
@@ -199,10 +199,12 @@ def publish(out, generated, key, previous, comparison):
              ActualManifestKey.FILES: {}}
     save_manifest(manifest,previous,journal)
     writes=0
-    for name,source in generated.items():
-        p=dst/name
-        if not p.is_file() or sha(p)!=sha(source):
-            atomic_copy(source,p);writes+=1
+    # Staged outside _static: a killed copy must not leave an unowned file there.
+    with publication_scratch(out.parent) as staging:
+        for name,source in generated.items():
+            p=dst/name
+            if not p.is_file() or sha(p)!=sha(source):
+                atomic_copy(source,p,scratch=Path(staging));writes+=1
     for name in owned-generated.keys():
         p=dst/name
         if p.exists():
@@ -385,8 +387,13 @@ def worker(repo, scratch, code, physical_file):
                       'html_use_opensearch':app.config.html_use_opensearch}))
 
 
-def run_native(repo, code, codes, physical, scratch, config):
+def run_native(repo, code, codes, physical, scratch, config, *, owner):
     """Run the native worker for *code* in *scratch*; return its receipt.
+
+    The worker inherits *owner*, the descriptor holding *scratch*'s owner
+    lock (``common.scratch.OwnedScratch``): a worker orphaned by a killed
+    caller keeps the folder until it exits, so no sweep removes it while the
+    worker still writes there.
 
     The worker's configuration is *config* (resolved once by the caller)
     derived for the scratch root and *codes* with :data:`BUILD_LOCAL`: what
@@ -405,7 +412,8 @@ def run_native(repo, code, codes, physical, scratch, config):
     argv=[sys.executable,'-m',WORKER_MODULE,WORKER_FLAG,str(scratch),code,str(path)]
     env=config.child_environment(code);env[_NO_BYTECODE_ENV]=ENV_FLAG_ON
     env[_PYTHONPATH] = os.pathsep.join(filter(None, (str(repo / 'tools'), env.get(_PYTHONPATH))))
-    proc=subprocess.run(argv,cwd=repo,env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    proc=subprocess.run(argv,cwd=repo,env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                        pass_fds=(owner,))
     if proc.returncode:
         raise RuntimeError(f'Actual static worker failed for {code}:\n{proc.stdout}\n{proc.stderr}')
     if any(s in proc.stderr.lower() for s in IO_FAILURE_MARKERS):
@@ -430,7 +438,8 @@ def prepare_actual(repo,languages,config,*,roots=None,runner=run_native,refresh=
     :param config: the build configuration the caller resolved; gives each
         language's Sphinx values and, derived for the scratch root, the worker's.
     :param roots: package static roots; ``package_roots()`` when None.
-    :param runner: runs the native worker (``run_native``'s arguments) and returns its receipt.
+    :param runner: runs the native worker (``run_native``'s arguments, with the scratch's owner
+        descriptor as ``owner``, which every process writing the scratch must hold) and returns its receipt.
     :param refresh: regenerate even when the recorded cache key is still valid.
     :param shared_readonly: verify, never write, the shared resources.
     :param build_root: the managed build root; the default root when None.
@@ -466,10 +475,10 @@ def prepare_actual(repo,languages,config,*,roots=None,runner=run_native,refresh=
                     GeneratedStaticReport.FILES: len(previous[ActualManifestKey.FILES]),
                     GeneratedStaticReport.PHYSICAL_PATHS_SKIPPED: 0,
                     GeneratedStaticReport.REFERENCE: previous.get(ActualManifestKey.REFERENCE, {})}
-        scratch=tempfile.TemporaryDirectory(prefix=SCRATCH_PREFIX,dir=repo)
+        scratch=OwnedScratch(repo,SCRATCH_PREFIX)
         try:
-            work=Path(scratch.name).resolve()
-            result=runner(repo,code,codes,physical,work,config)
+            work=scratch.path.resolve()
+            result=runner(repo,code,codes,physical,work,config,owner=scratch.owner)
             generated=generated_inventory(work/code/STATIC_DIR,physical,required,code)
             comparison=check_reference(repo,code,generated)
             writes=publish(out,generated,key,previous,comparison)
@@ -482,6 +491,8 @@ def prepare_actual(repo,languages,config,*,roots=None,runner=run_native,refresh=
                                                    if k != GeneratedStaticReport.PHYSICAL_PATHS_SKIPPED}}
         finally:
             cleanup(scratch)
+    # The checkout is shared by every build root: a scratch is abandoned only when its owner lock is free.
+    discard_abandoned_scratch(repo,SCRATCH_PREFIX)
     report=prepare(repo,codes,roots=roots,after_language=after,stable_layout=True,
                    shared_readonly=shared_readonly, build_root=root)
     report[PreparationReport.SPHINX_BUILD_CALLS]=0

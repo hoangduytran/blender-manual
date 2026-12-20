@@ -13,12 +13,14 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from collections.abc import Collection, Iterable, Mapping
 from enum import StrEnum
 from typing import Any
-from resources.images import atomic_copy, atomic_json, inventory, is_unsafe_file_entry, set_link, signature
+from resources.images import (atomic_copy, atomic_json, discard_link_staging, inventory, is_unsafe_file_entry,
+                              set_link, signature)
 from resources.generated_assets import language_codes, GENERATED, is_marked_dir
 from resources.static_assets import (
     THEME_STATIC_SOURCE, collect, package_roots, validate_names, real_dir, reconcile, link_tree,
@@ -29,6 +31,7 @@ from resources.resource_names import (
     shared_manifest_filename, split_languages,
 )
 from common.build_config import project_layout
+from common.scratch import own_folders
 from common.constants import (
     DEFAULT_LANGUAGE, FILE_ENCODING, LOCALE_DIR, LOCK_FILE_MODE, RST_SOURCE_DIR, SHARED_ASSETS_DIRNAME,
 )
@@ -153,8 +156,36 @@ def reload_languages(report: Mapping[str, Any], codes: Collection[str], locale_r
     return languages
 
 
-def sync_shared(shared, sources, old):
-    """Only the English producer calls this. Never traverse shared symlinks."""
+def publication_scratch(root):
+    """A staging folder for copies into the managed *root*'s published trees.
+
+    Only a holder of the root's ``.lock`` taken exclusively may call this: an
+    interrupted copy then leaves its temporary file here, never in a published
+    tree, and :func:`discard_publications` removes it under the next exclusive
+    lock. The folder is in *root*, so publishing from it is a rename.
+    """
+    return TemporaryDirectory(dir=root, prefix=SHARED_PUBLICATION_PREFIX)
+
+
+def discard_publications(root):
+    """Remove the staging folders of killed publications from *root*; return them.
+
+    The caller holds the root's ``.lock`` exclusively, as every creator
+    (:func:`publication_scratch`) did for the folder's whole life, so none of
+    them is live. Only real directories of this user are removed.
+    """
+    removed = own_folders(root, SHARED_PUBLICATION_PREFIX)
+    for folder in removed:
+        shutil.rmtree(folder)
+    return removed
+
+
+def sync_shared(shared, sources, old, *, scratch):
+    """Only the English producer calls this. Never traverse shared symlinks.
+
+    Copies are staged in *scratch* (:func:`publication_scratch`), so a killed
+    copy never leaves an unmanaged file in *shared*.
+    """
     validate_names(sources)
     validate_names(old)
     real_dir(shared)
@@ -185,7 +216,7 @@ def sync_shared(shared, sources, old):
         else:
             if target.exists() and not target.is_file():
                 raise ValueError(f'Unexpected shared destination: {target}')
-            atomic_copy(src, target); copied += 1
+            atomic_copy(src, target, scratch=scratch); copied += 1
         new[name] = [sig, signature(target)]
     return new, dict(files=len(new), copied=copied, reused=reused, removed=removed)
 
@@ -395,6 +426,7 @@ def _refresh_shared(repo, root, codes, paths, source_root, kind):
         return None
     with lock(root / LOCK_FILENAME):
         managed_root(repo, root)
+        discard_publications(root)
         if shared.resolve() != shared or not shared.is_dir():
             return None
         manifest = root / shared_manifest_filename(kind)
@@ -439,7 +471,7 @@ def _refresh_shared(repo, root, codes, paths, source_root, kind):
         if updates:
             # An interrupted copy may leave scratch data, but never an unowned
             # file in the published tree. The stale receipt forces reconciliation.
-            with TemporaryDirectory(dir=root, prefix=SHARED_PUBLICATION_PREFIX) as scratch:
+            with publication_scratch(root) as scratch:
                 for name, (source, destination, source_signature) in updates.items():
                     atomic_copy(source, destination, scratch=Path(scratch))
                     if signature(source) != source_signature:
@@ -510,6 +542,7 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
     with lock(root/LOCK_FILENAME):
         if root.is_symlink() or not is_marked_dir(root, MARKER):
             raise ValueError('Resource marker changed')
+        discard_publications(root)
         layout = root / STABLE_LAYOUT
         if is_unsafe_file_entry(layout):
             raise ValueError('Invalid image layout marker')
@@ -537,12 +570,15 @@ def prepare(repo, languages, *, roots=None, after_language=None, stable_layout=F
             if shared_readonly:
                 stats = _verify_shared_files(shared_root/kind, common, old)
             else:
-                new, stats = sync_shared(shared_root/kind, common, old)
+                with publication_scratch(root) as scratch:
+                    new, stats = sync_shared(shared_root/kind, common, old, scratch=Path(scratch))
                 save_manifest(manifest,old,new)
             report[PreparationReport.SHARED][kind] = stats
         for code in (codes[1:] if shared_readonly else codes):
             out = root/code
             real_dir(out)
+            # A killed collapsed-link replacement stages in out/, which reconcile never visits.
+            discard_link_staging(out)
             links = 0
             direct = []
             owned = owned_generated(out)
