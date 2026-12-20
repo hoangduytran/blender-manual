@@ -29,6 +29,8 @@ os.environ['PYTHONPATH'] = os.pathsep.join(
 # Shared fixtures for the private MIHR repository tests (tests/mihr_fixture.py).
 pytest_plugins = ['mihr_fixture']
 
+import logging_isolation  # noqa: E402  (needs the tools path above)
+
 
 def _reset_sphinx_translations(base: Path) -> None:
     """Forget the translation state Sphinx and gettext keep for the whole process.
@@ -63,3 +65,11 @@ def _isolated_sphinx_translations(tmp_path_factory):
     _reset_sphinx_translations(base)
     yield
     _reset_sphinx_translations(base)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_logging_state():
+    """Run every test with the logging state the worker had before it (tests/logging_isolation.py, review V4)."""
+    saved = logging_isolation.snapshot()
+    yield
+    logging_isolation.restore(saved)

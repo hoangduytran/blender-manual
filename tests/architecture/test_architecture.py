@@ -68,6 +68,8 @@ i. Logging (CP8 C5, owner 2026-12-20 03:06):
    - Every module under tools/ with a ``__main__`` block is an entry point, a configuration exception, or a
      recorded :data:`LOGGING_MAIN_EXEMPTIONS` entry. ``multiprocessing.Process(target=...)`` targets are not
      discovered: they are recorded by hand (``_regex_worker``).
+   - A module an exemption covers obtains no logger, stdlib or Sphinx (``sphinx.util.logging.getLogger``): the
+     exemption holds only "while it obtains no logger" (review V5).
    - Code that runs inside Sphinx (the runtime import closure of ``conf``, its extensions included) obtains no
      stdlib logger: it uses ``sphinx.util.logging.getLogger``, so that Sphinx keeps its warnings, locations and
      ``-W`` (LR-1).
@@ -481,6 +483,9 @@ MAIN_BLOCK = '<main>'   # the module's ``if __name__ == '__main__':`` block
 _LOGGING_CONFIG_CALLS = {'basicConfig', 'dictConfig', 'fileConfig'}
 _LOGGING_MODULE_CALLS = _LOGGING_CONFIG_CALLS | {'disable'}   # module functions of logging / logging.config
 _ROOT_LOGGER_CHANGES = {'addHandler', 'removeHandler', 'setLevel'}   # on any stdlib logger
+_SPHINX_LOGGING = 'sphinx.util.logging'   # Sphinx's logging module: its getLogger obtains a logger too
+_SPHINX_UTIL = _SPHINX_LOGGING.rpartition('.')[0]
+
 _PROCESS = PERMANENT + 'while this function starts a process'
 _TOOLS = 'tools/'
 # module::function -> entry: the process entry points that configure logging. Each calls configure_process_logging
@@ -1278,16 +1283,31 @@ class _LoggingNames:
     - ``modules``: names of ``logging`` and ``logging.config`` (``import logging``, ``import logging.config as c``);
     - ``calls``: names bound by ``from logging(.config) import basicConfig|dictConfig|fileConfig|disable``;
     - ``get_logger``: names bound by ``from logging import getLogger``;
-    - ``loggers``: plain names assigned a stdlib logger anywhere in the module (``_l = logging.getLogger(...)``).
+    - ``loggers``: plain names assigned a stdlib logger anywhere in the module (``_l = logging.getLogger(...)``);
+    - ``sphinx_modules`` and ``sphinx_get_logger``: names bound to ``sphinx.util.logging`` (``from sphinx.util import
+      logging``, ``import sphinx.util.logging as x``) and to its ``getLogger``; ``sphinx_root`` is set when ``import
+      sphinx.util.logging`` binds ``sphinx``.
     """
 
     def __init__(self, tree: ast.Module):
         self.modules, self.calls, self.get_logger, self.loggers = set(), set(), set(), set()
+        self.sphinx_modules, self.sphinx_get_logger, self.sphinx_root = set(), set(), False
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name in ('logging', 'logging.config'):
                         self.modules.add(alias.asname or 'logging')
+                    elif alias.name == _SPHINX_LOGGING:
+                        if alias.asname:
+                            self.sphinx_modules.add(alias.asname)
+                        else:
+                            self.sphinx_root = True
+            elif isinstance(node, ast.ImportFrom) and not node.level and node.module in (_SPHINX_LOGGING, _SPHINX_UTIL):
+                for alias in node.names:
+                    if node.module == _SPHINX_LOGGING and alias.name == 'getLogger':
+                        self.sphinx_get_logger.add(alias.asname or alias.name)
+                    elif node.module == _SPHINX_UTIL and alias.name == 'logging':
+                        self.sphinx_modules.add(alias.asname or alias.name)
             elif isinstance(node, ast.ImportFrom) and node.module in ('logging', 'logging.config') and not node.level:
                 for alias in node.names:
                     bound = alias.asname or alias.name
@@ -1311,6 +1331,20 @@ class _LoggingNames:
     def is_get_logger(self, func: ast.expr) -> bool:
         return (isinstance(func, ast.Attribute) and func.attr == 'getLogger' and self.is_module(func.value)
                 or isinstance(func, ast.Name) and func.id in self.get_logger)
+
+    def is_sphinx_get_logger(self, func: ast.expr) -> bool:
+        """``sphinx.util.logging.getLogger``, through a name bound to it or to its module."""
+        if isinstance(func, ast.Name):
+            return func.id in self.sphinx_get_logger
+        if not (isinstance(func, ast.Attribute) and func.attr == 'getLogger'):
+            return False
+        owner = func.value
+        return (isinstance(owner, ast.Name) and owner.id in self.sphinx_modules
+                or self.sphinx_root and ast.unparse(owner) == _SPHINX_LOGGING)
+
+    def obtains_logger(self, func: ast.expr) -> bool:
+        """A stdlib or a Sphinx ``getLogger`` call target."""
+        return self.is_get_logger(func) or self.is_sphinx_get_logger(func)
 
     def is_logger(self, node: ast.expr) -> bool:
         """``logging.root``, a stdlib ``getLogger(...)`` call, or a name assigned one."""
@@ -1374,7 +1408,7 @@ def logging_sites(graph: Graph) -> dict[str, dict[str, list[int]]]:
     """Check i: ``module::scope`` -> lines of each configuration, owner function reference, ``initializer=`` use
     and stdlib logger."""
     sites: dict[str, dict[str, list[int]]] = {kind: defaultdict(list) for kind in (
-        'configure', 'called', 'initializer', 'config', 'stdlib_logger')}
+        'configure', 'called', 'initializer', 'config', 'stdlib_logger', 'exempt_logger')}
     sphinx_side = sphinx_side_modules(graph)
     for module, tree in graph.trees.items():
         names = _LoggingNames(tree)
@@ -1397,6 +1431,8 @@ def logging_sites(graph: Graph) -> dict[str, dict[str, list[int]]]:
             # The owner configures loggers (it runs at entry points only) and logs nothing itself.
             if names.is_get_logger(node.func) and module in sphinx_side and module != LOGGING_OWNER:
                 sites['stdlib_logger'][key].append(node.lineno)
+            if names.obtains_logger(node.func) and _exemption(module) is not None:
+                sites['exempt_logger'][key].append(node.lineno)
     return {kind: dict(found) for kind, found in sites.items()}
 
 
@@ -1500,6 +1536,10 @@ def logging_violations(graph: Graph) -> list[str]:
     problems += [f'Stdlib logger in {key}, lines {lines}: this module runs inside Sphinx; use '
                  'sphinx.util.logging.getLogger so that Sphinx keeps its warnings, locations and -W (LR-1)'
                  for key, lines in sorted(sites['stdlib_logger'].items())]
+    problems += [f'Logger obtained in {key}, lines {lines}: {_exemption(key.partition(_QUALIFIER)[0])} is exempt '
+                 'from configuring logging only while it obtains no logger (LOGGING_MAIN_EXEMPTIONS); record its '
+                 'entry point in LOGGING_ENTRY_POINTS instead'
+                 for key, lines in sorted(sites['exempt_logger'].items())]
     return (problems + entry_point_violations(graph, sites) + main_module_violations(graph)
             + _stale(LOGGING_CONFIG_EXCEPTIONS, sites['config'], 'LOGGING_CONFIG_EXCEPTIONS'))
 
@@ -1954,6 +1994,27 @@ class NegativeControls(unittest.TestCase):
         self.assertTrue(all(p.startswith('Stdlib logger in ') and 'LR-1' in p for p in problems), problems)
         self.assertEqual({'search.index_builder::<module>', 'ext.peertube::<module>'},
                          {p.split()[3].rstrip(',') for p in problems})
+
+    def test_i_an_exempted_module_that_obtains_a_logger_fails(self):
+        """Review V5: an exemption holds "while it obtains no logger", stdlib or Sphinx, in any import form."""
+        graph = self._tree({
+            'tools/utils_maintenance/planted_cli.py': 'import logging\n_log = logging.getLogger(__name__)\n'
+                                                      'if __name__ == "__main__":\n    _log.warning("x")\n',
+            'tools/check_source/planted_sphinx.py': 'from sphinx.util.logging import getLogger as get\n'
+                                                    '_log = get(__name__)\n',
+            'tools/reduced_manual/fixture.py': '+\ndef _planted():\n    from sphinx.util import logging as sl\n'
+                                               '    return sl.getLogger("x")\n',
+            'tools/check_source/planted_module.py': 'import sphinx.util.logging\n'
+                                                    '_log = sphinx.util.logging.getLogger(__name__)\n',
+            # Not exempt: a recorded entry point may obtain a logger.
+            'tools/resources/prepared_tree.py': '+\nimport logging as _planted_logging\n'
+                                                '_planted = _planted_logging.getLogger(__name__)\n'}, real=True)
+        problems = [p for p in logging_violations(graph) if p.startswith('Logger obtained in ')]
+        self.assertEqual(['check_source.planted_module::<module>', 'check_source.planted_sphinx::<module>',
+                          'reduced_manual.fixture::_planted', 'utils_maintenance.planted_cli::<module>'],
+                         [p.split()[3].rstrip(',') for p in problems], problems)
+        self.assertTrue(all('only while it obtains no logger' in p for p in problems), problems)
+        self.assertIn(': utils_maintenance is exempt', problems[3])
 
     def test_e_babel_po_io_outside_the_owner_fails(self):
         graph = self._tree({'tools/pkg/reader.py': 'from babel.messages.pofile import read_po\n',
