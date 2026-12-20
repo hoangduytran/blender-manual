@@ -1,0 +1,65 @@
+990e5614a5a93c79e82fcce1bca6e845baae5e12
+ 9:00  up 7 days, 22:27, 7 users, load averages: 8.38 14.55 13.65
+1613 tests collected in 1.37s
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 13%]
+.s..........................u..........uuuuu....u....................... [ 17%]
+........................................................................ [ 21%]
+........................................................................ [ 26%]
+........................................................................ [ 30%]
+........................................................................ [ 35%]
+......................................................uuuu..uuuuuuu....u [ 39%]
+uuuu.................................................................... [ 43%]
+........................................................................ [ 47%]
+........................................................................ [ 52%]
+........................................................................ [ 56%]
+.........................uuuu........................................... [ 60%]
+........................................................................ [ 65%]
+......................................uuu.uu..............uuu..u.uuuu.uu [ 68%]
+uuuu.............................uu..................................... [ 72%]
+........................................................................ [ 77%]
+.......s................................................................ [ 81%]
+........................................................................ [ 86%]
+........................................................................ [ 90%]
+........................................................................ [ 95%]
+........................................................................ [ 99%]
+.....                                                                    [100%]
+=============================== warnings summary ===============================
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/commitwt/tests/translations/test_mihr_english.py:323: DeprecationWarning: This process (pid=9371) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[page]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[index]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[find]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[environment]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/commitwt/tests/translations/test_mihr_english.py:376: DeprecationWarning: This process (pid=9371) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-environment]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-index]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-environment]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/commitwt/tests/translations/test_mihr_english_translated.py:244: DeprecationWarning: This process (pid=9371) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_markers.py: 10 warnings
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/commitwt/tests/conductor/marker_probe.py:162: RemovedInSphinx11Warning: 'tags' will become a required keyword argument for global_toctree_for_doc() in Sphinx 11.0.
+    tree = app.env.get_and_resolve_doctree(doc, app.builder)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/build_config/test_incremental_matrix.py:118: integration matrix runs real Sphinx builds (~5 min); set BLENDER_MANUAL_BUILD_TESTS=1 to enable
+SKIPPED [1] tests/translations/test_mihr_english_translated.py:235: A re-wrap keeps the words: the index is not replaced
+1611 passed, 2 skipped, 24 warnings, 48 subtests passed in 204.23s (0:03:24)
+exit 0
+ 9:03  up 7 days, 22:31, 7 users, load averages: 7.00 10.51 12.06

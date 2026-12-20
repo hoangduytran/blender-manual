@@ -1,0 +1,15 @@
+load: (33.69873046875, 23.8017578125, 24.3857421875)  python 3.14.10  worktree wt
+modules in graph: 131; ast.parse calls: 132; distinct sources parsed: 132
+files parsed more than once: 0 []
+ast.parse by check: {'build_graph': 132}
+Path.read_text by check: {'build_graph': 132, 'switches': 3} distinct files read: 132
+ast.walk calls by check: {'build_graph': 2769, 'missing': 17, 'private': 262, 'infrastructure': 262, 'switches': 131, 'retired_symbol': 524, 'logging': 655}
+AST nodes visited by check: {'build_graph': 22325, 'missing': 51, 'private': 461460, 'infrastructure': 461460, 'switches': 230730, 'retired_symbol': 922920, 'logging': 1153650} total 3252596
+nodes in all graph trees (one full walk): 230730
+
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/profile.py", line 4, in <module>
+    import ast, collections, cProfile, io, os, pstats, statistics, sys, time
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/cProfile.py", line 23, in <module>
+    run.__doc__ = _pyprofile.run.__doc__
+                  ^^^^^^^^^^^^^^
+AttributeError: module 'profile' has no attribute 'run' (consider renaming '/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/profile.py' since it has the same name as the standard library module named 'profile' and prevents importing that standard library module)

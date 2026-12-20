@@ -1,0 +1,6 @@
+('M1 nodes are the top-level statements only', 'KILLED', ['test_c_private_names', 'test_i_logging', 'test_b_resources_importing_the_launcher_again_fails', 'test_c_a_new_private_import_fails'], 16)
+('M2 module_reads memoised across graphs', 'KILLED', ['test_b_resources_importing_the_launcher_again_fails', 'test_c_a_new_private_import_fails', 'test_h_a_qualified_extension_symbol_read_through_a_flat_import_fails', 'test_h_a_qualified_retired_symbol_fails_only_for_its_module'], 4)
+('M3 no docstrings recorded', 'KILLED', ['test_d_f_a_second_durable_write_lock_and_git_runner_fail', 'test_h_history_in_strings_and_docstrings_is_not_a_symbol'], 2)
+("M4 one module's nodes reused for every module", 'KILLED', ['test_c_private_names', 'test_i_logging', 'test_b_resources_importing_the_launcher_again_fails', 'test_c_a_new_private_import_fails'], 17)
+ M tests/architecture/test_architecture.py
+

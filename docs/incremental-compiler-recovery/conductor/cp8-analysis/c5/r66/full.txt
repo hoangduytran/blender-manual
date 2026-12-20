@@ -1,0 +1,8 @@
+SKIPPED [1] tests/build_config/test_incremental_matrix.py:118: integration matrix runs real Sphinx builds (~5 min); set BLENDER_MANUAL_BUILD_TESTS=1 to enable
+SKIPPED [1] tests/translations/test_mihr_english_translated.py:235: A re-wrap keeps the words: the index is not replaced
+1611 passed, 2 skipped, 24 warnings, 48 subtests passed in 350.11s (0:05:50)
+1613 tests collected in 1.94s
+131 modules, 449 runtime module edges, 347 top-level
+runtime SCC (2): translations.compiler_receipt, translations.pending_invalidations
+runtime SCC (14): ext.i18n_shards, incremental_build.document_removals, incremental_build.tracked_documents, incremental_build.warm_start, livehtml.serving, resources.managed_sphinx_hook, search.index_builder, search.index_searcher, search.resident_index, translations.mihr_authoritative, translations.mihr_multi_proof, translations.mihr_multi_render, translations.render_acknowledgement, translations.smart_mo_compile
+private cross-module uses: 27 (22 distinct names)

@@ -1,0 +1,31 @@
+CP8 C5 R66-1: the architecture analysis walks each module once per run
+
+Auditor R66-1. The analysis behind test_runs_quickly took 2.0 s on a quiet machine against its 5.0 s
+limit, and failed under load (other suites at loads of 12-45 stretch it about 2.3 times). Each module was
+already parsed once, but the checks walked every module tree about 14 times per run (3.25 million node
+visits; one walk is 230 730): module_reads twice per call and called twice, _docstrings twice, check i
+four times, and the infrastructure, switch, retired-symbol and namespace checks once each.
+
+- Graph.nodes holds every node of each module in ast.walk order, filled by one walk in build_graph;
+  Graph.docstrings holds each module's docstring ids. The whole-module walks in the checks read them, except the small _bound_names walk over package __init__ modules (review N3).
+- module_reads is computed once per graph (Graph.reads), for checks c and h. A planted graph gets its own.
+- _docstrings and _LoggingNames take the node list. Sub-tree walks are unchanged.
+- No check's logic, allowlist or limit changes; TIME_LIMIT_SECONDS stays 5.0.
+
+Evidence: the whole architecture report is byte-identical to a57f6de0c's; every check's result and its raw
+records (module_reads 287, private_uses 27, infrastructure and logging sites, namespaces) are identical on
+the real tree; the 50 architecture tests pass, their planted violations included. Mutants killed: nodes
+of the top level only, module_reads memoised across graphs, no docstrings, one module's nodes for all.
+Time at a 5-minute load of 8: median 2.392 s -> 1.319 s (-44.8 %, n = 7, alternating).
+
+Introduced: Graph.nodes, Graph.docstrings, Graph.reads; _module_reads (the former body of module_reads).
+Superseded: the repeated ast.walk of whole module trees and the repeated module_reads.
+Removed: those walks (9 sites) and the second module_reads computation; no parallel path.
+Remains, and why: the L3b review's N1 (module-level logging.<level>() calls as configuration and getLogger
+  violations) and N2 (the check's undetectable forms in its docstring) change check i's logic, so they are a
+  separate architecture-check item; R66-1 changes no check's logic.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the 50 architecture tests pass unchanged.
+Unnecessary complexity or duplication: none; one walk replaces fourteen.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

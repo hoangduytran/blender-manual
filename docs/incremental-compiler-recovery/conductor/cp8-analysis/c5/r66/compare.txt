@@ -1,0 +1,20 @@
+cycles                 identical=True  size=0
+missing                identical=True  size=0
+layers                 identical=True  size=0
+private                identical=True  size=0
+infrastructure         identical=True  size=0
+po_io                  identical=True  size=0
+switches               identical=True  size=0
+retired                identical=True  size=0
+logging                identical=True  size=0
+module_reads           identical=True  size=287
+private_uses           identical=True  size=27
+infrastructure_sites   identical=True  size=3
+logging_sites          identical=True  size=6
+named_namespaces       identical=True  size=1
+ALL IDENTICAL: True
+load before: (7.9296875, 8.111328125, 13.03369140625)
+load after: (7.736328125, 8.05224609375, 12.869140625)
+base  median 2.392 s  min 2.145  max 2.763  n=7
+after median 1.319 s  min 1.085  max 1.607  n=7
+gain of medians: 44.8 %

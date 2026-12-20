@@ -1,0 +1,79 @@
+load: (33.33154296875, 24.05322265625, 24.46826171875)  python 3.14.10  worktree wt
+         66155147 function calls (64444653 primitive calls) in 23.249 seconds
+
+   Ordered by: cumulative time
+   List reduced from 292 to 35 due to restriction <35>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000   23.251   23.251 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/r66_profile.py:20(run_once)
+  3257216    2.094    0.000   12.815    0.000 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ast.py:386(walk)
+  8756350    5.425    0.000   11.741    0.000 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ast.py:280(iter_child_nodes)
+  3252596    1.467    0.000   10.242    0.000 {method 'extend' of 'collections.deque' objects}
+        1    0.000    0.000    7.203    7.203 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/r66_profile.py:17(<lambda>)
+        1    0.000    0.000    7.203    7.203 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1482(logging_violations)
+        1    0.316    0.316    5.874    5.874 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1372(logging_sites)
+        1    0.000    0.000    5.487    5.487 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1112(infrastructure_violations)
+        1    0.217    0.217    5.487    5.487 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1079(infrastructure_sites)
+        1    0.147    0.147    5.182    5.182 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1230(retired_symbol_violations)
+        2    0.469    0.234    4.600    2.300 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:931(module_reads)
+ 11486244    3.155    0.000    4.492    0.000 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ast.py:268(iter_fields)
+ 23150072    3.489    0.000    3.489    0.000 {built-in method builtins.isinstance}
+        1    0.000    0.000    2.328    2.328 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/r66_profile.py:13(<lambda>)
+        1    0.000    0.000    2.328    2.328 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:975(private_violations)
+        1    0.000    0.000    2.328    2.328 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:922(private_uses)
+      131    0.264    0.002    2.296    0.018 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1283(__init__)
+      262    0.201    0.001    2.123    0.008 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1069(_docstrings)
+     1922    0.002    0.000    2.006    0.001 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:983(_functions)
+        1    0.000    0.000    1.971    1.971 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/r66_profile.py:11(<lambda>)
+        1    0.426    0.426    1.971    1.971 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:697(build_graph)
+232942/1791    0.338    0.000    1.877    0.001 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1000(walk)
+   483176    0.228    0.000    1.514    0.000 {method 'extend' of 'list' objects}
+  7596533    1.409    0.000    1.409    0.000 {built-in method builtins.getattr}
+   230730    0.047    0.000    1.377    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1259(_scoped_nodes)
+1447360/230730    0.529    0.000    1.330    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1261(walk)
+        1    0.000    0.000    1.326    1.326 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1445(namespace_violations)
+        1    0.247    0.247    1.325    1.325 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1430(_named_namespaces)
+230725/131    0.336    0.000    1.250    0.010 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:718(visit)
+        1    0.000    0.000    1.072    1.072 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/r66_profile.py:15(<lambda>)
+        1    0.089    0.089    1.072    1.072 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1171(switch_violations)
+   224040    0.158    0.000    1.029    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1102(_own_nodes)
+     1791    0.211    0.000    1.025    0.001 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:989(direct_calls)
+   423039    0.140    0.000    0.725    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1108(<genexpr>)
+   230730    0.318    0.000    0.603    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1184(_names)
+
+
+
+         66155147 function calls (64444653 primitive calls) in 23.249 seconds
+
+   Ordered by: internal time
+   List reduced from 292 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+  8756350    5.425    0.000   11.741    0.000 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ast.py:280(iter_child_nodes)
+ 23150072    3.489    0.000    3.489    0.000 {built-in method builtins.isinstance}
+ 11486244    3.155    0.000    4.492    0.000 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ast.py:268(iter_fields)
+  3257216    2.094    0.000   12.815    0.000 /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/ast.py:386(walk)
+  3252596    1.467    0.000   10.242    0.000 {method 'extend' of 'collections.deque' objects}
+  7596533    1.409    0.000    1.409    0.000 {built-in method builtins.getattr}
+1447360/230730    0.529    0.000    1.330    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1261(walk)
+        2    0.469    0.234    4.600    2.300 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:931(module_reads)
+  3252596    0.458    0.000    0.458    0.000 {method 'popleft' of 'collections.deque' objects}
+        1    0.426    0.426    1.971    1.971 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:697(build_graph)
+232942/1791    0.338    0.000    1.877    0.001 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1000(walk)
+230725/131    0.336    0.000    1.250    0.010 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:718(visit)
+   230730    0.318    0.000    0.603    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1184(_names)
+        1    0.316    0.316    5.874    5.874 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1372(logging_sites)
+      131    0.264    0.002    2.296    0.018 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1283(__init__)
+        1    0.247    0.247    1.325    1.325 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1430(_named_namespaces)
+      132    0.230    0.002    0.230    0.002 {built-in method builtins.compile}
+   483176    0.228    0.000    1.514    0.000 {method 'extend' of 'list' objects}
+        1    0.217    0.217    5.487    5.487 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1079(infrastructure_sites)
+     1791    0.211    0.000    1.025    0.001 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:989(direct_calls)
+      262    0.201    0.001    2.123    0.008 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1069(_docstrings)
+   224040    0.158    0.000    1.029    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1102(_own_nodes)
+        1    0.147    0.147    5.182    5.182 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1230(retired_symbol_violations)
+   423039    0.140    0.000    0.725    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1108(<genexpr>)
+    80335    0.094    0.000    0.154    0.000 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/R66/wt/tests/architecture/test_architecture.py:1236(is_retired)
+
+
+
