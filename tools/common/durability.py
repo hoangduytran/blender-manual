@@ -62,8 +62,9 @@ _TRACE_FILE_MODE = 0o600
 # (``replace_file(mode=...)``); the default is the private 0o600 of ``mkstemp``.
 OPEN_FILE_MODE = 0o666
 _TEMPORARY_NAME_BYTES = 8
-# The random part of a :func:`_create_temporary` name: two hex digits per byte.
-_TEMPORARY_SUFFIX = f'[0-9a-f]{{{2 * _TEMPORARY_NAME_BYTES}}}'
+# The random part of a :func:`_create_temporary` name: two hex digits per byte. Public for
+# the owners that recognise their own staged names (serve_docs reload markers).
+TEMPORARY_SUFFIX = f'[0-9a-f]{{{2 * _TEMPORARY_NAME_BYTES}}}'
 
 
 class DurabilityPolicy(StrEnum):
@@ -278,7 +279,7 @@ def _create_temporary(directory: Path, prefix: str, mode: int) -> tuple[int, str
 
     Parameters:
         directory: the existing directory of the target.
-        prefix: the start of the name; :data:`_TEMPORARY_SUFFIX` matches the rest.
+        prefix: the start of the name; :data:`TEMPORARY_SUFFIX` matches the rest.
         mode: the creation mode, the umask applied.
 
     Returns:
@@ -298,7 +299,7 @@ def _create_temporary(directory: Path, prefix: str, mode: int) -> tuple[int, str
 
 def _remove_stale_temporaries(directory: Path, prefix: str) -> None:
     """Remove the files of *directory* named *prefix* plus a :func:`_create_temporary` suffix."""
-    stale = re.compile(re.escape(prefix) + _TEMPORARY_SUFFIX)
+    stale = re.compile(re.escape(prefix) + TEMPORARY_SUFFIX)
     with os.scandir(directory) as entries:
         for entry in entries:
             if stale.fullmatch(entry.name) and entry.is_file(follow_symlinks=False):

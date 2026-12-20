@@ -27,6 +27,7 @@ import mimetypes
 import os
 import re
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -72,7 +73,9 @@ from livehtml.http_names import (
 from livehtml.serving_trace import RequestKind, TraceEvent
 from livehtml.reload_response import (etag_matches, resource_token, send_revalidatable_status, send_revalidated,
                                       serve_revalidated_asset, shared_path)
+from common.durability import OPEN_FILE_MODE, TEMPORARY_SUFFIX, replace_file  # type: ignore[import-not-found]
 from common.process_logging import configure_process_logging  # type: ignore[import-not-found]
+from common.scratch import process_exists  # type: ignore[import-not-found]
 from common.utils import canonical_json  # type: ignore[import-not-found]
 
 _logger = _get_logger(__name__)
@@ -1340,6 +1343,13 @@ PORT_RELEASE_INTERVAL_SECONDS = 0.25
 STATE_FILENAME = ".serve_docs_opts"
 RELOAD_MARKER_PREFIX = ".serve_docs_reload."
 MARKER_ENCODING = "ascii"
+# A reload marker (RELOAD_MARKER_PREFIX + port) or its write staged by replace_file
+# (+ ".<pid of the writer>." + durability's TEMPORARY_SUFFIX): the names the stale-marker
+# sweep owns (CP8 C5 L3c, FS-1). ASCII digits only ([0-9], not \d).
+_RELOAD_MARKER_NAME = re.compile(re.escape(RELOAD_MARKER_PREFIX)
+                                 + r'[0-9]+(?:\.(?P<writer>[0-9]+)\.' + TEMPORARY_SUFFIX + ')?')
+# The largest process id: pid_t is a 32-bit signed int, and os.kill takes a C int.
+_PID_MAX = 2**31 - 1
 # Startup options dropped when the server re-executes itself in place.
 STARTUP_ONLY_OPTIONS = frozenset({"--restart", "--open"})
 # Worker threads: the CPU count less two, at least two.
@@ -1404,6 +1414,90 @@ def _reload_listener(marker: Path, port: int, listeners: list[int]) -> None:
     print(f"Requested server-only restart on port {port} (PID {pid}).")
 
 
+def _write_reload_marker(marker: Path) -> None:
+    """Publish this listener's PID in *marker* atomically, so a reader never sees a partial PID.
+
+    The write is staged under a name that carries this process's id, so a
+    write killed before its rename is recognised by :func:`discard_stale_reload_markers`.
+    It is the project's one atomic replacement, durable as by default: it runs once
+    per listener start or in-place restart, so no rename needs its own catalogue entry.
+    """
+    pid = os.getpid()
+    replace_file(marker, str(pid).encode(MARKER_ENCODING), mode=OPEN_FILE_MODE, prefix=f"{marker.name}.{pid}.")
+
+
+def _process_id(text: str) -> int | None:
+    """The process id *text* spells, or ``None``: ASCII digits only (no sign, space or
+    underscore, unlike ``int``), and in ``1.._PID_MAX`` (review-l3c1 R-1, R-2).
+
+    ``os.kill`` probes a process group for a negative id and every process for 0,
+    and raises ``OverflowError`` beyond a C int, so none of those proves a listener.
+    """
+    if not (text.isascii() and text.isdigit()):
+        return None
+    pid = int(text)
+    if 0 < pid <= _PID_MAX:
+        return pid
+    return None
+
+
+def discard_stale_reload_markers(directory: Path) -> list[Path]:
+    """Remove the reload markers in *directory* whose listener no longer runs; return them (CP8 C5 L3c, FS-1).
+
+    A listener killed with SIGKILL leaves its marker, and listeners on other
+    ports never replace it. Ownership: a regular file of this user named as a
+    marker or a staged marker write (``_RELOAD_MARKER_NAME``); a link or another
+    user's file stays. Liveness: the process the marker names (its content, or
+    the writer id in a staged name) no longer exists (``common.scratch.process_exists``,
+    ``True`` when that cannot be told). A marker whose content, or a staged name
+    whose writer field, is not a process id (:func:`_process_id`) stays and is
+    reported: no live writer leaves a partial one, so it is not ours to judge.
+    Liveness is a probe of this host's process table: a build directory shared
+    with listeners on another host or in another PID namespace is not supported
+    (the limitation of every ``process_exists`` owner; review-l3c1 R-7).
+
+    A marker replaced between its read and its removal (a new listener on that
+    port) is kept: the removal happens only while the name still holds the file
+    that was read. The window between that check and the unlink remains.
+    """
+    removed = []
+    for path in sorted(directory.glob(RELOAD_MARKER_PREFIX + "*")):
+        named = _RELOAD_MARKER_NAME.fullmatch(path.name)
+        if named is None:
+            continue
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            continue
+        if named["writer"] is not None:
+            owner = _process_id(named["writer"])
+        else:
+            try:
+                owner = _process_id(path.read_text(encoding=MARKER_ENCODING))
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError):
+                owner = None
+        if owner is None:
+            _logger.warning("Reload marker kept: no process id in %s", path)
+            continue
+        if process_exists(owner):
+            continue
+        try:
+            current = path.lstat()
+        except FileNotFoundError:
+            continue
+        if (current.st_ino, current.st_mtime_ns) != (info.st_ino, info.st_mtime_ns):
+            continue  # replaced since it was read
+        path.unlink(missing_ok=True)
+        removed.append(path)
+    if removed:
+        _logger.info("Removed %d stale reload marker(s) in %s", len(removed), directory)
+    return removed
+
+
 def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool, *, resident=False) -> None:
     """Advertise reload support only while a liveall HTTP listener is ready."""
     reload_supported = live and hasattr(signal, "SIGHUP")
@@ -1413,7 +1507,8 @@ def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool, *
     try:
         if reload_supported:
             previous_hup = signal.signal(signal.SIGHUP, _request_reload)
-            marker.write_text(str(os.getpid()), encoding=MARKER_ENCODING)
+            discard_stale_reload_markers(marker.parent)
+            _write_reload_marker(marker)
         while True:
             try:
                 server.serve_forever()
@@ -1423,7 +1518,7 @@ def _serve_until_stopped(server: ThreadedHTTPServer, marker: Path, live: bool, *
                     reload_requested = True
                     break
                 # Restart the serving loop without losing the committed view.
-                marker.write_text(str(os.getpid()), encoding=MARKER_ENCODING)
+                _write_reload_marker(marker)
     except KeyboardInterrupt:
         debug_log("\nShutting down.")
     finally:
