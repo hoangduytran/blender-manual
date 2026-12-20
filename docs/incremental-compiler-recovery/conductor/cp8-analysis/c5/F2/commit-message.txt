@@ -1,0 +1,27 @@
+CP8 C5 F2: a failed bind reaches serve_docs' own error path instead of an AttributeError
+
+ThreadedHTTPServer assigned its thread pool (and later its serving owner and
+DOM streams) after HTTPServer.__init__. A failed bind makes socketserver call
+server_close() from inside that constructor, and the override then raised
+AttributeError for the missing _pool. The AttributeError escaped main's
+"except OSError", so "Cannot bind to …" was never reported: the process died
+with a traceback. The order dates from 59931b4d1 (2026-06-20); cd46bfb0e and
+dfc780046 added the later attributes after the constructor too.
+
+The server's own state is now assigned before HTTPServer.__init__, so a
+failed bind takes main's OSError path: it reports and exits with
+ExitCode.FAILURE (1), as main intends. The exit status was 1 before as well,
+from the uncaught exception.
+
+Introduced: the ownership order in ThreadedHTTPServer.__init__;
+  tests/search/test_serve_docs_bind_failure.py (1 test).
+Superseded: the order that let server_close run before _pool existed.
+Removed: nothing else.
+Remains, and why: the report's level is DEBUG until logging L3e, which
+  makes it an ERROR and adds that assertion.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. Added: a real bind failure
+  (TEST-NET-1 address) exits 1 through main's report, with no traceback.
+Unnecessary complexity or duplication: none; no guard was added.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

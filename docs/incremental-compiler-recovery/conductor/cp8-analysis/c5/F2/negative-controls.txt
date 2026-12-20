@@ -1,0 +1,75 @@
+Negative control of CP8 C5 F2 in $S/cp8/logimpl/f2nc (0639a9e6f + L3/F2/patch.patch). Full pytest output kept.
+
+== NC1 the old order restored (_pool and dom_streams after super().__init__)
+1280c1280
+<         # Own state first: a failed bind makes socketserver call server_close() from super().__init__ (CP8 C5 F2).
+---
+>         super().__init__(server_address, RequestHandlerClass)
+1284d1283
+<         super().__init__(server_address, RequestHandlerClass)
+run: pytest tests/search/test_serve_docs_bind_failure.py
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_a_failed_bind_is_reported_by_main_and_exits_with_failure _________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3639/test_a_failed_bind_is_reported0')
+
+    @pytest.mark.skipif(not _bind_fails(UNASSIGNABLE_HOST), reason=f'{UNASSIGNABLE_HOST} is assignable on this host')
+    def test_a_failed_bind_is_reported_by_main_and_exits_with_failure(tmp_path):
+        with socket.socket() as probe:   # a port nothing listens on, so the lsof lookup finds no listener
+            probe.bind(('127.0.0.1', 0))
+            port = probe.getsockname()[1]
+        env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+        env['BF_VERBOSE'] = '1'   # shows main's report at any level
+        result = subprocess.run(
+            [sys.executable, str(TOOLS / 'serve_docs.py'), '--build-dir', str(tmp_path), '--langs', 'en',
+             '--port', str(port), '--host', UNASSIGNABLE_HOST, '--stage6-external-watch'],
+            capture_output=True, text=True, env=env, timeout=TIMEOUT_SECONDS, check=False)
+        assert result.returncode == EXIT_FAILURE, result.stderr
+>       assert 'AttributeError' not in result.stderr and 'Traceback' not in result.stderr, result.stderr
+E       AssertionError: 2026-12-20 10:10:41,433 DEBUG MainProcess[26275] sphinx.__main__: Missing build output for: en — run 'make build' first.
+E         Traceback (most recent call last):
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 457, in __init__
+E             self.server_bind()
+E             ~~~~~~~~~~~~~~~~^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/server.py", line 148, in server_bind
+E             socketserver.TCPServer.server_bind(self)
+E             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 478, in server_bind
+E             self.socket.bind(self.server_address)
+E             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+E         OSError: [Errno 49] Can't assign requested address
+E         
+E         During handling of the above exception, another exception occurred:
+E         
+E         Traceback (most recent call last):
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/f2nc/tools/serve_docs.py", line 1839, in <module>
+E             main()
+E             ~~~~^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/f2nc/tools/serve_docs.py", line 1743, in main
+E             server = ThreadedHTTPServer((args.host, args.port), DocsHandler,
+E                                         max_workers=workers, serving_owner=args.serving_owner)
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/f2nc/tools/serve_docs.py", line 1280, in __init__
+E             super().__init__(server_address, RequestHandlerClass)
+E             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 460, in __init__
+E             self.server_close()
+E             ~~~~~~~~~~~~~~~~~^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/f2nc/tools/serve_docs.py", line 1325, in server_close
+E             self._pool.shutdown(wait=True)
+E             ^^^^^^^^^^
+E         AttributeError: 'ThreadedHTTPServer' object has no attribute '_pool'
+E         
+E       assert ('AttributeError' not in "2026-12-20 ...te '_pool'\n"
+E         
+E         'AttributeError' is contained here:
+E           ^^^^^^^^^
+E           AttributeError: 'ThreadedHTTPServer' object has no attribute '_pool'
+E         ? ++++++++++++++)
+
+tests/search/test_serve_docs_bind_failure.py:44: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_bind_failure.py::test_a_failed_bind_is_reported_by_main_and_exits_with_failure
+1 failed in 1.45s
+
+Mutation reverted (f2nc equals f2).
