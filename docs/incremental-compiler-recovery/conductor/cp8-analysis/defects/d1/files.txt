@@ -1,0 +1,3 @@
+tests/architecture/test_architecture.py
+tests/translations/test_managed_sphinx_ui.py
+tools/translations/sphinx_ui.py

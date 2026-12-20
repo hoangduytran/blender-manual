@@ -1,0 +1,24 @@
+# C6-g control: what the project pyrightconfig.json changes (review C6g-S2)
+Tool: pyright 1.1.411 (/Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/pyright), Python 3.14.0.
+Tree: detached worktree at a074575c4 plus this patch. Run from the worktree root.
+Scope, both runs: include tools, build_files/extensions, tests, manual/conf.py; exclude **/__pycache__, **/.*,
+tools/git/sha1_to_rev.py; pythonVersion 3.14; typeCheckingMode basic; reportMissingModuleSource none.
+The control differs only by having no extraPaths (pyrightconfig.json temporarily rewritten without the key,
+then restored and checked with cmp).
+
+Command: pyright --outputjson   (under run_bounded.py, hard limit 580 s)
+Count:   generalDiagnostics with rule == reportMissingImports; summary.filesAnalyzed and errorCount.
+
+| Run | files | errors | reportMissingImports |
+|---|---|---|---|
+| control, no extraPaths | 282 | 1386 | 348 (tests 322, build_files 14, tools 7, manual 5) |
+| project config | 282 | 1258 | 1 |
+
+The one remaining: tests/translations/test_po_shortcuts.py:24 `import po_shortcuts`. It is a
+translations-internal module imported by its bare name with tools/translations put on sys.path by that test;
+adding tools/translations to extraPaths would make every translations module importable as a top-level name,
+which the package layout does not mean, so it stays as the one known residual.
+
+Reviewer's figure at b93a55a18 was 346 -> 1 over 281 files; a074575c4 adds tests/translations/test_render_proof_scratch.py
+(RC-2), and the three scripts the old folder excludes dropped are now analysed (282 files).
+Raw output: pyright-ctrl.json, pyright-proj.json (in S/cp8/deferred/c6g2).

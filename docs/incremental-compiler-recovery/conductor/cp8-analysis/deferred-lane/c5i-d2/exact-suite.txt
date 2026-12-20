@@ -1,0 +1,67 @@
+ca29bb1d13572a4e0d35f7ea08ed881dfa493c3a
+uncommitted paths: 0 (expected 0)
+14:06  up 8 days,  3:33, 7 users, load averages: 5.48 6.18 6.94
+1712 tests collected in 1.53s
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+.....s.........................uuuuu...............................uu... [ 16%]
+...............u.....u.................................................. [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 33%]
+...................................uuuu..uuuuuuu.....uuuuu.............. [ 36%]
+........................................................................ [ 40%]
+........................................................................ [ 44%]
+........................................................................ [ 49%]
+........................................................................ [ 53%]
+......................................uuuu.............................. [ 57%]
+........................................................................ [ 61%]
+........................................................................ [ 65%]
+.uuu..uuu.uu...u.uu.u.uu................................................ [ 68%]
+........................................................................ [ 73%]
+.........s.....................uu.....................uuu.uu............ [ 76%]
+........................................................................ [ 81%]
+........................................................................ [ 85%]
+........................................................................ [ 89%]
+........................................................................ [ 93%]
+........................................................................ [ 98%]
+..................................                                       [100%]
+=============================== warnings summary ===============================
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-environment]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-index]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-environment]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/commit-c5i-d2/tests/translations/test_mihr_english_translated.py:244: DeprecationWarning: This process (pid=43711) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_markers.py: 10 warnings
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/commit-c5i-d2/tests/conductor/marker_probe.py:162: RemovedInSphinx11Warning: 'tags' will become a required keyword argument for global_toctree_for_doc() in Sphinx 11.0.
+    tree = app.env.get_and_resolve_doctree(doc, app.builder)
+
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/commit-c5i-d2/tests/translations/test_mihr_english.py:324: DeprecationWarning: This process (pid=43712) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[page]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[index]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[find]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[environment]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/commit-c5i-d2/tests/translations/test_mihr_english.py:377: DeprecationWarning: This process (pid=43712) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/build_config/test_incremental_matrix.py:118: integration matrix runs real Sphinx builds (~5 min); set BLENDER_MANUAL_BUILD_TESTS=1 to enable
+SKIPPED [1] tests/translations/test_mihr_english_translated.py:235: A re-wrap keeps the words: the index is not replaced
+1710 passed, 2 skipped, 24 warnings, 50 subtests passed in 201.91s (0:03:21)
+exit 0
+14:09  up 8 days,  3:37, 7 users, load averages: 5.42 5.79 6.60

@@ -1,0 +1,49 @@
+CP8 D-2: bound the pool-backed Find search in time
+
+Without the resident index, serve_docs runs each /api/search in the shared
+multiprocessing pool of search.index_searcher. A regular expression that
+backtracks catastrophically held every pool worker with no limit; with
+serve_docs --host on a non-loopback address that is a remote denial of service.
+
+run_parallel_search now has one deadline for the whole search,
+REGEX_TIMEOUT_SECONDS (3 s, the resident index's existing bound) after it
+started. A batch not answered by then makes _stop_stalled_pool terminate the
+shared pool under the pool lock (only if it is still the shared pool), and
+TimeoutError is raised; serve_docs already reports any search exception as the
+request's error event, and the next search starts a new pool. A search that
+ends before every batch answered (its limit reached, an error, or its consumer
+closing it) waits in a finally for the outstanding batches until the same
+deadline and stops the pool if one still runs, so limit=1 cannot leave
+stalling workers behind. A limit below 1 starts no batch, as in the resident
+index. get_pool reads and creates the pool under the lock, so it never returns
+the None a stop leaves. Any other search running on a stopped pool fails at its
+own deadline instead of hanging: an accepted cost, pinned by a test. The bound
+has one owner: resident_index imports REGEX_TIMEOUT_SECONDS in place of its
+private _REGEX_TIMEOUT.
+
+Tests (tests/search/test_parallel_search_timeout.py): a catastrophic search
+times out and later searches work; a search sharing a stopped pool fails within
+the bound; a limit=1 search and a closed search leave no batch running; a limit
+below 1 starts no batch; the deadline bounds the whole search, not each batch; a
+late timeout leaves a replaced pool running. test_resident_index patches the
+renamed constant. Negative controls: no settling (2 failed), per-batch deadline
+(1 failed), no identity check (1 failed), no limit guard (1 failed), no time
+limit (hangs, process group killed after 60 s), _REGEX_TIMEOUT redefined
+(architecture failure).
+
+Introduced: index_searcher.REGEX_TIMEOUT_SECONDS, _stop_stalled_pool, _next_result,
+  _settle_outstanding; tests/search/test_parallel_search_timeout.py; the
+  RETIRED_SYMBOLS entry search.resident_index::_REGEX_TIMEOUT (floor 63 -> 64)
+Superseded: resident_index._REGEX_TIMEOUT (same value, now imported from the pool
+  owner); get_pool's double-checked read outside the lock
+Removed: resident_index._REGEX_TIMEOUT; the docstring line "Patterns run in the shared
+  pool without a time limit"; run_parallel_search's unreachable remaining <= 0 test
+Remains, and why: resident_index._RegexWorker keeps its own stop-and-rewarm (a dedicated
+  worker, not the pool); shutdown_pool stays the server-teardown stop
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; test_stalled_regex_worker_is_stopped_and_can_rewarm
+  is kept with its patch target renamed, and seven tests are added
+Unnecessary complexity or duplication: none; one bound for both Find paths, and one
+  helper (_next_result) for the main wait and the settling wait
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

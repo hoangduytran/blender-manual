@@ -1,0 +1,24 @@
+CP8 C6-c: index of the measurement and fault-injection harnesses. Documentation only.
+
+tests/conductor/README.md lists the 36 harnesses that pytest does not collect
+(tests/conductor/*.py and *.sh, and the root manual_*.py and
+benchmark_environment_git.py, 8,391 lines in all). For each one it gives the
+purpose, from the module docstring, the size, the LEDGER entries that name it,
+and the number of reviewer-pack scripts that call it. It states the rules:
+harnesses are not regression coverage on their own, their lines are counted separately from
+the pytest modules, and because evidence cites them by path they are not moved,
+renamed or changed in output, and a missing in-repo citation never justifies a
+deletion, and retirement goes through the code-retirement skill. It names the
+pytest modules that guard harnesses, the collected tests that import a harness
+(marker_probe and manual_warm_benchmark, marked "never retire"), and the tests
+that cite a harness's output contract.
+
+Introduced: tests/conductor/README.md
+Superseded: none
+Removed: none
+Remains, and why: all harnesses, unchanged (cited evidence)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes (no code or test changed)
+Unnecessary complexity or duplication: none
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

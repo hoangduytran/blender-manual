@@ -1,0 +1,23 @@
+## NC-A no settling of outstanding batches (D2-1)
+FAILED tests/search/test_parallel_search_timeout.py::test_a_search_that_reaches_its_limit_leaves_no_batch_running
+FAILED tests/search/test_parallel_search_timeout.py::test_a_closed_search_leaves_no_batch_running
+2 failed, 5 passed in 3.94s
+[run_bounded] exit 1
+## NC-B per-batch deadline (D2-3)
+FAILED tests/search/test_parallel_search_timeout.py::test_the_deadline_bounds_the_whole_search_not_each_batch
+1 failed, 6 passed in 9.00s
+[run_bounded] exit 1
+## NC-C no identity check (D2-3)
+FAILED tests/search/test_parallel_search_timeout.py::test_a_late_timeout_leaves_a_replaced_pool_running
+1 failed, 6 passed in 5.82s
+[run_bounded] exit 1
+## NC-F limit below 1 starts batches
+FAILED tests/search/test_parallel_search_timeout.py::test_no_batch_starts_for_a_limit_below_one
+1 failed, 6 passed in 5.79s
+[run_bounded] exit 1
+## NC-E no time limit (hang control, hard limit 60 s)
+[run_bounded] HUNG: killed process group after 60 s
+## NC-G _REGEX_TIMEOUT redefined in resident_index
+E   'Retired symbol _REGEX_TIMEOUT (tools/search/resident_index.py:559): it was retired; do not define or use it again'
+E       'Retired symbol _REGEX_TIMEOUT (tools/search/resident_index.py:559): it was retired; do not define or use it again'
+2 failed, 54 passed in 25.25s

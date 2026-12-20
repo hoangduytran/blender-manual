@@ -1,0 +1,32 @@
+CP8 C6-a: drop the redundant tools path inserts in eleven test modules
+
+tests/conftest.py already puts tools/ and build_files/extensions/ first on
+sys.path and PYTHONPATH for every pytest run, including a single file. Eleven
+uncrossed pytest modules repeated sys.path.insert(0, .../tools) at module level.
+The inserts are removed, together with the imports and ROOT constants they left
+unused, the blank lines they left inside import blocks, and the "# noqa: E402"
+comments that no longer suppress anything (pycodestyle E402 decides: the six
+still needed after a module-level statement are kept). Kept: inserts inside child-process code, the two modules that also run
+as __main__ scripts (test_resource_temporaries, test_gettext_identity_native),
+test_native_index_entries' function-local insert, the modules crossed by
+M2-M5 (C6-b), and the "# type: ignore[import-not-found]" comments (C6-g's
+Pyright configuration makes them unnecessary; they go with C6-b). The modules
+are pytest-only: the unittest TestCase modules now need conftest's path, as the
+retired unittest discover patterns already assumed.
+
+Collected node ids are unchanged for the 11 files (196, each file alone) and
+for the full suite (1703 at a074575c4); the 11 files pass (196 passed).
+Negative control: without tools in conftest's path, collection stops at conftest. Negative control: without tools in
+conftest's path, collection stops at conftest.
+
+Introduced: none
+Superseded: eleven module-level copies of conftest's tools path setup
+Removed: those inserts; the now-unused sys/Path imports and ROOT/_ROOT constants;
+  the dead "# noqa: E402" comments and the blank lines the inserts left
+Remains, and why: tests/conftest.py (owner); child-process path code; the two
+  __main__-runnable modules; crossed modules until their M-items land (C6-b)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; identical node ids per file and in the full suite
+Unnecessary complexity or duplication: duplication reduced; none added
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

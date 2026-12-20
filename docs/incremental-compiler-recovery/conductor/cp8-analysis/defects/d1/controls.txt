@@ -1,0 +1,15 @@
+## NC1 mtime reuse restored (base sphinx_ui.py)
+1 failed, 3 passed in 0.27s
+## NC2 always rewrite
+86:    if payload != previous:
+2 failed, 2 passed in 0.23s
+## NC3 retired name reintroduced
+E   AssertionError: Lists differ: [] != ['Retired symbol _source_changed_ns (tools[75 chars]ain']
+E   'Retired symbol _source_changed_ns (tools/translations/sphinx_ui.py:189): it was retired; do not define or use it again'
+E   + ['Retired symbol _source_changed_ns (tools/translations/sphinx_ui.py:189): it '
+E   +  'was retired; do not define or use it again'] : Retired symbol _source_changed_ns (tools/translations/sphinx_ui.py:189): it was retired; do not define or use it again
+## NC4 entry removed, floor 63
+E   "RETIRED_SYMBOLS has 62 entries, fewer than its floor 63: letting a retired symbol back needs the owner's approval"
+E   + ['RETIRED_SYMBOLS has 62 entries, fewer than its floor 63: letting a retired '
+E   +  "symbol back needs the owner's approval"] : RETIRED_SYMBOLS has 62 entries, fewer than its floor 63: letting a retired symbol back needs the owner's approval
+        """R37-1: removing an entry below the floor fails; so does an entry without its reason."""

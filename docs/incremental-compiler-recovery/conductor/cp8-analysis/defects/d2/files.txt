@@ -1,0 +1,5 @@
+tests/architecture/test_architecture.py
+tests/search/test_parallel_search_timeout.py
+tests/search/test_resident_index.py
+tools/search/index_searcher.py
+tools/search/resident_index.py

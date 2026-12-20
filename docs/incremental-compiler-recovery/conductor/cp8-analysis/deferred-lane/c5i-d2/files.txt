@@ -1,0 +1,2 @@
+tests/translations/test_po_io.py
+tools/translations/po_delta.py

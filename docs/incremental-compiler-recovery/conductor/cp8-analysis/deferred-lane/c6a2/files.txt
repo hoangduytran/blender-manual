@@ -1,0 +1,11 @@
+tests/build_config/test_client_config.py
+tests/repeatable/test_repeatable_serving.py
+tests/resources/test_client_configuration_publication.py
+tests/resources/test_managed_command.py
+tests/resources/test_prepared_tree.py
+tests/resources/test_sphinx_static_assets.py
+tests/test_common_scratch.py
+tests/translations/test_catalogue_capture.py
+tests/translations/test_durability.py
+tests/translations/test_mihr_rst_index.py
+tests/translations/test_old_compiler_pickles.py

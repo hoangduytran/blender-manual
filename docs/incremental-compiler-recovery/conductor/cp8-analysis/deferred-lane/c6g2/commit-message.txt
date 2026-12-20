@@ -1,0 +1,24 @@
+CP8 C6-g: a permanent Pyright configuration
+
+pyrightconfig.json gives Pyright the project's import roots (tools,
+build_files/extensions, and tests for the flat test helpers, as in
+tests/conftest.py). It also sets the checked trees, excludes only caches, dot-folders and
+tools/git/sha1_to_rev.py (a 463 KB data literal), and uses Python 3.14 and
+basic mode. Without it no project import resolved, so the
+pre-commit gate's "pyright where configured" never applied. pyproject.toml, the
+upstream autopep8 settings, is untouched. Over the whole include set the unresolved
+imports go from 348 without extraPaths to 1 (test_po_shortcuts imports
+po_shortcuts by its bare name). The baseline at a074575c4 is 282 files and
+1,258 basic-mode errors, recorded with the increment. Errors are fixed
+per module, following each module's crossing.
+
+Introduced: pyrightconfig.json
+Superseded: none (the 13 import-level "# pyright: ignore" comments become unnecessary;
+  they are removed with their crossed test files, C6-b)
+Removed: none
+Remains, and why: the existing type errors (baseline recorded; fixed per module)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes (no code or test changed)
+Unnecessary complexity or duplication: none
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

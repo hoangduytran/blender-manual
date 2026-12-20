@@ -1,0 +1,11 @@
+tests/build_config/test_client_config.py before=23 after=23
+tests/repeatable/test_repeatable_serving.py before=2 after=2
+tests/resources/test_client_configuration_publication.py before=20 after=20
+tests/resources/test_managed_command.py before=15 after=15
+tests/resources/test_prepared_tree.py before=20 after=20
+tests/resources/test_sphinx_static_assets.py before=21 after=21
+tests/test_common_scratch.py before=36 after=36
+tests/translations/test_catalogue_capture.py before=17 after=17
+tests/translations/test_durability.py before=32 after=32
+tests/translations/test_mihr_rst_index.py before=7 after=7
+tests/translations/test_old_compiler_pickles.py before=3 after=3

@@ -1,0 +1,32 @@
+CP8 C5i-d: po_delta reads the trusted message through Babel's public Catalog.get
+
+CatalogueState.inspect and .accept looked up the trusted message in Babel's
+private Catalog._messages, although Catalog.get(id, context) returns the same
+entry by the same key. Both reads now use Catalog.get. The replacement in
+accept stays a write to _messages, under the recorded §15 exception, with its
+reasons now beside it: Catalog.__setitem__ would merge into the existing message
+and keep its old msgstr, and delete then __setitem__ would change the catalogue
+order. The remaining private _key_for call carries the same exception note.
+
+Tests: test_a_change_inspected_before_a_newer_accepted_generation_is_refused
+(two saves against one generation: the second is refused by the baseline check
+and the catalogue keeps the first);
+test_a_stale_change_is_refused_when_its_generation_bytes_come_back (A->B->A
+through the same bytes object: the baseline matches again, and only the message
+check refuses the stale change). Negative controls: with the message check
+removed, the A->B->A test fails; looking up without the context fails three
+tests.
+
+Introduced: two tests in tests/translations/test_po_io.py; the §15 reasons beside the
+  write and beside _key_for
+Superseded: two private reads of Babel's Catalog._messages
+Removed: those reads
+Remains, and why: the _messages write in accept (no order-preserving public replacement;
+  §15 exception); _key_for (the key of duplicates and Change.key; no public equivalent);
+  CatalogueWithDuplicates' subclass internals
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; the existing test_po_io tests are unchanged
+  and two tests are added
+Unnecessary complexity or duplication: none
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

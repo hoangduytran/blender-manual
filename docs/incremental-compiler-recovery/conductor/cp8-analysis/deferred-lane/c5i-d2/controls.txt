@@ -1,0 +1,9 @@
+## M1 message clause -> False (baseline clause kept)
+FAILED tests/translations/test_po_io.py::test_a_stale_change_is_refused_when_its_generation_bytes_come_back
+1 failed, 13 passed in 0.24s
+## M2 accept get without context
+1
+FAILED tests/translations/test_po_io.py::test_an_edited_translation_is_one_bounded_change[2-msgstr "C\xe1\xbb\x99ng"-msgstr "Th\xc3\xaam v\xc3\xa0o"-key1-identity1]
+FAILED tests/translations/test_po_io.py::test_a_change_inspected_before_a_newer_accepted_generation_is_refused
+FAILED tests/translations/test_po_io.py::test_a_stale_change_is_refused_when_its_generation_bytes_come_back
+3 failed, 11 passed in 0.19s

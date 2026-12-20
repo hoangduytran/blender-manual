@@ -1,0 +1,32 @@
+CP8 D-1: the managed sphinx.mo follows the fuzzy setting
+
+translations.sphinx_ui._prepare reused the compiled Sphinx interface
+catalogue whenever its mtime was not older than sphinx.po's mtime and ctime.
+So a change of gettext_allow_fuzzy_translations alone kept a catalogue compiled
+under the other setting, and managed_ui_fingerprint (the "html" config value
+in conf.py) was computed from the stale bytes, so Sphinx did not rebuild.
+The PO is now compiled on every managed _init_i18n (indicative cost 0.34 ms for
+vi). The file is still replaced only when its bytes differ, so an unchanged
+catalogue and setting leave its inode and mtime as they are.
+
+Tests: test_fuzzy_setting_change_recompiles_the_interface_catalog (the toggle
+changes the MO and the fingerprint, and toggling back restores both);
+test_unchanged_interface_catalog_is_not_rewritten (same inode and mtime). The
+existing test no longer simulates a newer mtime. Negative controls: with the
+mtime reuse restored, the toggle test fails; with the bytes comparison removed,
+the no-rewrite tests fail; a redefined _source_changed_ns or a dropped
+RETIRED_SYMBOLS entry fails the architecture suite.
+
+Introduced: two regression tests in tests/translations/test_managed_sphinx_ui.py
+Superseded: the mtime-based reuse of .sphinx-ui/<lang>/LC_MESSAGES/sphinx.mo
+Removed: the reuse check in _prepare; the private helper _source_changed_ns (now
+  in RETIRED_SYMBOLS, floor 62 -> 63); the test's _source_version monkeypatch;
+  an unused pathlib import in the test
+Remains, and why: _source_version, the change-while-compiling guard; replace_file
+  with its bytes comparison (no rewrite of identical files)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes. The existing test is kept, with its
+  content-change and no-rewrite assertions, and two tests are added
+Unnecessary complexity or duplication: none; the change only removes code
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
