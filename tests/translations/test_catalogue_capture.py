@@ -7,6 +7,7 @@ import time
 import pytest
 
 from translations import catalogue_capture
+from translations.catalogue_capture import CaptureCount
 from translations.incremental_compiler import _read_source
 from translations.po_delta import Unsupported
 
@@ -21,12 +22,20 @@ def catalogue(tmp_path):
     return path
 
 
+def test_the_counts_keep_their_public_spellings():
+    """A future caller outside the tests reads counts() by plain key: its spellings are the public contract."""
+    counts = catalogue_capture.counts()
+    assert set(counts) == {'reads', 'reused'}
+    assert all(type(key) is str for key in counts)
+
+
 def test_the_compiler_reuses_the_snapshot_read_of_an_unchanged_catalogue(catalogue):
     before = catalogue_capture.counts()
     capture = catalogue_capture.read(catalogue)
     assert _read_source(catalogue) == (capture.data, list(capture.signature))
     after = catalogue_capture.counts()
-    assert after['reads'] - before['reads'] == 1 and after['reused'] - before['reused'] == 1
+    assert after[CaptureCount.READS] - before[CaptureCount.READS] == 1
+    assert after[CaptureCount.REUSED] - before[CaptureCount.REUSED] == 1
 
 
 def test_a_changed_catalogue_is_read_again_even_with_the_same_size_and_time(catalogue):
@@ -37,7 +46,7 @@ def test_a_changed_catalogue_is_read_again_even_with_the_same_size_and_time(cata
     before = catalogue_capture.counts()
     data, _ = _read_source(catalogue)
     assert data == b'msgid "a"\nmsgstr "c"\n'
-    assert catalogue_capture.counts()['reads'] - before['reads'] == 1
+    assert catalogue_capture.counts()[CaptureCount.READS] - before[CaptureCount.READS] == 1
 
 
 def test_a_linked_catalogue_is_refused(catalogue, tmp_path):
@@ -65,7 +74,7 @@ def test_a_capture_with_a_whole_second_time_inside_the_coarse_tick_is_read_again
     catalogue_capture.read(catalogue)
     before = catalogue_capture.counts()
     _read_source(catalogue)
-    assert catalogue_capture.counts()['reads'] - before['reads'] == 1
+    assert catalogue_capture.counts()[CaptureCount.READS] - before[CaptureCount.READS] == 1
 
 
 def test_an_old_whole_second_time_is_not_racy(catalogue):
@@ -75,7 +84,7 @@ def test_an_old_whole_second_time_is_not_racy(catalogue):
     catalogue_capture.read(catalogue)
     before = catalogue_capture.counts()
     _read_source(catalogue)
-    assert catalogue_capture.counts()['reused'] - before['reused'] == 1
+    assert catalogue_capture.counts()[CaptureCount.REUSED] - before[CaptureCount.REUSED] == 1
 
 
 @pytest.mark.parametrize('stamp, tick', [

@@ -13,7 +13,7 @@ persistence". Clauses as in c5i-abef/ln1-analysis.md:
 
 | Symbol | Use | Persistence |
 |---|---|---|
-| `CaptureCount` {READS='reads', REUSED='reused'} (`catalogue_capture.py:71`) | The keys of the public `counts()` result: `_COUNTS` is keyed by the members (:122, :155, :167) and `counts()` returns `{member.value: n}` (:172-174). Consumers by member: `tests/livehtml/test_language_renders.py:247,259,349,351`, `tests/translations/test_mihr_english.py:554,556`. Consumers by raw string: `tests/livehtml/test_watcher.py:443,446,462,465` (`counts()['reads']`) and `tests/translations/test_catalogue_capture.py:29,40,68,78` (`'reads'`, `'reused'`) | Not persisted: no writer, log line, receipt or JSON carries `counts()` (grep of tools/, build_files/, tests/) |
+| `CaptureCount` {READS='reads', REUSED='reused'} (`catalogue_capture.py:71`) | The keys of the public `counts()` result: `_COUNTS` is keyed by the members (:122, :155, :167) and `counts()` returns `{member.value: n}` (:172-174). Consumers by member: `tests/livehtml/test_language_renders.py:247,259,349,351`, `tests/translations/test_mihr_english.py:554,556`. Consumers by raw string until the C5i-c follow-up, which moves them to the members: `tests/livehtml/test_watcher.py:406,409,425,428` (after M4-b; `counts()['reads']`) and `tests/translations/test_catalogue_capture.py:29,40,68,78` (`'reads'`, `'reused'`). The plain spellings are then pinned once, by `test_the_counts_keep_their_public_spellings` | Not persisted: no writer, log line, receipt or JSON carries `counts()` (grep of tools/, build_files/, tests/) |
 
 **Decision: keep the enum, no change.**
 - [G-FAMILY]: `'reads'` and `'reused'` are one cohesive family, the key set of one result, and that guideline asks

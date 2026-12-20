@@ -403,10 +403,10 @@ class Stage6Tests(unittest.TestCase):
         coordinator = Coordinator(router, self.prepare, build, track_documents=True, source_inventory=inventory,
                                   initial_images=self.c.images)
         self._saved_page()
-        reads = catalogue_capture.counts()['reads']
+        reads = catalogue_capture.counts()[catalogue_capture.CaptureCount.READS]
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(coordinator.process({self.rst: {Change.modified}}))
-        self.assertEqual(catalogue_capture.counts()['reads'], reads + 1)
+        self.assertEqual(catalogue_capture.counts()[catalogue_capture.CaptureCount.READS], reads + 1)
         self.assertEqual(sorted(call.args[0] for call in build.call_args_list), ['en', 'fr', 'vi'])
         shared = {id(call.kwargs['captures']['index.rst']) for call in build.call_args_list}
         self.assertEqual(len(shared), 1)
@@ -422,10 +422,10 @@ class Stage6Tests(unittest.TestCase):
         build = Mock(return_value=None)
         coordinator = Coordinator(self.router, self.prepare, build, initial_images=self.c.images)
         self._saved_page()
-        reads = catalogue_capture.counts()['reads']
+        reads = catalogue_capture.counts()[catalogue_capture.CaptureCount.READS]
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(coordinator.process({self.rst}, modifications={self.rst}))
-        self.assertEqual(catalogue_capture.counts()['reads'], reads + 1)
+        self.assertEqual(catalogue_capture.counts()[catalogue_capture.CaptureCount.READS], reads + 1)
         captures = [call.kwargs['captures']['index.rst'] for call in build.call_args_list]
         self.assertEqual(len(captures), 2)
         self.assertIs(captures[0], captures[1])
