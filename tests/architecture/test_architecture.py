@@ -53,9 +53,16 @@ i. Logging (CP8 C5, owner 2026-12-20 03:06):
      ``logging.disable``, called through the module or imported by name, and ``setLevel``/``addHandler``/
      ``removeHandler`` on a stdlib logger: ``logging.root``, a stdlib ``getLogger(...)`` call, or a plain name
      assigned one in the same module.
-   - Not detectable here (review R2): a logger reached through an attribute (``self._log``), a parameter, a
-     container or another function's return value; ``getattr``/``importlib`` access to ``logging``; direct edits
-     of ``Logger.manager``, ``handlers`` lists or ``propagate``. The runtime tests (tests/test_logging_setup.py)
+   - The module-level functions ``logging.debug/info/warning/warn/error/exception/critical/log(...)`` (through
+     the module or imported by name) count as configuration, since they run ``basicConfig()`` when the root has no
+     handler, and as obtaining a stdlib logger, the root (L3b review N1).
+   - Not detectable here (reviews R2, L3b N2): a logger reached through an attribute (``self._log``), a parameter,
+     a container or another function's return value; ``getattr``/``importlib`` access to ``logging``; direct edits
+     of ``Logger.manager``, ``handlers`` lists or ``propagate``; ``logging.root`` used to log rather than to
+     configure; ``logging.Logger("x")`` and ``logging.getLoggerClass()("x")``; ``sphinx.util.logging`` reached
+     through ``from sphinx import util`` or ``import sphinx.util``; ``logging`` bound only by ``import
+     logging.handlers`` (its calls are not seen); and, as a false positive, a parameter or local that shadows a name
+     imported by ``from logging import info`` (LOG-CHK review N3). The runtime tests (tests/test_logging_setup.py)
      pin the behaviour; reviews cover the rest.
    - The project's logger namespaces (:data:`LOGGING_NAMESPACES_NAME`) are named once, in the owner, and equal the
      top-level packages and modules that the entry points import (plus ``__main__``), so that no project logger
@@ -72,7 +79,9 @@ i. Logging (CP8 C5, owner 2026-12-20 03:06):
      exemption holds only "while it obtains no logger" (review V5).
    - Code that runs inside Sphinx (the runtime import closure of ``conf``, its extensions included) obtains no
      stdlib logger: it uses ``sphinx.util.logging.getLogger``, so that Sphinx keeps its warnings, locations and
-     ``-W`` (LR-1).
+     ``-W`` (LR-1). Conversely, code outside that closure obtains no Sphinx logger: it runs in processes the owner
+     configures, and under a live Sphinx application its records would reach Sphinx's ``-W`` stream (L3d review
+     N1).
 
 Every baseline and exception entry is an :class:`Entry`: owner, retirement
 (the increment that removes it, or ``permanent: <condition>`` for a different
@@ -459,6 +468,9 @@ _SPHINX_SIDE_HEADS = {'ext', 'conf'}   # extensions and conf log through sphinx.
 MAIN_BLOCK = '<main>'   # the module's ``if __name__ == '__main__':`` block
 _LOGGING_CONFIG_CALLS = {'basicConfig', 'dictConfig', 'fileConfig'}
 _LOGGING_MODULE_CALLS = _LOGGING_CONFIG_CALLS | {'disable'}   # module functions of logging / logging.config
+# logging's module-level level functions: they log through the root logger and run basicConfig() when it has no
+# handler, so each is a configuration and obtains a logger (L3b review N1).
+_LOGGING_ROOT_CALLS = {'debug', 'info', 'warning', 'warn', 'error', 'exception', 'critical', 'log'}
 _ROOT_LOGGER_CHANGES = {'addHandler', 'removeHandler', 'setLevel'}   # on any stdlib logger
 _SPHINX_LOGGING = 'sphinx.util.logging'   # Sphinx's logging module: its getLogger obtains a logger too
 _SPHINX_UTIL = _SPHINX_LOGGING.rpartition('.')[0]
@@ -1272,6 +1284,7 @@ class _LoggingNames:
     - ``modules``: names of ``logging`` and ``logging.config`` (``import logging``, ``import logging.config as c``);
     - ``calls``: names bound by ``from logging(.config) import basicConfig|dictConfig|fileConfig|disable``;
     - ``get_logger``: names bound by ``from logging import getLogger``;
+    - ``root_calls``: names bound by ``from logging import info`` (any of :data:`_LOGGING_ROOT_CALLS`);
     - ``loggers``: plain names assigned a stdlib logger anywhere in the module (``_l = logging.getLogger(...)``);
     - ``sphinx_modules`` and ``sphinx_get_logger``: names bound to ``sphinx.util.logging`` (``from sphinx.util import
       logging``, ``import sphinx.util.logging as x``) and to its ``getLogger``; ``sphinx_root`` is set when ``import
@@ -1279,7 +1292,7 @@ class _LoggingNames:
     """
 
     def __init__(self, nodes: list[ast.AST]):
-        self.modules, self.calls, self.get_logger, self.loggers = set(), set(), set(), set()
+        self.modules, self.calls, self.get_logger, self.loggers, self.root_calls = set(), set(), set(), set(), set()
         self.sphinx_modules, self.sphinx_get_logger, self.sphinx_root = set(), set(), False
         for node in nodes:
             if isinstance(node, ast.Import):
@@ -1304,6 +1317,8 @@ class _LoggingNames:
                         self.calls.add(bound)
                     elif alias.name == 'getLogger':
                         self.get_logger.add(bound)
+                    elif alias.name in _LOGGING_ROOT_CALLS and node.module == 'logging':
+                        self.root_calls.add(bound)
                     elif alias.name == 'config':
                         self.modules.add(bound)
         for node in nodes:
@@ -1341,9 +1356,20 @@ class _LoggingNames:
                 or isinstance(node, ast.Call) and self.is_get_logger(node.func)
                 or isinstance(node, ast.Name) and node.id in self.loggers)
 
-    def is_config(self, call: ast.Call) -> bool:
-        """A logging configuration call: a module function, or a handler or level change on a stdlib logger."""
+    def is_root_call(self, call: ast.Call) -> bool:
+        """``logging.info(...)`` and its siblings, through the module or a name imported from it."""
         func = call.func
+        if isinstance(func, ast.Name):
+            return func.id in self.root_calls
+        return (isinstance(func, ast.Attribute) and func.attr in _LOGGING_ROOT_CALLS
+                and isinstance(func.value, ast.Name) and func.value.id in self.modules)
+
+    def is_config(self, call: ast.Call) -> bool:
+        """A logging configuration call: a module function (a root call too: its implicit ``basicConfig()``), or a
+        handler or level change on a stdlib logger."""
+        func = call.func
+        if self.is_root_call(call):
+            return True
         if isinstance(func, ast.Name):
             return func.id in self.calls
         return isinstance(func, ast.Attribute) and (
@@ -1394,10 +1420,10 @@ def _calls_configure(statement: ast.stmt | None) -> bool:
 
 
 def logging_sites(graph: Graph) -> dict[str, dict[str, list[int]]]:
-    """Check i: ``module::scope`` -> lines of each configuration, owner function reference, ``initializer=`` use
-    and stdlib logger."""
+    """Check i: ``module::scope`` -> lines of each configuration, owner function reference, ``initializer=`` use,
+    stdlib logger on the Sphinx side, Sphinx logger outside it, and logger in an exempt module."""
     sites: dict[str, dict[str, list[int]]] = {kind: defaultdict(list) for kind in (
-        'configure', 'called', 'initializer', 'config', 'stdlib_logger', 'exempt_logger')}
+        'configure', 'called', 'initializer', 'config', 'stdlib_logger', 'sphinx_logger', 'exempt_logger')}
     sphinx_side = sphinx_side_modules(graph)
     for module, tree in graph.trees.items():
         nodes = graph.nodes[module]
@@ -1418,10 +1444,14 @@ def logging_sites(graph: Graph) -> dict[str, dict[str, list[int]]]:
                 continue
             if names.is_config(node):
                 sites['config'][key].append(node.lineno)
+            stdlib = names.is_get_logger(node.func) or names.is_root_call(node)
             # The owner configures loggers (it runs at entry points only) and logs nothing itself.
-            if names.is_get_logger(node.func) and module in sphinx_side and module != LOGGING_OWNER:
+            if stdlib and module in sphinx_side and module != LOGGING_OWNER:
                 sites['stdlib_logger'][key].append(node.lineno)
-            if names.obtains_logger(node.func) and _exemption(module) is not None:
+            exempt = _exemption(module) is not None
+            if names.is_sphinx_get_logger(node.func) and module not in sphinx_side and not exempt:
+                sites['sphinx_logger'][key].append(node.lineno)
+            if (stdlib or names.obtains_logger(node.func)) and exempt:
                 sites['exempt_logger'][key].append(node.lineno)
     return {kind: dict(found) for kind, found in sites.items()}
 
@@ -1508,7 +1538,8 @@ def entry_point_violations(graph: Graph, sites: dict[str, dict[str, list[int]]])
 
 def logging_violations(graph: Graph) -> list[str]:
     """Check i: configuration only in the owner and at entry points, never at import; every entry point configures
-    first; every __main__ module is covered; the Sphinx logger in Sphinx; the namespaces named once, in the owner."""
+    first; every __main__ module is covered; the Sphinx logger in Sphinx and only there; the namespaces named once, in
+    the owner."""
     sites = logging_sites(graph)
     problems = namespace_violations(graph)
     for key, lines in sorted(sites['config'].items()):
@@ -1526,6 +1557,9 @@ def logging_violations(graph: Graph) -> list[str]:
     problems += [f'Stdlib logger in {key}, lines {lines}: this module runs inside Sphinx; use '
                  'sphinx.util.logging.getLogger so that Sphinx keeps its warnings, locations and -W (LR-1)'
                  for key, lines in sorted(sites['stdlib_logger'].items())]
+    problems += [f'Sphinx logger in {key}, lines {lines}: this module runs outside Sphinx (not in the import closure '
+                 'of conf); use logging.getLogger(__name__), so that its records stay off Sphinx\'s -W stream (LR-1)'
+                 for key, lines in sorted(sites['sphinx_logger'].items())]
     problems += [f'Logger obtained in {key}, lines {lines}: {_exemption(key.partition(_QUALIFIER)[0])} is exempt '
                  'from configuring logging only while it obtains no logger (LOGGING_MAIN_EXEMPTIONS); record its '
                  'entry point in LOGGING_ENTRY_POINTS instead'
@@ -1990,6 +2024,95 @@ class NegativeControls(unittest.TestCase):
         self.assertTrue(all(p.startswith('Stdlib logger in ') and 'LR-1' in p for p in problems), problems)
         self.assertEqual({'search.index_builder::<module>', 'ext.peertube::<module>'},
                          {p.split()[3].rstrip(',') for p in problems})
+
+    def test_i_module_level_logging_calls_configure_and_obtain_the_root_logger(self):
+        """L3b review N1: logging.info(...) and its siblings run basicConfig() when the root has no handler."""
+        graph = self._tree({
+            'tools/pkg/rooted.py': ('import logging\n'
+                                    'from logging import warning as warn_root\n'
+                                    'logging.info("x")\n'                       # 3: import time
+                                    'def helper(log):\n'
+                                    '    warn_root("x")\n'                      # 5: outside the owner
+                                    '    logging.log(20, "x")\n'                # 6
+                                    '    log.info("x")\n'                       # a logger parameter: not counted
+                                    '    logging.getLogger("pkg").info("x")\n'),  # a named logger: not counted
+            'tools/search/index_builder.py': '+\ndef _planted():\n    import logging as std\n    std.error("x")\n',
+            'tools/utils_maintenance/planted_cli.py': 'import logging\nif __name__ == "__main__":\n'
+                                                      '    logging.warning("x")\n'}, real=True)
+        problems = logging_violations(graph)
+        rooted = [p for p in problems if 'pkg.rooted' in p]
+        self.assertEqual(2, len(rooted), rooted)
+        self.assertIn('at import time in pkg.rooted::<module>, lines [3]', rooted[0])
+        self.assertIn('outside common.process_logging in pkg.rooted::helper, lines [5, 6]', rooted[1])
+        builder = [p for p in problems if 'search.index_builder' in p]
+        self.assertEqual(2, len(builder), builder)   # a configuration outside the owner, and a stdlib logger
+        self.assertTrue(builder[0].startswith('Logging configured outside common.process_logging in '
+                                              'search.index_builder::_planted'), builder)
+        self.assertTrue(builder[1].startswith('Stdlib logger in search.index_builder::_planted, lines ['), builder)
+        exempt = [p for p in problems if 'utils_maintenance.planted_cli' in p]
+        self.assertEqual(['Logger obtained in utils_maintenance.planted_cli::<main>'],
+                         [p.split(', lines')[0] for p in exempt if p.startswith('Logger obtained')], exempt)
+
+    def test_i_a_sphinx_logger_outside_sphinx_fails(self):
+        """L3d review N1, the converse of LR-1: serve_docs and the renderer use logging.getLogger."""
+        graph = self._tree({
+            'tools/serve_docs.py': '+\nfrom sphinx.util.logging import getLogger as _planted_get\n'
+                                   '_planted = _planted_get(__name__)\n',
+            'tools/translations/prewarmed_sphinx.py': '+\ndef _planted():\n    from sphinx.util import logging as sl\n'
+                                                      '    return sl.getLogger(__name__)\n',
+            'tools/search/index_loader.py': '+\nfrom sphinx.util import logging as _planted_sl\n'
+                                            '_planted = _planted_sl.getLogger(__name__)\n',   # Sphinx side: allowed
+            'tools/check_source/planted_sphinx.py': 'from sphinx.util.logging import getLogger as get\n'
+                                                    '_log = get(__name__)\n'}, real=True)    # exempt: V5 only
+        problems = logging_violations(graph)
+        sphinx = [p for p in problems if p.startswith('Sphinx logger in ')]
+        self.assertEqual(['serve_docs::<module>', 'translations.prewarmed_sphinx::_planted'],
+                         [p.split()[3].rstrip(',') for p in sphinx], problems)
+        self.assertTrue(all('runs outside Sphinx' in p for p in sphinx), sphinx)
+        self.assertEqual(['Logger obtained in check_source.planted_sphinx::<module>'],
+                         [p.split(', lines')[0] for p in problems if 'check_source.planted_sphinx' in p])
+
+    def test_i_every_module_level_logging_function_is_a_root_call(self):
+        """LOG-CHK review N1: each name of _LOGGING_ROOT_CALLS, through the module, configures."""
+        calls = ''.join(f'    logging.{name}({"20, " if name == "log" else ""}"x")\n'
+                        for name in sorted(_LOGGING_ROOT_CALLS))
+        graph = self._tree({'tools/pkg/levels.py': 'import logging\ndef helper():\n' + calls}, real=True)
+        self.assertEqual({'debug', 'info', 'warning', 'warn', 'error', 'exception', 'critical', 'log'},
+                         _LOGGING_ROOT_CALLS)
+        problems = [p for p in logging_violations(graph) if 'pkg.levels' in p]
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn(f'pkg.levels::helper, lines {list(range(3, 3 + len(_LOGGING_ROOT_CALLS)))}', problems[0])
+
+    def test_i_a_logging_import_late_and_deep_in_a_module_is_found(self):
+        """LOG-CHK review N2: the import pass reads every node of the module, not a prefix of the walk."""
+        earlier = ''.join(f'value_{n} = [{n}, ({n}, {{"k": {n}}})]\n' for n in range(40))
+        graph = self._tree({'tools/pkg/late_import.py': (
+            earlier +
+            'def outer():\n'
+            '    class Holder:\n'
+            '        def method(self):\n'
+            '            import logging as late_logging\n'
+            '            late_logging.info("x")\n'   # a root call: found only through the import
+            '    return Holder\n')}, real=True)
+        problems = [p for p in logging_violations(graph) if 'pkg.late_import' in p]
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn(f'lines [{len(earlier.splitlines()) + 5}]', problems[0])
+
+    def test_i_a_logger_assigned_late_and_deep_in_a_module_is_found(self):
+        """R66 review N2: the assignment pass reads every node of the module, not a prefix of the walk."""
+        earlier = ''.join(f'value_{n} = [{n}, ({n}, {{"k": {n}}})]\n' for n in range(40))
+        graph = self._tree({'tools/pkg/late.py': (
+            'import logging\n' + earlier +
+            'def outer():\n'
+            '    class Holder:\n'
+            '        def method(self):\n'
+            '            _late = logging.getLogger("pkg.late")\n'
+            '            _late.addHandler(logging.NullHandler())\n'
+            '    return Holder\n')}, real=True)
+        problems = [p for p in logging_violations(graph) if 'pkg.late' in p]
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn('outside common.process_logging in pkg.late::', problems[0])
+        self.assertIn(f'lines [{len(earlier.splitlines()) + 6}]', problems[0])
 
     def test_i_an_exempted_module_that_obtains_a_logger_fails(self):
         """Review V5: an exemption holds "while it obtains no logger", stdlib or Sphinx, in any import form."""
