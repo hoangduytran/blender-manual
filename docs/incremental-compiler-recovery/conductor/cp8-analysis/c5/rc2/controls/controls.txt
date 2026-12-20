@@ -1,0 +1,6 @@
+N1 TemporaryDirectory back (no owner): KILLED (1 failed, 2 passed in 0.76s)
+N2 no sweep before the render: KILLED (1 failed, 2 passed in 1.23s)
+N3 sweep on every call (no cache): KILLED (1 failed, 2 passed in 1.22s)
+N4 sweep ignores the owner lock: KILLED (2 failed, 1 passed in 1.22s)
+N5 owner lock released at creation: KILLED (1 failed, 2 passed in 1.20s)
+restored: True

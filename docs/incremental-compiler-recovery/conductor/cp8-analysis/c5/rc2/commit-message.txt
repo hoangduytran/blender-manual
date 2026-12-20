@@ -1,0 +1,29 @@
+CP8 RC-2: a killed render's proof folder is removed by the next process (owned scratch)
+
+run_sphinx made each translated render's proof folder with TemporaryDirectory in the system temporary
+directory. A render killed mid-way (kill matrices, partition interrupts, a watcher stopped with SIGKILL)
+never ran the cleanup, and nothing removed the folder later: 193 manual-render-proof-* folders had
+accumulated since 2026-12-18, the newest from current code.
+
+The proof folder is now a common.scratch.OwnedScratch folder (the L3 owner rule): its creator holds the
+owner lock for the folder's life. Before its first translated render, a process removes the proof folders
+whose owner lock nobody holds (discard_abandoned_render_proofs, cached: a watcher renders on every save,
+and listing a crowded temporary directory must not land on each one). Folders without an owner file,
+written before this change, are never swept; they go through the reversible quarantine.
+
+Only the creating process reads the proofs and acknowledges. A sweep after it died can only fail a
+surviving child's proof write; nothing is acknowledged and the generation stays pending.
+
+Tests: tests/translations/test_render_proof_scratch.py (owned and locked during the render, removed after;
+a SIGKILLed owner's folder removed by the next render, a live owner's and a legacy folder kept; one sweep
+per process), each with a negative control (5 killed).
+
+Introduced: discard_abandoned_render_proofs (cached once per process) and RENDER_PROOF_PREFIX in render_acknowledgement; the proof folder is an OwnedScratch.
+Superseded: the TemporaryDirectory proof folder.
+Removed: the TemporaryDirectory use in run_sphinx.
+Remains, and why: 193 legacy proof folders and 12 legacy view folders without an owner file go through the 04:05 reversible quarantine, not the sweep.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: all render_acknowledgement tests unchanged and passing; 3 new tests with 5 negative controls. Independent review: ACCEPT (review-rc2.md).
+Unnecessary complexity or duplication: none; reuses common.scratch's owner and sweeper, no new lock or rule.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

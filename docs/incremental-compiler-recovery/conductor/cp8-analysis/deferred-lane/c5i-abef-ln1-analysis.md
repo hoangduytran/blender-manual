@@ -1,0 +1,20 @@
+# C5i-a, C5i-b, C5i-e, C5i-f: LN-1 analysis (read-only), base b93a55a18 (origin after M1)
+
+Clauses cited:
+- [G-ENUM] `.cursor/skills/development-guidelines/SKILL.md` §5: "Use enums for closed sets of states/options; never compare against raw literals."
+- [G-EXC] `.cursor/rules/development-discipline.mdc`: "Excessive enums | No enum for unrelated constants".
+- [G-MEMBER] `coding_efficiency.md`, "Enum Members Are the Constants": an enum member is the canonical constant; do not add module-level aliases.
+- [G-FAMILY] `coding_efficiency.md`, "Group Cohesive String Constant Families Into a Domain Enum".
+- [OWNER-06:02] C5 "enums only for closed vocabularies, state machines, protocols, persisted schemas; plain constants otherwise".
+- [OWNER-13:25] C5j Option 1, "consolidate responsibilities, not names".
+- [LN-1] An enum that defines a closed set used for validation, dispatch or a persisted spelling stays an enum.
+
+| Item | Symbol (file) | Use | ext.shared_assets check | Decision | Clause |
+|---|---|---|---|---|---|
+| C5i-a | `LogMethod` {INFO, WARNING} (`tools/common/utils.py:21`) | **Dispatch.** `timing(level=…)` and `_log` call `getattr(logger, level)`; the members are the closed set of logger methods `timing` may call | `build_files/extensions/shared_assets.py:74` imports `timing` and calls `@timing(…, logger=logger, result_formatter=…)` at :353 with the default level (`LogMethod.INFO`). It never names `LogMethod`. No other importer (grep tools/, build_files/, tests/) | **Keep the enum, no change.** It is a closed dispatch vocabulary, and replacing it with plain strings would put raw literals back at the call sites | LN-1 (dispatch), [G-ENUM], [OWNER-06:02] closed vocabulary |
+| C5i-b | `_ObjectCount` {COUNT='count', SIZE_PACK='size-pack'} (`tools/translations/mihr_repository.py:105`) | **External protocol.** The field names of `git count-objects -v` output, parsed by `_objects()` (:478) and read at :484, :604–605 | Not used by shared_assets. No importer outside the module | **Keep the enum, no change.** It is a closed external-protocol vocabulary (Git's output keys) | LN-1 (validation of a protocol), [G-FAMILY], [OWNER-06:02] protocols |
+| C5i-f | `getattr(x, Enum.M.value[, default])`: `RenderAppAttr` (i18n_shards ×6), `RepeatableEnv` (repeatable_builder ×10, environment_git ×1), `LifecycleAppAttr` (document_removals ×5) | Attribute names set on the Sphinx `app`/`env`. The `RepeatableEnv` names are **pickled with the environment**, which makes them a persisted spelling. Almost every call passes a default because the attribute may be absent (an older pickle, or a build without the extension) | Not used by shared_assets | **No change.** With a default, `getattr` is required (the attribute can be absent). Writing `env.<literal>` would duplicate the enum's spelling as a raw literal ([G-MEMBER]). `RepeatableEnv` is a persisted spelling (LN-1). The single no-default site (`document_removals.py:245`, `LifecycleAppAttr.OWNERS`) reads an attribute set by the same extension; keeping one spelling owner matters more than the attribute syntax | LN-1 (persisted), [G-MEMBER] |
+| C5i-e | `section_map._scan_rst` used by `search.heading_cache:209` (PRIVATE_BASELINE `_SEARCH`) | `heading_cache.build_live_sections` caches the per-file scan; `section_map` owns RST section scanning (`build_section_map` uses the same function) | Not used by shared_assets | **No code change.** The ownership is right: `section_map` scans and `heading_cache` caches. Making the name public would be a rename only, which Option 1 forbids. Follow-up: the `_SEARCH` entry's reason in PRIVATE_BASELINE still says "make them public in their owner". That text should be brought into line with Option 1 when the PRIVATE_BASELINE justifications are written (the C5j code step, after M1 — M1 has now landed) | [OWNER-13:25], [G-ENUM] n/a |
+
+Result: none of the four needs a code increment. No patch. This analysis is the record (LN-1 evidence). Remaining C5i
+work: the C5i-i items after M2, M3 and M4, the C5i-c/h items after M3, and C5i-g after M4.
