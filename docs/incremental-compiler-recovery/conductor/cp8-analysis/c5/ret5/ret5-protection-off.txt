@@ -1,0 +1,2 @@
+1 failed, 7 deselected in 0.27s
+worktree: /private/tmp/claude-501/s/796286061145/scratchpad/ret5-mut (detached HEAD 7c578d60f), mutant TOKEN_HEX_DIGITS=7
