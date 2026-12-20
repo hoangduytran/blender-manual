@@ -1,0 +1,43 @@
+CP8 C6-e: the MIHR English fork tests run alone in a fresh, single-threaded interpreter
+
+Three tests publish an English edit in a forked child from the warm in-memory
+Sphinx application, as the renderer does (prewarmed_sphinx.py):
+test_a_warm_process_publishing_through_forks_keeps_each_page_published and
+test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result
+(test_mihr_english), and the kill test of test_mihr_english_translated. Under
+the suite's -n 4 every xdist worker also runs execnet's I/O thread, started
+with _thread and invisible to threading.active_count(): the review's probe
+measured active_count 1 and two OS threads at each fork, and Python warned at
+all three sites. A fork with another thread alive may deadlock the child.
+
+These tests now carry the fresh_interpreter marker (tests/fresh_interpreter.py,
+registered in tests/conftest.py). A marked test runs again, alone, with
+python -m pytest -p no:xdist --fresh-interpreter-child <nodeid>, in a new
+session, under a 300 s limit; its result there (pass, failure with its output,
+or skip with the reason from its JUnit report) is the test's result. In that
+interpreter the fork happens from one OS thread, as in the renderer's
+dedicated worker, and Python's own fork-with-threads warning (an OS-thread
+count) fails the test. The warning is recorded, because -W error cannot fail
+it: os.fork discards the exception (the review's P2). On a time-out the
+child's whole process group is killed, so a hung forked child cannot outlive
+the test. xfail on a marked test is refused at collection: the child's outcome
+would be judged twice. The in-process mode is chosen by an option only the
+plugin passes, so no exported variable can turn isolation off. The
+warm-application fork and every kill point are unchanged. A spawn context was
+not used: a spawned child cannot inherit the warm application.
+
+Controls: a raw _thread alive at the fork fails the test; a forked child hung
+past a 20 s limit fails the test and leaves no process alive; marker plus
+xfail stops collection with a usage error; the retired environment variable
+no longer turns isolation off; with the marker switched off, the tests fork
+in-process under -n 4 and Python warns again.
+
+Introduced: tests/fresh_interpreter.py (the fresh_interpreter marker, its child option and its hooks)
+Superseded: forking these three tests inside the pytest or xdist worker process
+Removed: none (the r1 single-thread assertions were never committed)
+Remains, and why: os.fork in the three tests (the child must inherit the warm application, as in the renderer)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; the same 3 tests (12 nodes), kill points and assertions run, now in a fresh interpreter
+Unnecessary complexity or duplication: one marker for the three sites instead of a per-test harness; no production change
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

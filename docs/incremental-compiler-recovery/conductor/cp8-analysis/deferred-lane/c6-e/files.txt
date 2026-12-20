@@ -1,0 +1,4 @@
+tests/conftest.py
+tests/fresh_interpreter.py
+tests/translations/test_mihr_english.py
+tests/translations/test_mihr_english_translated.py

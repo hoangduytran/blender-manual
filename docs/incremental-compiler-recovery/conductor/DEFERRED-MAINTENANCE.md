@@ -71,3 +71,4 @@ Each entry gives its source and why it is safe to defer.
 | C5J-A2-N1 | c5j-a2 review | `test_profile_patch_targets` silently skips a project target written in a shape it does not recognise (`endswith` inside an `or`). Add a completeness check | Test lane |
 | C5J-A2-N2 | c5j-a2 review | One test depends on Sphinx's private `_file_checksum_inner`, so a Sphinx upgrade that renames it fails the test loudly | Watch on Sphinx upgrade |
 | F1-R104-N1 | R104-3 re-run | After a prewarmed-worker timeout during a stop, the native fallback raises `FileNotFoundError` in `serving_call(NATIVE_BEGIN)` because the serving endpoint is gone. The batch still fails and nothing is acknowledged; log it as a stop, not as a traceback | Lane |
+| C6E-N5 | c6-e r3 review | The `fresh_interpreter` + `xfail` refusal (UsageError) stops the whole collection, even when the offending test is deselected. Check it after deselection, or give only that test a collection error | Test lane |

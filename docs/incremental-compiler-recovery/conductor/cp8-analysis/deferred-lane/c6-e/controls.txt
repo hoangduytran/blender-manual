@@ -1,0 +1,45 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/c6-e3/run.zsh
+20:42  up 8 days, 10:09, 7 users, load averages: 3.73 4.41 3.71
+## F1 -n 4
+SKIPPED [1] tests/fresh_interpreter.py:102: in a fresh interpreter: A re-wrap keeps the words: the index is not replaced
+56 passed, 1 skipped in 9.23s
+## F2 serial
+SKIPPED [1] tests/fresh_interpreter.py:102: in a fresh interpreter: A re-wrap keeps the words: the index is not replaced
+56 passed, 1 skipped in 25.25s
+## collect
+1802 tests collected in 1.52s
+## architecture
+65 passed in 25.80s
+## N1 a raw _thread (invisible to threading) alive at the fork, under -n 2: must fail
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree] failed in a fresh interpreter (exit 1)
+a fork ran with more than one OS thread: This process (pid=27362) is multi-threaded, use of fork() may lead to deadlocks in the child.
+FAILED tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree]
+1 failed in 0.78s
+1 failed in 1.78s
+## N2 a hung forked child, limit 20 s: must fail, and leave no process alive
+1
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree] did not finish in 20 s in a fresh interpreter (a forked child may be hung; its session was killed)
+1 failed, 36 deselected in 20.25s
+recorded (forked child, its pytest parent): 27388 27387
+gone: 27388
+gone: 27387
+## N3 the marker switched off: the tests fork in-process under -n 4 (evidence: Python warns)
+1
+=============================== warnings summary ===============================
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/c6-e3/wt/tests/translations/test_mihr_english.py:308: PytestUnknownMarkWarning: Unknown pytest.mark.fresh_interpreter - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/c6-e3/wt/tests/translations/test_mihr_english.py:347: PytestUnknownMarkWarning: Unknown pytest.mark.fresh_interpreter - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+6 passed, 15 warnings in 1.99s
+## N4 fresh_interpreter with xfail: refused at collection
+ERROR: fresh_interpreter cannot be combined with xfail (the outcome would be judged twice): tests/translations/test_zz_c6e_xfail_control.py::test_marked_and_xfail
+pytest exit 4
+## N5 an exported BF_TEST_FRESH_INTERPRETER=1 (r2's switch) no longer turns isolation off, -n 4
+6 passed in 3.40s
+## restored
+ M tests/conftest.py
+ M tests/translations/test_mihr_english.py
+ M tests/translations/test_mihr_english_translated.py
+?? tests/fresh_interpreter.py
+exit 0
+20:44  up 8 days, 10:11, 7 users, load averages: 3.00 4.01 3.63
