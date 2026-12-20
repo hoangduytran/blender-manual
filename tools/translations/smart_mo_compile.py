@@ -432,29 +432,13 @@ except ImportError as exc:
 
 
 # ---------------------------------------------------------------------------
-# Small helpers for normalising Babel Message fields.
-# ---------------------------------------------------------------------------
-
-def _msgstr_of(message) -> str:
-    """Canonical translation value, including every plural slot."""
-    return message_value(message.string)
-
-def _msgid_of(message) -> str:
-    """Canonical gettext identity, including context and all source forms."""
-    return message_key(message.id, message.context)
-
-def _is_effective_translation(message) -> bool:
-    """Ignore headers, fuzzy entries and wholly empty translations."""
-    return effective_translation(message)
-
-# ---------------------------------------------------------------------------
 # Hashing the catalog content and building msgid->msgstr maps.
 # ---------------------------------------------------------------------------
 
 def _hash_catalog(catalog) -> str:
     """Hash effective identities, translations and runtime gettext metadata."""
-    pairs = [(_msgid_of(m), _msgstr_of(m)) for m in catalog
-             if _is_effective_translation(m)]
+    pairs = [(message_key(m.id, m.context), message_value(m.string)) for m in catalog
+             if effective_translation(m)]
     return semantic_digest(pairs, metadata=runtime_metadata(catalog))
 
 def _hash_shard_layout(current_map, msgid_to_docs) -> str:
@@ -582,10 +566,10 @@ def _msgid_to_locations(
     for message in catalog:
         if not message.id:                                       # Skip header.
             continue
-        msgid = _msgid_of(message)
+        msgid = message_key(message.id, message.context)
         paths: set[Path] = set()
         receipt = _receipt.active()
-        records_unresolved = receipt is not None and _is_effective_translation(message)
+        records_unresolved = receipt is not None and effective_translation(message)
         if records_unresolved and not message.locations:
             receipt.unresolved(msgid, "")
         for filename, _lineno in message.locations or ():        # `_lineno` not needed; mtime touch is per-file.
@@ -845,7 +829,7 @@ def _build_doc_to_msgids(msgid_to_docs: dict[str, set[str]]) -> dict[str, set[st
 
 def _index_messages_by_id(catalog) -> dict[str, object]:
     """Build `{collapsed-msgid: Message}` for effective translations only."""
-    return {_msgid_of(m): m for m in catalog if _is_effective_translation(m)}
+    return {message_key(m.id, m.context): m for m in catalog if effective_translation(m)}
 
 
 def _copy_message_into(sub_catalog, message) -> None:
@@ -2129,7 +2113,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
 
     catalog = load_po(str(config_record.po_path))
     msg_by_id = _index_messages_by_id(catalog)
-    current_map = {identity: _msgstr_of(message) for identity, message in msg_by_id.items()}
+    current_map = {identity: message_value(message.string) for identity, message in msg_by_id.items()}
     semantic_hash = semantic_digest(current_map.items(), metadata=runtime_metadata(catalog))
     receipt = _receipt.active()
     if receipt is not None:

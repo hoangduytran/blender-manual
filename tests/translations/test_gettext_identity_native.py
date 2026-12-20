@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / 'tools'))
 from babel.messages.catalog import Catalog
 from common.build_config import MultiLanguageBuildConfig
-from common.semantic_identity import message_key, snapshot_contexts
+from common.semantic_identity import message_key, message_value, snapshot_contexts
 from translations import smart_mo_compile as compiler
 from search.po_parser import read_po_file
 from search.index_builder import build_records, deduplicate_by_msgid
@@ -140,7 +140,7 @@ class NativeIdentityTests(unittest.TestCase):
         self.compile()
         original=compiler._read_cache(self.cfg.cache_path)[compiler.CacheKey.OLD_MAP]
         self.catalog.get('Add',context='Brush').flags.add('fuzzy')
-        current={k:compiler._msgstr_of(m) for k,m in compiler._index_messages_by_id(self.catalog).items()}
+        current={k:message_value(m.string) for k,m in compiler._index_messages_by_id(self.catalog).items()}
         self.assertIn(message_key('Add','Brush'),compiler._changed_msgids_from_maps(current,original))
         self.write(); self.compile()
         self.assertEqual(self.translations('x').pgettext('Brush','Add'),'Add')

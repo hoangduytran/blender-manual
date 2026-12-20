@@ -13,7 +13,7 @@ import tempfile
 from common.constants import (
     ENV_FLAG_ON, ENV_LIVEHTML_MIHR, MAX_MIHR_DOCUMENTS,
 )
-from common.semantic_identity import message_key, semantic_digest
+from common.semantic_identity import effective_translation, message_key, message_value, semantic_digest
 from common import durability
 from common.durability import sync_directory, sync_fd
 from search.po_parser import entries_from_catalog
@@ -89,7 +89,7 @@ def _cache_matches_receipt(cache, receipt, cfg):
 
 def _cache_matches_catalogue(cache, messages, entries, cfg):
     """Whether *cache* holds exactly the catalogue's translations, search entries and shards."""
-    current_map = {key: compiler._msgstr_of(msg) for key, msg in messages.items()}
+    current_map = {key: message_value(msg.string) for key, msg in messages.items()}
     if cache[CacheKey.OLD_MAP] != current_map or cache[receipts.SEARCH_ENTRIES] != entries:
         return False
     return set(cache[CacheKey.DOC_HASHES]) == compiler._existing_shard_slugs(cfg.shard_lc_dir)
@@ -305,11 +305,11 @@ class IncrementalCompiler:
         ownership = compiler._build_msgid_to_docs(tuple(change.before for change in delta.changes), cfg)
         edits, by_document, changed_messages, values = [], {}, {}, {}
         for change in delta.changes:
-            if not all(compiler._is_effective_translation(entry) for entry in (change.before, change.after)):
+            if not all(effective_translation(entry) for entry in (change.before, change.after)):
                 return None
-            identity = compiler._msgid_of(change.before)
-            old_value = compiler._msgstr_of(change.before)
-            new_value = compiler._msgstr_of(change.after)
+            identity = message_key(change.before.id, change.before.context)
+            old_value = message_value(change.before.string)
+            new_value = message_value(change.after.string)
             docs = self.cache[CacheKey.MSGID_TO_DOCS].get(identity)
             matches_baseline = (bool(docs) and self.cache[CacheKey.OLD_MAP].get(identity) == old_value
                                 and ownership.get(identity) == docs)

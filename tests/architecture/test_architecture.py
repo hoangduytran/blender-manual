@@ -193,9 +193,6 @@ def _compiler_internal(justification: str, consumers: str) -> Entry:
     return Entry(_SMC, 'C5', f'{_ACCEPTED}{justification}; production consumers: {consumers}')
 
 
-# Group A (C5j §2 rows 1-3): one-line forwarders over common.semantic_identity, retired by the C5j Group A step.
-_FORWARDER = Entry(_SMC, 'C5', 'C5j Group A: a forwarder over common.semantic_identity; the caller uses the owner '
-                               'and the forwarder is retired')
 # The search package shares private helpers between sibling modules of one subsystem; each has one owner and
 # no copy. They go when the responsibility moves (for example the resident index owning its worker count), not by
 # renaming.
@@ -215,7 +212,6 @@ PRIVATE_BASELINE = {
     ('search.index_searcher', 'search.index_builder', '_PRECOMPOSED'): _SEARCH,
     ('search.resident_index', 'search.index_builder', '_strip_tones'): _SEARCH,
     ('search.resident_index', 'search.index_loader', '_n_workers'): _SEARCH,
-    **{(T + _IC, _SMC, name): _FORWARDER for name in ('_msgid_of', '_msgstr_of', '_is_effective_translation')},
     # Group B (C5j §2 rows 4-12): the shard projection and publication of the tier-4 commit sequence.
     **{(T + _IC, _SMC, name): _compiler_internal(justification, consumers) for name, justification, consumers in (
         ('_index_messages_by_id', 'the {identity: message} projection of effective translations tier-4 builds',
@@ -251,10 +247,9 @@ PRIVATE_BASELINE_DECIDED = frozenset({
     ('search.resident_index', 'search.index_builder', '_strip_tones'),
     ('search.resident_index', 'search.index_loader', '_n_workers'),
     *((T + 'incremental_compiler', T + 'smart_mo_compile', name) for name in (
-        '_msgid_of', '_msgstr_of', '_is_effective_translation', '_index_messages_by_id', '_build_msgid_to_docs',
-        '_build_doc_shard', '_serialize_catalog_to_bytes', '_hash_sub_catalog', '_shard_target_path',
-        '_rst_path_for_slug', '_write_shard_if_changed', '_existing_shard_slugs', '_partial_cache_inputs',
-        '_read_cache')),
+        '_index_messages_by_id', '_build_msgid_to_docs', '_build_doc_shard', '_serialize_catalog_to_bytes',
+        '_hash_sub_catalog', '_shard_target_path', '_rst_path_for_slug', '_write_shard_if_changed',
+        '_existing_shard_slugs', '_partial_cache_inputs', '_read_cache')),
     (T + 'mihr_authoritative', 'ext.repeatable_builder', '_build_context'),
 })
 
@@ -529,6 +524,12 @@ RETIRED_SYMBOLS = {
            ('_SLUG_SEPARATOR', 'compiler_receipt.safe_slug'),
            ('_UNSAFE_SLUG_CHARACTERS', 'compiler_receipt.safe_slug'),
            ('_UNSAFE_SLUG_SEGMENTS', 'compiler_receipt.safe_slug'))},
+    # CP8 C5j Group A (owner 13:25, condition 4): the forwarders over common.semantic_identity; callers use the
+    # owner. Qualified: retired in smart_mo_compile only.
+    **{f'{T}smart_mo_compile::{name}': Entry(T + 'smart_mo_compile', _RETIRED, f'CP8 C5j Group A: {owner}')
+       for name, owner in (('_msgid_of', 'common.semantic_identity.message_key'),
+                           ('_msgstr_of', 'common.semantic_identity.message_value'),
+                           ('_is_effective_translation', 'common.semantic_identity.effective_translation'))},
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -545,7 +546,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 101
+RETIRED_SYMBOLS_FLOOR = 104
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -609,7 +610,7 @@ LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 0, 'CYCLE_EDGES': 0, 'ALLOWED_FORWARDING': 1, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 0, 'PRIVATE_BASELINE': 21, 'RENAMES': 18, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'LAYER_BASELINE': 0, 'PRIVATE_BASELINE': 18, 'RENAMES': 18, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 11, 'LOGGING_MAIN_EXEMPTIONS': 5,
     'LOGGING_CONFIG_EXCEPTIONS': 0,
 }
@@ -1807,11 +1808,9 @@ class ArchitectureTests(unittest.TestCase):
         self.assertEqual(set(), set(PRIVATE_BASELINE) - PRIVATE_BASELINE_DECIDED)
 
     def test_private_exceptions_are_accepted_with_their_consumers(self):
-        """Every entry but a retiring forwarder says it is accepted, not permanent; all but the search family name
-        their production consumers."""
+        """Every entry says it is accepted, not permanent; all but the search family name their production
+        consumers."""
         for (_, owner, name), entry in PRIVATE_BASELINE.items():
-            if entry is _FORWARDER:
-                continue
             self.assertTrue(entry.reason.startswith(_ACCEPTED), name)
             self.assertTrue(entry is _SEARCH or 'production consumers: ' in entry.reason, name)
             self.assertEqual(entry.owner, 'search' if entry is _SEARCH else owner, name)

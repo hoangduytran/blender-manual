@@ -146,8 +146,7 @@ If the code step changes any of O1–O4, that change is a recovery change and ne
   `PRIVATE_BASELINE` holds a key outside that set, so a swap at the same count is caught as well as growth.
   `CEILINGS` still bounds the count. A second test requires every Group B/C and search entry to be marked accepted
   and every compiler entry to name its consumers.
-- **Group A.** It keeps a "retired by the C5j Group A step" entry until that step lands. The step edits
-  `incremental_compiler.py`, which M4-b also edits (`DeferredCache`), so it waits for M4-b.
+- **Group A.** Retired after M4-b (origin `0e105b8bc`), see §9.
 - **Reassessment after M3 (C5d).** All 14 compiler uses still exist: check c finds each one, and none is stale.
   C5d moved the pending-state model into `compiler_receipt` but changed none of these calls, so no exception has
   become unnecessary. The next reassessment is after M4.
@@ -161,3 +160,25 @@ instead. Until the owner confirms an amendment, **the 13:25 decision governs** f
 amendment of principle 6, for the owner: "...gets a documented public name in its owning module, unless the owner
 has accepted it as a documented private exception (`PRIVATE_BASELINE_DECIDED`); never rename only to satisfy the
 checker." `.cursor/` is not edited by this lane.
+
+## 9. Group A retired (after M4, origin `0e105b8bc`)
+
+- **Consumers, re-verified on `fe364f92b`.**
+  - Direct: `incremental_compiler.py:92, :308, :310-312` and `tests/translations/test_gettext_identity_native.py:143`.
+  - Inside the owner module: `smart_mo_compile.py:456-457, :585, :588, :848, :2132`.
+  - Dynamic: no `getattr` on the compiler module names them.
+  - String: only the `PRIVATE_BASELINE` keys. Neither `sitecustomize` profiler names them, and no test data or
+    pickle does.
+- **Change.** Every caller now calls the owner, `common.semantic_identity` (`message_key(m.id, m.context)`,
+  `message_value(m.string)`, `effective_translation(m)`), and the three forwarders are deleted. No wrapper or alias
+  is added. They are now in `RETIRED_SYMBOLS`, qualified to `smart_mo_compile`. `PRIVATE_BASELINE` goes from 21 to
+  18 keys (`CEILINGS` 18, `PRIVATE_BASELINE_DECIDED` reduced by the same 3).
+- **LN-3.** `tests/architecture/test_profile_patch_targets.py` checks that every name both profilers compare
+  still names a function its file defines: the table entries and the inline tests
+  (`function == 'run' and filename.endswith(...)`) that name a file of this repository, and the read audit's
+  resource-digest names. Each name is checked the way its profiler compares it, as read from the profiler: the
+  phase profiler by `co_qualname` (a plain name must be top-level), the read audit by `co_name`.
+- **Reassessment after M4.** The 11 Group B/C uses and the search `_read_cache` use all remain (check c reports
+  nothing stale), so no further exception has become unnecessary.
+- **Unchanged.** Compiler ownership, lock order, receipt compatibility, recovery and durability: the calls compute
+  the same values through the same owner.
