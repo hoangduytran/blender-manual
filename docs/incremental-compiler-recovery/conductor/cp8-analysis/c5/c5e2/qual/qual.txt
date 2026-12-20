@@ -1,0 +1,30 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5e2/qual/qual.zsh
+12:54  up 8 days,  2:21, 7 users, load averages: 2.55 4.14 5.05
+12:54:02 warm build through /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5e2/qual/rm-link/build/c5e2-qual load={ 2.55 4.14 5.05 }
+warm build exit 0
+12:54:24 start english-git load={ 3.15 4.19 5.04 }
+english-git harness exit 0
+{"ok": true, "replaced": ["en:interface/selecting:page", "en:interface/selecting:doctree", "en:interface/selecting:searchindex", "en:interface/selecting:find", "vi:interface/selecting:page", "vi:interface/selecting:doctree", "vi:interface/selecting:searchindex", "fr:interface/selecting:page", "fr:interface/selecting:doctree", "fr:interface/selecting:searchindex"], "leftover": [".serve_docs_opts"]}
+english-git english-published:    2 MIHR English edit published en interface/selecting;   2 MIHR English edit published fr interface/selecting;   2 MIHR English edit published vi interface/selecting;
+english-git multi-staged: 
+english-git control (server side):    4 MIHR synchronized native publication en;   4 MIHR synchronized native publication fr;   4 MIHR synchronized native publication vi;   4 MIHR synchronized native snapshot en;   4 MIHR synchronized native snapshot fr;   4 MIHR synchronized native snapshot vi;
+english-git errors: 0
+12:54:48 start multi-git-dom load={ 3.26 4.13 5.00 }
+multi-git-dom harness exit 0
+{"ok": true, "replaced": ["vi:addons/rigify/bone_positioning:page", "vi:addons/rigify/bone_positioning:doctree", "vi:addons/rigify/bone_positioning:searchindex", "vi:addons/rigify/bone_positioning:find", "vi:addons/rigify/rig_types/limbs:page", "vi:addons/rigify/rig_types/limbs:doctree", "vi:addons/rigify/rig_types/limbs:searchindex", "vi:addons/rigify/rig_types/limbs:find", "vi:animation/armatures/bones/editing/bone_roll:page", "vi:animation/armatures/bones/editing/bone_roll:doctree", "vi:animation/armatures/bones/editing/bone_roll:searchindex", "vi:animation/armatures/bones/editing/bone_roll:find", "fr:addons/rigify/bone_positioning:page", "fr:addons/rigify/bone_positioning:doctree", "fr:addons/rigify/bone_positioning:searchindex", "fr:addons/rigify/bone_positioning:find", "fr:addons/rigify/rig_types/limbs:page", "fr:addons/rigify/rig_types/limbs:doctree", "fr:addons/rigify/rig_types/limbs:searchindex", "fr:addons/rigify/rig_types/limbs:find", "fr:animation/armatures/bones/editing/bone_roll:page", "fr:animation/armatures/bones/editing/bone_roll:doctree", "fr:animation/armatures/bones/editing/bone_roll:searchindex", "fr:animation/armatures/bones/editing/bone_roll:find"], "leftover": []}
+multi-git-dom english-published: 
+multi-git-dom multi-staged:    5 MIHR synchronized HTML staged fr;   6 MIHR synchronized HTML staged vi;
+multi-git-dom control (server side):    6 MIHR synchronized Find prepared fr;   8 MIHR synchronized Find prepared vi;   1 MIHR synchronized native publication fr;   2 MIHR synchronized native publication vi;   1 MIHR synchronized native snapshot fr;   2 MIHR synchronized native snapshot vi;   5 MIHR synchronized publication fr;   6 MIHR synchronized publication vi;
+multi-git-dom errors: 0
+12:55:35 start multi-nogit-dom load={ 2.78 3.87 4.85 }
+multi-nogit-dom harness exit 0
+{"ok": true, "replaced": ["vi:addons/rigify/bone_positioning:page", "vi:addons/rigify/bone_positioning:doctree", "vi:addons/rigify/bone_positioning:searchindex", "vi:addons/rigify/bone_positioning:find", "vi:addons/rigify/rig_types/limbs:page", "vi:addons/rigify/rig_types/limbs:doctree", "vi:addons/rigify/rig_types/limbs:searchindex", "vi:addons/rigify/rig_types/limbs:find", "vi:animation/armatures/bones/editing/bone_roll:page", "vi:animation/armatures/bones/editing/bone_roll:doctree", "vi:animation/armatures/bones/editing/bone_roll:searchindex", "vi:animation/armatures/bones/editing/bone_roll:find", "fr:addons/rigify/bone_positioning:page", "fr:addons/rigify/bone_positioning:doctree", "fr:addons/rigify/bone_positioning:searchindex", "fr:addons/rigify/bone_positioning:find", "fr:addons/rigify/rig_types/limbs:page", "fr:addons/rigify/rig_types/limbs:doctree", "fr:addons/rigify/rig_types/limbs:searchindex", "fr:addons/rigify/rig_types/limbs:find", "fr:animation/armatures/bones/editing/bone_roll:page", "fr:animation/armatures/bones/editing/bone_roll:doctree", "fr:animation/armatures/bones/editing/bone_roll:searchindex", "fr:animation/armatures/bones/editing/bone_roll:find"], "leftover": []}
+multi-nogit-dom english-published: 
+multi-nogit-dom multi-staged:    5 MIHR synchronized HTML staged fr;   6 MIHR synchronized HTML staged vi;
+multi-nogit-dom control (server side):    6 MIHR synchronized Find prepared fr;   8 MIHR synchronized Find prepared vi;   1 MIHR synchronized native publication fr;   2 MIHR synchronized native publication vi;   1 MIHR synchronized native snapshot fr;   2 MIHR synchronized native snapshot vi;   5 MIHR synchronized publication fr;   6 MIHR synchronized publication vi;
+multi-nogit-dom errors: 0
+sources restored: yes
+12:56:21 done load={ 2.83 3.73 4.75 }
+exit 0
+12:56  up 8 days,  2:23, 7 users, load averages: 2.83 3.73 4.75

@@ -30,17 +30,17 @@ is not a layering violation, so **sharing these functions is the design and must
 | 1 | `_msgid_of` (:442) | :310 | `message_key(message.id, message.context)`: the gettext identity used as the key of `OLD_MAP` and `MSGID_TO_DOCS` | A, forwarder | Call the owner `common.semantic_identity.message_key` directly; one-line forwarder |
 | 2 | `_msgstr_of` (:438) | :92, :311, :312 | `message_value(message.string)`: the canonical value stored in `OLD_MAP` | A, forwarder | Call `common.semantic_identity.message_value` directly |
 | 3 | `_is_effective_translation` (:446) | :308 | `effective_translation(message)`: header, fuzzy and empty entries are excluded, as in tier-4 | A, forwarder | Call `common.semantic_identity.effective_translation` directly |
-| 4 | `_index_messages_by_id` (:846) | :225 | `{identity: Message}` for effective translations: the same projection tier-4 builds | B, shard projection | Documented compiler API (see §3) |
-| 5 | `_build_msgid_to_docs` (:816) | :305 | Document ownership from `#:` locations, including `included_sources`, compared with the cached `MSGID_TO_DOCS` | B | Documented compiler API |
-| 6 | `_build_doc_shard` (:1238) | :346, :349 | The sub-catalogue of one document, in tier-4's message order | B | Documented compiler API |
-| 7 | `_serialize_catalog_to_bytes` (:963) | :347, :350 | The canonical MO bytes (`write_mo`) that tier-4 writes | B | Documented compiler API |
-| 8 | `_hash_sub_catalog` (:1157) | :351 | The `DOC_HASHES` value: alias of `_hash_catalog` | B (alias) | Documented API; the alias itself can go if the caller uses the one name (but see §4: `_hash_catalog` is a string patch target) |
-| 9 | `_shard_target_path` (:970) | :342 | `<shard_lc_dir>/<slug>.mo` | B, path geometry | Documented API (or a `ShardRunConfig` method, since the config owns the geometry) |
-| 10 | `_rst_path_for_slug` (:1230) | :397 | `<srcdir>/<slug>.rst` exists: the shard belongs to a live document | B, path geometry | Same as #9 |
-| 11 | `_write_shard_if_changed` (:986) | :375 | Atomic replace that skips identical bytes; records the mutation in the active receipt (`compiler_receipt.before_mutation`/`record_mutation`); `durable=True, sync_parent=False` leaves directory sync to the caller, which syncs every target directory once (:376-377) | B, durability | Documented API. The `durable`/`sync_parent` contract is already in its docstring and in the rename catalogue |
-| 12 | `_existing_shard_slugs` (:975) | :95 | The set of shard slugs on disk equals the cached `DOC_HASHES` keys | B | Documented API |
-| 13 | `_partial_cache_inputs` (:1253) | :83 | The four cache indexes validate (string keys and values, set-like values) | C, cache schema | Documented API of the cache-schema owner |
-| 14 | `_read_cache` (:694) | :216 (also `search.index_builder:388,464`) | Load and validate the pickled tier cache (version, required fields); never raises | C | Public reader in the compiler (`read_cache`). The search importer is a separate baseline entry (`search.index_builder`) |
+| 4 | `_index_messages_by_id` (:846) | :225 | `{identity: Message}` for effective translations: the same projection tier-4 builds | B, shard projection | Accepted private exception (§3) |
+| 5 | `_build_msgid_to_docs` (:816) | :305 | Document ownership from `#:` locations, including `included_sources`, compared with the cached `MSGID_TO_DOCS` | B | Accepted private exception |
+| 6 | `_build_doc_shard` (:1238) | :346, :349 | The sub-catalogue of one document, in tier-4's message order | B | Accepted private exception |
+| 7 | `_serialize_catalog_to_bytes` (:963) | :347, :350 | The canonical MO bytes (`write_mo`) that tier-4 writes | B | Accepted private exception |
+| 8 | `_hash_sub_catalog` (:1157) | :351 | The `DOC_HASHES` value: alias of `_hash_catalog` | B (alias) | Accepted private exception; `_hash_catalog` is a string patch target (§4) |
+| 9 | `_shard_target_path` (:970) | :342 | `<shard_lc_dir>/<slug>.mo` | B, path geometry | Accepted private exception |
+| 10 | `_rst_path_for_slug` (:1230) | :397 | `<srcdir>/<slug>.rst` exists: the shard belongs to a live document | B, path geometry | Accepted private exception |
+| 11 | `_write_shard_if_changed` (:986) | :375 | Atomic replace that skips identical bytes; records the mutation in the active receipt (`compiler_receipt.before_mutation`/`record_mutation`); `durable=True, sync_parent=False` leaves directory sync to the caller, which syncs every target directory once (:376-377) | B, durability | Accepted private exception. The `durable`/`sync_parent` contract is in its docstring and in the rename catalogue |
+| 12 | `_existing_shard_slugs` (:975) | :95 | The set of shard slugs on disk equals the cached `DOC_HASHES` keys | B | Accepted private exception |
+| 13 | `_partial_cache_inputs` (:1253) | :83 | The four cache indexes validate (string keys and values, set-like values) | C, cache schema | Accepted private exception |
+| 14 | `_read_cache` (:694) | :216 (also `search.index_builder:388,464`) | Load and validate the pickled tier cache (version, required fields); never raises | C | Accepted private exception. The search importer is a separate baseline entry (`search.index_builder`) |
 
 **Groups:**
 - **A (3 names):** one-line forwarders over `common.semantic_identity`. The owner already exists and is public, so
@@ -48,40 +48,45 @@ is not a layering violation, so **sharing these functions is the design and must
 - **B (9 names):** the shard-projection and shard-publication functions of the tier-4 commit sequence.
 - **C (2 names):** the tier-cache schema reader and validator.
 
-## 3. Mode of the commit sequence, or documented API?
+## 3. Decision (owner, 13:25, Option 1): accepted private exceptions
 
-The plan (§5 C5j) left this open.
+The plan (§5 C5j) left the choice open between making `incremental_compiler` a mode of the compiler's commit
+sequence and documenting the compiler's internals as its API. An earlier version of this section recommended
+publishing groups B and C as a public API. **The owner decided otherwise:** "consolidate responsibilities, not
+names". Renaming private names to public ones only to satisfy the architecture checker is not consolidation
+(owner 06:02).
 
-**Recommendation: documented API. Keep `incremental_compiler` as a separate module.**
-- `incremental_compiler` has its own lifetime: in-memory state retained across saves, a retained-generation
-  token, `DeferredCache.persist`, and the compact recovery records of `compiler_recovery`.
-- Folding it into `smart_mo_compile` would grow the largest translation module (2,165 lines) by about 440 lines,
-  and would mix the one-shot CLI process with the LiveHTML coordinator's thread state.
-- Groups B and C would become the compiler's public "shard projection" API, with Sphinx-style docstrings stating
-  the byte-identity contract: shard bytes equal tier-4's for the same catalogue.
-- Group A would be retired in favour of `common.semantic_identity`.
-- `PRIVATE_BASELINE` would lose all 14 `_COMPILER_INTERNALS` entries, and the search `_read_cache` entry would
-  move with #14.
+- **Groups B and C (11 names) stay private.** They are accepted architectural exceptions, not permanent ones. Each is
+  recorded in `PRIVATE_BASELINE` with its justification, owning module (`smart_mo_compile`) and known consumers
+  (§2, §4). A future genuine consolidation may remove them.
+- **`incremental_compiler` stays a separate module.** It has its own lifetime: in-memory state retained across
+  saves, a retained-generation token, `DeferredCache.persist`, and the compact recovery records of
+  `compiler_recovery`. Folding it into `smart_mo_compile` (2,165 lines) would mix the one-shot CLI process with
+  the LiveHTML coordinator's thread state.
+- **Group A (3 forwarders) is retired.** Callers use `common.semantic_identity` directly. This happens only after
+  every consumer has been verified: direct, indirect, dynamic and string-based (the `sitecustomize` patch targets,
+  LN-3).
+- **No new private cross-module dependency may be admitted by extending `PRIVATE_BASELINE` alone.**
+- **No forwarding wrapper, public alias or new abstraction** may be added to satisfy the checker.
+- **The inventory is reassessed after M3 and after M4.** Exceptions that have become unnecessary are removed.
+- Compiler ownership, lock ordering, receipt compatibility, recovery and durability are preserved.
 
-The owner has said "renaming private to public is not consolidation" (06:02). For group A, retiring the forwarders
-is a real ownership change. For groups B and C, the ownership is already right: `smart_mo_compile` produces the
-shard bytes and owns the cache schema. The change makes this *documented and enforced*, with the contract in
-the docstrings and a guard test (§5), rather than tolerated as a baseline exception. If the owner prefers that
-B and C stay private, the alternative is to keep them as permanent `PRIVATE_BASELINE` entries with this file as
-their justification, and the residual count is 11.
+The resulting count is 11 `_COMPILER_INTERNALS` entries, plus the separate `search.index_builder` →
+`_read_cache` entry. The code step (group A, and the `PRIVATE_BASELINE` justifications) follows M1 for
+`test_architecture.py` and M3 for `incremental_compiler.py`.
 
-## 4. Hazards for any code change (C5j code waits for M3; #14 also for M4)
+## 4. Hazards for the code step (group A; after M1 and M3)
 
-1. **String patch targets.** `tests/manual_phase_profile/sitecustomize.py:35-44` patches `_index_messages_by_id`,
+1. **String patch targets.** (They matter only if a name is retired or a module moves.) `tests/manual_phase_profile/sitecustomize.py:35-44` patches `_index_messages_by_id`,
    `_build_msgid_to_docs`, `_hash_shard_layout`, `_write_or_delete_doc_shard`, `_touch_rsts_for_changed_shards`
    and `_write_cache` by name. `tests/manual_read_audit/sitecustomize.py:32-35` patches `_sha256_file`, `_hash_catalog`,
-   `_hash_shard_layout` and `_shard_tier4_run`. A rename that misses one makes the profiler stop measuring
-   without failing. **LN-3:** any rename adds a test showing that every string patch target in both
+   `_hash_shard_layout` and `_shard_tier4_run`. A retirement or module move that misses one makes the profiler stop measuring
+   without failing. **LN-3:** any such change adds a test showing that every string patch target in both
    `sitecustomize.py` files resolves to an attribute of the named module.
 2. **Test patch targets.** `test_incremental_compiler_native.py:108, 211, 406` patch
    `compiler._write_shard_if_changed` with `patch.object`. The caller looks it up on the module at call time
-   (`compiler._write_shard_if_changed(...)`), so a renamed function must keep that call-time lookup, or the
-   fault injection silently stops applying. A protection-off check is needed per rename (plan §6 risk 1).
+   (`compiler._write_shard_if_changed(...)`). Under Option 1 the name does not change; any later move must keep
+   that call-time lookup, or the fault injection silently stops applying (plan §6 risk 1).
 3. **Other test users** of the names: `test_gettext_identity_native`, `test_touch_recovery_native`,
    `test_compiler_receipt_native`, `test_old_compiler_pickles` (`_read_cache` with `allow_legacy`).
 4. **Persisted formats.** None change. The cache pickle and the receipts are untouched; only names change.
@@ -99,7 +104,8 @@ their justification, and the residual count is 11.
 - Negative controls:
   - a planted private cross-module import fails check c with the baseline lowered;
   - an unresolvable sitecustomize target fails the new test;
-  - patching out `_write_shard_if_changed` under its new name still triggers the fault path.
+  - after the group-A retirement, `test_incremental_compiler_native`'s `patch.object` of `_write_shard_if_changed`
+    still triggers its fault path.
 
 ## 6. Correctness, recovery and durability findings
 

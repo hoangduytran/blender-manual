@@ -1,0 +1,56 @@
+CP8 C5e-2: the control protocol moves to common, the patch builder to translations; LAYER_BASELINE 3 -> 0
+
+The MIHR renderer (translations) imported the LiveHTML server (livehtml.serving) for the control-socket
+client, and two renderer modules imported livehtml.fragments, the browser occurrence-proof builder. Check b
+forbids translations -> livehtml, so LAYER_BASELINE carried the three imports as C5 debt. Two moves:
+
+- common/serving_control.py: the one owner of the private watch-session control protocol: ServingOperation,
+  ControlField, BYTES_PER_MIB, PROTOCOL_LIMIT, CONTROL_TIMEOUT_SECONDS, PROTOCOL_LINE_END and the client
+  serving_call, moved unchanged from livehtml/serving.py. The server half (_Control, serving_control,
+  CONTROL_POLL_SECONDS, PAGE_LIMIT) stays in livehtml.serving and imports the protocol from common; the
+  watcher and mihr_multi_render import the client from common.
+- tools/livehtml/fragments.py -> tools/translations/fragments.py (git mv, unchanged). Its producers are in
+  translations; livehtml.serving, its checker, imports it downward. The two function-level imports in
+  mihr_multi_render (MAX_PROOF_BYTES) and mihr_multi_occurrences (native_patches) become top-level (Conductor
+  Q2): fragments imports only the standard library, and no cycle appears.
+
+Consequence for logging (Conductor ruling, option A): without mihr_multi_render -> livehtml.serving,
+search.index_loader is no longer in the import closure of conf. That edge was its only path there; it never
+ran inside Sphinx (serving imports it inside a function, which runs only in the LiveHTML server). By LR-1's
+criterion it takes logging.getLogger(__name__). This replaces the logging-L2 note (architecture review line
+131: "keep index_builder and index_loader on the Sphinx logger"), which was decided on the earlier closure.
+The logger name sphinx.search.index_loader becomes search.index_loader; common.process_logging configures
+both identically (the search namespace and its sphinx.search twin), so levels and output are unchanged.
+
+Behaviour: none. Protocol values, framing, limits and timeouts are byte-identical; tests that patch
+watcher.serving_call or mihr_multi_render.serving_call patch the importer's own binding, as before.
+
+LAYER_BASELINE 3 -> 0 (ceiling 0). Retired (qualified, Conductor Q3): livehtml.serving::serving_call, so the
+client is not redefined in, or read through, the server module; RETIRED_SYMBOLS floor 61 -> 62.
+
+Evidence: architecture checks a-i; the dual-use test asserts that serve_docs, livehtml.serving and
+search.index_loader are off the Sphinx side; the check-i plant showing a Sphinx-side module may use the Sphinx
+logger moves from index_loader to index_builder; new negative control: the Sphinx logger back in index_loader
+fails check i; test_logging_cli_and_search uses the new logger name. Negative controls (controls.py): the
+renderer importing the server again, any translations -> livehtml import, the client redefined in the
+server, the client read through the server, the Sphinx logger back in index_loader, the moved client
+ignoring a server error, losing its framing or its size bound (all killed); the proof bound dropped
+survives (a gap that predates C5e-2, recorded). Live LiveHTML qualification on the
+disposable Reduced Manual: an English row and two multi-document rows with browser DOM patches
+(BF_LIVEHTML_MIHR_DOM=1), Git persistence on and off; every control operation reached the server.
+
+Introduced: common/serving_control.py (moved code, no new names); one negative-control test;
+  tests/test_common_serving_control.py (framing, server error raised, oversized request refused).
+Superseded: the protocol definitions in livehtml/serving.py; livehtml/fragments.py's location;
+  index_loader's Sphinx logger.
+Removed: from livehtml/serving.py the protocol enums, constants and client, and its now-unused StrEnum, socket
+  and COMPACT_JSON_SEPARATORS imports; the three LAYER_BASELINE entries; two function-level imports.
+  No parallel path: no re-export or alias at the old locations.
+Remains, and why: livehtml.serving keeps the server half of the protocol (it listens); CONTROL_POLL_SECONDS
+  and PAGE_LIMIT are server-only.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; serving-generation, partition, multi-document, watcher,
+  language-render and logging tests pass on the moved code.
+Unnecessary complexity or duplication: none; one owner per protocol name, one logger per module.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

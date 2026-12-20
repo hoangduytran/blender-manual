@@ -1,0 +1,11 @@
+tests/architecture/test_architecture.py
+tests/search/test_serving_generation.py
+tests/test_common_serving_control.py
+tests/test_logging_cli_and_search.py
+tools/common/serving_control.py
+tools/livehtml/serving.py
+tools/livehtml/watcher.py
+tools/search/index_loader.py
+tools/translations/fragments.py
+tools/translations/mihr_multi_occurrences.py
+tools/translations/mihr_multi_render.py

@@ -1,0 +1,4 @@
+C6/C7/C9 against tests/test_common_serving_control.py on C5e2/wt2 (32135210a + patch):
+C6 the moved client ignores a server error: KILLED ['FAILED tests/test_common_serving_control.py::test_a_server_error_is_raised_not_returned']
+C7 the moved client no longer frames its request: KILLED ['FAILED tests/test_common_serving_control.py::test_a_request_is_one_framed_line_and_the_result_is_returned']
+C9 the moved client sends an oversized request: KILLED ['FAILED tests/test_common_serving_control.py::test_an_oversized_request_is_refused_before_connecting']

@@ -33,3 +33,6 @@ Each entry gives its source and why it is safe to defer.
 | L3e S-4..S-6 | L3e review | Recorded in the review | Non-blocking per review |
 | RET-5 | C3f | The `/Volumes` default in `test_mihr_markers.py:20` should become environment-only | Test portability |
 | LOG-NOTE-1 | C5e-1 review | `document_removals` still has a `print("MANAGED retired documents …")` | Already counted as WARN by check_prints; it is an output line |
+| C5e-2-R2 | C5e-2 review SF2 | Known enforcement gap: the retired-module check only catches imports of a missing module, so a re-created `livehtml/fragments.py` imported by `serving` passes every check. Owner: Conductor. | Same class as C8; the move itself is verified byte-identical |
+| C5e-2-N1 | C5e-2 review N1 | `serving_call`'s timeout, reply bound and limit value are untested (mutants R7, R8 and R10 survive) | Predates C5e-2; the code was moved unchanged |
+| C5e-2-N3 | C5e-2 review N3 | The `common` import in `watcher.py:36` sits among the `livehtml` imports | Style only |

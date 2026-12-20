@@ -1,0 +1,14 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5e2/controls.zsh
+12:57  up 8 days,  2:24, 7 users, load averages: 3.06 3.58 4.61
+C1 the renderer imports the server again (check b): KILLED ['FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_a_no_unjustified_cycles']
+C2 any translations -> livehtml import (check b): KILLED ['FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_b_layers']
+C3 the client defined again in the server (check h, qualified retirement): KILLED ['FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols']
+C4 the watcher reads the client through the server (check h): KILLED ['FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols']
+C5 the Sphinx logger back in index_loader (check i, ruling option A): KILLED ['FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging']
+C6 the moved client ignores a server error: SURVIVED ['66 passed in 61.06s (0:01:01)']
+C7 the moved client no longer frames its request: KILLED ['FAILED tests/translations/test_mihr_partition.py::test_eligible_pages_wait_behind_the_view_until_native_renders_the_refused_one']
+C8 the renderer no longer bounds the browser proof (MAX_PROOF_BYTES from its new owner): SURVIVED ['66 passed in 56.37s']
+e1740f7946675a39f31c4546dddbd4e53a87183b151c246360d2c02af8d1a05a  -
+exit 0
+13:00  up 8 days,  2:27, 7 users, load averages: 2.84 3.33 4.31
