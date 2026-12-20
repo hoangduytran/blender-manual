@@ -75,7 +75,7 @@ from livehtml.reload_response import (etag_matches, resource_token, send_revalid
                                       serve_revalidated_asset, shared_path)
 from common.durability import OPEN_FILE_MODE, TEMPORARY_SUFFIX, replace_file  # type: ignore[import-not-found]
 from common.process_logging import configure_process_logging  # type: ignore[import-not-found]
-from common.scratch import process_exists  # type: ignore[import-not-found]
+from common.scratch import parse_process_id, process_exists  # type: ignore[import-not-found]
 from common.utils import canonical_json  # type: ignore[import-not-found]
 
 _logger = _get_logger(__name__)
@@ -1349,8 +1349,6 @@ MARKER_ENCODING = "ascii"
 # sweep owns (CP8 C5 L3c, FS-1). ASCII digits only ([0-9], not \d).
 _RELOAD_MARKER_NAME = re.compile(re.escape(RELOAD_MARKER_PREFIX)
                                  + r'[0-9]+(?:\.(?P<writer>[0-9]+)\.' + TEMPORARY_SUFFIX + ')?')
-# The largest process id: pid_t is a 32-bit signed int, and os.kill takes a C int.
-_PID_MAX = 2**31 - 1
 # Startup options dropped when the server re-executes itself in place.
 STARTUP_ONLY_OPTIONS = frozenset({"--restart", "--open"})
 # Worker threads: the CPU count less two, at least two.
@@ -1366,7 +1364,8 @@ def _find_pids(port: int) -> list[int]:
             ["lsof", "-ti", f"tcp:{port}", "-sTCP:LISTEN"],
             capture_output=True, text=True, check=False,
         )
-        return [int(p) for p in r.stdout.strip().split() if p.isdigit()]
+        pids = (parse_process_id(field) for field in r.stdout.split())
+        return [pid for pid in pids if pid is not None]
     except Exception:
         return []
 
@@ -1404,7 +1403,7 @@ def _request_stop(_signum: int, _frame: object) -> None:
 def _reload_listener(marker: Path, port: int, listeners: list[int]) -> None:
     """Signal only a listener that registered support for in-place reload."""
     try:
-        pid = int(marker.read_text(encoding=MARKER_ENCODING))
+        pid = parse_process_id(marker.read_text(encoding=MARKER_ENCODING))
     except (OSError, ValueError):
         pid = None
     can_reload = pid is not None and pid in listeners and hasattr(signal, "SIGHUP")
@@ -1427,21 +1426,6 @@ def _write_reload_marker(marker: Path) -> None:
     replace_file(marker, str(pid).encode(MARKER_ENCODING), mode=OPEN_FILE_MODE, prefix=f"{marker.name}.{pid}.")
 
 
-def _process_id(text: str) -> int | None:
-    """The process id *text* spells, or ``None``: ASCII digits only (no sign, space or
-    underscore, unlike ``int``), and in ``1.._PID_MAX`` (review-l3c1 R-1, R-2).
-
-    ``os.kill`` probes a process group for a negative id and every process for 0,
-    and raises ``OverflowError`` beyond a C int, so none of those proves a listener.
-    """
-    if not (text.isascii() and text.isdigit()):
-        return None
-    pid = int(text)
-    if 0 < pid <= _PID_MAX:
-        return pid
-    return None
-
-
 def discard_stale_reload_markers(directory: Path) -> list[Path]:
     """Remove the reload markers in *directory* whose listener no longer runs; return them (CP8 C5 L3c, FS-1).
 
@@ -1451,7 +1435,7 @@ def discard_stale_reload_markers(directory: Path) -> list[Path]:
     user's file stays. Liveness: the process the marker names (its content, or
     the writer id in a staged name) no longer exists (``common.scratch.process_exists``,
     ``True`` when that cannot be told). A marker whose content, or a staged name
-    whose writer field, is not a process id (:func:`_process_id`) stays and is
+    whose writer field, is not a process id (:func:`common.scratch.parse_process_id`) stays and is
     reported: no live writer leaves a partial one, so it is not ours to judge.
     Liveness is a probe of this host's process table: a build directory shared
     with listeners on another host or in another PID namespace is not supported
@@ -1473,10 +1457,10 @@ def discard_stale_reload_markers(directory: Path) -> list[Path]:
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
             continue
         if named["writer"] is not None:
-            owner = _process_id(named["writer"])
+            owner = parse_process_id(named["writer"])
         else:
             try:
-                owner = _process_id(path.read_text(encoding=MARKER_ENCODING))
+                owner = parse_process_id(path.read_text(encoding=MARKER_ENCODING))
             except FileNotFoundError:
                 continue
             except (OSError, ValueError):

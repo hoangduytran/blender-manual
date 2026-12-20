@@ -33,7 +33,7 @@ from common.constants import (
 )
 from common.durability import file_stamp, sync_directory, sync_fd
 from common.process_logging import configure_process_logging
-from common.scratch import own_folders, process_exists
+from common.scratch import own_folders, parse_process_id, process_exists
 from translations.catalogue_capture import Capture, IdentityField
 from translations.compiler_keys import PIN_PARTIAL
 from translations.mihr_keys import (
@@ -41,8 +41,9 @@ from translations.mihr_keys import (
     ProofKey,
 )
 from translations.mihr_profile import RenderProfile
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER
 from translations.render_acknowledgement import (
-    MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, TICKET_FILENAME,
+    PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, TICKET_FILENAME,
 )
 from translations.sphinx_ui import RENDER_TAGS
 
@@ -79,7 +80,7 @@ _GENERAL_NAMESPACE = 'general'
 _SPHINX_CATALOG = 'sphinx'
 # Set by ``tracked_documents`` when its hooks are installed on the application.
 _TRACKED_DOCUMENTS_INSTALLED = '_tracked_documents_installed'
-# The proof file of the one-document ticket's page: ``i18n_shards._record_page_writes`` names a
+# The proof file of the one-document ticket's page: ``document_removals.record_page_writes`` names a
 # written page's proof file by the page's position in the ticket, and this ticket's page is the first.
 _TARGET_PAGE_PROOF = str(0)
 
@@ -741,8 +742,8 @@ def stage_prefix(kind: str) -> str:
 
 def _stage_owner_alive(name: str, kind: str) -> bool:
     """Whether the process named in a stage's name still exists; True when it cannot be told."""
-    owner = name[len(kind):].split(_PID_SEPARATOR, 1)[0]
-    return not owner.isdigit() or process_exists(int(owner))
+    owner = parse_process_id(name[len(kind):].split(_PID_SEPARATOR, 1)[0])
+    return owner is None or process_exists(owner)
 
 
 def _discard_stages(directory: Path, kind: str, is_leftover, removed_message: str) -> list[Path]:

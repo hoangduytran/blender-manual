@@ -51,9 +51,6 @@ logger = logging.getLogger(__name__)
 
 _MILLISECONDS_PER_SECOND = 1_000
 _RETIRED_SUFFIX = ".retired"        # render-proof marker: a published document no longer exists
-_ENCODE_ERRORS = "xmlcharrefreplace"
-_CONTEXT_ENCODING = "encoding"      # html-page-context keys
-_CONTEXT_BODY = "body"
 _INPUT_SIGNATURE = "input_signature"
 # Priorities: finish the render after every other build-finished listener; time
 # Sphinx's environment pickle from the last env-updated listener to the first
@@ -155,75 +152,6 @@ def _source_event_outdated(app, env, added, changed, removed):
     return sorted((docs & found) - already)
 
 
-def _output_version(path):
-    try:
-        stat = path.stat()
-    except FileNotFoundError:
-        return None
-    return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
-
-
-def _record_page_writes(builder, directory, documents, verified=None, *, multi=None):
-    """Record a page only when Sphinx wrote the complete HTML it rendered.
-
-    Wraps ``builder.handle_page``. A page is recorded when Sphinx wrote to
-    its output exactly the bytes its template rendered.
-
-    Parameters:
-        builder: the HTML builder.
-        directory: the render proof directory: a written page of *documents*
-            leaves the file named by its position; ``None``: none is left.
-        documents: the pages whose writes are recorded.
-        verified: a set that receives each written page of *documents*.
-        multi: the durable render's :class:`MultiDocumentProof`: it records
-            the digest of every page it selected or *documents* names
-            (``record_html``) and binds each page of *documents* to its native
-            occurrences (``confirm``); ``None`` for a render without proof.
-    """
-    original = builder.handle_page
-    positions = {doc: index for index, doc in enumerate(documents)}
-
-    def handle_page(pagename, addctx, templatename="page.html", *, outfilename=None, event_arg=None):
-        is_selected = multi is not None and pagename in multi.selected_pages
-        is_tracked = pagename in positions or is_selected
-        if not is_tracked or event_arg is None:
-            return original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
-
-        path = Path(outfilename) if outfilename else builder.get_output_path(pagename)
-        before = _output_version(path)
-        render = builder.templates.render
-        expected = None
-
-        def capture(template, context):
-            nonlocal expected
-            html = render(template, context)
-            expected = html.encode(context[_CONTEXT_ENCODING], errors=_ENCODE_ERRORS)
-            return html
-
-        builder.templates.render = capture
-        try:
-            original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
-        finally:
-            builder.templates.render = render
-        is_written = expected is not None and _output_version(path) != before
-        wrote_rendered_html = is_written and path.read_bytes() == expected
-        if wrote_rendered_html:
-            if multi is not None:
-                multi.record_html(pagename, builder.get_output_path(pagename), expected)
-            if pagename in positions:
-                if multi is not None:
-                    try:
-                        multi.confirm(builder, pagename, addctx.get(_CONTEXT_BODY), expected)
-                    except Exception as exc:
-                        logger.info('MIHR native occurrence proof unavailable for %s: %s', pagename, exc)
-                if directory is not None:
-                    (directory / str(positions[pagename])).touch()
-                if verified is not None:
-                    verified.add(pagename)
-
-    builder.handle_page = handle_page
-
-
 def _write_translation_first(builder, document, multi=None):
     """Wrap *builder*'s ``write_documents`` so the edited page precedes the output it makes Sphinx select.
 
@@ -294,9 +222,11 @@ def _start_render(app):
     """
     from common.build_config import MultiLanguageBuildConfig
     from common.constants import ENV_BUILD_CONFIG
+    from incremental_build.document_removals import record_page_writes
+    from translations.mihr_reconciliation import MIHR_DURABLE_RENDER
     from translations.pending_invalidations import render_lock, render_snapshot_locked
     from translations.render_acknowledgement import (
-        MIHR_DURABLE_RENDER, PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, stop_if_seed_discarded,
+        PREWARMED_RENDER, PRIORITIZE_TRANSLATED_PAGE, RENDER_PROOF_ENV, stop_if_seed_discarded,
         write_ticket,
     )
     from translations.smart_mo_compile import ShardRunConfig
@@ -328,7 +258,7 @@ def _start_render(app):
             multi = MultiDocumentProof(app, cfg, directory, ticket, (receipt, ticket))
             setattr(app, RenderAppAttr.MIHR_MULTI.value, multi)
         if ticket.documents:
-            _record_page_writes(app.builder, directory, ticket.documents, multi=multi)
+            record_page_writes(app.builder, directory, ticket.documents, multi=multi)
         is_single_document = len(ticket.documents) == 1
         puts_page_first = is_single_document and (multi is not None or _env_flag(PRIORITIZE_TRANSLATED_PAGE))
         first = ticket.documents[0] if puts_page_first else None

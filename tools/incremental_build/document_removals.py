@@ -1,22 +1,27 @@
 """Durable creation and removal of owned Sphinx document outputs."""
 import json
 import os
-import stat
 from enum import StrEnum
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+
+# document_removals runs inside Sphinx (the lifecycle listeners, and record_page_writes for i18n_shards), so it
+# logs through the Sphinx logger (LR-1).
+from sphinx.util.logging import getLogger as _get_logger
 
 from common.build_commands import ENV_SOURCE_EVENTS
 from common.constants import DOCTREES_DIRNAME, DOCTREE_SUFFIX, FILE_ENCODING
 from common import durability
-from common.durability import durable_version, previous_version, sync_directory
+from common.durability import durable_version, previous_version, safe_parts, sync_directory, unlink_artifact
 
 
 JOURNAL = ".pending-document-removals.json"
 ADDITIONS_JOURNAL = ".pending-document-additions.json"
 SOURCES_DIR = "_sources"
-# Characters a Sphinx document name never contains.
-_FORBIDDEN_NAME_CHARACTERS = ("\\", "\x00")
-_I18N_SHARDS_MODULE = "i18n_shards"
+_ENCODE_ERRORS = "xmlcharrefreplace"
+_CONTEXT_ENCODING = "encoding"      # html-page-context keys
+_CONTEXT_BODY = "body"
+
+_logger = _get_logger(__name__)
 
 
 class LifecycleAppAttr(StrEnum):
@@ -62,35 +67,73 @@ def pending_changes(app) -> bool:
     return has_removals or has_additions
 
 
-def safe_parts(name):
-    path = PurePosixPath(name)
-    is_plain_relative = bool(path.parts) and not path.is_absolute() and path.as_posix() == name
-    has_hidden_part = any(part.startswith(".") for part in path.parts)
-    has_forbidden_character = any(character in name for character in _FORBIDDEN_NAME_CHARACTERS)
-    if not is_plain_relative or has_hidden_part or has_forbidden_character:
-        raise ValueError(f"Unsafe Sphinx document path: {name!r}")
-    return path.parts
-
-
-def unlink_artifact(root, relative):
-    """Walk real directories using descriptors. Never follow an output symlink."""
-    parts = safe_parts(relative)
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    fd = os.open(root, flags)
+def _output_version(path):
     try:
-        for part in parts[:-1]:
-            child = os.open(part, flags, dir_fd=fd)
-            os.close(fd)
-            fd = child
-        if not stat.S_ISREG(os.stat(parts[-1], dir_fd=fd, follow_symlinks=False).st_mode):
-            raise ValueError(f"Unsafe generated document artifact: {root / relative}")
-        os.unlink(parts[-1], dir_fd=fd)
-        sync_directory(fd)
-        return True
+        stat = path.stat()
     except FileNotFoundError:
-        return False
-    finally:
-        os.close(fd)
+        return None
+    return stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
+
+
+def record_page_writes(builder, directory, documents, verified=None, *, multi=None):
+    """Record a page only when Sphinx wrote the complete HTML it rendered.
+
+    Wraps ``builder.handle_page``. A page is recorded when Sphinx wrote to
+    its output exactly the bytes its template rendered.
+
+    Parameters:
+        builder: the HTML builder.
+        directory: the render proof directory: a written page of *documents*
+            leaves the file named by its position; ``None``: none is left.
+        documents: the pages whose writes are recorded.
+        verified: a set that receives each written page of *documents*.
+        multi: the durable render's :class:`MultiDocumentProof`: it records
+            the digest of every page it selected or *documents* names
+            (``record_html``) and binds each page of *documents* to its native
+            occurrences (``confirm``); ``None`` for a render without proof.
+    """
+    original = builder.handle_page
+    positions = {doc: index for index, doc in enumerate(documents)}
+
+    def handle_page(pagename, addctx, templatename="page.html", *, outfilename=None, event_arg=None):
+        is_selected = multi is not None and pagename in multi.selected_pages
+        is_tracked = pagename in positions or is_selected
+        if not is_tracked or event_arg is None:
+            return original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
+
+        path = Path(outfilename) if outfilename else builder.get_output_path(pagename)
+        before = _output_version(path)
+        render = builder.templates.render
+        expected = None
+
+        def capture(template, context):
+            nonlocal expected
+            html = render(template, context)
+            expected = html.encode(context[_CONTEXT_ENCODING], errors=_ENCODE_ERRORS)
+            return html
+
+        builder.templates.render = capture
+        try:
+            original(pagename, addctx, templatename, outfilename=outfilename, event_arg=event_arg)
+        finally:
+            builder.templates.render = render
+        is_written = expected is not None and _output_version(path) != before
+        wrote_rendered_html = is_written and path.read_bytes() == expected
+        if wrote_rendered_html:
+            if multi is not None:
+                multi.record_html(pagename, builder.get_output_path(pagename), expected)
+            if pagename in positions:
+                if multi is not None:
+                    try:
+                        multi.confirm(builder, pagename, addctx.get(_CONTEXT_BODY), expected)
+                    except Exception as exc:
+                        _logger.info('MIHR native occurrence proof unavailable for %s: %s', pagename, exc)
+                if directory is not None:
+                    (directory / str(positions[pagename])).touch()
+                if verified is not None:
+                    verified.add(pagename)
+
+    builder.handle_page = handle_page
 
 
 def source_path(app, env, doc):
@@ -148,13 +191,6 @@ def collect(app, env, added, changed, removed):
 
 
 def _require_lifecycle_html(app):
-    try:
-        from i18n_shards import _record_page_writes
-    except ModuleNotFoundError as exc:
-        if exc.name != _I18N_SHARDS_MODULE:
-            raise
-        from build_files.extensions.i18n_shards import _record_page_writes
-
     builder = app.builder
     write = builder.write_documents
     app.parallel = 1
@@ -163,7 +199,7 @@ def _require_lifecycle_html(app):
 
     def write_documents(documents):
         original = builder.handle_page
-        _record_page_writes(builder, None, sorted(documents), verified=verified)
+        record_page_writes(builder, None, sorted(documents), verified=verified)
         try:
             write(documents)
         finally:

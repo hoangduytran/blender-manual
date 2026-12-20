@@ -41,9 +41,9 @@ from translations.compiler_keys import ChangeKey
 from translations.compiler_receipt import receipt_path
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_keys import BaseKey
-from translations.mihr_reconciliation import ReconciliationError, incremental_changes
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, incremental_changes
 from translations.pending_invalidations import FIELD, FRAGMENT_BASE, ticket
-from translations.render_acknowledgement import MIHR_DURABLE_RENDER, run_sphinx
+from translations.render_acknowledgement import run_sphinx
 
 # Exit statuses of the worker: an interruption, and a declined generation (no work done).
 INTERRUPTED, DECLINED, REFUSED = 83, 84, 1

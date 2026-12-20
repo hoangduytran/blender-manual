@@ -143,7 +143,7 @@ def test_t6_a_marker_replaced_after_it_was_read_is_kept(tmp_path, monkeypatch):
 
 def _old_int_parse(monkeypatch):
     """The parse before review-l3c1 R-1/R-2: anything ``int`` accepts is a process id."""
-    monkeypatch.setattr(serve_docs, '_process_id', int)
+    monkeypatch.setattr(serve_docs, 'parse_process_id', int)
 
 
 def _kept_and_reported(directory: Path, path: Path, monkeypatch) -> bool:
@@ -248,16 +248,38 @@ def test_t11_a_resident_restart_republishes_the_marker_atomically(tmp_path, monk
 _ARABIC_INDIC = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
 
 
-@pytest.mark.parametrize('text, pid', [('1', 1), ('2147483647', 2**31 - 1), ('2147483648', None),
-                                       ('١٢٣', None), ('²', None), ('', None), ('0', None)])
-def test_t12_a_process_id_is_ascii_digits_within_pid_t(text, pid):
-    """``_process_id`` alone: ``str.isdigit`` and ``int`` accept non-ASCII digits, so ASCII is required too."""
-    assert serve_docs._process_id(text) == pid
-
-
 def test_t12_a_marker_name_with_non_ascii_digits_is_not_a_marker(tmp_path):
     """The name pattern takes ASCII digits only (``[0-9]``; ``\\d`` matches any Unicode digit)."""
     foreign = _marker(tmp_path, 8001, str(_dead_pid()))
     foreign = foreign.rename(tmp_path / (RELOAD_MARKER_PREFIX + '8001'.translate(_ARABIC_INDIC)))
     assert discard_stale_reload_markers(tmp_path) == []
     assert foreign.exists()
+
+
+@pytest.mark.parametrize('content', ['\u0663', ' 3 ', '+3', '3_0', '0', '-3'])
+def test_t13_a_reload_signals_only_a_marker_that_spells_a_process_id(tmp_path, monkeypatch, content):
+    """review-c5e1 S1: the reload reader and the stale-marker sweep parse the marker alike
+    (``common.scratch.parse_process_id``). ``int`` reads ' 3 ', '+3', '3_0', '0' and '-3' as ids that are
+    in the listener list here; '\u0663' is refused already by the ASCII decoding of the marker."""
+    marker = tmp_path / f'{RELOAD_MARKER_PREFIX}8000'
+    marker.write_bytes(content.encode('utf-8'))
+    signals = []
+    monkeypatch.setattr(serve_docs.os, 'kill', lambda pid, sig: signals.append((pid, sig)))
+    with pytest.raises(SystemExit):
+        serve_docs._reload_listener(marker, 8000, [3, 30, 0, -3])
+    assert signals == []
+
+
+def test_t13_a_marker_of_a_listener_is_signalled(tmp_path, monkeypatch):
+    marker = _marker(tmp_path, 8000, '3')
+    signals = []
+    monkeypatch.setattr(serve_docs.os, 'kill', lambda pid, sig: signals.append((pid, sig)))
+    serve_docs._reload_listener(marker, 8000, [3])
+    assert signals == [(3, signal.SIGHUP)]
+
+
+def test_t14_a_listener_list_keeps_every_process_id_lsof_prints(monkeypatch):
+    """review-c5e1 S1: a field that is no process id is skipped, not a reason to report no listener."""
+    listing = subprocess.CompletedProcess([], 0, stdout='12\n\u00b2\n34\n\u0663\n0\n', stderr='')
+    monkeypatch.setattr(serve_docs.subprocess, 'run', lambda *args, **kwargs: listing)
+    assert serve_docs._find_pids(8000) == [12, 34]

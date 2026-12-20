@@ -36,7 +36,7 @@ import time
 import uuid
 
 from common.constants import LOCK_SUFFIX, MS_PER_SECOND
-from common.scratch import process_exists
+from common.scratch import parse_process_id, process_exists
 from translations.git_commands import GIT_TIMEOUT_SECONDS, run_git
 from translations.private_git import (
     KEY, OID, PRIVATE_DIRECTORY_MODE, ZERO, create_owned_parents, file_identity, fsync_path, owned_directory,
@@ -524,7 +524,8 @@ class MihrRepository:
                 found.append(path)
         for path in self.indexes.glob('.*' + _INDEX_COPY_SUFFIX):
             named = _INDEX_COPY_NAME.fullmatch(path.name)
-            if named is None or process_exists(int(named['pid'])):
+            owner = None if named is None else parse_process_id(named['pid'])
+            if owner is None or process_exists(owner):
                 continue
             try:
                 is_regular = S_ISREG(path.lstat().st_mode)

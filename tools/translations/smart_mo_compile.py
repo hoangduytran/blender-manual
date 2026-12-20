@@ -1018,7 +1018,6 @@ def _unlink_stale_shards(
     """
     if not lc_dir.is_dir():
         return 0
-    from incremental_build.document_removals import unlink_artifact
 
     deleted = 0
     existing = _existing_shard_slugs(lc_dir) if existing_slugs is None else existing_slugs
@@ -1028,7 +1027,7 @@ def _unlink_stale_shards(
             if lc_dir.resolve() != lc_dir:
                 raise ValueError(f"Unsafe shard directory: {lc_dir}")
             recorded_slug = _receipt.before_mutation(path)
-            if unlink_artifact(lc_dir, f"{slug}.mo"):
+            if durability.unlink_artifact(lc_dir, f"{slug}.mo"):
                 _receipt.record_mutation(MutationKind.REMOVED, recorded_slug)
                 deleted += 1
         except OSError as exc:

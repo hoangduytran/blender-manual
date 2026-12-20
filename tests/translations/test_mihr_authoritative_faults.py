@@ -12,7 +12,8 @@ from common import build_commands
 from test_mihr_multidoc_native import DISTINCT, _WORKER, git_workspace, workspace  # noqa: F401  (fixtures)
 from translations import environment_authority as authority
 from translations.pending_invalidations import ticket
-from translations.render_acknowledgement import MIHR_DURABLE_RENDER, RENDER_PROOF_ENV
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER
+from translations.render_acknowledgement import RENDER_PROOF_ENV
 
 
 OLDER = 'Une traduction durable de la première génération.'

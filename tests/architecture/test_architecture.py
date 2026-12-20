@@ -143,14 +143,6 @@ ALLOWED_FEEDBACK_EDGES = {
     (T + 'pending_invalidations', T + 'compiler_receipt'): (
         {FUNCTION}, {'CACHE_DEFERRED', 'read_previous', 'receipt_path'}, Entry(
         _COMPILER, 'C5', 'receipt read/rewrite inside pending; receipt I/O belongs to compiler_receipt')),
-    (T + 'smart_mo_compile', 'incremental_build.document_removals'): ({FUNCTION}, {'unlink_artifact'}, Entry(
-        _COMPILER, 'C5', 'unlink_artifact is a no-follow durable unlink; move to common.durability')),
-    ('incremental_build.document_removals', 'ext.i18n_shards'): ({FUNCTION}, {'_record_page_writes'}, Entry(
-        'incremental_build', 'C5', '_record_page_writes (verified HTML writes) lives in a Sphinx extension')),
-    (T + 'mihr_multi_render', 'livehtml.serving'): ({TOP}, {'ServingOperation', 'serving_call'}, Entry(
-        _MIHR, 'C5', 'serving_call is the control-socket client; move it beside the protocol')),
-    ('resources.managed_sphinx_hook', 'incremental_build.tracked_documents'): ({FUNCTION}, {'install'}, Entry(
-        'resources', 'C5', 'the resource hook installs incremental tracking; register it from the root')),
 }
 # Every runtime edge between two modules of one cycle (SCC), with its kinds ('top+function': both).
 # A new edge inside a cycle, a module joining one, or a kind gained (function -> top) fails.
@@ -158,46 +150,14 @@ _COMPILER_KNOT = Entry(_COMPILER, 'C5', 'the 2-module compiler knot (receipt, pe
                        'retired the single-document lane and CP8 C4h moved the environment-pin field names and '
                        'kinds to compiler_keys; C5 makes the ownership moves '
                        '(report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
-_KNOT = Entry(_COMPILER + ', ' + _MIHR, 'C5',
-              'the 14-module MIHR/extension knot left after C3 retired the single-document lane; C5 makes the '
-              'ownership moves (report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
 CYCLE_EDGES = {
     # SCC of 2 modules, 2 edges
     (T + 'compiler_receipt', T + 'pending_invalidations'): ('top', _COMPILER_KNOT),
     (T + 'pending_invalidations', T + 'compiler_receipt'): ('function', _COMPILER_KNOT),
-    # SCC of 14 modules, 23 edges
-    ('ext.i18n_shards', T + 'mihr_multi_proof'): ('function', _KNOT),
-    ('ext.i18n_shards', T + 'render_acknowledgement'): ('function', _KNOT),
-    ('ext.i18n_shards', T + 'smart_mo_compile'): ('function', _KNOT),
-    ('incremental_build.document_removals', 'ext.i18n_shards'): ('function', _KNOT),
-    ('incremental_build.document_removals', 'resources.managed_sphinx_hook'): ('function', _KNOT),
-    ('incremental_build.tracked_documents', 'incremental_build.warm_start'): ('function', _KNOT),
-    ('incremental_build.warm_start', T + 'smart_mo_compile'): ('function', _KNOT),
-    ('livehtml.serving', 'search.resident_index'): ('function', _KNOT),
-    ('livehtml.serving', T + 'smart_mo_compile'): ('function', _KNOT),
-    ('resources.managed_sphinx_hook', 'incremental_build.tracked_documents'): ('function', _KNOT),
-    ('search.index_builder', T + 'smart_mo_compile'): ('function', _KNOT),
-    ('search.index_searcher', 'search.index_builder'): ('function', _KNOT),
-    ('search.resident_index', 'search.index_builder'): ('top', _KNOT),
-    ('search.resident_index', 'search.index_searcher'): ('top', _KNOT),
-    (T + 'mihr_authoritative', 'incremental_build.document_removals'): ('function', _KNOT),
-    (T + 'mihr_multi_proof', T + 'mihr_authoritative'): ('top', _KNOT),
-    (T + 'mihr_multi_render', 'livehtml.serving'): ('top', _KNOT),
-    (T + 'mihr_multi_render', T + 'mihr_authoritative'): ('top', _KNOT),
-    (T + 'mihr_multi_render', T + 'mihr_multi_proof'): ('top', _KNOT),
-    (T + 'render_acknowledgement', T + 'mihr_multi_proof'): ('function', Entry(T + 'render_acknowledgement', 'C5',
-        'CP8 C3c moved acknowledge_reconciled to its owner mihr_multi_proof (multi-only); the acknowledgement '
-        'imports it at function level, pointing down, in place of its mihr_reconciliation import (R2); '
-        'it leaves with the C5 knot')),
-    (T + 'render_acknowledgement', T + 'mihr_multi_render'): ('function', _KNOT),
-    (T + 'render_acknowledgement', T + 'smart_mo_compile'): ('function', _KNOT),
-    (T + 'smart_mo_compile', 'incremental_build.document_removals'): ('function', _KNOT),
 }
 # (importer, module imported from, name): imports of a name the module only re-imports.
 _FORWARD = Entry('importer', 'C5', 'import the name from its owner, then delete the re-export')
 ALLOWED_FORWARDING = {
-    ('ext.i18n_shards', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
-    (T + 'prewarmed_sphinx', T + 'render_acknowledgement', 'MIHR_DURABLE_RENDER'): _FORWARD,
     (T + 'mihr_authoritative', 'ext.repeatable_builder', 'extract_repeatable_records'): _FORWARD,
 }
 # (module, argument as written): dynamic imports with a computed name, each external only.
@@ -229,8 +189,6 @@ _SEARCH = Entry('search', 'C5', 'search helpers shared between search modules; m
 _MIHR_PRIVATE = Entry(_MIHR, 'C5', 'helper of another MIHR or extension module; give it a public name')
 PRIVATE_BASELINE = {
     ('ext.search_index_builder', 'search.index_builder', '_strip_tones'): _SEARCH,
-    ('incremental_build.document_removals', 'ext.i18n_shards', '_record_page_writes'): Entry(
-        'incremental_build', 'C5', 'the verified-HTML-write recorder moves below both users (cycle edge C6)'),
     ('search.heading_cache', 'search.section_map', '_scan_rst'): _SEARCH,
     ('search.index_builder', T + 'smart_mo_compile', '_read_cache'): Entry(
         'search', 'C5', 'search reads the compiler tier cache; give the reader a public name'),
@@ -461,6 +419,11 @@ RETIRED_SYMBOLS = {
     # generic name; serve_docs's own is retired with logging L3e.
     **{f'{module}::debug_log': Entry(module, _RETIRED, _DEBUG_LOG_SHIM) for module in (
         'search.index_builder', 'search.index_loader', 'search.po_watcher', T + 'po_shortcuts')},
+    # CP8 C5e-1: the verified-HTML-write recorder moved below both users as the public record_page_writes.
+    '_record_page_writes': Entry('ext.i18n_shards', _RETIRED,
+                                 'CP8 C5e-1: incremental_build.document_removals.record_page_writes (cycle edge C6)'),
+    # Auditor R71-1: one owner of the process-id parse; serve_docs's own copy is retired.
+    'serve_docs::_process_id': Entry('serve_docs', _RETIRED, 'CP8 C5e-1 (R71-1): common.scratch.parse_process_id'),
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -477,7 +440,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 51
+RETIRED_SYMBOLS_FLOOR = 53
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -537,8 +500,8 @@ LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
-    'ALLOWED_FEEDBACK_EDGES': 5, 'CYCLE_EDGES': 25, 'ALLOWED_FORWARDING': 3, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
-    'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 22, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
+    'ALLOWED_FEEDBACK_EDGES': 1, 'CYCLE_EDGES': 2, 'ALLOWED_FORWARDING': 1, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 21, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 11, 'LOGGING_MAIN_EXEMPTIONS': 5,
     'LOGGING_CONFIG_EXCEPTIONS': 0,
 }
@@ -1770,8 +1733,14 @@ class NegativeControls(unittest.TestCase):
                 ({'tools/translations/mihr_reconciliation.py': '+\n\ndef _planted():\n'
                                                                '    from translations import mihr_multi_proof\n'},
                  'Unlisted runtime import cycle'),
-                ({'tools/incremental_build/document_removals.py': '+\nfrom translations import smart_mo_compile\n'},
-                 'New import inside a cycle'),
+                # C5e-1 back edges: the knot comes back if either move is undone.
+                ({'tools/incremental_build/document_removals.py': '+\n\ndef _planted():\n'
+                                                                  '    from i18n_shards import record_page_writes\n'},
+                 'Unlisted runtime import cycle'),
+                ({'tools/translations/smart_mo_compile.py': '+\n\ndef _planted():\n'
+                                                            '    from incremental_build.document_removals import '
+                                                            'JOURNAL\n'},
+                 'Unlisted runtime import cycle'),
                 ({'tools/translations/pending_invalidations.py':
                   '+\n\ndef _planted():\n    from translations.compiler_receipt import safe_slug\n'},
                  'a widened debt edge')):

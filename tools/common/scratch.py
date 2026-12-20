@@ -43,8 +43,28 @@ SCRATCH_OWNER = '.serving-owner'
 GROUP_OTHER_PERMISSIONS = 0o077
 # ``os.kill`` signal 0: does the process exist?
 _PROCESS_PROBE = 0
+# The largest process id: pid_t is a 32-bit signed int, and os.kill takes a C int.
+_PID_MAX = 2**31 - 1
 
 _logger = _get_logger(__name__)
+
+
+def parse_process_id(text: str) -> int | None:
+    """The process id *text* spells, or ``None``: ASCII digits only (no sign, space,
+    underscore or other Unicode digit, unlike ``int`` and ``str.isdigit``), in
+    ``1.._PID_MAX``. The one parse of a process id recorded in a name or a file
+    (serve_docs reload markers and lsof listener lists, prewarmed stages, MIHR
+    index copies; review-l3c1 R-1, R-2; auditor R71-1; review-c5e1 S1).
+
+    ``os.kill`` probes a process group for a negative id and every process for 0,
+    and raises ``OverflowError`` beyond a C int, so none of those names a process.
+    """
+    if not (text.isascii() and text.isdigit()):
+        return None
+    pid = int(text)
+    if 0 < pid <= _PID_MAX:
+        return pid
+    return None
 
 
 def process_exists(pid: int) -> bool:

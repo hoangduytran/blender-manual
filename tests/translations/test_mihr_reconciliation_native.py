@@ -23,10 +23,9 @@ from test_gettext_identity_native import fingerprint
 from translations.compiler_receipt import input_signature
 from translations.mihr_keys import InputKey, OutputKey, ProofKey
 from translations.environment_authority import source_versions
-from translations.mihr_reconciliation import PROOF_FILE, incremental_changes
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, PROOF_FILE, incremental_changes
 from translations.pending_invalidations import render_lock, render_snapshot_locked, ticket
 from translations.render_acknowledgement import (
-    MIHR_DURABLE_RENDER,
     RENDER_PROOF_ENV,
     run_sphinx,
     write_ticket,

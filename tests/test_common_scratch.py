@@ -15,7 +15,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from common import scratch  # noqa: E402
-from common.scratch import SCRATCH_OWNER, OwnedScratch, discard_abandoned_scratch, process_exists  # noqa: E402
+from common.scratch import (  # noqa: E402
+    SCRATCH_OWNER, OwnedScratch, discard_abandoned_scratch, parse_process_id, process_exists,
+)
 
 PREFIX = 'manual-view-'
 # A child that makes an owned folder, passes its owner descriptor to a grandchild
@@ -190,6 +192,15 @@ def test_process_exists():
     child = subprocess.Popen([sys.executable, '-c', 'pass'])
     child.wait()
     assert not process_exists(child.pid)
+
+
+@pytest.mark.parametrize('text, pid', [('1', 1), ('2147483647', 2**31 - 1), ('2147483648', None), ('0', None),
+                                       ('\u0663', None), ('\u00b2', None), ('\u0661\u0662\u0663', None),
+                                       ('', None), ('-1', None), ('+1', None), (' 1', None), ('1_0', None)])
+def test_a_process_id_is_ascii_digits_within_pid_t(text, pid):
+    """The one parse (R71-1): ``int`` takes ARABIC-INDIC THREE, signs, spaces and underscores, and ``str.isdigit``
+    also takes SUPERSCRIPT TWO, which ``int`` refuses; only ASCII digits in 1..2**31-1 name a process."""
+    assert parse_process_id(text) == pid
 
 
 @pytest.mark.parametrize('pid', [0, -1, -2_000_000_000])

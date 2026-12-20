@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from common.build_commands import ENV_SOURCE_EVENTS
-from incremental_build.document_removals import ADDITIONS_JOURNAL, JOURNAL, unlink_artifact
+from common.durability import unlink_artifact
+from incremental_build.document_removals import ADDITIONS_JOURNAL, JOURNAL
 from resources.prepared_tree import MARKER
 
 
@@ -122,6 +123,24 @@ def setup(app):
         with self.assertRaises(ValueError):
             unlink_artifact(self.out, "../external/file.html")
         self.assertEqual((target / "file.html").read_text(), "keep me")
+
+    def test_a_removal_syncs_the_directory_it_unlinks_from(self):
+        """C5e-1: the no-follow unlink, now in common.durability, syncs the directory it unlinks from."""
+        from unittest import mock
+
+        from common import durability
+
+        page = self.out / "sub" / "page.html"
+        page.parent.mkdir(parents=True)
+        page.write_text("old")
+        synced = []
+        real_sync = durability._sync
+        with mock.patch.object(durability, "_sync", lambda fd, selected: synced.append(os.fstat(fd).st_ino)
+                               or real_sync(fd, selected)):
+            self.assertTrue(unlink_artifact(self.out, "sub/page.html"))
+            self.assertFalse(unlink_artifact(self.out, "sub/page.html"))   # already gone: nothing to sync
+        self.assertFalse(page.exists())
+        self.assertEqual(synced, [page.parent.stat().st_ino])
 
     def test_excluded_source_retires_only_after_physical_deletion(self):
         self.build()

@@ -37,7 +37,7 @@ import errno
 import fcntl
 import hashlib
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import secrets
 import stat
@@ -65,6 +65,8 @@ _TEMPORARY_NAME_BYTES = 8
 # The random part of a :func:`_create_temporary` name: two hex digits per byte. Public for
 # the owners that recognise their own staged names (serve_docs reload markers).
 TEMPORARY_SUFFIX = f'[0-9a-f]{{{2 * _TEMPORARY_NAME_BYTES}}}'
+# Characters a relative artifact name (a Sphinx document name, a shard file name) never contains.
+_FORBIDDEN_NAME_CHARACTERS = ('\\', '\x00')
 
 
 class DurabilityPolicy(StrEnum):
@@ -180,6 +182,38 @@ def sync_directory(path: str | os.PathLike[str] | int, *, nofollow: bool = False
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | (os.O_NOFOLLOW if nofollow else 0))
     try:
         _sync_directory_fd(fd)
+    finally:
+        os.close(fd)
+
+
+def safe_parts(name):
+    """The parts of *name*, a plain relative POSIX path with no hidden part; ``ValueError`` otherwise."""
+    path = PurePosixPath(name)
+    is_plain_relative = bool(path.parts) and not path.is_absolute() and path.as_posix() == name
+    has_hidden_part = any(part.startswith(".") for part in path.parts)
+    has_forbidden_character = any(character in name for character in _FORBIDDEN_NAME_CHARACTERS)
+    if not is_plain_relative or has_hidden_part or has_forbidden_character:
+        raise ValueError(f"Unsafe Sphinx document path: {name!r}")
+    return path.parts
+
+
+def unlink_artifact(root, relative):
+    """Walk real directories using descriptors. Never follow an output symlink."""
+    parts = safe_parts(relative)
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open(root, flags)
+    try:
+        for part in parts[:-1]:
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        if not stat.S_ISREG(os.stat(parts[-1], dir_fd=fd, follow_symlinks=False).st_mode):
+            raise ValueError(f"Unsafe generated document artifact: {root / relative}")
+        os.unlink(parts[-1], dir_fd=fd)
+        sync_directory(fd)
+        return True
+    except FileNotFoundError:
+        return False
     finally:
         os.close(fd)
 

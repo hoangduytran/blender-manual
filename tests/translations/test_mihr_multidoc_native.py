@@ -20,9 +20,9 @@ from translations.compiler_keys import RECEIPT_PIN
 from translations.compiler_receipt import receipt_path
 from translations.environment_git import for_language
 from translations.incremental_compiler import IncrementalCompiler
-from translations.mihr_reconciliation import ReconciliationError
+from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
 from translations.pending_invalidations import FRAGMENT_BASE, ticket
-from translations.render_acknowledgement import MIHR_DURABLE_RENDER, SEED_DISCARDED_STATUS, run_sphinx
+from translations.render_acknowledgement import SEED_DISCARDED_STATUS, run_sphinx
 
 
 _WORKER = '''
