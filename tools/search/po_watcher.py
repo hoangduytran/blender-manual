@@ -21,6 +21,7 @@ watcher per language; it delegates to the same helpers.
 
 from __future__ import annotations
 
+import logging
 import os
 import subprocess
 import sys
@@ -81,15 +82,8 @@ except ImportError:
     _read_po_file = None  # type: ignore[assignment]
     _HAS_PO_PARSER = False
 
-# Logging goes through Sphinx's logging wrapper.
-from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
-
-_logger = _get_logger(__name__)
-
-
-def debug_log(message: str, *args: object, **_kw: object) -> None:
-    """Log *message* %-formatted with *args* at debug level; keyword arguments are ignored."""
-    _logger.debug(message, *args)
+# A stdlib logger: this module runs in the serve_docs process, never inside Sphinx (check i, LR-1).
+_logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -108,7 +102,7 @@ def _load_po_snapshot(po_path: Path) -> _Snapshot:
     Keyed by gettext identity (context and msgid), so messages that differ
     only in context are compared separately. Returns ``{}``
     when the PO parser is unavailable or the file cannot be parsed (any
-    exception is logged at debug level and swallowed).
+    exception is logged as a WARNING, with its traceback, and swallowed).
     """
     if not _HAS_PO_PARSER or _read_po_file is None:
         return {}
@@ -116,7 +110,7 @@ def _load_po_snapshot(po_path: Path) -> _Snapshot:
         entries = _read_po_file(po_path)
         return {(e.msgctxt, e.msgid): (e.msgstr, [loc[0] for loc in e.locations]) for e in entries}
     except Exception as exc:
-        debug_log("[POWatcher] snapshot load failed for %s: %s", po_path.name, exc)
+        _logger.warning("[POWatcher] snapshot load failed for %s: %s", po_path.name, exc, exc_info=exc)
         return {}
 
 
@@ -144,6 +138,9 @@ def _find_changed_rst_paths(old: _Snapshot, new: _Snapshot) -> set[str]:
 # ---------------------------------------------------------------------------
 
 _RESOLVED: dict = {}
+# The last configuration error reported for each project root. An expected configuration error is reported once per
+# change of its text, without a traceback: its message is the diagnosis, and one save may resolve twice (L3c S2).
+_CONFIG_FAILURES: dict = {}
 
 
 def _config_for(project_root: Path, lang: str, build_config=None):
@@ -165,8 +162,11 @@ def _config_for(project_root: Path, lang: str, build_config=None):
             try:
                 cfg = _BuildConfig.from_environment(os.environ, project_root)
             except _BuildConfigError as exc:
-                debug_log("[POWatcher] cannot resolve the build configuration: %s", exc)
+                if _CONFIG_FAILURES.get(project_root) != str(exc):
+                    _CONFIG_FAILURES[project_root] = str(exc)
+                    _logger.warning("[POWatcher] cannot resolve the build configuration: %s", exc)
                 return None
+            _CONFIG_FAILURES.pop(project_root, None)
             _RESOLVED[project_root] = cfg
     try:
         cfg.for_language(lang)
@@ -262,13 +262,13 @@ def _rebuild_html(
             _rebuild_html(project_root, build_dir, lang, po_path, cfg, changed_rst_paths)
         return
     if not po_path.exists():
-        debug_log("[POWatcher] PO file missing, skipping HTML rebuild: %s", po_path)
+        _logger.debug("[POWatcher] PO file missing, skipping HTML rebuild: %s", po_path)
         return
 
     if cfg is None:
         cfg = _config_for(project_root, lang)
     if cfg is None or _commands is None:
-        debug_log(
+        _logger.debug(
             "[POWatcher] no build configuration for %s; skipping HTML rebuild", lang,
         )
         return
@@ -288,7 +288,7 @@ def _rebuild_html(
         if full.exists():
             resolved.append(str(full))
     if resolved:
-        debug_log(
+        _logger.debug(
             "[POWatcher] targeted HTML rebuild: %s",
             ", ".join(Path(p).name for p in resolved),
         )
@@ -413,7 +413,7 @@ class MultiPOWatcher(threading.Thread):
             # first _poll() call fires an immediate rebuild (no sleep).
             if po_mtime > idx_mtime:
                 last_mtime = 0.0
-                debug_log(
+                _logger.debug(
                     "[MultiPOWatcher] %s/%s newer than index — "
                     "rebuild queued for startup",
                     lang, _PO_FILENAME,
@@ -424,7 +424,7 @@ class MultiPOWatcher(threading.Thread):
             # Load snapshot only when we won't rebuild immediately.
             snapshot = _load_po_snapshot(po_path) if last_mtime != 0.0 else {}
             self._langs[lang] = _LangState(po_path, last_mtime, snapshot)
-            debug_log("[MultiPOWatcher] tracking %s", lang)
+            _logger.debug("[MultiPOWatcher] tracking %s", lang)
 
     # ------------------------------------------------------------------
     def run(self) -> None:
@@ -476,13 +476,13 @@ class MultiPOWatcher(threading.Thread):
         state.snapshot = new_snapshot
 
         if changed_rst:
-            debug_log(
+            _logger.debug(
                 "[MultiPOWatcher] %s/%s — %d RST file(s) changed: %s",
                 lang, _PO_FILENAME, len(changed_rst),
                 _rst_preview(changed_rst),
             )
         else:
-            debug_log(
+            _logger.debug(
                 "[MultiPOWatcher] %s/%s changed (full rebuild)", lang, _PO_FILENAME,
             )
 
@@ -492,13 +492,13 @@ class MultiPOWatcher(threading.Thread):
             self.build_dir / lang, lang, cfg,
         )
         self.invalidate(lang)
-        debug_log("[MultiPOWatcher] search index hot-swapped for %s", lang)
+        _logger.debug("[MultiPOWatcher] search index hot-swapped for %s", lang)
 
         # 2. Rebuild HTML in background — targeted to changed RST files only.
         # Skipped when rebuild_html is False (e.g. under 'make liveall', where
         # sphinx-autobuild already owns HTML rebuilds for this build/<lang>/).
         if not self.rebuild_html:
-            debug_log(
+            _logger.debug(
                 "[MultiPOWatcher] rebuild_html=False; leaving HTML to the live "
                 "builder for %s", lang,
             )
@@ -513,7 +513,7 @@ class MultiPOWatcher(threading.Thread):
             name=f"MultiPOWatcher-html-{lang}",
             daemon=True,
         ).start()
-        debug_log(
+        _logger.debug(
             "[MultiPOWatcher] HTML rebuild started in background for %s", lang,
         )
 
@@ -602,7 +602,7 @@ class POWatcher(threading.Thread):
             idx_mtime = 0.0
 
         if po_mtime > idx_mtime:
-            debug_log(
+            _logger.debug(
                 "[POWatcher] %s is newer than index — rebuild queued for startup",
                 po_path.name,
             )
@@ -650,17 +650,17 @@ class POWatcher(threading.Thread):
         self._snapshot = new_snapshot
 
         if changed_rst:
-            debug_log(
+            _logger.debug(
                 "[POWatcher] %s — %d RST file(s): %s",
                 self.po_path.name, len(changed_rst),
                 _rst_preview(changed_rst),
             )
         else:
-            debug_log("[POWatcher] %s changed (full rebuild)", self.po_path.name)
+            _logger.debug("[POWatcher] %s changed (full rebuild)", self.po_path.name)
 
         _rebuild_index(self.po_path, self.rst_root, self.build_dir, self.lang, cfg)
         self.invalidate(self.lang)
-        debug_log("[POWatcher] search index hot-swapped for %s", self.lang)
+        _logger.debug("[POWatcher] search index hot-swapped for %s", self.lang)
 
         threading.Thread(
             target=_rebuild_html,
@@ -670,4 +670,4 @@ class POWatcher(threading.Thread):
             name=f"POWatcher-html-{self.lang}",
             daemon=True,
         ).start()
-        debug_log("[POWatcher] HTML rebuild started in background for %s", self.lang)
+        _logger.debug("[POWatcher] HTML rebuild started in background for %s", self.lang)

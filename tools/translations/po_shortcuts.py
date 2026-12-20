@@ -18,6 +18,7 @@ Usage::
 """
 
 import json
+import logging
 import os
 import re
 import sys
@@ -31,6 +32,7 @@ if _TOOLS_DIR not in sys.path:
 
 from common.constants import FILE_ENCODING, LC_MESSAGES, LOCALE_DIR  # noqa: E402
 from common.po_catalog import load_po, serialized, write_po_atomic  # noqa: E402
+from common.process_logging import configure_process_logging  # noqa: E402
 
 PO_DIR = os.path.normpath(os.path.join(CURRENT_DIR, os.pardir, os.pardir, LOCALE_DIR))
 
@@ -50,22 +52,9 @@ USAGE_EXIT_STATUS = 2
 # subtree from the per-file report name; report paths are sliced immediately
 # after it (see main()).
 
-# Logging goes through Sphinx's logging wrapper — no ad-hoc logging, no print().
-import logging  # noqa: E402
-from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
-
-_logger = _get_logger(__name__)
-
-
-def debug_log(message: str, *args: object, **_kw: object) -> None:
-    """Log *message* % *args* at debug level through Sphinx's logger.
-
-    Args:
-        message: ``%``-style format string.
-        *args: Format arguments.
-        **_kw: Accepted for call compatibility and ignored.
-    """
-    _logger.debug(message, *args)
+# Reports and errors are log records (no print()); __main__ configures the process (common.process_logging).
+# A stdlib logger: this CLI never runs inside Sphinx (check i, LR-1).
+_logger = logging.getLogger(__name__)
 
 
 def po_files(path: str):
@@ -129,16 +118,16 @@ def read_json(lang: str):
         with open(TABLE_FILE, "r", encoding=FILE_ENCODING) as json_file:
             table = json.load(json_file, object_pairs_hook=parse_json)
     except (IOError, OSError) as err:
-        debug_log("%s: cannot read data file: %s", TABLE_FILE, err)
+        _logger.error("%s: cannot read data file: %s", TABLE_FILE, err)
         return None
     except json.JSONDecodeError as err:
-        debug_log("%s: cannot decode data file: %s", TABLE_FILE, err)
+        _logger.error("%s: cannot decode data file: %s", TABLE_FILE, err)
         return None
     except ValueError as err:
-        debug_log("%s: %s", TABLE_FILE, err)
+        _logger.error("%s: %s", TABLE_FILE, err)
         return None
 
-    debug_log("Loaded shortcut table for %s: %d entr(y/ies)", lang, len(table))
+    _logger.info("Loaded shortcut table for %s: %d entr(y/ies)", lang, len(table))
     return table
 
 
@@ -223,7 +212,7 @@ def main(lang: str) -> None:
     """
     lang_dir = os.path.join(PO_DIR, lang)
     if not os.path.exists(lang_dir):
-        debug_log("Language folder not found: %s", lang)
+        _logger.error("Language folder not found: %s", lang)
         return
 
     table = read_json(lang)
@@ -231,24 +220,22 @@ def main(lang: str) -> None:
         return
 
     table_compiled = _compile_table(table)
-    debug_log("Compiled %d shortcut pattern(s) for %s", len(table_compiled), lang)
+    _logger.info("Compiled %d shortcut pattern(s) for %s", len(table_compiled), lang)
 
     for filename in po_files(lang_dir):
-        debug_log("Scanning %s", filename)
+        _logger.debug("Scanning %s", filename)
         applied = _apply_to_file(filename, table_compiled)
         if applied.changes:
             short_name = filename[filename.find(LC_MESSAGES) + len(LC_MESSAGES):]
-            debug_log("%s: %d shortcut change(s) in %d message(s)%s.", short_name, applied.changes,
-                      applied.messages,
-                      "; serialization also reformats the file (formatting only)" if applied.reformatted else "")
+            _logger.info("%s: %d shortcut change(s) in %d message(s)%s.", short_name, applied.changes,
+                         applied.messages,
+                         "; serialization also reformats the file (formatting only)" if applied.reformatted else "")
 
 
 if __name__ == "__main__":
-    # Sphinx loggers propagate to the root logger; configure a console handler so
-    # this standalone script's output is visible.
-    logging.basicConfig(level=logging.DEBUG, format="%(message)s")
+    configure_process_logging()
     if len(sys.argv) != EXPECTED_ARGC:
-        debug_log(
+        _logger.error(
             "Usage: %s <LANGUAGE>   (example: %s es)",
             os.path.basename(__file__), os.path.basename(__file__),
         )

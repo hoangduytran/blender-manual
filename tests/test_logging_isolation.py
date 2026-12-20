@@ -13,7 +13,7 @@ import logging
 from sphinx.util import logging as sphinx_logging
 
 import logging_isolation
-from common.process_logging import _OWNED, configure_process_logging
+from common.process_logging import configure_process_logging, is_process_handler
 
 
 class _App:
@@ -40,14 +40,16 @@ def test_an_entry_point_configuration_and_a_sphinx_setup_are_undone(monkeypatch)
     root_handlers, root.handlers[:] = list(root.handlers), []   # no handler: the owner installs its own
     try:
         configure_process_logging()
-        owned = [h for h in root.handlers if getattr(h, _OWNED, False)]
+        owned = [h for h in root.handlers if is_process_handler(h)]
     finally:
         root.handlers[:] = root_handlers + owned
     sphinx_logging.setup(_App(), io.StringIO(), io.StringIO())
     logging.getLogger('sphinx').addFilter(logging.Filter('planted'))
     logging.getLogger('sphinx.common').disabled = True
+    root.setLevel(logging.ERROR if root.level != logging.ERROR else logging.CRITICAL)   # review N3: root level too
     changed = {name: _state(name) for name in names}
     assert owned and all(changed[name] != before[name] for name in ('sphinx', 'search', 'sphinx.search'))
+    assert root.level != root_before[0]
 
     logging_isolation.restore(saved)
     assert {name: _state(name) for name in names} == before

@@ -17,15 +17,11 @@ from __future__ import annotations
 
 import logging
 
-from common.process_logging import _OWNED, PROJECT_LOGGER_NAMESPACES
+from common.process_logging import PROJECT_LOGGER_NAMESPACES, is_process_handler
 
 SPHINX_NAMESPACE = 'sphinx'
 LOGGER_NAMES = (SPHINX_NAMESPACE, *PROJECT_LOGGER_NAMESPACES,
                 *(f'{SPHINX_NAMESPACE}.{namespace}' for namespace in PROJECT_LOGGER_NAMESPACES))
-
-
-def _is_owned(handler: logging.Handler) -> bool:
-    return getattr(handler, _OWNED, False)
 
 
 def snapshot() -> dict:
@@ -36,7 +32,8 @@ def snapshot() -> dict:
         logger = logging.getLogger(name)
         loggers[name] = (logger.level, logger.propagate, logger.disabled, list(logger.handlers), list(logger.filters))
     root = logging.getLogger()
-    return {'loggers': loggers, 'root_level': root.level, 'root_owned': [h for h in root.handlers if _is_owned(h)]}
+    owned = [handler for handler in root.handlers if is_process_handler(handler)]
+    return {'loggers': loggers, 'root_level': root.level, 'root_owned': owned}
 
 
 def restore(saved: dict) -> None:
@@ -48,6 +45,6 @@ def restore(saved: dict) -> None:
         logger.handlers[:] = handlers
         logger.filters[:] = filters
     root = logging.getLogger()
-    for handler in [h for h in root.handlers if _is_owned(h) and h not in saved['root_owned']]:
+    for handler in [h for h in root.handlers if is_process_handler(h) and h not in saved['root_owned']]:
         root.removeHandler(handler)
     root.setLevel(saved['root_level'])

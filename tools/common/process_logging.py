@@ -45,6 +45,14 @@ PROJECT_LOGGER_NAMESPACES = ('__main__', 'common', 'incremental_build', 'launche
 _OWNED = '_process_logging_owner'   # marks the handler this module installs
 
 
+def is_process_handler(handler: logging.Handler) -> bool:
+    """Whether *handler* is the root handler that :func:`configure_process_logging` installed.
+
+    The tests' logging isolation (tests/logging_isolation.py) removes only such handlers between tests.
+    """
+    return bool(getattr(handler, _OWNED, False))
+
+
 def _set_project_level(level: int) -> None:
     """Give each project namespace, and its Sphinx-logger twin ``sphinx.<namespace>``, *level*."""
     for namespace in PROJECT_LOGGER_NAMESPACES:
@@ -66,7 +74,7 @@ def configure_process_logging() -> None:
     printed twice, but the project levels are still set.
     """
     root = logging.getLogger()
-    if any(getattr(handler, _OWNED, False) for handler in root.handlers):
+    if any(map(is_process_handler, root.handlers)):
         return
     if not root.handlers:
         handler = logging.StreamHandler()

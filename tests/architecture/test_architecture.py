@@ -386,6 +386,8 @@ _SERVER_PILLS = 'CP8 C4p-3 (4f1512040): the server-side reading-hint mechanisms;
 _PARAGRAPH_TABLE = 'CP8 C3f (owner 01:23): the paragraph table; markers are the only MIHR element locator'
 _PO_SNAPSHOT_RETIRED = ('CP8 C5 L4: the <lang>.po.snapshot catalogue copy and its writers, reader and fields; '
                         'retire_po_snapshot only removes copies an earlier build left')
+_DEBUG_LOG_SHIM = ('CP8 C5 logging L3c: the debug_log shim; the module logs through _logger at the level each '
+                   'message needs, under common.process_logging')
 _PKZ_RETIRED = ('CP8 C5 L5 (32710d5d2; owner 2026-12-20 02:03 §3): the REPEAT PKZ package has no writer or '
                 'reader; REPEAT records are JSON in the MIHR environment commits')
 RETIRED_SYMBOLS = {
@@ -454,6 +456,11 @@ RETIRED_SYMBOLS = {
         ('MAX_MIHR_DOCUMENTS_MARKERS', 'the duplicate document limit; MAX_MIHR_DOCUMENTS is the one limit'),
         ('mihr_document_limit', 'the switch-dependent limit; MAX_MIHR_DOCUMENTS is the one limit'),
     )},
+    # CP8 C5 logging L3c (owner 2026-12-20 03:06: no debug_log copied from find-replace; review LOG-1): the
+    # debug_log shims, which logged every message at DEBUG on an unconfigured logger. Qualified: debug_log is a
+    # generic name; serve_docs's own is retired with logging L3e.
+    **{f'{module}::debug_log': Entry(module, _RETIRED, _DEBUG_LOG_SHIM) for module in (
+        'search.index_builder', 'search.index_loader', 'search.po_watcher', T + 'po_shortcuts')},
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -470,7 +477,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 47
+RETIRED_SYMBOLS_FLOOR = 51
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -505,6 +512,8 @@ LOGGING_ENTRY_POINTS = {
                                                   'the static-asset CLI and its --worker process, before any '
                                                   'Sphinx object'),
     'resources.prepared_tree::main': Entry('resources.prepared_tree', _PROCESS, 'the prepared-tree CLI'),
+    T + 'update_po::' + MAIN_BLOCK: Entry(T + 'update_po', _PROCESS, 'the PO update CLI (make update_po)'),
+    T + 'po_shortcuts::' + MAIN_BLOCK: Entry(T + 'po_shortcuts', _PROCESS, 'the PO shortcut rewrite CLI'),
 }
 _INITIALIZER_ENTRIES = {'search.index_searcher::get_pool'}   # pass it as initializer=, never call it
 # Module, or package prefix, under tools/ -> entry: a ``__main__`` module that does not configure logging.
@@ -522,20 +531,16 @@ LOGGING_MAIN_EXEMPTIONS = {
         'the Reduced Manual fixture CLI (tests only): it prints JSON reports; reduced_manual is no project '
         'logger namespace'),
 }
-# module::function -> entry: logging configured outside the owner.
-_CLI_BASIC_CONFIG = ('a developer CLI configures logging itself; C5 logging L3 retires its debug_log shim, promotes '
-                     'its report lines to INFO and calls configure_process_logging instead')
-LOGGING_CONFIG_EXCEPTIONS = {
-    T + 'update_po::' + MAIN_BLOCK: Entry(T + 'update_po', 'C5', _CLI_BASIC_CONFIG),
-    T + 'po_shortcuts::' + MAIN_BLOCK: Entry(T + 'po_shortcuts', 'C5', _CLI_BASIC_CONFIG),
-}
+# module::function -> entry: logging configured outside the owner. Empty since C5 logging L3c: the two developer
+# CLIs (update_po, po_shortcuts) call configure_process_logging (LOGGING_ENTRY_POINTS).
+LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
     'ALLOWED_FEEDBACK_EDGES': 5, 'CYCLE_EDGES': 25, 'ALLOWED_FORWARDING': 3, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
     'LAYER_BASELINE': 3, 'PRIVATE_BASELINE': 22, 'RENAMES': 24, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
-    'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 9, 'LOGGING_MAIN_EXEMPTIONS': 5,
-    'LOGGING_CONFIG_EXCEPTIONS': 2,
+    'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 11, 'LOGGING_MAIN_EXEMPTIONS': 5,
+    'LOGGING_CONFIG_EXCEPTIONS': 0,
 }
 
 

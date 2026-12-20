@@ -13,14 +13,18 @@ import subprocess
 import multiprocessing
 from shlex import quote, split as shlex_split
 import re
-
-# Output goes through the logging module rather than print(). A plain stdlib
-# logger is used (not sphinx.util.logging.getLogger) deliberately: the Sphinx
-# wrapper inserts its own frame, so %(funcName)s/%(filename)s would always
-# resolve to "logging.py:log" instead of the real caller. __main__ installs the
-# console handler whose format includes the routine and file name.
 import logging
 
+# The tools directory, for the project's logging owner (common.process_logging).
+_TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+
+from common.process_logging import configure_process_logging  # noqa: E402
+
+# Output goes through the logging module rather than print(), with a plain
+# stdlib logger: this script never runs inside Sphinx. __main__ configures the
+# process through the project's logging owner (common.process_logging).
 _logger = logging.getLogger(__name__)
 
 
@@ -257,12 +261,5 @@ def main():
 
 
 if __name__ == "__main__":
-    # Console handler for this standalone script. The format leads with the
-    # file name, routine, and line number so every line says where it came
-    # from; %(funcName)s/%(filename)s resolve to the real caller because
-    # _logger is a plain stdlib logger (see the import note above).
-    logging.basicConfig(
-        level=logging.DEBUG,
-        format="%(filename)s:%(funcName)s:%(lineno)d %(levelname)s: %(message)s",
-    )
+    configure_process_logging()
     main()

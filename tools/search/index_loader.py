@@ -32,11 +32,6 @@ from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
 _logger = _get_logger(__name__)
 
 
-def debug_log(message: str, *args: object, **_kw: object) -> None:
-    """Log *message* %-formatted with *args* at debug level; keyword arguments are ignored."""
-    _logger.debug(message, *args)
-
-
 @dataclass
 class LoadedIndex:
     """Loaded index with records and pre-partitioned worker batches."""
@@ -189,9 +184,10 @@ def prewarm(
     """
     idx = load_index_for(build_dir, lang, index_filename, html_builder_name, default_language)
     if idx:
-        debug_log(
+        _logger.debug(
             "Search index pre-warmed: lang=%s records=%d batches=%d",
             lang, len(idx.records), len(idx.batches),
         )
     else:
-        debug_log("Search index not found for lang=%s (run make search-index)", lang)
+        # INFO, not WARNING: this module also runs inside Sphinx, where a WARNING fails -W (L3a ruling S1).
+        _logger.info("Search index not found for lang=%s (run make search-index)", lang)

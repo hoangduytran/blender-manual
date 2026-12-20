@@ -29,15 +29,6 @@ from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
 
 _logger = _get_logger(__name__)
 
-
-def debug_log(message: str, *args: object, **_kw: object) -> None:
-    """Log *message* %-formatted with *args* at debug level through Sphinx's logger.
-
-    Keyword arguments are accepted and ignored, so call sites written for
-    other log helpers keep working.
-    """
-    _logger.debug(message, *args)
-
 # Relative imports work when loaded as part of the package; when run as a
 # standalone script (__package__ is None) we fall back to absolute imports
 # after adding tools/ to sys.path.
@@ -323,23 +314,23 @@ def build_index(
     rst_prefix = rst_root.name + PATH_SEPARATOR
 
     if entries is None:
-        debug_log("Reading PO: %s", po_path)
+        _logger.debug("Reading PO: %s", po_path)
         entries = read_po_file(po_path)
-    debug_log("  %d PO entries read", len(entries))
+    _logger.debug("  %d PO entries read", len(entries))
 
-    debug_log("Scanning RST headings: %s", rst_root)
+    _logger.debug("Scanning RST headings: %s", rst_root)
     section_map = build_section_map(rst_root) if sections is None else sections
-    debug_log("  %d RST files mapped", len(section_map))
+    _logger.debug("  %d RST files mapped", len(section_map))
 
-    debug_log("Building records …")
+    _logger.debug("Building records …")
     records = build_records(entries, section_map, lang, rst_prefix, rst_suffix, html_suffix,
                             check_source_ownership=check_source_ownership)
     records = deduplicate_by_msgid(records)
-    debug_log("  %d unique msgids", len(records))
+    _logger.debug("  %d unique msgids", len(records))
 
-    debug_log("Writing index: %s", out_path)
+    _logger.debug("Writing index: %s", out_path)
     write_index(records, out_path, before_publish=before_publish, publish=publish)
-    debug_log("Done.")
+    _logger.debug("Done.")
 
     return records
 
@@ -571,10 +562,10 @@ def _main() -> None:
     out_path = Path(args.build) / args.index_filename
 
     if not po_path.is_file():
-        debug_log("PO file not found: %s", po_path)
+        _logger.error("PO file not found: %s", po_path)
         sys.exit(EXIT_FAILURE)
     if not rst_root.is_dir():
-        debug_log("RST root not found: %s", rst_root)
+        _logger.error("RST root not found: %s", rst_root)
         sys.exit(EXIT_FAILURE)
 
     if args.compiled:
