@@ -1,0 +1,114 @@
+{
+ "tree": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm",
+ "phase": "rendering",
+ "action": "stuck",
+ "unsynchronized": false,
+ "rejected_edit": false,
+ "before": {
+  "pending": false,
+  "rendered": 4624,
+  "compiled": 4624
+ },
+ "edited_message": "Theo m\u1eb7c \u0111\u1ecbnh, Blender s\u1eed d\u1ee5ng n\u00fat chu\u1ed9t tr\u00e1i :kbd:`NCT (LMB)` \u0111\u1ec3 ch\u1ecdn c\u00e1c m\u1ee5c. B\u1ea1n c\u00f3 th\u1ec3 thay \u0111\u1ed5i ch\u1ee9c n\u0103ng \u0111\u1ec3 s\u1eed d\u1ee5ng n\u00fat chu\u1ed9t ph\u1ea3i :kbd:`NCP (RMB)` b\u1eb1ng c\u00e1ch \u0111\u1ed5i c\u00e0i \u0111\u1eb7t s\u1edf th\u00edch c\u1ee7a n\u00f3 trong :doc:`C\u00e0i \u0110\u1eb7t S\u1edf Th\u00edch (Preferences) </editors/preferences/keymap>` c\u1ee7a ph\u1ea7n m\u1ec1m.",
+ "token": "F1Q1797799328Z",
+ "evidence": "log: + Prewarmed Sphinx (request sent)",
+ "stuck_child": "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /priv",
+ "stuck_child_pid": 26746,
+ "stuck_child_stat_before": "Rs",
+ "stuck_child_stat_after_stop": "Ts",
+ "stuck_child_stopped_after_s": 0.0022,
+ "stuck_child_skipped": [],
+ "descendants_at_signal": [
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B tools/launcher.py liveall --build-root build/tests --langs en,vi,fr --j",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/tra",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/serve_",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /priv"
+ ],
+ "session_socket_folders": [
+  "/tmp/manual-view-kp2pbsxu"
+ ],
+ "load_at_signal": [
+  3.96,
+  4.47,
+  3.73
+ ],
+ "stuck_child_stat_at_signal": "Ts",
+ "forced": false,
+ "latency_seconds": 0.536,
+ "stuck_child_timeline": [
+  [
+   0.002,
+   "Ts"
+  ],
+  [
+   0.061,
+   null
+  ]
+ ],
+ "exit_status": 0,
+ "survivors_after_10s": [],
+ "clean_after_stop": {
+  "session_lock_free": true,
+  "build_lock_free": true,
+  "server_port_closed": true,
+  "server_process_gone": true,
+  "control_folder_left": false,
+  "socket_folders_left": [],
+  "pid_files": []
+ },
+ "log_1": {
+  "sock_finalizer": 0,
+  "traceback": 1,
+  "keyboard_interrupt": 0,
+  "fatal_python": 0,
+  "broken_pipe": 0,
+  "stop_requested": 1,
+  "stopped_step": 0,
+  "failed_batch": 1,
+  "exception_ignored": 0,
+  "repeated_warning": 0
+ },
+ "stop_tally": [
+  "SIGINT x1"
+ ],
+ "after_stop": {
+  "pending": true,
+  "rendered": 4624,
+  "compiled": 4625
+ },
+ "acknowledged_with_page": false,
+ "false_acknowledgement": false,
+ "restart_ready": true,
+ "restart_serves_edit": true,
+ "after_restart": {
+  "pending": false,
+  "rendered": 4625,
+  "compiled": 4625
+ },
+ "session_socket_folders_after_restart": [],
+ "restore_served": true,
+ "log_2": {
+  "sock_finalizer": 0,
+  "traceback": 0,
+  "keyboard_interrupt": 0,
+  "fatal_python": 0,
+  "broken_pipe": 0,
+  "stop_requested": 0,
+  "stopped_step": 0,
+  "failed_batch": 0,
+  "exception_ignored": 0,
+  "repeated_warning": 0
+ },
+ "restart_exit_status": 0,
+ "clean_after_restart_stop": {
+  "session_lock_free": true,
+  "build_lock_free": true,
+  "server_port_closed": true,
+  "server_process_gone": true,
+  "control_folder_left": false,
+  "socket_folders_left": [],
+  "pid_files": []
+ },
+ "catalogue_restored": true,
+ "completed": true
+}

@@ -204,3 +204,24 @@ the step whose child the stop ended is the stop's outcome (status 0, WARNING wit
 non-zero with its traceback, as does a stop whose MIHR records do not finish within 5 s. Child
 scope unchanged; limitations L1–L11 in F1's architecture review (L7 idle-latency trade-off accepted, round 82). RC-1
 included: every HTTP server is started with `--serving-owner`.
+
+## Addendum (P177, auditor R104-2 and R104-3; added later, nothing above is changed)
+
+The "stuck child" rows in the F1-l table, reviewed against their own logs. The table quotes the `cells/` runs (13:01–14:00); the earlier `cells-r80/` runs of the same rows are superseded and must not be cited.
+
+| Row | Verdict |
+|---|---|
+| `rm-rendering-stuck` | **Fault not shown in the original run**: no process state was recorded, and 0.571 s with exit −15 is also what a child that was never stopped gives. **Re-run** with `f1q.v2.py`: the state went R to T 2 ms after SIGSTOP, was still T at SIGINT, and the child was gone 61 ms later. Exit 0 in 0.536 s; restart served the edit; no false acknowledgement. Pass. |
+| `rm-rendering-stuck-worker` | **Fault exercised.** The log has "prewarmed renderer fallback for vi: timed out", and the 45.569 s latency matches `RENDERER_TIMEOUT_SECONDS = 45.0`. The `cells-r80` run of this row (0.658 s) did **not** exercise the fault. |
+| `rm-compilation-stuck-compiler-nofast` | **No child, so this is not stuck-fault evidence.** `stuck_child` is null (the compile ran in-process). The row is relabelled "no child; not a stuck-fault row". |
+| `rm-compilation-stuck-compiler-rejected` | **Fault not shown in the original run**: its log matches the row without SIGSTOP. **Re-run** with `f1q.v2.py`: the state went R to T in 2 ms, was still T at SIGINT, and the child was gone 36 ms later. Exit 0 in 1.214 s. Pass. |
+
+- **Harness.** `f1q.v2.py` requires the target to be alive and not a zombie before SIGSTOP. It requires state T within 2 s and still at SIGINT, and records the state timeline in `result.json`.
+- **Code under test.** The re-runs used the same clone as the original cells. Its `tools/` holds the round-83 F1 code, not 52b5efd91, and differs from it in 15 files. The child-stop path is not among those differences. HEAD is re-qualified by M11, which uses `f1q.v2.py`.
+- **Failed attempts, now disclosed:**
+  - `cells-r80/failed-rm-rendering-stuck-114345` (11:43): the `ProcessLookupError` race in the original harness.
+  - `cells-r80/failed-rm-compilation-stuck-114345` (11:43): LiveHTML exited 1 while waiting for ready, before any signal was sent.
+  - `cells/failed-rm-compilation-stuck-compiler-rejected-135002` (13:49): a harness-written PO-Revision-Date was invalid; the harness was fixed at 13:50.
+  - None of these tested product behaviour.
+- **Side finding (deferred F1-R104-N1).** After the worker timeout, the native fallback raised `FileNotFoundError` in `serving_call(NATIVE_BEGIN)`, because the serving endpoint had already gone during the stop. The batch still failed and nothing was acknowledged.
+- **Evidence:** `r104-3/` (`verdicts.md`, `f1q.v2.py` and its diff, `reruns/`, `failed-attempts/`).

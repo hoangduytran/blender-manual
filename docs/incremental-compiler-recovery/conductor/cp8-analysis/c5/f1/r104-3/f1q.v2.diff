@@ -1,0 +1,119 @@
+--- f1q.py	2026-12-20 13:50:17
++++ f1q.v2.py	2026-12-20 20:39:55
+@@ -9,6 +9,11 @@
+          | stuck-compiler (SIGSTOP the smart_mo_compile child; with F1Q_NO_FAST=1), then SIGINT to the group
+          | stuck-worker (SIGSTOP the prewarmed worker during its request, then SIGINT to the group)
+ 
++v2 (auditor R104-3): a stuck cell SIGSTOPs only a child that ``ps -o stat=`` shows alive and not a zombie, then
++requires ``ps`` to show it stopped (T) within STOP_CONFIRM_SECONDS, or the cell fails; the states are recorded in
++result.json (``stuck_child_pid``, ``stuck_child_stat_before``, ``stuck_child_stat_after_stop``,
++``stuck_child_stopped_after_s``, ``stuck_child_stat_at_signal``, ``stuck_child_timeline``).
++
+ Steps: start ``launcher.py liveall`` (MIHR, synchronized Find, DOM, environment Git, as soak.py), wait for the
+ phase's trigger, signal, time the exit, look for survivors and the log's error signatures, compare every
+ receipt that claims an acknowledgement with the page on disk (a false acknowledgement fails the cell), restart
+@@ -27,6 +32,7 @@
+ import socket
+ import subprocess
+ import sys
++import threading
+ import time
+ from pathlib import Path
+ from urllib.request import urlopen
+@@ -42,6 +48,7 @@
+ READY_TIMEOUT = 900
+ EXIT_TIMEOUT = 120
+ POLL = 0.005
++STOP_CONFIRM_SECONDS = 2.0   # v2: ps must show the SIGSTOPped child in state T within this
+ SIGNATURES = {'sock_finalizer': "no attribute '_sock'", 'traceback': 'Traceback (most recent call last)',
+               'keyboard_interrupt': 'KeyboardInterrupt', 'fatal_python': 'Fatal Python error',
+               'broken_pipe': 'BrokenPipeError', 'stop_requested': 'LiveHTML stop requested by',
+@@ -143,6 +150,25 @@
+     raise TimeoutError(what)
+ 
+ 
++def proc_stat(pid):
++    """v2: ``ps -o stat=`` of *pid* (e.g. 'S', 'R+', 'T', 'Z'), or None when no such process."""
++    out = subprocess.run(['/bin/ps', '-o', 'stat=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()
++    return out or None
++
++
++def watch_stat(pid, timeline, stop_event, period=0.02, limit=180.0):
++    """v2: append (seconds since start, stat) to *timeline* at each change of *pid*'s state, until it is gone."""
++    started, last = time.monotonic(), object()
++    while not stop_event.is_set() and time.monotonic() - started < limit:
++        stat = proc_stat(pid)
++        if stat != last:
++            timeline.append((round(time.monotonic() - started, 3), stat))
++            last = stat
++        if stat is None:
++            return
++        time.sleep(period)
++
++
+ def descendants(root_pid):
+     """[(pid, ppid, command)] of every live descendant of *root_pid* (parent links), with *root_pid* itself."""
+     rows = subprocess.run(['/bin/ps', '-A', '-o', 'pid=,ppid=,command='], capture_output=True, text=True).stdout
+@@ -342,21 +368,50 @@
+                   'stuck-compiler': lambda c: 'smart_mo_compile' in c,
+                   'stuck-worker': lambda c: 'prewarmed_sphinx.py' in c and f' {LANG} ' in f'{c} '}[ACTION]
+         deadline = time.monotonic() + 15
++        skipped = []
+         while time.monotonic() < deadline and 'stuck_child' not in result:
+             for pid, _, command in sorted(descendants(proc.pid)[1:], reverse=True):
+                 if wanted(command):
++                    before = proc_stat(pid)   # v2: only a live, non-zombie child is a valid target
++                    if before is None or before.startswith('Z'):
++                        skipped.append((pid, before))
++                        continue
+                     try:
+                         os.kill(pid, signal.SIGSTOP)   # a descendant of the session this script started
+                     except ProcessLookupError:
++                        skipped.append((pid, 'gone at kill'))
+                         continue
+-                    result['stuck_child'] = command[:200]
++                    # v2: the fault exists only once ps shows the child stopped (T); otherwise the cell fails.
++                    sent, after = time.monotonic(), None
++                    while time.monotonic() - sent < STOP_CONFIRM_SECONDS:
++                        after = proc_stat(pid)
++                        if after is None or after.startswith(('T', 'Z')):
++                            break
++                        time.sleep(POLL)
++                    result.update(stuck_child=command[:200], stuck_child_pid=pid, stuck_child_stat_before=before,
++                                  stuck_child_stat_after_stop=after,
++                                  stuck_child_stopped_after_s=round(time.monotonic() - sent, 4))
++                    if not (after or '').startswith('T'):
++                        raise RuntimeError(f'R104-3: SIGSTOPped child {pid} never showed state T within '
++                                           f'{STOP_CONFIRM_SECONDS} s (last stat {after!r})')
+                     break
+             time.sleep(POLL)
++        result['stuck_child_skipped'] = skipped
+         result.setdefault('stuck_child', None)
++        if result['stuck_child'] is None:
++            raise RuntimeError('R104-3: no live stuck-child target within 15 s; the fault was not exercised')
+     result['descendants_at_signal'] = [command[:200] for _, _, command in descendants(proc.pid)]
+     session_dirs = socket_dirs() - dirs_before   # created while this cell's session ran (the lock serializes cells)
+     result['session_socket_folders'] = sorted(session_dirs)
+     result['load_at_signal'] = [round(value, 2) for value in os.getloadavg()]
++    stuck_pid = result.get('stuck_child_pid')
++    timeline, timeline_stop = [], threading.Event()
++    if stuck_pid is not None:   # v2: the stuck state still holds when the stop is requested, and what follows
++        result['stuck_child_stat_at_signal'] = proc_stat(stuck_pid)
++        if not (result['stuck_child_stat_at_signal'] or '').startswith('T'):
++            raise RuntimeError(f"R104-3: stuck child {stuck_pid} not stopped at the signal "
++                               f"({result['stuck_child_stat_at_signal']!r})")
++        threading.Thread(target=watch_stat, args=(stuck_pid, timeline, timeline_stop), daemon=True).start()
+     signalled = time.monotonic()
+     if ACTION in ('sigint-group', 'stuck', 'stuck-worker', 'stuck-compiler'):
+         send(signal.SIGINT, group=True)
+@@ -378,6 +433,10 @@
+         send(signal.SIGKILL, group=True)
+         proc.wait(30)
+     result['latency_seconds'] = round(time.monotonic() - signalled, 3)
++    if stuck_pid is not None:
++        time.sleep(0.1)
++        timeline_stop.set()
++        result['stuck_child_timeline'] = timeline   # [(s after the signal, stat)]; None = the child is gone
+     result['exit_status'] = proc.returncode
+     survivors = []
+     deadline = time.monotonic() + 10

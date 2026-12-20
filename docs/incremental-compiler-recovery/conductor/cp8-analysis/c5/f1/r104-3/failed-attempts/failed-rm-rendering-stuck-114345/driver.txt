@@ -1,0 +1,3 @@
+11:43:36 start 1 pid=81234 port=49678
+11:43:44 cleanup: SIGKILL to the session this script started
+11:43:44 cleanup: catalogue restored

@@ -1,0 +1,15 @@
+{
+ "tree": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm",
+ "phase": "rendering",
+ "action": "stuck",
+ "before": {
+  "pending": false,
+  "rendered": 4568,
+  "compiled": 4568
+ },
+ "edited_message": "Theo m\u1eb7c \u0111\u1ecbnh, Blender s\u1eed d\u1ee5ng n\u00fat chu\u1ed9t tr\u00e1i :kbd:`NCT (LMB)` \u0111\u1ec3 ch\u1ecdn c\u00e1c m\u1ee5c. B\u1ea1n c\u00f3 th\u1ec3 thay \u0111\u1ed5i ch\u1ee9c n\u0103ng \u0111\u1ec3 s\u1eed d\u1ee5ng n\u00fat chu\u1ed9t ph\u1ea3i :kbd:`NCP (RMB)` b\u1eb1ng c\u00e1ch \u0111\u1ed5i c\u00e0i \u0111\u1eb7t s\u1edf th\u00edch c\u1ee7a n\u00f3 trong :doc:`C\u00e0i \u0110\u1eb7t S\u1edf Th\u00edch (Preferences) </editors/preferences/keymap>` c\u1ee7a ph\u1ea7n m\u1ec1m.",
+ "token": "F1Q1797767016Z",
+ "evidence": "log: + Prewarmed Sphinx (request sent)",
+ "completed": false,
+ "error": "ProcessLookupError: [Errno 3] No such process"
+}

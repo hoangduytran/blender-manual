@@ -1,0 +1,14 @@
+mode=build (held by the chunk)
+13:49  up 8 days,  3:17, 7 users, load averages: 4.72 6.10 5.90
+{"phase": "compilation", "action": "stuck-compiler", "evidence": "log: STAGE6 batch started (warm compiler, in-process)", "latency_seconds": 4.867, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": null, "completed": false}
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/tools/f1q.py", line 435, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/tools/f1q.py", line 411, in main
+    wait(lambda: ready('2'), READY_TIMEOUT, 'restart ready')
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/tools/f1q.py", line 139, in wait
+    raise RuntimeError(f'LiveHTML exited {proc.returncode} while waiting for {what}')
+RuntimeError: LiveHTML exited 1 while waiting for restart ready
+exit 1
