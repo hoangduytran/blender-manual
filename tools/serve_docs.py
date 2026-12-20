@@ -1277,10 +1277,11 @@ class ThreadedHTTPServer(HTTPServer):
         *,
         serving_owner: int | None = None,
     ) -> None:
-        super().__init__(server_address, RequestHandlerClass)
+        # Own state first: a failed bind makes socketserver call server_close() from super().__init__ (CP8 C5 F2).
         self.serving_owner = serving_owner
         self._pool = ThreadPoolExecutor(max_workers=max_workers)
         self.dom_streams = None
+        super().__init__(server_address, RequestHandlerClass)
 
     def finish_request(self, request, client_address):
         handler = self.RequestHandlerClass(request, client_address, self)
