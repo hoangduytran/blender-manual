@@ -1,0 +1,6 @@
+('M1 existing-root condition removed', 'KILLED', ['FAILED tests/resources/test_client_configuration_publication.py::test_a_fresh_root_search_index_then_a_session_is_accepted[fix]'])
+('M2 condition inverted', 'KILLED', ['FAILED tests/resources/test_client_configuration_publication.py::test_a_fresh_root_search_index_then_a_session_is_accepted[fix]', 'FAILED tests/resources/test_client_configuration_publication.py::test_a_managed_search_index_on_a_marked_root_still_writes_its_snapshots'])
+('M3 search-index exempted from the condition', 'KILLED', ['FAILED tests/resources/test_client_configuration_publication.py::test_a_fresh_root_search_index_then_a_session_is_accepted[fix]'])
+ M tests/resources/test_client_configuration_publication.py
+ M tools/resources/managed_command.py
+

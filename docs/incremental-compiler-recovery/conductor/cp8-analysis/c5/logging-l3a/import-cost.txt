@@ -1,0 +1,10 @@
+import cost, -X importtime cumulative us of the named module (5 runs each, fresh interpreter, tools on sys.path)
+l5base common.scratch: 17099 18960 19219 20261 23058 
+l5base livehtml.watcher: 132965 156999 158924 173361 183814 
+l5base translations.mihr_repository: 33363 33614 35432 35681 39383 
+l3a2 common.scratch: 34745 38152 40481 41647 47944 
+l3a2 livehtml.watcher: 149070 156533 156775 184166 184915 
+l3a2 translations.mihr_repository: 44580 46586 47800 53980 54802 
+
+l5base sphinx loaded at import of livehtml.watcher: False False
+l3a2 sphinx loaded at import of livehtml.watcher: True True

@@ -1,0 +1,12 @@
+tools synced from /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3c/wt
+build rc 0 25s
+markers before: {}
+A 82553 port 54462 markers: {'.serve_docs_reload.54462': '82553'}
+A killed with SIGKILL; markers: {'.serve_docs_reload.54462': '82553'}
+B 82571 port 54463 markers: {'.serve_docs_reload.54463': '82571'}
+C 82597 port 54464 markers: {'.serve_docs_reload.54463': '82571', '.serve_docs_reload.54464': '82597'}
+reload B rc 0 Requested server-only restart on port 54463 (PID 82571). 
+after reload, B alive: True markers: {'.serve_docs_reload.54463': '82571', '.serve_docs_reload.54464': '82597'}
+B and C stopped with SIGTERM; rc 0 0 markers: {}
+removal lines: ['2026-12-20 07:13:46,585 INFO MainProcess[82571] sphinx.__main__: Removed 1 stale reload marker(s) in /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l3c1q']
+Q1 PASS

@@ -1,0 +1,30 @@
+# sync from the C5k worktree
+{"catalogues":"untouched","implementation_changed":["tools/launcher.py","tools/serve_docs.py","tools/common/build_config.py","tools/resources/managed_command.py"],"moved_aside":[],"sources_changed":[]}
+# Q1-before: the three C5k files at 06bb78140
+## search-index on fresh build/c5kb2 (07:36:37)
+rc=0
+root build/c5kb2: .build_config.71a7ab2954a3.json .build_config.json 
+## build --langs en,vi on build/c5kb2 (07:36:37)
+rc=2
+managed build: Refusing unmarked managed build root: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/c5kb2
+# Q1-after: C5k
+{"catalogues":"untouched","implementation_changed":["tools/launcher.py","tools/common/build_config.py","tools/resources/managed_command.py"],"moved_aside":[],"sources_changed":[]}
+tools equal to the C5k worktree
+## search-index on fresh build/c5ka2 (07:36:38)
+rc=0
+root build/c5ka2: absent
+## build --langs en,vi on build/c5ka2 (07:36:38)
+rc=0
+.build_config.3d2e2d8abf23.json .build_config.json .doctrees .i18n_shards .images.json .lock .resource-only-v1 .sphinx-ui .stable-image-links-v1 .stage6-image-geometry.json .stage6-session.lock .stage7-search-sections.json .stage7-search-sections.lock .static.json .translation_cache en shared vi 
+# Q2: search-index on the built root
+1797752199 build/c5ka2/.build_config.json
+1797752211 build/c5ka2/vi/searchindex.pkl.gz
+## search-index on built build/c5ka2 (07:36:53)
+rc=0
+1797752213 build/c5ka2/.build_config.json
+1797752215 build/c5ka2/vi/searchindex.pkl.gz
+  [search-index] Building search index: vi …
+# Q3: snapshot on fresh build/c5ks2
+## snapshot on fresh build/c5ks2 (07:36:55)
+rc=0
+root build/c5ks2: absent

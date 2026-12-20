@@ -1,0 +1,2 @@
+M	tests/test_common_scratch.py
+M	tools/common/scratch.py

@@ -1,0 +1,17 @@
+Build invocation:
+  languages: en, fr, vi
+  build root: build/c5ks2
+  live: no   intersphinx: online   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/c5ks2/en   doctrees build/c5ks2/.doctrees/en
+                  translations: none
+Language fr:      output build/c5ks2/fr   doctrees build/c5ks2/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/c5ks2/.i18n_shards/locale/fr/LC_MESSAGES   cache build/c5ks2/.translation_cache/fr.pkl
+Language vi:      output build/c5ks2/vi   doctrees build/c5ks2/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/c5ks2/.i18n_shards/locale/vi/LC_MESSAGES   cache build/c5ks2/.translation_cache/vi.pkl
+
+Configuration: no previous snapshot (first run in this build root).
+

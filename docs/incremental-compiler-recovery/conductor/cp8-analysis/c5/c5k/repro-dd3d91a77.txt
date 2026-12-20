@@ -1,0 +1,15 @@
+        has_safe_steps = (bool(steps) and '..' not in steps and is_nesting_allowed
+                          and not any(part.startswith('.') for part in steps)
+                          and not any(p.is_symlink() for p in chain))
+        overlaps_protected = any(root == q or q.is_relative_to(root) or root.is_relative_to(q) for q in guarded)
+        is_tests_tree = layout.test_mode and root == tests
+        if not has_safe_steps or overlaps_protected or is_tests_tree:
+            raise ValueError(f'Invalid managed build root: {root}')
+        if root.exists() and not is_marked_dir(root, MARKER):
+>           raise ValueError(f'Refusing unmarked managed build root: {root}')
+E           ValueError: Refusing unmarked managed build root: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-2964/test_search_index_on_a_fresh_r0/repo/build
+
+tools/resources/prepared_tree.py:286: ValueError
+=========================== short test summary info ============================
+FAILED ::test_search_index_on_a_fresh_root - ValueError: Refusing unmarked ma...
+1 failed in 0.38s

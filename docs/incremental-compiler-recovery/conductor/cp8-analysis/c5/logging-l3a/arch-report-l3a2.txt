@@ -1,0 +1,52 @@
+$ python tests/architecture/test_architecture.py  (l3a2)
+131 modules, 446 runtime module edges, 344 top-level
+runtime SCC (2): translations.compiler_receipt, translations.pending_invalidations
+runtime SCC (14): ext.i18n_shards, incremental_build.document_removals, incremental_build.tracked_documents, incremental_build.warm_start, livehtml.serving, resources.managed_sphinx_hook, search.index_builder, search.index_searcher, search.resident_index, translations.mihr_authoritative, translations.mihr_multi_proof, translations.mihr_multi_render, translations.render_acknowledgement, translations.smart_mo_compile
+private cross-module uses: 27 (22 distinct names)
+rename common.build_config::MultiLanguageBuildConfig.to_json: directory not synced here
+rename common.po_catalog::write_po_atomic: syncs its directory
+rename ext.repeatable_builder::_write_text_atomic: directory not synced here
+rename reduced_manual.fixture::_sync_implementation: directory not synced here
+rename reduced_manual.fixture::_sync_sources: directory not synced here
+rename reduced_manual.fixture::_write_manifest: directory not synced here
+rename reduced_manual.fixture::copy_if_changed: directory not synced here
+rename reduced_manual.fixture::write_source_inventory: directory not synced here
+rename resources.images::atomic_copy: directory not synced here
+rename resources.images::set_link: directory not synced here
+rename search.heading_cache::cached_sections: directory not synced here
+rename search.index_builder::build_compiled_index.publish_index.guarded_publish: syncs its directory
+rename search.index_builder::write_index: syncs its directory
+rename translations.environment_git::EnvironmentGit._retire_legacy: syncs its directory
+rename translations.environment_git::write_native_environment: syncs its directory
+rename translations.incremental_compiler::DeferredCache.persist: syncs its directory
+rename translations.mihr_english::_replace: directory not synced here
+rename translations.mihr_multi_render::_publish: directory not synced here
+rename translations.mihr_repository::MihrRepository.initialize: syncs its directory
+rename translations.mihr_repository::MihrRepository.salvage: syncs its directory
+rename translations.prewarmed_sphinx::_atomic_target_page.handle_page: directory not synced here
+rename translations.prewarmed_sphinx::_environment_snapshot: syncs its directory
+rename utils_maintenance.image_optimize::exec: directory not synced here
+rename utils_maintenance.update_screenshots::move_old_to_preview: directory not synced here
+lock common.scratch::OwnedScratch.__init__: [91]
+lock common.scratch::discard_abandoned_scratch: [218]
+lock resources.prepared_tree::lock: [340]
+lock search.heading_cache::cached_sections: [102]
+lock translations.pending_invalidations::render_lock: [229]
+lock translations.private_git::timed_flock: [117]
+lock translations.smart_mo_compile::_main_shard: [1933]
+git build_files.utils.checkout_locale::get_manual_git_root: [48]
+git build_files.utils.checkout_locale::parse_arguments: [22]
+git build_files.utils.checkout_locale::run_git: [44]
+git build_files.utils.checkout_locale::sparse_checkout_enabled: [67]
+git build_files.utils.make_update::get_manual_git_root: [53]
+git build_files.utils.make_update::git_update_skip: [60, 64]
+git build_files.utils.make_update::parse_arguments: [42]
+git build_files.utils.make_update::run_git: [49]
+git build_files.utils.make_update::use_upstream_workflow: [99]
+git build_files.utils.make_update::work_tree_update_upstream_workflow: [110, 116, 119]
+git build_files.utils.make_utils::git_branch: [88]
+git build_files.utils.make_utils::git_local_branch_exists: [57]
+git build_files.utils.make_utils::git_remote_branch_exists: [63]
+git reduced_manual.fixture::_commit: [411]
+git translations.update_po::main: [255, 256]
+git translations.update_po::run_git: [63]

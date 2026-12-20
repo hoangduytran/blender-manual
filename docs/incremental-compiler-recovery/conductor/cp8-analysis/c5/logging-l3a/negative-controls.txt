@@ -1,0 +1,107 @@
+Negative controls of C5 logging L3a (rebased on 7d5993e13; INFO by the Conductor's S1 ruling), run in the disposable worktree $S/cp8/logimpl/l3a2nc (7d5993e13 + L3/L3a-r2/patch.patch). Each mutation is reverted from l3a2.
+
+== NC1 back to a bare stderr print (per folder)
+233c233
+<                 _logger.info('Abandoned temporary folder kept, removal failed: %s: %s', folder, exc, exc_info=exc)
+---
+>                 print(f'Abandoned temporary folder kept, removal failed: {folder}: {exc}', file=__import__('sys').stderr)
+run: pytest tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3129/test_a_failed_removal_is_repor0/manual-view-1-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3129/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+E       AssertionError: Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3129/test_in_a_configured_process_t0/manual-view-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3129/test_in_a_configured_process_t0/manual-view-stuck/a'
+>       assert 'Abandoned temporary folder kept, removal failed: ' in result.stdout, result.stdout
+E       assert 'Abandoned temporary folder kept, removal failed: ' in 'Running Sphinx v9.1.0\nloading translations [en]... done\nmaking output directory... done\nbuilding [mo]: targets for...../../var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3129/test_a_sweep_failure_inside_a_0/out.\n'
+FAILED tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on
+FAILED tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback
+FAILED tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+3 failed in 1.71s
+
+== NC2 exception information dropped
+233c233
+<                 _logger.info('Abandoned temporary folder kept, removal failed: %s: %s', folder, exc, exc_info=exc)
+---
+>                 _logger.info('Abandoned temporary folder kept, removal failed: %s: %s', folder, exc)
+run: pytest tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+    def test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on(tmp_path, monkeypatch, caplog):
+INFO     sphinx.common.scratch:logging.py:138 Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3130/test_a_failed_removal_is_repor0/manual-view-1-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3130/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+        assert 'Abandoned temporary folder kept, removal failed: ' in reports[0]
+        assert 'Abandoned temporary folder kept, removal failed: ' in result.stdout, result.stdout
+FAILED tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on
+FAILED tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback
+FAILED tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+3 failed in 0.55s
+
+== NC3 a stdlib logger in a Sphinx-side module (LR-1)
+47c47,48
+< _logger = _get_logger(__name__)
+---
+> import logging as _std_logging
+> _logger = _std_logging.getLogger(__name__)
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.16s
+
+== NC4a both records at WARNING (the S1 hazard: -W fails)
+233c233
+<                 _logger.info('Abandoned temporary folder kept, removal failed: %s: %s', folder, exc, exc_info=exc)
+---
+>                 _logger.warning('Abandoned temporary folder kept, removal failed: %s: %s', folder, exc, exc_info=exc)
+237c237
+<         _logger.info('%d abandoned temporary folder(s) could not be removed', len(failed))
+---
+>         _logger.warning('%d abandoned temporary folder(s) could not be removed', len(failed))
+run: pytest tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+WARNING  sphinx.common.scratch:logging.py:138 Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3132/test_a_failed_removal_is_repor0/manual-view-1-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3132/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+PermissionError: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3132/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+E       AssertionError: 2026-12-20 07:36:59,789 WARNING MainProcess[79594] sphinx.common.scratch: Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3132/test_in_a_configured_process_t0/manual-view-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3132/test_in_a_configured_process_t0/manual-view-stuck/a'
+E         WARNING: Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3132/test_a_sweep_failure_inside_a_0/sweep/manual-view-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3132/test_a_sweep_failure_inside_a_0/sweep/manual-view-stuck/a'
+FAILED tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on
+FAILED tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback
+FAILED tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+3 failed in 0.55s
+
+== NC4b summary at DEBUG: hidden at the default level
+237c237
+<         _logger.info('%d abandoned temporary folder(s) could not be removed', len(failed))
+---
+>         _logger.debug('%d abandoned temporary folder(s) could not be removed', len(failed))
+run: pytest tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+INFO     sphinx.common.scratch:logging.py:138 Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3133/test_a_failed_removal_is_repor0/manual-view-1-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3133/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+PermissionError: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3133/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+E       AssertionError: 2026-12-20 07:37:00,637 INFO MainProcess[79612] sphinx.common.scratch: Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3133/test_in_a_configured_process_t0/manual-view-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3133/test_in_a_configured_process_t0/manual-view-stuck/a'
+        assert 'Abandoned temporary folder kept, removal failed: ' in result.stdout, result.stdout
+FAILED tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on
+FAILED tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback
+FAILED tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+3 failed in 0.57s
+
+== NC4c per-folder record at WARNING only
+233c233
+<                 _logger.info('Abandoned temporary folder kept, removal failed: %s: %s', folder, exc, exc_info=exc)
+---
+>                 _logger.warning('Abandoned temporary folder kept, removal failed: %s: %s', folder, exc, exc_info=exc)
+run: pytest tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+WARNING  sphinx.common.scratch:logging.py:138 Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3134/test_a_failed_removal_is_repor0/manual-view-1-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3134/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+PermissionError: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3134/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+E       AssertionError: 2026-12-20 07:37:01,474 WARNING MainProcess[79621] sphinx.common.scratch: Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3134/test_in_a_configured_process_t0/manual-view-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3134/test_in_a_configured_process_t0/manual-view-stuck/a'
+E         WARNING: Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3134/test_a_sweep_failure_inside_a_0/sweep/manual-view-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3134/test_a_sweep_failure_inside_a_0/sweep/manual-view-stuck/a'
+FAILED tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on
+FAILED tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback
+FAILED tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+3 failed in 0.56s
+
+== NC5 summary record dropped
+237c237
+<         _logger.info('%d abandoned temporary folder(s) could not be removed', len(failed))
+---
+>         pass
+run: pytest tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+INFO     sphinx.common.scratch:logging.py:138 Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3135/test_a_failed_removal_is_repor0/manual-view-1-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3135/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+PermissionError: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3135/test_a_failed_removal_is_repor0/manual-view-1-stuck/a'
+E       AssertionError: 2026-12-20 07:37:02,311 INFO MainProcess[79630] sphinx.common.scratch: Abandoned temporary folder kept, removal failed: /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3135/test_in_a_configured_process_t0/manual-view-stuck: [Errno 13] Permission denied: '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3135/test_in_a_configured_process_t0/manual-view-stuck/a'
+        assert 'Abandoned temporary folder kept, removal failed: ' in result.stdout, result.stdout
+FAILED tests/test_common_scratch.py::test_a_failed_removal_is_reported_kept_and_the_sweep_goes_on
+FAILED tests/test_common_scratch.py::test_in_a_configured_process_the_report_is_a_process_log_record_with_its_traceback
+FAILED tests/test_common_scratch.py::test_a_sweep_failure_inside_a_sphinx_build_never_fails_dash_w
+3 failed in 0.57s
+
+All mutations reverted (l3a2nc equals l3a2 on every changed file).

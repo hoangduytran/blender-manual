@@ -1,0 +1,21 @@
+('N1 sweep ignores liveness', 'KILLED', ['test_t2_a_live_listeners_marker_is_kept', 'test_t5_a_staged_write_is_removed_only_when_its_writer_is_gone', 'test_t6_a_marker_replaced_after_it_was_read_is_kept'], 3)
+('N2 sweep not called at listener start', 'KILLED', ['test_t1_a_dead_listeners_marker_is_removed_when_the_next_listener_starts'], 1)
+('N3 marker written in place again at start', 'KILLED', ['test_t1_a_dead_listeners_marker_is_removed_when_the_next_listener_starts', 'test_t11_a_resident_restart_republishes_the_marker_atomically'], 2)
+('N3b staged name without the writer id', 'KILLED', ['test_t5_the_marker_is_published_whole_by_a_rename'], 1)
+('M1 liveness inverted', 'KILLED', ['test_t1_a_dead_listeners_marker_is_removed_when_the_next_listener_starts', 'test_t2_a_live_listeners_marker_is_kept', 'test_t5_a_staged_write_is_removed_only_when_its_writer_is_gone', 'test_t9_only_replace_files_own_suffix_is_a_staged_marker[0123abcd]', 'test_t9_only_replace_files_own_suffix_is_a_staged_marker[0123456789abcdef0]'], 6)
+('M2 a marker without a process id is removed', 'KILLED', ['test_t3_a_marker_without_a_process_id_is_kept_and_reported[]', 'test_t3_a_marker_without_a_process_id_is_kept_and_reported[not-a-pid]', 'test_t3_a_marker_without_a_process_id_is_kept_and_reported[12 34]', 'test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[huge-fix]', 'test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[negative-fix]'], 11)
+('M3 no check that the marker is still the one read', 'KILLED', ['test_t6_a_marker_replaced_after_it_was_read_is_kept'], 1)
+('R1 uid check removed (review R-3a)', 'KILLED', ['test_t10_another_users_marker_is_kept'], 1)
+('R5 resident restart writes in place (review R-3b)', 'KILLED', ['test_t11_a_resident_restart_republishes_the_marker_atomically'], 1)
+('P1 content parsed by int (R-1/R-2)', 'KILLED', ['test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[huge-fix]', 'test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[negative-fix]', 'test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[plus-sign-fix]', 'test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[underscore-fix]', 'test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[whitespace-fix]'], 6)
+('P2 writer parsed by int', 'KILLED', ['test_t8_a_staged_name_whose_writer_is_no_process_id_is_kept_and_reported[0-fix]', 'test_t8_a_staged_name_whose_writer_is_no_process_id_is_kept_and_reported[999999999999999999999999999999-fix]'], 2)
+('P3 no lower bound (0 accepted)', 'KILLED', ['test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[zero-fix]', 'test_t8_a_staged_name_whose_writer_is_no_process_id_is_kept_and_reported[0-fix]', 'test_t12_a_process_id_is_ascii_digits_within_pid_t[0-None]'], 3)
+('P4 no upper bound (overflow)', 'KILLED', ['test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[huge-fix]', 'test_t8_a_staged_name_whose_writer_is_no_process_id_is_kept_and_reported[999999999999999999999999999999-fix]', 'test_t12_a_process_id_is_ascii_digits_within_pid_t[2147483648-None]'], 3)
+('P5 sign and spaces accepted', 'KILLED', ['test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[plus-sign-fix]', 'test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[underscore-fix]', 'test_t7_a_marker_whose_content_is_no_process_id_is_kept_and_reported[whitespace-fix]', 'test_t12_a_process_id_is_ascii_digits_within_pid_t[\\u0661\\u0662\\u0663-None]'], 4)
+('P6 isascii dropped', 'KILLED', ['test_t12_a_process_id_is_ascii_digits_within_pid_t[\\u0661\\u0662\\u0663-None]', 'test_t12_a_process_id_is_ascii_digits_within_pid_t[\\xb2-None]'], 2)
+('S1 suffix any hex length (R-4)', 'KILLED', ['test_t9_only_replace_files_own_suffix_is_a_staged_marker[0123abcd]', 'test_t9_only_replace_files_own_suffix_is_a_staged_marker[0123456789abcdef0]'], 2)
+('S2 port/writer by \\d', 'KILLED', ['test_t12_a_marker_name_with_non_ascii_digits_is_not_a_marker'], 1)
+ M tools/common/durability.py
+ M tools/serve_docs.py
+?? tests/search/test_reload_marker_lifecycle.py
+

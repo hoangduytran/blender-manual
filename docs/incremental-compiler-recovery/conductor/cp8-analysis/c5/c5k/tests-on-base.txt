@@ -1,0 +1,3 @@
+=========================== short test summary info ============================
+FAILED tests/resources/test_client_configuration_publication.py::test_a_fresh_root_search_index_then_a_session_is_accepted[fix]
+1 failed, 12 passed in 0.56s

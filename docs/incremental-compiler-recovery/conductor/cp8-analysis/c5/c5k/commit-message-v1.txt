@@ -1,0 +1,28 @@
+CP8 C5k: a managed search-index on a fresh root creates no build root
+
+Conductor note 20:40 (C5k) and owner 21:32 item 5. A managed `search-index` before any build wrote its
+configuration snapshots (announce → write_snapshots → to_json, which creates parent directories). That made
+`<root>/` with no marker, and every later managed command refused the root ("Refusing unmarked managed build
+root", rc 2) until it was removed by hand. Evidence: cp8-analysis/c4/c4p2b/v1/si/.
+
+- run_managed now writes snapshots only into an existing root. managed_root has already proven any existing root
+  marked. A command that builds nothing therefore creates no root, which is the V1 rule that `snapshot` already
+  follows. On a fresh root `search-index` builds nothing anyway: every language is skipped, so no child reads the
+  invocation snapshot. Roots are still created only by prepared_tree (session, marked_root).
+- Permanent tests, using the real announcement and the real search-index command:
+  - a fresh root, then search-index, then session() succeeds and marks the root. The negative control restores the
+    unconditional write and gets the refusal;
+  - a marked root still gets both snapshots and its vi index build;
+  - the V1 snapshot test uses the real announcement instead of a mock, which had hidden this write.
+
+Introduced: one condition in run_managed; three tests and one negative control.
+Superseded: the unconditional snapshot write of managed search-index.
+Removed: that write path; no parallel path is kept.
+Remains, and why: a root deleted between the existence check and the write is recreated without a marker by
+  to_json, the same exposure as before this commit. Closing it would need search-index to take the root lock,
+  which is a new rule; by decision it is a known limitation.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the fresh-root case is now covered.
+Unnecessary complexity or duplication: none; no new mechanism.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

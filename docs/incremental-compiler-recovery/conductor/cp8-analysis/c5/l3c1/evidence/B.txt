@@ -1,0 +1,1 @@
+2026-12-20 07:13:46,585 INFO MainProcess[82571] sphinx.__main__: Removed 1 stale reload marker(s) in /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/l3c1q

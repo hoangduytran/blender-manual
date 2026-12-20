@@ -1,0 +1,39 @@
+CP8 C5k: a managed search-index on a fresh root creates no build root
+
+Conductor note 20:40 (C5k) and owner 21:32 item 5. A managed `search-index` before any build wrote its
+configuration snapshots (announce → write_snapshots → to_json, which creates parent directories). That made
+`<root>/` with no marker, and every later managed command refused the root ("Refusing unmarked managed build
+root", rc 2) until it was removed by hand. Evidence: cp8-analysis/c4/c4p2b/v1/si/.
+
+- The managed write creates no directory. run_managed announces with create_root=False; write_snapshots passes
+  it to to_json as create_parents=False, so replace_file raises FileNotFoundError when the root is missing,
+  and a missing root means "no root, so no snapshot". There is no existence check before the write, so a root
+  removed after managed_root accepted it is not recreated either (review-c5k N1). Every other caller keeps the
+  default and still creates the directory. Roots are created only by prepared_tree (session, marked_root).
+- On a fresh root `search-index` builds nothing: every language is skipped, so no child reads the invocation
+  snapshot. The preparing commands run under session(), which creates and marks the root first.
+- Permanent tests, using the real announcement:
+  - a fresh root, then search-index, then session() succeeds and marks the root. The negative control restores
+    the unconditional write and gets the refusal;
+  - a marked root removed before the write, or between the two snapshots, is not recreated (each with a
+    negative control);
+  - write_snapshots(create_root=False) writes nothing without a root, the default still creates it, and a
+    FileNotFoundError inside an existing root still propagates;
+  - a marked root still gets both snapshots and its vi index build;
+  - a managed html on a fresh root has written the invocation snapshot before its first child (review-c5k S1);
+  - the V1 snapshot test uses the real announcement instead of a mock, which had hidden this write.
+
+Introduced: a create_root keyword (announce, write_snapshots) and create_parents (to_json); seven tests.
+Superseded: the unconditional, root-creating snapshot write of managed commands.
+Removed: that write path; no parallel path is kept.
+Remains, and why: none for C5k. Managed search-index still runs without the session lock (review-c5k N2,
+  existed before, recorded in the C5 lifecycle inventory).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the fresh-root and removed-root cases and the preparing
+  commands' snapshot are now covered.
+Unnecessary complexity or duplication: none; no new mechanism, lock or rule. Growth: build_config.py net +19
+  (+24/−5; 8 code, 11 docstring), because it owns to_json and write_snapshots, the only place that can stop
+  the mkdir. A one-keyword form (the mkdir moved into write_snapshots) would save about 7 lines but change
+  to_json's contract for its direct callers; not taken (auditor R64-1).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

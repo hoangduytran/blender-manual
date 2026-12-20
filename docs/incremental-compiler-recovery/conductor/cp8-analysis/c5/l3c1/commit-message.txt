@@ -1,0 +1,48 @@
+CP8 C5 L3c-1: a reload marker left by a killed listener is removed by the next listener
+
+Owner 2026-12-20 02:03 (C5 inventory items, no approval needed: "startup sweep of stale reload markers ...
+verified owned, process gone"), inventory row 9 and FS-1. A serve_docs listener killed with SIGKILL skipped the
+finally that removes <build>/.serve_docs_reload.<port>. Listeners on other ports never replaced it, so the markers
+accumulated (10 were found in build-managed).
+
+- serve_docs.discard_stale_reload_markers runs when a reload-capable listener starts, before it publishes its own
+  marker, in the build directory it serves. The rules:
+  - Ownership: a regular file of this user named as a marker or a staged marker write; links and other users'
+    files stay.
+  - Liveness: the process the marker names no longer exists (common.scratch.process_exists). A live or
+    unprobeable process keeps its marker. A process id is ASCII digits only, without sign, space or
+    underscore, in 1..2**31-1; a marker whose content, or a staged name whose writer field, is anything else
+    is kept and reported through the serve_docs logger (review-l3c1 R-1, R-2: int() accepted -N, which
+    os.kill probes as a process group, and a value beyond a C int failed the listener start).
+  - A marker replaced since it was read (a new listener on that port) is kept.
+- The marker is now published by common.durability.replace_file, staged under a name that carries the writer's
+  id. A reader (serve_docs --reload) never sees a partial id, and a write killed before its rename is removed by
+  the same rule. The staged-name suffix is durability.TEMPORARY_SUFFIX (made public for this), so the format
+  has one owner (R-4). The marker name and its content contract are unchanged.
+- Tests (tests/search/test_reload_marker_lifecycle.py):
+  - a dead listener's marker is removed at the next start, and ours is published by the atomic write;
+  - a live marker is kept;
+  - an unparsable marker is kept and reported;
+  - links and non-marker names are left alone;
+  - a staged write is removed only when its writer is gone;
+  - publication happens by a rename of the whole id;
+  - a marker replaced after its read is kept;
+  - non-process-id contents and writer fields (huge, negative, +N, whitespace, underscore, 0) are kept and
+    reported, each with a negative control; only replace_file's exact suffix is a staged marker;
+  - another user's marker is kept; a resident in-place restart republishes through the atomic write.
+
+Introduced: discard_stale_reload_markers, _write_reload_marker, _process_id, _RELOAD_MARKER_NAME, _PID_MAX;
+  durability.TEMPORARY_SUFFIX made public; edges serve_docs -> common.durability and common.scratch (downward).
+Superseded: the in-place marker writes (marker.write_text, twice).
+Removed: both in-place writes; no parallel path is kept.
+Remains, and why: the window between the identity check and the unlink (a marker replaced in that instant would
+  be removed; reload then refuses until that listener restarts), recorded as a known limitation without a lock.
+  The search-index stage and the theme-static copy (L3c-2) wait for common.scratch to log through the Sphinx
+  logger. Known limitations: an OSError other than FileNotFoundError in the sweep fails the listener start, as
+  the marker write would (R-5); liveness is this host's process table, not shared hosts or namespaces (R-7).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; test_server_shutdown passes unchanged.
+Unnecessary complexity or duplication: none; reuses replace_file, its suffix pattern and process_exists, with no
+  new mechanism.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

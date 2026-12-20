@@ -1,0 +1,10 @@
+('N1 sweep ignores liveness', 'KILLED', ['test_t2_a_live_listeners_marker_is_kept', 'test_t5_a_staged_write_is_removed_only_when_its_writer_is_gone', 'test_t6_a_marker_replaced_after_it_was_read_is_kept'])
+('N2 sweep not called at listener start', 'KILLED', ['test_t1_a_dead_listeners_marker_is_removed_when_the_next_listener_starts'])
+('N3 marker written in place again', 'KILLED', ['test_t1_a_dead_listeners_marker_is_removed_when_the_next_listener_starts'])
+('N3b staged name without the writer id', 'KILLED', ['test_t5_the_marker_is_published_whole_by_a_rename'])
+('M1 liveness inverted', 'KILLED', ['test_t1_a_dead_listeners_marker_is_removed_when_the_next_listener_starts', 'test_t2_a_live_listeners_marker_is_kept', 'test_t5_a_staged_write_is_removed_only_when_its_writer_is_gone'])
+('M2 a marker without a process id is removed', 'KILLED', ['test_t3_a_marker_without_a_process_id_is_kept_and_reported[]', 'test_t3_a_marker_without_a_process_id_is_kept_and_reported[not-a-pid]', 'test_t3_a_marker_without_a_process_id_is_kept_and_reported[12 34]'])
+('M3 no check that the marker is still the one read', 'KILLED', ['test_t6_a_marker_replaced_after_it_was_read_is_kept'])
+ M tools/serve_docs.py
+?? tests/search/test_reload_marker_lifecycle.py
+

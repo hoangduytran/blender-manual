@@ -1,0 +1,34 @@
+# Q1-before: tools of dd3d91a77
+## search-index on fresh build/c5kb (06:49:17)
+rc=0
+root build/c5kb: .build_config.d7a14b3a4f84.json .build_config.json 
+## build --langs en,vi on build/c5kb (06:49:17)
+rc=2
+managed build: Refusing unmarked managed build root: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3b/rm/build/c5kb
+# Q1-after: tools of C5k
+tools synced to C5k
+## search-index on fresh build/c5ka (06:49:17)
+rc=0
+root build/c5ka: absent
+## build --langs en,vi on build/c5ka (06:49:18)
+rc=0
+-rw-r--r--@ 1 hdt  wheel  5380 Dec 20 06:49 build/c5ka/.build_config.json
+en
+shared
+vi
+15
+# Q2: search-index on the built root
+1797749360 build/c5ka/.build_config.json
+1797749388 build/c5ka/vi/searchindex.pkl.gz
+## search-index on built build/c5ka (06:49:50)
+rc=0
+1797749390 build/c5ka/.build_config.json
+1797749393 build/c5ka/vi/searchindex.pkl.gz
+  [search-index] en: built by Sphinx (search_index_builder), skipping.
+  [search-index] fr: no fr/ yet, skipping.
+  [search-index] Building search index: vi …
+
+# marker check
+
+# marker check (Q1-after)
+.resource-only-v1

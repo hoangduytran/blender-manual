@@ -1,0 +1,4 @@
+tests/resources/test_client_configuration_publication.py
+tools/common/build_config.py
+tools/launcher.py
+tools/resources/managed_command.py

@@ -1,0 +1,35 @@
+CP8 C5 logging L3a: abandoned-scratch removal failures are Sphinx-namespace INFO records with their exception
+
+discard_abandoned_scratch reported a folder it could not remove, and the count
+of such folders, with two bare print(..., file=sys.stderr) lines. common.scratch
+is in conf's import closure (through resources.prepared_tree), so under the R1
+dual-use rule it now logs through Sphinx's logger, sphinx.common.scratch. Both
+messages keep their text, and the first carries the OSError as exc_info (owner
+03:06: complete exception information). They are INFO (Conductor ruling on
+review S1): a folder kept for the next sweep is no defect of a build, and the
+lifecycle lane's L3c-2 runs the sweep inside Sphinx, where a WARNING would fail
+-W. A test runs a build-finished sweep under sphinx-build -W and expects exit 0.
+In a project process the records reach configure_process_logging's stderr
+handler at the default level, with time, process and logger. Inside Sphinx they
+show at default verbosity and are hidden by -q. The sweep still never fails its
+caller. Only the scratch tests parse the text. common.scratch now loads
+sphinx.util.logging at import: about 19 ms to 40 ms for the module, and
+livehtml.watcher loads Sphinx at import (no measurable change in its total).
+
+Introduced: common.scratch _logger; two INFO records, the first with
+  exc_info; a subprocess test of the configured-process path (stderr format,
+  traceback, empty stdout); a sphinx-build -W test of an in-Sphinx sweep.
+Superseded: the two stderr prints in discard_abandoned_scratch.
+Removed: both prints, and common.scratch's import of sys.
+Remains, and why: the rest of logging L3 (architecture review in
+  tests/project_files/c5-logging/L3): the V4 level-state fixture and the V5
+  exemption rule (L3b); the search and CLI debug_log shims with the two
+  basicConfig exceptions (L3c); the watcher's lost tracebacks (L3d);
+  serve_docs, after the lifecycle lane's L3c-1 (L3e); LOG-2 by ruling (b)
+  (L3f).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. The failed-removal sweep test
+  keeps its sweep assertions and now asserts the records via caplog.
+Unnecessary complexity or duplication: none.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
