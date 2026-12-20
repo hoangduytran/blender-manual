@@ -1,0 +1,6 @@
+C5 L2 microbenchmark after the review fixes, wt4 (3472d419e + L2u/patch.patch). Indicative: shared machine, load { 6.41 6.66 7.42 }
+python 3.14.10 BF_VERBOSE=None format='%(asctime)s %(levelname)s %(processName)s[%(process)d] %(name)s: %(message)s'
+       66 ns  stdlib logger.debug, disabled (project namespace at INFO; root at WARNING)
+      313 ns  sphinx adapter .debug outside Sphinx, disabled (today's shim path)
+     4962 ns  stdlib logger.info, enabled, LOG_FORMAT to /dev/null
+      718 ns  print(f-string, flush=True) to /dev/null (contract line, reference)

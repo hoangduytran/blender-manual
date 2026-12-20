@@ -1,0 +1,83 @@
+CP8 C5 logging L2: one logging owner, configured at process entry points; Sphinx keeps its logger (LR-1, LR-2)
+
+tools/common/process_logging.py is the single owner of logging configuration
+(owner 2026-12-20 03:06). configure_process_logging() installs one handler on the
+inherited stderr, printing "time LEVEL process[pid] logger: message". The root
+logger, and with it every third-party library, stays at WARNING. The project's
+own namespaces (PROJECT_LOGGER_NAMESPACES) log at INFO, or at DEBUG under
+BF_VERBOSE's compiler reading, and so do their Sphinx-logger twins
+sphinx.<namespace>. Dual-use modules log through the Sphinx logger, so their
+INFO shows in the project's own processes (Conductor decision under 03:06). Every
+other sphinx.* logger stays at WARNING. Under sphinx-build nothing here runs;
+once a Sphinx application exists in a process, Sphinx's own handlers and
+verbosity decide. smart_mo_compile --verbose (use_debug_level) means DEBUG too.
+So under BF_VERBOSE=1 the DEBUG lines of the serve_docs and index_builder
+debug_log shims now print (sphinx.__main__): the server's startup URLs, one
+line per search request, and the index build steps on each PO save. Measured
+at 65-72 records per soak run, with no resolvable latency change. With
+BF_VERBOSE unset, nothing new is printed.
+It writes no log file. A second call changes nothing. A root handler someone
+else installed gets no second handler, but the project levels are still set.
+
+Each process entry point calls it as its first statement:
+- launcher.main
+- serve_docs.main
+- smart_mo_compile.main
+- index_builder._main
+- the prewarmed renderer's __main__, before any Sphinx object
+- sphinx_static_assets.main (the CLI and its --worker process)
+- prepared_tree.main
+- the search Pool, as its initializer
+- the spawned regex worker
+Nothing configures at import time.
+
+Architecture check i detects configuration outside the owner or at import:
+- basicConfig, dictConfig, fileConfig and logging.disable, through the module or
+  imported by name;
+- setLevel, addHandler and removeHandler on logging.root, on a stdlib
+  getLogger(...), or on a name assigned one.
+It cannot see loggers reached through attributes, parameters, containers or
+return values. It checks that every recorded entry point configures as its
+first statement, and that the Pool initializer is only passed. Every __main__
+module under tools/ must be an entry point or a recorded exemption. The
+namespace list is named only in the owner and equals the entry points' import
+closure. Code inside Sphinx (the import closure of conf) obtains no stdlib
+logger, so Sphinx keeps its warnings, locations and -W.
+
+BF_VERBOSE's two readings are now documented and tested:
+- compiler, off when unset: smart_mo_compile --verbose and the DEBUG level;
+- Sphinx, on when unset: sphinx-build -v.
+
+The library test of Sphinx logging across spawned processes (D4) is retired.
+Its project behaviour is now tested on the real search Pool.
+
+Independent review: ACCEPT AFTER FIXES (R1-R4 and N1-N4 applied).
+
+Introduced: common.process_logging (configure_process_logging, use_debug_level,
+  LOG_FORMAT, PROJECT_LOGGER_NAMESPACES); 9 entry-point calls; architecture
+  check i (LOGGING_ENTRY_POINTS, LOGGING_MAIN_EXEMPTIONS,
+  LOGGING_CONFIG_EXCEPTIONS, 7 negative controls); tests/test_logging_setup.py;
+  BF_VERBOSE readings in constants.py, report-switches.md and test_build_config.py.
+Superseded: tests/test_sphinx_logging_multiprocessing.py (tests Sphinx and stdlib only).
+Removed: tests/test_sphinx_logging_multiprocessing.py (3 tests).
+Remains, and why (deferred to logging L3 unless stated):
+- the update_po and po_shortcuts CLI basicConfig: recorded exceptions;
+- the 5 debug_log shims, and the serve_docs startup, bind and failure
+  messages they hide;
+- common.scratch's two stderr prints in discard_abandoned_scratch, which move
+  to the Sphinx-namespace logger (dual-use, via prepared_tree);
+- smart_mo_compile's "shard diff empty" print (L4-1): moves to the logger in
+  the smart_mo_compile logging increment;
+- common.utils timing/format_duration/_log/LogMethod: live in ext.shared_assets,
+  and their "@timing" lines are a LOG-3 contract (D3 erratum). Not deferred.
+- logging L3 notes from the review: an in-process entry-point call leaves the
+  project log levels set in a pytest worker (V4); check i does not verify the
+  exemptions' "while it obtains no logger" condition (V5).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. The spawned-child behaviour moved
+  to the project's search Pool test. The -W located-warning test and the
+  Sphinx-verbosity test cover the Sphinx integration.
+Unnecessary complexity or duplication: none. The duplicated import-closure walk
+  of check i is now one _closure.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

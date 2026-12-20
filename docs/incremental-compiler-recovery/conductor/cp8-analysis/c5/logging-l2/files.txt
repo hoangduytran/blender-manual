@@ -1,0 +1,16 @@
+M	docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md
+M	tests/architecture/test_architecture.py
+M	tests/build_config/test_build_config.py
+A	tests/test_logging_setup.py
+D	tests/test_sphinx_logging_multiprocessing.py
+M	tools/common/constants.py
+A	tools/common/process_logging.py
+M	tools/launcher.py
+M	tools/resources/prepared_tree.py
+M	tools/resources/sphinx_static_assets.py
+M	tools/search/index_builder.py
+M	tools/search/index_searcher.py
+M	tools/search/resident_index.py
+M	tools/serve_docs.py
+M	tools/translations/prewarmed_sphinx.py
+M	tools/translations/smart_mo_compile.py

@@ -1,0 +1,29 @@
+05:51:14 sync rm-base <- l3b-head: sync rc=0
+05:51:15 sync rm <- l2-on-l3b: sync rc=0
+05:51:15 verify: rm-base tools/ and build_files/ equal /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/base3
+05:51:15 verify: rm tools/ and build_files/ equal /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/wt3
+05:51:15 start lat-base-1 tree=rm-base load={ 7.24 6.82 6.46 }
+05:52:32 end lat-base-1 rc=0 load={ 5.21 6.38 6.33 }
+05:52:32 start lat-l2-1 tree=rm load={ 5.21 6.38 6.33 }
+05:53:45 end lat-l2-1 rc=0 load={ 3.56 5.65 6.06 }
+05:53:45 start lat-base-2 tree=rm-base load={ 3.56 5.65 6.06 }
+05:55:02 end lat-base-2 rc=0 load={ 4.98 5.58 5.99 }
+05:55:02 start lat-l2-2 tree=rm load={ 4.98 5.58 5.99 }
+05:56:23 end lat-l2-2 rc=0 load={ 5.70 5.66 5.98 }
+05:56:23 start lat-base-3 tree=rm-base load={ 5.70 5.66 5.98 }
+05:57:46 end lat-base-3 rc=0 load={ 7.79 6.25 6.17 }
+05:57:46 start lat-l2-3 tree=rm load={ 7.79 6.25 6.17 }
+05:58:56 end lat-l2-3 rc=0 load={ 4.47 5.58 5.92 }
+05:58:56 start l2-nonauth tree=rm load={ 4.47 5.58 5.92 }
+05:59:54 end l2-nonauth rc=0 load={ 3.37 5.10 5.72 }
+05:59:54 start l2-native tree=rm load={ 3.37 5.10 5.72 }
+06:01:23 end l2-native rc=0 load={ 5.43 5.29 5.73 }
+06:01:23 start l2-verbose tree=rm load={ 5.43 5.29 5.73 }
+06:02:15 end l2-verbose rc=0 load={ 4.66 5.11 5.63 }
+06:02:15 start base-verbose tree=rm-base load={ 4.66 5.11 5.63 }
+06:03:06 end base-verbose rc=0 load={ 3.82 4.80 5.48 }
+06:03:06 start l2-multidoc tree=rm load={ 3.82 4.80 5.48 }
+06:04:09 end l2-multidoc rc=0 load={ 3.72 4.56 5.34 }
+06:04:09 start l2-interrupt tree=rm load={ 3.72 4.56 5.34 }
+06:07:54 end l2-interrupt rc=0 load={ 4.90 4.34 5.05 }
+06:07:54 matrix finished

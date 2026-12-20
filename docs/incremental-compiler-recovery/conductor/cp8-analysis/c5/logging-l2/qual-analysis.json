@@ -1,0 +1,284 @@
+{
+ "base-verbose": {
+  "done": "rc=0 seconds=51",
+  "ack_median": {
+   "vi": 306.3,
+   "fr": 349.0
+  },
+  "ack_p95": {
+   "vi": 317.2,
+   "fr": 359.4
+  },
+  "startup_s": 4.91,
+  "restart_startup_s": 8.18,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 2077,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "l2-interrupt": {
+  "done": "rc=0 seconds=225",
+  "socketio_sock_errors": [],
+  "log_lines": 18816,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "l2-multidoc": {
+  "done": "rc=0 seconds=63",
+  "ack_median": {
+   "vi": 402.1,
+   "fr": 385.7
+  },
+  "ack_p95": {
+   "vi": 418.7,
+   "fr": 393.5
+  },
+  "startup_s": 4.4,
+  "restart_startup_s": 7.88,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 4141,
+  "tracebacks": 1,
+  "process_format_records": {}
+ },
+ "l2-native": {
+  "done": "rc=0 seconds=89",
+  "ack_median": {
+   "vi": 2732.7,
+   "fr": 3120.5
+  },
+  "ack_p95": {
+   "vi": 2928.5,
+   "fr": 3355.1
+  },
+  "startup_s": 1.4,
+  "restart_startup_s": 4.4,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 2120,
+  "tracebacks": 1,
+  "process_format_records": {}
+ },
+ "l2-nonauth": {
+  "done": "rc=0 seconds=58",
+  "ack_median": {
+   "vi": 329.7,
+   "fr": 336.6
+  },
+  "ack_p95": {
+   "vi": 335.8,
+   "fr": 339.7
+  },
+  "startup_s": 4.21,
+  "restart_startup_s": 7.16,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 4112,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "l2-verbose": {
+  "done": "rc=0 seconds=52",
+  "ack_median": {
+   "vi": 320.0,
+   "fr": 343.1
+  },
+  "ack_p95": {
+   "vi": 323.5,
+   "fr": 382.0
+  },
+  "startup_s": 4.36,
+  "restart_startup_s": 8.62,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 2035,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "lat-base-1": {
+  "done": "rc=0 seconds=77",
+  "ack_median": {
+   "vi": 317.2,
+   "fr": 403.4
+  },
+  "ack_p95": {
+   "vi": 349.9,
+   "fr": 470.4
+  },
+  "startup_s": 5.72,
+  "restart_startup_s": 7.55,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 3662,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "lat-base-2": {
+  "done": "rc=0 seconds=77",
+  "ack_median": {
+   "vi": 327.0,
+   "fr": 334.1
+  },
+  "ack_p95": {
+   "vi": 328.9,
+   "fr": 343.7
+  },
+  "startup_s": 5.02,
+  "restart_startup_s": 9.08,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 3615,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "lat-base-3": {
+  "done": "rc=0 seconds=83",
+  "ack_median": {
+   "vi": 437.6,
+   "fr": 447.9
+  },
+  "ack_p95": {
+   "vi": 444.9,
+   "fr": 449.5
+  },
+  "startup_s": 5.56,
+  "restart_startup_s": 9.95,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 3594,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "lat-l2-1": {
+  "done": "rc=0 seconds=73",
+  "ack_median": {
+   "vi": 367.3,
+   "fr": 341.3
+  },
+  "ack_p95": {
+   "vi": 389.9,
+   "fr": 357.4
+  },
+  "startup_s": 4.37,
+  "restart_startup_s": 7.86,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 3645,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "lat-l2-2": {
+  "done": "rc=0 seconds=81",
+  "ack_median": {
+   "vi": 398.9,
+   "fr": 425.6
+  },
+  "ack_p95": {
+   "vi": 417.6,
+   "fr": 443.1
+  },
+  "startup_s": 4.68,
+  "restart_startup_s": 10.07,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 3591,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "lat-l2-3": {
+  "done": "rc=0 seconds=70",
+  "ack_median": {
+   "vi": 350.7,
+   "fr": 352.0
+  },
+  "ack_p95": {
+   "vi": 363.9,
+   "fr": 380.4
+  },
+  "startup_s": 4.37,
+  "restart_startup_s": 7.41,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 3619,
+  "tracebacks": 0,
+  "process_format_records": {}
+ }
+}

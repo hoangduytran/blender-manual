@@ -1,0 +1,231 @@
+Negative controls of C5 logging L2 (review fixes), run in the disposable worktree $S/cp8/logimpl/nc5 (dd3d91a77 + L2v/patch.patch). Each mutation is reverted from wt5.
+
+== NC1 spawned pool worker not configured
+309c309
+<                 _pool = multiprocessing.Pool(n, initializer=configure_process_logging)
+---
+>                 _pool = multiprocessing.Pool(n)
+run: pytest tests/test_logging_setup.py -k spawned
+FAILED tests/test_logging_setup.py::test_a_spawned_search_pool_worker_logs_to_the_parents_stderr_in_the_process_format
+1 failed, 21 deselected in 0.31s
+
+== NC2 extension warning without location
+568c568
+<             location=(record.docname, record.source_line),
+---
+> 
+run: pytest tests/test_logging_setup.py -k dash_w
+FAILED tests/test_logging_setup.py::test_a_manual_extension_warning_keeps_its_location_and_fails_dash_w[True]
+FAILED tests/test_logging_setup.py::test_a_manual_extension_warning_keeps_its_location_and_fails_dash_w[False]
+2 failed, 20 deselected in 0.96s
+
+== NC3 record format loses the process
+36c36
+< LOG_FORMAT = '%(asctime)s %(levelname)s %(processName)s[%(process)d] %(name)s: %(message)s'
+---
+> LOG_FORMAT = '%(asctime)s %(levelname)s %(name)s: %(message)s'
+run: pytest tests/test_logging_setup.py -k bf_verbose_level
+FAILED tests/test_logging_setup.py::test_records_carry_time_severity_process_and_logger_at_the_bf_verbose_level[None-levels0]
+FAILED tests/test_logging_setup.py::test_records_carry_time_severity_process_and_logger_at_the_bf_verbose_level[0-levels1]
+FAILED tests/test_logging_setup.py::test_records_carry_time_severity_process_and_logger_at_the_bf_verbose_level[1-levels2]
+3 failed, 19 deselected in 0.33s
+
+== NC4 BF_VERBOSE ignored for the level
+77c77
+<     _set_project_level(logging.DEBUG if TranslationOptions.from_environment(os.environ).verbose else logging.INFO)
+---
+>     _set_project_level(logging.INFO)
+run: pytest tests/test_logging_setup.py -k bf_verbose_level
+FAILED tests/test_logging_setup.py::test_records_carry_time_severity_process_and_logger_at_the_bf_verbose_level[1-levels2]
+1 failed, 2 passed, 19 deselected in 0.33s
+
+== NC5 compiler reading default swapped
+714c714
+<             verbose=_flag(environ, ENV_VERBOSE, False),
+---
+>             verbose=_flag(environ, ENV_VERBOSE, True),
+run: pytest tests/build_config/test_build_config.py -k bf_verbose
+FAILED tests/build_config/test_build_config.py::test_bf_verbose_has_a_compiler_reading_and_a_sphinx_reading[None]
+FAILED tests/build_config/test_build_config.py::test_bf_verbose_has_a_compiler_reading_and_a_sphinx_reading[]
+2 failed, 4 passed, 69 deselected in 0.24s
+
+== NC6 Sphinx reading default swapped
+975c975
+<             ConfigInput.VERBOSE: _flag(environ, ENV_VERBOSE, True),
+---
+>             ConfigInput.VERBOSE: _flag(environ, ENV_VERBOSE, False),
+run: pytest tests/build_config/test_build_config.py -k bf_verbose
+FAILED tests/build_config/test_build_config.py::test_bf_verbose_has_a_compiler_reading_and_a_sphinx_reading[None]
+FAILED tests/build_config/test_build_config.py::test_bf_verbose_has_a_compiler_reading_and_a_sphinx_reading[]
+2 failed, 4 passed, 69 deselected in 0.22s
+
+== NC7 configured at import time (runtime test)
+85a86
+> configure_process_logging()
+run: pytest tests/test_logging_setup.py -k importing
+FAILED tests/test_logging_setup.py::test_importing_the_entry_modules_configures_nothing
+1 failed, 21 deselected in 0.31s
+
+== NC7b configured at import time (check i)
+85a86
+> configure_process_logging()
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.29s
+
+== NC8 serve_docs.main stops configuring
+1469d1468
+<     configure_process_logging()
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.25s
+
+== NC9 stdlib logger in index_builder (Sphinx side)
+30c30,31
+< _logger = _get_logger(__name__)
+---
+> import logging as _std
+> _logger = _std.getLogger(__name__)
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.21s
+
+== NC10 guard removed: a second call adds a second handler
+69c69
+<     if any(getattr(handler, _OWNED, False) for handler in root.handlers):
+---
+>     if False:
+run: pytest tests/test_logging_setup.py -k second_call
+FAILED tests/test_logging_setup.py::test_a_second_call_changes_nothing - Asse...
+1 failed, 21 deselected in 0.19s
+
+== NC11 -W no longer passed
+177c177
+<     flags = ("-W",) if warning_is_error else ()
+---
+>     flags = ()
+run: pytest tests/test_logging_setup.py -k dash_w
+FAILED tests/test_logging_setup.py::test_a_manual_extension_warning_keeps_its_location_and_fails_dash_w[True]
+1 failed, 1 passed, 20 deselected in 0.90s
+
+== NC12 root back at INFO (third-party INFO printed)
+76c76
+<         root.setLevel(logging.WARNING)
+---
+>         root.setLevel(logging.INFO)
+run: pytest tests/test_logging_setup.py -k third_party
+FAILED tests/test_logging_setup.py::test_third_party_info_stays_hidden_while_project_info_is_printed[None]
+FAILED tests/test_logging_setup.py::test_third_party_info_stays_hidden_while_project_info_is_printed[1]
+2 failed, 20 deselected in 0.25s
+
+== NC13 __main__ left out (runtime test)
+41c41
+< PROJECT_LOGGER_NAMESPACES = ('__main__', 'common', 'incremental_build', 'launcher', 'livehtml', 'resources', 'search',
+---
+> PROJECT_LOGGER_NAMESPACES = ('common', 'incremental_build', 'launcher', 'livehtml', 'resources', 'search',
+run: pytest tests/test_logging_setup.py -k third_party
+FAILED tests/test_logging_setup.py::test_third_party_info_stays_hidden_while_project_info_is_printed[None]
+FAILED tests/test_logging_setup.py::test_third_party_info_stays_hidden_while_project_info_is_printed[1]
+2 failed, 20 deselected in 0.25s
+
+== NC13b __main__ left out (check i)
+41c41
+< PROJECT_LOGGER_NAMESPACES = ('__main__', 'common', 'incremental_build', 'launcher', 'livehtml', 'resources', 'search',
+---
+> PROJECT_LOGGER_NAMESPACES = ('common', 'incremental_build', 'launcher', 'livehtml', 'resources', 'search',
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.24s
+
+== NC14 project namespaces not raised
+51c51
+<         logging.getLogger(namespace).setLevel(level)
+---
+>         pass
+run: pytest tests/test_logging_setup.py
+FAILED tests/test_logging_setup.py::test_third_party_info_stays_hidden_while_project_info_is_printed[None]
+FAILED tests/test_logging_setup.py::test_third_party_info_stays_hidden_while_project_info_is_printed[1]
+FAILED tests/test_logging_setup.py::test_a_second_call_changes_nothing - Asse...
+FAILED tests/test_logging_setup.py::test_the_compilers_own_verbose_flag_means_debug_too
+FAILED tests/test_logging_setup.py::test_a_foreign_root_handler_still_gets_the_project_levels_and_no_second_handler
+8 failed, 14 passed in 4.19s
+
+== NC15 (R1) sphinx.<ns> twin not set: dual-use INFO hidden
+52d51
+<         logging.getLogger(f'sphinx.{namespace}').setLevel(level)
+run: pytest tests/test_logging_setup.py -k dual_use
+FAILED tests/test_logging_setup.py::test_a_dual_use_modules_sphinx_logger_logs_at_the_project_level_in_its_entry_process[None-compiler-translations.smart_mo_compile]
+FAILED tests/test_logging_setup.py::test_a_dual_use_modules_sphinx_logger_logs_at_the_project_level_in_its_entry_process[None-index_builder-search.index_builder]
+FAILED tests/test_logging_setup.py::test_a_dual_use_modules_sphinx_logger_logs_at_the_project_level_in_its_entry_process[1-compiler-translations.smart_mo_compile]
+FAILED tests/test_logging_setup.py::test_a_dual_use_modules_sphinx_logger_logs_at_the_project_level_in_its_entry_process[1-index_builder-search.index_builder]
+4 failed, 18 deselected in 0.59s
+
+== NC16 (R1) the whole sphinx tree raised: Sphinx's own INFO printed
+52c52
+<         logging.getLogger(f'sphinx.{namespace}').setLevel(level)
+---
+>         logging.getLogger('sphinx').setLevel(level)
+run: pytest tests/test_logging_setup.py -k dual_use
+FAILED tests/test_logging_setup.py::test_a_dual_use_modules_sphinx_logger_logs_at_the_project_level_in_its_entry_process[None-compiler-translations.smart_mo_compile]
+FAILED tests/test_logging_setup.py::test_a_dual_use_modules_sphinx_logger_logs_at_the_project_level_in_its_entry_process[None-index_builder-search.index_builder]
+FAILED tests/test_logging_setup.py::test_a_dual_use_modules_sphinx_logger_logs_at_the_project_level_in_its_entry_process[1-compiler-translations.smart_mo_compile]
+FAILED tests/test_logging_setup.py::test_a_dual_use_modules_sphinx_logger_logs_at_the_project_level_in_its_entry_process[1-index_builder-search.index_builder]
+4 failed, 18 deselected in 0.59s
+
+== NC17 (N4) guard back to any root handler: foreign handler skips the levels
+69c69
+<     if any(getattr(handler, _OWNED, False) for handler in root.handlers):
+---
+>     if root.handlers:
+run: pytest tests/test_logging_setup.py -k foreign
+FAILED tests/test_logging_setup.py::test_a_foreign_root_handler_still_gets_the_project_levels_and_no_second_handler
+1 failed, 21 deselected in 0.20s
+
+== NC18 (N3) --verbose no longer lowers the level
+1570c1570
+<         use_debug_level()
+---
+>         pass
+run: pytest tests/test_logging_setup.py -k verbose_flag
+FAILED tests/test_logging_setup.py::test_the_compilers_own_verbose_flag_means_debug_too
+1 failed, 21 deselected in 0.25s
+
+== NC19 (R3) static-asset worker stops configuring
+504d503
+<     configure_process_logging()  # both modes; the --worker process before any Sphinx object
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.17s
+
+== NC20 (R3) prepared_tree recorded neither as entry nor exemption
+482d481
+<     'resources.prepared_tree::main': Entry('resources.prepared_tree', _PROCESS, 'the prepared-tree CLI'),
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.17s
+
+== NC21 (R2) M3 planted in production: module-level logger setLevel at import
+673a674,676
+> import logging as _planted_logging
+> _planted = _planted_logging.getLogger(__name__)
+> _planted.setLevel(10)
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.16s
+
+== NC22 (R2) M1 planted in production: bare basicConfig() imported by name
+737a738,739
+> from logging import basicConfig as _planted_basic
+> _planted_basic()
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.17s
+
+== NC23 (N1) smart_mo_compile configures after parsing
+1562a1563
+>     _late = 1
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.19s
+
+All mutations reverted (nc5 equals wt5 on every changed file).

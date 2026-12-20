@@ -1,0 +1,9 @@
+## Focused run, wt5 = dd3d91a77 + L2 (review fixes), 2026-12-20 06:44:21
+$ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -m pytest -q -p no:cacheprovider tests/test_logging_setup.py tests/architecture/test_architecture.py tests/build_config/test_build_config.py tests/assets/test_shared_assets.py -rf -rs
+176 passed in 21.46s
+$ pyflakes (changed Python files)
+pyflakes clean
+$ added lines over 120 characters
+       0
+$ grep find-replace / NFIND_REPLACE / FileHandler / signal / unraisablehook in the patch's added lines
+none

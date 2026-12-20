@@ -1,0 +1,4 @@
+1555 tests collected in 1.72s
+SKIPPED [1] tests/translations/test_mihr_english_translated.py:235: A re-wrap keeps the words: the index is not replaced
+1553 passed, 2 skipped, 24 warnings, 48 subtests passed in 210.86s (0:03:30)
+exit 0

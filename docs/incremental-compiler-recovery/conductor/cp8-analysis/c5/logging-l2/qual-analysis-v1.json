@@ -1,0 +1,116 @@
+{
+ "base-verbose-1": {
+  "done": "rc=0 seconds=60",
+  "ack_median": {
+   "vi": 326.5,
+   "fr": 313.7
+  },
+  "ack_p95": {
+   "vi": 340.0,
+   "fr": 329.1
+  },
+  "startup_s": 4.38,
+  "restart_startup_s": 7.82,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 2680,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "base-verbose-2": {
+  "done": "rc=0 seconds=59",
+  "ack_median": {
+   "vi": 316.4,
+   "fr": 335.3
+  },
+  "ack_p95": {
+   "vi": 319.1,
+   "fr": 335.8
+  },
+  "startup_s": 4.36,
+  "restart_startup_s": 8.05,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 2639,
+  "tracebacks": 0,
+  "process_format_records": {}
+ },
+ "l2-verbose-1": {
+  "done": "rc=0 seconds=59",
+  "ack_median": {
+   "vi": 346.9,
+   "fr": 331.3
+  },
+  "ack_p95": {
+   "vi": 367.9,
+   "fr": 342.1
+  },
+  "startup_s": 4.36,
+  "restart_startup_s": 8.12,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 2796,
+  "tracebacks": 0,
+  "process_format_records": {
+   "watcher DEBUG MainProcess sphinx.__main__": [
+    65,
+    "Thread pool: 8 workers (cpu_count - 2)"
+   ]
+  }
+ },
+ "l2-verbose-2": {
+  "done": "rc=0 seconds=59",
+  "ack_median": {
+   "vi": 325.9,
+   "fr": 352.9
+  },
+  "ack_p95": {
+   "vi": 328.8,
+   "fr": 358.8
+  },
+  "startup_s": 4.4,
+  "restart_startup_s": 8.03,
+  "native_rollback": {
+   "status": 0,
+   "managed_build_verified": true
+  },
+  "git_disabled": {
+   "git_mentioned": false,
+   "private_store_unchanged": true
+  },
+  "socketio_sock_errors": [],
+  "log_lines": 2724,
+  "tracebacks": 0,
+  "process_format_records": {
+   "warm DEBUG MainProcess sphinx.__main__": [
+    7,
+    "  48406 PO entries read"
+   ],
+   "watcher DEBUG MainProcess sphinx.__main__": [
+    65,
+    "Thread pool: 8 workers (cpu_count - 2)"
+   ]
+  }
+ }
+}

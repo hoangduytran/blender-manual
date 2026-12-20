@@ -1,0 +1,164 @@
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/common/scratch.py:225: print to stderr in a library module: a diagnostic, use logging.getLogger(__name__)
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/common/scratch.py:230: print to stderr in a library module: a diagnostic, use logging.getLogger(__name__)
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/incremental_build/document_removals.py:212: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/incremental_build/tracked_documents.py:18: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/incremental_build/tracked_documents.py:197: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/english_edits.py:81: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/english_edits.py:99: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/english_edits.py:115: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/english_edits.py:119: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/english_edits.py:140: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/english_edits.py:149: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/serving.py:457: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/serving.py:509: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/serving.py:556: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/serving.py:625: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:413: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:417: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:485: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:513: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:562: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:602: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:716: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:722: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:728: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:743: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:751: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:960: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:970: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1038: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1061: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1063: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1120: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1146: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1153: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1158: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1170: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1172: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1199: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1204: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1221: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1313: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1453: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1516: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1520: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1571: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1578: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1583: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/livehtml/watcher.py:1653: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/resources/image_geometry.py:412: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/resources/managed_command.py:64: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/resources/managed_command.py:73: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/resources/managed_sphinx_hook.py:347: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/resources/managed_sphinx_hook.py:351: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/resources/managed_sphinx_hook.py:362: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/resources/managed_sphinx_hook.py:413: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/heading_cache.py:173: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:33: debug_log wrapper: use logging.getLogger(__name__) (or the Sphinx logger inside Sphinx)
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:326: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:328: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:330: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:332: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:334: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:338: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:340: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:342: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:574: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_builder.py:577: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_loader.py:35: debug_log wrapper: use logging.getLogger(__name__) (or the Sphinx logger inside Sphinx)
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_loader.py:192: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/index_loader.py:197: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:90: debug_log wrapper: use logging.getLogger(__name__) (or the Sphinx logger inside Sphinx)
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:119: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:168: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:265: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:271: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:291: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:416: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:427: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:479: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:485: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:495: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:501: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:516: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:605: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:653: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:659: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:663: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/search/po_watcher.py:673: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:81: debug_log wrapper: use logging.getLogger(__name__) (or the Sphinx logger inside Sphinx)
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:92: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1129: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1179: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1367: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1428: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1549: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1570: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1592: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1595: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1600: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1603: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1609: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1622: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1631: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1651: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1653: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1708: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1711: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1714: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1716: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1718: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1719: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/serve_docs.py:1720: debug_log call: use a logger
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/compiler_receipt.py:621: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:327: print to stderr in a library module: a diagnostic, use logging.getLogger(__name__)
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:328: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:345: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:347: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:377: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:434: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:491: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:506: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:512: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:533: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:540: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_authority.py:633: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_git.py:334: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_git.py:373: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/environment_git.py:843: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_multi_occurrences.py:263: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_multi_render.py:115: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_multi_render.py:517: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_multi_render.py:683: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_multi_render.py:788: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_multi_render.py:790: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_multi_render.py:797: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_profile.py:25: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_repository.py:283: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/mihr_repository.py:579: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/pending_invalidations.py:233: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:60: debug_log wrapper: use logging.getLogger(__name__) (or the Sphinx logger inside Sphinx)
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:132: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:135: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:138: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:141: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:226: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:234: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:237: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:241: debug_log call: use a logger
+ERROR claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/po_shortcuts.py:251: debug_log call: use a logger
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/private_git.py:121: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/render_acknowledgement.py:106: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/render_acknowledgement.py:132: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/translations/render_acknowledgement.py:171: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/utils_ide/open_quickfix_in_editor.py:52: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/utils_maintenance/generate_node_screenshots.py:52: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/utils_maintenance/generate_node_screenshots.py:169: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/tools/utils_maintenance/generate_node_screenshots.py:172: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/build_files/utils/make_utils.py:20: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/build_files/utils/make_utils.py:47: sys.stderr.write diagnostic in a library module: use logging.getLogger(__name__)
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/build_files/utils/make_utils.py:48: sys.stderr.write diagnostic in a library module: use logging.getLogger(__name__)
+WARN  claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5/build_files/utils/make_utils.py:90: sys.stderr.write diagnostic in a library module: use logging.getLogger(__name__)
+
+66 error(s), 95 warning(s), 171 legitimate print() (CLI output or marked contracts)
+rc=1

@@ -1,0 +1,13 @@
+06:52:53 sync rm-base <- l4-head: sync rc=0
+06:52:54 sync rm <- l2-fixes-on-l4: sync rc=0
+06:52:54 verify: rm-base tools/ and build_files/ equal /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/base5
+06:52:54 verify: rm tools/ and build_files/ equal /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/wt5
+06:52:54 start base-verbose-1 tree=rm-base load={ 6.62 9.13 8.37 }
+06:53:54 end base-verbose-1 rc=0 load={ 4.82 8.21 8.08 }
+06:53:54 start l2-verbose-1 tree=rm load={ 4.82 8.21 8.08 }
+06:54:53 end l2-verbose-1 rc=0 load={ 3.96 7.36 7.77 }
+06:54:53 start base-verbose-2 tree=rm-base load={ 3.96 7.36 7.77 }
+06:55:52 end base-verbose-2 rc=0 load={ 3.66 6.67 7.48 }
+06:55:52 start l2-verbose-2 tree=rm load={ 3.66 6.67 7.48 }
+06:56:51 end l2-verbose-2 rc=0 load={ 3.51 6.09 7.20 }
+06:56:51 matrix finished
