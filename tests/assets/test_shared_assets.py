@@ -271,6 +271,89 @@ def test_sync_does_not_touch_non_theme_static(tmp_path):
     assert (shared / "documentation_options.js").read_bytes() == b"EN-OPTS"
 
 
+def _theme_stages(shared_root: Path) -> list[Path]:
+    return sorted(shared_root.glob(shared_assets.SHARED_THEME_STAGE_PREFIX + "*"))
+
+
+def test_a_refresh_killed_mid_copy_leaves_the_previous_shared_file(tmp_path, monkeypatch):
+    """L3c-2 T7: the copy is staged; a failure partway leaves the old bytes and nothing partial in _static."""
+    import shutil
+
+    _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"NEW-AND-LONGER")
+    shared = tmp_path / "shared" / "_static"
+    _write(shared / "css" / "theme.css", b"OLD")
+
+    def partial_copy(src, dst, **_kw):
+        Path(dst).write_bytes(Path(src).read_bytes()[:3])
+        raise OSError("killed mid-copy")
+
+    monkeypatch.setattr(shutil, "copy2", partial_copy)
+    with pytest.raises(OSError, match="killed mid-copy"):
+        shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared)
+
+    assert (shared / "css" / "theme.css").read_bytes() == b"OLD"
+    assert sorted(p.name for p in shared.rglob("*")) == ["css", "theme.css"]
+    assert _theme_stages(shared.parent) == []
+
+
+def test_theme_stages_abandoned_are_removed_and_live_ones_kept(tmp_path):
+    """L3c-2 T8: the sweep frees only stages whose owner lock nobody holds; a refresh leaves no stage."""
+    from common.scratch import OwnedScratch
+
+    _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"NEW")
+    shared = tmp_path / "shared" / "_static"
+    _write(shared / "css" / "theme.css", b"OLD")
+    abandoned = OwnedScratch(shared.parent, shared_assets.SHARED_THEME_STAGE_PREFIX)
+    os.close(abandoned.owner)   # what a kill does to the lock; the folder stays
+    with OwnedScratch(shared.parent, shared_assets.SHARED_THEME_STAGE_PREFIX) as live:   # another language
+        assert shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared) == 1
+        assert _theme_stages(shared.parent) == [live.path]
+    assert (shared / "css" / "theme.css").read_bytes() == b"NEW"
+    assert sorted(os.listdir(shared.parent)) == ["_static"]
+
+
+def test_a_refresh_replaces_a_linked_shared_file_without_a_missing_window(tmp_path, monkeypatch):
+    """L3c-2 T9: a link at the shared path stays readable until the rename puts the regular file there."""
+    import shutil
+
+    _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"NEW")
+    elsewhere = _write(tmp_path / "elsewhere" / "theme.css", b"OLD")
+    shared = tmp_path / "shared" / "_static"
+    (shared / "css").mkdir(parents=True)
+    (shared / "css" / "theme.css").symlink_to(elsewhere)
+    seen = []
+    real_copy2 = shutil.copy2
+
+    def watched_copy(src, dst, **kw):
+        seen.append((shared / "css" / "theme.css").read_bytes())   # readable while the copy is made
+        seen.append(Path(dst).parent.parent == shared.parent
+                    and Path(dst).parent.name.startswith(shared_assets.SHARED_THEME_STAGE_PREFIX))   # staged outside _static
+        return real_copy2(src, dst, **kw)
+
+    monkeypatch.setattr(shutil, "copy2", watched_copy)
+    assert shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared) == 1
+
+    target = shared / "css" / "theme.css"
+    assert seen == [b"OLD", True] and not target.is_symlink() and target.read_bytes() == b"NEW"
+    assert elsewhere.read_bytes() == b"OLD"
+
+
+def test_a_build_with_no_theme_change_makes_no_stage_and_still_sweeps(tmp_path, monkeypatch):
+    """Most builds change no theme file: no stage folder is made for them, but an abandoned one is removed (S2)."""
+    from common.scratch import OwnedScratch
+
+    _write(tmp_path / "build_files" / "theme" / "css" / "theme.css", b"SAME")
+    shared = tmp_path / "shared" / "_static"
+    _write(shared / "css" / "theme.css", b"SAME")
+    abandoned = OwnedScratch(shared.parent, shared_assets.SHARED_THEME_STAGE_PREFIX)
+    os.close(abandoned.owner)   # what a kill does to the lock; the folder stays
+    made = []
+    monkeypatch.setattr(shared_assets, "OwnedScratch", lambda *args: made.append(args))
+
+    assert shared_assets._sync_shared_theme_static(_theme_app(tmp_path), shared) == 0
+    assert made == [] and _theme_stages(shared.parent) == []
+
+
 def test_static_second_language_links_divergent_file_to_shared(tmp_path):
     shared = tmp_path / "shared" / "_static"
     # shared already holds the base file (seeded by the first language)

@@ -51,6 +51,7 @@ else:
 from common import durability
 from common.durability import sync_directory, sync_fd
 from common.process_logging import configure_process_logging
+from common.scratch import OwnedScratch, discard_abandoned_scratch
 from common.semantic_identity import message_key, search_forms, semantic_digest
 from common.constants import (  # type: ignore[import-not-found]
     EMPTY_STRING,
@@ -71,6 +72,9 @@ HEADING_EVENT_SUFFIXES = (RST_SUFFIX, PATH_SEPARATOR)
 NO_SOURCE_EVENTS = "[]"
 EXIT_FAILURE = 1
 UNCHANGED_INDEX_MESSAGE = "SEARCH unchanged; index not written"
+# The owned stage folder (common.scratch.OwnedScratch) of each index write, beside the index (CP8 C5 L3c-2).
+# Distinct from the earlier loose ".<index name>.*" temporaries, which carry no owner and are never removed here.
+SEARCH_INDEX_STAGE_PREFIX = ".search-index-stage-"
 
 
 # ---------------------------------------------------------------------------
@@ -247,9 +251,12 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
                 publish=None) -> None:
     """Serialize records as a gzip-compressed pickle (atomic write).
 
-    The pickle is written to a temporary file beside *out_path* (created with
-    its parent directory if needed), with a fixed gzip header time so the same
-    records always give the same bytes, then flushed and fsynced.
+    The pickle is written to a temporary file in an owned stage folder
+    (:class:`common.scratch.OwnedScratch`, :data:`SEARCH_INDEX_STAGE_PREFIX`)
+    beside *out_path* (created with its parent directory if needed), with a
+    fixed gzip header time so the same records always give the same bytes,
+    then flushed and fsynced. The stage is on the same file system as
+    *out_path*, so publishing it is a rename.
 
     *before_publish*, if given, is called after the temporary file is durable
     and before it is published; raising from it abandons the write and leaves
@@ -259,14 +266,17 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
     sync and any acknowledgement (``build_compiled_index`` passes its
     ``guarded_publish``).
 
-    The temporary file is always removed on exit, including on failure. A
-    reader of *out_path* sees either the old or the new index, never a partial
-    one. No lock is taken here.
+    The stage folder is removed on exit, including on failure. A stage a
+    killed writer left is removed by the next write here, once nobody holds
+    its owner lock (:func:`common.scratch.discard_abandoned_scratch`); a live
+    writer's, in another process, is kept. A reader of *out_path* sees either
+    the old or the new index, never a partial one. No lock is taken here.
     """
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    stream = NamedTemporaryFile(dir=out_path.parent, prefix=f".{out_path.name}.", delete=False)
-    tmp = Path(stream.name)
-    try:
+    discard_abandoned_scratch(out_path.parent, SEARCH_INDEX_STAGE_PREFIX)
+    with OwnedScratch(out_path.parent, SEARCH_INDEX_STAGE_PREFIX) as stage:
+        stream = NamedTemporaryFile(dir=stage.path, prefix=f".{out_path.name}.", delete=False)
+        tmp = Path(stream.name)
         with stream:
             # mtime=0: the same records give the same bytes (no header timestamp), so a
             # rewritten index can be compared with a clean build byte for byte.
@@ -282,8 +292,6 @@ def write_index(records: list[SearchableRecord], out_path: Path, *, before_publi
             sync_directory(out_path.parent)
         else:
             publish(tmp)  # renames, syncs the directory and acknowledges (``guarded_publish``)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def build_index(

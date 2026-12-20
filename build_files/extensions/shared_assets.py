@@ -72,8 +72,14 @@ if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
 from common.utils import format_duration, timing  # type: ignore[import-not-found]  # noqa: E402
+from common.scratch import OwnedScratch, discard_abandoned_scratch  # type: ignore[import-not-found]  # noqa: E402
+from resources.images import atomic_copy  # type: ignore[import-not-found]  # noqa: E402
 
 logger = logging.getLogger(__name__)
+
+# The owned stage folder (common.scratch.OwnedScratch) of each theme refresh, in the shared root beside the
+# configured subdirs, which alone are walked (CP8 C5 L3c-2).
+SHARED_THEME_STAGE_PREFIX = ".shared-theme-stage-"
 
 _HTML_BUILDERS = frozenset({"html", "dirhtml", "singlehtml"})
 
@@ -170,17 +176,32 @@ def _sync_shared_theme_static(app, shared_static: Path) -> int:
     Only language-independent html_static_path assets are touched. Generated,
     genuinely per-language ``_static`` files (``documentation_options.js`` etc.)
     are not under html_static_path and are left to the per-language dedup.
+
+    Each refreshed file is published with :func:`resources.images.atomic_copy`
+    through an owned stage folder in the shared root, so a language reading
+    it, or a kill, sees the old file or the new one, never none or a partial
+    one; a link in its place is replaced by the rename. Legacy builds of
+    several languages may share the root, so a stage is removed only by
+    :func:`common.scratch.discard_abandoned_scratch` once nobody holds its
+    owner lock, at the start of the next refresh.
     """
+    shared_root = shared_static.parent
+    discard_abandoned_scratch(shared_root, SHARED_THEME_STAGE_PREFIX)
     refreshed = 0
-    for src_abs, rel in _html_static_sources(app):
-        shared_file = shared_static / rel
-        if shared_file.exists() and filecmp.cmp(src_abs, shared_file, shallow=False):
-            continue
-        ensuredir(shared_file.parent)
-        if shared_file.exists() or shared_file.is_symlink():
-            shared_file.unlink()
-        shutil.copy2(src_abs, shared_file)
-        refreshed += 1
+    stage = None
+    try:
+        for src_abs, rel in _html_static_sources(app):
+            shared_file = shared_static / rel
+            if shared_file.exists() and filecmp.cmp(src_abs, shared_file, shallow=False):
+                continue
+            if stage is None:  # only a refresh needs one; most builds change no theme file
+                ensuredir(shared_root)
+                stage = OwnedScratch(shared_root, SHARED_THEME_STAGE_PREFIX)
+            atomic_copy(src_abs, shared_file, scratch=stage.path)
+            refreshed += 1
+    finally:
+        if stage is not None:
+            stage.cleanup()
     return refreshed
 
 

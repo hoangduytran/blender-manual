@@ -275,8 +275,8 @@ def on_build_finished(app, exception) -> None:
     a translation, or no records are stored. Flattens every document's
     occurrences, aggregates them by message (:func:`aggregate`) and writes
     ``SEARCH_INDEX_FILENAME`` in the output directory through
-    ``search.index_builder.write_index``: a temporary sibling, synced, then
-    renamed over the index. No lock is taken.
+    ``search.index_builder.write_index``: a temporary in an owned stage folder
+    beside the index, synced, then renamed over it. No lock is taken.
     """
     writes_index = exception is None and is_html_builder(app) and _is_source_language(app)
     if not writes_index:
