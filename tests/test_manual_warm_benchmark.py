@@ -1,14 +1,21 @@
 import json
 import os
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from manual_warm_benchmark import (Benchmark, Conflict, ORIGINAL, Source, VerifiedPage, VisibleText,
+from manual_warm_benchmark import (BENCHMARK_ROOT_MARKER, Benchmark, Conflict, ORIGINAL, Source, VerifiedPage,
+                                   VisibleText, arguments, benchmark_root, main, remove_benchmark_root,
+                                   stop_process_group,
                                    attach_phase_profile, implementation_versions, newer_image_dependents,
                                    single_po_report, translation_edit, watcher_failures)
+# manual_warm_benchmark puts the checkout's tools/ on the path (the ZIP runs without conftest).
+from resources.prepared_tree import lock  # noqa: E402
+from resources.resource_names import LOCK_FILENAME, SESSION_LOCK  # noqa: E402
 
 
 class BenchmarkSafetyTests(unittest.TestCase):
@@ -154,3 +161,102 @@ class BenchmarkSafetyTests(unittest.TestCase):
         os.utime(doctree, ns=(1, 1))
         self.assertEqual(newer_image_dependents(self.root, source, ('en', 'vi', 'fr')),
                          {'.doctrees/vi/known.doctree'})
+
+
+class BenchmarkRootTests(unittest.TestCase):
+    """CP8 C5 L2: the benchmark runs only in a build root it created and marked, and removes it conservatively."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name).resolve() / 'checkout'
+        self.repo.mkdir()
+        self.downloads = Path(temp.name).resolve() / 'downloads'
+        self.downloads.mkdir()
+
+    def real_root(self):
+        """A real managed root such as the owner's build-managed (marked by the launcher, not the benchmark)."""
+        root = self.repo / 'build-managed'
+        root.mkdir()
+        (root / '.resource-only-v1').touch()
+        (root / 'keep.html').write_text('user output')
+        return root, sorted(path.name for path in root.iterdir())
+
+    def test_no_real_root_is_the_default(self):
+        self.assertIsNone(arguments().parse_args([]).build_root)
+
+    def test_an_existing_root_without_the_benchmark_marker_is_refused_untouched(self):
+        root, before = self.real_root()
+        with self.assertRaisesRegex(ValueError, 'not created by this benchmark'):
+            benchmark_root(self.repo, 'build-managed')
+        self.assertEqual(sorted(path.name for path in root.iterdir()), before)
+
+    def test_main_refuses_the_real_root_before_writing_anything(self):
+        root, before = self.real_root()
+        environ = {**os.environ, 'BLENDER_DOC_EN': str(self.repo), 'CHROME_DOWNLOADS': str(self.downloads)}
+        with patch.dict(os.environ, environ, clear=True), \
+                patch('sys.argv', ['manual_warm_benchmark.py', '--build-root', 'build-managed']), \
+                patch('sys.stderr'), self.assertRaises(SystemExit) as exit_:
+            main()
+        self.assertEqual(exit_.exception.code, 2)
+        self.assertEqual(sorted(path.name for path in root.iterdir()), before)
+        self.assertEqual(list(self.downloads.iterdir()), [])
+
+    def test_linked_and_nested_names_are_refused(self):
+        target = self.repo / 'elsewhere'
+        target.mkdir()
+        (target / BENCHMARK_ROOT_MARKER).touch()
+        (self.repo / 'linked').symlink_to(target)
+        for name in ('linked', 'a/b', '..'):
+            with self.assertRaises(ValueError, msg=name):
+                benchmark_root(self.repo, name)
+        self.assertFalse((self.repo / 'a').exists())
+
+    def test_a_new_root_is_created_with_both_markers_and_reused_when_owned(self):
+        root, created = benchmark_root(self.repo, 'warm-benchmark-x')
+        self.assertTrue(created)
+        self.assertTrue((root / '.resource-only-v1').is_file())
+        self.assertEqual(json.loads((root / BENCHMARK_ROOT_MARKER).read_text())['checkout'], str(self.repo))
+        self.assertEqual(benchmark_root(self.repo, 'warm-benchmark-x'), (root, False))
+
+    def test_cleanup_removes_an_owned_idle_root(self):
+        root, _ = benchmark_root(self.repo, 'warm-benchmark-x')
+        (root / 'vi').mkdir()
+        (root / 'vi' / 'index.html').write_text('benchmark output')
+        exited = SimpleNamespace(poll=lambda: 0, pid=1)
+        self.assertIsNone(remove_benchmark_root(root, exited))
+        self.assertFalse(os.path.lexists(root))
+
+    def test_cleanup_keeps_a_root_in_use_or_not_owned(self):
+        root, _ = benchmark_root(self.repo, 'warm-benchmark-x')
+        for held in (SESSION_LOCK, LOCK_FILENAME):
+            with lock(root / held):
+                self.assertIn('session holds the root', remove_benchmark_root(root))
+            self.assertTrue(root.is_dir())
+        running = SimpleNamespace(poll=lambda: None, pid=4242)
+        self.assertIn('still running', remove_benchmark_root(root, running))
+        self.assertTrue(root.is_dir())
+        real, before = self.real_root()
+        self.assertIn('not a benchmark-owned root', remove_benchmark_root(real))
+        self.assertEqual(sorted(path.name for path in real.iterdir()), before)
+        # A linked marker is not ownership.
+        marker = root / BENCHMARK_ROOT_MARKER
+        marker.unlink()
+        marker.symlink_to(real / 'keep.html')
+        self.assertIn('not a benchmark-owned root', remove_benchmark_root(root))
+        self.assertTrue(root.is_dir() and (real / 'keep.html').is_file())
+
+    def test_an_interrupted_build_group_is_stopped_entirely(self):
+        """A SIGTERM during the cold build must not leave an orphan holding the root's session lock."""
+        ready = self.repo / 'ready'
+        build = subprocess.Popen(['/bin/sh', '-c', f'/bin/sleep 60 & : > "{ready}"; /bin/sleep 60'],
+                                 start_new_session=True)
+        self.addCleanup(lambda: build.poll() is None and build.kill())
+        deadline = time.monotonic() + 10
+        while not ready.exists() and time.monotonic() < deadline:  # the background member exists
+            time.sleep(0.01)
+        self.assertTrue(ready.exists())
+        stop_process_group(build, 5)
+        self.assertIsNotNone(build.returncode)
+        with self.assertRaises((ProcessLookupError, PermissionError)):
+            os.killpg(build.pid, 0)

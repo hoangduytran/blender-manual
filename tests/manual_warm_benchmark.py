@@ -16,6 +16,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import socket
 import statistics
@@ -33,6 +34,9 @@ from manual_acceptance_metrics import output_changes, snapshot
 # The MIHR outcome lines are counted by the values their producer prints (run as a script, too).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from translations.mihr_keys import MihrOutcome  # noqa: E402
+from resources.generated_assets import is_marked_dir  # noqa: E402
+from resources.prepared_tree import lock, marked_root  # noqa: E402
+from resources.resource_names import LOCK_FILENAME, SESSION_LOCK  # noqa: E402
 
 VELOCITY = 'physics/particles/emitter/velocity'
 MIHR_PAGE = 'scene_layout/object/editing/transform/align_objects'
@@ -51,8 +55,74 @@ SUPPLEMENTAL_TRANSLATIONS = (
 )
 
 
+# Marks a build root this benchmark created and owns (CP8 C5 L2). The managed marker
+# (.resource-only-v1) is written by every launcher build, so it cannot tell a disposable
+# benchmark root from a real one such as build-managed (FS-1, FS-3).
+BENCHMARK_ROOT_MARKER = '.manual-warm-benchmark-root'
+BENCHMARK_ROOT_PREFIX = 'warm-benchmark-'
+# Interval of the check that an interrupted build's process group has exited.
+GROUP_POLL_SECONDS = 0.05
+
+
 class Conflict(RuntimeError):
     pass
+
+
+def benchmark_root(repo: Path, name: str) -> tuple[Path, bool]:
+    """The disposable build root *name* directly beneath *repo*, owned by this benchmark.
+
+    A root that does not exist is created through the launcher's own managed-root
+    creator (``prepared_tree.marked_root``: path validation and the managed
+    marker), then marked :data:`BENCHMARK_ROOT_MARKER` with an exclusive create.
+    An existing root is used only when it carries that marker (one kept by an
+    earlier run with ``--keep-root``); any other root, such as the real
+    ``build-managed``, is refused before anything is written into it.
+
+    Returns:
+        The root and whether this call created it.
+
+    Raises:
+        ValueError: *name* is not a plain child of *repo*, is a link, or names a
+            root this benchmark does not own.
+    """
+    root = repo / name
+    if root.parent != repo or root.is_symlink():
+        raise ValueError(f'Use a real build root directly beneath the Manual checkout: {root}')
+    if os.path.lexists(root):
+        if not is_marked_dir(root, BENCHMARK_ROOT_MARKER):
+            raise ValueError(f'{root} was not created by this benchmark (no {BENCHMARK_ROOT_MARKER}); '
+                             'the benchmark never runs in a real build root')
+        return root, False
+    marked_root(repo, name)
+    with (root / BENCHMARK_ROOT_MARKER).open('x', encoding='utf-8') as marker:
+        json.dump({'checkout': str(repo), 'created': datetime.now().astimezone().isoformat(),
+                   'pid': os.getpid()}, marker)
+    return root, True
+
+
+def remove_benchmark_root(root: Path, watcher=None) -> str | None:
+    """Delete a benchmark-owned build root when nothing uses it; the reason it was kept, else ``None``.
+
+    Conservative: ownership plus liveness, never a name or an age. The root
+    must be a real directory (not a link) holding a regular
+    :data:`BENCHMARK_ROOT_MARKER`; the *watcher* process the benchmark started
+    (``Benchmark.proc``) must have exited; and the root's session lock and
+    build lock must both be free (taken without waiting, so a live build or
+    LiveHTML session on the root keeps it). The tree is deleted while both
+    locks are held.
+    """
+    if root.is_symlink() or not is_marked_dir(root, BENCHMARK_ROOT_MARKER):
+        return f'{root} is not a benchmark-owned root'
+    if watcher is not None and watcher.poll() is None:
+        return f'the watcher {watcher.pid} it started is still running'
+    try:
+        with lock(root / SESSION_LOCK, nonblocking=True), lock(root / LOCK_FILENAME, nonblocking=True):
+            shutil.rmtree(root)
+    except RuntimeError:
+        return 'a managed build or LiveHTML session holds the root'
+    except OSError as exc:  # reported in the benchmark's results, never raised from its cleanup
+        return f'removal failed: {exc}'
+    return None
 
 
 @dataclass(frozen=True)
@@ -284,6 +354,30 @@ def stop_on_signal(signum, frame):
     raise KeyboardInterrupt(f'Signal {signum}')
 
 
+def stop_process_group(process, timeout):
+    """Stop every process of the group *process* leads, and reap the leader.
+
+    SIGTERM first; SIGKILL if any member is still alive after *timeout*
+    seconds. The group is gone when signalling it fails (macOS reports
+    ``EPERM`` when only zombies remain).
+    """
+    for stop in (signal.SIGTERM, signal.SIGKILL):
+        deadline = time.monotonic() + timeout
+        try:
+            os.killpg(process.pid, stop)
+        except (ProcessLookupError, PermissionError):
+            break
+        while time.monotonic() < deadline:
+            process.poll()  # reap the leader so it does not keep the group alive as a zombie
+            try:
+                os.killpg(process.pid, 0)
+            except (ProcessLookupError, PermissionError):
+                process.wait()
+                return
+            time.sleep(GROUP_POLL_SECONDS)
+    process.wait()
+
+
 class Benchmark:
     def __init__(self, repo, root, directory, args):
         self.repo, self.root, self.directory, self.args = repo, root, directory, args
@@ -468,6 +562,30 @@ class Benchmark:
                     raise RuntimeError('A managed build or LiveHTML session already owns this root. '
                                        'Stop it explicitly before benchmarking.') from exc
             yield
+
+    def cold_build(self):
+        """Warm a root the benchmark has just created with one ordinary managed build (not a timed case).
+
+        The same launcher command and options as the warm one-shot of
+        :meth:`warm_start`, without its timeout: a first build of the root is
+        cold. On a full Manual checkout it is a full Manual build.
+
+        The build runs in its own process group. If the benchmark is
+        interrupted (SIGINT, or SIGTERM through :func:`stop_on_signal`), the
+        whole group is stopped and waited for, so no orphaned Sphinx process
+        keeps the root's session lock and :func:`remove_benchmark_root` can
+        remove the root.
+        """
+        with (self.directory/'cold-build.log').open('w') as log:
+            build = subprocess.Popen([*self.command, 'build', *self.options], env=self.env, stdout=log,
+                                     stderr=subprocess.STDOUT, cwd=self.repo, start_new_session=True)
+            try:
+                status = build.wait()
+            except BaseException:
+                stop_process_group(build, self.args.timeout)
+                raise
+        if status:
+            raise subprocess.CalledProcessError(status, build.args)
 
     def warm_start(self):
         if not self.warm_preflight:
@@ -1373,9 +1491,15 @@ def single_po_report(records, args):
     return lines
 
 
-def main():
+def arguments() -> argparse.ArgumentParser:
+    """The command line. ``--build-root`` has no real-root default (CP8 C5 L2)."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--build-root', default='build-managed')
+    parser.add_argument('--build-root', default=None,
+                        help='A root this benchmark owns: a new name is created, marked and warmed by one '
+                             f'managed build; an existing root must carry {BENCHMARK_ROOT_MARKER}. '
+                             f'Default: a new {BENCHMARK_ROOT_PREFIX}<time> root')
+    parser.add_argument('--keep-root', action='store_true',
+                        help='Keep the benchmark-owned root for a later warm run instead of removing it')
     parser.add_argument('--langs', default='en,vi',
                         help='Configured languages to verify, including en and vi')
     parser.add_argument('--repeats', type=int, default=3)
@@ -1401,6 +1525,11 @@ def main():
                          help='Restore each edited translation as soon as its HTTP page is available')
     focused.add_argument('--source-only', action='store_true', help='Run only the shared RST edit and restoration')
     parser.add_argument('--fixture', action='store_true', help='Permit an explicitly marked small test build')
+    return parser
+
+
+def main():
+    parser = arguments()
     args = parser.parse_args()
     args.languages = tuple(dict.fromkeys(args.langs.split(',')))
     if not {'en', 'vi'} <= set(args.languages) or not all(
@@ -1423,10 +1552,11 @@ def main():
         parser.error(f'Set BLENDER_DOC_EN and CHROME_DOWNLOADS to existing directories: {exc}')
     if args.fixture and not (repo/'.manual-acceptance-fixture').is_file():
         parser.error('--fixture requires a marked disposable checkout')
-    root = repo/args.build_root
-    if root.parent != repo or root.is_symlink():
-        parser.error('Use a real build root directly beneath the Manual checkout')
     timestamp = datetime.now().astimezone().strftime('%Y%m%d-%H%M%S')
+    try:
+        root, created = benchmark_root(repo, args.build_root or BENCHMARK_ROOT_PREFIX + timestamp)
+    except ValueError as exc:
+        parser.error(str(exc))
     directory = Path(mkdtemp(prefix=f'BLENDER-WARM-BENCHMARK-{timestamp}-', dir=downloads))
     print(f'Benchmark logs and progress are in {directory}', flush=True)
     destination = directory.with_suffix('.md')
@@ -1442,9 +1572,12 @@ def main():
         'python_version': sys.version, 'packages': packages, 'launcher_options': job.options,
         'repeats': args.repeats, 'audit': args.audit, 'phase_profile': args.phase_profile,
         'poll_ms': args.poll_ms, 'fast_livehtml': args.fast_livehtml,
+        'root_created': created, 'keep_root': args.keep_root,
     }, indent=2))
     signal.signal(signal.SIGTERM, stop_on_signal)
     try:
+        if created:
+            job.cold_build()
         with job.exclusive():
             versions = implementation_versions(repo)
             try:
@@ -1471,6 +1604,10 @@ def main():
     except (Exception, KeyboardInterrupt) as exc:
         job.add({'case': 'benchmark exit', 'status': 'FAIL', 'diagnostic': str(exc)})
     finally:
+        if not args.keep_root:
+            kept = remove_benchmark_root(root, job.proc)
+            job.add({'case': 'benchmark root cleanup', 'status': 'PASS' if kept is None else 'FAIL',
+                     'diagnostic': f'kept {root}: {kept}' if kept else f'removed {root}'})
         if args.audit:
             attach_audit(job.records, directory)
         if args.phase_profile:

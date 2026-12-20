@@ -1,10 +1,32 @@
 # Warm Blender Manual HTTP benchmark
 
 The harness measures source-save to first correct HTTP response independently
-from source-save to full watcher-batch completion. It uses the full warm multilingual managed build under `$BLENDER_DOC_EN/build-managed`, the
+from source-save to full watcher-batch completion. It runs in a warm multilingual
+managed build root that it created and owns under `$BLENDER_DOC_EN`, with the
 project's existing launcher and acceptance metrics, and the active Python
 environment. Tests run sequentially. The default is three repetitions of each
 edit and restoration, plus one warm build, one warm startup and an idle window.
+
+## The build root (CP8 C5 L2)
+
+The benchmark never runs in a real build root such as `build-managed`: it has
+no default root to fall back on.
+
+- Without `--build-root`, it creates a new `warm-benchmark-<time>` root.
+- `--build-root NAME` names a root directly beneath the checkout. A name that
+  does not exist is created.
+- A root the benchmark creates is marked `.manual-warm-benchmark-root` and warmed
+  by one ordinary managed build. In a full Manual checkout that is a full Manual
+  build.
+- An existing root is accepted only with that marker. Any other root is refused
+  before anything is written into it.
+- At the end, the benchmark removes its root unless `--keep-root` is given. It
+  removes it only when the marker is a regular file, the watcher it started has
+  exited, and neither the root's session lock nor its build lock is held.
+  Otherwise the root is kept, and the results say why.
+- For a warm series, pass `--keep-root` and the same `--build-root` each time.
+- With private Git persistence enabled, the installation's MIHR repository keeps
+  the root's refs after the root is removed. Pins are never deleted.
 
 ## Run the executable ZIP
 
@@ -41,10 +63,12 @@ separate, usually single-repetition, instrumented pass.
 ```bash
 cd "$BLENDER_DOC_EN" || exit 1
 BF_MANAGED_BUILD=1 "${PYTHON:-python3}" tools/launcher.py build \
-    --build-root build-managed --langs en,vi --jobs auto --local
+    --build-root warm-root --langs en,vi --jobs auto --local
 cd "$benchmark_dir/blender-manual-warm-benchmark" || exit 1
-bash run.sh --audit --repeats 1 --idle 15
+bash run.sh --build-root warm-root --keep-root --audit --repeats 1 --idle 15
 ```
+
+Here `warm-root` is a root an earlier run created with `--keep-root`.
 
 Use `--langs en,vi,fr` when the checkout has a French catalogue. The benchmark checks
 each selected language's Object Align translation, the affected document and MO scope,
@@ -57,7 +81,7 @@ Use a disposable, warm, full Manual checkout. In the project Python environment,
 the benchmark from the checkout root with `BLENDER_DOC_EN` and `CHROME_DOWNLOADS` set.
 
 ```bash
-python3 -B tests/manual_warm_benchmark.py --build-root author-preview \
+python3 -B tests/manual_warm_benchmark.py --build-root warm-root --keep-root \
     --langs en,vi,fr --po-only --repeats 25 --poll-ms 10
 ```
 
@@ -134,10 +158,8 @@ Use the same environment and build root for the warm preflight and the HTTP run.
 ```bash
 cd "$BLENDER_DOC_EN" || exit 1
 export BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1
-python3 -B tools/launcher.py build --build-root author-preview \
-    --langs en,vi,fr --jobs auto --local
 BF_LIVEHTML_MIHR=1 python3 -B tests/manual_warm_benchmark.py \
-    --build-root author-preview --langs en,vi,fr --fast-livehtml \
+    --build-root warm-root --keep-root --langs en,vi,fr --fast-livehtml \
     --po-only --repeats 1 --poll-ms 10
 ```
 
@@ -166,18 +188,16 @@ subsequent integration checkpoints.
 into it; they are no longer read. For a native control, run the same edits
 with `BF_LIVEHTML_MIHR` cleared, in a separate disposable root.
 
-Run this from a disposable full Manual checkout with a warm `author-preview`
-root. The first eligible native render records the document's occurrence
+Run this from a disposable full Manual checkout with a warm benchmark-owned
+root (`--keep-root`). The first eligible native render records the document's occurrence
 table (the multi-document base) so the next save can publish directly.
 Later saves fall back to native rendering if the identity, source, cached
 outputs or compiler generation differs.
 
 ```bash
 export BF_MANAGED_BUILD=1 BF_NO_TOUCH_RST=1 BF_LIVEHTML_MIHR=1
-python3 -B tools/launcher.py build --build-root author-preview \
-    --langs en,vi,fr --jobs auto --local
 python3 -B tests/manual_warm_benchmark.py \
-    --build-root author-preview --langs en,vi,fr --fast-livehtml \
+    --build-root warm-root --keep-root --langs en,vi,fr --fast-livehtml \
     --mihr-paragraph --repeats 5 --poll-ms 10
 ```
 
