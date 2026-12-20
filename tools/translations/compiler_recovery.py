@@ -18,7 +18,6 @@ from common.constants import MO_SUFFIX
 from common.durability import file_stamp, sync_directory, sync_fd
 from common.utils import canonical_json
 from translations import compiler_receipt as receipts
-from translations import pending_invalidations as pending
 from translations.catalogue_capture import IdentityField
 from translations.compiler_keys import (
     CACHE_VERSION, CacheKey, ChangeKey, PendingStateKey, ReceiptField, ReceiptStatus, RecoveryKey,
@@ -216,7 +215,7 @@ def _checked_chain(cfg, receipt):
     checksum = recovery.pop(RecoveryKey.CHECKSUM)
     encoded = canonical_json(recovery)
     deltas = recovery[RecoveryKey.DELTAS]
-    state, damaged = pending.load(receipt)
+    state, damaged = receipts.load_pending(receipt)
     if damaged or not _chain_matches(cfg, receipt, recovery, checksum, encoded, state):
         raise ValueError('Compiler recovery receipt does not match the accepted generation')
     anchor = recovery[RecoveryKey.BASELINE]

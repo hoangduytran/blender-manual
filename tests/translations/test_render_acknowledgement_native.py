@@ -9,6 +9,7 @@ import unittest
 import test_gettext_identity_native as base
 from common import build_commands
 from translations import compiler_receipt, pending_invalidations
+from translations.compiler_keys import ReceiptField
 from translations.render_acknowledgement import PRIORITIZE_TRANSLATED_PAGE, run_sphinx
 
 
@@ -139,7 +140,7 @@ class NativeRenderTests(unittest.TestCase):
         return self.config.for_language("vi").output_dir / f"{page}.html"
 
     def state(self):
-        return json.loads(compiler_receipt.receipt_path(self.cfg).read_text())[pending_invalidations.FIELD]
+        return json.loads(compiler_receipt.receipt_path(self.cfg).read_text())[ReceiptField.INVALIDATION_STATE]
 
     def test_edited_translation_renders_before_its_toctree_parent(self):
         with (self.src / 'x.rst').open('a', encoding='utf-8') as stream:
@@ -251,7 +252,7 @@ class NativeRenderTests(unittest.TestCase):
         self.assertEqual(self.render(), 0)
         path = compiler_receipt.receipt_path(self.cfg)
         receipt = json.loads(path.read_text())
-        receipt[pending_invalidations.FIELD]["pending"] = {"x": -1}
+        receipt[ReceiptField.INVALIDATION_STATE]["pending"] = {"x": -1}
         path.write_text(json.dumps(receipt))
         self.assertNotEqual(self.render("corrupt"), 0)
         self.assertEqual(json.loads(path.read_text()), receipt)

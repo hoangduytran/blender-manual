@@ -6,7 +6,7 @@ import pytest
 
 from livehtml import serving
 from translations import compiler_receipt, smart_mo_compile
-from translations.pending_invalidations import FIELD
+from translations.compiler_keys import ReceiptField
 
 
 @pytest.fixture()
@@ -26,11 +26,11 @@ def receipt(monkeypatch):
 
 
 @pytest.mark.parametrize('value, settled', [
-    (({FIELD: {'pending': {}}}, False), True),
-    (({FIELD: {'pending': {'interface/undo_redo': 7}}}, False), False),  # a killed session's refused page
+    (({ReceiptField.INVALIDATION_STATE: {'pending': {}}}, False), True),
+    (({ReceiptField.INVALIDATION_STATE: {'pending': {'interface/undo_redo': 7}}}, False), False),  # a killed session's refused page
     (({}, False), True),  # a receipt from before pending documents were recorded
     ((None, False), False),  # no receipt yet: startup renders first
-    (({FIELD: {'pending': {}}}, True), False),  # corrupt
+    (({ReceiptField.INVALIDATION_STATE: {'pending': {}}}, True), False),  # corrupt
 ])
 def test_a_translated_language_is_settled_only_with_nothing_pending(config, receipt, value, settled):
     receipt['value'] = value

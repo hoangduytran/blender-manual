@@ -58,7 +58,7 @@ def _generation(cfg):
     is_compiled = not corrupt and bool(previous) and previous[ReceiptField.STATUS] == ReceiptStatus.COMPILED
     if not is_compiled:
         return None, None
-    state, damaged = pending.load(previous)
+    state, damaged = receipts.load_pending(previous)
     signature = previous.get(ReceiptField.INPUT_SIGNATURE)
     is_file_identity = isinstance(signature, list) and len(signature) == len(IdentityField)
     if damaged or not is_file_identity:
@@ -381,7 +381,7 @@ class IncrementalCompiler:
                 not self.recovery or record[RecoveryKey.BASELINE] != self.recovery[RecoveryKey.BASELINE])
             if started_new_baseline:
                 recovery.discard_superseded(cfg, record)
-        state = completed[pending.FIELD]
+        state = completed[ReceiptField.INVALIDATION_STATE]
         token = GenerationToken(state[PendingStateKey.EPOCH], state[PendingStateKey.COMPILED_GENERATION],
                                 raw_hash, tuple(signature))
         self.state.accept(delta)

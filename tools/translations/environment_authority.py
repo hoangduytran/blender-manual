@@ -10,7 +10,7 @@ from common import durability
 from common.durability import durable_version, file_version
 from common.constants import ENVIRONMENT_PICKLE, MS_PER_SECOND
 from translations.compiler_keys import (
-    PIN_COMPLETE, PIN_EDIT, PIN_PARTIAL, RECEIPT_COMPLETED, RECEIPT_PIN, PendingStateKey)
+    PIN_COMPLETE, PIN_EDIT, PIN_PARTIAL, RECEIPT_COMPLETED, RECEIPT_PIN, PendingStateKey, ReceiptField)
 from translations.environment_git import EnvironmentGit, for_language
 from translations.mihr_keys import CompilerKey, PinKey
 from translations.private_git import fsync_path
@@ -54,10 +54,9 @@ def store_for_pin(cfg, pin):
 def receipt_pin(receipt):
     if not receipt or RECEIPT_PIN not in receipt:
         return None
-    from translations.pending_invalidations import FIELD
 
     pin = receipt[RECEIPT_PIN]
-    rendered = receipt[FIELD]
+    rendered = receipt[ReceiptField.INVALIDATION_STATE]
     if not isinstance(pin, dict) or not _names_commit(pin):
         raise ValueError('Invalid environment pin')
     # A pin without a kind predates partial pins: it is a complete one.
@@ -124,11 +123,10 @@ def rendered_identity(rendered):
 
 def completed_pin(receipt):
     """The last completed environment, if it names the rendered generation; ``None`` otherwise."""
-    from translations.pending_invalidations import FIELD
 
     pin = (receipt or {}).get(RECEIPT_COMPLETED)
     is_complete_pin = isinstance(pin, dict) and pin.get(PinKey.KIND) == PIN_COMPLETE
-    if not is_complete_pin or pin.get(PinKey.COMPILER) != rendered_identity(receipt[FIELD]):
+    if not is_complete_pin or pin.get(PinKey.COMPILER) != rendered_identity(receipt[ReceiptField.INVALIDATION_STATE]):
         return None
     has_native_signature = isinstance(pin.get(PinKey.NATIVE_SIGNATURE), list)
     if not _names_commit(pin) or not has_native_signature:
@@ -146,15 +144,15 @@ def record_completed(cfg, store, revision):
     pickle would then not be the rendered generation's.
     """
     from translations.compiler_receipt import read_previous, receipt_path
-    from translations.pending_invalidations import FIELD, render_lock
+    from translations.pending_invalidations import render_lock
 
     with render_lock(cfg):
         receipt, corrupt = read_previous(receipt_path(cfg), cfg.language)
-        if corrupt or not receipt or receipt[FIELD][PendingStateKey.PENDING] or RECEIPT_PIN in receipt:
+        if corrupt or not receipt or receipt[ReceiptField.INVALIDATION_STATE][PendingStateKey.PENDING] or RECEIPT_PIN in receipt:
             return None
         signature = store.retain_revision(revision)
         pin = {PinKey.KIND.value: PIN_COMPLETE, PinKey.PARENT.value: str(store.parent),
-               PinKey.REVISION.value: revision, PinKey.COMPILER.value: rendered_identity(receipt[FIELD]),
+               PinKey.REVISION.value: revision, PinKey.COMPILER.value: rendered_identity(receipt[ReceiptField.INVALIDATION_STATE]),
                PinKey.NATIVE_SIGNATURE.value: signature}
         if receipt.get(RECEIPT_COMPLETED) != pin:
             receipt[RECEIPT_COMPLETED] = pin
@@ -209,10 +207,10 @@ def edit_pin_base_locked(cfg, token, parent):
     read through ``pending_invalidations.render_snapshot_locked``, which owns
     that read; nothing is written.
     """
-    from translations.pending_invalidations import FIELD, render_snapshot_locked
+    from translations.pending_invalidations import render_snapshot_locked
 
     previous, _ = render_snapshot_locked(cfg)
-    state = previous[FIELD]
+    state = previous[ReceiptField.INVALIDATION_STATE]
     if not _is_settled_acknowledgement(token, cfg, state):
         raise RuntimeError('An edit pin needs the acknowledged generation with nothing pending')
     current = receipt_pin(previous)
@@ -232,7 +230,7 @@ def edit_pin_base_locked(cfg, token, parent):
 def _is_settled_acknowledgement(token, cfg, state) -> bool:
     """Whether *token* is the acknowledged generation of this epoch with nothing pending.
 
-    *state* is the receipt's validated pending state (``pending_invalidations.FIELD``).
+    *state* is the receipt's validated pending state (``ReceiptField.INVALIDATION_STATE``).
     """
     is_same_language = token.language == cfg.language and token.epoch == state[PendingStateKey.EPOCH]
     has_nothing_pending = not token.documents and not state[PendingStateKey.PENDING]
@@ -267,7 +265,6 @@ def record_edit_pin_locked(cfg, token, parent, pin, sources):
     crash leaves either the old receipt or the new one.
     """
     from translations.compiler_receipt import receipt_path
-    from translations.pending_invalidations import FRAGMENT_BASE
 
     previous, base, earlier = edit_pin_base_locked(cfg, token, parent)
     has_page_versions = bool(sources) and all(isinstance(versions, dict) and versions for versions in sources.values())
@@ -275,7 +272,7 @@ def record_edit_pin_locked(cfg, token, parent, pin, sources):
         raise ValueError('An edit pin needs the source versions of its pages')
     previous[RECEIPT_PIN] = {**pin, PinKey.KIND.value: PIN_EDIT,
                              PinKey.SOURCES.value: {**earlier, **sources}, PinKey.BASE.value: base}
-    previous.pop(FRAGMENT_BASE, None)
+    previous.pop(ReceiptField.MIHR_FRAGMENT_BASE, None)
     receipt_pin(previous)  # the record it writes must read back as valid
     durability.durable_json(receipt_path(cfg), previous)
     return previous[RECEIPT_PIN]
@@ -649,11 +646,11 @@ def guard_sphinx(app, _config):
 def retire_native_guard(cfg):
     """Remove the guard only after a complete native acknowledgement."""
     from translations.compiler_receipt import read_previous, receipt_path
-    from translations.pending_invalidations import FIELD, render_lock
+    from translations.pending_invalidations import render_lock
 
     with render_lock(cfg):
         receipt, corrupt = read_previous(receipt_path(cfg), cfg.language)
-        if corrupt or not receipt or RECEIPT_PIN in receipt or receipt[FIELD][PendingStateKey.PENDING]:
+        if corrupt or not receipt or RECEIPT_PIN in receipt or receipt[ReceiptField.INVALIDATION_STATE][PendingStateKey.PENDING]:
             return False
         durable_version(cfg.doctree_dir / ENVIRONMENT_PICKLE)
         (cfg.doctree_dir / GUARD_FILE).unlink(missing_ok=True)

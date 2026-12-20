@@ -126,12 +126,12 @@ def test_names_index_entries_and_changed_references_stay_native(workspace, messa
 def test_a_page_outside_the_pool_is_bound_on_demand_and_matches_native(workspace):
     """CP-4: after a native render binds only one page, another page's first save goes live."""
     import json
-    from translations.pending_invalidations import FRAGMENT_BASE
+    from translations.compiler_keys import ReceiptField
 
     first = workspace.change({DISTINCT[2]: 'Đây là văn bản riêng cho trang ba.'})
     workspace.render()                       # native: the pool is that page alone
     assert first.persist()
-    pool = set(json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents'])
+    pool = set(json.loads(workspace.receipt.read_bytes())[ReceiptField.MIHR_FRAGMENT_BASE]['documents'])
     assert 'z' not in pool, pool
     updates = {LIST: 'Mục danh sách lần đầu sửa.', INLINE: 'Từ *mới*, ``mã``, :kbd:`Ctrl-A`, :doc:`y` '
                'và `liên kết <https://example.org>`__.'}
@@ -140,7 +140,7 @@ def test_a_page_outside_the_pool_is_bound_on_demand_and_matches_native(workspace
     after = workspace.artifacts()
     assert 'MIHR multi-document timings ' in workspace.log, workspace.log
     assert 'native recovery' not in workspace.log, workspace.log
-    assert 'z' in json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents']
+    assert 'z' in json.loads(workspace.receipt.read_bytes())[ReceiptField.MIHR_FRAGMENT_BASE]['documents']
     assert compiled.persist()
     for path in (workspace.record.output_dir / 'z.html', workspace.record.doctree_dir / 'z.doctree'):
         path.unlink()
@@ -191,11 +191,11 @@ def _paragraph_table_receipt(workspace):
     """
     import json
     from translations.mihr_keys import BaseKey
-    from translations.pending_invalidations import FRAGMENT_BASE
+    from translations.compiler_keys import ReceiptField
 
     receipt = json.loads(workspace.receipt.read_bytes())
     kept = {}
-    for doc, entry in receipt[FRAGMENT_BASE][BaseKey.DOCUMENTS].items():
+    for doc, entry in receipt[ReceiptField.MIHR_FRAGMENT_BASE][BaseKey.DOCUMENTS].items():
         page = (workspace.record.output_dir / f'{doc}.html').read_bytes()
         table = entry[BaseKey.PARAGRAPHS]
         entry[BaseKey.PARAGRAPHS] = kept[doc] = {
@@ -217,7 +217,7 @@ def test_a_paragraph_table_receipt_upgrades_to_markers_and_matches_native(worksp
     """
     import json
     from translations.mihr_keys import BaseKey
-    from translations.pending_invalidations import FRAGMENT_BASE
+    from translations.compiler_keys import ReceiptField
 
     assert _paragraph_table_receipt(workspace) == {DISTINCT[1], SHARED, INCLUDED}
     updates = {DISTINCT[1]: 'Đoạn thứ hai sau khi nâng cấp.', LIST: 'Mục danh sách sau khi nâng cấp.'}
@@ -226,7 +226,7 @@ def test_a_paragraph_table_receipt_upgrades_to_markers_and_matches_native(worksp
     after = workspace.artifacts()
     assert 'MIHR multi-document timings ' in workspace.log, workspace.log
     assert 'native recovery' not in workspace.log, workspace.log
-    table = json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE][BaseKey.DOCUMENTS]['z'][BaseKey.PARAGRAPHS]
+    table = json.loads(workspace.receipt.read_bytes())[ReceiptField.MIHR_FRAGMENT_BASE][BaseKey.DOCUMENTS]['z'][BaseKey.PARAGRAPHS]
     assert {DISTINCT[1], LIST} <= table.keys()      # rebound by markers, wider than the old table
     assert compiled.persist()
     for path in (workspace.record.output_dir / 'z.html', workspace.record.doctree_dir / 'z.doctree'):
@@ -243,7 +243,7 @@ def test_a_paragraph_table_receipt_serves_an_old_table_message_directly(workspac
     """CP8 C3f: a save that changes only messages the old table bound uses its rows without rebinding."""
     import json
     from translations.mihr_keys import BaseKey
-    from translations.pending_invalidations import FRAGMENT_BASE
+    from translations.compiler_keys import ReceiptField
 
     _paragraph_table_receipt(workspace)
     value = 'Chỉ đoạn thứ hai được sửa.'
@@ -252,7 +252,7 @@ def test_a_paragraph_table_receipt_serves_an_old_table_message_directly(workspac
     after = workspace.artifacts()
     assert 'MIHR multi-document timings ' in workspace.log, workspace.log
     # The old row was spliced in place (its range still ends after the newline), not rebound.
-    row, = json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE][BaseKey.DOCUMENTS]['z'][BaseKey.PARAGRAPHS][
+    row, = json.loads(workspace.receipt.read_bytes())[ReceiptField.MIHR_FRAGMENT_BASE][BaseKey.DOCUMENTS]['z'][BaseKey.PARAGRAPHS][
         DISTINCT[1]]
     page = after[workspace.record.output_dir / 'z.html']
     assert page[row[3]:row[4]] == f'<p>{value}</p>\n'.encode()

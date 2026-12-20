@@ -16,12 +16,12 @@ from common import build_commands
 from common.constants import ENV_LIVEHTML_MIHR
 from resources.prepared_tree import MARKER
 from translations import environment_authority as authority
-from translations.compiler_keys import RECEIPT_PIN
+from translations.compiler_keys import RECEIPT_PIN, ReceiptField
 from translations.compiler_receipt import receipt_path
 from translations.environment_git import for_language
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError
-from translations.pending_invalidations import FRAGMENT_BASE, ticket
+from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import SEED_DISCARDED_STATUS, run_sphinx
 
 
@@ -152,7 +152,7 @@ class NativeWorkspace(fixture.NativeIdentityTests):
         self.render()
         assert seeded.persist()
         self.receipt = receipt_path(self.cfg)
-        base = json.loads(self.receipt.read_bytes()).get(FRAGMENT_BASE)
+        base = json.loads(self.receipt.read_bytes()).get(ReceiptField.MIHR_FRAGMENT_BASE)
         assert base and set(base['documents']) == {'y', 'z', 'w'}, base
 
     def extra_files(self):
@@ -405,11 +405,11 @@ def test_direct_subsets_keep_pool_and_native_reseed_evicts_older_pages(workspace
     second = workspace.change({DISTINCT[1]: 'Đây là văn bản riêng cho trang hai.'})
     workspace.render('apply')
     assert second.persist()
-    assert set(json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents']) == {'w', 'y', 'z'}
+    assert set(json.loads(workspace.receipt.read_bytes())[ReceiptField.MIHR_FRAGMENT_BASE]['documents']) == {'w', 'y', 'z'}
     third = workspace.change({DISTINCT[2]: 'Đây là văn bản riêng cho trang ba.'})
     workspace.render()
     assert third.persist()
-    assert set(json.loads(workspace.receipt.read_bytes())[FRAGMENT_BASE]['documents']) == {'w'}
+    assert set(json.loads(workspace.receipt.read_bytes())[ReceiptField.MIHR_FRAGMENT_BASE]['documents']) == {'w'}
     workspace.change({DISTINCT[0]: 'Đây là một bản sửa khác cho trang một.'})
     # CP-4: a page outside the pool is bound on demand.
     workspace.render('apply')
@@ -429,7 +429,7 @@ def test_native_fallback_keeps_external_dependency_support(workspace):
     assert ticket(workspace.cfg).documents == ('y', 'z')
     workspace.render()
     receipt = json.loads(workspace.receipt.read_bytes())
-    assert FRAGMENT_BASE not in receipt
+    assert ReceiptField.MIHR_FRAGMENT_BASE not in receipt
     assert ticket(workspace.cfg).documents == ()
     assert 'This paragraph lives outside the source root.' in (workspace.record.output_dir / 'y.html').read_text()
 

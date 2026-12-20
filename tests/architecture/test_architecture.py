@@ -148,22 +148,13 @@ _COMPILER = 'compiler (receipt, pending, recovery)'
 # (importer, imported) -> (kinds allowed, names imported (None: the module), entry). Removing every entry
 # leaves the runtime graph acyclic
 # (report-cycles-ab537aa5.md §4). Start: 35842e5f9.
-ALLOWED_FEEDBACK_EDGES = {
-    (T + 'pending_invalidations', T + 'compiler_receipt'): (
-        {FUNCTION}, {'CACHE_DEFERRED', 'read_previous', 'receipt_path'}, Entry(
-        _COMPILER, 'C5', 'receipt read/rewrite inside pending; receipt I/O belongs to compiler_receipt')),
-}
+# CP8 C5d retired the last one (pending_invalidations -> compiler_receipt is now a top-level downward edge).
+ALLOWED_FEEDBACK_EDGES: dict[tuple[str, str], tuple[set[str], set[str | None], Entry]] = {}
 # Every runtime edge between two modules of one cycle (SCC), with its kinds ('top+function': both).
 # A new edge inside a cycle, a module joining one, or a kind gained (function -> top) fails.
-_COMPILER_KNOT = Entry(_COMPILER, 'C5', 'the 2-module compiler knot (receipt, pending state) left after C3 '
-                       'retired the single-document lane and CP8 C4h moved the environment-pin field names and '
-                       'kinds to compiler_keys; C5 makes the ownership moves '
-                       '(report-cycles-ab537aa5.md §5: C3 + C5 leave no cycle)')
-CYCLE_EDGES = {
-    # SCC of 2 modules, 2 edges
-    (T + 'compiler_receipt', T + 'pending_invalidations'): ('top', _COMPILER_KNOT),
-    (T + 'pending_invalidations', T + 'compiler_receipt'): ('function', _COMPILER_KNOT),
-}
+# CP8 C5d dissolved the last cycle, the compiler knot (compiler_receipt <-> pending_invalidations): the
+# pending-state model moved to compiler_receipt, its receipt fields to compiler_keys.ReceiptField.
+CYCLE_EDGES: dict[tuple[str, str], tuple[str, Entry]] = {}
 # (importer, module imported from, name): imports of a name the module only re-imports.
 _FORWARD = Entry('importer', 'C5', 'import the name from its owner, then delete the re-export')
 ALLOWED_FORWARDING = {
@@ -440,6 +431,23 @@ RETIRED_SYMBOLS = {
     # CP8 D-2 (review D2-7): one owner of the Find time bound, search.index_searcher.REGEX_TIMEOUT_SECONDS.
     'search.resident_index::_REGEX_TIMEOUT': Entry('search.resident_index', _RETIRED,
                                                    'CP8 D-2: search.index_searcher.REGEX_TIMEOUT_SECONDS'),
+    # CP8 C5d: the pending-state model moved to compiler_receipt (schema, validation, every transition) and its
+    # receipt fields to compiler_keys.ReceiptField; nothing of it may come back to pending_invalidations.
+    **{f'{T}pending_invalidations::{name}': Entry(T + 'pending_invalidations', _RETIRED, f'CP8 C5d: {owner}')
+       for name, owner in (
+           ('FIELD', 'compiler_keys.ReceiptField.INVALIDATION_STATE'),
+           ('FRAGMENT_BASE', 'compiler_keys.ReceiptField.MIHR_FRAGMENT_BASE'),
+           ('VERSION', 'compiler_receipt.PENDING_SCHEMA'), ('empty_state', 'compiler_receipt.empty_pending_state'),
+           ('validate', 'compiler_receipt.validate_pending'), ('load', 'compiler_receipt.load_pending'),
+           ('prepare', 'compiler_receipt.prepare_pending'), ('complete', 'compiler_receipt.complete_pending'),
+           ('_ticket_current', 'compiler_receipt.acknowledge_pending'),
+           ('_pin_covers', 'compiler_receipt.acknowledge_pending'),
+           ('_integer', 'compiler_receipt (private to the pending-state model)'),
+           ('_docs', 'compiler_receipt (private to the pending-state model)'),
+           ('_slug', 'compiler_receipt (private: one rule over safe_slug)'),
+           ('_SLUG_SEPARATOR', 'compiler_receipt.safe_slug'),
+           ('_UNSAFE_SLUG_CHARACTERS', 'compiler_receipt.safe_slug'),
+           ('_UNSAFE_SLUG_SEGMENTS', 'compiler_receipt.safe_slug'))},
 }
 _QUALIFIER = '::'
 _RETIRED_SYMBOL = re.compile('|'.join(f'(?:{pattern})' for pattern in RETIRED_SYMBOLS if _QUALIFIER not in pattern))
@@ -456,7 +464,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 64
+RETIRED_SYMBOLS_FLOOR = 80
 
 # ---------------------------------------------------------------- i. logging
 LOGGING_OWNER = 'common.process_logging'
@@ -519,7 +527,7 @@ LOGGING_CONFIG_EXCEPTIONS: dict[str, Entry] = {}
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {
-    'ALLOWED_FEEDBACK_EDGES': 1, 'CYCLE_EDGES': 2, 'ALLOWED_FORWARDING': 1, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
+    'ALLOWED_FEEDBACK_EDGES': 0, 'CYCLE_EDGES': 0, 'ALLOWED_FORWARDING': 1, 'ALLOWED_UNRESOLVED_DYNAMIC': 1,
     'LAYER_BASELINE': 0, 'PRIVATE_BASELINE': 21, 'RENAMES': 21, 'LOCKS': 7, 'PO_IO_OWNERS': 2,
     'GIT_EXCEPTIONS': 16, 'LOGGING_ENTRY_POINTS': 11, 'LOGGING_MAIN_EXEMPTIONS': 5,
     'LOGGING_CONFIG_EXCEPTIONS': 0,
@@ -1785,9 +1793,10 @@ class NegativeControls(unittest.TestCase):
                                                             '    from incremental_build.document_removals import '
                                                             'JOURNAL\n'},
                  'Unlisted runtime import cycle'),
-                ({'tools/translations/pending_invalidations.py':
-                  '+\n\ndef _planted():\n    from translations.compiler_receipt import safe_slug\n'},
-                 'a widened debt edge')):
+                # CP8 C5d: the compiler knot comes back if the receipt imports the render side again.
+                ({'tools/translations/compiler_receipt.py':
+                  '+\n\ndef _planted():\n    from translations.pending_invalidations import render_lock\n'},
+                 'Unlisted runtime import cycle')):
             problems = cycle_violations(self._tree(planted, real=True))
             self.assertTrue(any(expected in p for p in problems), (planted, problems))
 
@@ -1825,11 +1834,9 @@ class NegativeControls(unittest.TestCase):
                                           for p in missing_module_violations(graph)])
 
     def test_a_entries_must_still_match(self):
-        """S1: a dropped feedback edge, and an extra entry in every cycle collection, fail."""
+        """S1: an extra entry in every cycle collection fails (CP8 C5d: no cycle and no feedback edge is left)."""
         graph = build_graph()
-        allowed = dict(ALLOWED_FEEDBACK_EDGES)
-        allowed.pop((T + 'pending_invalidations', T + 'compiler_receipt'))
-        self.assertTrue(any('Unlisted runtime import cycle' in p for p in cycle_violations(graph, allowed)))
+        self.assertEqual([], cycle_violations(graph, ALLOWED_FEEDBACK_EDGES, CYCLE_EDGES))
         extra = Entry('x', 'C5', 'planted')
         cases = (('ALLOWED_FEEDBACK_EDGES', ('common.utils', 'common.constants'), ({TOP}, {None}, extra)),
                  ('CYCLE_EDGES', ('common.utils', 'common.constants'), ('top', extra)),

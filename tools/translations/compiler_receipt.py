@@ -1,20 +1,27 @@
-"""7B-02: compiler-side receipt and write-ahead intent, not a render acknowledgement.
+"""7B-02: compiler-side receipt and write-ahead intent, and the pending render state it persists.
 
 Uses the existing semantic cache as the only translation baseline. The caller
 holds the existing per-language compiler lock for the whole transaction.
 A prepared record is durable before any shard write/delete; a failed run
 leaves that record available for conservative reconciliation on restart.
+
+The pending-state model (schema, validation and every transition, pure functions) lives here, with the
+receipt that persists it; the render lock and the render-side receipt rewrite stay in
+pending_invalidations, which calls this model (CP8 C5d).
 """
 from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
+from copy import deepcopy
 from enum import StrEnum
 import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import stat
 from typing import Any
+import uuid
 
 from common.constants import (
     COMPACT_JSON_SEPARATORS, ENV_FLAG_ON, ENV_LIVEHTML_MIHR, FILE_ENCODING, JSON_LINE_END, JSON_SUFFIX,
@@ -22,10 +29,9 @@ from common.constants import (
 )
 from common import durability
 from common.utils import canonical_json
-from translations import pending_invalidations as pending
 from translations.compiler_keys import (
     CACHE_VERSION, ORPHAN, RECEIPT_COMPLETED, RECEIPT_PIN, CacheKey, ChangeKey, CompilationMode, MutationKind,
-    PendingStateKey, ReceiptField, ReceiptStatus, RecoveryKey,
+    PendingStateKey, PendingStateKey as Key, ReceiptField, ReceiptStatus, RecoveryKey,
 )
 
 SCHEMA = 1
@@ -320,6 +326,236 @@ def _is_slug_list(value):
     return isinstance(value, list) and all(isinstance(slug, str) and safe_slug(slug) for slug in value)
 
 
+# ---------------------------------------------------------------- pending render state (CP8 C5d)
+# The receipt persists the pending render state (ReceiptField.INVALIDATION_STATE): which documents still need
+# rendering, and at which generation. This model owns its schema, its validation and every transition,
+# as pure functions over the state dict: the compiler's prepare and complete (inside Receipt), and the
+# render side's acknowledge and reopen. pending_invalidations keeps the render lock and the read and
+# rewrite of the receipt around acknowledge and reopen; nothing here takes a lock or touches a file.
+
+PENDING_SCHEMA = 1
+_EPOCH_PATTERN = re.compile('[0-9a-f]{32}')
+# A schema-1 receipt's documents are imported as pending in this generation.
+_MIGRATED_GENERATION = 1
+
+
+def _integer(v):
+    return type(v) is int and v >= 0
+
+
+def _slug(v):
+    """A pending document name: a safe slug that is not the orphan marker."""
+    return isinstance(v, str) and v != ORPHAN and safe_slug(v)
+
+
+def _docs(values):
+    result = set(values) - {ORPHAN}
+    if not all(_slug(x) for x in result):
+        raise ValueError('Unsafe pending document slug')
+    return result
+
+
+def empty_pending_state():
+    return {Key.SCHEMA.value: PENDING_SCHEMA, Key.EPOCH.value: uuid.uuid4().hex, Key.SEQUENCE.value: 0,
+            Key.COMPILED_GENERATION.value: 0, Key.COMPILED_FINGERPRINT.value: None,
+            Key.RENDERED_GENERATION.value: 0, Key.RENDERED_FINGERPRINT.value: None,
+            Key.PENDING.value: {}, Key.PREPARED_GENERATION.value: None, Key.OBSERVED_FINGERPRINT.value: None}
+
+
+def _valid_fingerprint(generation, value) -> bool:
+    """No fingerprint before the first generation; a non-empty one after it."""
+    if generation == 0:
+        return value is None
+    return isinstance(value, str) and bool(value)
+
+
+def _validate_generations(state, status):
+    """The sequence, compiled, rendered and prepared generations are in order for *status*."""
+    seq, compiled, rendered = (state.get(k) for k in (Key.SEQUENCE, Key.COMPILED_GENERATION, Key.RENDERED_GENERATION))
+    are_counters = all(_integer(n) for n in (seq, compiled, rendered))
+    if not are_counters or not 0 <= rendered <= compiled <= seq:
+        raise ValueError('Invalid generation order')
+    prepared = state.get(Key.PREPARED_GENERATION)
+    if status == ReceiptStatus.PREPARED:
+        is_next_prepared = _integer(prepared) and compiled < prepared == seq
+        if not is_next_prepared:
+            raise ValueError('Invalid prepared generation')
+    elif status == ReceiptStatus.COMPILED:
+        if prepared is not None or compiled != seq:
+            raise ValueError('Invalid compiled generation')
+    else:
+        raise ValueError('Invalid receipt status')
+    return seq, compiled, rendered
+
+
+def _valid_pending(pending, rendered, seq) -> bool:
+    """Every pending document is a safe slug awaiting a generation after the rendered one."""
+    if not isinstance(pending, dict):
+        return False
+    return all(_slug(d) and _integer(n) and rendered < n <= seq for d, n in pending.items())
+
+
+def validate_pending(state, status):
+    if not isinstance(state, dict) or state.get(Key.SCHEMA) != PENDING_SCHEMA:
+        raise ValueError('Missing or invalid pending schema')
+    epoch = state.get(Key.EPOCH)
+    if not isinstance(epoch, str) or not _EPOCH_PATTERN.fullmatch(epoch):
+        raise ValueError('Invalid pending epoch')
+    seq, compiled, rendered = _validate_generations(state, status)
+    for n, field in ((compiled, Key.COMPILED_FINGERPRINT), (rendered, Key.RENDERED_FINGERPRINT)):
+        if not _valid_fingerprint(n, state.get(field)):
+            raise ValueError('Invalid generation fingerprint')
+    observed = state.get(Key.OBSERVED_FINGERPRINT)
+    if not isinstance(observed, str) or not observed:
+        raise ValueError('Invalid observed fingerprint')
+    if status == ReceiptStatus.COMPILED and observed != state[Key.COMPILED_FINGERPRINT]:
+        raise ValueError('Observed/compiled fingerprint mismatch')
+    if not _valid_pending(state.get(Key.PENDING), rendered, seq):
+        raise ValueError('Invalid pending document generations')
+    return deepcopy(state)
+
+
+def load_pending(previous, baseline_docs=()):
+    """Return state and whether damaged state needs full reconciliation.
+
+    Schema-1 receipts from 02 had no rendering acknowledgement, so import
+    all known baseline documents conservatively on that one-time migration.
+    """
+    if previous is not None and ReceiptField.INVALIDATION_STATE in previous:
+        try:
+            state = validate_pending(previous[ReceiptField.INVALIDATION_STATE], previous[ReceiptField.STATUS])
+            if set(state[Key.PENDING]) != set(previous[ReceiptField.UNCONSUMED_INTENT_DOCUMENTS]):
+                raise ValueError('Pending/intent mismatch')
+            if state[Key.OBSERVED_FINGERPRINT] != previous[ReceiptField.INPUT_FINGERPRINT]:
+                raise ValueError('Pending/receipt fingerprint mismatch')
+            return state, False
+        except (ValueError, TypeError, KeyError):
+            return empty_pending_state(), True
+    state = empty_pending_state()
+    if previous is not None:
+        docs = _docs(set(baseline_docs) | set(previous.get(ReceiptField.UNCONSUMED_INTENT_DOCUMENTS, ())))
+        if previous[ReceiptField.STATUS] == ReceiptStatus.PREPARED:
+            docs |= _docs(previous.get(ReceiptField.PLANNED_SHARDS, ()))
+        # No trusted render watermark exists in schema 1. Keep all work in
+        # the next generation; compilation will establish the fingerprint.
+        state[Key.PENDING.value] = dict.fromkeys(docs, _MIGRATED_GENERATION)
+    return state, False
+
+
+def prepare_pending(state, fingerprint, docs):
+    result = deepcopy(state)
+    n = result[Key.SEQUENCE] + 1
+    result.update({Key.SEQUENCE.value: n, Key.PREPARED_GENERATION.value: n,
+                   Key.OBSERVED_FINGERPRINT.value: fingerprint})
+    result[Key.PENDING].update(dict.fromkeys(_docs(docs), n))
+    return result
+
+
+def complete_pending(state, fingerprint, affected, *, prepared=None):
+    """Retain old intent; commit only actual new invalidations on success.
+
+    A broad write plan is persisted before MO mutations. On uninterrupted
+    success it is narrowed to actual affected documents. On restart, the
+    prepared state is the prior state, so all potentially mutated docs survive.
+    """
+    result = deepcopy(state)
+    changed = _docs(affected)
+    if prepared is not None:
+        n = prepared[Key.SEQUENCE]
+    elif _needs_new_generation(state, fingerprint, changed):
+        n = state[Key.SEQUENCE] + 1
+    else:
+        n = state[Key.COMPILED_GENERATION]
+    # Migration may contain generation-1 work even though sequence was zero.
+    pending = result[Key.PENDING]
+    if pending and max(pending.values()) > n:
+        raise RuntimeError('Pending generation exceeds compiled generation')
+    result.update({Key.SEQUENCE.value: n, Key.COMPILED_GENERATION.value: n, Key.COMPILED_FINGERPRINT.value: fingerprint,
+                   Key.PREPARED_GENERATION.value: None, Key.OBSERVED_FINGERPRINT.value: fingerprint})
+    pending.update(dict.fromkeys(changed, n))
+    return validate_pending(result, ReceiptStatus.COMPILED)
+
+
+def _needs_new_generation(state, fingerprint, changed) -> bool:
+    """Whether a compilation starts a new generation instead of confirming the compiled one."""
+    was_prepared = state[Key.PREPARED_GENERATION] is not None
+    catalogue_changed = state[Key.COMPILED_FINGERPRINT] != fingerprint
+    never_compiled = not state[Key.COMPILED_GENERATION]
+    return was_prepared or bool(changed) or catalogue_changed or never_compiled
+
+
+def acknowledge_pending(state, token, language, documents, *, pinned=False, partial=False):
+    """The state after a successful render of *documents* of *token*, and whether the whole ticket rendered.
+
+    The pure transition of ``pending_invalidations.acknowledge_locked``. It
+    never erases newer generations, and the rendered watermark advances only
+    after a complete ticket with nothing older pending. *pinned*: an
+    environment pin is recorded with this acknowledgement, so it must cover
+    it (see :func:`_pin_covers`).
+    """
+    state = deepcopy(state)
+    done = _docs(documents)
+    if not _ticket_current(token, language, state):
+        raise RuntimeError('Stale or unrelated render ticket')
+    if not done <= set(token.documents):
+        raise ValueError('Acknowledgement outside render ticket')
+    is_compiled_generation = token.generation == state[Key.COMPILED_GENERATION]
+    if is_compiled_generation and token.fingerprint != state[Key.COMPILED_FINGERPRINT]:
+        raise RuntimeError('Render ticket fingerprint mismatch')
+    pending = state[Key.PENDING]
+    if pinned and not _pin_covers(token, state, done, partial=partial):
+        raise RuntimeError('Git environment proof was superseded')
+    for doc in done:
+        if pending.get(doc, token.generation + 1) <= token.generation:
+            del pending[doc]
+    rendered_whole_ticket = done == set(token.documents)
+    has_older_pending = any(n <= token.generation for n in pending.values())
+    if rendered_whole_ticket and not has_older_pending:
+        state[Key.RENDERED_GENERATION.value] = token.generation
+        state[Key.RENDERED_FINGERPRINT.value] = token.fingerprint
+    validate_pending(state, ReceiptStatus.COMPILED)
+    return state, rendered_whole_ticket
+
+
+def _ticket_current(token, language, state) -> bool:
+    """Whether *token* names this language's epoch at a generation between the rendered and the compiled one."""
+    is_same_language = token.language == language and token.epoch == state[Key.EPOCH]
+    if not is_same_language:
+        return False
+    is_generation = _integer(token.generation) and token.generation >= 1
+    if not is_generation:
+        return False
+    return state[Key.RENDERED_GENERATION] <= token.generation <= state[Key.COMPILED_GENERATION]
+
+
+def _pin_covers(token, state, done, *, partial) -> bool:
+    """Whether an environment pin covers this acknowledgement.
+
+    A complete pin leaves nothing pending; a partial one leaves the refused
+    documents of the same generation pending.
+    """
+    pending = set(state[Key.PENDING])
+    is_compiled_ticket = token.generation == state[Key.COMPILED_GENERATION] and done == set(token.documents)
+    if not is_compiled_ticket or not done <= pending:
+        return False
+    leaves_nothing_pending = pending == done
+    return leaves_nothing_pending != partial
+
+
+def reopen_pending(state, documents):
+    """The documents made pending again at the compiled generation, and the validated state.
+
+    The pure transition of ``pending_invalidations.reopen_locked``: pending
+    work is only ever added. With nothing to add, *state* is returned unchanged.
+    """
+    added = _docs(documents) - set(state[Key.PENDING])
+    if not added:
+        return added, state
+    state = deepcopy(state)
+    state[Key.PENDING].update(dict.fromkeys(added, state[Key.COMPILED_GENERATION]))
+    return added, validate_pending(state, ReceiptStatus.COMPILED)
+
+
 def read_previous(path, language):
     if path.is_symlink(): raise RuntimeError(f'Linked compiler receipt refused: {path}')
     if not path.exists(): return None, False
@@ -375,7 +611,7 @@ class Receipt:
         self.previous_recovery = known.get(INCREMENTAL_RECOVERY)
         self.replacing_recovery = bool(self.previous_recovery or RECOVERY_FORMAT in known)
         self.previous_search = known.get(SEARCH_FINGERPRINT)
-        self.fragment_base = known.get(pending.FRAGMENT_BASE)
+        self.fragment_base = known.get(ReceiptField.MIHR_FRAGMENT_BASE)
         # Carried to the next receipt; receipt_pin and completed_pin decide whether each still applies.
         self.environment_pins = {key: known[key] for key in (RECEIPT_PIN, RECEIPT_COMPLETED) if key in known}
         summary = known.get(ReceiptField.UNRESOLVED_SOURCE_REFERENCES)
@@ -392,7 +628,7 @@ class Receipt:
             self.recovery.update(known.get(ReceiptField.PLANNED_SHARDS, []))
         self.recovery.discard(ORPHAN)
         self.unconsumed.discard(ORPHAN)
-        self.state, damaged = pending.load(previous, cache_map(old, CacheKey.DOC_HASHES))
+        self.state, damaged = load_pending(previous, cache_map(old, CacheKey.DOC_HASHES))
         lost_receipt_of_cache = previous is None and old is not None and INPUT in old
         if damaged or lost_receipt_of_cache:
             self.interrupted = True
@@ -511,11 +747,11 @@ class Receipt:
         # recovery work, not a claim of actual semantic change.
         if self.corrupt:
             self.recovery.update(self.planned - {ORPHAN})
-        self.prepared_state = pending.prepare(self.state, raw_hash,
+        self.prepared_state = prepare_pending(self.state, raw_hash,
             self.planned | self.recovery)
         retained = {INCREMENTAL_RECOVERY: self.previous_recovery} if self.previous_recovery else {}
         durability.durable_json(self.path, dict(self.base(), status=ReceiptStatus.PREPARED.value, **retained,
-                         **{pending.FIELD: self.prepared_state},
+                         **{ReceiptField.INVALIDATION_STATE.value: self.prepared_state},
                          compilation_mode=mode, input_fingerprint=raw_hash,
                          affected_documents=sorted(self.planned - {ORPHAN}),
                          unconsumed_intent_documents=sorted(self.prepared_state[PendingStateKey.PENDING]),
@@ -578,7 +814,7 @@ class Receipt:
         if self.old is None and self.planned is not None:
             affected.update(self.planned - {ORPHAN})
         raw_hash = cache[CacheKey.RAW_HASH]
-        state = pending.complete(self.state, raw_hash, affected,
+        state = complete_pending(self.state, raw_hash, affected,
                                  prepared=self.prepared_state)
         if self.interrupted:
             recovery_status = RecoveryStatus.RECONCILED_INTERRUPTION
@@ -587,7 +823,7 @@ class Receipt:
         else:
             recovery_status = RecoveryStatus.NORMAL
         rec: dict[str, Any] = dict(self.base(), status=ReceiptStatus.COMPILED.value, input_fingerprint=raw_hash,
-                   **{pending.FIELD: state},
+                   **{ReceiptField.INVALIDATION_STATE.value: state},
                    **{SEARCH_FINGERPRINT: cache.get(SEARCH_FINGERPRINT, raw_hash)},
                    semantic_fingerprint=cache[CacheKey.SEMANTIC_HASH],
                    layout_fingerprint=cache[CacheKey.LAYOUT_HASH],
@@ -606,7 +842,7 @@ class Receipt:
         keeps_fragment_base = (self.track_pending_mo and self.fragment_base is not None
                                and not self.interrupted)
         if keeps_fragment_base:
-            rec[pending.FRAGMENT_BASE] = self.fragment_base
+            rec[ReceiptField.MIHR_FRAGMENT_BASE.value] = self.fragment_base
         signatures = self.pending_mos(state[PendingStateKey.PENDING])
         if signatures:
             rec[PENDING_MO] = signatures

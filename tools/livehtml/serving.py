@@ -653,13 +653,13 @@ def render_settled(config, language):
     # Imported here, as in verified_search_seed: the HTTP server imports this
     # module and must not load the compiler and Babel at its own startup.
     from translations.compiler_receipt import read_previous, receipt_path
-    from translations.pending_invalidations import FIELD
+    from translations.compiler_keys import ReceiptField
     from translations.smart_mo_compile import ShardRunConfig
 
     if not config.for_language(language).is_translated:
         return True
     state, corrupt = read_previous(receipt_path(ShardRunConfig.from_build_config(config, language)), language)
-    return not corrupt and state is not None and not state.get(FIELD, {}).get('pending')
+    return not corrupt and state is not None and not state.get(ReceiptField.INVALIDATION_STATE, {}).get('pending')
 
 
 def verified_search_seed(config, language):
@@ -668,7 +668,7 @@ def verified_search_seed(config, language):
         CACHE_DEFERRED, SEARCH_ACK, SEARCH_FINGERPRINT, input_signature, read_previous, receipt_path,
     )
     from translations.compiler_recovery import REPLAY_ERRORS, verify_reference
-    from translations.pending_invalidations import FIELD
+    from translations.compiler_keys import ReceiptField
     from translations.smart_mo_compile import ShardRunConfig
 
     record = config.for_language(language)
@@ -678,7 +678,7 @@ def verified_search_seed(config, language):
     cfg = ShardRunConfig.from_build_config(config, language)
     state, corrupt = read_previous(receipt_path(cfg), language)
     has_unfinished_compilation = (corrupt or state is None or state.get(CACHE_DEFERRED)
-                                  or state.get(FIELD, {}).get('pending'))
+                                  or state.get(ReceiptField.INVALIDATION_STATE, {}).get('pending'))
     if has_unfinished_compilation:
         return False
     acknowledgement = state.get(SEARCH_ACK)

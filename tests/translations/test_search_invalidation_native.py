@@ -15,6 +15,7 @@ from common import build_commands, durability
 from common.build_commands import ENV_SOURCE_EVENTS
 from search import index_builder, section_map
 from translations import compiler_receipt as receipt
+from translations.compiler_keys import ReceiptField
 from translations import pending_invalidations, smart_mo_compile
 
 
@@ -66,7 +67,7 @@ class NativeSearchTests(unittest.TestCase):
             self.assertIn('"scanned": 1', log)
             self.assertIn('"full_metadata_scan": false', log)
             state = self.state()
-            self.assertEqual(state[pending_invalidations.FIELD], baseline[pending_invalidations.FIELD])
+            self.assertEqual(state[ReceiptField.INVALIDATION_STATE], baseline[ReceiptField.INVALIDATION_STATE])
             self.assertEqual(state["affected_documents"], [])
             self.assertEqual(self.mo_state(), before)
             self.assertEqual(
@@ -84,11 +85,11 @@ class NativeSearchTests(unittest.TestCase):
         (self.config.build_root / MARKER).touch()
         output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
         self.compile()
-        before = self.state()[pending_invalidations.FIELD]
+        before = self.state()[ReceiptField.INVALIDATION_STATE]
 
         with patch.object(index_builder, "read_po_file", side_effect=AssertionError("redundant PO parse")):
             index_builder.build_compiled_index(self.config, "vi", output)
-            self.assertEqual(self.state()[pending_invalidations.FIELD], before)
+            self.assertEqual(self.state()[ReceiptField.INVALIDATION_STATE], before)
             old_ack = self.state()[receipt.SEARCH_ACK]
             old_output = base.fingerprint(output)
             self.catalog.get("Add", context="Brush").string = "brush revised"
@@ -115,7 +116,7 @@ class NativeSearchTests(unittest.TestCase):
             records = pickle.load(stream)
         self.assertIn("brush revised", [record.msgstr for record in records if record.msgctxt == "Brush"])
         self.assertEqual(self.state()[receipt.SEARCH_ACK]["fingerprint"], self.state()[receipt.SEARCH_FINGERPRINT])
-        self.assertFalse(self.state()[pending_invalidations.FIELD]["rendered_generation"])
+        self.assertFalse(self.state()[ReceiptField.INVALIDATION_STATE]["rendered_generation"])
         self.catalog.get("Add", context="Brush").user_comments.append("translator-only edit")
         self.write()
         self.compile()

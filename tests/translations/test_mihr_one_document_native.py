@@ -37,12 +37,12 @@ from common import build_commands
 from common.constants import ENV_LIVEHTML_MIHR
 from resources.prepared_tree import MARKER
 from test_mihr_multidoc_native import _WORKER
-from translations.compiler_keys import ChangeKey
+from translations.compiler_keys import ChangeKey, ReceiptField
 from translations.compiler_receipt import receipt_path
 from translations.incremental_compiler import IncrementalCompiler
 from translations.mihr_keys import BaseKey
 from translations.mihr_reconciliation import MIHR_DURABLE_RENDER, ReconciliationError, incremental_changes
-from translations.pending_invalidations import FIELD, FRAGMENT_BASE, ticket
+from translations.pending_invalidations import ticket
 from translations.render_acknowledgement import run_sphinx
 
 # Exit statuses of the worker: an interruption, and a declined generation (no work done).
@@ -53,7 +53,7 @@ class OneDocument(fixture.NativeIdentityTests):
     """Page ``y`` (two paragraphs, plus :attr:`extra_paragraphs`) under the root ``x``, seeded natively.
 
     The seed is a durable native render on the multi lane, so the receipt holds
-    a multi-document base (``FRAGMENT_BASE``) for ``y``.
+    a multi-document base (``ReceiptField.MIHR_FRAGMENT_BASE``) for ``y``.
     """
 
     __test__ = False
@@ -159,12 +159,12 @@ class OneDocument(fixture.NativeIdentityTests):
 
     def base_table(self):
         """The occurrence table of ``y`` in the receipt's multi-document base."""
-        base = json.loads(self.receipt.read_bytes())[FRAGMENT_BASE]
+        base = json.loads(self.receipt.read_bytes())[ReceiptField.MIHR_FRAGMENT_BASE]
         return base[BaseKey.DOCUMENTS]['y'][BaseKey.PARAGRAPHS]
 
     def rendered_generation(self):
         """The generation the receipt records as rendered."""
-        return json.loads(self.receipt.read_bytes())[FIELD]['rendered_generation']
+        return json.loads(self.receipt.read_bytes())[ReceiptField.INVALIDATION_STATE]['rendered_generation']
 
 
 def mihr_alone():
@@ -368,7 +368,7 @@ def test_a_document_without_a_multi_base_renders_natively_first(page):
     assert page.render('apply') == 0
     assert second.persist()
     receipt = json.loads(page.receipt.read_bytes())
-    del receipt[FRAGMENT_BASE]
+    del receipt[ReceiptField.MIHR_FRAGMENT_BASE]
     page.receipt.write_text(json.dumps(receipt), encoding='utf-8')
     third = page.change('Đoạn thứ hai đã thay đổi.', msgid=page.other_msgid)
     render_natively_after_refusal(page, DECLINED)

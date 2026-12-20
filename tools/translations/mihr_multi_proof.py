@@ -23,7 +23,7 @@ from translations.mihr_multi_occurrences import capture_occurrences, marker_occu
 from translations.environment_authority import source_versions
 from translations.mihr_reconciliation import PROOF_FILE, ReconciliationError, incremental_changes, outputs
 from translations.pending_invalidations import (
-    FIELD, FRAGMENT_BASE, acknowledge_locked, render_lock, render_snapshot_locked,
+    acknowledge_locked, render_lock, render_snapshot_locked,
 )
 
 
@@ -123,8 +123,8 @@ class MultiDocumentProof:
         self.sources, self.native_only = self.source_versions(app)
         receipt, _ = snapshot
         self.receipt = receipt
-        follows_rendered = ticket.generation == receipt[FIELD][PendingStateKey.RENDERED_GENERATION] + 1
-        self.base = receipt.get(FRAGMENT_BASE) if follows_rendered else None
+        follows_rendered = ticket.generation == receipt[ReceiptField.INVALIDATION_STATE][PendingStateKey.RENDERED_GENERATION] + 1
+        self.base = receipt.get(ReceiptField.MIHR_FRAGMENT_BASE) if follows_rendered else None
         self.selected_pages = set()
         self.html_digests = {}
         self.captured = {}

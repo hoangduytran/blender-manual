@@ -114,6 +114,10 @@ class ReceiptField(StrEnum):
     COMPILATION_MODE = 'compilation_mode'
     CHANGED_EFFECTIVE_TRANSLATIONS = 'changed_effective_translations'
     MO_SHARDS = 'mo_shards'
+    # The pending render state (compiler_receipt's pending-state model) and the MIHR fragment base kept
+    # while nothing is pending (CP8 C5d: formerly pending_invalidations.FIELD and FRAGMENT_BASE).
+    INVALIDATION_STATE = 'invalidation_state'
+    MIHR_FRAGMENT_BASE = 'mihr_fragment_base'
 
 
 class CompilationMode(StrEnum):

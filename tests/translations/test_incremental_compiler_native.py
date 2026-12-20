@@ -15,6 +15,7 @@ from common.constants import (
 from common import durability
 from resources.prepared_tree import MARKER
 from translations import compiler_receipt as receipts
+from translations.compiler_keys import ReceiptField
 from translations import compiler_recovery as recovery
 from translations import fragment_owners
 from translations import pending_invalidations as pending
@@ -133,10 +134,10 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.assertEqual(self.translations('x').pgettext('Brush', 'Add'), 'brush')
         ticket = pending.ticket(self.cfg)
         self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
-        previous = self.receipt()[pending.FIELD]
+        previous = self.receipt()[ReceiptField.INVALIDATION_STATE]
         self.assertTrue(last.persist())
         self.assertEqual(pending.ticket(self.cfg, require_persisted_cache=True).documents, ())
-        self.assertEqual(self.receipt()[pending.FIELD], previous)
+        self.assertEqual(self.receipt()[ReceiptField.INVALIDATION_STATE], previous)
         self.assertNotIn(receipts.CACHE_DEFERRED, self.receipt())
         self.assertEqual(base.fingerprint(self.mo('y')), untouched)
         self.assertFalse(self.legacy_copy(self.cfg).exists())

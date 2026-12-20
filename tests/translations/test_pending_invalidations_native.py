@@ -13,6 +13,7 @@ from dataclasses import asdict
 
 import test_gettext_identity_native as base
 from translations import compiler_receipt as r, pending_invalidations as p
+from translations.compiler_keys import ReceiptField
 
 CHILD = r'''
 import sys,os,json
@@ -52,9 +53,9 @@ class NativePendingTests(unittest.TestCase):
 
     def state(self):
         rec=json.loads(r.receipt_path(self.cfg).read_text())
-        print('NATIVE pending state',json.dumps(rec[p.FIELD],sort_keys=True))
+        print('NATIVE pending state',json.dumps(rec[ReceiptField.INVALIDATION_STATE],sort_keys=True))
         self.assertEqual(rec['render_status'],'not_tracked')  # legacy receipt field, never auto-ack
-        return rec[p.FIELD]
+        return rec[ReceiptField.INVALIDATION_STATE]
 
     def initial(self):
         self.compile();a=p.ticket(self.cfg);self.assertEqual(set(a.documents),{'x','y','z'});self.ack(a)
@@ -96,12 +97,12 @@ class NativePendingTests(unittest.TestCase):
         r.receipt_path(self.cfg).unlink();self.compile();c=p.ticket(self.cfg)
         self.assertNotEqual(c.epoch,b.epoch);self.assertEqual(set(c.documents),{'x','y','z'})
         with self.assertRaisesRegex(RuntimeError,'Stale'):p.acknowledge(self.cfg,b,b.documents,success=True)
-        self.ack(c);data=json.loads(r.receipt_path(self.cfg).read_text());data[p.FIELD]['pending']={'x':-1};r.receipt_path(self.cfg).write_text(json.dumps(data))
+        self.ack(c);data=json.loads(r.receipt_path(self.cfg).read_text());data[ReceiptField.INVALIDATION_STATE]['pending']={'x':-1};r.receipt_path(self.cfg).write_text(json.dumps(data))
         with self.assertRaisesRegex(RuntimeError,'Damaged'):p.ticket(self.cfg)
         self.compile();d=p.ticket(self.cfg);self.assertNotEqual(d.epoch,c.epoch);self.assertEqual(set(d.documents),{'x','y','z'})
 
     def test_legacy_receipt_import_conservative(self):
-        self.compile();before=self.mo_state();path=r.receipt_path(self.cfg);data=json.loads(path.read_text());data.pop(p.FIELD);path.write_text(json.dumps(data))
+        self.compile();before=self.mo_state();path=r.receipt_path(self.cfg);data=json.loads(path.read_text());data.pop(ReceiptField.INVALIDATION_STATE);path.write_text(json.dumps(data))
         self.compile();self.assertEqual(self.mo_state(),before);self.assertEqual(set(p.ticket(self.cfg).documents),{'x','y','z'})
         self.ack(p.ticket(self.cfg));self.assertEqual(self.state()['pending'],{})
 

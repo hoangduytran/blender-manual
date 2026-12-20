@@ -24,10 +24,10 @@ from common.constants import ENV_LIVEHTML_MIHR
 from common import build_commands
 from translations import catalogue_capture
 from translations import environment_authority as authority
-from translations.compiler_keys import PIN_COMPLETE, PIN_EDIT, RECEIPT_PIN
+from translations.compiler_keys import PIN_COMPLETE, PIN_EDIT, RECEIPT_PIN, ReceiptField
 from translations.compiler_receipt import receipt_path
 from translations.environment_authority import edit_pin_base_locked
-from translations.pending_invalidations import FIELD, RenderTicket, render_lock, ticket
+from translations.pending_invalidations import RenderTicket, render_lock, ticket
 
 from test_mihr_multidoc_native import DISTINCT, NativeWorkspace, git_workspace
 from unittest.mock import patch
@@ -187,7 +187,7 @@ def test_an_english_edit_is_committed_and_recorded_as_an_edit_pin(pinned):
     store.verify_authoritative(pin)
     assert not native.exists()
     # The edit leaves the generation acknowledged and nothing pending.
-    state_after = receipt(state)[FIELD]
+    state_after = receipt(state)[ReceiptField.INVALIDATION_STATE]
     assert not state_after['pending'] and state_after['rendered_generation'] == state_after['compiled_generation']
     assert pin['base']['revision'] in authority.protected_revisions(state.cfg)
 
