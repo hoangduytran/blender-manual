@@ -314,18 +314,22 @@ class EnvironmentGitStartupError(RuntimeError):
 
 
 def report_bootstrap_failure(config, code, exc, *, startup):
-    """Refuse an authoritative start on unusable storage; warn on stderr otherwise.
+    """Refuse an authoritative start on unusable storage; report the failure on stdout otherwise.
 
     Authoritative mode keeps acknowledged translations only in the private
     Git store, so starting with a store that cannot be verified or prepared
     would leave every later commit failing closed behind a single log line.
+
+    The report is one stdout line, ``<LEVEL>: <message>``: a contract that
+    ``tests/conductor/soak.py`` (``summary['restart']['unavailable']``) reads.
+    Its stderr copy is gone (C5 logging L3f, the Conductor's ruling (b) on
+    LOG-2, keeping the severity).
     """
     message = f'LiveHTML environment Git unavailable for {code}: {exc}'
     if config.environment_git_authoritative and startup:
         raise EnvironmentGitStartupError(f'{message}. {BOOTSTRAP_REMEDY}') from exc
     level = 'ERROR' if config.environment_git_authoritative else 'WARNING'
-    print(f'{level}: {message}', file=sys.stderr, flush=True)
-    print(message, flush=True)
+    print(f'{level}: {message}', flush=True)  # stdout-contract: tests/conductor/soak.py:431
 
 
 def retain(store, code, protected):

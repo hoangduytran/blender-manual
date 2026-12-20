@@ -1,6 +1,9 @@
 """Independent search acknowledgements and reuse of compiler/heading inputs."""
+import contextlib
 import gzip
+import io
 import json
+import logging
 import pickle
 import subprocess
 import unittest
@@ -58,6 +61,8 @@ class NativeSearchTests(unittest.TestCase):
             source.write_bytes(contents)
             self.assertIn("tier 1", run(compiler, [source.name]))
             log = run(index, [source.name])
+            # The stdout contract read by manual_acceptance_metrics (C5 logging L3f review S1).
+            self.assertIn('STAGE7 search_sections ', log)
             self.assertIn('"scanned": 1', log)
             self.assertIn('"full_metadata_scan": false', log)
             state = self.state()
@@ -235,3 +240,43 @@ class NativeSearchTests(unittest.TestCase):
             index_builder.build_compiled_index(self.config, 'vi', output, source_events=[])
         with gzip.open(output, 'rb') as stream:
             self.assertIn('brush C', [record.msgstr for record in pickle.load(stream)])
+
+    def test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout(self):
+        """C5 logging L3f (L3c review N5): the four SEARCH lines are diagnostics, read by no tool, so they are
+        INFO records of the module's logger, not prints."""
+        self.config = base.MultiLanguageBuildConfig.from_inputs(
+            self.root, languages=["vi"], build_root=str(self.root / "owned-output"), no_intersphinx=True,
+        )
+        self.cfg = smart_mo_compile.ShardRunConfig.from_build_config(self.config, "vi")
+        self.config.build_root.mkdir()
+        (self.config.build_root / MARKER).touch()
+        output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
+        self.compile()
+        name = index_builder._logger.logger.name
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertLogs(name, "DEBUG") as logs:
+            index_builder.build_compiled_index(self.config, "vi", output)
+            index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
+        # stdout keeps only its contract lines (STAGE7 search_sections, which the CLI tests above read).
+        self.assertNotIn("SEARCH ", out.getvalue())
+        # The raw message: a finished Sphinx application in this worker may translate getMessage() (L3a).
+        self.assertEqual([(record.levelno, record.msg) for record in logs.records if record.levelno >= logging.INFO],
+                         [(logging.INFO, "SEARCH inputs reused from compiler"),
+                          (logging.INFO, index_builder.UNCHANGED_INDEX_MESSAGE)])
+
+    def test_search_inputs_parsed_from_po_are_an_info_record(self):
+        """C5 logging L3f review N2: the branch without a usable compiler projection reports at INFO too."""
+        self.config = base.MultiLanguageBuildConfig.from_inputs(
+            self.root, languages=["vi"], build_root=str(self.root / "owned-output"), no_intersphinx=True,
+        )
+        self.cfg = smart_mo_compile.ShardRunConfig.from_build_config(self.config, "vi")
+        self.config.build_root.mkdir()
+        (self.config.build_root / MARKER).touch()
+        output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
+        self.compile()
+        self.cfg.cache_path.unlink()   # no compiler projection: the PO itself is parsed
+        name = index_builder._logger.logger.name
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertLogs(name, "DEBUG") as logs:
+            index_builder.build_compiled_index(self.config, "vi", output)
+        self.assertNotIn("SEARCH ", out.getvalue())
+        self.assertIn((logging.INFO, "SEARCH inputs parsed from PO (compiler projection unavailable)"),
+                      [(record.levelno, record.msg) for record in logs.records])

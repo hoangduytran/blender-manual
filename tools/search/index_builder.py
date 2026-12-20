@@ -432,7 +432,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
                     and acknowledgement.get(SearchAckField.OUTPUT_SIGNATURE) == receipt.input_signature(out_path))
         has_no_source_events = source_events == []
         if accepted and has_no_source_events:
-            print(UNCHANGED_INDEX_MESSAGE, flush=True)
+            _logger.info(UNCHANGED_INDEX_MESSAGE)
             return None
 
         def check_input():
@@ -451,7 +451,7 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         check_input()
         has_same_sections = accepted and acknowledgement.get(SearchAckField.SECTION_FINGERPRINT) == section_fingerprint
         if has_same_sections:
-            print(UNCHANGED_INDEX_MESSAGE, flush=True)
+            _logger.info(UNCHANGED_INDEX_MESSAGE)
             return None
 
         needs_recovery_replay = receipt.RECOVERY_FORMAT in state or recovery.FIELD in state
@@ -468,9 +468,9 @@ def build_compiled_index(config, language, out_path, *, source_events=None):
         are_parsed_entries = isinstance(entries, list) and all(isinstance(entry, POEntry) for entry in entries)
         if not (is_current_projection and are_parsed_entries):
             entries = read_po_file(cfg.po_path)
-            print("SEARCH inputs parsed from PO (compiler projection unavailable)", flush=True)
+            _logger.info("SEARCH inputs parsed from PO (compiler projection unavailable)")
         else:
-            print("SEARCH inputs reused from compiler", flush=True)
+            _logger.info("SEARCH inputs reused from compiler")
         check_input()
         return entries, sections, check_source_ownership, section_fingerprint, check_input
 

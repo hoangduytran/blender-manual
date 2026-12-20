@@ -9,6 +9,7 @@ from enum import StrEnum
 import gc
 import io
 import json
+import logging
 import os
 from pathlib import Path
 import select
@@ -49,6 +50,9 @@ from translations.sphinx_ui import RENDER_TAGS
 
 # How long the watcher waits for a renderer's answer before rendering natively.
 RENDERER_TIMEOUT_SECONDS = 45.0
+# A stdlib logger: the renderer runs Sphinx but is not imported by it (check i, LR-1). Its records go to the process
+# handler (configure_process_logging), not through Sphinx's warning stream.
+_logger = logging.getLogger(__name__)
 # The only Sphinx release the warm renderers are qualified for.
 QUALIFIED_SPHINX = (9, 1, 0)
 _SUPPORTED_PLATFORMS = frozenset({'darwin', 'linux'})
@@ -587,7 +591,10 @@ def _work(code, channel):
         try:
             environment_git = for_language(config, code)
         except (OSError, ValueError) as exc:
-            print(f'LiveHTML environment Git unavailable for {code}: {exc}', flush=True)
+            # A known, accepted duplicate in the common path, where the watcher's environment_authority.bootstrap
+            # reports the same store; under a receipt pin it opens the pin's store instead, and this is the only
+            # report (C5 logging L3f, Conductor ruling 2).
+            _logger.warning('LiveHTML environment Git unavailable for %s: %s', code, exc, exc_info=exc)
     environment_seed = authority.read_pin(cfg) if config.environment_git_authoritative else None
     config_paths = tuple(_configuration_inputs(config, code))
     versions = tuple(map(_signature, config_paths))

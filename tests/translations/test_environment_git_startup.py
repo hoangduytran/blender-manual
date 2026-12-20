@@ -30,18 +30,22 @@ def test_authoritative_startup_refuses_unusable_storage_with_a_remedy():
     assert BOOTSTRAP_REMEDY in str(raised.value)
 
 
-def test_authoritative_failure_after_startup_is_an_error_on_stderr(capsys):
+# The report is one stdout line, "<LEVEL>: <message>", a contract that tests/conductor/soak.py:431 reads
+# ('environment Git unavailable' in the log); there is no stderr copy (C5 logging L3f, ruling (b) on LOG-2).
+def test_authoritative_failure_after_startup_is_one_error_line_on_stdout(capsys):
     report_bootstrap_failure(_config(True), 'fr', OSError('disk full'), startup=False)
     out, err = capsys.readouterr()
-    assert err.startswith('ERROR: LiveHTML environment Git unavailable for fr: disk full')
-    assert 'LiveHTML environment Git unavailable for fr' in out
+    assert out == 'ERROR: LiveHTML environment Git unavailable for fr: disk full\n'
+    assert err == ''
 
 
 @pytest.mark.parametrize('startup', [True, False])
-def test_mirror_mode_only_warns(capsys, startup):
+def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
     report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
-    _, err = capsys.readouterr()
-    assert err.startswith('WARNING: LiveHTML environment Git unavailable for vi: fast-import failed')
+    out, err = capsys.readouterr()
+    assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+    assert err == ''
+    assert 'environment Git unavailable' in out  # the soak's reading (soak.py:431)
 
 
 # ---------------------------------------------------------------- upkeep (CP8 C4c, plan §4 test 11)
@@ -89,7 +93,7 @@ def test_only_authoritative_mode_repairs_an_unreadable_store(tmp_path, capsys, a
     if authoritative:
         assert 'LiveHTML environment Git prepared vi' in out and not err
     else:
-        assert err.startswith('WARNING: LiveHTML environment Git unavailable for vi')
+        assert out.startswith('WARNING: LiveHTML environment Git unavailable for vi') and not err
         assert (store.repo / store.head_ref).read_text() == 'corrupt\n'
 
 
@@ -104,7 +108,8 @@ def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys
         return
     authority.bootstrap(config, 'vi', None, startup=startup)
     level = 'ERROR' if authoritative else 'WARNING'
-    assert capsys.readouterr().err.startswith(f'{level}: LiveHTML environment Git unavailable for vi')
+    out, err = capsys.readouterr()
+    assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
 
 
 @_git_required
