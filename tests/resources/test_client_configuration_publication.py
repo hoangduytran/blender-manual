@@ -17,21 +17,18 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-
-import incremental_build.warm_start as warm  # type: ignore[import-not-found]  # noqa: E402
-import launcher  # type: ignore[import-not-found]  # noqa: E402
-from common.build_config import OUTPUT_INDEX_PAGE, MultiLanguageBuildConfig  # type: ignore[import-not-found]  # noqa: E402
-from common.constants import CLIENT_CONFIG_FILENAME, ENVIRONMENT_PICKLE  # type: ignore[import-not-found]  # noqa: E402
-from resources.managed_command import run_managed  # type: ignore[import-not-found]  # noqa: E402
-from resources.prepared_tree import MARKER, load_manifest, save_manifest  # type: ignore[import-not-found]  # noqa: E402
+import incremental_build.warm_start as warm  # type: ignore[import-not-found]
+import launcher  # type: ignore[import-not-found]
+from common.build_config import OUTPUT_INDEX_PAGE, MultiLanguageBuildConfig  # type: ignore[import-not-found]
+from common.constants import CLIENT_CONFIG_FILENAME, ENVIRONMENT_PICKLE  # type: ignore[import-not-found]
+from resources.managed_command import run_managed  # type: ignore[import-not-found]
+from resources.prepared_tree import MARKER, load_manifest, save_manifest  # type: ignore[import-not-found]
 
 CODES = ("en", "vi")
 # Stands in for warm.inputs: the client projection is no warm-start input (R18-1), so a

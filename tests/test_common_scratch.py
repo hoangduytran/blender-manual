@@ -13,7 +13,6 @@ import threading
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools'))
 from common import scratch  # noqa: E402
 from common.scratch import (  # noqa: E402
     SCRATCH_OWNER, OwnedScratch, discard_abandoned_scratch, parse_process_id, process_exists,

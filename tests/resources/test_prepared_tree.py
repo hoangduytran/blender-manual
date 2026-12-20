@@ -1,11 +1,9 @@
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 import json
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from resources.prepared_tree import prepare, refresh_shared_images, refresh_shared_static, ROOT, STATIC_PUBLICATION
 from resources.urls import page_context
 

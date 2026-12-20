@@ -8,7 +8,6 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from resources.sphinx_static_assets import (prepare_actual, physical_filter,
     generated_inventory, REQUIRED, render_opensearch, finalize_theme_stylesheet)
 from resources.prepared_tree import prepare, ROOT

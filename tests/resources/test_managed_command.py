@@ -2,13 +2,11 @@ import contextlib
 import io
 import json
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import Mock, patch
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'tools'))
 from resources.managed_command import select,run_managed
 from resources.managed_sphinx_hook import (
     _reuse_stylesheet_checksums, fingerprint, finish, install, prepared, warm_resources,

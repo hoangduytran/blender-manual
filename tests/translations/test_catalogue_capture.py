@@ -2,16 +2,13 @@
 
 import os
 from pathlib import Path
-import sys
 import time
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
-
-from translations import catalogue_capture  # noqa: E402
-from translations.incremental_compiler import _read_source  # noqa: E402
-from translations.po_delta import Unsupported  # noqa: E402
+from translations import catalogue_capture
+from translations.incremental_compiler import _read_source
+from translations.po_delta import Unsupported
 
 CLOCK_TICK = catalogue_capture.CLOCK_TICK_FLOOR_NS / 1e9 + 0.005
 

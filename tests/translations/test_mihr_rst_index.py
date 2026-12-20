@@ -1,14 +1,10 @@
 """Source-line index of English paragraphs from the doctree (owner 16:33 UTC, English RST)."""
 
-from pathlib import Path
-import sys
 
 from docutils.core import publish_doctree
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
-
-from translations.mihr_rst_index import ParagraphIndex, resolve  # noqa: E402
+from translations.mihr_rst_index import ParagraphIndex, resolve
 
 SOURCE = '''\
 *****

@@ -12,17 +12,14 @@ them unchanged.
 import json
 import pickle
 from pathlib import Path
-import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'tools'))
-from translations import smart_mo_compile as compiler  # noqa: E402
-from translations import compiler_recovery as recovery  # noqa: E402
-from translations import compiler_receipt as receipts  # noqa: E402
-from translations.compiler_keys import CACHE_VERSION, CacheKey, RecoveryKey  # noqa: E402
+from translations import smart_mo_compile as compiler
+from translations import compiler_recovery as recovery
+from translations import compiler_receipt as receipts
+from translations.compiler_keys import CACHE_VERSION, CacheKey, RecoveryKey
 
 FIXTURES = Path(__file__).resolve().parent / 'data' / 'compiler_pickles_94efaefa3'
 LANGUAGE = 'vi'

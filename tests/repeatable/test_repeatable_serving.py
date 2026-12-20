@@ -7,14 +7,11 @@ from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 import os
 from pathlib import Path
-import sys
 from threading import Thread
 from urllib.request import urlopen
 
 import pytest
 
-_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_ROOT / "tools"))
 import serve_docs
 import livehtml.reload_response
 from serve_docs import DocsHandler
