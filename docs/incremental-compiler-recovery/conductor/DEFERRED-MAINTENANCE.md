@@ -1,0 +1,35 @@
+# Deferred maintenance ledger (CP8 scope freeze, owner 13:03 and 13:07, 2026-12-20)
+
+These items are non-blocking. They do not threaten correctness, data integrity, recovery, security or any existing acceptance requirement. Under the owner's 13:07 decision they are **not reactivated during CP8 or CP6 unless they demonstrably block an existing acceptance requirement**.
+
+Each entry gives its source and why it is safe to defer.
+
+## Deferred CP8 work items (owner-approved 13:07)
+
+| Item | Scope deferred | Condition attached by the owner |
+|---|---|---|
+| C5f | Move `LanguageRenders` out of `watcher.py`; `run_live` aliases; `ServeOption` single definition; startup-order unit tests | PRIME_GAP must not compromise rendering eligibility, correctness or latency acceptance. This is checked at S2/S4 with the existing measurements. |
+| C5g | `prewarmed_sphinx` consolidation P1–P12 | C5g2 (retire the warm-native writer and background Find) stays **mandatory** in M4. |
+| C5i | Declaration overhead, single-file enums, `getattr(x, Enum.M.value)` patterns, small duplicates | Cosmetic only. |
+| C5j | `incremental_compiler` ↔ `smart_mo_compile` private names | The remaining private API exceptions are **documented** (M10). Any correctness, recovery or durability defect stays mandatory. |
+| C6 | Test-helper consolidation; separating benchmarks, faults and diagnostics | Permanent behavioural coverage and unique qualification evidence are preserved. |
+
+## Deferred findings
+
+| ID | Source | Finding | Why non-blocking |
+|---|---|---|---|
+| R81-3 | auditor round 81 | On a repeated signal during shutdown, log one WARNING that names the step being waited on and says SIGKILL forces it | Diagnostic only; the bound is documented |
+| R81-4 | auditor round 81 | Precise type for the previous-handlers dict | Typing only |
+| R82-3 | auditor round 82 | Repeated-signal cells beyond the rendering phase | Rendering is the longest phase and is covered |
+| R78-1 | auditor round 78 | LOG-CHK architecture timing taken in measure mode | Indicative figure only; LG-1 covers end-to-end |
+| R78-3 | auditor round 78 | `check_prints` resolves `manual/conf.py` under its own repository, not the scanned root (private `.cursor` tool) | Results are identical while both trees share conf |
+| LOG-CHK N4 | L3b review N5 | `test_runs_quickly` is sensitive to machine load | Mitigated by the serialised runner; stated as a known limitation at S2 |
+| F2-2 | F2 review | The `server_close` pool shutdown is untested | Predates F2 |
+| C5e-2-F1 | C5e-2 control C8 | The renderer's `MAX_PROOF_BYTES` bound is untested (needs a native fixture over 256 KiB) | Predates C5e-2; the bound is unchanged |
+| R84-1 | auditor 13:10 | The `.stage7-search-sections.json` name is defined twice (`heading_cache`, `warm_start`) | Same value; a duplication, not a defect |
+| L3c-3 N2, N4 | L3c-3 review | One stage per operation is not pinned by a test; an override's abandoned stage is swept only on that language's next override | Harmless; no data at risk |
+| C5h N4, N5 | C5h review | A missing destination's error type moved; the profile phase was renamed | No caller depends on either |
+| L3g N1, N2 | L3g review | Duplicate WARNING on the exception path untested; the WARNING repeats once per retry | Bounded |
+| L3e S-4..S-6 | L3e review | Recorded in the review | Non-blocking per review |
+| RET-5 | C3f | The `/Volumes` default in `test_mihr_markers.py:20` should become environment-only | Test portability |
+| LOG-NOTE-1 | C5e-1 review | `document_removals` still has a `print("MANAGED retired documents …")` | Already counted as WARN by check_prints; it is an output line |
