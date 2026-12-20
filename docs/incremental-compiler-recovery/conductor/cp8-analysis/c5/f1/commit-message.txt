@@ -1,0 +1,82 @@
+CP8 C5 F1: SIGINT and SIGTERM only request a LiveHTML session's stop; every HTTP server follows its watcher
+
+The watcher installed no signal handler. A user's Ctrl-C (and the harnesses'
+group SIGINT) raised KeyboardInterrupt at whatever bytecode the main thread
+was at: inside CPython 3.14's SocketIO.__init__ it left a half-built object
+whose finalizer printed "AttributeError: ... '_sock'" (about one interrupt in
+five inside makefile), and it could equally land between a serving request
+and its reply or inside a renderer constructor. SIGTERM ended the watcher
+without running any cleanup.
+
+run_live now enters livehtml.shutdown_signals.shutdown_requests for the whole
+session (the install-and-restore pattern of serve_docs._serve_until_stopped),
+a new focused module rather than more code in the oversized watcher. Its
+handler only records the signal and sets one threading.Event. Whether a call
+is the first is decided before it records the signal, and only the first
+takes the Event's lock: a repeated signal nested anywhere in the first call
+neither loses the stop request nor waits on its own thread. The second signal logs one WARNING that
+names the step the session is waiting in and says that every wait is bounded
+(the longest about 120 s, a Git command) and that SIGKILL forces the exit;
+the session never escalates by itself. When the handlers are restored, after
+all of run_live's cleanup, one INFO line counts every signal received. The
+session leaves through its existing
+"except KeyboardInterrupt" clean-exit path, raised only at its own safe
+points: between startup steps, in the serving-READY loop and at the top of
+each main-loop iteration (the idle wait is at most 1 s). A batch is never
+split by the watcher; a stop signalled during a batch is not a clean exit, so
+no shutdown baseline is taken from an environment the stop may have
+interrupted. A step that fails because the stop stopped its child (the
+failure leaves through the very step that ran that child) is logged at
+WARNING with its traceback and stays pending for the next session; any other
+failure, also one while a stop is requested, propagates unchanged (non-zero
+exit, full traceback). The previous handlers are restored on every exit path.
+After a stop signal the session's MIHR records get 5 s to finish
+(LiveSnapshots.close(timeout), the EventStream stop pattern); records not yet
+started are then cancelled and RuntimeError raised (the session exits
+non-zero), and the next session recovers them as after a kill; a record
+already running finishes on its own thread.
+
+The session's child runner, launcher.run, takes the same Event (stop=): a
+compile, render or search-index child still running when the stop is
+requested is stopped through the existing escalation (the render group:
+SIGTERM, SIGKILL; a group child: terminate_all) and its non-zero status
+returned, so the step fails and nothing is acknowledged. stop=None (every
+one-shot caller) behaves as before.
+
+RC-1: the unsynchronized HTTP server is now started with --serving-owner as
+well, so it exits through serve_docs' existing owner check once its watcher
+is gone, also after a SIGKILL of the watcher, which runs no cleanup. It still
+does not hold the session lock.
+
+Introduced: tools/livehtml/shutdown_signals.py (shutdown_requests,
+  SHUTDOWN_SIGNALS, STOP_SIGNALLED_MESSAGE, STOPPED_STEP_MESSAGE,
+  REPEATED_STOP_MESSAGE, PreviousHandler, signal_tally, waiting_step,
+  _log_repeated_stop, session_step, raised_through); run_live's
+  run_child/stopped_steps;
+  LiveSnapshots.close(timeout); run_live's stop_at_safe_point
+  and interrupted_batch; launcher.run/_run_render_process stop= and
+  launcher._wait_for_child, _CHILD_STOP_POLL_SECONDS; --serving-owner for the
+  unsynchronized server. Tests: tests/livehtml/test_shutdown_signals.py,
+  NativeRenderTests.test_a_render_stopped_by_the_session_stop_request_is_never_acknowledged,
+  two bounded-close tests in tests/livehtml/test_source_snapshots.py.
+Superseded: the asynchronous KeyboardInterrupt from Python's default SIGINT
+  handler and the default SIGTERM action inside a LiveHTML session.
+Removed: run_live's in_batch (a KeyboardInterrupt can no longer arrive inside
+  a batch; replaced by interrupted_batch).
+Remains, and why: run_live's except KeyboardInterrupt (the one clean-exit
+  path, now reached from safe points only); launcher._run_render_process's
+  interrupted-wait escalation and cmd_liveall's except KeyboardInterrupt
+  (one-shot paths, stop=None); serve_docs' own handlers (its safe point is
+  serve_forever). The unsynchronized server holds no session lock, so an
+  immediate restart after a watcher's SIGKILL is not refused while it leaves.
+  LiveSnapshots.close() without a timeout stays the cooperative stop's
+  close (launcher.py stop; outside F1).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. No test removed or loosened;
+  test_live_session_ownership's docstrings now describe the server's owner
+  check; the SIGKILL recovery tests run unchanged.
+Unnecessary complexity or duplication: none. One new module, a pure move of
+  F1's own code out of the oversized watcher (independent review B2); no new
+  class, switch, lock, persisted state, shutdown or recovery mechanism.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

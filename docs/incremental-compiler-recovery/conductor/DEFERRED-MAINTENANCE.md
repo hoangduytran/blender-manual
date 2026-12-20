@@ -46,3 +46,10 @@ Each entry gives its source and why it is safe to defer.
 | C5d-F1 | C5d review | With both cycle catalogues empty, three branches of `cycle_violations` (`test_architecture.py` ~865/878/882) have no live negative control | The catalogues are empty and their ceilings are 0, so any cycle fails check a outright |
 | C5d-F2 | C5d review | Mutants X4, X5, X7 and X8 in `reopen_pending`/`acknowledge_pending` survive (the fragment-base drop, the final validations, the check order) | Predates C5d, and base and patch behave identically. Pure-function tests are now cheap to add |
 | C5d-F3 | C5d review | The pure model reads `RenderTicket` by duck typing | Intentional: an import would point upward |
+| C5d-F4 | C5d review | The K4 wording in `pre-commit-review.md` should read "equivalent for `str` inputs" | Record wording only |
+| RC6-N1 | RC-6 r3 review | The probe guard cannot see hard links: a hard-linked probe inside a clone would edit the file outside. Optional fix: refuse `st_nlink > 1` | Only if the clone is made with hard links; the APFS clones used are copy-on-write |
+| RC6-N2 | RC-6 r3 review | The guard accepts a relative root, or this checkout itself, as the root when a probe is set | No worse than the opted-in default |
+| RC6-N3 | RC-6 r3 review | A probe that does not exist fails only after two builds; a link swap between check and write is possible | Operator-only |
+| F1-R3-F2 | F1 r3 review | Stopped-step frames are cleared only on the `except Exception` path; elsewhere they live until `run_live` returns (a cycle collected by GC, no descriptors held). Optional `stopped_steps.clear()` in the outer `finally` | No observable effect |
+| M4A-F3 | M4-a review | A stage alias set alone now silently starts unmanaged LiveHTML | By design; a warning would need to read a retired name, which check g forbids |
+| M4B-N2 | M4-b author | After the fold, the non-compact DeferredCache projection path is reached only by tests without MIHR: a retirement candidate | Reassess after M4 |

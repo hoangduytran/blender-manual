@@ -1,0 +1,85 @@
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/trash/shutdown_signals.moved.py	2026-12-20 13:41:50
++++ tools/livehtml/shutdown_signals.py	2026-12-20 13:43:29
+@@ -17,6 +17,10 @@
+ from types import FrameType
+ 
+ _logger = logging.getLogger(__name__)
++# This project's code, as frames name it (as imported, and resolved): computed once, never inside the handler (N3).
++_PROJECT_PREFIXES = tuple(dict.fromkeys(os.path.join(root, '') for root in (
++    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
++    os.path.dirname(os.path.dirname(os.path.realpath(__file__))))))
+ 
+ # The signals that ask a live session to stop (F1): a user's Ctrl-C, the harnesses' group SIGINT, SIGTERM.
+ SHUTDOWN_SIGNALS = (signal.SIGINT, signal.SIGTERM)
+@@ -38,26 +42,34 @@
+ def shutdown_requests() -> Iterator[tuple[threading.Event, list[int]]]:
+     """Turn :data:`SHUTDOWN_SIGNALS` into the session's stop request; restore the previous handlers on exit.
+ 
+-    The handler only records the signal number and sets the Event: it raises
+-    nothing, so no ``KeyboardInterrupt`` lands at an arbitrary bytecode of the
+-    watcher (for example inside ``socket.SocketIO.__init__``), and it neither
+-    logs nor takes a lock the main thread could hold. ``run_live`` leaves at its
+-    own safe points. Same install-and-restore pattern as
+-    ``serve_docs._serve_until_stopped``; a repeated signal changes nothing.
++    The handler records the signal number and, for the first signal, sets the
++    Event: it raises nothing, so no ``KeyboardInterrupt`` lands at an arbitrary
++    bytecode of the watcher (for example inside ``socket.SocketIO.__init__``).
++    The first signal neither logs nor takes any lock but the Event's own; the
++    second logs one record (below). ``run_live`` leaves at its own safe points.
++    Same install-and-restore pattern as ``serve_docs._serve_until_stopped``.
+ 
+     Threads and re-entry: the handler runs on the main thread, between any two
+-    bytecodes, also inside itself when signals repeat. Only the first signal
+-    calls ``Event.set``: a later one, even one that lands inside that call while
+-    it holds the Event's lock, never takes the lock again (it would wait on its
+-    own thread forever). Every reader, on any thread, uses ``is_set()`` only.
++    bytecodes, also inside itself when signals repeat. Whether this call is the
++    first is decided *before* its ``append`` (review S1): a nested signal that
++    lands after the append still finds the stop requested by the outer call,
++    which goes on to ``set()``. Only a first call takes the Event's lock: a
++    nested one that lands inside ``Event.set`` (lock held, flag not yet set)
++    takes no lock and returns, instead of waiting on its own thread forever. If
++    two calls both see an empty list (the nested one landing before the outer
++    append), both call ``set()`` one after the other, never nested. Every reader,
++    on any thread, uses ``is_set()`` only.
+ 
+     The second signal, and only that one, logs :data:`REPEATED_STOP_MESSAGE`
+     naming the step the main thread is waiting in (auditor R81-3). Logging
+-    takes the handler's ``RLock`` (re-entrant on this thread; another thread
+-    holds it only for one record) and none of the Event's locks. The one case
+-    it cannot handle, a signal landing inside a blocked write to stderr
+-    (``RuntimeError: reentrant call``), falls back to a raw write of the same
+-    line, so nothing is raised into the interrupted code.
++    takes the logging handler's ``RLock`` (re-entrant on this thread; another
++    thread holds it only for one record) and none of the Event's locks. A signal
++    landing inside a blocked write to stderr makes that write fail with
++    ``RuntimeError: reentrant call``; ``logging`` handles it itself
++    (``Handler.handleError``: the record is dropped, with a "--- Logging error
++    ---" report when ``logging.raiseExceptions``), and if that report fails the
++    same way the line is written raw (review N4). Nothing is raised into the
++    interrupted code.
+ 
+     :yields: ``(requested, received)``: the ``threading.Event`` and the list of
+         signal numbers received, in order.
+@@ -66,8 +78,9 @@
+     received: list[int] = []
+ 
+     def request_stop_on_signal(signum: int, frame: FrameType | None) -> None:
++        is_first = not received   # decided before the append: a nested signal cannot make it skip set() (S1)
+         received.append(signum)
+-        if len(received) == 1:
++        if is_first:
+             requested.set()
+         elif len(received) == 2:
+             _log_repeated_stop(received, frame)
+@@ -95,9 +108,8 @@
+     if frame is None:
+         return 'an unknown step'
+     innermost = f'{frame.f_code.co_qualname} ({Path(frame.f_code.co_filename).name}:{frame.f_lineno})'
+-    project = Path(__file__).resolve().parents[1]
+     caller = frame
+-    while caller is not None and not Path(caller.f_code.co_filename).resolve().is_relative_to(project):
++    while caller is not None and not caller.f_code.co_filename.startswith(_PROJECT_PREFIXES):
+         caller = caller.f_back
+     if caller is None or caller is frame:
+         return innermost

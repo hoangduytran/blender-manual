@@ -1,0 +1,29 @@
+bringing up nodes...
+bringing up nodes...
+
+.................................................F                       [100%]
+=================================== FAILURES ===================================
+_________ test_a_stopping_session_closes_its_records_within_the_bound __________
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+setup = (PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4360/popen-gw2/test_a_stoppi...st_a_stopping_session_closes0/livehtml_git_repo'), <translations.mihr_repository.MihrRepository object at 0x10ba89150>)
+
+    def test_a_stopping_session_closes_its_records_within_the_bound(setup):
+        """F1 review N1: with a timeout, close() returns within it although a record hangs; the queued record is
+        cancelled (recovered by the next session, as after a kill) and the caller learns it (RuntimeError)."""
+        checkout, parent, repo = setup
+        live = _live(checkout, parent, repo, [])
+        release, calls = threading.Event(), []
+        try:
+            with _held_records(live, repo, release, calls):
+                live.abandon(live.begin(['vi']))
+                live.abandon(live.begin(['vi']))
+                started = time.monotonic()
+>               with pytest.raises(RuntimeError, match='MIHR records not finished within 0.5 s'):
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               Failed: DID NOT RAISE RuntimeError
+
+tests/livehtml/test_source_snapshots.py:391: Failed
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_source_snapshots.py::test_a_stopping_session_closes_its_records_within_the_bound
+1 failed, 49 passed in 131.36s (0:02:11)

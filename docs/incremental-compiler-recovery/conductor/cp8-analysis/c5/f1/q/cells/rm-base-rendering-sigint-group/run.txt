@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+13:07  up 8 days,  2:34, 7 users, load averages: 5.92 4.11 4.19
+{"phase": "rendering", "action": "sigint-group", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.333, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+exit 0

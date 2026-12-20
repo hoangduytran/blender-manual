@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+14:00  up 8 days,  3:27, 7 users, load averages: 5.74 7.65 7.72
+{"phase": "compilation", "action": "stuck-compiler", "evidence": "child: /opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /private/tmp/claude-501/s/79628606", "latency_seconds": 1.116, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+exit 0

@@ -1,0 +1,16 @@
+Makefile
+docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md
+tests/README-warm-benchmark.md
+tests/architecture/test_architecture.py
+tests/build_config/test_managed_build_options.py
+tests/conductor/partition_interrupt.py
+tests/manual_shared_acceptance.py
+tests/resources/test_managed_command.py
+tests/translations/test_mihr_partition.py
+tools/INCREMENTAL_MANUAL.md
+tools/common/build_config.py
+tools/common/constants.py
+tools/launcher.py
+tools/livehtml/watcher.py
+tools/search/index_builder.py
+tools/translations/mihr_multi_render.py

@@ -1,0 +1,45 @@
+CP8 C5c (M4-a): the managed mode is resolved once; STAGE5D/6 and PARTITION retired
+
+Owner Q1 (15:04), Conductor rulings D1-D4. ManagedBuildOptions in common.build_config is the one
+resolver of the managed mode: managed (BF_MANAGED_BUILD=1) and mihr (BF_LIVEHTML_MIHR=1 under a
+managed build). Its new validate(config) holds the configuration refusals run_live made, with their
+messages unchanged: destructive server options, private environment Git without a managed build,
+authoritative environment Git without MIHR. DESTRUCTIVE_SERVER_OPTIONS moves with them.
+
+- BF_SHARED_STAGE5D and BF_SHARED_STAGE6 (aliases of BF_MANAGED_BUILD, switch report F2) are retired:
+  the launcher and index_builder read ManagedBuildOptions.managed. The fields live and one_shot go.
+- BF_LIVEHTML_MIHR_PARTITION (F6) is retired: the per-document fallback is mandatory (decision 3)
+  wherever it is structurally possible (a serving process, not the singleton early page). This is a
+  default change: the fallback was opt-in, and every managed MIHR session with a serving process now
+  partitions a mixed generation instead of rendering it wholly natively. Qualified for correctness in
+  LEDGER P49, P52 and P55, and again under the default flags (partition_interrupt.py on a disposable
+  Reduced Manual clone, no PARTITION export: 9/9 kill points reached and consistent, 8/9 rounds
+  partitioned, PO unchanged).
+- The SYNC_FIND/DOM/INCREMENTAL_RECOVERY chain stays in run_live until M4-b folds it into MIHR.
+- Docs: INCREMENTAL_MANUAL.md, the Makefile comment, README-warm-benchmark.md, report-switches.md
+  (retired line). Harnesses: partition_interrupt.py drops its PARTITION precondition;
+  manual_shared_acceptance.py sets BF_MANAGED_BUILD (not run; it now measures the managed lane, where
+  BF_SHARED_STAGE6 measured live without managed; its LEDGER R2 evidence predates this change).
+
+Tests: test_managed_build_options.py (new: unset environment, the == '1' semantics, MIHR only under a
+managed build, the retired aliases ignored, parent/child agreement through a child process, each
+validate rule and their order). test_mihr_partition: the switch-off negative control is transferred to
+its structural precondition (no serving process: the generation is declined, nothing partitioned).
+test_architecture: check g pins the three retired names; RETIRED_SYMBOLS +5, floor 80 -> 85.
+
+Introduced: ManagedBuildOptions.mihr and .validate (rules moved from run_live); one test module.
+Superseded: the live/one_shot fields, the STAGE5D/6 aliases, the PARTITION switch term, run_live's
+  three configuration checks and its DESTRUCTIVE_SERVER_OPTIONS.
+Removed: BuildSwitchEnv.SHARED_STAGE5D/6, ManagedBuildOptions.live/one_shot,
+  constants.ENV_MIHR_PARTITION, watcher.DESTRUCTIVE_SERVER_OPTIONS, the PARTITION precondition of
+  partition_interrupt.py.
+Remains, and why: SYNC_FIND/DOM/INCREMENTAL_RECOVERY, FAST and BACKGROUND_SEARCH until M4-b (folding
+  them leaves the warm-native writer and background Find unreachable, so they go together with C5g2);
+  the child reads of BF_LIVEHTML_MIHR (ruling D2, ledger F9); ServingState(dom) (D3); Routing's own
+  layout resolution (D4).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the partition negative control transferred to the
+  structural precondition, the configuration refusals covered at the resolver and through run_live.
+Unnecessary complexity or duplication: none; validate is a method of the existing owner.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

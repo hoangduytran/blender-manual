@@ -1,0 +1,138 @@
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/trash/watcher.premove.py	2026-12-20 13:41:27
++++ tools/livehtml/watcher.py	2026-12-20 13:41:42
+@@ -6,19 +6,15 @@
+ """
+ from __future__ import annotations
+ import contextlib
+-from collections import Counter
+-from collections.abc import Callable, Iterator
+ from concurrent.futures import ThreadPoolExecutor
+ import importlib.util
+ import json
+ import logging
+ import os
+ import queue
+-import signal
+ import threading
+ import time
+ from functools import partial
+-from types import FrameType
+ from pathlib import Path
+ from dataclasses import dataclass, field
+ from enum import StrEnum
+@@ -60,6 +56,7 @@
+ from translations.compiler_receipt import SOURCE_SUFFIXES
+ from translations.sphinx_ui import RENDER_TAGS
+ from livehtml.reload_response import touch_reload_markers
++from livehtml.shutdown_signals import STOPPED_STEP_MESSAGE, shutdown_requests
+ from livehtml.source_inventory import RECORD_VERSION, SourceInventory
+ 
+ # A stdlib logger: the watcher runs in the launcher process, never inside Sphinx (check i, LR-1).
+@@ -121,21 +118,6 @@
+ # The diagnostic record beside that contract line: it carries the traceback, and none of the contract's text, so
+ # parsers of the merged log (tests/manual_warm_benchmark.py watcher_failures) count each failure once.
+ BATCH_TRACEBACK_MESSAGE = 'Batch error traceback (%s)'
+-# The signals that ask a live session to stop (F1): a user's Ctrl-C, the harnesses' group SIGINT, SIGTERM.
+-SHUTDOWN_SIGNALS = (signal.SIGINT, signal.SIGTERM)
+-# Logged when the session restores the previous handlers, after all of run_live's cleanup: counts every signal the
+-# session's handler received (auditor R82-2), e.g. "SIGINT x2". A later signal meets the restored handler.
+-STOP_SIGNALLED_MESSAGE = 'LiveHTML stop requested by %s; session cleanup finished, previous signal handlers restored'
+-# A signal after the first, while the session is still leaving: logged once (auditor R81-3). The step named is the
+-# one the main thread is in; the session never escalates by itself. Every wait is bounded (architecture review B1-B19):
+-# the longest single step is a Git command, GIT_TIMEOUT_SECONDS 120 s.
+-REPEATED_STOP_MESSAGE = ('LiveHTML stop already requested (%s); still waiting in %s. Every wait is bounded (longest '
+-                         'about 120 s, a Git command); send SIGKILL to force the exit (recovery happens at restart)')
+-# A previous handler as ``signal.signal``/``signal.getsignal`` return it: a callable, SIG_DFL or SIG_IGN, or None for
+-# a handler not installed from Python (typeshed's private ``signal._HANDLER``).
+-PreviousHandler = Callable[[int, FrameType | None], object] | int | signal.Handlers | None
+-# A step whose child the stop request stopped; logged with its traceback, the session then ends.
+-STOPPED_STEP_MESSAGE = 'LiveHTML step ended by the stop request (%s); its work stays pending'
+ # ``run_live``'s refusal of a linked shard directory or shard file under MIHR, followed by ``: <path>``.
+ LINKED_SHARD_REFUSAL = 'Managed MIHR refuses a linked compiler shard'
+ 
+@@ -782,85 +764,6 @@
+         return 0
+ 
+ 
+-@contextlib.contextmanager
+-def shutdown_requests() -> Iterator[tuple[threading.Event, list[int]]]:
+-    """Turn :data:`SHUTDOWN_SIGNALS` into the session's stop request; restore the previous handlers on exit.
+-
+-    The handler only records the signal number and sets the Event: it raises
+-    nothing, so no ``KeyboardInterrupt`` lands at an arbitrary bytecode of the
+-    watcher (for example inside ``socket.SocketIO.__init__``), and it neither
+-    logs nor takes a lock the main thread could hold. ``run_live`` leaves at its
+-    own safe points. Same install-and-restore pattern as
+-    ``serve_docs._serve_until_stopped``; a repeated signal changes nothing.
+-
+-    Threads and re-entry: the handler runs on the main thread, between any two
+-    bytecodes, also inside itself when signals repeat. Only the first signal
+-    calls ``Event.set``: a later one, even one that lands inside that call while
+-    it holds the Event's lock, never takes the lock again (it would wait on its
+-    own thread forever). Every reader, on any thread, uses ``is_set()`` only.
+-
+-    The second signal, and only that one, logs :data:`REPEATED_STOP_MESSAGE`
+-    naming the step the main thread is waiting in (auditor R81-3). Logging
+-    takes the handler's ``RLock`` (re-entrant on this thread; another thread
+-    holds it only for one record) and none of the Event's locks. The one case
+-    it cannot handle, a signal landing inside a blocked write to stderr
+-    (``RuntimeError: reentrant call``), falls back to a raw write of the same
+-    line, so nothing is raised into the interrupted code.
+-
+-    :yields: ``(requested, received)``: the ``threading.Event`` and the list of
+-        signal numbers received, in order.
+-    """
+-    requested = threading.Event()
+-    received: list[int] = []
+-
+-    def request_stop_on_signal(signum: int, frame: FrameType | None) -> None:
+-        received.append(signum)
+-        if len(received) == 1:
+-            requested.set()
+-        elif len(received) == 2:
+-            _log_repeated_stop(received, frame)
+-
+-    previous: dict[signal.Signals, PreviousHandler] = {}
+-    try:
+-        for signum in SHUTDOWN_SIGNALS:
+-            previous[signum] = signal.signal(signum, request_stop_on_signal)
+-        yield requested, received
+-    finally:
+-        if received:
+-            _logger.info(STOP_SIGNALLED_MESSAGE, signal_tally(received))
+-        for signum, handler in previous.items():
+-            # None: a handler not installed from Python; SIG_DFL is the nearest one signal() accepts.
+-            signal.signal(signum, signal.SIG_DFL if handler is None else handler)
+-
+-
+-def signal_tally(received: list[int]) -> str:
+-    """``SIGINT x2, SIGTERM x1``: each signal name with its count, in order of first arrival."""
+-    return ', '.join(f'{signal.Signals(signum).name} x{count}' for signum, count in Counter(received).items())
+-
+-
+-def waiting_step(frame: FrameType | None) -> str:
+-    """Where the main thread is: its innermost frame, and the innermost one of this project's code that called it."""
+-    if frame is None:
+-        return 'an unknown step'
+-    innermost = f'{frame.f_code.co_qualname} ({Path(frame.f_code.co_filename).name}:{frame.f_lineno})'
+-    project = Path(__file__).resolve().parents[1]
+-    caller = frame
+-    while caller is not None and not Path(caller.f_code.co_filename).resolve().is_relative_to(project):
+-        caller = caller.f_back
+-    if caller is None or caller is frame:
+-        return innermost
+-    return f'{innermost}, called from {caller.f_code.co_qualname} ({Path(caller.f_code.co_filename).name}:{caller.f_lineno})'
+-
+-
+-def _log_repeated_stop(received: list[int], frame: FrameType | None) -> None:
+-    """Log :data:`REPEATED_STOP_MESSAGE` from the signal handler (see :func:`shutdown_requests`)."""
+-    tally, step = signal_tally(received), waiting_step(frame)
+-    try:
+-        _logger.warning(REPEATED_STOP_MESSAGE, tally, step)
+-    except RuntimeError:   # stderr's buffer was mid-write in the interrupted code: write the line without it
+-        os.write(2, f'WARNING {_logger.name}: {REPEATED_STOP_MESSAGE % (tally, step)}\n'.encode(errors='replace'))
+-
+-
+ class LanguageRenders:
+     """One LiveHTML session's per-language renders: what a batch asks of each language.
+ 

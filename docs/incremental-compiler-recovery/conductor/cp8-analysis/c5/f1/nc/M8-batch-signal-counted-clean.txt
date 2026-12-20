@@ -1,0 +1,81 @@
+bringing up nodes...
+bringing up nodes...
+
+........F..F....F..F..............................                       [100%]
+=================================== FAILURES ===================================
+_ test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGTERM] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4352/popen-gw1/test_a_stuck_child_of_a_stoppe0')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed(tmp_path, signame):
+        seen, process = _session(tmp_path, 'child', signame)
+        assert process.returncode == 0, process.stderr
+        assert seen['child_status'] != 0 and 'batch failed' in seen['events']
+        assert 'batch acknowledged' not in seen['events']
+        assert seen['child_seconds'] < _GROUP_CHILD_STOP_BOUND_SECONDS
+>       assert seen['clean'] is False and seen['status'] == 0 and seen['restored']
+E       assert (True is False)
+
+tests/livehtml/test_shutdown_signals.py:515: AssertionError
+_ test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGINT] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4352/popen-gw0/test_a_signal_during_a_batch_l0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean(tmp_path, signame):
+        seen, process = _session(tmp_path, 'batch', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+        assert seen['status'] == 0 and seen['restored']
+        assert seen['events'].index('batch completed') > seen['events'].index('signalled')
+>       assert seen['clean'] is False   # no shutdown baseline from an environment the stop may have interrupted
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert True is False
+
+tests/livehtml/test_shutdown_signals.py:504: AssertionError
+_ test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGTERM] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4352/popen-gw0/test_a_signal_during_a_batch_l1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean(tmp_path, signame):
+        seen, process = _session(tmp_path, 'batch', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+        assert seen['status'] == 0 and seen['restored']
+        assert seen['events'].index('batch completed') > seen['events'].index('signalled')
+>       assert seen['clean'] is False   # no shutdown baseline from an environment the stop may have interrupted
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert True is False
+
+tests/livehtml/test_shutdown_signals.py:504: AssertionError
+_ test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGINT] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4352/popen-gw0/test_a_stuck_child_of_a_stoppe0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed(tmp_path, signame):
+        seen, process = _session(tmp_path, 'child', signame)
+        assert process.returncode == 0, process.stderr
+        assert seen['child_status'] != 0 and 'batch failed' in seen['events']
+        assert 'batch acknowledged' not in seen['events']
+        assert seen['child_seconds'] < _GROUP_CHILD_STOP_BOUND_SECONDS
+>       assert seen['clean'] is False and seen['status'] == 0 and seen['restored']
+E       assert (True is False)
+
+tests/livehtml/test_shutdown_signals.py:515: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGINT]
+4 failed, 46 passed in 12.11s

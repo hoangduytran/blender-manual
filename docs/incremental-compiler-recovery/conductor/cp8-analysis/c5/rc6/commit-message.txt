@@ -1,0 +1,37 @@
+CP8 RC-6: the opt-in integration matrix can run on a disposable Reduced Manual clone
+
+tests/build_config/test_incremental_matrix.py ran only against this checkout's Full Manual and its
+colour-management probe page. Owner approval 2026-12-20 13:07: two optional variables, read only by this
+opt-in test, point it at a disposable Reduced Manual clone:
+
+- BLENDER_MANUAL_MATRIX_ROOT: the project root make runs in (default: this checkout);
+- BLENDER_MANUAL_MATRIX_PROBE: the RST edited in run 3, relative to that root (default: the Full Manual probe).
+
+Before any build, _matrix_paths refuses a probe given without its own root (the edit would land in this
+checkout) and a probe that does not resolve strictly inside the root (absolute path, "..", a link out, or the
+root itself), so the edit and its restore can only touch that root. Nine unit tests pin the defaults and both
+guards without building; the real-build skip now marks the matrix test alone.
+
+The page expected to be rewritten in run 3 is derived from the probe (its path below the folder holding
+conf.py); for the default probe this is the former literal. Every assertion is unchanged. A Reduced Manual
+run is Reduced Manual evidence, never Full Manual qualification; the coverage differences are recorded in
+tests/project_files/deferred/RC6r/pre-commit-review.md. Negative controls on the clone record the
+failing assertion of each: no edit (targets for 1), a nonexistent expected page, and an edit of a different
+real page with the derived expectation kept (edited page not rewritten).
+
+Code retirement (pre-commit §3a):
+1. Introduced: two test-only environment variables, BLENDER_MANUAL_MATRIX_ROOT and
+   BLENDER_MANUAL_MATRIX_PROBE; the helpers _matrix_paths() (with its two guards) and _probe_page(); nine
+   unit tests of the paths; listed as test-only in report-switches.md
+   (nothing under tools/, build_files/, the Makefile or conf.py reads them).
+2. Superseded: the hard-coded edited-page literal "render/color_management/system_configuration.html";
+   the module constants REPO_ROOT and PROBE_RST (paths are now resolved and checked inside the test); the
+   module-wide pytestmark skip (now a decorator on the matrix test).
+3. Removed: that literal, those two constants and the module-wide skip; no alias.
+4. Remains, and why: the Full Manual defaults (this checkout, the colour-management probe), unchanged.
+5. Temporary or experimental code: none.
+6. Permanent behavioural coverage: preserved; the assertions are unchanged and the defaults behave
+   identically (the derived default page equals the former literal).
+7. Unnecessary complexity or duplication: none.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

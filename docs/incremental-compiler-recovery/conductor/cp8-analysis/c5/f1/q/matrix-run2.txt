@@ -1,0 +1,51 @@
+12:08:59 verify: rm == wt, rm-base == base (tools, build_files)
+skip rm-startup-sigint-group
+skip rm-startup-sigterm-pid
+skip rm-socket-sigint-group
+skip rm-socket-sigterm-pid
+skip rm-idle-sigint-group
+skip rm-idle-sigterm-pid
+skip rm-compilation-sigint-group
+skip rm-compilation-sigterm-pid
+skip rm-rendering-sigint-group
+skip rm-rendering-sigterm-pid
+skip rm-publication-sigint-group
+skip rm-publication-sigterm-pid
+skip rm-git-sigint-group
+skip rm-git-sigterm-pid
+skip rm-maintenance-sigint-group
+skip rm-maintenance-sigterm-pid
+skip rm-rendering-sigint-repeat
+12:08:59 start rm-rendering-stuck load={ 2.13 2.45 3.08 }
+12:12:55 end rm-rendering-stuck {"phase": "rendering", "action": "stuck", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.619, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+12:12:55 start rm-rendering-stuck-worker load={ 3.98 3.73 3.50 }
+12:13:12 end rm-rendering-stuck-worker {"phase": "rendering", "action": "stuck-worker", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.658, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+skip rm-rendering-sigkill-group
+skip rm-git-sigkill-group
+skip rm-base-idle-sigint-group
+skip rm-base-idle-sigterm-pid
+skip rm-base-rendering-sigint-group
+skip rm-base-rendering-sigterm-pid
+skip rm-base-git-sigint-group
+skip rm-base-git-sigterm-pid
+12:13:12 start rm-base-idle-sigkill-pid-unsync load={ 3.51 3.63 3.47 }
+12:13:31 end rm-base-idle-sigkill-pid-unsync {"phase": "idle", "action": "sigkill-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.009, "exit_status": -9, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:13:31 start rm-base-idle-sigterm-pid-unsync load={ 3.50 3.62 3.47 }
+12:15:34 end rm-base-idle-sigterm-pid-unsync {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.009, "exit_status": -15, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:15:34 start rm-idle-sigkill-pid-unsync load={ 4.14 4.07 3.69 }
+12:15:47 end rm-idle-sigkill-pid-unsync {"phase": "idle", "action": "sigkill-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.009, "exit_status": -9, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:15:47 start rm-idle-sigterm-pid-unsync load={ 4.00 4.05 3.68 }
+12:15:55 end rm-idle-sigterm-pid-unsync {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.936, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+skip rm-base-idle-sigint-group-lat1
+skip rm-base-idle-sigterm-pid-lat1
+skip rm-idle-sigint-group-lat1
+skip rm-idle-sigterm-pid-lat1
+skip rm-base-idle-sigint-group-lat2
+skip rm-base-idle-sigterm-pid-lat2
+skip rm-idle-sigint-group-lat2
+skip rm-idle-sigterm-pid-lat2
+skip rm-base-idle-sigint-group-lat3
+skip rm-base-idle-sigterm-pid-lat3
+skip rm-idle-sigint-group-lat3
+skip rm-idle-sigterm-pid-lat3
+12:15:55 matrix finished

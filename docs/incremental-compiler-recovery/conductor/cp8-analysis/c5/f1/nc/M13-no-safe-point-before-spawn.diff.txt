@@ -1,0 +1,11 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py	2026-12-20 14:32:10
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py	2026-12-20 14:40:11
+@@ -1649,7 +1649,6 @@
+                 # Only the synchronized server holds the session lock (unchanged by RC-1): an
+                 # unsynchronized one still answers for up to its poll interval after a watcher's
+                 # SIGKILL, and an immediate restart must not be refused for that.
+-                stop_at_safe_point()
+                 server = (launcher.spawn(argv, dict(os.environ), pass_fds=descriptors) if endpoint
+                           else launcher.spawn(argv, dict(os.environ)))
+                 if endpoint:

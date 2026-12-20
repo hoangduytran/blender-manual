@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+13:05  up 8 days,  2:33, 7 users, load averages: 3.47 3.23 3.93
+{"phase": "maintenance", "action": "sigterm-pid", "evidence": "log: STAGE6 batch complete; after-batch upkeep (environment Git compaction, priming)", "latency_seconds": 0.723, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+exit 0

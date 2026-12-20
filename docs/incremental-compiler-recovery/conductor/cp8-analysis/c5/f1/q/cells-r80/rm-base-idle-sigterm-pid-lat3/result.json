@@ -1,0 +1,58 @@
+{
+ "tree": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm-base",
+ "phase": "idle",
+ "action": "sigterm-pid",
+ "unsynchronized": false,
+ "before": {
+  "pending": false,
+  "rendered": 4554,
+  "compiled": 4554
+ },
+ "evidence": "idle 2 s after ready",
+ "descendants_at_signal": [
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B tools/launcher.py liveall --build-root build/tests --langs en,vi,fr --j",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm-base/tool",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm-base/tool",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm-base/tools/s"
+ ],
+ "forced": false,
+ "latency_seconds": 0.019,
+ "exit_status": -15,
+ "survivors_after_10s": [],
+ "log_1": {
+  "sock_finalizer": 0,
+  "traceback": 0,
+  "keyboard_interrupt": 0,
+  "fatal_python": 0,
+  "broken_pipe": 0,
+  "stop_requested": 0,
+  "stopped_step": 0,
+  "failed_batch": 0,
+  "exception_ignored": 0
+ },
+ "after_stop": {
+  "pending": false,
+  "rendered": 4554,
+  "compiled": 4554
+ },
+ "restart_ready": true,
+ "after_restart": {
+  "pending": false,
+  "rendered": 4554,
+  "compiled": 4554
+ },
+ "log_2": {
+  "sock_finalizer": 0,
+  "traceback": 0,
+  "keyboard_interrupt": 0,
+  "fatal_python": 0,
+  "broken_pipe": 0,
+  "stop_requested": 0,
+  "stopped_step": 0,
+  "failed_batch": 0,
+  "exception_ignored": 0
+ },
+ "restart_exit_status": 0,
+ "catalogue_restored": true,
+ "completed": true
+}

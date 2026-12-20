@@ -1,0 +1,6 @@
+12:36:49 verify: rm == wt, rm-base == base (tools, build_files)
+12:36:49 start rm-startup-sigint-group load={ 5.33 5.61 5.10 }
+12:39:29 end rm-startup-sigint-group {"phase": "startup", "action": "sigint-group", "evidence": "log: STAGE6 startup", "latency_seconds": 2.547, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:39:29 start rm-startup-sigterm-pid load={ 6.30 5.94 5.32 }
+12:47:30 end rm-startup-sigterm-pid {"phase": "startup", "action": "sigterm-pid", "evidence": "log: STAGE6 startup", "latency_seconds": 0.708, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:47:30 start rm-socket-sigint-group load={ 3.97 5.93 5.84 }

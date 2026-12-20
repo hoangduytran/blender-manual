@@ -1,0 +1,117 @@
+bringing up nodes...
+bringing up nodes...
+
+...................F.FF.......................F.FF                       [100%]
+=================================== FAILURES ===================================
+_ test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGTERM] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4350/popen-gw1/test_a_stuck_child_of_a_stoppe0')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed(tmp_path, signame):
+        seen, process = _session(tmp_path, 'child', signame)
+        assert process.returncode == 0, process.stderr
+        assert seen['child_status'] != 0 and 'batch failed' in seen['events']
+        assert 'batch acknowledged' not in seen['events']
+        assert seen['child_seconds'] < _GROUP_CHILD_STOP_BOUND_SECONDS
+>       assert seen['clean'] is False and seen['status'] == 0 and seen['restored']
+                                          ^^^^^^^^^^^^^^
+E       KeyError: 'status'
+
+tests/livehtml/test_shutdown_signals.py:515: KeyError
+_ test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGINT] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4350/popen-gw0/test_a_signal_during_a_batch_l0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean(tmp_path, signame):
+        seen, process = _session(tmp_path, 'batch', signame)
+        assert process.returncode == 0, process.stderr
+>       assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+E       AssertionError: assert ('KeyboardInterrupt' not in 'INFO:liveht...s restored\n'
+E         
+E         'KeyboardInterrupt' is contained here:
+E           s restored and 'raised' not in {'phase': 'batch', 'signal': 'SIGINT', 'events': ['prepare started', 'prepare completed', 'server started', 'batch sta...nalled', 'batch completed', ...], 'server_argv': ['serve', '--stage6-external-watch', '--serving-owner', '32517'], ...})
+
+tests/livehtml/test_shutdown_signals.py:501: AssertionError
+____ test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGINT] ____
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4350/popen-gw3/test_a_signal_while_idle_is_a_0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server(tmp_path, signame):
+        seen, process = _session(tmp_path, 'idle', signame)
+        assert process.returncode == 0, process.stderr
+>       assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+E       AssertionError: assert ('KeyboardInterrupt' not in 'INFO:liveht...s restored\n'
+E         
+E         'KeyboardInterrupt' is contained here:
+E           s restored and 'raised' not in {'phase': 'idle', 'signal': 'SIGINT', 'events': ['prepare started', 'prepare completed', 'server started', 'idle', 'ev...sed', 'coordinator closed', ...], 'server_argv': ['serve', '--stage6-external-watch', '--serving-owner', '32521'], ...})
+
+tests/livehtml/test_shutdown_signals.py:489: AssertionError
+___ test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGTERM] ____
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4350/popen-gw3/test_a_signal_while_idle_is_a_1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server(tmp_path, signame):
+        seen, process = _session(tmp_path, 'idle', signame)
+        assert process.returncode == 0, process.stderr
+>       assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+E       AssertionError: assert ('KeyboardInterrupt' not in 'INFO:liveht...s restored\n'
+E         
+E         'KeyboardInterrupt' is contained here:
+E           s restored and 'raised' not in {'phase': 'idle', 'signal': 'SIGTERM', 'events': ['prepare started', 'prepare completed', 'server started', 'idle', 'e...sed', 'coordinator closed', ...], 'server_argv': ['serve', '--stage6-external-watch', '--serving-owner', '33279'], ...})
+
+tests/livehtml/test_shutdown_signals.py:489: AssertionError
+_ test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGTERM] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4350/popen-gw0/test_a_signal_during_a_batch_l1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean(tmp_path, signame):
+        seen, process = _session(tmp_path, 'batch', signame)
+        assert process.returncode == 0, process.stderr
+>       assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+E       AssertionError: assert ('KeyboardInterrupt' not in 'INFO:liveht...s restored\n'
+E         
+E         'KeyboardInterrupt' is contained here:
+E           s restored and 'raised' not in {'phase': 'batch', 'signal': 'SIGTERM', 'events': ['prepare started', 'prepare completed', 'server started', 'batch st...nalled', 'batch completed', ...], 'server_argv': ['serve', '--stage6-external-watch', '--serving-owner', '33273'], ...})
+
+tests/livehtml/test_shutdown_signals.py:501: AssertionError
+_ test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGINT] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4350/popen-gw0/test_a_stuck_child_of_a_stoppe0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed(tmp_path, signame):
+        seen, process = _session(tmp_path, 'child', signame)
+        assert process.returncode == 0, process.stderr
+        assert seen['child_status'] != 0 and 'batch failed' in seen['events']
+        assert 'batch acknowledged' not in seen['events']
+        assert seen['child_seconds'] < _GROUP_CHILD_STOP_BOUND_SECONDS
+>       assert seen['clean'] is False and seen['status'] == 0 and seen['restored']
+                                          ^^^^^^^^^^^^^^
+E       KeyError: 'status'
+
+tests/livehtml/test_shutdown_signals.py:515: KeyError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGINT]
+6 failed, 44 passed in 62.78s (0:01:02)

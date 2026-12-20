@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+12:56  up 8 days,  2:23, 7 users, load averages: 2.75 3.65 4.70
+{"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 1.156, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+exit 0

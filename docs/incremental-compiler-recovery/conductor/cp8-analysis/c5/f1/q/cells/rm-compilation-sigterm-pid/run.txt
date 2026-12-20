@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+13:00  up 8 days,  2:28, 7 users, load averages: 2.94 3.33 4.29
+{"phase": "compilation", "action": "sigterm-pid", "evidence": "log: STAGE6 batch started (warm compiler, in-process)", "latency_seconds": 0.835, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+exit 0

@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+12:56  up 8 days,  2:23, 7 users, load averages: 2.70 3.67 4.72
+{"phase": "socket", "action": "sigterm-pid", "evidence": "log: serve_docs spawned; READY loop (serving_call) running", "latency_seconds": 0.617, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+exit 0

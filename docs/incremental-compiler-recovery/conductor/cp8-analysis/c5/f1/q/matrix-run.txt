@@ -1,0 +1,80 @@
+11:31:19 verify: rm == wt, rm-base == base (tools, build_files)
+11:31:19 start rm-startup-sigint-group load={ 4.99 5.24 5.86 }
+11:38:51 end rm-startup-sigint-group {"phase": "startup", "action": "sigint-group", "evidence": "log: STAGE6 startup", "latency_seconds": 2.078, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+11:38:51 start rm-startup-sigterm-pid load={ 5.31 5.72 5.87 }
+11:39:01 end rm-startup-sigterm-pid {"phase": "startup", "action": "sigterm-pid", "evidence": "log: STAGE6 startup", "latency_seconds": 0.601, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+11:39:01 start rm-socket-sigint-group load={ 5.12 5.66 5.85 }
+11:39:08 end rm-socket-sigint-group {"phase": "socket", "action": "sigint-group", "evidence": "log: serve_docs spawned; READY loop (serving_call) running", "latency_seconds": 0.178, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+11:39:08 start rm-socket-sigterm-pid load={ 4.94 5.60 5.83 }
+11:39:16 end rm-socket-sigterm-pid {"phase": "socket", "action": "sigterm-pid", "evidence": "log: serve_docs spawned; READY loop (serving_call) running", "latency_seconds": 0.513, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+11:39:16 start rm-idle-sigint-group load={ 4.94 5.59 5.82 }
+11:39:27 end rm-idle-sigint-group {"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 1.149, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+11:39:27 start rm-idle-sigterm-pid load={ 5.32 5.63 5.83 }
+11:39:38 end rm-idle-sigterm-pid {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 1.258, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+11:39:38 start rm-compilation-sigint-group load={ 4.73 5.49 5.78 }
+11:39:52 end rm-compilation-sigint-group {"phase": "compilation", "action": "sigint-group", "evidence": "log: STAGE6 batch started (warm compiler, in-process)", "latency_seconds": 0.719, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:39:52 start rm-compilation-sigterm-pid load={ 4.44 5.39 5.74 }
+11:40:18 end rm-compilation-sigterm-pid {"phase": "compilation", "action": "sigterm-pid", "evidence": "log: STAGE6 batch started (warm compiler, in-process)", "latency_seconds": 0.88, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:40:18 start rm-rendering-sigint-group load={ 5.72 5.60 5.80 }
+11:40:39 end rm-rendering-sigint-group {"phase": "rendering", "action": "sigint-group", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.779, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:40:39 start rm-rendering-sigterm-pid load={ 6.87 5.87 5.89 }
+11:41:00 end rm-rendering-sigterm-pid {"phase": "rendering", "action": "sigterm-pid", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.721, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:41:00 start rm-publication-sigint-group load={ 6.78 5.91 5.91 }
+11:41:22 end rm-publication-sigint-group {"phase": "publication", "action": "sigint-group", "evidence": "log: render acknowledged; Find/serving publication follows", "latency_seconds": 1.508, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:41:22 start rm-publication-sigterm-pid load={ 6.18 5.84 5.88 }
+11:41:45 end rm-publication-sigterm-pid {"phase": "publication", "action": "sigterm-pid", "evidence": "log: render acknowledged; Find/serving publication follows", "latency_seconds": 0.983, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:41:45 start rm-git-sigint-group load={ 6.54 5.94 5.92 }
+11:42:09 end rm-git-sigint-group {"phase": "git", "action": "sigint-group", "evidence": "child: git --git-dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/private-rm/rm-7f1acb30de261f52/mihr.git -c core.fsync=all -c core.fsyncMethod=fsy", "latency_seconds": 1.571, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:42:09 start rm-git-sigterm-pid load={ 6.05 5.87 5.89 }
+11:42:33 end rm-git-sigterm-pid {"phase": "git", "action": "sigterm-pid", "evidence": "child: git --git-dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/private-rm/rm-7f1acb30de261f52/mihr.git -c core.fsync=all -c core.fsyncMethod=fsy", "latency_seconds": 0.889, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:42:33 start rm-maintenance-sigint-group load={ 6.04 5.88 5.89 }
+11:42:55 end rm-maintenance-sigint-group {"phase": "maintenance", "action": "sigint-group", "evidence": "log: STAGE6 batch complete; after-batch upkeep (environment Git compaction, priming)", "latency_seconds": 0.403, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:42:55 start rm-maintenance-sigterm-pid load={ 5.99 5.87 5.89 }
+11:43:19 end rm-maintenance-sigterm-pid {"phase": "maintenance", "action": "sigterm-pid", "evidence": "log: STAGE6 batch complete; after-batch upkeep (environment Git compaction, priming)", "latency_seconds": 0.924, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:43:19 start rm-rendering-sigint-repeat load={ 6.06 5.90 5.90 }
+11:43:36 end rm-rendering-sigint-repeat {"phase": "rendering", "action": "sigint-repeat", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.315, "exit_status": -2, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:43:36 start rm-rendering-stuck load={ 5.60 5.80 5.86 }
+11:43:45 end rm-rendering-stuck ProcessLookupError: [Errno 3] No such process
+11:43:45 start rm-compilation-stuck load={ 5.20 5.71 5.83 }
+11:43:45 end rm-compilation-stuck RuntimeError: LiveHTML exited 1 while waiting for ready
+11:43:45 start rm-rendering-sigkill-group load={ 5.20 5.71 5.83 }
+11:44:05 end rm-rendering-sigkill-group {"phase": "rendering", "action": "sigkill-group", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.017, "exit_status": -9, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:44:05 start rm-git-sigkill-group load={ 4.75 5.58 5.78 }
+11:44:25 end rm-git-sigkill-group {"phase": "git", "action": "sigkill-group", "evidence": "child: git --git-dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/private-rm/rm-7f1acb30de261f52/mihr.git -c core.fsync=all -c core.fsyncMethod=fsy", "latency_seconds": 0.019, "exit_status": -9, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:44:25 start rm-base-idle-sigint-group load={ 4.56 5.48 5.74 }
+11:45:45 end rm-base-idle-sigint-group {"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 2.308, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+11:45:45 start rm-base-idle-sigterm-pid load={ 4.77 5.38 5.68 }
+11:45:57 end rm-base-idle-sigterm-pid {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.018, "exit_status": -15, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+11:45:57 start rm-base-rendering-sigint-group load={ 4.64 5.33 5.66 }
+11:46:11 end rm-base-rendering-sigint-group {"phase": "rendering", "action": "sigint-group", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.237, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:46:11 start rm-base-rendering-sigterm-pid load={ 4.43 5.25 5.62 }
+11:46:32 end rm-base-rendering-sigterm-pid {"phase": "rendering", "action": "sigterm-pid", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.018, "exit_status": -15, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:46:32 start rm-base-git-sigint-group load={ 4.53 5.21 5.60 }
+11:46:51 end rm-base-git-sigint-group {"phase": "git", "action": "sigint-group", "evidence": "child: git --git-dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/private-rm-base/rm-base-0e927004d467995c/mihr.git -c core.fsync=all -c core.fsync", "latency_seconds": 0.186, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:46:51 start rm-base-git-sigterm-pid load={ 4.68 5.21 5.59 }
+11:47:11 end rm-base-git-sigterm-pid {"phase": "git", "action": "sigterm-pid", "evidence": "child: git --git-dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/private-rm-base/rm-base-0e927004d467995c/mihr.git -c core.fsync=all -c core.fsync", "latency_seconds": 0.017, "exit_status": -15, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+11:47:11 start rm-base-idle-sigint-group-lat1 load={ 4.42 5.12 5.55 }
+12:04:26 end rm-base-idle-sigint-group-lat1 {"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 0.183, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:04:26 start rm-base-idle-sigterm-pid-lat1 load={ 2.47 2.52 3.33 }
+12:05:06 end rm-base-idle-sigterm-pid-lat1 {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.009, "exit_status": -15, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:05:06 start rm-idle-sigint-group-lat1 load={ 2.77 2.57 3.31 }
+12:05:50 end rm-idle-sigint-group-lat1 {"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 1.154, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:05:50 start rm-idle-sigterm-pid-lat1 load={ 1.85 2.35 3.19 }
+12:06:01 end rm-idle-sigterm-pid-lat1 {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 1.305, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:06:01 start rm-base-idle-sigint-group-lat2 load={ 2.01 2.37 3.19 }
+12:06:10 end rm-base-idle-sigint-group-lat2 {"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 0.185, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:06:10 start rm-base-idle-sigterm-pid-lat2 load={ 2.16 2.39 3.18 }
+12:06:20 end rm-base-idle-sigterm-pid-lat2 {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.019, "exit_status": -15, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:06:20 start rm-idle-sigint-group-lat2 load={ 1.91 2.32 3.15 }
+12:06:31 end rm-idle-sigint-group-lat2 {"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 1.198, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:06:31 start rm-idle-sigterm-pid-lat2 load={ 2.01 2.33 3.14 }
+12:06:41 end rm-idle-sigterm-pid-lat2 {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 1.202, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:06:41 start rm-base-idle-sigint-group-lat3 load={ 1.93 2.30 3.12 }
+12:06:51 end rm-base-idle-sigint-group-lat3 {"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 0.185, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:06:51 start rm-base-idle-sigterm-pid-lat3 load={ 1.87 2.27 3.10 }
+12:07:01 end rm-base-idle-sigterm-pid-lat3 {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.019, "exit_status": -15, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:07:01 start rm-idle-sigint-group-lat3 load={ 2.33 2.36 3.13 }
+12:07:12 end rm-idle-sigint-group-lat3 {"phase": "idle", "action": "sigint-group", "evidence": "idle 2 s after ready", "latency_seconds": 1.14, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:07:12 start rm-idle-sigterm-pid-lat3 load={ 2.81 2.47 3.15 }
+12:08:53 end rm-idle-sigterm-pid-lat3 {"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 1.261, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:08:53 matrix finished

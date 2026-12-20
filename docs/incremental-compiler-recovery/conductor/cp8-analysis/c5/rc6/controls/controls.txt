@@ -1,0 +1,58 @@
+mode=build limit=10
+command: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/controls.zsh
+14:47  up 8 days,  4:14, 7 users, load averages: 7.39 9.44 8.24
+clone /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/RC6/rm production_commit a0e684815bc08fc4f7f30ff8cea522055d4c8bbc
+worktree 18e50140af365faea2dae58f8bf8f84671080290 + RC-6 patch
+sha256 before:
+  tests/manual/addons/scene_gltf2.rst 5a50ba21f625d198b9b2d542d539164976cd862a2999822d955ab8a7f654b6ae
+  tests/manual/addons/index.rst d16a6b6d0d62c7e1e141bdf33f31bf9852639db0b4125be000921ea8a1fe2d3f
+
+## P positive: the matrix on the clone
+[run2-identical] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+[run3-one-edit] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+[run4-check-repeatable-off] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+============================== 10 passed in 9.11s ==============================
+
+## R1
+[run2-identical] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+[run3-one-edit] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+E           AssertionError: [run3] exactly one source must be outdated after one edit
+E           assert 'targets for 1 source files that are out of date' in 'Build invocation:\n  languages: en\n  build root: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r...1/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test/en/index.html\n\n'
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py:184: AssertionError
+========================= 1 failed, 9 passed in 6.62s ==========================
+
+## R2
+[run2-identical] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+[run3-one-edit] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+E           AssertionError: [run3] edited page not rewritten: ['404.html', 'addons/index.html', 'addons/scene_gltf2.html', 'genindex.html', 'search.html']
+E           assert ('addons/index.html' + 'x') in ['404.html', 'addons/index.html', 'addons/scene_gltf2.html', 'genindex.html', 'search.html']
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py:188: AssertionError
+========================= 1 failed, 9 passed in 6.72s ==========================
+
+## R3
+[run2-identical] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+[run3-one-edit] make html-direct BF_LANG=en BUILDDIR=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/controls/pt/test_incremental_matrix_no_op_0/build_test local -> rc=0 in 1s
+E           AssertionError: [run3] edited page not rewritten: ['404.html', 'addons/index.html', 'genindex.html', 'index.html', 'search.html']
+E           assert 'addons/scene_gltf2.html' in ['404.html', 'addons/index.html', 'genindex.html', 'index.html', 'search.html']
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py:190: AssertionError
+========================= 1 failed, 9 passed in 6.53s ==========================
+
+## G1 (unit guards, no build)
+FAILED ../../../../../../../../private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py::test_a_probe_without_its_own_root_is_refused[environ0]
+FAILED ../../../../../../../../private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py::test_a_probe_without_its_own_root_is_refused[environ1]
+2 failed, 7 passed, 1 skipped in 0.15s
+
+## G2 (unit guards, no build)
+FAILED ../../../../../../../../private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py::test_a_probe_outside_its_root_is_refused[../outside.rst]
+FAILED ../../../../../../../../private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py::test_a_probe_outside_its_root_is_refused[manual/../../outside.rst]
+FAILED ../../../../../../../../private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py::test_a_probe_outside_its_root_is_refused[ABSOLUTE]
+FAILED ../../../../../../../../private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py::test_a_probe_outside_its_root_is_refused[link/page.rst]
+FAILED ../../../../../../../../private/tmp/claude-501/s/796286061145/scratchpad/cp8/deferred/RC6r/wt/tests/build_config/test_incremental_matrix.py::test_a_probe_outside_its_root_is_refused[.]
+5 failed, 4 passed, 1 skipped in 0.15s
+
+restored: yes
+sha256 after:
+  tests/manual/addons/scene_gltf2.rst 5a50ba21f625d198b9b2d542d539164976cd862a2999822d955ab8a7f654b6ae
+  tests/manual/addons/index.rst d16a6b6d0d62c7e1e141bdf33f31bf9852639db0b4125be000921ea8a1fe2d3f
+exit 0
+14:48  up 8 days,  4:15, 7 users, load averages: 6.27 8.98 8.11

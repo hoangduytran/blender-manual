@@ -1,0 +1,8 @@
+KILLED   A1a destructive-options rule removed: rc=1 1 failed, 12 passed in 0.66s
+KILLED   A1b environment-Git-needs-managed rule removed: rc=1 1 failed, 16 passed in 0.54s
+KILLED   A1c authoritative-needs-MIHR rule removed: rc=1 1 failed, 17 passed in 0.38s
+KILLED   A1d run_live no longer validates: rc=1 1 failed, 5 passed in 0.21s
+KILLED   A2 mihr without managed: rc=1 1 failed, 9 passed in 0.14s
+KILLED   A3 partition without a serving process: rc=1 1 failed in 2.17s
+KILLED   A4 retired switch read again (check g): rc=1 1 failed in 1.78s
+KILLED   A5 retired symbol defined again (check h): rc=1 1 failed in 1.70s

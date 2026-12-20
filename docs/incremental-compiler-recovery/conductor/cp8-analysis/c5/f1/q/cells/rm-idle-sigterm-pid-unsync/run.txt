@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+12:57  up 8 days,  2:24, 7 users, load averages: 2.88 3.57 4.62
+{"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 0.989, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+exit 0

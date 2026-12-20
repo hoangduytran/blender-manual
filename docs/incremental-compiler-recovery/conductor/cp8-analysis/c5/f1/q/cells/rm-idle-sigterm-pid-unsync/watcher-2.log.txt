@@ -1,0 +1,47 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION fingerprint: unchanged
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 57861 -> 57914
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup verified; build stages skipped
+LiveHTML environment Git reused en b8c5383ddca9fadad35d6f920953d9ee291e79ab (0 bytes, 29.6 ms) work {"lock_wait_ms": 0.1}
+LiveHTML environment Git reused vi 58f7d57dff64a0b4a2ca9767b759ab9db1594415 (0 bytes, 45.5 ms, completed pin) work {"lock_wait_ms": 0.1}
+LiveHTML environment Git reused fr 6bff467023f08f9cf6939c88dee3e09628978321 (0 bytes, 47.9 ms, completed pin) work {"lock_wait_ms": 0.1}
+MIHR durable acknowledgement en 14a2349df534 created=False visible_to_durable_ms=89.0 capture_to_durable_ms=445.2
+STAGE6 opted-in fast translation path ready
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/serve_docs.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.build_config.ca09a9446195.json --no-search-html-rebuild --stage6-external-watch --serving-owner 12530 &
+[01mRunning Sphinx v9.1.0[39;49;00m
+127.0.0.1 - - [20/Dec/2026 12:57:30] "GET /vi/index.html HTTP/1.1" 200 -
+[01mloading translations [fr]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mMIHR durable acknowledgement fr 56ec31d06f13 created=False visible_to_durable_ms=1121.4 capture_to_durable_ms=1477.5
+The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+MIHR durable acknowledgement vi dddeff3025fa created=False visible_to_durable_ms=1131.7 capture_to_durable_ms=1487.8
+STAGE6 counters {"batches": 0, "resource_calls": 0, "document_calls": 0, "failed_batches": 0}

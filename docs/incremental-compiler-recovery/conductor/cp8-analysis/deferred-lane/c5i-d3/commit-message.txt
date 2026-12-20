@@ -1,0 +1,28 @@
+CP8 C5i-d S1: a stale change to another record is refused (pins accept's baseline check)
+
+CatalogueState.accept refuses a delta when the trusted source is not the one
+it was inspected against, or when a message it changes is no longer the
+trusted one. No test pinned the first check alone: removing it left every
+test green. Two changes to different records, inspected against one
+generation, are refused only by that check; accepted, the trusted bytes
+would become a catalogue without the first save while the trusted catalogue
+holds it, and the next inspect would diff against the wrong baseline.
+
+test_a_stale_change_to_another_record_is_refused inspects a Brush edit and a
+Plain edit against one generation, accepts the first, and asserts that the
+second is refused and that the trusted source and catalogue keep the first.
+The docstring of the same-record stale test no longer claims to pin the
+baseline check: both checks refuse it there.
+
+Negative controls: without the baseline check the new test fails (1 failed);
+without the message check the A->B->A test fails (1 failed).
+
+Introduced: one test in tests/translations/test_po_io.py
+Superseded: none
+Removed: none (the same-record test's docstring is corrected)
+Remains, and why: accept's two checks, unchanged; each now has its own test
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes; the existing tests are unchanged and one is added
+Unnecessary complexity or duplication: none
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

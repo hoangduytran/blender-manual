@@ -1,0 +1,51 @@
+bringing up nodes...
+bringing up nodes...
+
+..................................F...............                       [100%]
+=================================== FAILURES ===================================
+__ test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks[inside-set] __
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+where = 'inside-set'
+
+    @pytest.mark.parametrize('where', ['after-append', 'inside-set'])
+    def test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks(where):
+        """Review S1 and MR10: a second signal nested right after the first handler's append, or inside its Event.set
+        (lock held, flag not yet set): the stop is still requested, nothing waits on its own lock, one WARNING."""
+>       process = _python(_NESTED, where, timeout=10)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/livehtml/test_shutdown_signals.py:209: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/livehtml/test_shutdown_signals.py:47: in _python
+    return subprocess.run([sys.executable, '-c', script, *args], capture_output=True, text=True, timeout=timeout,
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py:557: in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py:1221: in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py:2154: in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <Popen: returncode: -9 args: ['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/b...>
+endtime = 706017.414890541, orig_timeout = 10, stdout_seq = [], stderr_seq = []
+skip_check_and_raise = False
+
+    def _check_timeout(self, endtime, orig_timeout, stdout_seq, stderr_seq,
+                       skip_check_and_raise=False):
+        """Convenience for checking if a timeout has expired."""
+        if endtime is None:
+            return
+        if skip_check_and_raise or _time() > endtime:
+>           raise TimeoutExpired(
+                    self.args, orig_timeout,
+                    output=b''.join(stdout_seq) if stdout_seq else None,
+                    stderr=b''.join(stderr_seq) if stderr_seq else None)
+E           subprocess.TimeoutExpired: Command '['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', "\nimport json, linecache, logging, signal, sys, threading\nfrom livehtml import shutdown_signals\n\nwhere = sys.argv[1]\nwarnings = []\nclass Keep(logging.Handler):\n    def emit(self, record):\n        if record.levelno == logging.WARNING: warnings.append(record.getMessage())\nlogging.getLogger('livehtml').addHandler(Keep())\nstate = {'injected': False}\n\ndef source(frame):\n    return linecache.getline(frame.f_code.co_filename, frame.f_lineno)\n\ndef tracer(frame, event, arg):\n    # A second delivery of the installed handler, nested once at the chosen point of the first delivery:\n    #   after-append: the first line after ``received.append`` (CPython checks for signals after a CALL);\n    #   inside-set:   inside Event.set while it holds the Event's lock and the flag is not yet set.\n    in_handler = frame.f_code.co_name == 'request_stop_on_signal'\n    in_set = frame.f_code.co_name == 'set' and frame.f_code.co_filename == threading.__file__\n    if not (in_handler or in_set):\n        return None\n    previous = {'line': ''}\n    def local(frame, event, arg):\n        if event == 'line' and not state['injected']:\n            hit = (where == 'after-append' and in_handler and 'received.append' in previous['line']) or (\n                where == 'inside-set' and in_set and '_flag = True' in source(frame))\n            if hit:\n                state['injected'] = True\n                handler(signal.SIGTERM, frame)\n            previous['line'] = source(frame)\n        return local\n    return local\n\nwith shutdown_signals.shutdown_requests() as (requested, received):\n    handler = signal.getsignal(signal.SIGINT)\n    sys.settrace(tracer)\n    handler(signal.SIGINT, sys._getframe())   # the first delivery\n    sys.settrace(None)\n    print(json.dumps({'injected': state['injected'], 'received': len(received), 'set': requested.is_set(),\n                      'warnings': len(warnings)}))\n", 'inside-set']' timed out after 10 seconds
+
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py:1268: TimeoutExpired
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks[inside-set]
+1 failed, 49 passed in 14.55s

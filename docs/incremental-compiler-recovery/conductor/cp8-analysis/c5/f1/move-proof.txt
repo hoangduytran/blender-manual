@@ -1,0 +1,13 @@
+_logger: module logger (logging.getLogger(__name__)), not moved
+SHUTDOWN_SIGNALS: source identical=True ast identical=True removed from watcher=True
+STOP_SIGNALLED_MESSAGE: source identical=True ast identical=True removed from watcher=True
+REPEATED_STOP_MESSAGE: source identical=True ast identical=True removed from watcher=True
+PreviousHandler: source identical=True ast identical=True removed from watcher=True
+STOPPED_STEP_MESSAGE: source identical=True ast identical=True removed from watcher=True
+shutdown_requests: source identical=True ast identical=True removed from watcher=True
+signal_tally: source identical=True ast identical=True removed from watcher=True
+waiting_step: source identical=True ast identical=True removed from watcher=True
+_log_repeated_stop: source identical=True ast identical=True removed from watcher=True
+PURE MOVE
+watcher.py side of the move: only added line is the import below; 98 removed lines (the moved block).
++from livehtml.shutdown_signals import STOPPED_STEP_MESSAGE, shutdown_requests

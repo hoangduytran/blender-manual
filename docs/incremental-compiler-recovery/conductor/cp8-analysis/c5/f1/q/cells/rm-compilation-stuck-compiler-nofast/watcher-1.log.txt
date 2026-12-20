@@ -1,0 +1,235 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION:
+      po_stat.mtime_ns: 1797771652202365245 -> 1797771660964216683
+      po_stat.size: 19621633 -> 19621618
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 58910 -> 59063
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup resources {"generated_static": {"en": {"files": 8, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "fr": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "vi": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}}, "languages": ["en", "vi", "fr"], "manual_html_written": 0, "manual_rst_read": 0, "per_language": {"en": {"direct_common": 224, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "fr": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "vi": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}}, "producer": "en", "seconds": 0.027, "shared": {"_images": {"copied": 0, "files": 184, "removed": 0, "reused": 184}, "_static": {"copied": 0, "files": 40, "removed": 0, "reused": 40}}, "sphinx_build_calls": 0, "sphinx_invocations": 0}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/en -j auto -D language=en -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [en]... locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/../../build/tests/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+0 added, 0 changed, 0 removed
+
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[search_index_builder] wrote 3938 records → /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/en/searchindex.pkl.gz
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/en.
+STAGE6 render acknowledged en
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.build_config.ca09a9446195.json --language=vi
+smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)
+COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "9e4533ba7f72caaa12b0a7e46ebfcba5d30fb2048681a3d12dc70581a824a4bf", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 9618120, "serialized_bytes": 9618120, "written_bytes": 0}}
+MIHR Git environment complete pin materialized for vi
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/vi -j auto -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 0 changed, 0 removed
+
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/vi.
+STAGE6 render acknowledged vi
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.build_config.ca09a9446195.json --language=fr
+smart_mo_compile: PO unchanged (tier 1: mtime+size, shard)
+COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "188190c5398baaca61da16943685a01734be35638f578860c2ccff8a3e1628a6", "language": "fr", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.translation_cache/fr.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 8962524, "serialized_bytes": 8962524, "written_bytes": 0}}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/fr -j auto -D language=fr -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/fr -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [fr]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 0 changed, 0 removed
+
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in French (code: fr)... done
+dumping object inventory... done
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/fr.
+STAGE6 render acknowledged fr
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/vi --lang vi --index-filename=searchindex.pkl.gz --compiled --reconcile-headings
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": true}
+SEARCH inputs reused from compiler
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/locale/fr/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/fr --lang fr --index-filename=searchindex.pkl.gz --compiled --reconcile-headings
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": true}
+SEARCH unchanged; index not written
+LiveHTML environment Git reused en b8c5383ddca9fadad35d6f920953d9ee291e79ab (0 bytes, 33.3 ms) work {"lock_wait_ms": 0.2}
+LiveHTML environment Git retention en: {"abandoned_removed": 0, "damaged_copies": 0, "loose_refs_packed": 4, "pins": 0, "temporary_files_removed": 0}
+LiveHTML environment Git prepared vi 898aab61e5f726d9a604adcbeb239e1d558320e7 (640982 bytes, 276.4 ms, completed pin) work {"fast_import_ms": 131.0, "fsync_ms": 0.2, "index_bytes": 1184, "lock_wait_ms": 0.1, "logical_bytes": 5810757, "new_objects": 4, "pack_bytes": 639798, "read_ms": 0.8, "records": 59, "records_ms": 2.0, "refs_ms": 17.3, "repeat_encoded": 0, "repeat_ms": 18.2, "repeat_reused": 56, "unpickle_ms": 36.4}
+LiveHTML environment Git retention vi: {"abandoned_removed": 0, "damaged_copies": 0, "loose_refs_packed": 2, "pins": 7, "temporary_files_removed": 0}
+LiveHTML environment Git reused fr 6bff467023f08f9cf6939c88dee3e09628978321 (0 bytes, 60.7 ms, completed pin) work {"lock_wait_ms": 0.1}
+MIHR durable acknowledgement en 14a2349df534 created=False visible_to_durable_ms=94.6 capture_to_durable_ms=4468.8
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+STAGE6 opted-in fast translation path ready
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/serve_docs.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.build_config.ca09a9446195.json --no-search-html-rebuild --stage6-external-watch --serving-owner 14623 --serving-socket /tmp/manual-view-za_v2l9a/control &
+[01mRunning Sphinx v9.1.0[39;49;00m
+127.0.0.1 - - [20/Dec/2026 13:01:11] "GET /vi/index.html HTTP/1.1" 200 -
+[01mloading translations [fr]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+STAGE6 batch started
+MIHR durable acknowledgement vi 88c5f35e863f created=False visible_to_durable_ms=2057.4 capture_to_durable_ms=6431.6
+MIHR durable acknowledgement fr 56ec31d06f13 created=False visible_to_durable_ms=2070.0 capture_to_durable_ms=6444.2
+COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "048dbde7f2b0e36ac963c89a485047281641698a267eefaa16e39fe3f3974e71", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 9618120, "serialized_bytes": 9618120, "written_bytes": 0}}
+STAGE6 incremental compiler vi 4583
+MIHR synchronized Find prepared vi compiler generation 4583 at 700082265661625 (0.136 ms)
++ Prewarmed Sphinx -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+STAGE6 reused Sphinx inventory for 1 document(s)
+MIHR multi-document generation declined vi generation 4583
+MIHR synchronized native snapshot vi: 59 pages in 13.5 ms
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/vi -j 1 -D language=vi -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/vi -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [vi]... done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: 0 added, 1 changed, 0 removed
+reading sources... [100%] interface/selecting
+
+looking for now-outdated files... none found
+pickling environment... done
+checking consistency... /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/editors/preferences/addons.rst: document is referenced in multiple toctrees: ['editors/preferences/index', 'index'], selecting: index <- editors/preferences/addons
+Environment serialization vi: 26.9 ms, 5785272 bytes
+done
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+writing output... [100%] interface/selecting
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:6:<translated>:1: WARNING: unknown document: '/editors/preferences/keymap' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/editors/outliner/introduction' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:13:<translated>:1: WARNING: unknown document: '/interface/controls/nodes/index' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:108:<translated>:1: WARNING: unknown document: '/editors/properties_editor' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/modes' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/interface/selecting.rst:114:<translated>:1: WARNING: unknown document: '/editors/3dview/display/overlays' [ref.doc]
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+writing output... [100%] index
+
+/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/<rst_epilogue>:4: WARNING: unknown document: '/contribute/manual/index' [ref.doc]
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+STAGE5D: prepared resource metadata unchanged
+build succeeded, 15 warnings.
+
+The HTML pages are in build/tests/vi.
+MIHR durable document state acknowledged vi generation 4583
+LiveHTML environment Git prepared vi b392b974be8a17547386d16e83a582214281bc6c (642439 bytes, 273.0 ms, completed pin) work {"fast_import_ms": 133.8, "fsync_ms": 0.1, "index_bytes": 1268, "lock_wait_ms": 0.2, "logical_bytes": 5818856, "new_objects": 7, "pack_bytes": 641171, "read_ms": 0.8, "records": 61, "records_ms": 2.1, "refs_ms": 17.9, "repeat_encoded": 1, "repeat_ms": 13.7, "repeat_reused": 55, "unpickle_ms": 22.4}
+STAGE6 render acknowledged vi
+STAGE6 deferred cache installed vi 4583
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/search/index_builder.py --po /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/locale/vi/LC_MESSAGES/blender_manual.po --rst /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual --build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/vi --lang vi --index-filename=searchindex.pkl.gz --compiled
+STAGE7 search_sections {"scanned": 0, "reused": 56, "files": 56, "full_metadata_scan": false}
+SEARCH inputs reused from compiler
+MIHR synchronized native publication vi generation c63bd187426f49109cbfe5037c59a3ae-4
+STAGE6 batch complete
+[01mRunning Sphinx v9.1.0[39;49;00m
+MIHR durable acknowledgement vi aa5c9bd8dcdf created=True visible_to_durable_ms=483.8 capture_to_durable_ms=2537.7
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+2026-12-20 13:01:27,308 INFO MainProcess[14623] livehtml.watcher: LiveHTML stop requested by SIGINT x1; session cleanup finished, previous signal handlers restored

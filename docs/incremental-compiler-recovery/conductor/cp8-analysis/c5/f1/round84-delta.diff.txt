@@ -1,0 +1,317 @@
+--- r83/tests/livehtml/test_shutdown_signals.py
++++ r84/tests/livehtml/test_shutdown_signals.py
+@@ -223,7 +223,7 @@
+ # ---------------------------------------------------------------------------
+ 
+ _SESSION = r'''
+-import contextlib, json, logging, os, queue, signal, subprocess, sys, time
++import contextlib, json, logging, os, queue, signal, subprocess, sys, threading, time
+ from pathlib import Path
+ from types import SimpleNamespace
+ 
+@@ -253,6 +253,14 @@
+ STUCK = ('import signal, time\n'
+          'signal.signal(signal.SIGINT, signal.SIG_IGN); signal.signal(signal.SIGTERM, signal.SIG_IGN)\n'
+          'time.sleep(60)\n')
++
++# Child killed by a signal of its own (a crash, an out-of-memory kill), not by the session's stop.
++CRASHED = 'import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n'
++# Child that outlives the stop request's SIGTERM and then fails by itself: status 3.
++FAILS_LATER = ('import signal, sys, time\n'
++               'signal.signal(signal.SIGINT, signal.SIG_IGN); signal.signal(signal.SIGTERM, signal.SIG_IGN)\n'
++               'time.sleep(1)\nsys.exit(3)\n')
++MIHR_PHASES = ('mihr-stop', 'mihr-no-stop')
+ 
+ def python_work(seconds):
+     """Pure Python work: an asynchronous KeyboardInterrupt would land in here."""
+@@ -286,8 +294,25 @@
+         # A startup step whose child the stop request stops: the step fails because of the stop.
+         signal_here()
+         status = seen_run_child[0]([sys.executable, '-c', STUCK], dict(os.environ), check=False)
++        seen['child_status'] = status
++        raise RuntimeError(f'Sphinx en exited {status}')
++    elif phase == 'stopped-then-unrelated':
++        # S2(a): the step's child is stopped, the step itself completes; a later, different step fails.
++        signal_here()
++        seen['child_status'] = seen_run_child[0]([sys.executable, '-c', STUCK], dict(os.environ), check=False)
++    elif phase == 'crashed-child':
++        # MS2a: a child ended by a signal while no stop was requested: the step's failure is its own.
++        status = seen_run_child[0]([sys.executable, '-c', CRASHED], dict(os.environ), check=False)
++        seen['child_status'] = status
++        raise RuntimeError(f'Sphinx en exited {status}')
++    elif phase == 'failed-child-after-stop':
++        # MS2b: the stop is requested while the child runs, but the child fails by itself (positive status).
++        threading.Timer(0.3, signal_here).start()
++        status = seen_run_child[0]([sys.executable, '-c', FAILS_LATER], dict(os.environ), check=False)
+         seen['child_status'] = status
+         raise RuntimeError(f'Sphinx en exited {status}')
++    elif phase == 'mihr-stop':
++        signal_here()
+     elif phase == 'unrelated-failure':
+         # A failure of its own while a stop is requested: never reported as the stop's outcome (review S2).
+         signal_here()
+@@ -297,7 +322,7 @@
+ 
+ class Events:
+     def __init__(self, *args, **kwargs):
+-        self.batches = 1 if phase in ('batch', 'child') else 0
++        self.batches = 1 if phase in ('batch', 'child', 'mihr-no-stop') else 0
+         self.deadline = time.monotonic() + 20
+     def __enter__(self): return self
+     def __exit__(self, *args): note('events closed')
+@@ -323,6 +348,8 @@
+     def poll_maintenance(self): pass
+     def process(self, batch):
+         note('batch started')
++        if phase == 'mihr-no-stop':
++            return False   # the session ends by itself, no stop requested
+         signal_here()
+         if phase == 'batch':
+             python_work(0.3)
+@@ -345,6 +372,22 @@
+     note('server started')
+     return Server()
+ 
++class Snapshots:
++    """The session's MIHR records (MN1): records how run_live closes them."""
++    def __init__(self, *args, **kwargs): pass
++    def begin(self, codes): return {}
++    def published(self, *args, **kwargs): pass
++    def abandon(self, handles): note('snapshots abandoned')
++    def close(self, timeout=None):
++        seen['close_timeout'] = timeout
++        seen['stop_bound'] = watcher.WATCHER_STOP_TIMEOUT_SECONDS
++        note('snapshots closed')
++
++def startup_geometry(repo, root, codes):
++    if phase == 'stopped-then-unrelated':
++        raise RuntimeError('Managed outputs changed while preparing the startup geometry')
++    return {}, {'en': set()}, ()
++
+ def shutdown_baselines(due, *, clean):
+     seen['clean'] = clean
+     return []
+@@ -360,7 +403,10 @@
+ warm_start.matches = lambda *args, **kwargs: False
+ watcher.prepare_actual = prepare
+ watcher.is_english_preparation = lambda report, codes: True
+-watcher.startup_geometry = lambda repo, root, codes: ({}, {'en': set()}, ())
++watcher.startup_geometry = startup_geometry
++watcher.LiveSnapshots = Snapshots
++watcher.MihrRepository = lambda *args, **kwargs: None
++watcher.bootstrap_startup_environments = lambda *args, **kwargs: note('environments bootstrapped')
+ watcher.publish_geometry = lambda root, *geometry: None
+ watcher.verified_search_seed = lambda config, code: True
+ watcher.render_settled = lambda config, code: True
+@@ -372,7 +418,8 @@
+ record = SimpleNamespace(is_translated=False)
+ config = SimpleNamespace(
+     builder=HTML_BUILDER_NAME, translation=SimpleNamespace(no_touch_rst=True),
+-    server=SimpleNamespace(extra_serve_opts=[]), environment_git=False, environment_git_authoritative=False,
++    server=SimpleNamespace(extra_serve_opts=[]), environment_git=phase in MIHR_PHASES,
++    environment_git_authoritative=False, path_for_private_git_livehtml=workdir / 'mihr', project_root=workdir,
+     language_codes=['en'], build_root=workdir / 'build', for_language=lambda code: record,
+     publish_client_documents=lambda: None)
+ launcher = SimpleNamespace(
+@@ -495,6 +542,47 @@
+     assert {'events closed', 'invalidate_warm'} <= set(seen['events'])
+ 
+ 
++def test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop(tmp_path):
++    """Review S2(a): a stopped child counts only for its own step; a later step's failure propagates."""
++    seen, process = _session(tmp_path, 'stopped-then-unrelated', 'SIGTERM')
++    assert process.returncode == 0, process.stderr   # the harness reports what run_live raised
++    assert seen['child_status'] < 0 and seen['raised'] == 'RuntimeError' and 'status' not in seen
++    assert 'ended by the stop request' not in process.stderr and seen['restored']
++
++
++def test_a_child_crashing_by_a_signal_without_a_stop_request_fails_the_session(tmp_path):
++    """Review MS2a: a negative status is the stop's only when the stop was requested."""
++    seen, process = _session(tmp_path, 'crashed-child', 'SIGTERM')
++    assert process.returncode == 0, process.stderr
++    assert seen['child_status'] == -signal.SIGKILL and seen['raised'] == 'RuntimeError' and 'status' not in seen
++    assert 'ended by the stop request' not in process.stderr and 'signalled' not in seen['events']
++
++
++def test_a_child_failing_by_itself_after_the_stop_request_fails_the_session(tmp_path):
++    """Review MS2b: after a stop request, only a child the stop ended (negative status) is the stop's outcome."""
++    seen, process = _session(tmp_path, 'failed-child-after-stop', 'SIGTERM')
++    assert process.returncode == 0, process.stderr
++    assert 'signalled' in seen['events'] and seen['child_status'] == 3
++    assert seen['raised'] == 'RuntimeError' and 'status' not in seen
++    assert 'ended by the stop request' not in process.stderr
++
++
++def test_a_stopped_session_bounds_the_close_of_its_mihr_records(tmp_path):
++    """Review MN1: run_live passes WATCHER_STOP_TIMEOUT_SECONDS to LiveSnapshots.close once a stop was requested."""
++    seen, process = _session(tmp_path, 'mihr-stop', 'SIGTERM')
++    assert process.returncode == 0, process.stderr
++    assert seen['status'] == 0 and 'snapshots closed' in seen['events']
++    assert seen['close_timeout'] == seen['stop_bound'] == 5
++
++
++def test_negative_control_a_session_ending_without_a_stop_closes_its_records_unbounded(tmp_path):
++    """The control for MN1: without a stop request the close keeps waiting for every record, as before F1."""
++    seen, process = _session(tmp_path, 'mihr-no-stop', 'SIGTERM')
++    assert process.returncode == 0, process.stderr
++    assert seen['status'] == 0 and 'signalled' not in seen['events'] and 'snapshots closed' in seen['events']
++    assert seen['close_timeout'] is None
++
++
+ def test_negative_control_the_default_sigint_handler_cuts_the_batch(tmp_path):
+     seen, process = _session(tmp_path, 'batch', 'SIGINT', mode='default')
+     assert process.returncode == 0, process.stderr
+--- r83/tools/livehtml/shutdown_signals.py
++++ r84/tools/livehtml/shutdown_signals.py
+@@ -1,8 +1,10 @@
+ """SIGINT and SIGTERM as a LiveHTML session's stop request (F1).
+ 
+ The handler only records the signal and sets one ``threading.Event``; ``run_live`` leaves through its own
+-clean-exit path at its own safe points. Moved unchanged out of ``livehtml.watcher`` (independent review B2,
+-architecture-technique-guidelines §11, §13: no new concept in the oversized coordinator module).
++clean-exit path at its own safe points. Moved out of ``livehtml.watcher`` (independent review B2,
++architecture-technique-guidelines §11, §13: no new concept in the oversized coordinator module), then changed by the
++review's S1 (first signal decided before it is recorded) and N3 (project prefixes computed at import); round 84 adds
++``session_step`` and ``raised_through`` (review S2(a): which failure is the stop's outcome).
+ """
+ from __future__ import annotations
+ 
+@@ -12,9 +14,9 @@
+ import signal
+ import threading
+ from collections import Counter
+-from collections.abc import Callable, Iterator
++from collections.abc import Callable, Iterable, Iterator
+ from pathlib import Path
+-from types import FrameType
++from types import CodeType, FrameType
+ 
+ _logger = logging.getLogger(__name__)
+ # This project's code, as frames name it (as imported, and resolved): computed once, never inside the handler (N3).
+@@ -98,6 +100,32 @@
+             signal.signal(signum, signal.SIG_DFL if handler is None else handler)
+ 
+ 
++def session_step(frame: FrameType | None, session: CodeType) -> FrameType | None:
++    """The step *frame* belongs to: the call made directly by the running *session* function on this thread.
++
++    :param frame: Where to start, usually the current frame.
++    :param session: The session function's code object (``run_live``'s).
++    :returns: That call's frame, or None when this thread is not inside *session* (a worker thread) or *frame* is
++        *session*'s own.
++    """
++    while frame is not None and frame.f_back is not None:
++        if frame.f_back.f_code is session:
++            return frame
++        frame = frame.f_back
++    return None
++
++
++def raised_through(exc: BaseException, frames: Iterable[FrameType]) -> bool:
++    """Whether *exc* left through one of *frames*: it was raised in that call or below it."""
++    candidates = tuple(frames)
++    tb = exc.__traceback__
++    while tb is not None:
++        if any(tb.tb_frame is frame for frame in candidates):
++            return True
++        tb = tb.tb_next
++    return False
++
++
+ def signal_tally(received: list[int]) -> str:
+     """``SIGINT x2, SIGTERM x1``: each signal name with its count, in order of first arrival."""
+     return ', '.join(f'{signal.Signals(signum).name} x{count}' for signum, count in Counter(received).items())
+--- r83/tools/livehtml/source_snapshots.py
++++ r84/tools/livehtml/source_snapshots.py
+@@ -336,11 +336,16 @@
+         not yet started are cancelled and ``RuntimeError`` is raised: recovery
+         is that of a killed session (the published ref still names the older
+         generation; the next process removes the orphaned index copies,
+-        ``MihrRepository`` index sweep). The record already running finishes
+-        on its own thread, bounded by its Git command (``GIT_TIMEOUT_SECONDS``);
+-        the interpreter's exit waits for that one only, not for the queue.
++        ``MihrRepository`` index sweep). A record already running is not
++        stopped: it finishes on its own thread (its snapshot commit, about five
++        Git commands, then its publication, then a repack under the
++        repository's blocking lock), each Git command bounded by
++        ``GIT_TIMEOUT_SECONDS``; the interpreter's exit joins that one record
++        only, not the queue. The bound covers the records, not the compaction
++        that follows them when they finish in time.
+ 
+-        :raises RuntimeError: with *timeout*, a record still unfinished then.
++        :raises RuntimeError: with *timeout*, a record still unfinished then;
++            the caller's session then exits non-zero.
+         """
+         if timeout is None:
+             self.capture.shutdown(wait=True)
+--- r83/tools/livehtml/watcher.py
++++ r84/tools/livehtml/watcher.py
+@@ -8,6 +8,7 @@
+ import contextlib
+ from concurrent.futures import ThreadPoolExecutor
+ import importlib.util
++import inspect
+ import json
+ import logging
+ import os
+@@ -16,6 +17,7 @@
+ import time
+ from functools import partial
+ from pathlib import Path
++from types import FrameType
+ from dataclasses import dataclass, field
+ from enum import StrEnum
+ from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
+@@ -56,7 +58,7 @@
+ from translations.compiler_receipt import SOURCE_SUFFIXES
+ from translations.sphinx_ui import RENDER_TAGS
+ from livehtml.reload_response import touch_reload_markers
+-from livehtml.shutdown_signals import STOPPED_STEP_MESSAGE, shutdown_requests
++from livehtml.shutdown_signals import STOPPED_STEP_MESSAGE, raised_through, session_step, shutdown_requests
+ from livehtml.source_inventory import RECORD_VERSION, SourceInventory
+ 
+ # A stdlib logger: the watcher runs in the launcher process, never inside Sphinx (check i, LR-1).
+@@ -1427,14 +1429,18 @@
+             descriptors = (descriptor, socket_dir.owner)
+             endpoint = str(socket_dir.path / SERVING_SOCKET_NAME)
+         # A child still running when the stop is requested is stopped; its step fails and is not acknowledged.
+-        # Children ended by a signal once the stop was requested (F1, review S2): a step that fails only because
+-        # of them is the stop's expected outcome; any other failure after a stop request is not.
+-        stopped_children: list[int] = []
++        # The steps whose child was ended by a signal once the stop was requested (F1, review S2): only a failure
++        # that leaves through such a step is the stop's expected outcome (S2(a): not a later failure elsewhere, nor
++        # one of a worker thread's children); any other failure after a stop request is not.
++        session = inspect.currentframe().f_code
++        stopped_steps: list[FrameType] = []
+ 
+         def run_child(*args, **kwargs) -> int:
+             status = launcher.run(*args, pass_fds=descriptors, stop=stop_requested, **kwargs)
+             if status < 0 and stop_requested.is_set():
+-                stopped_children.append(status)
++                step = session_step(inspect.currentframe(), session)
++                if step is not None:
++                    stopped_steps.append(step)
+             return status
+         control=root/CONTROL
+         if control.is_symlink(): raise ValueError('Linked control directory')
+@@ -1699,7 +1705,9 @@
+             # Only from stop_at_safe_point: the handlers never raise.
+             clean_exit = not interrupted_batch
+         except Exception as exc:
+-            if not stopped_children:
++            is_stop_outcome = raised_through(exc, stopped_steps)
++            stopped_steps.clear()   # the frames are not kept past the decision
++            if not is_stop_outcome:
+                 # Not an outcome of the stop (with or without a stop request): it propagates unchanged, after
+                 # the cleanup below, and the launcher exits non-zero with its full traceback.
+                 raise
+@@ -1716,7 +1724,8 @@
+                                                     startup=renders.startup_search)
+                 if snapshots is not None:
+                     snapshots.abandon(startup_snapshots)  # startup never became visible
+-                    # Bounded once a signal asked for the stop (review N1): WATCHER_STOP_TIMEOUT_SECONDS.
++                    # Bounded once a signal asked for the stop (review N1): WATCHER_STOP_TIMEOUT_SECONDS; when a
++                    # record is still unfinished then, its RuntimeError ends the session non-zero.
+                     snapshots.close(timeout=WATCHER_STOP_TIMEOUT_SECONDS if stop_requested.is_set() else None)
+             finally:
+                 try:

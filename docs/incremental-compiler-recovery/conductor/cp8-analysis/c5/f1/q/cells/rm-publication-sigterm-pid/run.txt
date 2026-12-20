@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+13:04  up 8 days,  2:31, 7 users, load averages: 3.22 3.05 3.93
+{"phase": "publication", "action": "sigterm-pid", "evidence": "log: render acknowledged; Find/serving publication follows", "latency_seconds": 0.834, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+exit 0

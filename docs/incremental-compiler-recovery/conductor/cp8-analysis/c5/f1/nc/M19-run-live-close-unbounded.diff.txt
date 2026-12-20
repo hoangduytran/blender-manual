@@ -1,0 +1,12 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py	2026-12-20 14:32:10
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py	2026-12-20 14:43:29
+@@ -1726,7 +1726,7 @@
+                     snapshots.abandon(startup_snapshots)  # startup never became visible
+                     # Bounded once a signal asked for the stop (review N1): WATCHER_STOP_TIMEOUT_SECONDS; when a
+                     # record is still unfinished then, its RuntimeError ends the session non-zero.
+-                    snapshots.close(timeout=WATCHER_STOP_TIMEOUT_SECONDS if stop_requested.is_set() else None)
++                    snapshots.close()
+             finally:
+                 try:
+                     invalidate_warm()

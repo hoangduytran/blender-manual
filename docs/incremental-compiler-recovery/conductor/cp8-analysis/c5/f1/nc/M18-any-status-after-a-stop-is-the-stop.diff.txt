@@ -1,0 +1,12 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py	2026-12-20 14:32:10
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py	2026-12-20 14:43:15
+@@ -1437,7 +1437,7 @@
+ 
+         def run_child(*args, **kwargs) -> int:
+             status = launcher.run(*args, pass_fds=descriptors, stop=stop_requested, **kwargs)
+-            if status < 0 and stop_requested.is_set():
++            if stop_requested.is_set():
+                 step = session_step(inspect.currentframe(), session)
+                 if step is not None:
+                     stopped_steps.append(step)

@@ -1,0 +1,119 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION:
+      po_stat.mtime_ns: 1797774573455534537 -> 1797774582920033253
+      po_stat.size: 19621618 -> 19621626
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 63405 -> 63536
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup resources {"generated_static": {"en": {"files": 8, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "fr": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "vi": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}}, "languages": ["en", "vi", "fr"], "manual_html_written": 0, "manual_rst_read": 0, "per_language": {"en": {"direct_common": 224, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "fr": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "vi": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}}, "producer": "en", "seconds": 0.026, "shared": {"_images": {"copied": 0, "files": 184, "removed": 0, "reused": 184}, "_static": {"copied": 0, "files": 40, "removed": 0, "reused": 40}}, "sphinx_build_calls": 0, "sphinx_invocations": 0}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/en -j auto -D language=en -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+loading translations [en]... locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+done
+Adding copy buttons to code blocks...
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+loading pickled environment... The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+building [html]: targets for 0 source files that are out of date
+updating environment: locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/../../build/tests/.i18n_shards/locale/en/LC_MESSAGES does not exist
+locale_dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/../locale/en/LC_MESSAGES does not exist
+0 added, 0 changed, 0 removed
+
+looking for now-outdated files... none found
+no targets are out of date.
+preparing documents... done
+copying assets... 
+STAGE5D: zero native static copies
+copying extra files... 
+copying extra files: done
+copying assets: done
+generating indices... genindex done
+writing additional pages... 404 search opensearch STAGE5D: reuse generated OpenSearch XML
+done
+STAGE5D: zero native image copies
+dumping search index in English (code: en)... done
+dumping object inventory... done
+[search_index_builder] wrote 3938 records → /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/en/searchindex.pkl.gz
+STAGE5D: prepared resource metadata unchanged
+build succeeded.
+
+The HTML pages are in build/tests/en.
+STAGE6 render acknowledged en
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/translations/smart_mo_compile.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.build_config.ca09a9446195.json --language=vi
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/translations/smart_mo_compile.py", line 2165, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/translations/smart_mo_compile.py", line 1576, in main
+    return _main_shard(config_record)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/translations/smart_mo_compile.py", line 1933, in _main_shard
+    return _shard_locked_body(replace(config_record))
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/translations/smart_mo_compile.py", line 1974, in _shard_locked_body
+    status = _shard_locked_body_impl(config_record, cache)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/translations/smart_mo_compile.py", line 2130, in _shard_locked_body_impl
+    catalog = load_po(str(config_record.po_path))
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/sphinx_intl/catalog.py", line 112, in load_po
+    charset = _read_po_charset(filename)
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/sphinx_intl/catalog.py", line 97, in _read_po_charset
+    header_catalogue = pofile.read_po(
+        header_stream,
+        charset=default,
+    )
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/babel/messages/pofile.py", line 438, in read_po
+    parser.parse(fileobj)
+    ~~~~~~~~~~~~^^^^^^^^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/babel/messages/pofile.py", line 365, in parse
+    self._finish_current_message()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/babel/messages/pofile.py", line 241, in _finish_current_message
+    self._add_message()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/babel/messages/pofile.py", line 228, in _add_message
+    self.catalog[msgid] = message
+    ~~~~~~~~~~~~^^^^^^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/babel/messages/catalog.py", line 940, in __setitem__
+    self.mime_headers = message_from_string(message.string).items()
+    ^^^^^^^^^^^^^^^^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/babel/messages/catalog.py", line 756, in _set_mime_headers
+    self.revision_date = _parse_datetime_header(value)
+                         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/babel/messages/catalog.py", line 253, in _parse_datetime_header
+    dt = datetime.datetime.strptime(match.group('datetime'), '%Y-%m-%d %H:%M')
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/_strptime.py", line 815, in _strptime_datetime_datetime
+    tt, fraction, gmtoff_fraction = _strptime(data_string, format)
+                                    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/_strptime.py", line 555, in _strptime
+    raise ValueError("time data %r does not match format %r" %
+                     (data_string, format))
+ValueError: time data 'F1Q1797774576Z' does not match format '%Y-%m-%d %H:%M'
+MIHR repository observed en 14a2349df534 created=False; not published (render failed)
+MIHR repository observed fr 56ec31d06f13 created=False; not published (render failed)
+MIHR repository observed vi b48576736a9d created=False; not published (render failed)
+managed live: MO compilation failed: vi

@@ -1,0 +1,52 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION fingerprint: unchanged
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 55277 -> 55341
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup verified; build stages skipped
+LiveHTML environment Git reused en 50e2a5e11b05e72078651860d81656ca5d425f7a (0 bytes, 28.8 ms) work {"lock_wait_ms": 0.1}
+LiveHTML environment Git reused vi 5e07a85c6a5a82fc9e9e70a5b948a0154e29795d (0 bytes, 42.8 ms, completed pin) work {"lock_wait_ms": 0.1}
+LiveHTML environment Git reused fr e7ff7c70fe45a6b277fc80a45757bb20a5287d12 (0 bytes, 49.2 ms, completed pin) work {"lock_wait_ms": 0.1}
+MIHR durable acknowledgement en dba0ae7a0f71 created=False visible_to_durable_ms=88.9 capture_to_durable_ms=444.2
+[01mRunning Sphinx v9.1.0[39;49;00m
+[01mloading translations [vi]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mThe configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+STAGE6 opted-in fast translation path ready
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm-base/tools/serve_docs.py --build-config=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm-base/build/tests/.build_config.ca09a9446195.json --no-search-html-rebuild --stage6-external-watch --serving-socket /tmp/manual-view-x9a_0sgs/control --serving-owner 91414 &
+[01mRunning Sphinx v9.1.0[39;49;00m
+127.0.0.1 - - [20/Dec/2026 12:06:50] "GET /vi/index.html HTTP/1.1" 200 -
+[01mloading translations [fr]... [39;49;00mdone
+Converting `source_suffix = ['.rst']` to `source_suffix = {'.rst': 'restructuredtext'}`.
+[01mloading pickled environment... [39;49;00mMIHR durable acknowledgement fr 944003921cff created=False visible_to_durable_ms=1826.4 capture_to_durable_ms=2181.7
+MIHR durable acknowledgement vi e305ebdc6089 created=False visible_to_durable_ms=1829.5 capture_to_durable_ms=2184.8
+The configuration has changed (4 options: 'html_css_files', 'html_js_files', 'html_static_path', 'pygments_dark_style')
+done
+STAGE6 counters {"batches": 0, "resource_calls": 0, "document_calls": 0, "failed_batches": 0}

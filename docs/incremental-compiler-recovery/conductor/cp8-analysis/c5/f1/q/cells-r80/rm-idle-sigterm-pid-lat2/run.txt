@@ -1,0 +1,6 @@
+mode=measure limit=2.5
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/tools/f1q.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/rm-idle-sigterm-pid-lat2 idle sigterm-pid
+12:06  up 8 days,  1:33, 7 users, load averages: 2.01 2.33 3.14
+{"phase": "idle", "action": "sigterm-pid", "evidence": "idle 2 s after ready", "latency_seconds": 1.202, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+exit 0
+12:06  up 8 days,  1:33, 7 users, load averages: 1.93 2.30 3.12

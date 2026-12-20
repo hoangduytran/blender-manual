@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+13:05  up 8 days,  2:32, 7 users, load averages: 3.73 3.26 3.95
+{"phase": "maintenance", "action": "sigint-group", "evidence": "log: STAGE6 batch complete; after-batch upkeep (environment Git compaction, priming)", "latency_seconds": 0.621, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+exit 0

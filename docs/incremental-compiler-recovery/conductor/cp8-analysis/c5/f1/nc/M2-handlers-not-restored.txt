@@ -1,0 +1,288 @@
+bringing up nodes...
+bringing up nodes...
+
+..F..F.FFFFFFFFFF.FF..F....F......................                       [100%]
+=================================== FAILURES ===================================
+_ test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back[signals0] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+signals = ('SIGINT',)
+
+    @pytest.mark.parametrize('signals', [('SIGINT',), ('SIGTERM',), ('SIGINT', 'SIGINT', 'SIGTERM')])
+    def test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back(signals):
+        process = _python(_REQUESTS, *signals)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr
+>       assert _report(process) == {'installed': True, 'set': True, 'received': list(signals), 'restored': True,
+                                    'restored_after_error': True, 'default_restored': True}
+E       AssertionError: assert {'installed':...': False, ...} == {'installed':...d': True, ...}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Differing items:
+E         {'restored': False} != {'restored': True}
+E         {'default_restored': False} != {'default_restored': True}
+E         {'restored_after_error': False} != {'restored_after_error': True}
+E         Use -v to get more diff
+
+tests/livehtml/test_shutdown_signals.py:98: AssertionError
+_ test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back[signals1] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+signals = ('SIGTERM',)
+
+    @pytest.mark.parametrize('signals', [('SIGINT',), ('SIGTERM',), ('SIGINT', 'SIGINT', 'SIGTERM')])
+    def test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back(signals):
+        process = _python(_REQUESTS, *signals)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr
+>       assert _report(process) == {'installed': True, 'set': True, 'received': list(signals), 'restored': True,
+                                    'restored_after_error': True, 'default_restored': True}
+E       AssertionError: assert {'installed':...': False, ...} == {'installed':...d': True, ...}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Differing items:
+E         {'restored': False} != {'restored': True}
+E         {'default_restored': False} != {'default_restored': True}
+E         {'restored_after_error': False} != {'restored_after_error': True}
+E         Use -v to get more diff
+
+tests/livehtml/test_shutdown_signals.py:98: AssertionError
+_ test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back[signals2] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+signals = ('SIGINT', 'SIGINT', 'SIGTERM')
+
+    @pytest.mark.parametrize('signals', [('SIGINT',), ('SIGTERM',), ('SIGINT', 'SIGINT', 'SIGTERM')])
+    def test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back(signals):
+        process = _python(_REQUESTS, *signals)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr
+>       assert _report(process) == {'installed': True, 'set': True, 'received': list(signals), 'restored': True,
+                                    'restored_after_error': True, 'default_restored': True}
+E       AssertionError: assert {'installed':...': False, ...} == {'installed':...d': True, ...}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Differing items:
+E         {'restored': False} != {'restored': True}
+E         {'default_restored': False} != {'default_restored': True}
+E         {'restored_after_error': False} != {'restored_after_error': True}
+E         Use -v to get more diff
+
+tests/livehtml/test_shutdown_signals.py:98: AssertionError
+_ test_a_startup_step_failing_because_the_stop_stopped_its_child_is_the_stop_outcome _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw0/test_a_startup_step_failing_be0')
+
+    def test_a_startup_step_failing_because_the_stop_stopped_its_child_is_the_stop_outcome(tmp_path):
+        """Review S2: the expected outcome of a stop: WARNING with the traceback, status 0, work pending."""
+        seen, process = _session(tmp_path, 'stopped-step', 'SIGTERM')
+        assert process.returncode == 0, process.stderr
+>       assert seen['child_status'] < 0 and seen['status'] == 0 and 'raised' not in seen and seen['restored']
+E       AssertionError: assert (-15 < 0 and 0 == 0 and 'raised' not in {'phase': 'stopped-step', 'signal': 'SIGTERM', 'events': ['prepare started', 'signalled', 'events closed', 'invalidate_warm'], 'child_status': -15, ...} and False)
+
+tests/livehtml/test_shutdown_signals.py:531: AssertionError
+_______ test_a_signal_at_startup_leaves_at_the_next_safe_point[SIGTERM] ________
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw3/test_a_signal_at_startup_leave0')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_at_startup_leaves_at_the_next_safe_point(tmp_path, signame):
+        seen, process = _session(tmp_path, 'startup', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+>       assert seen['status'] == 0 and seen['restored']
+E       assert (0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:478: AssertionError
+________ test_a_signal_at_startup_leaves_at_the_next_safe_point[SIGINT] ________
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw2/test_a_signal_at_startup_leave0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_at_startup_leaves_at_the_next_safe_point(tmp_path, signame):
+        seen, process = _session(tmp_path, 'startup', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+>       assert seen['status'] == 0 and seen['restored']
+E       assert (0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:478: AssertionError
+_ test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGINT] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw1/test_a_signal_during_a_batch_l0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean(tmp_path, signame):
+        seen, process = _session(tmp_path, 'batch', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+>       assert seen['status'] == 0 and seen['restored']
+E       assert (0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:502: AssertionError
+_ test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw0/test_an_unrelated_failure_whil0')
+
+    def test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop(tmp_path):
+        """Review S2: a failure of its own propagates unchanged (non-zero exit, full traceback) after the cleanup."""
+        seen, process = _session(tmp_path, 'unrelated-failure', 'SIGTERM')
+        assert process.returncode == 0, process.stderr   # the harness reports what run_live raised
+>       assert seen['raised'] == 'RuntimeError' and 'status' not in seen and seen['restored']
+E       AssertionError: assert ('RuntimeError' == 'RuntimeError'
+E         
+E           RuntimeError and 'status' not in {'phase': 'unrelated-failure', 'signal': 'SIGTERM', 'events': ['prepare started', 'signalled', 'events closed', 'invalidate_warm'], 'clean': False, ...} and False)
+
+tests/livehtml/test_shutdown_signals.py:540: AssertionError
+_ test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGTERM] _
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw2/test_a_stuck_child_of_a_stoppe0')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed(tmp_path, signame):
+        seen, process = _session(tmp_path, 'child', signame)
+        assert process.returncode == 0, process.stderr
+        assert seen['child_status'] != 0 and 'batch failed' in seen['events']
+        assert 'batch acknowledged' not in seen['events']
+        assert seen['child_seconds'] < _GROUP_CHILD_STOP_BOUND_SECONDS
+>       assert seen['clean'] is False and seen['status'] == 0 and seen['restored']
+E       assert (False is False and 0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:515: AssertionError
+_ test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop __
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw0/test_a_failure_after_the_stopp0')
+
+    def test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop(tmp_path):
+        """Review S2(a): a stopped child counts only for its own step; a later step's failure propagates."""
+        seen, process = _session(tmp_path, 'stopped-then-unrelated', 'SIGTERM')
+        assert process.returncode == 0, process.stderr   # the harness reports what run_live raised
+        assert seen['child_status'] < 0 and seen['raised'] == 'RuntimeError' and 'status' not in seen
+>       assert 'ended by the stop request' not in process.stderr and seen['restored']
+E       AssertionError: assert ('ended by the stop request' not in 'INFO:liveht...s restored\n'
+E         
+E         'ended by the stop request' is contained here:
+E           s restored and False)
+
+tests/livehtml/test_shutdown_signals.py:550: AssertionError
+_ test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGTERM] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw1/test_a_signal_during_a_batch_l1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean(tmp_path, signame):
+        seen, process = _session(tmp_path, 'batch', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+>       assert seen['status'] == 0 and seen['restored']
+E       assert (0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:502: AssertionError
+_____ test_a_signal_just_before_the_server_spawn_starts_no_server[SIGINT] ______
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw2/test_a_signal_just_before_the_0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_just_before_the_server_spawn_starts_no_server(tmp_path, signame):
+        """Review S3/MR5: the safe point before the spawn; without it a server is started for a stopping session."""
+        seen, process = _session(tmp_path, 'spawn', signame)
+        assert process.returncode == 0, process.stderr
+>       assert seen['status'] == 0 and seen['restored'] and 'signalled' in seen['events']
+E       assert (0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:523: AssertionError
+_ test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGINT] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw1/test_a_stuck_child_of_a_stoppe0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed(tmp_path, signame):
+        seen, process = _session(tmp_path, 'child', signame)
+        assert process.returncode == 0, process.stderr
+        assert seen['child_status'] != 0 and 'batch failed' in seen['events']
+        assert 'batch acknowledged' not in seen['events']
+        assert seen['child_seconds'] < _GROUP_CHILD_STOP_BOUND_SECONDS
+>       assert seen['clean'] is False and seen['status'] == 0 and seen['restored']
+E       assert (False is False and 0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:515: AssertionError
+_____ test_a_signal_just_before_the_server_spawn_starts_no_server[SIGTERM] _____
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw2/test_a_signal_just_before_the_1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_just_before_the_server_spawn_starts_no_server(tmp_path, signame):
+        """Review S3/MR5: the safe point before the spawn; without it a server is started for a stopping session."""
+        seen, process = _session(tmp_path, 'spawn', signame)
+        assert process.returncode == 0, process.stderr
+>       assert seen['status'] == 0 and seen['restored'] and 'signalled' in seen['events']
+E       assert (0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:523: AssertionError
+____ test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGINT] ____
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw3/test_a_signal_while_idle_is_a_0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server(tmp_path, signame):
+        seen, process = _session(tmp_path, 'idle', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+>       assert seen['status'] == 0 and seen['restored'] and seen['clean'] is True
+E       assert (0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:490: AssertionError
+___ test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGTERM] ____
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4320/popen-gw3/test_a_signal_while_idle_is_a_1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server(tmp_path, signame):
+        seen, process = _session(tmp_path, 'idle', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+>       assert seen['status'] == 0 and seen['restored'] and seen['clean'] is True
+E       assert (0 == 0 and False)
+
+tests/livehtml/test_shutdown_signals.py:490: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back[signals0]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back[signals1]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_shutdown_signal_only_requests_the_stop_and_the_previous_handlers_come_back[signals2]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_startup_step_failing_because_the_stop_stopped_its_child_is_the_stop_outcome
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_at_startup_leaves_at_the_next_safe_point[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_at_startup_leaves_at_the_next_safe_point[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_just_before_the_server_spawn_starts_no_server[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_just_before_the_server_spawn_starts_no_server[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGTERM]
+16 failed, 34 passed in 12.30s

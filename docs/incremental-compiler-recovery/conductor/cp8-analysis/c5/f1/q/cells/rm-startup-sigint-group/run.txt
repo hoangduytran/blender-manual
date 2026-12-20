@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+13:47  up 8 days,  3:15, 7 users, load averages: 7.29 6.95 6.15
+{"phase": "startup", "action": "sigint-group", "evidence": "log: STAGE6 startup", "latency_seconds": 0.507, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+exit 0

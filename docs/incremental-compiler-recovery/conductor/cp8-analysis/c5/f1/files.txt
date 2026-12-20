@@ -1,0 +1,8 @@
+M	tests/livehtml/test_live_session_ownership.py
+A	tests/livehtml/test_shutdown_signals.py
+M	tests/livehtml/test_source_snapshots.py
+M	tests/translations/test_render_acknowledgement_native.py
+M	tools/launcher.py
+A	tools/livehtml/shutdown_signals.py
+M	tools/livehtml/source_snapshots.py
+M	tools/livehtml/watcher.py

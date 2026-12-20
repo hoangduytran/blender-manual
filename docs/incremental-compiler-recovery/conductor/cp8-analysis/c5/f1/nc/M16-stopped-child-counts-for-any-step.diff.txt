@@ -1,0 +1,12 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py	2026-12-20 14:32:10
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py	2026-12-20 14:42:50
+@@ -1705,7 +1705,7 @@
+             # Only from stop_at_safe_point: the handlers never raise.
+             clean_exit = not interrupted_batch
+         except Exception as exc:
+-            is_stop_outcome = raised_through(exc, stopped_steps)
++            is_stop_outcome = bool(stopped_steps)
+             stopped_steps.clear()   # the frames are not kept past the decision
+             if not is_stop_outcome:
+                 # Not an outcome of the stop (with or without a stop request): it propagates unchanged, after

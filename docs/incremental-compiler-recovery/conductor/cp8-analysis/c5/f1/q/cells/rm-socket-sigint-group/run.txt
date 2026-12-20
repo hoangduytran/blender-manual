@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+12:56  up 8 days,  2:23, 7 users, load averages: 2.76 3.70 4.73
+{"phase": "socket", "action": "sigint-group", "evidence": "log: serve_docs spawned; READY loop (serving_call) running", "latency_seconds": 0.131, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+exit 0

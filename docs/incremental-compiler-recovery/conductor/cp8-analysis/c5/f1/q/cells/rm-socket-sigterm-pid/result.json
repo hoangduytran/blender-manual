@@ -1,0 +1,87 @@
+{
+ "tree": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm",
+ "phase": "socket",
+ "action": "sigterm-pid",
+ "unsynchronized": false,
+ "evidence": "log: serve_docs spawned; READY loop (serving_call) running",
+ "descendants_at_signal": [
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B tools/launcher.py liveall --build-root build/tests --langs en,vi,fr --j",
+  "git --git-dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/private-rm/rm-7f1acb30de261f52/mihr.git --work-tree /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm -c core",
+  "git --git-dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/private-rm/rm-7f1acb30de261f52/mihr.git --work-tree /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm -c core",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/tra",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python -B /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/tra",
+  "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/serve_"
+ ],
+ "session_socket_folders": [
+  "/tmp/manual-view-cazk4__8"
+ ],
+ "load_at_signal": [
+  2.65,
+  3.65,
+  4.7
+ ],
+ "forced": false,
+ "latency_seconds": 0.617,
+ "exit_status": 0,
+ "survivors_after_10s": [],
+ "clean_after_stop": {
+  "session_lock_free": true,
+  "build_lock_free": true,
+  "server_port_closed": true,
+  "server_process_gone": true,
+  "control_folder_left": false,
+  "socket_folders_left": [],
+  "pid_files": []
+ },
+ "log_1": {
+  "sock_finalizer": 0,
+  "traceback": 0,
+  "keyboard_interrupt": 0,
+  "fatal_python": 0,
+  "broken_pipe": 0,
+  "stop_requested": 1,
+  "stopped_step": 0,
+  "failed_batch": 0,
+  "exception_ignored": 0,
+  "repeated_warning": 0
+ },
+ "stop_tally": [
+  "SIGTERM x1"
+ ],
+ "after_stop": {
+  "pending": false,
+  "rendered": 4578,
+  "compiled": 4578
+ },
+ "restart_ready": true,
+ "after_restart": {
+  "pending": false,
+  "rendered": 4578,
+  "compiled": 4578
+ },
+ "session_socket_folders_after_restart": [],
+ "log_2": {
+  "sock_finalizer": 0,
+  "traceback": 0,
+  "keyboard_interrupt": 0,
+  "fatal_python": 0,
+  "broken_pipe": 0,
+  "stop_requested": 0,
+  "stopped_step": 0,
+  "failed_batch": 0,
+  "exception_ignored": 0,
+  "repeated_warning": 0
+ },
+ "restart_exit_status": 0,
+ "clean_after_restart_stop": {
+  "session_lock_free": true,
+  "build_lock_free": true,
+  "server_port_closed": true,
+  "server_process_gone": true,
+  "control_folder_left": false,
+  "socket_folders_left": [],
+  "pid_files": []
+ },
+ "catalogue_restored": true,
+ "completed": true
+}

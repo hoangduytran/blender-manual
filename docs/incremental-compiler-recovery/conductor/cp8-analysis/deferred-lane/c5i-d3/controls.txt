@@ -1,0 +1,7 @@
+## M1b baseline clause removed, message clause kept
+1
+FAILED tests/translations/test_po_io.py::test_a_stale_change_to_another_record_is_refused
+1 failed, 14 passed in 0.50s
+## M1 message clause -> False, baseline kept
+FAILED tests/translations/test_po_io.py::test_a_stale_change_is_refused_when_its_generation_bytes_come_back
+1 failed, 14 passed in 0.44s

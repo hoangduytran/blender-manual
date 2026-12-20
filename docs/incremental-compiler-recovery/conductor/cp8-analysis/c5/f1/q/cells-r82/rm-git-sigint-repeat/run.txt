@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+13:06  up 8 days,  2:33, 7 users, load averages: 5.26 3.62 4.05
+{"phase": "git", "action": "sigint-repeat", "evidence": "child: git --git-dir /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/cells/private-rm/rm-7f1acb30de261f52/mihr.git -c core.fsync=all -c core.fsyncMethod=fsy", "latency_seconds": 5.817, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+exit 0

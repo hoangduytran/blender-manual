@@ -1,0 +1,19 @@
+CP8 C6-c: harness index wording (retire with the importing test; full rehearsal purpose). Documentation only.
+
+tests/conductor/README.md marked marker_probe.py and manual_warm_benchmark.py
+"never retire", which contradicted the index's own line that retirement goes
+through the code-retirement skill. The real constraint is the collected test
+that imports each one: they now read "retire only together with that test
+(code-retirement §4)". The purpose of conductor/upgrade_rollback_rehearsal.sh
+stopped mid-sentence; it now gives the docstring's whole first sentence, and
+the Purpose column is defined as the first sentence.
+
+Introduced: none
+Superseded: the "never retire" wording of two rows; the truncated rehearsal purpose
+Removed: those phrases
+Remains, and why: the index and its importer lists, unchanged (cited evidence)
+Temporary or experimental code remaining: none
+Permanent behavioural coverage preserved: yes (no code or test changed)
+Unnecessary complexity or duplication: none
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

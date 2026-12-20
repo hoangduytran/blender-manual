@@ -1,0 +1,53 @@
+bringing up nodes...
+bringing up nodes...
+
+...............F..F.......F.......................                       [100%]
+=================================== FAILURES ===================================
+_ test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop _
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4358/popen-gw2/test_an_unrelated_failure_whil0')
+
+    def test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop(tmp_path):
+        """Review S2: a failure of its own propagates unchanged (non-zero exit, full traceback) after the cleanup."""
+        seen, process = _session(tmp_path, 'unrelated-failure', 'SIGTERM')
+        assert process.returncode == 0, process.stderr   # the harness reports what run_live raised
+>       assert seen['raised'] == 'RuntimeError' and 'status' not in seen and seen['restored']
+               ^^^^^^^^^^^^^^
+E       KeyError: 'raised'
+
+tests/livehtml/test_shutdown_signals.py:540: KeyError
+_ test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop __
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4358/popen-gw2/test_a_failure_after_the_stopp0')
+
+    def test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop(tmp_path):
+        """Review S2(a): a stopped child counts only for its own step; a later step's failure propagates."""
+        seen, process = _session(tmp_path, 'stopped-then-unrelated', 'SIGTERM')
+        assert process.returncode == 0, process.stderr   # the harness reports what run_live raised
+>       assert seen['child_status'] < 0 and seen['raised'] == 'RuntimeError' and 'status' not in seen
+                                            ^^^^^^^^^^^^^^
+E       KeyError: 'raised'
+
+tests/livehtml/test_shutdown_signals.py:549: KeyError
+___ test_a_child_failing_by_itself_after_the_stop_request_fails_the_session ____
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4358/popen-gw0/test_a_child_failing_by_itself0')
+
+    def test_a_child_failing_by_itself_after_the_stop_request_fails_the_session(tmp_path):
+        """Review MS2b: after a stop request, only a child the stop ended (negative status) is the stop's outcome."""
+        seen, process = _session(tmp_path, 'failed-child-after-stop', 'SIGTERM')
+        assert process.returncode == 0, process.stderr
+        assert 'signalled' in seen['events'] and seen['child_status'] == 3
+>       assert seen['raised'] == 'RuntimeError' and 'status' not in seen
+               ^^^^^^^^^^^^^^
+E       KeyError: 'raised'
+
+tests/livehtml/test_shutdown_signals.py:566: KeyError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_child_failing_by_itself_after_the_stop_request_fails_the_session
+3 failed, 47 passed in 13.30s

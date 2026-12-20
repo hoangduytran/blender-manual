@@ -1,0 +1,59 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION:
+      po_stat.mtime_ns: 1797772000297210919 -> 1797772010181626050
+      po_stat.size: 19621633 -> 19621618
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 63265 -> 62050
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup resources {"generated_static": {"en": {"files": 8, "generated_writes": 0, "initializations": 1, "physical_paths_skipped": 40, "reference": {"available": false}, "worker": {"configuration": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/conf.py", "html_use_opensearch": "https://docs.blender.org/manual/en/latest", "manual_html_written": 0, "manual_rst_read": 0, "sphinx_build_calls": 0, "sphinx_version": "9.1.0", "theme": "furo"}}, "fr": {"files": 9, "generated_writes": 0, "initializations": 1, "physical_paths_skipped": 40, "reference": {"available": false}, "worker": {"configuration": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/conf.py", "html_use_opensearch": "https://docs.blender.org/manual/fr/latest", "manual_html_written": 0, "manual_rst_read": 0, "sphinx_build_calls": 0, "sphinx_version": "9.1.0", "theme": "furo"}}, "vi": {"files": 9, "generated_writes": 0, "initializations": 1, "physical_paths_skipped": 40, "reference": {"available": false}, "worker": {"configuration": "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual/conf.py", "html_use_opensearch": "https://docs.blender.org/manual/vi/latest", "manual_html_written": 0, "manual_rst_read": 0, "sphinx_build_calls": 0, "sphinx_version": "9.1.0", "theme": "furo"}}}, "languages": ["en", "vi", "fr"], "manual_html_written": 0, "manual_rst_read": 0, "per_language": {"en": {"direct_common": 224, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "fr": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "vi": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}}, "producer": "en", "seconds": 1.607, "shared": {"_images": {"copied": 0, "files": 184, "removed": 0, "reused": 184}, "_static": {"copied": 0, "files": 40, "removed": 0, "reused": 40}}, "sphinx_build_calls": 0, "sphinx_invocations": 3}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/en -j auto -D language=en -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Traceback (most recent call last):
+  File "/Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build", line 3, in <module>
+    from sphinx.cmd.build import main
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/sphinx/__init__.py", line 8, in <module>
+    from sphinx.util._pathlib import _StrPath
+  File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 759, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 892, in get_code
+  File "<frozen importlib._bootstrap_external>", line 511, in _compile_bytecode
+KeyboardInterrupt
+2026-12-20 13:48:01,860 WARNING MainProcess[96259] livehtml.watcher: LiveHTML step ended by the stop request (RuntimeError); its work stays pending
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/livehtml/watcher.py", line 1559, in run_live
+    update = build(code, sorted(docs[code]) or None, po=False)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/livehtml/watcher.py", line 1219, in build
+    if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Sphinx en exited -2
+MIHR repository observed en 14a2349df534 created=False; not published (render failed)
+MIHR repository observed fr 56ec31d06f13 created=False; not published (render failed)
+MIHR repository observed vi 4386ab269a03 created=False; not published (render failed)
+2026-12-20 13:48:02,310 INFO MainProcess[96259] livehtml.shutdown_signals: LiveHTML stop requested by SIGINT x1; session cleanup finished, previous signal handlers restored

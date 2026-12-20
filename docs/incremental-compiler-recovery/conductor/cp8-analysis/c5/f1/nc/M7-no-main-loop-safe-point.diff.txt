@@ -1,0 +1,19 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py	2026-12-20 14:32:10
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py	2026-12-20 14:37:56
+@@ -1665,7 +1665,6 @@
+                         except (FileNotFoundError, ConnectionRefusedError):
+                             time.sleep(SERVING_READY_RETRY_SECONDS)
+                 while True:
+-                    stop_at_safe_point()
+                     if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
+                     active = coordinator.maintenance is not None and coordinator.maintenance.active is not None
+                     # A renderer to prime waits for a quarter-second gap, not a
+@@ -1678,7 +1677,6 @@
+                             else PRIME_GAP_SECONDS if needs_prime else IDLE_POLL_SECONDS)
+                     try: batch=events.get(timeout=wait)
+                     except queue.Empty:
+-                        stop_at_safe_point()
+                         coordinator.poll_maintenance()
+                         has_waiting_work = bool(coordinator.pending_search or coordinator.pending_po
+                                                 or any(coordinator.pending_sources.values()))

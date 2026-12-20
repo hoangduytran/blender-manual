@@ -1,0 +1,12 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py	2026-12-20 14:32:10
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py	2026-12-20 14:35:40
+@@ -1641,7 +1641,7 @@
+                 # Existing HTTP implementation, without its competing PO watcher. Every server
+                 # exits once it loses this watcher (--serving-owner), also after a SIGKILL (RC-1).
+                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
+-                argv = [*argv, ServeOption.EXTERNAL_WATCH.value, ServeOption.SERVING_OWNER.value, str(os.getpid())]
++                argv = [*argv, ServeOption.EXTERNAL_WATCH.value]
+                 if endpoint:
+                     if not all(verified_search_seed(config, code) for code in codes):
+                         raise RuntimeError('Managed outputs changed while preparing the serving baseline')

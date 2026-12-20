@@ -1,0 +1,62 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION fingerprint: unchanged
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 53444 -> 60549
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup resources {"generated_static": {"en": {"files": 8, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "fr": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "vi": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}}, "languages": ["en", "vi", "fr"], "manual_html_written": 0, "manual_rst_read": 0, "per_language": {"en": {"direct_common": 224, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "fr": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "vi": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}}, "producer": "en", "seconds": 0.033, "shared": {"_images": {"copied": 0, "files": 184, "removed": 0, "reused": 184}, "_static": {"copied": 0, "files": 40, "removed": 0, "reused": 40}}, "sphinx_build_calls": 0, "sphinx_invocations": 0}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/en -j auto -D language=en -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Traceback (most recent call last):
+  File "/Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build", line 3, in <module>
+    from sphinx.cmd.build import main
+  File "/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/lib/python3.14/site-packages/sphinx/cmd/build.py", line 8, in <module>
+    import multiprocessing
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/multiprocessing/__init__.py", line 16, in <module>
+    from . import context
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/multiprocessing/context.py", line 7, in <module>
+    from . import reduction
+  File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 759, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 892, in get_code
+  File "<frozen importlib._bootstrap_external>", line 511, in _compile_bytecode
+KeyboardInterrupt
+2026-12-20 12:39:17,323 WARNING MainProcess[68984] livehtml.watcher: LiveHTML step ended by the stop request (RuntimeError); its work stays pending
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/livehtml/watcher.py", line 1647, in run_live
+    update = build(code, sorted(docs[code]) or None, po=False)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/livehtml/watcher.py", line 1315, in build
+    if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Sphinx en exited -2
+MIHR repository observed en 14a2349df534 created=True; not published (render failed)
+MIHR repository observed fr 56ec31d06f13 created=True; not published (render failed)
+MIHR repository observed vi dddeff3025fa created=True; not published (render failed)
+MIHR repository compacted {'loose_before': 119, 'loose_after': 0, 'pack_kib': 8136, 'ms': 1541.3}
+2026-12-20 12:39:19,784 INFO MainProcess[68984] livehtml.watcher: LiveHTML stop requested by SIGINT x1; session cleanup finished, previous signal handlers restored

@@ -1,0 +1,107 @@
+12:36:49 verify: rm == wt, rm-base == base (tools, build_files)
+12:36:49 start rm-startup-sigint-group load={ 5.33 5.61 5.10 }
+12:39:29 end rm-startup-sigint-group {"phase": "startup", "action": "sigint-group", "evidence": "log: STAGE6 startup", "latency_seconds": 2.547, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:39:29 start rm-startup-sigterm-pid load={ 6.30 5.94 5.32 }
+12:47:30 end rm-startup-sigterm-pid {"phase": "startup", "action": "sigterm-pid", "evidence": "log: STAGE6 startup", "latency_seconds": 0.708, "exit_status": 0, "false_acknowledgement": null, "restart_serves_edit": null, "completed": true}
+12:47:30 start rm-socket-sigint-group load={ 3.97 5.93 5.84 }
+12:56:25 verify: rm == wt, rm-base == base (tools, build_files)
+12:56:25 start rm-socket-sigint-group load={ 2.76 3.70 4.73 }
+12:56:32 end rm-socket-sigint-group 12:56  up 8 days,  2:23, 7 users, load averages: 2.76 3.70 4.73
+12:56:32 start rm-socket-sigterm-pid load={ 2.70 3.67 4.72 }
+12:56:40 end rm-socket-sigterm-pid 12:56  up 8 days,  2:23, 7 users, load averages: 2.70 3.67 4.72
+12:56:40 start rm-idle-sigint-group load={ 2.75 3.65 4.70 }
+12:56:51 end rm-idle-sigint-group 12:56  up 8 days,  2:23, 7 users, load averages: 2.75 3.65 4.70
+12:56:51 start rm-idle-sigterm-pid load={ 2.86 3.65 4.68 }
+12:57:02 end rm-idle-sigterm-pid 12:56  up 8 days,  2:24, 7 users, load averages: 2.86 3.65 4.68
+12:57:02 start rm-idle-sigint-repeat load={ 2.82 3.61 4.65 }
+12:57:12 end rm-idle-sigint-repeat 12:57  up 8 days,  2:24, 7 users, load averages: 2.82 3.61 4.65
+12:57:12 start rm-idle-sigkill-pid-unsync load={ 2.77 3.57 4.63 }
+12:57:21 end rm-idle-sigkill-pid-unsync 12:57  up 8 days,  2:24, 7 users, load averages: 2.77 3.57 4.63
+12:57:21 start rm-idle-sigterm-pid-unsync load={ 2.88 3.57 4.62 }
+12:57:30 end rm-idle-sigterm-pid-unsync 12:57  up 8 days,  2:24, 7 users, load averages: 2.88 3.57 4.62
+12:57:30 matrix finished
+13:00:31 verify: rm == wt, rm-base == base (tools, build_files)
+13:00:31 start rm-compilation-sigint-group load={ 2.93 3.34 4.31 }
+13:00:44 end rm-compilation-sigint-group 13:00  up 8 days,  2:27, 7 users, load averages: 2.93 3.34 4.31
+13:00:44 start rm-compilation-sigterm-pid load={ 2.94 3.33 4.29 }
+13:01:04 end rm-compilation-sigterm-pid 13:00  up 8 days,  2:28, 7 users, load averages: 2.94 3.33 4.29
+13:01:04 start rm-compilation-stuck-compiler-nofast load={ 3.05 3.32 4.27 }
+13:01:36 end rm-compilation-stuck-compiler-nofast 13:01  up 8 days,  2:28, 7 users, load averages: 3.05 3.32 4.27
+13:01:36 matrix finished
+13:01:36 verify: rm == wt, rm-base == base (tools, build_files)
+13:01:36 start rm-rendering-sigint-group load={ 2.72 3.22 4.19 }
+13:01:54 end rm-rendering-sigint-group 13:01  up 8 days,  2:28, 7 users, load averages: 2.72 3.22 4.19
+13:01:54 start rm-rendering-sigterm-pid load={ 2.84 3.22 4.17 }
+13:02:11 end rm-rendering-sigterm-pid 13:01  up 8 days,  2:29, 7 users, load averages: 2.84 3.22 4.17
+13:02:11 start rm-rendering-sigint-repeat load={ 2.87 3.21 4.15 }
+13:02:29 end rm-rendering-sigint-repeat 13:02  up 8 days,  2:29, 7 users, load averages: 2.87 3.21 4.15
+13:02:29 start rm-rendering-stuck load={ 2.88 3.20 4.12 }
+13:02:46 end rm-rendering-stuck 13:02  up 8 days,  2:29, 7 users, load averages: 2.88 3.20 4.12
+13:02:46 start rm-rendering-stuck-worker load={ 2.85 3.17 4.10 }
+13:03:50 end rm-rendering-stuck-worker 13:02  up 8 days,  2:30, 7 users, load averages: 2.85 3.17 4.10
+13:03:50 start rm-rendering-sigkill-group load={ 2.14 2.88 3.92 }
+13:04:07 end rm-rendering-sigkill-group 13:03  up 8 days,  2:31, 7 users, load averages: 2.14 2.88 3.92
+13:04:07 matrix finished
+13:04:07 verify: rm == wt, rm-base == base (tools, build_files)
+13:04:07 start rm-publication-sigint-group load={ 2.80 2.97 3.93 }
+13:04:27 end rm-publication-sigint-group 13:04  up 8 days,  2:31, 7 users, load averages: 2.80 2.97 3.93
+13:04:27 start rm-publication-sigterm-pid load={ 3.22 3.05 3.93 }
+13:04:45 end rm-publication-sigterm-pid 13:04  up 8 days,  2:31, 7 users, load averages: 3.22 3.05 3.93
+13:04:46 start rm-git-sigint-group load={ 4.24 3.29 4.00 }
+13:05:05 end rm-git-sigint-group 13:04  up 8 days,  2:32, 7 users, load averages: 4.24 3.29 4.00
+13:05:05 start rm-git-sigterm-pid load={ 3.70 3.23 3.96 }
+13:05:24 end rm-git-sigterm-pid 13:05  up 8 days,  2:32, 7 users, load averages: 3.70 3.23 3.96
+13:05:24 start rm-maintenance-sigint-group load={ 3.73 3.26 3.95 }
+13:05:43 end rm-maintenance-sigint-group 13:05  up 8 days,  2:32, 7 users, load averages: 3.73 3.26 3.95
+13:05:43 start rm-maintenance-sigterm-pid load={ 3.47 3.23 3.93 }
+13:06:05 end rm-maintenance-sigterm-pid 13:05  up 8 days,  2:33, 7 users, load averages: 3.47 3.23 3.93
+13:06:05 start rm-git-sigint-repeat load={ 5.26 3.62 4.05 }
+13:06:32 end rm-git-sigint-repeat 13:06  up 8 days,  2:33, 7 users, load averages: 5.26 3.62 4.05
+13:06:32 start rm-git-sigkill-group load={ 4.85 3.68 4.05 }
+13:06:55 end rm-git-sigkill-group 13:06  up 8 days,  2:33, 7 users, load averages: 4.85 3.68 4.05
+13:06:55 matrix finished
+13:06:55 verify: rm == wt, rm-base == base (tools, build_files)
+13:06:55 start rm-base-idle-sigint-group load={ 4.74 3.73 4.06 }
+13:07:09 end rm-base-idle-sigint-group 13:06  up 8 days,  2:34, 7 users, load averages: 4.74 3.73 4.06
+13:07:09 start rm-base-idle-sigterm-pid load={ 6.35 4.13 4.20 }
+13:07:19 end rm-base-idle-sigterm-pid 13:07  up 8 days,  2:34, 7 users, load averages: 6.35 4.13 4.20
+13:07:19 start rm-base-rendering-sigint-group load={ 5.92 4.11 4.19 }
+13:07:36 end rm-base-rendering-sigint-group 13:07  up 8 days,  2:34, 7 users, load averages: 5.92 4.11 4.19
+13:07:36 start rm-base-rendering-sigterm-pid load={ 5.86 4.19 4.22 }
+13:07:48 end rm-base-rendering-sigterm-pid     raise RuntimeError(f'LiveHTML exited {proc.returncode} while waiting for {what}')
+13:07:48 start rm-base-git-sigint-group load={ 6.50 4.41 4.29 }
+13:08:15 end rm-base-git-sigint-group 13:07  up 8 days,  2:35, 7 users, load averages: 6.50 4.41 4.29
+13:08:15 start rm-base-git-sigterm-pid load={ 5.50 4.34 4.27 }
+13:08:36 end rm-base-git-sigterm-pid 13:08  up 8 days,  2:35, 7 users, load averages: 5.50 4.34 4.27
+13:08:36 start rm-base-idle-sigkill-pid-unsync load={ 5.08 4.32 4.26 }
+13:08:58 end rm-base-idle-sigkill-pid-unsync 13:08  up 8 days,  2:35, 7 users, load averages: 5.08 4.32 4.26
+13:08:58 start rm-base-idle-sigterm-pid-unsync load={ 4.67 4.29 4.25 }
+13:09:17 end rm-base-idle-sigterm-pid-unsync 13:08  up 8 days,  2:36, 7 users, load averages: 4.67 4.29 4.25
+13:09:17 matrix finished
+13:09:17 chunks finished
+13:47:58 verify: rm == wt, rm-base == base (tools, build_files)
+13:47:58 start rm-startup-sigint-group load={ 7.29 6.95 6.15 }
+13:48:09 end rm-startup-sigint-group 13:47  up 8 days,  3:15, 7 users, load averages: 7.29 6.95 6.15
+13:48:09 start rm-startup-sigterm-pid load={ 6.62 6.82 6.11 }
+13:48:18 end rm-startup-sigterm-pid 13:48  up 8 days,  3:15, 7 users, load averages: 6.62 6.82 6.11
+13:48:18 start rm-git-sigint-group load={ 5.98 6.68 6.07 }
+13:48:34 end rm-git-sigint-group 13:48  up 8 days,  3:15, 7 users, load averages: 5.98 6.68 6.07
+13:48:34 start rm-git-sigterm-pid load={ 5.37 6.51 6.02 }
+13:48:54 end rm-git-sigterm-pid 13:48  up 8 days,  3:15, 7 users, load averages: 5.37 6.51 6.02
+13:48:54 start rm-rendering-sigint-repeat load={ 5.41 6.45 6.00 }
+13:49:11 end rm-rendering-sigint-repeat 13:48  up 8 days,  3:16, 7 users, load averages: 5.41 6.45 6.00
+13:49:11 start rm-git-sigint-repeat load={ 5.24 6.36 5.98 }
+13:49:35 end rm-git-sigint-repeat 13:49  up 8 days,  3:16, 7 users, load averages: 5.24 6.36 5.98
+13:49:36 start rm-compilation-sigint-group-rejected load={ 5.39 6.30 5.97 }
+13:49:46 end rm-compilation-sigint-group-rejected     raise RuntimeError(f'LiveHTML exited {proc.returncode} while waiting for {what}')
+13:49:46 start rm-compilation-stuck-compiler-rejected load={ 4.72 6.10 5.90 }
+13:50:02 end rm-compilation-stuck-compiler-rejected     raise RuntimeError(f'LiveHTML exited {proc.returncode} while waiting for {what}')
+13:50:02 matrix finished
+13:50:02 r83 chunk finished
+13:59:40 verify: rm == wt, rm-base == base (tools, build_files)
+13:59:40 start rm-compilation-sigint-group-rejected load={ 6.15 7.87 7.79 }
+14:00:03 end rm-compilation-sigint-group-rejected 13:59  up 8 days,  3:26, 7 users, load averages: 6.15 7.87 7.79
+14:00:03 start rm-compilation-stuck-compiler-rejected load={ 5.74 7.65 7.72 }
+14:00:24 end rm-compilation-stuck-compiler-rejected 14:00  up 8 days,  3:27, 7 users, load averages: 5.74 7.65 7.72
+14:00:24 matrix finished
+14:00:24 r83 chunk finished

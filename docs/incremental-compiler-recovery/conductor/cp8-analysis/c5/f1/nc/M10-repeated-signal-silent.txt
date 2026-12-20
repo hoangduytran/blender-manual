@@ -1,0 +1,66 @@
+bringing up nodes...
+bringing up nodes...
+
+..F.F..F..........................................                       [100%]
+=================================== FAILURES ===================================
+__ test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks[inside-set] __
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+where = 'inside-set'
+
+    @pytest.mark.parametrize('where', ['after-append', 'inside-set'])
+    def test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks(where):
+        """Review S1 and MR10: a second signal nested right after the first handler's append, or inside its Event.set
+        (lock held, flag not yet set): the stop is still requested, nothing waits on its own lock, one WARNING."""
+        process = _python(_NESTED, where, timeout=10)
+        assert process.returncode == 0, process.stderr
+>       assert _report(process) == {'injected': True, 'received': 2, 'set': True, 'warnings': 1}
+E       AssertionError: assert {'injected': ...'warnings': 0} == {'injected': ...'warnings': 1}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Differing items:
+E         {'warnings': 0} != {'warnings': 1}
+E         Use -v to get more diff
+
+tests/livehtml/test_shutdown_signals.py:211: AssertionError
+_ test_a_repeated_signal_logs_one_warning_naming_the_waited_step_and_never_escalates _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+    def test_a_repeated_signal_logs_one_warning_naming_the_waited_step_and_never_escalates():
+        """Auditor R81-3: the second signal says which step is waited on and that SIGKILL forces the exit; once."""
+        process = _python(_REPEATED, timeout=10)
+        assert process.returncode == 0, process.stderr
+        report = _report(process)
+        assert report['after_first'] == [] and report['received'] == 4
+        warnings = [record for record in report['records'] if record[0] == 'WARNING']
+>       assert len(warnings) == 1, report
+E       AssertionError: {'after_first': [], 'records': [['INFO', 'LiveHTML stop requested by SIGINT x3, SIGTERM x1; session cleanup finished, previous signal handlers restored']], 'received': 4}
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/livehtml/test_shutdown_signals.py:152: AssertionError
+_ test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks[after-append] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+where = 'after-append'
+
+    @pytest.mark.parametrize('where', ['after-append', 'inside-set'])
+    def test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks(where):
+        """Review S1 and MR10: a second signal nested right after the first handler's append, or inside its Event.set
+        (lock held, flag not yet set): the stop is still requested, nothing waits on its own lock, one WARNING."""
+        process = _python(_NESTED, where, timeout=10)
+        assert process.returncode == 0, process.stderr
+>       assert _report(process) == {'injected': True, 'received': 2, 'set': True, 'warnings': 1}
+E       AssertionError: assert {'injected': ...'warnings': 0} == {'injected': ...'warnings': 1}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Differing items:
+E         {'warnings': 0} != {'warnings': 1}
+E         Use -v to get more diff
+
+tests/livehtml/test_shutdown_signals.py:211: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks[inside-set]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_repeated_signal_logs_one_warning_naming_the_waited_step_and_never_escalates
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks[after-append]
+3 failed, 47 passed in 12.69s

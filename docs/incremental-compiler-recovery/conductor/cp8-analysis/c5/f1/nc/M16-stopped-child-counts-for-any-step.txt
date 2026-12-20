@@ -1,0 +1,22 @@
+bringing up nodes...
+bringing up nodes...
+
+...................F..............................                       [100%]
+=================================== FAILURES ===================================
+_ test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop __
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4364/popen-gw2/test_a_failure_after_the_stopp0')
+
+    def test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop(tmp_path):
+        """Review S2(a): a stopped child counts only for its own step; a later step's failure propagates."""
+        seen, process = _session(tmp_path, 'stopped-then-unrelated', 'SIGTERM')
+        assert process.returncode == 0, process.stderr   # the harness reports what run_live raised
+>       assert seen['child_status'] < 0 and seen['raised'] == 'RuntimeError' and 'status' not in seen
+                                            ^^^^^^^^^^^^^^
+E       KeyError: 'raised'
+
+tests/livehtml/test_shutdown_signals.py:549: KeyError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop
+1 failed, 49 passed in 12.02s

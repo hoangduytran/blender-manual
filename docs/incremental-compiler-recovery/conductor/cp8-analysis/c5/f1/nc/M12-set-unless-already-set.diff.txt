@@ -1,0 +1,15 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/shutdown_signals.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/shutdown_signals.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/shutdown_signals.py	2026-12-20 14:29:44
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/shutdown_signals.py	2026-12-20 14:39:56
+@@ -82,8 +82,10 @@
+     def request_stop_on_signal(signum: int, frame: FrameType | None) -> None:
+         is_first = not received   # decided before the append: a nested signal cannot make it skip set() (S1)
+         received.append(signum)
+-        if is_first:
++        if not requested.is_set():
+             requested.set()
++        if is_first:
++            pass
+         elif len(received) == 2:
+             _log_repeated_stop(received, frame)
+ 

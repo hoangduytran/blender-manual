@@ -1,0 +1,12 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/shutdown_signals.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/shutdown_signals.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/shutdown_signals.py	2026-12-20 14:29:44
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/shutdown_signals.py	2026-12-20 14:32:51
+@@ -97,7 +97,7 @@
+             _logger.info(STOP_SIGNALLED_MESSAGE, signal_tally(received))
+         for signum, handler in previous.items():
+             # None: a handler not installed from Python; SIG_DFL is the nearest one signal() accepts.
+-            signal.signal(signum, signal.SIG_DFL if handler is None else handler)
++            pass
+ 
+ 
+ def session_step(frame: FrameType | None, session: CodeType) -> FrameType | None:

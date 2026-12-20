@@ -1,0 +1,437 @@
+bringing up nodes...
+bringing up nodes...
+
+........FFFFFF.FFFFF.FF.FF..FFF............F.F....                       [100%]
+=================================== FAILURES ===================================
+_______ test_a_signal_at_startup_leaves_at_the_next_safe_point[SIGTERM] ________
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw3/test_a_signal_at_startup_leave0')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_at_startup_leaves_at_the_next_safe_point(tmp_path, signame):
+        seen, process = _session(tmp_path, 'startup', signame)
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...gn/T/pytest-of-hdt/pytest-4319/popen-gw3/test_a_signal_at_startup_leave0', 'f1'], returncode=-15, stdout='', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:476: AssertionError
+________ test_a_signal_at_startup_leaves_at_the_next_safe_point[SIGINT] ________
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_a_signal_at_startup_leave0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_at_startup_leaves_at_the_next_safe_point(tmp_path, signame):
+        seen, process = _session(tmp_path, 'startup', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+        assert seen['status'] == 0 and seen['restored']
+        # The step that was running completes; the session goes no further (no server is started).
+>       assert seen['events'][:3] == ['prepare started', 'signalled', 'prepare completed']
+E       AssertionError: assert ['prepare sta...vents closed'] == ['prepare sta...re completed']
+E         
+E         At index 2 diff: 'events closed' != 'prepare completed'
+E         Use -v to get more diff
+
+tests/livehtml/test_shutdown_signals.py:480: AssertionError
+_ test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGTERM] _
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw0/test_a_stuck_child_of_a_stoppe0')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed(tmp_path, signame):
+        seen, process = _session(tmp_path, 'child', signame)
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo... 'f1'], returncode=-15, stdout='STAGE6 startup resources {}\nSTAGE6 opted-in fast translation path ready\n', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:511: AssertionError
+_ test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGINT] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw1/test_a_signal_during_a_batch_l0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean(tmp_path, signame):
+        seen, process = _session(tmp_path, 'batch', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+        assert seen['status'] == 0 and seen['restored']
+>       assert seen['events'].index('batch completed') > seen['events'].index('signalled')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: list.index(x): x not in list
+
+tests/livehtml/test_shutdown_signals.py:503: ValueError
+____ test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGINT] ____
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw3/test_a_signal_while_idle_is_a_0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server(tmp_path, signame):
+        seen, process = _session(tmp_path, 'idle', signame)
+        assert process.returncode == 0, process.stderr
+        assert 'KeyboardInterrupt' not in process.stderr and 'raised' not in seen
+        assert seen['status'] == 0 and seen['restored'] and seen['clean'] is True
+        assert {'coordinator closed', 'invalidate_warm', 'server stopped', 'events closed'} <= set(seen['events'])
+        # Idle wait is bounded by IDLE_POLL_SECONDS (1 s); generous bound for a loaded machine.
+        assert seen['latency'] < 10
+>       assert f'LiveHTML stop requested by {signame} x1' in process.stderr
+E       assert 'LiveHTML stop requested by SIGINT x1' in ''
+E        +  where '' = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...": ["serve", "--stage6-external-watch"], "clean": true, "status": 0, "seconds": 0.016, "restored": true}\n', stderr='').stderr
+
+tests/livehtml/test_shutdown_signals.py:494: AssertionError
+_ test_a_startup_step_failing_because_the_stop_stopped_its_child_is_the_stop_outcome _
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_a_startup_step_failing_be0')
+
+    def test_a_startup_step_failing_because_the_stop_stopped_its_child_is_the_stop_outcome(tmp_path):
+        """Review S2: the expected outcome of a stop: WARNING with the traceback, status 0, work pending."""
+        seen, process = _session(tmp_path, 'stopped-step', 'SIGTERM')
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_a_startup_step_failing_be0', 'f1'], returncode=-15, stdout='', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:530: AssertionError
+_ test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGTERM] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw1/test_a_signal_during_a_batch_l1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean(tmp_path, signame):
+        seen, process = _session(tmp_path, 'batch', signame)
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo... 'f1'], returncode=-15, stdout='STAGE6 startup resources {}\nSTAGE6 opted-in fast translation path ready\n', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:500: AssertionError
+___ test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGTERM] ____
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw3/test_a_signal_while_idle_is_a_1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server(tmp_path, signame):
+        seen, process = _session(tmp_path, 'idle', signame)
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...gn/T/pytest-of-hdt/pytest-4319/popen-gw3/test_a_signal_while_idle_is_a_1', 'f1'], returncode=-15, stdout='', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:488: AssertionError
+_ test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop _
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_an_unrelated_failure_whil0')
+
+    def test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop(tmp_path):
+        """Review S2: a failure of its own propagates unchanged (non-zero exit, full traceback) after the cleanup."""
+        seen, process = _session(tmp_path, 'unrelated-failure', 'SIGTERM')
+>       assert process.returncode == 0, process.stderr   # the harness reports what run_live raised
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_an_unrelated_failure_whil0', 'f1'], returncode=-15, stdout='', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:539: AssertionError
+_____ test_a_signal_just_before_the_server_spawn_starts_no_server[SIGTERM] _____
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw0/test_a_signal_just_before_the_1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_just_before_the_server_spawn_starts_no_server(tmp_path, signame):
+        """Review S3/MR5: the safe point before the spawn; without it a server is started for a stopping session."""
+        seen, process = _session(tmp_path, 'spawn', signame)
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo... 'f1'], returncode=-15, stdout='STAGE6 startup resources {}\nSTAGE6 opted-in fast translation path ready\n', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:522: AssertionError
+_ test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGINT] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw1/test_a_stuck_child_of_a_stoppe0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed(tmp_path, signame):
+        seen, process = _session(tmp_path, 'child', signame)
+        assert process.returncode == 0, process.stderr
+>       assert seen['child_status'] != 0 and 'batch failed' in seen['events']
+               ^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'child_status'
+
+tests/livehtml/test_shutdown_signals.py:512: KeyError
+_ test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop __
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_a_failure_after_the_stopp0')
+
+    def test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop(tmp_path):
+        """Review S2(a): a stopped child counts only for its own step; a later step's failure propagates."""
+        seen, process = _session(tmp_path, 'stopped-then-unrelated', 'SIGTERM')
+>       assert process.returncode == 0, process.stderr   # the harness reports what run_live raised
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_a_failure_after_the_stopp0', 'f1'], returncode=-15, stdout='', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:548: AssertionError
+_________ test_a_stopped_session_bounds_the_close_of_its_mihr_records __________
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw0/test_a_stopped_session_bounds_0')
+
+    def test_a_stopped_session_bounds_the_close_of_its_mihr_records(tmp_path):
+        """Review MN1: run_live passes WATCHER_STOP_TIMEOUT_SECONDS to LiveSnapshots.close once a stop was requested."""
+        seen, process = _session(tmp_path, 'mihr-stop', 'SIGTERM')
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...gn/T/pytest-of-hdt/pytest-4319/popen-gw0/test_a_stopped_session_bounds_0', 'f1'], returncode=-15, stdout='', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:573: AssertionError
+_________ test_every_http_server_is_started_with_its_watcher_as_owner __________
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_every_http_server_is_star0')
+
+    def test_every_http_server_is_started_with_its_watcher_as_owner(tmp_path):
+        """RC-1: also the unsynchronized server gets ``--serving-owner``, so it exits once its watcher is gone."""
+        seen, process = _session(tmp_path, 'idle', 'SIGTERM')
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_every_http_server_is_star0', 'f1'], returncode=-15, stdout='', stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:603: AssertionError
+____ test_a_stop_request_stops_a_stuck_child_within_its_bound[render-child] ____
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw2/test_a_stop_request_stops_a_st0')
+own_session = True
+
+    @pytest.mark.parametrize('own_session', [False, True], ids=['group-child', 'render-child'])
+    def test_a_stop_request_stops_a_stuck_child_within_its_bound(tmp_path, own_session):
+        from translations.render_acknowledgement import RENDER_PROOF_ENV
+    
+        env = dict(os.environ)
+        if own_session:
+            env[RENDER_PROOF_ENV] = str(tmp_path)
+        stop = threading.Event()
+        threading.Timer(0.3, stop.set).start()
+        started = time.monotonic()
+>       status = real_launcher.run([sys.executable, '-c', _STUCK], env, check=False, stop=stop)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: run() got an unexpected keyword argument 'stop'
+
+tests/livehtml/test_shutdown_signals.py:629: TypeError
+_________ test_without_a_stop_request_the_child_runs_to_its_own_status _________
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+    def test_without_a_stop_request_the_child_runs_to_its_own_status():
+        assert real_launcher.run([sys.executable, '-c', 'raise SystemExit(3)'], dict(os.environ), check=False) == 3
+        never = threading.Event()
+>       assert real_launcher.run([sys.executable, '-c', 'raise SystemExit(4)'], dict(os.environ), check=False,
+                                 stop=never) == 4
+E       TypeError: run() got an unexpected keyword argument 'stop'
+
+tests/livehtml/test_shutdown_signals.py:639: TypeError
+----------------------------- Captured stdout call -----------------------------
++ /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3 -c 'raise SystemExit(3)'
+___ test_a_child_failing_by_itself_after_the_stop_request_fails_the_session ____
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw3/test_a_child_failing_by_itself0')
+
+    def test_a_child_failing_by_itself_after_the_stop_request_fails_the_session(tmp_path):
+        """Review MS2b: after a stop request, only a child the stop ended (negative status) is the stop's outcome."""
+        seen, process = _session(tmp_path, 'failed-child-after-stop', 'SIGTERM')
+>       assert process.returncode == 0, process.stderr
+E       AssertionError: 
+E       assert -15 == 0
+E        +  where -15 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-c', '\nimport contextlib, json, lo...al.SIGINT, signal.SIG_IGN); signal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(1)\nsys.exit(3)\n'\n", stderr='').returncode
+
+tests/livehtml/test_shutdown_signals.py:564: AssertionError
+____ test_a_stop_request_stops_a_stuck_child_within_its_bound[group-child] _____
+[gw3] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw3/test_a_stop_request_stops_a_st0')
+own_session = False
+
+    @pytest.mark.parametrize('own_session', [False, True], ids=['group-child', 'render-child'])
+    def test_a_stop_request_stops_a_stuck_child_within_its_bound(tmp_path, own_session):
+        from translations.render_acknowledgement import RENDER_PROOF_ENV
+    
+        env = dict(os.environ)
+        if own_session:
+            env[RENDER_PROOF_ENV] = str(tmp_path)
+        stop = threading.Event()
+        threading.Timer(0.3, stop.set).start()
+        started = time.monotonic()
+>       status = real_launcher.run([sys.executable, '-c', _STUCK], env, check=False, stop=stop)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: run() got an unexpected keyword argument 'stop'
+
+tests/livehtml/test_shutdown_signals.py:629: TypeError
+_________ test_a_stopping_session_closes_its_records_within_the_bound __________
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+setup = (PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4319/popen-gw1/test_a_stoppi...st_a_stopping_session_closes0/livehtml_git_repo'), <translations.mihr_repository.MihrRepository object at 0x108425a70>)
+
+    def test_a_stopping_session_closes_its_records_within_the_bound(setup):
+        """F1 review N1: with a timeout, close() returns within it although a record hangs; the queued record is
+        cancelled (recovered by the next session, as after a kill) and the caller learns it (RuntimeError)."""
+        checkout, parent, repo = setup
+        live = _live(checkout, parent, repo, [])
+        release, calls = threading.Event(), []
+        try:
+            with _held_records(live, repo, release, calls):
+                live.abandon(live.begin(['vi']))
+                live.abandon(live.begin(['vi']))
+                started = time.monotonic()
+                with pytest.raises(RuntimeError, match='MIHR records not finished within 0.5 s'):
+>                   live.close(timeout=0.5)
+E                   TypeError: LiveSnapshots.close() got an unexpected keyword argument 'timeout'
+
+tests/livehtml/test_source_snapshots.py:392: TypeError
+_ NativeRenderTests.test_a_render_stopped_by_the_session_stop_request_is_never_acknowledged _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+self = <test_render_acknowledgement_native.NativeRenderTests testMethod=test_a_render_stopped_by_the_session_stop_request_is_never_acknowledged>
+
+    def test_a_render_stopped_by_the_session_stop_request_is_never_acknowledged(self):
+        """F1: LiveHTML's stop request stops a render child that is writing a page; nothing is acknowledged.
+    
+        The real child runner (``launcher.run`` with the session's ``stop``, a render in its own session)
+        stops the held render; the ticket and the receipt's pending state are exactly as before, and the next
+        render (a restarted session) acknowledges the generation.
+        """
+        import threading
+        from functools import partial
+        from launcher import run
+    
+        self.compile()
+        initial = pending_invalidations.ticket(self.cfg)
+        before = self.state()
+        self.assertTrue(before["pending"])
+        gate = self.root / "render-ready"
+        stop = threading.Event()
+        held = {}
+    
+        def stop_once_held():
+            deadline = time.monotonic() + 30
+            while not gate.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            held["at"] = time.monotonic()
+            stop.set()
+    
+        threading.Thread(target=stop_once_held, daemon=True).start()
+>       status = self.render("hold", runner=partial(run, stop=stop))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/translations/test_render_acknowledgement_native.py:309: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/translations/test_render_acknowledgement_native.py:136: in render
+    return run_sphinx(self.config, "vi", argv, env, runner or run, require_complete=require_complete)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+config = MultiLanguageBuildConfig(project_root=PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-na..._git_livehtml=PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/livehtml_git_repo'), test_mode=False)
+code = 'vi'
+argv = ['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-m', 'sphinx', <SphinxOption.BUILDER: '-b'>, 'html', '/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-z36iz6c0/manual', ...]
+env = {'DIR_PO_REGEX': '/Volumes/MYPART/hoangduytran/Dev/programming/po_regex', 'NBLENDER_DOC': '/Volumes/NVME_9904TB/MYPART...t/blender-manual', 'NEW_SERVER': '/Volumes/1TB_BK/mini_sequoia/npy', 'PY_PATH': '/Volumes/1TB_BK/mini_sequoia/py', ...}
+run = functools.partial(<function run at 0x10845a350>, stop=<threading.Event at 0x10877ef30: unset>)
+require_complete = False, before_ack = None, prewarmed = False, filenames = ()
+
+    def run_sphinx(config, code, argv, env, run, *, require_complete=False, before_ack=None,
+                   prewarmed=False, filenames=()):
+        record = config.for_language(code)
+        is_translated_html = record.is_translated and config.builder == HTML_BUILDER_NAME and record.po_path.is_file()
+        if not is_translated_html:
+            status = run(argv, env, check=False)
+            should_run_before_ack = status == 0 and before_ack is not None
+            if should_run_before_ack:
+                before_ack()
+            return status
+    
+        from translations.smart_mo_compile import ShardRunConfig
+        from translations import environment_authority as authority
+    
+        cfg = ShardRunConfig.from_build_config(config, code)
+        recovering = not prewarmed and authority.needs_native_preparation(cfg)
+        if recovering:
+            from translations.pending_invalidations import ticket as current_ticket
+    
+            before = set(current_ticket(cfg).documents)
+            verified = authority.prepare_native(cfg)
+            env = dict(env)
+            after = set(current_ticket(cfg).documents)
+            has_nothing_to_prove = not after
+            made_documents_pending = after != before
+            if has_nothing_to_prove or made_documents_pending:
+                # Nothing to prove, or recovery from the completed environment
+                # made acknowledged documents pending again: those have no MIHR
+                # proof inputs, so the generation is acknowledged natively.
+                env.pop(MIHR_DURABLE_RENDER, None)
+            if verified:
+                env[authority.NATIVE_SEED] = verified
+            else:
+                argv, env = _fresh_native_build(argv, env, filenames)
+    
+        discard_abandoned_render_proofs()
+        for _attempt in range(_RENDER_ATTEMPTS):
+            # The Sphinx child writes the proofs; only this process reads them and
+            # acknowledges, so it alone holds the owner lock. A sweep after this
+            # process dies can only fail a surviving child's proof write: nothing
+            # is acknowledged, and the generation stays pending.
+            with OwnedScratch(tempfile.gettempdir(), RENDER_PROOF_PREFIX) as scratch:
+                directory = scratch.path
+                profile = RenderProfile(directory)
+>               status = run(argv, {**env, RENDER_PROOF_ENV: str(directory)}, check=False)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               TypeError: run() got an unexpected keyword argument 'stop'
+
+tools/translations/render_acknowledgement.py:120: TypeError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0237s smart_mo_compile: tier 4 (shard): wrote=3 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "5c91a75c437a2d7afc4efed842692ae1c73ebdb2e5badc9d0f92239971460082", "language": "vi", "mutations": {"created": 3, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-z36iz6c0/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_at_startup_leaves_at_the_next_safe_point[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_at_startup_leaves_at_the_next_safe_point[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_startup_step_failing_because_the_stop_stopped_its_child_is_the_stop_outcome
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_during_a_batch_lets_it_complete_and_the_exit_is_not_clean[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_while_idle_is_a_clean_exit_that_stops_the_server[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_an_unrelated_failure_while_a_stop_is_requested_is_not_reported_as_the_stop
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_just_before_the_server_spawn_starts_no_server[SIGTERM]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stuck_child_of_a_stopped_session_is_stopped_and_reported_failed[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_failure_after_the_stopped_step_completed_is_not_reported_as_the_stop
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stopped_session_bounds_the_close_of_its_mihr_records
+FAILED tests/livehtml/test_shutdown_signals.py::test_every_http_server_is_started_with_its_watcher_as_owner
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stop_request_stops_a_stuck_child_within_its_bound[render-child]
+FAILED tests/livehtml/test_shutdown_signals.py::test_without_a_stop_request_the_child_runs_to_its_own_status
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_child_failing_by_itself_after_the_stop_request_fails_the_session
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_stop_request_stops_a_stuck_child_within_its_bound[group-child]
+FAILED tests/livehtml/test_source_snapshots.py::test_a_stopping_session_closes_its_records_within_the_bound
+FAILED tests/translations/test_render_acknowledgement_native.py::NativeRenderTests::test_a_render_stopped_by_the_session_stop_request_is_never_acknowledged
+20 failed, 30 passed in 10.44s

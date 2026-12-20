@@ -1,0 +1,9 @@
+{
+  "catalogues": "untouched",
+  "implementation_changed": [
+    "tools/livehtml/watcher.py"
+  ],
+  "moved_aside": [],
+  "sources_changed": []
+}
+rc=0

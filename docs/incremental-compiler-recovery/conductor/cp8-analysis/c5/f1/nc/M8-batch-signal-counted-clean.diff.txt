@@ -1,0 +1,11 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/watcher.py	2026-12-20 14:32:10
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/watcher.py	2026-12-20 14:38:59
+@@ -1698,7 +1698,6 @@
+                         raise
+                     if not coordinator.process(batch): break
+                     # A stop signalled during the batch may have stopped its children: not a clean exit.
+-                    interrupted_batch = stop_requested.is_set()
+                 print('STAGE6 counters '+json.dumps(coordinator.counters),flush=True)
+                 clean_exit = True
+         except KeyboardInterrupt:

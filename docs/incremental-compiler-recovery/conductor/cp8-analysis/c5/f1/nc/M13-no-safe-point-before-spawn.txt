@@ -1,0 +1,41 @@
+bringing up nodes...
+bringing up nodes...
+
+...............F...F..............................                       [100%]
+=================================== FAILURES ===================================
+_____ test_a_signal_just_before_the_server_spawn_starts_no_server[SIGINT] ______
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4357/popen-gw2/test_a_signal_just_before_the_0')
+signame = 'SIGINT'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_just_before_the_server_spawn_starts_no_server(tmp_path, signame):
+        """Review S3/MR5: the safe point before the spawn; without it a server is started for a stopping session."""
+        seen, process = _session(tmp_path, 'spawn', signame)
+        assert process.returncode == 0, process.stderr
+        assert seen['status'] == 0 and seen['restored'] and 'signalled' in seen['events']
+>       assert 'server started' not in seen['events'] and 'events closed' in seen['events']
+E       AssertionError: assert ('server started' not in ['prepare started', 'prepare completed', 'signalled', 'server started', 'events closed', 'coordinator closed', ...])
+
+tests/livehtml/test_shutdown_signals.py:524: AssertionError
+_____ test_a_signal_just_before_the_server_spawn_starts_no_server[SIGTERM] _____
+[gw2] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-4357/popen-gw2/test_a_signal_just_before_the_1')
+signame = 'SIGTERM'
+
+    @pytest.mark.parametrize('signame', ['SIGINT', 'SIGTERM'])
+    def test_a_signal_just_before_the_server_spawn_starts_no_server(tmp_path, signame):
+        """Review S3/MR5: the safe point before the spawn; without it a server is started for a stopping session."""
+        seen, process = _session(tmp_path, 'spawn', signame)
+        assert process.returncode == 0, process.stderr
+        assert seen['status'] == 0 and seen['restored'] and 'signalled' in seen['events']
+>       assert 'server started' not in seen['events'] and 'events closed' in seen['events']
+E       AssertionError: assert ('server started' not in ['prepare started', 'prepare completed', 'signalled', 'server started', 'events closed', 'coordinator closed', ...])
+
+tests/livehtml/test_shutdown_signals.py:524: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_just_before_the_server_spawn_starts_no_server[SIGINT]
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_signal_just_before_the_server_spawn_starts_no_server[SIGTERM]
+2 failed, 48 passed in 12.29s

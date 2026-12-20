@@ -1,0 +1,12 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/shutdown_signals.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/shutdown_signals.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/livehtml/shutdown_signals.py	2026-12-20 14:29:44
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/livehtml/shutdown_signals.py	2026-12-20 14:39:29
+@@ -84,8 +84,6 @@
+         received.append(signum)
+         if is_first:
+             requested.set()
+-        elif len(received) == 2:
+-            _log_repeated_stop(received, frame)
+ 
+     previous: dict[signal.Signals, PreviousHandler] = {}
+     try:

@@ -1,0 +1,4 @@
+mode=build (held by the chunk)
+13:01  up 8 days,  2:29, 7 users, load averages: 2.84 3.22 4.17
+{"phase": "rendering", "action": "sigterm-pid", "evidence": "log: + Prewarmed Sphinx (request sent)", "latency_seconds": 0.72, "exit_status": 0, "false_acknowledgement": false, "restart_serves_edit": true, "completed": true}
+exit 0

@@ -1,0 +1,46 @@
+Build invocation:
+  languages: en, vi, fr
+  build root: build/tests
+  live: yes   intersphinx: cached-only (local)   jobs: auto
+  check_repeatable: yes   pilling_repeatable: no
+
+Language en:      output build/tests/en   doctrees build/tests/.doctrees/en
+                  translations: none
+Language vi:      output build/tests/vi   doctrees build/tests/.doctrees/vi
+                  PO tests/locale/vi/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/vi/LC_MESSAGES   cache build/tests/.translation_cache/vi.pkl
+Language fr:      output build/tests/fr   doctrees build/tests/.doctrees/fr
+                  PO tests/locale/fr/LC_MESSAGES/blender_manual.po
+                  shards build/tests/.i18n_shards/locale/fr/LC_MESSAGES   cache build/tests/.translation_cache/fr.pkl
+
+Configuration changes since the previous invocation:
+  INVOCATION fingerprint: unchanged
+  en ENV fingerprint: unchanged
+  en HTML fingerprint: unchanged
+  en TRANSLATION fingerprint: unchanged
+  vi ENV fingerprint: unchanged
+  vi HTML fingerprint: unchanged
+  vi TRANSLATION fingerprint: unchanged
+  fr ENV fingerprint: unchanged
+  fr HTML fingerprint: unchanged
+  fr TRANSLATION fingerprint: unchanged
+  POST-BUILD fingerprint: unchanged
+  RUNTIME:
+      server.port: 62055 -> 62184
+  CLIENT fingerprint: unchanged
+
+STAGE6 startup resources {"generated_static": {"en": {"files": 8, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "fr": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}, "vi": {"files": 9, "generated_writes": 0, "initializations": 0, "physical_paths_skipped": 0, "reference": {"available": false}}}, "languages": ["en", "vi", "fr"], "manual_html_written": 0, "manual_rst_read": 0, "per_language": {"en": {"direct_common": 224, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "fr": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}, "vi": {"direct_common": 0, "links_changed": 0, "overrides": 0, "shared_copies": 0}}, "producer": "en", "seconds": 0.026, "shared": {"_images": {"copied": 0, "files": 184, "removed": 0, "reused": 184}, "_static": {"copied": 0, "files": 40, "removed": 0, "reused": 40}}, "sphinx_build_calls": 0, "sphinx_invocations": 0}
++ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/sphinx-build -b html /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tests/manual /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/en -j auto -D language=en -d /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/build/tests/.doctrees/en -v -t shared_stage5d -t shared_stage6 -D shared_assets_enabled=0
+Running Sphinx v9.1.0
+2026-12-20 13:48:11,115 WARNING MainProcess[96411] livehtml.watcher: LiveHTML step ended by the stop request (RuntimeError); its work stays pending
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/livehtml/watcher.py", line 1559, in run_live
+    update = build(code, sorted(docs[code]) or None, po=False)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/q/rm/tools/livehtml/watcher.py", line 1219, in build
+    if status: raise RuntimeError(f'Sphinx {code} exited {status}')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Sphinx en exited -15
+MIHR repository observed en 14a2349df534 created=False; not published (render failed)
+MIHR repository observed fr 56ec31d06f13 created=False; not published (render failed)
+MIHR repository observed vi 4386ab269a03 created=False; not published (render failed)
+2026-12-20 13:48:11,542 INFO MainProcess[96411] livehtml.shutdown_signals: LiveHTML stop requested by SIGTERM x1; session cleanup finished, previous signal handlers restored

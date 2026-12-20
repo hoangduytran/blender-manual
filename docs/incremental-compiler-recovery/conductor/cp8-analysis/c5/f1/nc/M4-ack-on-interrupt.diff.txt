@@ -1,0 +1,21 @@
+diff -ruN -x __pycache__ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/launcher.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/launcher.py
+--- /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/wt/tools/launcher.py	2026-12-20 14:27:25
++++ /private/tmp/claude-501/s/796286061145/scratchpad/cp8/f1/mut/tools/launcher.py	2026-12-20 14:35:27
+@@ -275,7 +275,7 @@
+                     else:
+                         continue
+                     break
+-    return process.returncode
++    return 0 if stop is not None and stop.is_set() else process.returncode
+ 
+ 
+ def run(argv: Sequence[str], env: dict[str, str], *, check: bool = True, pass_fds=(),
+@@ -306,7 +306,7 @@
+         with subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, pass_fds=pass_fds) as process:
+             if _wait_for_child(process, stop) is None:
+                 terminate_all([process])
+-        status = process.returncode
++        status = 0 if stop.is_set() else process.returncode
+     if check and status != 0:
+         raise SystemExit(status)
+     return status

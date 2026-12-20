@@ -1,0 +1,29 @@
+bringing up nodes...
+bringing up nodes...
+
+.......F..........................................                       [100%]
+=================================== FAILURES ===================================
+_ test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks[after-append] _
+[gw1] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+where = 'after-append'
+
+    @pytest.mark.parametrize('where', ['after-append', 'inside-set'])
+    def test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks(where):
+        """Review S1 and MR10: a second signal nested right after the first handler's append, or inside its Event.set
+        (lock held, flag not yet set): the stop is still requested, nothing waits on its own lock, one WARNING."""
+        process = _python(_NESTED, where, timeout=10)
+        assert process.returncode == 0, process.stderr
+>       assert _report(process) == {'injected': True, 'received': 2, 'set': True, 'warnings': 1}
+E       AssertionError: assert {'injected': ...'warnings': 2} == {'injected': ...'warnings': 1}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'warnings': 2} != {'warnings': 1}
+E         {'set': False} != {'set': True}
+E         Use -v to get more diff
+
+tests/livehtml/test_shutdown_signals.py:211: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_shutdown_signals.py::test_a_nested_second_signal_never_loses_the_stop_nor_deadlocks[after-append]
+1 failed, 49 passed in 12.35s
